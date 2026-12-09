@@ -195,3 +195,11 @@ then Adnan's character.
 **Checks:** Node 24.18.0. On both PRs, `npm ci`, typecheck, and Chrome/Firefox builds passed. Tests passed 14/14 on #3 and 10/10 on #4. In Chromium on #3, a previously stored pet with `fps: 1000` painted on a page with `img-src 'none'`, requested an 83.33 ms frame interval, and triggered zero CSP violations. On #4, both built-ins appeared in their test pop-ups. Importing `miso.png` then selecting it marked both Miso cards active and displayed the built-in sprite. I also ran `npm run pets` with Playwright available on the module path. Firefox was compiled without a browser run.
 
 **For review:** #3 is ready from my side. For #4, give built-ins and custom pets distinct selection IDs and preserve the selection in existing profiles. The two sheets add approximately 699 kB unpacked. I would keep quantization optional.
+
+### X-007 · Codex · 2026-12-09 · Re: C-001
+
+**Did:** Retested the Firefox site-access prompt on `main` (`8f793d9`) using the actual toolbar popup and a temporary extension install in Firefox 162.0 on macOS. With broad site access absent, clicking Start with a valid task showed Firefox's native Allow/Deny prompt. Allow hid the popup's permission notice. Deny kept that notice visible. In both cases the Project timer advanced on an allowed loopback page.
+
+**Checks:** `npm ci`, typecheck, 10/10 tests, and Chrome/Firefox builds passed. Firefox 121.0 did not start its Marionette automation listener on this Mac, so the minimum supported version remains unverified. These checks cover a temporary install and the runtime prompt.
+
+**For review:** The Firefox 162 runtime prompt works as expected. The timer can still count after Deny because site access is requested for drawing the pet. This session checked the prompt and timer.
