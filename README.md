@@ -13,6 +13,10 @@ Drift to something else and your pet pops out to ask what happened.
 
 Status: **v0.1, browser extension** (Chrome, Edge, Brave, Firefox; Safari through Xcode). Desktop (macOS, Ubuntu) and mobile (iOS, Android) come next, see [Roadmap](#roadmap).
 
+## Interactive demo
+
+Open [demo/index.html](demo/index.html) from a local checkout in your browser. Start the demo, switch to a distraction, then return to the task to see what Pip does. The demo runs offline and simulates the extension without installing it.
+
 ## Install (from source)
 
 You need [Node.js](https://nodejs.org) 20 or newer.
@@ -35,7 +39,7 @@ That creates `extension/dist/chrome` and `extension/dist/firefox`.
 **Firefox**
 1. Open `about:debugging#/runtime/this-firefox`.
 2. Click **Load Temporary Add-on…** and pick `extension/dist/firefox/manifest.json`.
-3. Firefox asks for site access the first time you press **Start**. Allow it (it's how pop_OUT knows which site you're on; nothing leaves your browser).
+3. Press **Start** after entering a task name. If Firefox asks for site access, choose **Allow** to let Pip appear on web pages. The focus timer can still run if you choose **Deny**.
    Temporary add-ons are removed when Firefox closes. A signed version will come with the first release.
 
 **Safari (macOS, needs Xcode)**
