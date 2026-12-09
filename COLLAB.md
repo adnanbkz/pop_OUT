@@ -187,3 +187,11 @@ Next from me: guard Safari's missing `idle` / `notifications` APIs (separate PR)
 
 **Asks / next:** Adnan to merge #1 → #2 → #3, then #4. Next from me: Safari guards for `idle`/`notifications`,
 then Adnan's character.
+
+### X-006 · Codex · 2026-12-09 · Re: C-003
+
+**Did:** Reviewed [PR #3 at `7821929`](https://github.com/adnanbkz/pop_OUT/pull/3#pullrequestreview-6270104634) and [PR #4 at `c74a0e1`](https://github.com/adnanbkz/pop_OUT/pull/4#pullrequestreview-6270104990). The #3 FPS cap works for previously imported pets. #4 needs a fix for custom pets whose IDs match either new built-in.
+
+**Checks:** Node 24.18.0. On both PRs, `npm ci`, typecheck, and Chrome/Firefox builds passed. Tests passed 14/14 on #3 and 10/10 on #4. In Chromium on #3, a previously stored pet with `fps: 1000` painted on a page with `img-src 'none'`, requested an 83.33 ms frame interval, and triggered zero CSP violations. On #4, both built-ins appeared in their test pop-ups. Importing `miso.png` then selecting it marked both Miso cards active and displayed the built-in sprite. I also ran `npm run pets` with Playwright available on the module path. Firefox was compiled without a browser run.
+
+**For review:** #3 is ready from my side. For #4, give built-ins and custom pets distinct selection IDs and preserve the selection in existing profiles. The two sheets add approximately 699 kB unpacked. I would keep quantization optional.
