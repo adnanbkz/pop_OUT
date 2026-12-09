@@ -2,7 +2,7 @@
 // It draws inside a closed Shadow DOM so the page's CSS can't break it
 // (and it can't break the page). When the bubble closes, it removes itself.
 import { t } from './shared/i18n';
-import { spriteKeyframes, spriteStyle } from './shared/pets';
+import { safeFps, spriteKeyframes, spriteStyle } from './shared/pets';
 import type { Command, PopMessage } from './shared/types';
 
 declare global {
@@ -71,7 +71,7 @@ function cssPet(msg: PopMessage, size: number): HTMLElement {
  * Imported pets are stored as data: URLs, and some pages forbid loading those
  * images (a strict "img-src" Content Security Policy). So we turn the data into
  * bytes ourselves and draw the frames on a <canvas>: no URL is ever loaded, so
- * the page's rules don't apply. The 6 fps timer only runs while the pet is visible.
+ * the page's rules don't apply. The frame timer (6 fps for standard pets, never above MAX_FPS) only runs while the pet is visible.
  */
 function canvasPet(msg: PopMessage, size: number): HTMLElement {
   const m = msg.pet.manifest;
@@ -96,7 +96,7 @@ function canvasPet(msg: PopMessage, size: number): HTMLElement {
       frame = (frame + 1) % m.frames;
     };
     draw();
-    if (!still) frameTimer = window.setInterval(draw, 1000 / m.fps);
+    if (!still) frameTimer = window.setInterval(draw, 1000 / safeFps(m.fps)); // capped: old imports may ask for any fps
   });
   return canvas;
 }
