@@ -1,6 +1,6 @@
 // Draws the two non-character default pets, "Miso" (a cat) and "Ollie" (an owl),
 // as SVG and renders each to the standard sprite sheet (4 frames x 5 moods, 256 px cells).
-// Run: npm run pets:defaults   (uses Playwright's Chromium only as an SVG -> PNG renderer)
+// Run: npm run pets   (redraws Pip too; uses Playwright's Chromium only as an SVG -> PNG renderer)
 // Playwright is not a project dependency: install it globally (npm i -g playwright) to regenerate.
 import { createRequire } from 'node:module';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -160,9 +160,11 @@ function sheetSvg(frame) {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${S * FRAMES}" height="${S * MOODS.length}" viewBox="0 0 ${S * FRAMES} ${S * MOODS.length}"><defs><clipPath id="cell"><rect width="${S}" height="${S}"/></clipPath></defs>${cells.join('')}</svg>`;
 }
 
+// id: the selection id saved in settings. Built-in ids contain "_", which slug() never produces,
+// so an imported "miso.png" (id "miso") can never collide with the built-in Miso. dir: folder in pets/.
 const PETS = [
-  { id: 'miso', name: 'Miso', frame: catFrame },
-  { id: 'ollie', name: 'Ollie', frame: owlFrame },
+  { id: 'pop_miso', dir: 'miso', name: 'Miso', frame: catFrame },
+  { id: 'pop_ollie', dir: 'ollie', name: 'Ollie', frame: owlFrame },
 ];
 
 const browser = await chromium.launch();
@@ -171,14 +173,14 @@ for (const pet of PETS) {
   const w = S * FRAMES, h = S * MOODS.length;
   await page.setViewportSize({ width: w, height: h });
   await page.setContent(`<html><body style="margin:0;background:transparent">${sheetSvg(pet.frame)}</body></html>`);
-  mkdirSync(`pets/${pet.id}`, { recursive: true });
-  writeFileSync(`pets/${pet.id}/sprites.png`, await page.screenshot({ omitBackground: true, clip: { x: 0, y: 0, width: w, height: h } }));
+  mkdirSync(`pets/${pet.dir}`, { recursive: true });
+  writeFileSync(`pets/${pet.dir}/sprites.png`, await page.screenshot({ omitBackground: true, clip: { x: 0, y: 0, width: w, height: h } }));
   const manifest = {
     format: 1, id: pet.id, name: pet.name, author: 'pop_OUT', sheet: 'sprites.png',
     frameWidth: S, frameHeight: S, frames: FRAMES, fps: 6,
     rows: { idle: 0, happy: 1, alert: 2, annoyed: 3, celebrate: 4 },
   };
-  writeFileSync(`pets/${pet.id}/pet.json`, JSON.stringify(manifest, null, 2) + '\n');
+  writeFileSync(`pets/${pet.dir}/pet.json`, JSON.stringify(manifest, null, 2) + '\n');
 }
 await browser.close();
 console.log('Miso and Ollie written.');
