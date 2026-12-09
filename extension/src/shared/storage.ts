@@ -56,7 +56,7 @@ export async function saveSession(session: Session | null): Promise<void> {
 }
 
 /** Pets that ship inside the extension (folder /pets). */
-export const BUILTIN_PET_IDS = ['pip'];
+export const BUILTIN_PET_IDS = ['pip', 'miso', 'ollie'];
 
 export async function getPets(): Promise<StoredPet[]> {
   const builtin = await Promise.all(
