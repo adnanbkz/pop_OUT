@@ -127,8 +127,9 @@ function render() {
     }
   }
   currentDistraction = distraction(currentDistraction, phase, now);
-  if (currentDistraction && !currentDistraction.notified && now >= currentDistraction.deadline) {
-    currentDistraction.notified = true;
+  const nudge = phase === 'distracted' ? currentDistraction : null;
+  if (nudge && !nudge.notified && now >= nudge.deadline) {
+    nudge.notified = true;
     bridge?.core.invoke('show_nudge', { spanish: locale === 'es' }).catch(() => {});
   }
   const ms = session ? remaining(session, now) : (minutes.valueAsNumber || 25) * 60_000;
@@ -136,7 +137,7 @@ function render() {
   const time = format(Math.max(0, ms));
 
   if (clock.textContent !== time) clock.textContent = time;
-  const statusText = currentDistraction?.notified ? labels.nudged : labels[phase];
+  const statusText = nudge?.notified ? labels.nudged : labels[phase];
   if (message.textContent !== statusText) message.textContent = statusText;
   const title = session ? taskName : labels.heading;
   if (heading.textContent !== title) heading.textContent = title;
@@ -155,8 +156,10 @@ function render() {
     // When minimized, only schedule the completion callback.
     const delay = document.hidden ? ms : ms % 1000 || 1000;
     tick = setTimeout(render, Math.max(1, delay));
-  } else if (currentDistraction && !currentDistraction.notified) {
-    tick = setTimeout(render, Math.max(1, currentDistraction.deadline - now));
+  } else if (currentDistraction?.waitingUntil) {
+    tick = setTimeout(render, Math.max(1, currentDistraction.waitingUntil - now));
+  } else if (nudge && !nudge.notified) {
+    tick = setTimeout(render, Math.max(1, nudge.deadline - now));
   } else if (phase === 'done' && document.activeElement === document.body) {
     reset.focus();
   }

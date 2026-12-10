@@ -19,10 +19,18 @@ test('one continuous distraction gets one nudge, across app switches', () => {
   assert.equal(distraction({ ...started, notified: true }, 'distracted', 45_000).notified, true);
 });
 
-test('returning, pausing and unknown focus cancel the pending nudge', () => {
+test('returning, pausing and detection loss cancel the pending nudge', () => {
   const started = distraction(null, 'distracted', 10_000);
-  for (const phase of ['running', 'waiting', 'paused', 'unavailable', 'done']) {
+  for (const phase of ['running', 'paused', 'unavailable', 'done']) {
     assert.equal(distraction(started, phase, 39_999), null);
   }
   assert.equal(distraction(null, 'distracted', 60_000).deadline, 90_000);
+});
+
+test('a brief no-window event between distracting apps preserves the deadline', () => {
+  const started = distraction(null, 'distracted', 10_000);
+  const gap = distraction(started, 'waiting', 20_000);
+  assert.equal(distraction(gap, 'distracted', 20_050).deadline, started.deadline);
+  assert.equal(distraction(gap, 'waiting', 21_000), null);
+  assert.equal(distraction(gap, 'distracted', 21_000).deadline, 51_000);
 });
