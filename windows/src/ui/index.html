@@ -378,7 +378,6 @@
         <div class="view-head">
           <div>
             <h2 data-i18n="presetsTitle">Focus presets</h2>
-            <p class="view-sub" data-i18n="presetsSubtitle"></p>
           </div>
           <div class="head-actions">
             <span class="saved-toast" id="presetsSavedToast" hidden data-i18n="saved"></span>
@@ -445,47 +444,45 @@
             <ul class="visual-item-list" id="presetSitesList"></ul>
           </div>
 
-          <!-- Focus Shield: Safe App, Domain & IP Blocker -->
+          <!-- Focus Shield: Ultra-Visual Icon Tile Selector -->
           <div class="glass-card shield-config-card" id="shieldConfigCard">
             <div class="shield-card-head">
-              <div class="shield-head-copy">
-                <div class="shield-title-row">
-                  <span class="shield-icon-chip" aria-hidden="true">
-                    <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2.2 16.5 4.8v4.8c0 4-2.7 6.9-6.5 8.1-3.8-1.2-6.5-4.1-6.5-8.1V4.8L10 2.2Z"/><path d="m7.3 10.1 1.8 1.8 3.6-3.7"/></svg>
-                  </span>
-                  <h3 data-i18n="shieldCardTitle">Focus Shield</h3>
-                  <span class="shield-live-pill" id="shieldLivePill"></span>
-                </div>
-                <p class="shield-sub" data-i18n="shieldCardSub"></p>
+              <div class="shield-title-row">
+                <span class="shield-icon-chip" aria-hidden="true">
+                  <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2.2 16.5 4.8v4.8c0 4-2.7 6.9-6.5 8.1-3.8-1.2-6.5-4.1-6.5-8.1V4.8L10 2.2Z"/><path d="m7.3 10.1 1.8 1.8 3.6-3.7"/></svg>
+                </span>
+                <h3 data-i18n="shieldCardTitle">Focus Shield</h3>
+                <span class="shield-live-pill" id="shieldLivePill"></span>
+                <span class="shield-safe-badge" id="shieldSafetyTip" tabindex="0" aria-label="Safety info">
+                  <svg viewBox="0 0 18 18" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="8" width="10" height="7.5" rx="2"/><path d="M6.5 8V5.8a2.5 2.5 0 0 1 5 0V8"/></svg>
+                </span>
               </div>
               <button type="button" class="mini-chip-btn shield-restore-btn" id="presetRestoreShieldBtn" hidden data-i18n="shieldRestoreBtn"></button>
             </div>
 
             <div class="shield-mode-grid" id="shieldModeGrid" role="radiogroup">
               <button type="button" class="shield-mode-card" data-block-mode="nudge" role="radio" aria-checked="false">
-                <div class="sm-top">
-                  <span class="sm-emoji" aria-hidden="true">🔔</span>
-                  <strong data-i18n="shieldModeNudge">Gentle nudges</strong>
-                </div>
-                <p data-i18n="shieldModeNudgeDesc"></p>
+                <span class="sm-orb nudge" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9a6 6 0 0 1 12 0c0 5 2 6.5 2 6.5H4s2-1.5 2-6.5"/><path d="M9.5 19a2.5 2.5 0 0 0 5 0"/></svg>
+                </span>
+                <strong data-i18n="shieldModeNudge">Nudges only</strong>
+                <span class="sm-badge soft" data-i18n="shieldModeNudgeBadge"></span>
               </button>
 
               <button type="button" class="shield-mode-card" data-block-mode="shield" role="radio" aria-checked="true">
-                <div class="sm-top">
-                  <span class="sm-emoji" aria-hidden="true">🛡️</span>
-                  <strong data-i18n="shieldModeShield">Instant Shield</strong>
-                </div>
+                <span class="sm-orb shield" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.8 19.2 5.7v5.4c0 4.5-3 7.8-7.2 9.2-4.2-1.4-7.2-4.7-7.2-9.2V5.7L12 2.8Z"/><path d="m8.8 12.2 2.2 2.2 4.3-4.5"/></svg>
+                </span>
+                <strong data-i18n="shieldModeShield">Instant Shield</strong>
                 <span class="sm-badge safe" data-i18n="shieldModeShieldBadge"></span>
-                <p data-i18n="shieldModeShieldDesc"></p>
               </button>
 
               <button type="button" class="shield-mode-card" data-block-mode="strict" role="radio" aria-checked="false">
-                <div class="sm-top">
-                  <span class="sm-emoji" aria-hidden="true">🔒</span>
-                  <strong data-i18n="shieldModeStrict">Full Network Block</strong>
-                </div>
+                <span class="sm-orb strict" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10.5" width="14" height="10" rx="2.8"/><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3"/><circle cx="12" cy="15.5" r="1.4" fill="currentColor" stroke="none"/></svg>
+                </span>
+                <strong data-i18n="shieldModeStrict">Network Block</strong>
                 <span class="sm-badge net" data-i18n="shieldModeStrictBadge"></span>
-                <p data-i18n="shieldModeStrictDesc"></p>
               </button>
             </div>
 
@@ -493,11 +490,6 @@
               <span data-i18n="shieldCloseAppsToggle"></span>
               <input type="checkbox" id="shieldCloseAppsToggle" class="fluent-switch" />
             </label>
-
-            <div class="shield-safety-strip">
-              <svg viewBox="0 0 18 18" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="8" width="10" height="7.5" rx="2"/><path d="M6.5 8V5.8a2.5 2.5 0 0 1 5 0V8"/></svg>
-              <span data-i18n="shieldSafetyNote"></span>
-            </div>
           </div>
 
           <!-- List 3: Always Distracting -->
@@ -529,7 +521,7 @@
                 <span data-i18n="addIpLabel">Add IP</span>
               </button>
             </div>
-            <ul class="visual-item-list" id="presetIpsList"></ul>
+            <ul class="visual-item-list ips-list" id="presetIpsList"></ul>
           </div>
         </div>
       </section>
