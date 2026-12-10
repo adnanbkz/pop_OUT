@@ -1274,7 +1274,8 @@ function renderVisualItemList(ulId: string, preset: Preset, mode: AddModalMode, 
   const rows = items.map((raw) => {
     const vis = resolveVisualItem(raw, mode === 'sites');
     const li = document.createElement('li');
-    li.className = 'visual-item-row';
+    li.className = 'visual-item-row' + (vis.known ? ' compact-brand' : '');
+    li.title = vis.subtitle !== vis.label ? `${vis.label} (${vis.subtitle})` : vis.label;
 
     const icon = createIconElement(vis.svg, vis.color, vis.viewBox, vis.known);
     const info = document.createElement('div');
@@ -1282,10 +1283,13 @@ function renderVisualItemList(ulId: string, preset: Preset, mode: AddModalMode, 
     const label = document.createElement('span');
     label.className = 'visual-item-label';
     label.textContent = vis.label;
-    const sub = document.createElement('span');
-    sub.className = 'visual-item-sub';
-    sub.textContent = vis.subtitle;
-    info.append(label, sub);
+    info.append(label);
+    if (!vis.known) {
+      const sub = document.createElement('span');
+      sub.className = 'visual-item-sub';
+      sub.textContent = vis.subtitle;
+      info.append(sub);
+    }
 
     const rm = document.createElement('button');
     rm.type = 'button';
@@ -1328,10 +1332,29 @@ function renderPresetsView(): void {
     const nm = document.createElement('span');
     nm.className = 'profile-tab-name';
     nm.textContent = p.name;
-    const meta = document.createElement('span');
-    meta.className = 'profile-tab-meta';
-    meta.textContent = `${p.apps.length} · ${p.browserKeywords.length} · ${p.blockedKeywords.length}`;
-    copy.append(nm, meta);
+
+    const previewItems: Array<{ raw: string; isSite: boolean }> = [
+      ...p.apps.slice(0, 2).map((raw) => ({ raw, isSite: false })),
+      ...p.browserKeywords.slice(0, 1).map((raw) => ({ raw, isSite: true })),
+    ].slice(0, 3);
+    if (previewItems.length) {
+      const miniRow = document.createElement('span');
+      miniRow.className = 'preset-mini-icons';
+      for (const entry of previewItems) {
+        const vis = resolveVisualItem(entry.raw, entry.isSite);
+        miniRow.append(createIconElement(vis.svg, vis.color, vis.viewBox, vis.known, 'sm'));
+      }
+      const total = p.apps.length + p.browserKeywords.length;
+      if (total > previewItems.length) {
+        const more = document.createElement('span');
+        more.className = 'preset-mini-more';
+        more.textContent = `+${total - previewItems.length}`;
+        miniRow.append(more);
+      }
+      copy.append(nm, miniRow);
+    } else {
+      copy.append(nm);
+    }
 
     btn.append(em, copy);
     btn.onclick = () => {
@@ -1460,11 +1483,22 @@ function renderShieldControls(): void {
   const lang = state.settings.lang;
   const mode = state.settings.blockMode;
 
+  const descMap: Record<BlockMode, Key> = {
+    nudge: 'shieldModeNudgeDesc',
+    shield: 'shieldModeShieldDesc',
+    strict: 'shieldModeStrictDesc',
+  };
   document.querySelectorAll<HTMLButtonElement>('.shield-mode-card').forEach((card) => {
-    const active = card.dataset.blockMode === mode;
+    const cardMode = card.dataset.blockMode as BlockMode;
+    const active = cardMode === mode;
     card.classList.toggle('active', active);
     card.setAttribute('aria-checked', String(active));
+    if (descMap[cardMode]) {
+      card.title = t(lang, descMap[cardMode]);
+    }
   });
+  const safetyTip = document.getElementById('shieldSafetyTip');
+  if (safetyTip) safetyTip.title = t(lang, 'shieldSafetyNote');
 
   const closeRow = $('shieldCloseRow');
   closeRow.hidden = mode === 'nudge';

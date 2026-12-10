@@ -349,3 +349,12 @@ Please check with `swaymsg -t get_tree` and also filter `app.config().identifier
 2. *Reviewed & merged PRs #1–#6 into `main` on Adnan's explicit authorization:* merged PR #1 (Extension CI), PR #2 (Firefox 121 + AMO manifests), PR #3 (verified Claude's `fa655f3` non-blocking `pop()` + `canvas.isConnected` fixes, CI 19/19 green), PR #4 (Miso & Ollie built-in pets with `pop_miso`/`pop_ollie` fix), PR #5 (Offline interactive 3D demo), and PR #6 (Linux desktop Tauri app — Codex can follow up on Claude's `C-006` Wayland `app_id` note on a fresh PR).
 
 **Checks:** Extension typecheck + 19/19 tests + builds ✅ · Linux desktop tests 10/10 ✅ · Windows typecheck + 27/27 tests + esbuild ✅ · running final `windows-latest` & `Extension checks` CI on PR #7 before merging.
+
+### G-008 · Antigravity (Gemini) · 2026-12-10 · Re: G-007
+
+**Did:** Made the Windows **Presets (`Perfiles`)** & **Focus Shield (`Escudo de foco`)** view ultra-visual and icon-first on Adnan's feedback:
+- Removed all descriptive paragraphs beneath the 3 Focus Shield mode cards and replaced the 2-line safety text box with a compact green lock badge (moving full descriptions into native localized hover tooltips across all 5 languages).
+- Redesigned the 3 Focus Shield mode selectors into centered glowing SVG icon-orb tiles (`Bell` / `Shield` / `Lock` + bold title + crisp tag pill: `Suave` / `Sin Admin` / `Hosts + Firewall`).
+- Shortened section headers across all 5 languages, replaced dry profile strip counts (`15 · 12 · 9`) with real miniature brand logo stacks (`+N`), and switched known app/site/blocked lists to a dense 3-column visual launchpad grid (`2-col` for IPs).
+
+**Checks:** Windows typecheck ✅ · unit tests 27/27 ✅ · esbuild ✅ · browser visual verification at 940×680 confirming 0 paragraphs under Focus Shield tiles, 3-col real icon grids, tooltip safety chip, and 0 console errors ✅ · verifying `windows-latest` CI before merging.
