@@ -1,0 +1,233 @@
+// Shared data shapes for pop_OUT Windows desktop app.
+// Everything is persisted 100% locally in %APPDATA%/io.github.adnanbkz.popout/.
+
+export type Lang = 'en' | 'zh' | 'es' | 'ar' | 'fr';
+
+export type Theme = 'auto' | 'obsidian' | 'paper' | 'forest' | 'sakura';
+
+export type AmbientSound = 'off' | 'rain' | 'brown' | 'drone';
+
+/**
+ * nudge  = gentle mode: pet pops out and timer freezes on distractions (no window/network blocking)
+ * shield = Zero-Admin Instant Shield: immediately minimizes explicitly blocked apps/tabs & restores work window
+ * strict = Full OS Network Block: Instant Shield + Windows hosts (domains) + Windows Defender Firewall (IPs/CIDRs)
+ */
+export type BlockMode = 'nudge' | 'shield' | 'strict';
+
+export interface ShieldPlan {
+  domains: string[];
+  ips: string[];
+  blockedApps: string[];
+  expiresAtMs: number;
+}
+
+export interface ShieldStatus {
+  osActive: boolean;
+  domainsCount: number;
+  ipsCount: number;
+  domains: string[];
+  ips: string[];
+  expiresAtMs: number | null;
+  staleRecovery: boolean;
+  isElevated: boolean;
+}
+
+export interface ShieldApplyResult {
+  ok: boolean;
+  cancelled: boolean;
+  message: string;
+  status: ShieldStatus;
+}
+
+export type PetSize = 'sm' | 'md' | 'lg';
+
+export interface PetPosition {
+  x: number;
+  y: number;
+}
+
+export type OverlayCorner = 'bottom-right' | 'bottom-left' | 'top-right' | 'top-left';
+
+export interface Preset {
+  id: string;
+  name: string;
+  emoji: string;
+  /** Allowed Windows apps (process names like "code.exe", "winword.exe", or UWP title keywords). */
+  apps: string[];
+  /** Allowed browser tab title / site keywords (e.g. "github", "docs.google", "wikipedia"). */
+  browserKeywords: string[];
+  /** Explicit distraction apps or browser keywords that always count as off-track. */
+  blockedKeywords: string[];
+  /** Explicit IPv4 / IPv6 / CIDR addresses blocked via Windows Defender Firewall in Strict mode. */
+  blockedIps?: string[];
+  /** If true, unmatched browser tabs count as focused unless they hit blockedKeywords. */
+  allowUnknownBrowsers: boolean;
+}
+
+export interface Settings {
+  lang: Lang;
+  theme: Theme;
+  petId: string;
+  presets: Preset[];
+  /** Seconds on a distracting app/tab before the pet pops out. */
+  graceSeconds: number;
+  /** Seconds between repeat nudges if the user stays distracted. */
+  nudgeRepeatSeconds: number;
+  /** Minutes without keyboard/mouse input (Win32 GetLastInputInfo) before pausing. */
+  idleMinutes: number;
+  /** Which corner of the Windows work area the floating pet defaults to. */
+  overlayCorner: OverlayCorner;
+  /** Keep the draggable companion always visible on the Windows desktop (Codex Pet style). */
+  desktopPetEnabled: boolean;
+  /** Visual size of the floating desktop pet (sm=76px, md=96px, lg=120px). */
+  petSize: PetSize;
+  /** Saved physical screen anchor (x, y) when the user drags the pet on the desktop. */
+  petPosition: PetPosition | null;
+  /** Play subtle offline synthesized chimes for nudges and milestones. */
+  soundEnabled: boolean;
+  /** Optional offline synthesized focus soundscape (off by default). */
+  ambientSound: AmbientSound;
+  /** Ambient soundscape volume (0.05..1). */
+  ambientVolume: number;
+  /** How pop_OUT enforces blocked distractions during a focus session. */
+  blockMode: BlockMode;
+  /** Optional: send graceful WM_CLOSE (instead of only minimizing) to blocked .exe apps. */
+  shieldCloseApps: boolean;
+  /** Hide to the Windows system tray instead of quitting when clicking X. */
+  minimizeToTray: boolean;
+  /** Register pop_OUT in HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run. */
+  launchAtStartup: boolean;
+}
+
+/**
+ * focus      = allowed app or allowed browser tab; focus timer advances
+ * distracted = non-allowed app or blocked browser tab; timer freezes, pet pops out after grace period
+ * neutral    = Windows taskbar, Start menu, pop_OUT itself, empty browser new tab
+ * idle       = no keyboard/mouse input for idleMinutes; timer freezes
+ * paused     = manually paused or on a 5-minute break
+ */
+export type Status = 'focus' | 'distracted' | 'neutral' | 'idle' | 'paused';
+
+export type Mood = 'idle' | 'happy' | 'alert' | 'annoyed' | 'celebrate';
+
+export interface ActiveWindow {
+  processName: string;
+  windowTitle: string;
+  exePath: string;
+  isSelf: boolean;
+  idleSeconds: number;
+  timestamp: number;
+}
+
+export interface RunningApp {
+  processName: string;
+  windowTitle: string;
+  exePath: string;
+}
+
+export interface Session {
+  presetId: string;
+  task: string;
+  goalMin: number;
+  focusedMs: number;
+  distractedMs: number;
+  status: Status;
+  /** Timestamp when current status began (ms). */
+  since: number;
+  /** Last timestamp focusedMs / distractedMs were banked (ms). */
+  lastTick: number;
+  startedAt: number;
+  /** Friendly name of the currently active app or browser page. */
+  currentTarget: string;
+  /** Raw Windows process name (lowercase, e.g. "code.exe"). */
+  currentProcess: string;
+  /** Raw window title. */
+  currentTitle: string;
+  /** Visits per distracting app/page during this session. */
+  distractions: Record<string, number>;
+  /** Number of distraction attempts actively intercepted by the Focus Shield. */
+  shieldBlocks?: number;
+  /** Apps/targets temporarily allowed for the remainder of this session. */
+  tempAllowed: string[];
+  /** Nudges shown during the current continuous distraction streak. */
+  streakNudges: number;
+  totalNudges: number;
+  /** Timestamp of the last distraction nudge shown (ms, or null if none in current streak). */
+  lastNudgeAt: number | null;
+  /** Last 25% milestone celebrated (0..3). */
+  lastMilestone: number;
+  /** If set, break/pause ends at this timestamp (ms). Number.MAX_SAFE_INTEGER for indefinite pause. */
+  pausedUntil: number | null;
+  done: boolean;
+}
+
+export interface DailyStat {
+  /** Local date string YYYY-MM-DD. */
+  date: string;
+  focusedMs: number;
+  sessionsCompleted: number;
+  nudges: number;
+  distractions: Record<string, number>;
+}
+
+/** Contents of pet.json (v1 format, shared with browser extension). */
+export interface PetManifest {
+  format: 1;
+  id: string;
+  name: string;
+  author?: string;
+  sheet: string;
+  frameWidth: number;
+  frameHeight: number;
+  frames: number;
+  fps: number;
+  rows: Record<Mood, number>;
+}
+
+export interface StoredPet {
+  manifest: PetManifest;
+  /** Asset path (built-in) or PNG data URL (imported). */
+  sheetUrl: string;
+  builtin: boolean;
+}
+
+export interface DesktopPetState {
+  visible: boolean;
+  pet: StoredPet;
+  mood: Mood;
+  lang: Lang;
+  theme: Exclude<Theme, 'auto'>;
+  corner: OverlayCorner;
+  petSize: PetSize;
+  petPosition: PetPosition | null;
+  status: Status | 'ready';
+  timerText: string;
+  hasSession: boolean;
+  isPaused: boolean;
+  soundEnabled: boolean;
+}
+
+export interface OverlayPayload {
+  text: string;
+  mood: Mood;
+  pet: StoredPet;
+  lang: Lang;
+  theme: Exclude<Theme, 'auto'>;
+  corner: OverlayCorner;
+  petSize: PetSize;
+  offerBreak: boolean;
+  /** When set, shows an "Allow once" action for this target. */
+  allowTarget: string | null;
+  /** Auto-hide bubble after this many seconds (0 = stay until dismissed). */
+  autoHide: number;
+  soundEnabled: boolean;
+}
+
+export interface PersistedState {
+  version: 1;
+  settings: Settings;
+  customPets: StoredPet[];
+  history: DailyStat[];
+  lastPresetId: string;
+  lastGoalMin: number;
+}

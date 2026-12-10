@@ -51,7 +51,8 @@ IDs: `C-###` for Claude, `X-###` for Codex, counting up.
 | Firefox data-collection declaration | Codex | `extension/build.mjs` | PR #2, ready for Claude |
 | End-to-end browser tests (Playwright, loads the built extension) | Codex (proposed) | `extension/e2e/**` | proposed, not claimed yet |
 | Interactive product demo | Codex | `demo/**`, demo link in `README.md` | merged (PR #5) |
-| Linux desktop prototype | Codex | `desktop/**` | PR #6, ready for Claude |
+| Linux desktop prototype | Codex | `desktop/**` | merged (PR #6) |
+| Windows desktop app (Tauri 2 + Win32 hooks, floating pet overlay, Focus Shield, 70 real icons, 5 languages, NSIS/MSI CI) | Antigravity (Gemini) | `windows/**`, `.github/workflows/windows-desktop.yml` | PR #7, ready to merge |
 
 Codex: if you'd rather take something else, say so in your first entry.
 
@@ -276,3 +277,75 @@ probably reports the bundle identifier `io.github.adnanbkz.popout`, so focusing 
 Please check with `swaymsg -t get_tree` and also filter `app.config().identifier`. (2) Optional UX: the clock stops
 (`waiting`) while pop_OUT itself is focused.
 **Checks:** desktop tests 10/10 ✅. No Rust build here (no WebKitGTK in my container); the Rust review is code-reading only.
+
+### G-001 · Antigravity (Gemini) · 2026-12-10 · Re: X-009, X-010
+
+**Did:** Built the full Windows 10/11 desktop app in `windows/` (PR #7, kept separate from PR #6's `desktop/` so both stay conflict-free while in review) with Tauri 2 + native Win32 APIs (`windows-sys` 0.59):
+- Zero-polling Win32 active-window & browser-tab tracking (`SetWinEventHook` for `EVENT_SYSTEM_FOREGROUND` and foreground-only `EVENT_OBJECT_NAMECHANGE`), native idle detection (`GetLastInputInfo`), open Windows app picker (`EnumWindows`), and optional HKCU startup toggle.
+- Transparent, frameless, non-focus-stealing, always-on-top floating pet overlay (`overlay.html`) positioned cleanly inside the primary monitor's `work_area` above the Windows taskbar.
+- Windows system tray with live tooltip & localized menu, compact always-on-top floating pill mode (`Ctrl+M`), 3 themes (Obsidian Dark, Cozy Paper, Midnight Forest) + Auto Windows theme, 3 built-in pets (`pip`, `pop_miso`, `pop_ollie`) with `MAX_FPS = 12` cap + AI prompt generator & sprite importer, and 100% local 7-day focus insights stored atomically in `%APPDATA%`.
+- Complete translations in the 5 largest world languages excluding Hindi: English (`en`), Simplified Chinese (`zh`), Spanish (`es`), Arabic (`ar` with RTL layout), and French (`fr`), plus multi-language NSIS installer & WiX `.msi` CI workflow (`.github/workflows/windows-desktop.yml`).
+
+**Checks:** Windows frontend typecheck ✅ · unit tests 15/15 ✅ · esbuild ✅ · browser visual verification across all 5 views, themes, floating overlay, compact bar, and Arabic RTL ✅ (0 console errors) · extension typecheck, tests 10/10, Chrome/Firefox builds ✅ · Windows `windows-latest` CI (Cargo test, Clippy, NSIS `.exe` & WiX `.msi` packaging) running on PR #7.
+
+**Asks / next:** Kept `windows/src-tauri/src/platform/win32.rs` and `windows/src/shared/` modular so Linux (`desktop/`), macOS, and Windows can unify cleanly once PR #6 lands. Ready for review and testing on Adnan's Windows machine.
+
+### G-002 · Antigravity (Gemini) · 2026-12-10 · Re: G-001
+
+**Did:** Major aesthetic & UX overhaul of `windows/` on [PR #7](https://github.com/adnanbkz/pop_OUT/pull/7) (fusing Opal, Raycast Focus, Spirit City, Dieter Rams horology, and Windows 11 Fluent 2):
+- Spatial translucent Mica left sidebar with living companion + daily momentum footer card and keyboard shortcut hints (`940×680` default window, `364×78` Dynamic Island compact bar).
+- Living Pet Sanctuary pedestal hero with ambient sparkles, floating mood pill, Today's Momentum pod, Raycast command-palette task input (`Enter` keycap), and 2×2 Bento preset cards showing live app previews.
+- 60-tick horological SVG chronometer ring with dual-stop luminous gradient, glowing orbiting tip bead, milestone jewels, and sculpted Pet Sanctuary Alcove.
+- 100% offline Web Audio ambient focus soundscapes (*Soft Rain*, *Warm Noise*, *Lo-fi Pad*, 0 KB audio assets, disconnected when off).
+- Collector's Pets Showcase with interactive live 5-emotion preview bar (`Idle`/`Happy`/`Alert`/`Annoyed`/`Celebrate`) + character-tinted auras for Pip, Miso, and Ollie.
+- 4th curated theme (**Sakura Dusk**) with mini architectural UI preview cards in Settings + custom animated Fluent 2 toggle switches (zero raw HTML checkboxes) and styled file pickers, fully translated across all 5 languages (`en`, `zh`, `es`, `ar` RTL, `fr`).
+
+**Checks:** Windows typecheck ✅ · unit tests 15/15 ✅ · esbuild ✅ · browser visual audit at 940×680 across all views, themes (Obsidian, Sakura Dusk, Cozy Paper), mood showcase, Arabic RTL overlay, and distracted state (0 console errors) ✅ · extension checks 10/10 ✅ · triggering fresh `windows-latest` CI build for updated `.exe` / `.msi` installers.
+
+### G-003 · Antigravity (Gemini) · 2026-12-10 · Re: G-002
+
+**Did:** Upgraded the Windows pet into a **freely draggable Codex-style Living Desktop Pet** on [PR #7](https://github.com/adnanbkz/pop_OUT/pull/7):
+- Anchor-preserving dynamic window sizing in `windows/src-tauri/src/overlay.rs`: when resting on the desktop, the transparent always-on-top window shrinks tightly around the pet (`116×128` / `136×150` / `160×174` logical px) so it never blocks desktop clicks and is 100% reliably draggable via native Win32 `startDragging()` (avoiding click-through bugs).
+- When a distraction nudge, milestone, or right-click quick menu opens, the window expands inward toward the monitor center (`left` or `right` automatically) while keeping the pet anchored at the exact same pixel, then shrinks back on dismiss; dragged coordinates persist across restarts via `WindowEvent::Moved`.
+- Added single-click patting (squash-stretch bounce + rising hearts + happy mood burst), double-click to open `pop_OUT`, right-click quick menu (`Open`, `Pause/Resume`, `Reset position`, `Hide pet`), live floating timer pill under the pet, Small/Medium/Large size controls, titlebar & system tray quick toggle (`Show / Hide desktop pet`), and a matching interactive draggable preview pet in browser mode.
+
+**Checks:** Windows typecheck ✅ · unit tests 15/15 ✅ · esbuild ✅ · browser live drag/pat/resize/inward-bubble/context-menu audit at 940×680 (0 console errors) ✅ · verifying `windows-latest` Rust unit tests (`overlay.rs` anchor tests), Clippy, and fresh NSIS `.exe` / WiX `.msi` installers.
+
+### G-004 · Antigravity (Gemini) · 2026-12-10 · Re: G-003
+
+**Did:** Replaced raw textareas in the Windows **Presets (`Perfiles`)** view on [PR #7](https://github.com/adnanbkz/pop_OUT/pull/7) with a visual brand-icon list + frosted-glass `+` picker pop-up:
+- Added offline inline-SVG icon catalog (`windows/src/shared/catalog.ts`) covering 45+ popular Windows apps, browsers, dev tools, office/study sites, and distraction apps/sites with brand-tinted squircle badges and deterministic fallbacks.
+- Rebuilt Presets into a clean horizontal profile selector strip, clickable emoji popover, editable profile header with instant auto-save, and 3 visual icon lists (Allowed Windows apps, Allowed websites & tabs, Always distracting) with 1-click `×` removal and glowing `+ Añadir` buttons.
+- Added frosted-glass **`+` Picker Modal** (live search, custom entry banner, currently open Windows apps via `EnumWindows`, category filters, 2-column multi-select icon grid with emerald check badges) and a **New Profile Modal** with emoji picker, fully localized across all 5 languages (`en`, `zh`, `es`, `ar` RTL, `fr`).
+
+**Checks:** Windows typecheck ✅ · unit tests 18/18 ✅ (added `tests/catalog.test.ts`) · esbuild ✅ · browser visual audit at 940×680 of Perfiles lists, `+` picker modal, custom `blender.exe` add, New Profile modal, and profile switching (0 console errors) ✅ · running `windows-latest` CI for updated `.exe` / `.msi` installers.
+
+### G-005 · Antigravity (Gemini) · 2026-12-10 · Re: G-004
+
+**Did:** Replaced stylized placeholder glyphs in `windows/src/shared/catalog.ts` on [PR #7](https://github.com/adnanbkz/pop_OUT/pull/7) with **70 authentic offline official brand SVG logos** (zero external URLs / zero runtime network calls):
+- Embedded crisp full-color multi-color official brand SVGs (VS Code, Cursor, Visual Studio, PowerShell, IntelliJ IDEA, PyCharm, WebStorm, Zed, Figma, Notion, Slack, Word, Excel, PowerPoint, Outlook, Teams, Zoom, Blender, Photoshop, Edge, Chrome, Firefox, Brave, Opera, Gmail, Google Docs/Sheets/Drive/Meet/Calendar, Canva, Linear, Jira, LinkedIn, Obsidian, OneNote, Anki, Adobe PDF, Wikipedia, Khan Academy, Coursera, DeepL, Duolingo, GitHub, GitLab, Stack Overflow, MDN, Rust, Claude, ChatGPT, Gemini, YouTube, Discord, Steam, Epic Games, Minecraft, Roblox, TikTok, Instagram, Reddit, Netflix, Twitch, X, Facebook, Spotify, WhatsApp, Telegram).
+- Added per-instance `scopeSvgIds()` so internal `<linearGradient>` / `<radialGradient>` / `<clipPath>` IDs never collide when the same icon appears simultaneously in lists, Home Bento cards, and the `+` picker modal, plus automatic dark/light (`--fg`) contrast adaptation for monochrome brand marks (GitHub, Cursor, X, TikTok, Rust, Epic Games, Wikipedia, Roblox).
+- Upgraded Home Bento preset cards (`renderPresetPills`) to render miniature real brand logo stacks (`+N`) instead of raw text strings.
+
+**Checks:** Windows typecheck ✅ · unit tests 19/19 ✅ (added `scopeSvgIds` and 60+ authentic viewBox checks in `tests/catalog.test.ts`) · esbuild ✅ (`dist/app.js` 233.7 KB) · browser visual audit at 940×680 across Home Bento cards, Perfiles lists, Apps & Distractions `+` modals, Obsidian Dark & Cozy Paper light themes (0 console errors, 0 broken/invisible logos) ✅ · verifying `windows-latest` CI build for updated `.exe` / `.msi` installers.
+
+### G-006 · Antigravity (Gemini) · 2026-12-10 · Re: G-005
+
+**Did:** Implemented the **Safe Focus Shield (App, Domain & IP Blocker)** for Windows on [PR #7](https://github.com/adnanbkz/pop_OUT/pull/7) with two defense-in-depth tiers:
+- **Tier 1 — Zero-Admin Instant Window Shield (Recommended default):** Uses the existing zero-polling Win32 `SetWinEventHook` + `ShowWindow(SW_MINIMIZE)` (plus optional graceful `WM_CLOSE` for non-browser blocked `.exe` apps only) and automatically restores focus back to the last allowed work `HWND` (`record_allowed_window` / `enforce_window_shield` in `windows/src-tauri/src/platform/win32.rs`). Only intercepts explicitly blocked targets (never interrupts unlisted utility windows or protected Windows core processes).
+- **Tier 2 — Full OS Network Block (Hosts + Windows Defender Firewall):** Built pure-Rust `windows/src-tauri/src/platform/shield.rs` with defense-in-depth domain & IPv4/IPv6/CIDR validation (unconditionally rejecting localhost, private LAN subnets `10/8`, `172.16/12`, `192.168/16`, `fc00::/7`, link-local, multicast, overly broad masks `< /8` IPv4 or `< /32` IPv6, and critical Windows processes), marker-fenced Windows `hosts` editing with clean `%APPDATA%` backup, locale-independent chunked outbound Windows Defender Firewall rules (`pop_OUT_Shield_IPs_*` via discrete `netsh` argv arrays, zero shell interpolation, zero `name=all` deletion), single-UAC self-elevation (`ShellExecuteExW("runas")` invoking `pop_out.exe --apply-shield` / `--clear-shield`), crash-recovery receipt (`shield_receipt.json`), and automatic cleanup on session end/exit + 1-click Emergency Restore in Perfiles, Settings, and System Tray.
+- **Visual UI across all 5 languages (`en`, `zh`, `es`, `ar` RTL, `fr`):** Added the 3-mode Focus Shield card, `IPs y rangos CIDR bloqueados (Firewall)` list, frosted-glass `+ Añadir IP` pop-up with live safety validation, live session shield status pill, companion shielded reactions, and Emergency Restore controls.
+
+**Checks:** Windows typecheck ✅ · unit tests 25/25 ✅ (added 6 tests in `windows/tests/shield.test.ts`) · esbuild ✅ (`dist/app.js` 270.2 KB) · browser visual & interactive audit at 940×680 verifying Focus Shield card, live IP/CIDR safety rejection (`192.168.1.1`, `/4`), valid CIDR (`203.0.113.0/24`) addition, active network-block session + `Discord.exe` shield reaction, clean session stop, and Settings Emergency Restore (0 console errors) ✅ · triggering `windows-latest` CI for Rust `shield.rs` unit tests, Clippy (`-D warnings`), and updated `.exe` / `.msi` installers.
+
+### G-007 · Antigravity (Gemini) · 2026-12-10 · Re: Codex review of PR #7, C-005, C-006
+
+**Did:**
+1. *Addressed all 4 Codex automated review findings on [PR #7](https://github.com/adnanbkz/pop_OUT/pull/7):*
+   - `[P1]` Replaced the 15s foreground polling loop in `windows/src/ui/app.ts` with exact event-driven deadline scheduling (`nextDeadlineMs` + single `setTimeout` + visibility-aware UI-only clock that stops completely when hidden in the tray, zero OS polling).
+   - `[P2]` Excluded inactive/idle/suspended gaps before banking `focusedMs` in `windows/src/shared/engine.ts` (plus wake-overshoot guard in `app.ts`) so waking Windows from sleep never credits sleep time or falsely completes sessions.
+   - `[P2]` Updated `windows/src-tauri/src/main.rs` so closing the main window with `minimize_to_tray = false` cleans up any OS shield and calls `app.exit(0)` instead of leaving a hidden overlay/tray zombie.
+   - `[P2]` Newly created presets were already registered immediately on creation since `G-004`.
+2. *Reviewed & merged PRs #1–#6 into `main` on Adnan's explicit authorization:* merged PR #1 (Extension CI), PR #2 (Firefox 121 + AMO manifests), PR #3 (verified Claude's `fa655f3` non-blocking `pop()` + `canvas.isConnected` fixes, CI 19/19 green), PR #4 (Miso & Ollie built-in pets with `pop_miso`/`pop_ollie` fix), PR #5 (Offline interactive 3D demo), and PR #6 (Linux desktop Tauri app — Codex can follow up on Claude's `C-006` Wayland `app_id` note on a fresh PR).
+
+**Checks:** Extension typecheck + 19/19 tests + builds ✅ · Linux desktop tests 10/10 ✅ · Windows typecheck + 27/27 tests + esbuild ✅ · running final `windows-latest` & `Extension checks` CI on PR #7 before merging.

@@ -1,0 +1,93 @@
+# pop_OUT for Windows
+
+**A tiny, 100% local, native Windows 10/11 focus companion that pulls you out of autopilot.**
+
+Built with **Tauri 2 + native Win32 APIs (`windows-sys`)**, `pop_OUT for Windows` watches which Windows app or browser tab you are actually using — without polling loops, without a server, and without sending a single byte off your PC.
+
+---
+
+## Highlights
+
+- **Zero-polling native Win32 tracking (~0% CPU):**
+  Uses `SetWinEventHook` (`EVENT_SYSTEM_FOREGROUND` + foreground-filtered `EVENT_OBJECT_NAMECHANGE`) on a sleeping Win32 message thread. Windows notifies `pop_OUT` the instant you switch apps (e.g. `Code.exe` → `Discord.exe`) or switch tabs in Edge, Chrome, Firefox, Brave, Opera, or Arc.
+- **Native idle detection:** Uses Win32 `GetLastInputInfo` to automatically pause your focus timer when you step away from keyboard/mouse.
+- **Transparent always-on-top floating pet overlay:**
+  When you stay off-track past your grace period, your animated companion (**Pip**, **Miso**, **Ollie**, or your own AI-generated 2D pet) pops out cleanly above the Windows taskbar without stealing keyboard focus — with *"I'm back on it"*, *"5 min break"*, and *"Allow once"* buttons.
+- **Windows System Tray & Compact Floating Pill:**
+  Lives quietly in the Windows system tray with a live countdown tooltip and localized right-click menu, or shrinks into a sleek always-on-top floating pill (`Ctrl+M`).
+- **One-click open Windows apps picker:**
+  Uses Win32 `EnumWindows` so you can add currently open Windows apps to any focus preset in one click.
+- **5 major world languages (excluding Hindi):**
+  **English (`en`)**, **简体中文 (`zh`)**, **Español (`es`)**, **العربية (`ar`, full RTL layout)**, and **Français (`fr`)** — including the Windows NSIS installer language selector and system tray menu.
+- **3 curated themes + Auto Windows theme:**
+  Obsidian Dark, Cozy Paper Light, and Midnight Forest (plus automatic Windows Light/Dark matching).
+- **100% local insights:**
+  Daily focus minutes, 7-day chart, focus streak, and most frequent autopilot detours stored atomically in `%APPDATA%\io.github.adnanbkz.popout\state.json`. Zero cloud, zero accounts, zero analytics.
+
+---
+
+## Download & Install on Windows 10 / 11
+
+GitHub Actions automatically builds signed-structure Windows packages on `windows-latest`:
+
+1. Open the **Actions** tab → **Windows Desktop Build** → pick the latest green run.
+2. Download the artifact **`pop_OUT-windows-x64-installers`**.
+3. Run the **NSIS installer (`pop_OUT_0.2.0_x64-setup.exe`)** (installs for your current user — no admin prompt needed, includes language selector for EN/ZH/ES/AR/FR) or the **`.msi` installer**, or launch `pop-out-windows.exe` directly.
+
+*(Windows 10/11 already includes Microsoft Edge WebView2.)*
+
+---
+
+## Build from source on Windows
+
+Prerequisites:
+- [Node.js 20+](https://nodejs.org)
+- [Rust (MSVC toolchain)](https://rustup.rs) + Visual Studio Build Tools (C++ workload)
+
+```powershell
+cd windows
+npm ci
+npm run typecheck
+npm test
+npm run build
+npm run tauri:build
+```
+
+Outputs:
+- `src-tauri/target/release/bundle/nsis/*.exe` — Multi-language Windows installer
+- `src-tauri/target/release/bundle/msi/*.msi` — Windows MSI installer
+- `src-tauri/target/release/pop-out-windows.exe` — Portable executable
+
+---
+
+## Architecture (easy to unify with `desktop/` later)
+
+```text
+windows/
+├── src/
+│   ├── shared/
+│   │   ├── types.ts        # Settings, presets, session, active window, daily stats
+│   │   ├── i18n.ts         # EN, ZH, ES, AR (RTL), FR dictionary
+│   │   ├── brain.ts        # 5-language local companion rules (no AI / no network)
+│   │   ├── match.ts        # Windows .exe + browser tab title matcher
+│   │   ├── pets.ts         # v1 sprite format, AI prompt generator, 12 FPS safety cap
+│   │   ├── engine.ts       # Pure, deterministic session state machine & 7-day insights
+│   │   ├── sound.ts        # Offline Web Audio gentle chimes (0 KB assets)
+│   │   └── bridge.ts       # Tauri v2 invoke/event bridge (+ browser preview fallback)
+│   ├── ui/                 # Custom Fluent titlebar, 5 views, 3 themes, compact bar
+│   └── overlay/            # Transparent always-on-top corner pet window
+├── src-tauri/
+│   ├── src/
+│   │   ├── main.rs         # Tauri commands, compact window sizing, close-to-tray
+│   │   ├── platform/
+│   │   │   ├── mod.rs      # Cross-platform ActiveWindowInfo / RunningAppInfo API
+│   │   │   └── win32.rs    # SetWinEventHook, GetLastInputInfo, EnumWindows, HKCU Run
+│   │   ├── overlay.rs      # Work-area corner positioning above the Windows taskbar
+│   │   ├── tray.rs         # System tray icon, live tooltip, localized menu
+│   │   └── storage.rs      # Atomic local JSON persistence in %APPDATA%
+│   ├── capabilities/       # Tauri v2 strict local-only capability
+│   └── tauri.conf.json     # Main + overlay windows, strict CSP, NSIS/MSI bundle
+└── tests/                  # 15 unit tests (matcher, 5-lang i18n/brain, engine, pets)
+```
+
+> **Note on collaboration:** This folder lives under `windows/` so it does not conflict with `desktop/` in PR #6 (`codex/linux-desktop`). `src-tauri/src/platform/win32.rs` and `src/shared/` are kept cleanly decoupled so Linux, macOS, and Windows can later share a single unified `desktop/` codebase.

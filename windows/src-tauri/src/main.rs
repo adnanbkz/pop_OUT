@@ -1,0 +1,283 @@
+// Prevents an extra black console window on Windows release builds.
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod overlay;
+mod platform;
+mod storage;
+mod tray;
+
+use overlay::{ExpandedLayout, OverlayState, PetPosition};
+use platform::shield::{ShieldApplyResult, ShieldPlan, ShieldStatus};
+use platform::{ActiveWindowInfo, RunningAppInfo};
+use serde::Serialize;
+use serde_json::Value;
+use std::sync::{
+    atomic::{AtomicBool, Ordering},
+    Mutex,
+};
+use tauri::{AppHandle, Emitter, LogicalSize, Manager, Size, State, WindowEvent};
+use tray::TrayLabels;
+
+struct AppPrefs {
+    minimize_to_tray: AtomicBool,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct OverlayActionEvent {
+    action: String,
+    target: Option<String>,
+}
+
+#[tauri::command]
+fn load_state(app: AppHandle) -> Result<Option<String>, String> {
+    let dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| format!("app_data_dir failed: {e}"))?;
+    Ok(storage::read_state(&dir))
+}
+
+#[tauri::command]
+fn save_state(app: AppHandle, json: String) -> Result<(), String> {
+    let dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| format!("app_data_dir failed: {e}"))?;
+    storage::write_state_atomic(&dir, &json)
+}
+
+#[tauri::command]
+fn get_active_window() -> ActiveWindowInfo {
+    platform::query_active_window()
+}
+
+#[tauri::command]
+fn list_running_apps() -> Vec<RunningAppInfo> {
+    platform::list_running_apps()
+}
+
+#[tauri::command]
+fn sync_desktop_pet(
+    app: AppHandle,
+    overlay_state: State<'_, Mutex<OverlayState>>,
+    state: Value,
+) -> Result<(), String> {
+    overlay::sync_desktop_pet(&app, &overlay_state, state)
+}
+
+#[tauri::command]
+fn show_overlay(
+    app: AppHandle,
+    overlay_state: State<'_, Mutex<OverlayState>>,
+    payload: Value,
+) -> Result<(), String> {
+    overlay::show_overlay_bubble(&app, &overlay_state, payload)
+}
+
+#[tauri::command]
+fn dismiss_overlay_bubble(
+    app: AppHandle,
+    overlay_state: State<'_, Mutex<OverlayState>>,
+) -> Result<(), String> {
+    overlay::dismiss_bubble(&app, &overlay_state)
+}
+
+#[tauri::command]
+fn set_overlay_expanded(
+    app: AppHandle,
+    overlay_state: State<'_, Mutex<OverlayState>>,
+    expanded: bool,
+) -> Result<ExpandedLayout, String> {
+    overlay::set_expanded(&app, &overlay_state, expanded)
+}
+
+#[tauri::command]
+fn reset_pet_position(
+    app: AppHandle,
+    overlay_state: State<'_, Mutex<OverlayState>>,
+    corner: String,
+    pet_size: String,
+) -> Result<Option<PetPosition>, String> {
+    overlay::reset_pet_position(&app, &overlay_state, corner, pet_size)
+}
+
+#[tauri::command]
+fn hide_overlay(
+    app: AppHandle,
+    overlay_state: State<'_, Mutex<OverlayState>>,
+) -> Result<(), String> {
+    overlay::hide_overlay_window(&app, &overlay_state)
+}
+
+#[tauri::command]
+fn overlay_action(app: AppHandle, action: String, target: Option<String>) -> Result<(), String> {
+    if action == "open-main" {
+        tray::show_main_window(&app);
+        return Ok(());
+    }
+    app.emit_to("main", "overlay-action", OverlayActionEvent { action, target })
+        .map_err(|e| format!("emit overlay-action failed: {e}"))
+}
+
+#[tauri::command]
+fn update_tray(
+    app: AppHandle,
+    tooltip: String,
+    labels: TrayLabels,
+    has_session: bool,
+) -> Result<(), String> {
+    tray::update_tray_state(&app, &tooltip, &labels, has_session)
+}
+
+#[tauri::command]
+fn get_autostart() -> bool {
+    platform::get_autostart()
+}
+
+#[tauri::command]
+fn set_autostart(enabled: bool) -> bool {
+    platform::set_autostart(enabled)
+}
+
+#[tauri::command]
+fn record_allowed_window() {
+    platform::record_allowed_window();
+}
+
+#[tauri::command]
+fn enforce_window_shield(expected_process: String, close_app: bool) -> bool {
+    platform::enforce_window_shield(&expected_process, close_app)
+}
+
+#[tauri::command]
+fn get_shield_status(app: AppHandle) -> Result<ShieldStatus, String> {
+    let dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| format!("app_data_dir failed: {e}"))?;
+    Ok(platform::shield::get_shield_status(&dir))
+}
+
+#[tauri::command]
+fn apply_os_shield(app: AppHandle, plan: ShieldPlan) -> Result<ShieldApplyResult, String> {
+    let dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| format!("app_data_dir failed: {e}"))?;
+    Ok(platform::shield::apply_os_shield(&dir, plan))
+}
+
+#[tauri::command]
+fn clear_os_shield(app: AppHandle) -> Result<ShieldApplyResult, String> {
+    let dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| format!("app_data_dir failed: {e}"))?;
+    Ok(platform::shield::clear_os_shield(&dir))
+}
+
+#[tauri::command]
+fn set_minimize_to_tray(prefs: State<'_, AppPrefs>, enabled: bool) {
+    prefs.minimize_to_tray.store(enabled, Ordering::Relaxed);
+}
+
+#[tauri::command]
+fn hide_main_window(app: AppHandle) -> Result<(), String> {
+    if let Some(win) = app.get_webview_window("main") {
+        win.hide().map_err(|e| format!("hide main failed: {e}"))?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn set_compact_mode(app: AppHandle, compact: bool) -> Result<(), String> {
+    let win = app
+        .get_webview_window("main")
+        .ok_or_else(|| "main window not found".to_string())?;
+
+    if compact {
+        let _ = win.set_min_size(Some(Size::Logical(LogicalSize::new(300.0, 74.0))));
+        let _ = win.set_size(Size::Logical(LogicalSize::new(364.0, 78.0)));
+        let _ = win.set_always_on_top(true);
+    } else {
+        let _ = win.set_always_on_top(false);
+        let _ = win.set_min_size(Some(Size::Logical(LogicalSize::new(620.0, 560.0))));
+        let _ = win.set_size(Size::Logical(LogicalSize::new(940.0, 680.0)));
+        let _ = win.center();
+    }
+    Ok(())
+}
+
+fn main() {
+    if let Some(code) = platform::shield::maybe_handle_cli_shield_args() {
+        std::process::exit(code);
+    }
+
+    tauri::Builder::default()
+        .manage(AppPrefs {
+            minimize_to_tray: AtomicBool::new(true),
+        })
+        .manage(Mutex::new(OverlayState::default()))
+        .setup(|app| {
+            tray::init_tray(app.handle())?;
+
+            // Start zero-polling Win32 foreground & browser-tab event monitor
+            let handle = app.handle().clone();
+            platform::start_window_monitor(move |info| {
+                let _ = handle.emit_to("main", "win-active-changed", info);
+            });
+
+            Ok(())
+        })
+        .on_window_event(|window, event| match event {
+            WindowEvent::CloseRequested { api, .. } => {
+                if window.label() == "main" {
+                    let prefs = window.state::<AppPrefs>();
+                    if prefs.minimize_to_tray.load(Ordering::Relaxed) {
+                        api.prevent_close();
+                        let _ = window.hide();
+                    } else {
+                        if let Ok(dir) = window.app_handle().path().app_data_dir() {
+                            let _ = platform::shield::clear_os_shield(&dir);
+                        }
+                        window.app_handle().exit(0);
+                    }
+                } else if window.label() == "overlay" {
+                    api.prevent_close();
+                    let _ = window.hide();
+                }
+            }
+            WindowEvent::Moved(pos) if window.label() == "overlay" => {
+                let overlay_state = window.state::<Mutex<OverlayState>>();
+                overlay::handle_overlay_moved(window.app_handle(), &overlay_state, *pos);
+            }
+            _ => {}
+        })
+        .invoke_handler(tauri::generate_handler![
+            load_state,
+            save_state,
+            get_active_window,
+            list_running_apps,
+            sync_desktop_pet,
+            show_overlay,
+            dismiss_overlay_bubble,
+            set_overlay_expanded,
+            reset_pet_position,
+            hide_overlay,
+            overlay_action,
+            update_tray,
+            get_autostart,
+            set_autostart,
+            record_allowed_window,
+            enforce_window_shield,
+            get_shield_status,
+            apply_os_shield,
+            clear_os_shield,
+            set_minimize_to_tray,
+            hide_main_window,
+            set_compact_mode,
+        ])
+        .run(tauri::generate_context!())
+        .expect("could not launch pop_OUT for Windows");
+}

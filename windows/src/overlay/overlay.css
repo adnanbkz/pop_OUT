@@ -1,0 +1,422 @@
+/* Freely draggable, always-on-top Windows 11 Desktop Pet (Codex Pet style) */
+:root,
+[data-theme="obsidian"] {
+  --bubble-bg: rgba(13, 18, 29, 0.95);
+  --bubble-fg: #f8fafc;
+  --bubble-muted: #8b9bb4;
+  --bubble-border: rgba(255, 255, 255, 0.14);
+  --btn-bg: linear-gradient(135deg, #5eead4, #38bdf8);
+  --btn-fg: #032320;
+  --btn-ghost: rgba(255, 255, 255, 0.09);
+  --btn-ghost-fg: #e2e8f0;
+  --danger: #fb7185;
+  --shadow: 0 18px 42px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+[data-theme="paper"] {
+  --bubble-bg: rgba(255, 255, 255, 0.96);
+  --bubble-fg: #111827;
+  --bubble-muted: #64748b;
+  --bubble-border: rgba(15, 23, 42, 0.12);
+  --btn-bg: linear-gradient(135deg, #0d9488, #0284c7);
+  --btn-fg: #ffffff;
+  --btn-ghost: rgba(15, 23, 42, 0.07);
+  --btn-ghost-fg: #1e293b;
+  --danger: #e11d48;
+  --shadow: 0 14px 34px rgba(15, 23, 42, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+[data-theme="forest"] {
+  --bubble-bg: rgba(13, 27, 23, 0.95);
+  --bubble-fg: #ecfdf5;
+  --bubble-muted: #99b8af;
+  --bubble-border: rgba(110, 231, 183, 0.22);
+  --btn-bg: linear-gradient(135deg, #6ee7b7, #34d399);
+  --btn-fg: #03261d;
+  --btn-ghost: rgba(110, 231, 183, 0.13);
+  --btn-ghost-fg: #d1fae5;
+  --danger: #fb7185;
+  --shadow: 0 18px 42px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(167, 243, 208, 0.16);
+}
+
+[data-theme="sakura"] {
+  --bubble-bg: rgba(29, 20, 42, 0.95);
+  --bubble-fg: #fdf4ff;
+  --bubble-muted: #bda6d6;
+  --bubble-border: rgba(249, 168, 212, 0.24);
+  --btn-bg: linear-gradient(135deg, #f9a8d4, #fdba74);
+  --btn-fg: #2b0f22;
+  --btn-ghost: rgba(249, 168, 212, 0.14);
+  --btn-ghost-fg: #fce7f3;
+  --danger: #fda4af;
+  --shadow: 0 18px 44px rgba(8, 3, 16, 0.55), inset 0 1px 0 rgba(255, 228, 242, 0.16);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  background: transparent !important;
+  overflow: hidden;
+  user-select: none;
+  font-family: "Segoe UI Variable", "Segoe UI", "Microsoft YaHei UI", "Tahoma", system-ui, sans-serif;
+}
+
+.overlay-root {
+  direction: ltr;
+  width: 100%;
+  height: 100%;
+  padding: 8px 10px 10px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.overlay-root[data-expanded="false"] {
+  justify-content: center;
+  padding: 6px;
+}
+
+.overlay-root[data-side="right"] {
+  flex-direction: row-reverse;
+}
+
+.overlay-root[data-vertical="top"] {
+  align-items: flex-start;
+}
+
+html[dir="rtl"] .bubble,
+html[dir="rtl"] .quick-menu {
+  direction: rtl;
+  text-align: right;
+}
+
+/* ==================== SPEECH BUBBLE ==================== */
+
+.bubble {
+  flex: 1;
+  max-width: 288px;
+  background: var(--bubble-bg);
+  color: var(--bubble-fg);
+  border: 1px solid var(--bubble-border);
+  border-radius: 18px 18px 6px 18px;
+  padding: 12px 14px 13px;
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(20px);
+  animation: bubble-in 0.28s cubic-bezier(0.22, 1.32, 0.36, 1) both;
+}
+
+.bubble[hidden] {
+  display: none !important;
+}
+
+.bubble.leaving {
+  animation: bubble-out 0.18s ease-in both;
+}
+
+.overlay-root[data-side="right"] .bubble {
+  border-radius: 18px 18px 18px 6px;
+}
+
+.overlay-root[data-vertical="top"] .bubble {
+  border-radius: 18px 6px 18px 18px;
+}
+
+.overlay-root[data-side="right"][data-vertical="top"] .bubble {
+  border-radius: 6px 18px 18px 18px;
+}
+
+.bubble-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.brand-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: #5eead4;
+  flex: none;
+}
+
+.brand-dot[data-mood="alert"] { background: #f59e0b; }
+.brand-dot[data-mood="annoyed"] { background: #fb7185; }
+.brand-dot[data-mood="happy"] { background: #34d399; }
+.brand-dot[data-mood="celebrate"] { background: #facc15; }
+
+.bubble-brand {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: var(--bubble-muted);
+  flex: 1;
+}
+
+.bubble-x {
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--bubble-muted);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  transition: background 0.14s, color 0.14s;
+}
+
+.bubble-x:hover {
+  background: var(--btn-ghost);
+  color: var(--bubble-fg);
+}
+
+.bubble-text {
+  margin: 0 0 11px;
+  font-size: 13.5px;
+  line-height: 1.45;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.bubble-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.bubble-actions button {
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  border: 0;
+  border-radius: 999px;
+  padding: 6px 12px;
+  cursor: pointer;
+  transition: transform 0.12s ease, filter 0.12s ease;
+}
+
+.bubble-actions button:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.06);
+}
+
+.bubble-actions button.primary {
+  background: var(--btn-bg);
+  color: var(--btn-fg);
+}
+
+.bubble-actions button.ghost {
+  background: var(--btn-ghost);
+  color: var(--btn-ghost-fg);
+}
+
+/* ==================== RIGHT-CLICK QUICK MENU ==================== */
+
+.quick-menu {
+  min-width: 174px;
+  background: var(--bubble-bg);
+  border: 1px solid var(--bubble-border);
+  border-radius: 15px;
+  padding: 6px;
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(22px);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  animation: bubble-in 0.2s cubic-bezier(0.22, 1.25, 0.36, 1) both;
+}
+
+.quick-menu[hidden] {
+  display: none !important;
+}
+
+.qm-item {
+  width: 100%;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--bubble-fg);
+  padding: 7px 11px;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  text-align: start;
+  cursor: pointer;
+  transition: background 0.13s;
+}
+
+.qm-item:hover {
+  background: var(--btn-ghost);
+}
+
+.qm-item.danger {
+  color: var(--danger);
+}
+
+/* ==================== LIVING DRAGGABLE PET ==================== */
+
+.pet-column {
+  position: relative;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+
+.pet-hearts {
+  position: absolute;
+  top: -4px;
+  inset-inline: 0;
+  height: 36px;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.pet-heart {
+  position: absolute;
+  font-size: 15px;
+  color: #f9a8d4;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+  animation: heart-rise 0.95s ease-out forwards;
+}
+
+@keyframes heart-rise {
+  0% { transform: translateY(10px) scale(0.5); opacity: 0; }
+  25% { opacity: 1; }
+  100% { transform: translateY(-28px) scale(1.15); opacity: 0; }
+}
+
+.pet-stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  cursor: grab;
+  transition: transform 0.16s cubic-bezier(0.22, 1.4, 0.36, 1);
+}
+
+.pet-stage:hover {
+  transform: translateY(-2px) scale(1.03);
+}
+
+.pet-stage.dragging {
+  cursor: grabbing;
+  transform: translateY(-5px) rotate(-4deg) scale(1.06);
+}
+
+.pet-stage.patted {
+  animation: pet-pat 0.38s cubic-bezier(0.22, 1.4, 0.36, 1);
+}
+
+@keyframes pet-pat {
+  0% { transform: scale(1, 1); }
+  30% { transform: scale(1.14, 0.86); }
+  65% { transform: scale(0.95, 1.08) translateY(-6px); }
+  100% { transform: scale(1, 1); }
+}
+
+.pet-glow {
+  position: absolute;
+  inset: 10px;
+  border-radius: 999px;
+  background: radial-gradient(circle, rgba(94, 234, 212, 0.28), transparent 72%);
+  filter: blur(8px);
+  pointer-events: none;
+}
+
+.pet-glow[data-mood="alert"] {
+  background: radial-gradient(circle, rgba(245, 158, 11, 0.36), transparent 72%);
+}
+
+.pet-glow[data-mood="annoyed"] {
+  background: radial-gradient(circle, rgba(251, 113, 133, 0.42), transparent 72%);
+}
+
+.pet-glow[data-mood="celebrate"] {
+  background: radial-gradient(circle, rgba(250, 204, 21, 0.44), transparent 72%);
+}
+
+.pet-sprite {
+  position: relative;
+  z-index: 2;
+  filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.36));
+}
+
+.pet-shadow {
+  position: absolute;
+  bottom: 2px;
+  width: 64%;
+  height: 10px;
+  border-radius: 999px;
+  background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.32), transparent 74%);
+  pointer-events: none;
+}
+
+/* Tiny Glowing Focus Timer Pill under Pet's Feet */
+.pet-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--bubble-bg);
+  border: 1px solid var(--bubble-border);
+  color: var(--bubble-fg);
+  font-size: 11px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(16px);
+  cursor: grab;
+}
+
+.pet-pill[hidden] {
+  display: none !important;
+}
+
+.pet-pill-dot {
+  width: 6.5px;
+  height: 6.5px;
+  border-radius: 999px;
+  background: #94a3b8;
+}
+
+.pet-pill-dot[data-status="focus"] { background: #34d399; box-shadow: 0 0 8px #34d399; }
+.pet-pill-dot[data-status="distracted"] { background: #fb7185; box-shadow: 0 0 8px #fb7185; }
+.pet-pill-dot[data-status="paused"] { background: #fbbf24; }
+
+@keyframes bubble-in {
+  from { transform: scale(0.88) translateY(8px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+
+@keyframes bubble-out {
+  to { transform: scale(0.92) translateY(6px); opacity: 0; }
+}
+
+@keyframes pop-sprite {
+  from { background-position-x: 0; }
+  to { background-position-x: var(--pop-w); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bubble,
+  .bubble.leaving,
+  .quick-menu,
+  .pet-stage.patted,
+  .pet-sprite,
+  .pet-heart {
+    animation: none !important;
+  }
+}

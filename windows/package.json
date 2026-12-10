@@ -1,0 +1,25 @@
+{
+  "name": "pop-out-windows",
+  "version": "0.2.0",
+  "private": true,
+  "description": "pop_OUT for Windows: local-only, event-driven focus companion with Win32 active-window tracking, system tray, floating pet overlay, and 5 languages.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "watch": "node build.mjs --watch",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test tests/*.test.ts",
+    "tauri": "tauri",
+    "tauri:dev": "tauri dev",
+    "tauri:build": "tauri build"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.5.0"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.5.0",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.8.2"
+  }
+}
