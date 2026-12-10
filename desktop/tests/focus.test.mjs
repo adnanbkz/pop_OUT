@@ -34,3 +34,7 @@ test('a brief no-window event between distracting apps preserves the deadline', 
   assert.equal(distraction(gap, 'waiting', 21_000), null);
   assert.equal(distraction(gap, 'distracted', 21_000).deadline, 51_000);
 });
+
+test('the reminder uses the configured delay', () => {
+  assert.equal(distraction(null, 'distracted', 10_000, 60_000).deadline, 70_000);
+});

@@ -30,6 +30,14 @@
         <p id="picker-hint"></p>
         <ul id="allowed-apps" aria-label="Aplicaciones de trabajo"></ul>
         <button id="add-app" type="button" class="secondary" hidden></button>
+        <div class="reminder-field">
+          <label for="grace" data-copy="grace">Avisar tras</label>
+          <select id="grace">
+            <option value="10" data-copy="seconds10">10 segundos</option>
+            <option value="30" data-copy="seconds30" selected>30 segundos</option>
+            <option value="60" data-copy="seconds60">60 segundos</option>
+          </select>
+        </div>
       </fieldset>
       <button class="primary" type="submit" data-copy="start">Iniciar sesión</button>
     </form>

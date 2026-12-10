@@ -7,6 +7,7 @@ use tauri::{AppHandle, Emitter, Manager, State};
 pub struct FocusSnapshot {
     revision: u64,
     available: bool,
+    backend: Option<&'static str>,
     active: Option<String>,
     last_external: Option<String>,
 }
@@ -18,6 +19,28 @@ pub struct FocusState(Mutex<FocusSnapshot>);
 pub fn focus_snapshot(state: State<'_, FocusState>) -> FocusSnapshot {
     state.0.lock().unwrap().clone()
 }
+
+#[cfg(target_os = "linux")]
+fn publish(app: &AppHandle, backend: Option<&'static str>, active: Option<String>) {
+    let state = app.state::<FocusState>();
+    let mut current = state.0.lock().unwrap();
+    if current.backend == backend && current.active == active {
+        return;
+    }
+    if active.is_some() {
+        current.last_external = active.clone();
+    }
+    current.revision += 1;
+    current.backend = backend;
+    current.available = backend.is_some();
+    current.active = active;
+    let snapshot = current.clone();
+    drop(current);
+    let _ = app.emit("active-app", snapshot);
+}
+
+#[cfg(target_os = "linux")]
+mod wayland;
 
 #[cfg(target_os = "linux")]
 mod x11 {
@@ -79,30 +102,9 @@ mod x11 {
         }
     }
 
-    fn publish(app: &AppHandle, available: bool, active: Option<String>) {
-        let state = app.state::<FocusState>();
-        let mut current = state.0.lock().unwrap();
-        if current.available == available && current.active == active {
-            return;
-        }
-        if active.is_some() {
-            current.last_external = active.clone();
-        }
-        current.revision += 1;
-        current.available = available;
-        current.active = active;
-        let snapshot = current.clone();
-        drop(current);
-        let _ = app.emit("active-app", snapshot);
-    }
-
-    fn watch(app: &AppHandle) -> Result<(), Box<dyn Error>> {
-        let session = env::var("XDG_SESSION_TYPE").unwrap_or_default();
+    pub fn watch(app: &AppHandle) -> Result<(), Box<dyn Error>> {
         let display = env::var("DISPLAY").unwrap_or_default();
-        if session == "wayland"
-            || (session != "x11" && env::var_os("WAYLAND_DISPLAY").is_some())
-            || !(display.starts_with(':') || display.starts_with("unix:"))
-        {
+        if !(display.starts_with(':') || display.starts_with("unix:")) {
             return Ok(());
         }
 
@@ -124,7 +126,7 @@ mod x11 {
             });
             publish(
                 app,
-                available,
+                available.then_some("x11"),
                 if available {
                     active_class(&conn, root, &atoms)
                 } else {
@@ -143,18 +145,23 @@ mod x11 {
             }
         }
     }
-
-    pub fn start(app: AppHandle) {
-        std::thread::spawn(move || {
-            let _ = watch(&app);
-            publish(&app, false, None);
-        });
-    }
 }
 
 pub fn start(app: AppHandle) {
     #[cfg(target_os = "linux")]
-    x11::start(app);
+    std::thread::spawn(move || {
+        let session = std::env::var("XDG_SESSION_TYPE").unwrap_or_default();
+        let wayland = session == "wayland"
+            || (session != "x11"
+                && (std::env::var_os("WAYLAND_DISPLAY").is_some()
+                    || std::env::var_os("WAYLAND_SOCKET").is_some()));
+        let _ = if wayland {
+            wayland::watch(&app)
+        } else {
+            x11::watch(&app)
+        };
+        publish(&app, None, None);
+    });
     #[cfg(not(target_os = "linux"))]
     let _ = app;
 }

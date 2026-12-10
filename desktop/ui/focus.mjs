@@ -5,7 +5,7 @@ export function appPhase(snapshot, allowed) {
   return allowed.has(snapshot.active.toLowerCase()) ? 'running' : 'distracted';
 }
 
-export function distraction(current, phase, now) {
+export function distraction(current, phase, now, graceMs = 30_000) {
   // Some X11 window managers briefly clear the active window during a switch.
   if (phase === 'waiting' && current) {
     const waitingUntil = current.waitingUntil ?? now + 500;
@@ -14,7 +14,7 @@ export function distraction(current, phase, now) {
 
   if (phase !== 'distracted') return null;
   if (!current || (current.waitingUntil && now >= current.waitingUntil)) {
-    return { deadline: now + 30_000, notified: false };
+    return { deadline: now + graceMs, notified: false };
   }
   if (!current.waitingUntil) return current;
   return { deadline: current.deadline, notified: current.notified };

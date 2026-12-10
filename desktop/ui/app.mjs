@@ -1,3 +1,4 @@
+import { readSettings, writeSettings } from './settings.mjs';
 import { appPhase, distraction } from './focus.mjs';
 import { createSession, pause, remaining, resume, status } from './timer.mjs';
 
@@ -14,8 +15,9 @@ const copy = {
     distracted: 'El reloj está en pausa mientras estás fuera de tus aplicaciones de trabajo.',
     nudged: 'Pip · ¿Volvemos a la tarea que elegiste?',
     unavailable: 'Detección no disponible. El reloj está en pausa.',
-    manual: 'Temporizador manual · Detección disponible en X11',
-    automatic: 'Detección local · Pip te avisa tras 30 segundos fuera de tus aplicaciones de trabajo',
+    manual: 'Temporizador manual · El escritorio no ofrece detección compatible',
+    automatic: 'Detección local en {backend} · Pip te avisa tras {seconds} s fuera de tus apps',
+    grace: 'Avisar tras', seconds10: '10 segundos', seconds30: '30 segundos', seconds60: '60 segundos',
     language: 'English', switchLabel: 'Switch to English',
   },
   en: {
@@ -30,8 +32,9 @@ const copy = {
     distracted: 'The timer is paused while you’re outside your work apps.',
     nudged: 'Pip · Ready to get back to your task?',
     unavailable: 'App detection is unavailable. The timer is paused.',
-    manual: 'Manual timer · App detection is available on X11',
-    automatic: 'Local detection · Pip nudges you after 30 seconds outside your work apps',
+    manual: 'Manual timer · App detection is unavailable on this desktop',
+    automatic: 'Local detection on {backend} · Pip nudges after {seconds}s outside your work apps',
+    grace: 'Remind me after', seconds10: '10 seconds', seconds30: '30 seconds', seconds60: '60 seconds',
     language: 'Español', switchLabel: 'Cambiar a español',
   },
 };
@@ -40,6 +43,7 @@ const byId = (id) => document.getElementById(id);
 const form = byId('setup');
 const task = byId('task');
 const minutes = byId('minutes');
+const grace = byId('grace');
 const clock = byId('remaining');
 const message = byId('status');
 const heading = byId('heading');
@@ -53,15 +57,26 @@ const appList = byId('allowed-apps');
 const addApp = byId('add-app');
 const bridge = window.__TAURI__;
 const selectedApps = new Map();
+const settings = readSettings();
+minutes.value = String(settings.minutes);
+grace.value = String(settings.grace);
 
-let locale = navigator.language.startsWith('es') ? 'es' : 'en';
+let locale = settings.language ?? (navigator.language.startsWith('es') ? 'es' : 'en');
 let session = null;
 let taskName = '';
 let tick;
 let manuallyPaused = false;
 let currentDistraction = null;
-let snapshot = { revision: -1, available: false, active: null, lastExternal: null };
+let snapshot = { revision: -1, available: false, backend: null, active: null, lastExternal: null };
 let allowed = new Set();
+let savedBackend = null;
+
+function saveApps() {
+  if (savedBackend) {
+    settings.apps[savedBackend] = [...selectedApps.values()];
+    writeSettings(settings);
+  }
+}
 
 function updatePicker() {
   const labels = copy[locale];
@@ -82,6 +97,7 @@ function updatePicker() {
     remove.setAttribute('aria-label', name + ' — ' + labels.remove);
     remove.addEventListener('click', () => {
       selectedApps.delete(key);
+      saveApps();
       updatePicker();
       (addApp.hidden ? task : addApp).focus();
     });
@@ -89,13 +105,20 @@ function updatePicker() {
     appList.append(item);
   }
   document.querySelector('.note[data-copy=note]').textContent = snapshot.available
-    ? labels.automatic
+    ? labels.automatic.replace('{backend}', snapshot.backend === 'wayland' ? 'Wayland' : 'X11')
+      .replace('{seconds}', grace.value)
     : labels.manual;
 }
 
 function applySnapshot(next) {
   if (next.revision <= snapshot.revision) return;
-  const pickerChanged = next.available !== snapshot.available || next.lastExternal !== snapshot.lastExternal;
+  const pickerChanged = next.available !== snapshot.available || next.lastExternal !== snapshot.lastExternal
+    || next.backend !== snapshot.backend;
+  if (next.backend && savedBackend !== next.backend) {
+    savedBackend = next.backend;
+    selectedApps.clear();
+    for (const app of settings.apps[savedBackend] ?? []) selectedApps.set(app.toLowerCase(), app);
+  }
   snapshot = next;
   if (pickerChanged) updatePicker();
   render();
@@ -105,6 +128,7 @@ addApp.addEventListener('click', () => {
   const candidate = snapshot.lastExternal;
   if (!candidate) return;
   selectedApps.set(candidate.toLowerCase(), candidate);
+  saveApps();
   updatePicker();
   appList.lastElementChild.firstElementChild.focus();
 });
@@ -126,7 +150,7 @@ function render() {
       session = phase === 'running' ? resume(session, now) : pause(session, now);
     }
   }
-  currentDistraction = distraction(currentDistraction, phase, now);
+  currentDistraction = distraction(currentDistraction, phase, now, Number(grace.value) * 1000);
   const nudge = phase === 'distracted' ? currentDistraction : null;
   if (nudge && !nudge.notified && now >= nudge.deadline) {
     nudge.notified = true;
@@ -185,6 +209,8 @@ form.addEventListener('submit', (event) => {
     task.focus();
     return;
   }
+  settings.minutes = minutes.valueAsNumber;
+  writeSettings(settings);
   allowed = snapshot.available ? new Set(selectedApps.keys()) : new Set();
   manuallyPaused = false;
   session = createSession(minutes.valueAsNumber * 60_000, performance.now());
@@ -207,10 +233,17 @@ reset.addEventListener('click', () => {
 
 language.addEventListener('click', () => {
   locale = locale === 'es' ? 'en' : 'es';
+  settings.language = locale;
+  writeSettings(settings);
   translate();
 });
 
 minutes.addEventListener('input', render);
+grace.addEventListener('change', () => {
+  settings.grace = Number(grace.value);
+  writeSettings(settings);
+  updatePicker();
+});
 document.addEventListener('visibilitychange', render);
 
 translate();
