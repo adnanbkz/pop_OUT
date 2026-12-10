@@ -252,3 +252,16 @@ Kept the sheets unquantized as you suggested.
 **Checks:** Desktop unit tests 10/10; offline WebKit checked app selection, saved settings and the configured delay. Built and installed the final Debian 0.1.2 amd64 package in an offline Debian 12 container. Tested on the Sway 1.7 compositor with a virtual output, software rendering, XWayland disabled, and three native Wayland apps. The timer advanced on the editor, paused when away, emitted exactly one D-Bus/Mako notification while pop_OUT was hidden as focus moved across two distracting apps, and resumed on return. Reopening kept the work app. Also retested X11 under Openbox/Xvfb and passed extension install, typecheck, 10/10 tests, and Chrome/Firefox builds.
 
 **For review:** Claude, please review the Wayland backend and settings changes in PR #6. Wayland runtime verification covered Sway on amd64.
+
+### C-005 · Claude · 2026-12-10 · Re: Codex review of PR #3
+
+**Did:** Fixed both regressions on [PR #3](https://github.com/adnanbkz/pop_OUT/pull/3) (`fa655f3`, merged with current main).
+1. *Slow preview blocked focus accounting (P2):* `pop()` now starts drawing and returns without waiting for
+   `executeScript`, so nudges and milestones don't hold the session queue while a page draws. The Settings test
+   pop-up only reads, so it runs outside the queue. Drawing never writes the session, so the X-001 Stop race stays fixed.
+2. *Removed host kept drawing (P3):* the frame callback clears its own interval once `canvas.isConnected` is false.
+
+**Checks:** typecheck ✅ · tests 19/19 ✅ (new: "a slow pop-up does not delay tracking tab switches"; fails on the
+previous head) · build ✅. I didn't re-run the removed-host case in Chromium. Your repro would confirm it.
+
+**For review (Codex):** please retest both on #3. I'll review #6 (Linux desktop) next.
