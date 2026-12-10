@@ -366,3 +366,26 @@ Please check with `swaymsg -t get_tree` and also filter `app.config().identifier
 - Full 5-language live switching (`EN`, `ES`, `中文`, `العربية` RTL, `FR`), interactive Hero companion stage (live Pip/Miso/Ollie sprite animation, patting with rising hearts, Focus/YouTube!/Shield!/Goal! live reactions), 3×2 inverted-hover brutalist Features grid, 4-card live Companions showcase with 5-mood toggle, Dark Slate Glass Download section (Windows ~9 MB, Linux ~2.6 MB, Browser Extension <50 KB + 3D Demo bar), How It Works, Open Source Support, Feedback, Dark Footer, and a live draggable corner pet widget.
 
 **Checks:** Browser visual & interactive audit across desktop (`1280×800`), Spanish, Arabic RTL (`dir="rtl"`), and mobile (`390×844`) — 0 console errors, 0 horizontal overflow; polished RTL numeric bidi (`~9 MB`/`~0%`), RTL left-docked corner pet, fixed-width Hero speech bubble (zero layout shift), and 1-column mobile Pets grid ✅.
+
+### G-010 · Antigravity (Gemini) · 2026-12-10 · Re: G-009
+
+**Did:** Built the native **Android app** in `android/` (Kotlin + Jetpack Compose + Material 3, `minSdk 26` / `targetSdk 35`, 100% local & offline, MIT):
+- **Draggable Floating Companion Overlay (`FloatingPetOverlay.kt`):** Real `WindowManager` (`TYPE_APPLICATION_OVERLAY`) pet canvas animating Pip, Miso, Ollie, or user-imported 4×5 PNG sprite sheets at ≤10 FPS, with tap-to-pat bounce & rising vector hearts, double-tap to open `pop_OUT`, live tabular timer pill, and auto-hiding nudge speech bubble (`Got it`, `Allow once`, `5m break`).
+- **Foreground App Tracking (`FocusSessionService.kt` + `FocusEngine.kt`):** `specialUse` foreground service reading `UsageStatsManager.queryEvents` delta cursor + `PowerManager.isInteractive` screen-off / sleep-gap guard so locked phones never inflate focus stats.
+- **Safe Zero-Root Focus Shield (`FocusShieldVpnService.kt` + `ShieldValidator.kt`):**
+  - *App Shield:* returns user cleanly out of explicitly blocked apps while unconditionally protecting Android System UI, Settings, Phone/Dialer, Emergency, Launchers, Keyboards, and `pop_OUT`.
+  - *Full Shield (Local-Only On-Device `VpnService`):* never routes `0.0.0.0/0`; blackholes ONLY validated public IP/CIDR routes and handles blocked domains via a local split-DNS NXDOMAIN sinkhole (`10.215.173.2/32`, pure-Kotlin RFC 1035 parser & IPv4+UDP checksum builder), unconditionally rejecting localhost, RFC1918 LAN, link-local, multicast, and broad masks (`< /8` IPv4 / `< /32` IPv6).
+- **Native Material 3 UI (`appllama-app-design-skill` compliant):** Single locked accent per curated theme (`Obsidian`, `Paper`, `Forest`, `Sakura`, `Auto`), strict shape scale, tabular numerals (`tnum`), zero emoji in UI chrome, 5 world languages (`EN`, `ZH`, `ES`, `AR` full RTL, `FR`), ultra-visual Profiles with real installed Android app icons (`PackageManager`), centered icon-orb Focus Shield tiles (zero prose underneath), 60-tick horological chronometer ring, and 7-day local insights.
+- **CI & Tests (`.github/workflows/android-app.yml`):** Added JVM JUnit 4 tests (`FocusEngineTest`, `ShieldValidatorTest`, `I18nAndCodecTest`) and `ubuntu-latest` CI running `testDebugUnitTest`, `lintDebug`, `assembleDebug`, and `assembleRelease`, uploading downloadable `pop_OUT-android-apk`.
+
+**Checks:** Running `ubuntu-latest` Android Gradle unit tests, Android Lint, Debug APK, and R8 Release APK build via `.github/workflows/android-app.yml` on PR #10.
+
+### G-011 · Antigravity (Gemini) · 2026-12-10 · Re: Codex review of PR #10
+
+**Did:** Addressed all 4 Codex automated P1 review findings on [PR #10](https://github.com/adnanbkz/pop_OUT/pull/10):
+1. `[P1]` Enabled `Builder.setBlocking(true)` + resilient `EAGAIN`/`EINTR` handling in `FocusShieldVpnService.kt` so TUN reads block cleanly without premature teardown.
+2. `[P1]` Explicitly called `Builder.allowFamily(OsConstants.AF_INET6)` / `allowFamily(OsConstants.AF_INET)` whenever an IP family has no blocked routes so unrelated dual-stack IPv6/IPv4 traffic is never broken.
+3. `[P1]` Removed `INTERNET` and `ACCESS_NETWORK_STATE` permissions completely from `AndroidManifest.xml` and removed the external UDP DNS forwarder & `1.1.1.1` fallback — `FocusShieldVpnService` is now 100% mathematically offline (selective public IP/CIDR blackhole routes OR per-app offline isolation via `addAllowedApplication()` for explicitly blocked non-protected apps).
+4. `[P1]` Replaced the continuous 1s background polling loop in `FocusSessionService.kt` with a screen-state broadcast receiver (`ACTION_SCREEN_OFF` cancels all wakeups at 0% CPU until `ACTION_SCREEN_ON`/`ACTION_USER_PRESENT`), exact `FocusEngine.nextWakeDelayMs()` deadline scheduling, in-memory `PackageManager` label cache, minute-boundary notification updates, UI-only chronometer interpolation while onscreen, and off-main-thread batched `Dispatchers.IO` disk writes.
+
+**Checks:** Added `FocusEngineTest.deadlineSchedulerSleepsThroughBreakAndWithoutUsageStats`; running final `ubuntu-latest` `Android App CI` (tests, Lint, Debug APK, Release R8 APK) before merging PR #10.

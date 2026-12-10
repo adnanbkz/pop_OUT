@@ -1,0 +1,137 @@
+package io.github.adnanbkz.popout
+
+import android.Manifest
+import android.net.VpnService
+import android.os.Build
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import io.github.adnanbkz.popout.service.AppRuntime
+import io.github.adnanbkz.popout.service.PermissionSnapshot
+import io.github.adnanbkz.popout.service.PermissionsHelper
+import io.github.adnanbkz.popout.ui.PopOutApp
+
+class MainActivity : ComponentActivity() {
+
+    private var permissionSnapshot by mutableStateOf(
+        PermissionSnapshot(
+            overlay = false,
+            usageStats = false,
+            notifications = false,
+            vpnPrepared = false
+        )
+    )
+
+    private val notifPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) {
+        refreshPermissions()
+    }
+
+    private val vpnConsentLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) {
+        refreshPermissions()
+        val session = AppRuntime.session.value
+        if (session.active && PermissionsHelper.isVpnPrepared(this)) {
+            AppRuntime.syncVpnForPreset(this, AppRuntime.activePreset())
+        }
+    }
+
+    private val spritePickerLauncher = registerForActivityResult(
+        ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri != null) {
+            val idx = AppRuntime.state.value.customPets.size + 1
+            AppRuntime.importCustomPet(uri, "Pet $idx")
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        AppRuntime.ensureInit(this)
+        refreshPermissions()
+
+        setContent {
+            var lastDark by remember { mutableStateOf<Boolean?>(null) }
+
+            PopOutApp(
+                permissions = permissionSnapshot,
+                onRequestOverlayPermission = { PermissionsHelper.openOverlaySettings(this) },
+                onRequestUsagePermission = { PermissionsHelper.openUsageStatsSettings(this) },
+                onRequestNotificationPermission = { requestNotifications() },
+                onRequestVpnPermission = { requestVpnConsent() },
+                onPickCustomSprite = { spritePickerLauncher.launch("image/*") },
+                onThemeDarkChanged = { isDark ->
+                    if (lastDark != isDark) {
+                        lastDark = isDark
+                    }
+                }
+            )
+
+            LaunchedEffect(lastDark) {
+                val dark = lastDark ?: return@LaunchedEffect
+                if (dark) {
+                    enableEdgeToEdge(
+                        statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+                        navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+                    )
+                } else {
+                    enableEdgeToEdge(
+                        statusBarStyle = SystemBarStyle.light(
+                            android.graphics.Color.TRANSPARENT,
+                            android.graphics.Color.TRANSPARENT
+                        ),
+                        navigationBarStyle = SystemBarStyle.light(
+                            android.graphics.Color.TRANSPARENT,
+                            android.graphics.Color.TRANSPARENT
+                        )
+                    )
+                }
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        refreshPermissions()
+    }
+
+    private fun refreshPermissions() {
+        permissionSnapshot = PermissionsHelper.snapshot(this)
+    }
+
+    private fun requestNotifications() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (!PermissionsHelper.hasNotificationPermission(this)) {
+                notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            } else {
+                refreshPermissions()
+            }
+        } else {
+            PermissionsHelper.openAppNotificationSettings(this)
+        }
+    }
+
+    private fun requestVpnConsent() {
+        val prepareIntent = try {
+            VpnService.prepare(this)
+        } catch (_: Exception) {
+            null
+        }
+        if (prepareIntent != null) {
+            vpnConsentLauncher.launch(prepareIntent)
+        } else {
+            refreshPermissions()
+        }
+    }
+}

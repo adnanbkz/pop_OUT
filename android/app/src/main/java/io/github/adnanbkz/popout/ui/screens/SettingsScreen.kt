@@ -1,0 +1,437 @@
+package io.github.adnanbkz.popout.ui.screens
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import io.github.adnanbkz.popout.model.AppThemeMode
+import io.github.adnanbkz.popout.model.Lang
+import io.github.adnanbkz.popout.model.PersistedState
+import io.github.adnanbkz.popout.model.Settings
+import io.github.adnanbkz.popout.service.PermissionSnapshot
+import io.github.adnanbkz.popout.ui.theme.LocalPopOutPalette
+import io.github.adnanbkz.popout.ui.theme.paletteFor
+import io.github.adnanbkz.popout.ui.theme.tr
+import kotlin.math.roundToInt
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun SettingsScreen(
+    state: PersistedState,
+    permissions: PermissionSnapshot,
+    onSetLanguage: (Lang) -> Unit,
+    onSetTheme: (AppThemeMode) -> Unit,
+    onUpdateSettings: ((Settings) -> Settings) -> Unit,
+    onRequestOverlayPermission: () -> Unit,
+    onRequestUsagePermission: () -> Unit,
+    onRequestNotificationPermission: () -> Unit,
+    onRequestVpnPermission: () -> Unit,
+    onEmergencyRestore: () -> Unit
+) {
+    val palette = LocalPopOutPalette.current
+    val scroll = rememberScrollState()
+    var restoredBanner by remember { mutableStateOf(false) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(scroll)
+            .padding(horizontal = 20.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Text(
+            text = tr("nav_settings"),
+            style = MaterialTheme.typography.headlineMedium,
+            color = palette.textPrimary
+        )
+
+        // 5 World Languages (EN, ZH, ES, AR RTL, FR)
+        Surface(
+            shape = RoundedCornerShape(20.dp),
+            color = palette.surface,
+            border = BorderStroke(1.dp, palette.border),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    text = tr("settings_language"),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = palette.textPrimary
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Lang.entries.forEach { lang ->
+                        val active = state.settings.lang == lang
+                        Surface(
+                            shape = CircleShape,
+                            color = if (active) palette.accent else palette.surfaceElevated,
+                            border = BorderStroke(1.dp, if (active) palette.accent else palette.border),
+                            modifier = Modifier
+                                .height(40.dp)
+                                .clip(CircleShape)
+                                .clickable { onSetLanguage(lang) }
+                        ) {
+                            Box(
+                                modifier = Modifier.padding(horizontal = 16.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = lang.nativeName,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = if (active) palette.onAccent else palette.textPrimary
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 5 Visual Theme Cards
+        Surface(
+            shape = RoundedCornerShape(20.dp),
+            color = palette.surface,
+            border = BorderStroke(1.dp, palette.border),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    text = tr("settings_theme"),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = palette.textPrimary
+                )
+                val themeItems = listOf(
+                    AppThemeMode.AUTO to "theme_auto",
+                    AppThemeMode.OBSIDIAN to "theme_obsidian",
+                    AppThemeMode.PAPER to "theme_paper",
+                    AppThemeMode.FOREST to "theme_forest",
+                    AppThemeMode.SAKURA to "theme_sakura"
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    themeItems.forEach { (mode, labelKey) ->
+                        val active = state.settings.theme == mode
+                        val preview = paletteFor(mode, systemDark = true)
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = if (active) palette.accentContainer else palette.surfaceElevated,
+                            border = BorderStroke(
+                                width = if (active) 1.5.dp else 1.dp,
+                                color = if (active) palette.accent else palette.border
+                            ),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(14.dp))
+                                .clickable { onSetTheme(mode) }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(18.dp)
+                                        .clip(CircleShape)
+                                        .background(preview.bg)
+                                        .padding(3.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .clip(CircleShape)
+                                            .background(preview.accent)
+                                    )
+                                }
+                                Text(
+                                    text = tr(labelKey),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = palette.textPrimary
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Android Permissions Hub
+        Surface(
+            shape = RoundedCornerShape(20.dp),
+            color = palette.surface,
+            border = BorderStroke(1.dp, palette.border),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = tr("settings_permissions"),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = palette.textPrimary
+                )
+                PermissionActionRow(
+                    label = tr("perm_overlay"),
+                    granted = permissions.overlay,
+                    onGrant = onRequestOverlayPermission
+                )
+                PermissionActionRow(
+                    label = tr("perm_usage"),
+                    granted = permissions.usageStats,
+                    onGrant = onRequestUsagePermission
+                )
+                PermissionActionRow(
+                    label = tr("perm_notif"),
+                    granted = permissions.notifications,
+                    onGrant = onRequestNotificationPermission
+                )
+                PermissionActionRow(
+                    label = tr("perm_vpn"),
+                    granted = permissions.vpnPrepared,
+                    onGrant = onRequestVpnPermission
+                )
+            }
+        }
+
+        // Timing & Haptics Controls (Native Material 3 Sliders & Switch)
+        Surface(
+            shape = RoundedCornerShape(20.dp),
+            color = palette.surface,
+            border = BorderStroke(1.dp, palette.border),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    text = tr("settings_behavior"),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = palette.textPrimary
+                )
+
+                TimingSliderRow(
+                    label = tr("settings_grace"),
+                    value = state.settings.graceSec,
+                    range = 3f..30f,
+                    unit = tr("sec_short"),
+                    onChanged = { v -> onUpdateSettings { it.copy(graceSec = v) } }
+                )
+                TimingSliderRow(
+                    label = tr("settings_repeat"),
+                    value = state.settings.repeatSec,
+                    range = 20f..180f,
+                    unit = tr("sec_short"),
+                    onChanged = { v -> onUpdateSettings { it.copy(repeatSec = v) } }
+                )
+                TimingSliderRow(
+                    label = tr("settings_idle"),
+                    value = state.settings.idlePauseSec,
+                    range = 60f..300f,
+                    unit = tr("sec_short"),
+                    onChanged = { v -> onUpdateSettings { it.copy(idlePauseSec = v) } }
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = tr("settings_haptics"),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = palette.textPrimary
+                    )
+                    Switch(
+                        checked = state.settings.hapticsEnabled,
+                        onCheckedChange = { enabled -> onUpdateSettings { it.copy(hapticsEnabled = enabled) } },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = palette.onAccent,
+                            checkedTrackColor = palette.accent
+                        )
+                    )
+                }
+            }
+        }
+
+        // Emergency Shield Restore
+        OutlinedButton(
+            onClick = {
+                onEmergencyRestore()
+                restoredBanner = true
+            },
+            shape = CircleShape,
+            border = BorderStroke(1.dp, palette.danger.copy(alpha = 0.65f)),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.danger),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+        ) {
+            Icon(Icons.Rounded.RestartAlt, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = if (restoredBanner) tr("settings_restored") else tr("settings_emergency_restore"),
+                style = MaterialTheme.typography.labelLarge
+            )
+        }
+
+        // 100% Local Offline Privacy Badge
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 4.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Lock,
+                contentDescription = null,
+                tint = palette.textMuted,
+                modifier = Modifier.size(14.dp)
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+                text = tr("settings_privacy_badge"),
+                style = MaterialTheme.typography.labelMedium,
+                color = palette.textMuted
+            )
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+    }
+}
+
+@Composable
+fun PermissionActionRow(
+    label: String,
+    granted: Boolean,
+    onGrant: () -> Unit
+) {
+    val palette = LocalPopOutPalette.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(palette.surfaceElevated)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = palette.textPrimary
+        )
+        Surface(
+            shape = CircleShape,
+            color = if (granted) palette.accentContainer else palette.accent,
+            modifier = Modifier
+                .clip(CircleShape)
+                .clickable(enabled = !granted, onClick = onGrant)
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                if (granted) {
+                    Icon(
+                        imageVector = Icons.Rounded.CheckCircle,
+                        contentDescription = null,
+                        tint = palette.accent,
+                        modifier = Modifier.size(14.dp)
+                    )
+                }
+                Text(
+                    text = if (granted) tr("perm_granted") else tr("perm_grant"),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (granted) palette.accent else palette.onAccent
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TimingSliderRow(
+    label: String,
+    value: Int,
+    range: ClosedFloatingPointRange<Float>,
+    unit: String,
+    onChanged: (Int) -> Unit
+) {
+    val palette = LocalPopOutPalette.current
+    Column {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(text = label, style = MaterialTheme.typography.bodyMedium, color = palette.textSecondary)
+            Text(
+                text = "$value$unit",
+                style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                color = palette.accent
+            )
+        }
+        Slider(
+            value = value.toFloat().coerceIn(range.start, range.endInclusive),
+            onValueChange = { onChanged(it.roundToInt()) },
+            valueRange = range,
+            colors = SliderDefaults.colors(
+                thumbColor = palette.accent,
+                activeTrackColor = palette.accent,
+                inactiveTrackColor = palette.border
+            )
+        )
+    }
+}

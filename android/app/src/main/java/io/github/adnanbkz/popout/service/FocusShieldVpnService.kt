@@ -1,0 +1,278 @@
+package io.github.adnanbkz.popout.service
+
+import android.content.Context
+import android.content.Intent
+import android.net.VpnService
+import android.os.ParcelFileDescriptor
+import android.system.ErrnoException
+import android.system.OsConstants
+import io.github.adnanbkz.popout.core.ShieldValidator
+import io.github.adnanbkz.popout.model.ShieldRuntimeStatus
+import io.github.adnanbkz.popout.model.ValidatedIpRoute
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import java.io.FileInputStream
+import java.io.InterruptedIOException
+import java.util.concurrent.atomic.AtomicBoolean
+
+/**
+ * 100% offline, zero-INTERNET-permission local-only VpnService for Focus Shield.
+ *
+ * Safety architecture:
+ * - Zero INTERNET permission in AndroidManifest: cannot transmit a single byte off-device.
+ * - Zero external VPN server, zero custom DNS client, zero public resolver fallbacks.
+ * - Uses Builder.setBlocking(true) so TUN reads block cleanly without EAGAIN teardown.
+ * - Calls Builder.allowFamily(AF_INET6 / AF_INET) whenever an IP family has no blocked routes
+ *   so unrelated IPv6/IPv4 traffic continues uninterrupted.
+ * - Mode A (Public IP/CIDR routes configured): adds ONLY validated public blocked IP/CIDR routes
+ *   and drops matching packets locally in RAM (never routes 0.0.0.0/0).
+ * - Mode B (Blocked apps only, no global IP routes): isolates ONLY non-protected explicitly
+ *   blocked app packages via addAllowedApplication(pkg) into the local blackhole TUN while
+ *   every other app on the phone bypasses the VPN completely.
+ * - Automatically destroyed by Android OS on Stop, crash, or reboot.
+ */
+class FocusShieldVpnService : VpnService() {
+
+    private var tunInterface: ParcelFileDescriptor? = null
+    private var readerThread: Thread? = null
+    private val running = AtomicBoolean(false)
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        when (intent?.action) {
+            ACTION_STOP -> {
+                teardown()
+                stopSelf()
+                return START_NOT_STICKY
+            }
+            ACTION_START -> {
+                val rawApps = intent.getStringArrayListExtra(EXTRA_BLOCKED_APPS).orEmpty()
+                val rawIps = intent.getStringArrayListExtra(EXTRA_IPS).orEmpty()
+                startShield(rawApps, rawIps)
+                return START_NOT_STICKY
+            }
+        }
+        return START_NOT_STICKY
+    }
+
+    override fun onRevoke() {
+        teardown()
+        stopSelf()
+        super.onRevoke()
+    }
+
+    override fun onDestroy() {
+        teardown()
+        super.onDestroy()
+    }
+
+    private fun startShield(rawApps: List<String>, rawIps: List<String>) {
+        teardown()
+
+        val validIps = rawIps.mapNotNull { ShieldValidator.validatePublicIpOrCidr(it) }
+        val validApps = rawApps
+            .map { it.trim() }
+            .filter { it.isNotEmpty() && !ShieldValidator.isProtectedPackage(it) }
+            .distinct()
+
+        if (validIps.isEmpty() && validApps.isEmpty()) {
+            _status.value = ShieldRuntimeStatus(vpnActive = false)
+            stopSelf()
+            return
+        }
+
+        val pfd = if (validIps.isNotEmpty()) {
+            buildSelectiveIpBlackholeTun(validIps)
+        } else {
+            buildPerAppOfflineBlackholeTun(validApps)
+        }
+
+        if (pfd == null) {
+            _status.value = ShieldRuntimeStatus(vpnActive = false)
+            stopSelf()
+            return
+        }
+
+        tunInterface = pfd
+        running.set(true)
+        _status.value = ShieldRuntimeStatus(
+            vpnActive = true,
+            blockedDomainsCount = if (validIps.isEmpty()) validApps.size else 0,
+            blockedIpsCount = validIps.size,
+            blockedHits = 0,
+            lastBlockedTarget = null
+        )
+
+        readerThread = Thread({ runBlackholeLoop(pfd) }, "popout-shield-tun").apply {
+            isDaemon = true
+            start()
+        }
+    }
+
+    /**
+     * Routes ONLY validated public IP/CIDR ranges into the local blackhole TUN.
+     * Explicitly calls allowFamily() for any IP family without blocked routes so
+     * dual-stack IPv4/IPv6 traffic to unrelated services is never disrupted.
+     */
+    private fun buildSelectiveIpBlackholeTun(ipRoutes: List<ValidatedIpRoute>): ParcelFileDescriptor? {
+        return try {
+            val hasIpv4 = ipRoutes.any { !it.isIpv6 }
+            val hasIpv6 = ipRoutes.any { it.isIpv6 }
+
+            val builder = Builder()
+                .setSession("pop_OUT Focus Shield")
+                .setMtu(1500)
+                .setBlocking(true)
+
+            if (hasIpv4) {
+                builder.addAddress(TUN_IPV4_LOCAL, 30)
+            } else {
+                builder.allowFamily(OsConstants.AF_INET)
+            }
+
+            if (hasIpv6) {
+                builder.addAddress(TUN_IPV6_LOCAL, 126)
+            } else {
+                builder.allowFamily(OsConstants.AF_INET6)
+            }
+
+            try {
+                builder.addDisallowedApplication(packageName)
+            } catch (_: Exception) {
+                // Non-fatal
+            }
+
+            for (route in ipRoutes) {
+                try {
+                    builder.addRoute(route.address, route.prefixLength)
+                } catch (_: Exception) {
+                    // Skip any route rejected by OS kernel
+                }
+            }
+
+            builder.establish()
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    /**
+     * Per-app offline blackhole: ONLY explicitly selected non-protected blocked apps are attached
+     * via addAllowedApplication(). Every other app on the phone bypasses the TUN completely.
+     */
+    private fun buildPerAppOfflineBlackholeTun(blockedApps: List<String>): ParcelFileDescriptor? {
+        return try {
+            val builder = Builder()
+                .setSession("pop_OUT Focus Shield")
+                .setMtu(1500)
+                .setBlocking(true)
+                .addAddress(TUN_IPV4_LOCAL, 30)
+                .addAddress(TUN_IPV6_LOCAL, 126)
+                .addRoute("0.0.0.0", 0)
+                .addRoute("::", 0)
+
+            var addedCount = 0
+            for (pkg in blockedApps) {
+                if (ShieldValidator.isProtectedPackage(pkg)) continue
+                try {
+                    builder.addAllowedApplication(pkg)
+                    addedCount++
+                } catch (_: Exception) {
+                    // App not installed on this device; skip cleanly
+                }
+            }
+            if (addedCount == 0) return null
+            builder.establish()
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun runBlackholeLoop(pfd: ParcelFileDescriptor) {
+        val input = FileInputStream(pfd.fileDescriptor)
+        val buf = ByteArray(4096)
+
+        while (running.get()) {
+            try {
+                val len = input.read(buf)
+                if (len < 0) break
+                if (len < 20) continue
+
+                val version = (buf[0].toInt() ushr 4) and 0x0F
+                val target = if (version == 4) {
+                    "${buf[16].toInt() and 0xFF}.${buf[17].toInt() and 0xFF}.${buf[18].toInt() and 0xFF}.${buf[19].toInt() and 0xFF}"
+                } else {
+                    "IPv6"
+                }
+                recordHit(target)
+            } catch (e: InterruptedIOException) {
+                if (!running.get()) break
+            } catch (e: Exception) {
+                val cause = e.cause
+                if (cause is ErrnoException && (cause.errno == OsConstants.EAGAIN || cause.errno == OsConstants.EINTR)) {
+                    if (!running.get()) break
+                    continue
+                }
+                // Expected when TUN fd closes during teardown
+                break
+            }
+        }
+    }
+
+    private fun recordHit(target: String) {
+        val cur = _status.value
+        _status.value = cur.copy(
+            blockedHits = cur.blockedHits + 1,
+            lastBlockedTarget = target
+        )
+    }
+
+    private fun teardown() {
+        running.set(false)
+        try {
+            tunInterface?.close()
+        } catch (_: Exception) {
+        }
+        tunInterface = null
+        try {
+            readerThread?.interrupt()
+        } catch (_: Exception) {
+        }
+        readerThread = null
+        _status.value = ShieldRuntimeStatus(vpnActive = false)
+    }
+
+    companion object {
+        const val ACTION_START = "io.github.adnanbkz.popout.vpn.START"
+        const val ACTION_STOP = "io.github.adnanbkz.popout.vpn.STOP"
+        const val EXTRA_BLOCKED_APPS = "extra_blocked_apps"
+        const val EXTRA_IPS = "extra_ips"
+
+        private const val TUN_IPV4_LOCAL = "10.215.173.1"
+        private const val TUN_IPV6_LOCAL = "fd6b:706f:7030::1"
+
+        private val _status = MutableStateFlow(ShieldRuntimeStatus())
+        val status: StateFlow<ShieldRuntimeStatus> = _status.asStateFlow()
+
+        fun start(context: Context, blockedApps: List<String>, ips: List<String>) {
+            val intent = Intent(context, FocusShieldVpnService::class.java).apply {
+                action = ACTION_START
+                putStringArrayListExtra(EXTRA_BLOCKED_APPS, ArrayList(blockedApps))
+                putStringArrayListExtra(EXTRA_IPS, ArrayList(ips))
+            }
+            context.startService(intent)
+        }
+
+        fun stop(context: Context) {
+            val intent = Intent(context, FocusShieldVpnService::class.java).apply {
+                action = ACTION_STOP
+            }
+            try {
+                context.startService(intent)
+            } catch (_: Exception) {
+                // Already stopped
+            }
+            _status.value = ShieldRuntimeStatus(vpnActive = false)
+        }
+    }
+}

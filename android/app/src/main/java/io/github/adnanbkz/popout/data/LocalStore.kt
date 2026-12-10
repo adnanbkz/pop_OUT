@@ -1,0 +1,328 @@
+package io.github.adnanbkz.popout.data
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import io.github.adnanbkz.popout.core.AppCatalog
+import io.github.adnanbkz.popout.model.AppThemeMode
+import io.github.adnanbkz.popout.model.BlockMode
+import io.github.adnanbkz.popout.model.DailyStat
+import io.github.adnanbkz.popout.model.Lang
+import io.github.adnanbkz.popout.model.PersistedState
+import io.github.adnanbkz.popout.model.PetDescriptor
+import io.github.adnanbkz.popout.model.PetSize
+import io.github.adnanbkz.popout.model.Preset
+import io.github.adnanbkz.popout.model.SessionSummary
+import io.github.adnanbkz.popout.model.Settings
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.io.FileOutputStream
+import java.util.UUID
+
+object StateCodec {
+
+    fun encode(state: PersistedState): String {
+        val root = JSONObject()
+        root.put("version", 1)
+        root.put("activePresetId", state.activePresetId)
+
+        val s = state.settings
+        root.put(
+            "settings",
+            JSONObject().apply {
+                put("lang", s.lang.code)
+                put("theme", s.theme.id)
+                put("petId", s.petId)
+                put("graceSec", s.graceSec)
+                put("repeatSec", s.repeatSec)
+                put("idlePauseSec", s.idlePauseSec)
+                put("floatingPetEnabled", s.floatingPetEnabled)
+                put("floatingPetSize", s.floatingPetSize.id)
+                put("floatingPetX", s.floatingPetX)
+                put("floatingPetY", s.floatingPetY)
+                put("floatingPetShowTimer", s.floatingPetShowTimer)
+                put("hapticsEnabled", s.hapticsEnabled)
+            }
+        )
+
+        root.put(
+            "presets",
+            JSONArray().apply {
+                state.presets.forEach { p ->
+                    put(
+                        JSONObject().apply {
+                            put("id", p.id)
+                            put("name", p.name)
+                            put("iconKey", p.iconKey)
+                            put("accentHex", p.accentHex)
+                            put("allowApps", JSONArray(p.allowApps))
+                            put("distractApps", JSONArray(p.distractApps))
+                            put("blockApps", JSONArray(p.blockApps))
+                            put("blockDomains", JSONArray(p.blockDomains))
+                            put("blockIps", JSONArray(p.blockIps))
+                            put("blockMode", p.blockMode.id)
+                        }
+                    )
+                }
+            }
+        )
+
+        root.put(
+            "customPets",
+            JSONArray().apply {
+                state.customPets.forEach { pet ->
+                    put(
+                        JSONObject().apply {
+                            put("id", pet.id)
+                            put("name", pet.name)
+                            put("taglineKey", pet.taglineKey)
+                            put("customFileName", pet.customFileName ?: "")
+                        }
+                    )
+                }
+            }
+        )
+
+        val statsObj = JSONObject()
+        state.stats.forEach { (dateKey, st) ->
+            statsObj.put(
+                dateKey,
+                JSONObject().apply {
+                    put("focusedSec", st.focusedSec)
+                    put("sessionsCompleted", st.sessionsCompleted)
+                    put("blocks", st.blocks)
+                    val dObj = JSONObject()
+                    st.distractions.forEach { (k, v) -> dObj.put(k, v) }
+                    put("distractions", dObj)
+                }
+            )
+        }
+        root.put("stats", statsObj)
+
+        state.lastSessionSummary?.let { sum ->
+            root.put(
+                "lastSessionSummary",
+                JSONObject().apply {
+                    put("task", sum.task)
+                    put("presetId", sum.presetId)
+                    put("focusedSec", sum.focusedSec)
+                    put("goalSec", sum.goalSec)
+                    put("distractCount", sum.distractCount)
+                    put("blockedCount", sum.blockedCount)
+                    put("completedAtMs", sum.completedAtMs)
+                    put("reachedGoal", sum.reachedGoal)
+                }
+            )
+        }
+
+        return root.toString()
+    }
+
+    fun decode(raw: String): PersistedState {
+        return try {
+            val root = JSONObject(raw)
+            val sObj = root.optJSONObject("settings")
+            val settings = if (sObj != null) {
+                Settings(
+                    lang = Lang.fromCode(sObj.optString("lang", "en")),
+                    theme = AppThemeMode.fromId(sObj.optString("theme", "obsidian")),
+                    petId = sObj.optString("petId", "pip").ifBlank { "pip" },
+                    graceSec = sObj.optInt("graceSec", 8).coerceIn(2, 60),
+                    repeatSec = sObj.optInt("repeatSec", 60).coerceIn(15, 300),
+                    idlePauseSec = sObj.optInt("idlePauseSec", 120).coerceIn(30, 600),
+                    floatingPetEnabled = sObj.optBoolean("floatingPetEnabled", true),
+                    floatingPetSize = PetSize.fromId(sObj.optString("floatingPetSize", "M")),
+                    floatingPetX = sObj.optInt("floatingPetX", 24),
+                    floatingPetY = sObj.optInt("floatingPetY", 260),
+                    floatingPetShowTimer = sObj.optBoolean("floatingPetShowTimer", true),
+                    hapticsEnabled = sObj.optBoolean("hapticsEnabled", true)
+                )
+            } else {
+                Settings()
+            }
+
+            val presetsArr = root.optJSONArray("presets")
+            val presets = mutableListOf<Preset>()
+            if (presetsArr != null) {
+                for (i in 0 until presetsArr.length()) {
+                    val o = presetsArr.optJSONObject(i) ?: continue
+                    presets += Preset(
+                        id = o.optString("id", "preset_$i"),
+                        name = o.optString("name", "Focus"),
+                        iconKey = o.optString("iconKey", "code"),
+                        accentHex = o.optLong("accentHex", 0xFF22C58B),
+                        allowApps = o.optJSONArray("allowApps").toStringList(),
+                        distractApps = o.optJSONArray("distractApps").toStringList(),
+                        blockApps = o.optJSONArray("blockApps").toStringList(),
+                        blockDomains = o.optJSONArray("blockDomains").toStringList(),
+                        blockIps = o.optJSONArray("blockIps").toStringList(),
+                        blockMode = BlockMode.fromId(o.optString("blockMode", "soft_app"))
+                    )
+                }
+            }
+            val finalPresets = presets.ifEmpty { AppCatalog.defaultPresets() }
+            val activePresetId = root.optString("activePresetId", finalPresets.first().id)
+                .takeIf { id -> finalPresets.any { it.id == id } } ?: finalPresets.first().id
+
+            val customPets = mutableListOf<PetDescriptor>()
+            val cpArr = root.optJSONArray("customPets")
+            if (cpArr != null) {
+                for (i in 0 until cpArr.length()) {
+                    val o = cpArr.optJSONObject(i) ?: continue
+                    val fileName = o.optString("customFileName", "")
+                    if (fileName.isNotBlank()) {
+                        customPets += PetDescriptor(
+                            id = o.optString("id", "custom_$i"),
+                            name = o.optString("name", "Custom"),
+                            taglineKey = o.optString("taglineKey", "pet_custom_tag"),
+                            assetPath = null,
+                            customFileName = fileName,
+                            isBuiltIn = false
+                        )
+                    }
+                }
+            }
+
+            val stats = mutableMapOf<String, DailyStat>()
+            val statsObj = root.optJSONObject("stats")
+            if (statsObj != null) {
+                val keys = statsObj.keys()
+                while (keys.hasNext()) {
+                    val dateKey = keys.next()
+                    val o = statsObj.optJSONObject(dateKey) ?: continue
+                    val distMap = mutableMapOf<String, Int>()
+                    val dObj = o.optJSONObject("distractions")
+                    if (dObj != null) {
+                        val dk = dObj.keys()
+                        while (dk.hasNext()) {
+                            val app = dk.next()
+                            distMap[app] = dObj.optInt(app, 0)
+                        }
+                    }
+                    stats[dateKey] = DailyStat(
+                        dateKey = dateKey,
+                        focusedSec = o.optInt("focusedSec", 0),
+                        sessionsCompleted = o.optInt("sessionsCompleted", 0),
+                        distractions = distMap,
+                        blocks = o.optInt("blocks", 0)
+                    )
+                }
+            }
+
+            val lastSumObj = root.optJSONObject("lastSessionSummary")
+            val lastSum = lastSumObj?.let {
+                SessionSummary(
+                    task = it.optString("task", ""),
+                    presetId = it.optString("presetId", activePresetId),
+                    focusedSec = it.optInt("focusedSec", 0),
+                    goalSec = it.optInt("goalSec", 1500),
+                    distractCount = it.optInt("distractCount", 0),
+                    blockedCount = it.optInt("blockedCount", 0),
+                    completedAtMs = it.optLong("completedAtMs", 0L),
+                    reachedGoal = it.optBoolean("reachedGoal", false)
+                )
+            }
+
+            PersistedState(
+                settings = settings,
+                presets = finalPresets,
+                activePresetId = activePresetId,
+                customPets = customPets,
+                stats = stats,
+                lastSessionSummary = lastSum
+            )
+        } catch (_: Exception) {
+            defaultState()
+        }
+    }
+
+    fun defaultState(): PersistedState = PersistedState(
+        settings = Settings(),
+        presets = AppCatalog.defaultPresets(),
+        activePresetId = "code",
+        customPets = emptyList(),
+        stats = emptyMap(),
+        lastSessionSummary = null
+    )
+
+    private fun JSONArray?.toStringList(): List<String> {
+        if (this == null) return emptyList()
+        val out = ArrayList<String>(length())
+        for (i in 0 until length()) {
+            val v = optString(i, "").trim()
+            if (v.isNotEmpty()) out.add(v)
+        }
+        return out
+    }
+}
+
+class LocalStore(private val context: Context) {
+
+    private val stateFile: File get() = File(context.filesDir, "popout_state_v1.json")
+    private val customPetsDir: File get() = File(context.filesDir, "custom_pets").apply { mkdirs() }
+
+    @Synchronized
+    fun load(): PersistedState {
+        if (!stateFile.exists()) return StateCodec.defaultState()
+        return try {
+            StateCodec.decode(stateFile.readText(Charsets.UTF_8))
+        } catch (_: Exception) {
+            StateCodec.defaultState()
+        }
+    }
+
+    @Synchronized
+    fun save(state: PersistedState) {
+        try {
+            val tmp = File(context.filesDir, "popout_state_v1.json.tmp")
+            tmp.writeText(StateCodec.encode(state), Charsets.UTF_8)
+            if (!tmp.renameTo(stateFile)) {
+                stateFile.writeText(StateCodec.encode(state), Charsets.UTF_8)
+                tmp.delete()
+            }
+        } catch (_: Exception) {
+            // Keep UI responsive even if storage is momentarily constrained
+        }
+    }
+
+    fun customSpriteFile(fileName: String): File = File(customPetsDir, fileName)
+
+    fun importCustomSprite(uri: Uri, name: String): PetDescriptor? {
+        return try {
+            val rawBitmap = context.contentResolver.openInputStream(uri)?.use { stream ->
+                BitmapFactory.decodeStream(stream)
+            } ?: return null
+
+            val targetW = rawBitmap.width.coerceAtMost(1024)
+            val targetH = rawBitmap.height.coerceAtMost(1280)
+            val finalBitmap = if (rawBitmap.width > 1024 || rawBitmap.height > 1280) {
+                Bitmap.createScaledBitmap(rawBitmap, targetW, targetH, true).also {
+                    rawBitmap.recycle()
+                }
+            } else {
+                rawBitmap
+            }
+
+            val id = "custom_${UUID.randomUUID().toString().take(8)}"
+            val fileName = "$id.png"
+            val outFile = customSpriteFile(fileName)
+            FileOutputStream(outFile).use { fos ->
+                finalBitmap.compress(Bitmap.CompressFormat.PNG, 100, fos)
+            }
+            finalBitmap.recycle()
+
+            PetDescriptor(
+                id = id,
+                name = name.trim().ifEmpty { "Custom" }.take(18),
+                taglineKey = "pet_custom_tag",
+                assetPath = null,
+                customFileName = fileName,
+                isBuiltIn = false
+            )
+        } catch (_: Exception) {
+            null
+        }
+    }
+}
