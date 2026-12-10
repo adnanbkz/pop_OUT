@@ -32,6 +32,7 @@ data class PermissionSnapshot(
 object PermissionsHelper {
 
     private val iconCache = LruCache<String, ImageBitmap>(120)
+    private val labelCache = LruCache<String, String>(200)
 
     fun snapshot(context: Context): PermissionSnapshot = PermissionSnapshot(
         overlay = hasOverlayPermission(context),
@@ -144,10 +145,15 @@ object PermissionsHelper {
     }
 
     fun loadAppLabel(context: Context, packageName: String): String? {
+        labelCache.get(packageName)?.let { return it }
         return try {
             val pm = context.packageManager
             val appInfo = pm.getApplicationInfo(packageName, 0)
-            pm.getApplicationLabel(appInfo)?.toString()?.trim()?.takeIf { it.isNotEmpty() }
+            val resolved = pm.getApplicationLabel(appInfo)?.toString()?.trim()?.takeIf { it.isNotEmpty() }
+            if (resolved != null) {
+                labelCache.put(packageName, resolved)
+            }
+            resolved
         } catch (_: Exception) {
             null
         }

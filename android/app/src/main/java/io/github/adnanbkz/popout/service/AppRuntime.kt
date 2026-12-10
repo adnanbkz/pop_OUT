@@ -20,9 +20,13 @@ import io.github.adnanbkz.popout.model.PetDescriptor
 import io.github.adnanbkz.popout.model.PetSize
 import io.github.adnanbkz.popout.model.Preset
 import io.github.adnanbkz.popout.model.Settings
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import java.io.File
 import java.util.UUID
 
@@ -32,10 +36,13 @@ import java.util.UUID
  */
 object AppRuntime {
 
+    private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
     private var store: LocalStore? = null
     private var appContext: Context? = null
     private var overlay: FloatingPetOverlay? = null
     private var initialized = false
+    private var lastDiskFlushMs: Long = 0L
 
     private val _state = MutableStateFlow(PersistedState(presets = AppCatalog.defaultPresets()))
     val state: StateFlow<PersistedState> = _state.asStateFlow()
@@ -74,14 +81,28 @@ object AppRuntime {
         return store?.customSpriteFile(fileName)
     }
 
-    private fun updatePersisted(transform: (PersistedState) -> PersistedState) {
+    private fun updatePersisted(flushNow: Boolean = true, transform: (PersistedState) -> PersistedState) {
         val next = transform(_state.value)
         _state.value = next
-        store?.save(next)
+        if (flushNow) {
+            flushStateAsync(next)
+        }
+    }
+
+    fun flushPersistedState() {
+        flushStateAsync(_state.value)
+    }
+
+    private fun flushStateAsync(snapshot: PersistedState) {
+        lastDiskFlushMs = System.currentTimeMillis()
+        val s = store ?: return
+        ioScope.launch {
+            s.save(snapshot)
+        }
     }
 
     fun updateSettings(transform: (Settings) -> Settings) {
-        updatePersisted { it.copy(settings = transform(it.settings)) }
+        updatePersisted(flushNow = true) { it.copy(settings = transform(it.settings)) }
         refreshOverlayIfVisible()
     }
 
@@ -104,16 +125,15 @@ object AppRuntime {
     fun setFloatingPetSize(size: PetSize) = updateSettings { it.copy(floatingPetSize = size) }
 
     fun setActivePreset(presetId: String) {
-        updatePersisted { st ->
+        updatePersisted(flushNow = true) { st ->
             if (st.presets.any { it.id == presetId }) st.copy(activePresetId = presetId) else st
         }
     }
 
     fun updatePreset(presetId: String, transform: (Preset) -> Preset) {
-        updatePersisted { st ->
+        updatePersisted(flushNow = true) { st ->
             st.copy(presets = st.presets.map { if (it.id == presetId) transform(it) else it })
         }
-        // If a strict session is running for this preset, live-sync VPN rules
         val curSession = _session.value
         val ctx = appContext
         if (curSession.active && curSession.presetId == presetId && ctx != null) {
@@ -131,18 +151,18 @@ object AppRuntime {
             allowApps = emptyList(),
             distractApps = listOf("com.google.android.youtube", "com.instagram.android"),
             blockApps = listOf("com.zhiliaoapp.musically"),
-            blockDomains = listOf("tiktok.com"),
+            blockDomains = emptyList(),
             blockIps = emptyList(),
             blockMode = BlockMode.SOFT_APP
         )
-        updatePersisted { st ->
+        updatePersisted(flushNow = true) { st ->
             st.copy(presets = st.presets + preset, activePresetId = preset.id)
         }
         return preset
     }
 
     fun deletePreset(presetId: String) {
-        updatePersisted { st ->
+        updatePersisted(flushNow = true) { st ->
             if (st.presets.size <= 1) return@updatePersisted st
             val remaining = st.presets.filterNot { it.id == presetId }
             val nextActive = if (st.activePresetId == presetId) remaining.first().id else st.activePresetId
@@ -152,7 +172,7 @@ object AppRuntime {
 
     fun importCustomPet(uri: Uri, name: String): PetDescriptor? {
         val created = store?.importCustomSprite(uri, name) ?: return null
-        updatePersisted { st ->
+        updatePersisted(flushNow = true) { st ->
             st.copy(
                 customPets = st.customPets + created,
                 settings = st.settings.copy(petId = created.id)
@@ -175,13 +195,9 @@ object AppRuntime {
         _session.value = started
         _overlayPreviewActive.value = false
 
-        // Launch foreground service
         FocusSessionService.start(context)
-
-        // Start local-only VPN shield when STRICT_SHIELD is active and user granted VPN consent
         syncVpnForPreset(context, preset)
 
-        // Show draggable floating pet immediately if enabled + overlay permission granted
         if (_state.value.settings.floatingPetEnabled && PermissionsHelper.hasOverlayPermission(context)) {
             showOverlayForCurrentState(Mood.HAPPY)
         }
@@ -194,7 +210,7 @@ object AppRuntime {
         if (cur.active) {
             val stopped = FocusEngine.stopSessionEarly(cur, nowMs)
             _session.value = stopped
-            updatePersisted { st ->
+            updatePersisted(flushNow = true) { st ->
                 st.copy(lastSessionSummary = stopped.completedSummary)
             }
         }
@@ -215,12 +231,14 @@ object AppRuntime {
         if (!cur.active) return
         _session.value = FocusEngine.startBreak(cur, System.currentTimeMillis(), 5)
         overlay?.hideBubble()
+        flushPersistedState()
     }
 
     fun endBreak() {
         val cur = _session.value
         if (!cur.active) return
         _session.value = FocusEngine.endBreak(cur, System.currentTimeMillis())
+        appContext?.let { FocusSessionService.nudgeWake(it) }
     }
 
     fun allowOnce(packageName: String) {
@@ -228,6 +246,13 @@ object AppRuntime {
         if (!cur.active) return
         _session.value = FocusEngine.allowOnce(cur, packageName)
         overlay?.hideBubble()
+    }
+
+    fun markScreenOffPause(nowMs: Long) {
+        val cur = _session.value
+        if (!cur.active) return
+        _session.value = cur.copy(lastTickAtMs = nowMs, offTaskSinceMs = null)
+        flushPersistedState()
     }
 
     fun emergencyRestoreShield(context: Context) {
@@ -266,25 +291,25 @@ object AppRuntime {
         return true
     }
 
-    fun hidePreviewOverlay() {
-        _overlayPreviewActive.value = false
-        if (!_session.value.active) {
-            hideOverlay()
-        }
-    }
-
     internal fun applySessionUpdate(
         nextSession: FocusSession,
         addedFocusedSec: Int,
         recordedDistractionApp: String? = null,
         recordedBlock: Boolean = false,
         sessionCompleted: Boolean = false,
+        flushToDisk: Boolean = false,
         nowMs: Long = System.currentTimeMillis()
     ) {
         _session.value = nextSession
         val dateKey = FocusEngine.dateKeyFor(nowMs)
+        val shouldPersist = flushToDisk ||
+            recordedDistractionApp != null ||
+            recordedBlock ||
+            sessionCompleted ||
+            (addedFocusedSec > 0 && (nowMs - lastDiskFlushMs) >= 60_000L)
+
         if (addedFocusedSec > 0 || recordedDistractionApp != null || recordedBlock || sessionCompleted) {
-            updatePersisted { st ->
+            updatePersisted(flushNow = shouldPersist) { st ->
                 var stats = st.stats
                 if (addedFocusedSec > 0) {
                     stats = FocusEngine.addFocusToStats(stats, dateKey, addedFocusedSec)
@@ -320,10 +345,10 @@ object AppRuntime {
     internal fun syncVpnForPreset(context: Context, preset: Preset) {
         if (
             preset.blockMode == BlockMode.STRICT_SHIELD &&
-            (preset.blockDomains.isNotEmpty() || preset.blockIps.isNotEmpty()) &&
+            (preset.blockApps.isNotEmpty() || preset.blockIps.isNotEmpty()) &&
             PermissionsHelper.isVpnPrepared(context)
         ) {
-            FocusShieldVpnService.start(context, preset.blockDomains, preset.blockIps)
+            FocusShieldVpnService.start(context, preset.blockApps, preset.blockIps)
         } else {
             FocusShieldVpnService.stop(context)
         }
@@ -415,7 +440,7 @@ object AppRuntime {
                 }
             },
             onPositionSaved = { x, y ->
-                updatePersisted { st ->
+                updatePersisted(flushNow = true) { st ->
                     st.copy(settings = st.settings.copy(floatingPetX = x, floatingPetY = y))
                 }
             },

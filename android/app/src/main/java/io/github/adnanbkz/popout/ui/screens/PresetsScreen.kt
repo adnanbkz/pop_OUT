@@ -34,7 +34,6 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.GppGood
 import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Shield
@@ -107,7 +106,6 @@ fun PresetsScreen(
     val scroll = rememberScrollState()
 
     var pickerTarget by remember { mutableStateOf<AppListTarget?>(null) }
-    var showDomainDialog by remember { mutableStateOf(false) }
     var showIpDialog by remember { mutableStateOf(false) }
     var showSafetyDialog by remember { mutableStateOf(false) }
     var showNewProfileDialog by remember { mutableStateOf(false) }
@@ -327,20 +325,7 @@ fun PresetsScreen(
             }
         )
 
-        // Blocked Domains Chips Section
-        TokenChipSection(
-            title = tr("presets_block_domains"),
-            icon = Icons.Rounded.Language,
-            tint = palette.danger,
-            items = activePreset.blockDomains,
-            emptyHint = tr("presets_empty_domains"),
-            onAdd = { showDomainDialog = true },
-            onRemove = { dom ->
-                onUpdatePreset(activePreset.id) { it.copy(blockDomains = it.blockDomains - dom) }
-            }
-        )
-
-        // Blocked Public IPs / CIDR Chips Section
+        // Blocked Public IPs / CIDR Chips Section (zero-INTERNET local VPN blackhole)
         TokenChipSection(
             title = tr("presets_block_ips"),
             icon = Icons.Rounded.Dns,
@@ -542,25 +527,6 @@ fun PresetsScreen(
                 }
             }
         }
-    }
-
-    // Add Domain Dialog with strict ShieldValidator check
-    if (showDomainDialog) {
-        ValidatedInputDialog(
-            title = tr("presets_add_domain"),
-            hint = tr("presets_domain_hint"),
-            onDismiss = { showDomainDialog = false },
-            onValidateAndSubmit = { raw ->
-                val clean = ShieldValidator.normalizeAndValidateDomain(raw)
-                    ?: return@ValidatedInputDialog I18n.t(lang, "err_invalid_domain")
-                if (activePreset.blockDomains.any { it.equals(clean, ignoreCase = true) }) {
-                    return@ValidatedInputDialog I18n.t(lang, "err_duplicate")
-                }
-                onUpdatePreset(activePreset.id) { it.copy(blockDomains = it.blockDomains + clean) }
-                showDomainDialog = false
-                null
-            }
-        )
     }
 
     // Add Public IP / CIDR Dialog with strict ShieldValidator check

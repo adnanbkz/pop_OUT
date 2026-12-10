@@ -39,12 +39,15 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -565,10 +568,26 @@ private fun RunningFocusContent(
 ) {
     val palette = LocalPopOutPalette.current
     val haptics = LocalHapticFeedback.current
-    val remaining = (session.durationSec - session.focusedSec).coerceAtLeast(0)
-    val progress = if (session.durationSec > 0) session.focusedSec.toFloat() / session.durationSec else 0f
-    val nowMs = System.currentTimeMillis()
+    // UI-only display clock while FocusScreen is onscreen (zero OS/UsageStats/disk calls)
+    var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(session.active, session.lastTickAtMs) {
+        while (session.active) {
+            nowMs = System.currentTimeMillis()
+            delay(1_000L)
+        }
+    }
     val onBreak = session.breakUntilMs > nowMs
+    val onTask = session.currentCategory == AppCategory.SELF ||
+        session.currentCategory == AppCategory.ALLOW ||
+        session.currentCategory == AppCategory.NEUTRAL
+    val extrapolatedDeltaSec = if (!onBreak && onTask && session.lastTickAtMs > 0L) {
+        ((nowMs - session.lastTickAtMs) / 1000L).toInt().coerceIn(0, 15)
+    } else {
+        0
+    }
+    val displayFocused = (session.focusedSec + extrapolatedDeltaSec).coerceAtMost(session.durationSec)
+    val remaining = (session.durationSec - displayFocused).coerceAtLeast(0)
+    val progress = if (session.durationSec > 0) displayFocused.toFloat() / session.durationSec else 0f
     val petMood = when {
         overlayMessage != null && (nowMs - overlayMessage.createdAtMs) < 8_000L -> overlayMessage.mood
         session.currentCategory == AppCategory.BLOCKED -> Mood.ANNOYED

@@ -435,6 +435,64 @@ object FocusEngine {
         return TickResult(session = next, effects = effects, addedFocusedSec = creditSec)
     }
 
+    /**
+     * Computes the exact next wake-up delay (in milliseconds) for the deadline-driven
+     * session service so it avoids wasteful 1-second polling while still hitting grace,
+     * repeat-nudge, break, milestone, and session-completion deadlines precisely.
+     */
+    fun nextWakeDelayMs(
+        session: FocusSession,
+        preset: Preset,
+        settings: Settings,
+        hasUsageStatsPermission: Boolean,
+        nowMs: Long
+    ): Long {
+        if (!session.active) return 0L
+
+        val remainingGoalMs = max(1_000L, (session.durationSec - session.focusedSec) * 1_000L)
+
+        // During a timed break, sleep straight until the break ends
+        if (session.breakUntilMs > nowMs) {
+            return max(1_000L, session.breakUntilMs - nowMs)
+        }
+
+        // Compute exact next milestone or goal deadline
+        val nextMilestonePct = when {
+            session.lastMilestone < 25 -> 25
+            session.lastMilestone < 50 -> 50
+            session.lastMilestone < 75 -> 75
+            else -> 100
+        }
+        val milestoneTargetSec = ((session.durationSec * nextMilestonePct) + 99) / 100
+        val milestoneDelayMs = max(1_000L, (milestoneTargetSec - session.focusedSec) * 1_000L)
+        var deadlineMs = min(remainingGoalMs, milestoneDelayMs)
+
+        // Without UsageStats access, no foreground app switches can be read — wake strictly on goal/milestone deadline!
+        if (!hasUsageStatsPermission) {
+            return min(deadlineMs, max(15_000L, settings.idlePauseSec * 500L))
+        }
+
+        // If currently on a distracting app, wake at the exact grace or repeat-nudge deadline
+        if (session.currentCategory == AppCategory.DISTRACT && session.offTaskSinceMs != null) {
+            val graceMs = max(1, settings.graceSec) * 1_000L
+            val repeatMs = max(10, settings.repeatSec) * 1_000L
+            val nudgeDeadline = if (session.nudgeCountForCurrentPkg == 0) {
+                max(500L, (session.offTaskSinceMs + graceMs) - nowMs)
+            } else {
+                val last = session.lastNudgeAtMs ?: nowMs
+                max(1_000L, (last + repeatMs) - nowMs)
+            }
+            return min(deadlineMs, min(nudgeDeadline, 3_000L))
+        }
+
+        // On-task with UsageStats enabled: use a low-power adaptive ceiling (no 1s busy loop)
+        val appCheckCeilingMs = when (preset.blockMode) {
+            BlockMode.GENTLE -> 6_000L
+            BlockMode.SOFT_APP, BlockMode.STRICT_SHIELD -> 3_000L
+        }
+        return min(deadlineMs, appCheckCeilingMs)
+    }
+
     fun dateKeyFor(nowMs: Long, zoneId: ZoneId = ZoneId.systemDefault()): String =
         Instant.ofEpochMilli(nowMs).atZone(zoneId).toLocalDate().toString()
 

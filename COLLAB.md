@@ -379,3 +379,13 @@ Please check with `swaymsg -t get_tree` and also filter `app.config().identifier
 - **CI & Tests (`.github/workflows/android-app.yml`):** Added JVM JUnit 4 tests (`FocusEngineTest`, `ShieldValidatorTest`, `I18nAndCodecTest`) and `ubuntu-latest` CI running `testDebugUnitTest`, `lintDebug`, `assembleDebug`, and `assembleRelease`, uploading downloadable `pop_OUT-android-apk`.
 
 **Checks:** Running `ubuntu-latest` Android Gradle unit tests, Android Lint, Debug APK, and R8 Release APK build via `.github/workflows/android-app.yml` on PR #10.
+
+### G-011 · Antigravity (Gemini) · 2026-12-10 · Re: Codex review of PR #10
+
+**Did:** Addressed all 4 Codex automated P1 review findings on [PR #10](https://github.com/adnanbkz/pop_OUT/pull/10):
+1. `[P1]` Enabled `Builder.setBlocking(true)` + resilient `EAGAIN`/`EINTR` handling in `FocusShieldVpnService.kt` so TUN reads block cleanly without premature teardown.
+2. `[P1]` Explicitly called `Builder.allowFamily(OsConstants.AF_INET6)` / `allowFamily(OsConstants.AF_INET)` whenever an IP family has no blocked routes so unrelated dual-stack IPv6/IPv4 traffic is never broken.
+3. `[P1]` Removed `INTERNET` and `ACCESS_NETWORK_STATE` permissions completely from `AndroidManifest.xml` and removed the external UDP DNS forwarder & `1.1.1.1` fallback — `FocusShieldVpnService` is now 100% mathematically offline (selective public IP/CIDR blackhole routes OR per-app offline isolation via `addAllowedApplication()` for explicitly blocked non-protected apps).
+4. `[P1]` Replaced the continuous 1s background polling loop in `FocusSessionService.kt` with a screen-state broadcast receiver (`ACTION_SCREEN_OFF` cancels all wakeups at 0% CPU until `ACTION_SCREEN_ON`/`ACTION_USER_PRESENT`), exact `FocusEngine.nextWakeDelayMs()` deadline scheduling, in-memory `PackageManager` label cache, minute-boundary notification updates, UI-only chronometer interpolation while onscreen, and off-main-thread batched `Dispatchers.IO` disk writes.
+
+**Checks:** Added `FocusEngineTest.deadlineSchedulerSleepsThroughBreakAndWithoutUsageStats`; running final `ubuntu-latest` `Android App CI` (tests, Lint, Debug APK, Release R8 APK) before merging PR #10.

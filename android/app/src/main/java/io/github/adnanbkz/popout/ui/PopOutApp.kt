@@ -162,7 +162,7 @@ fun PopOutApp(
                         onSelectPreset = AppRuntime::setActivePreset,
                         onStartSession = { task, mins ->
                             if (activePreset.blockMode == io.github.adnanbkz.popout.model.BlockMode.STRICT_SHIELD &&
-                                (activePreset.blockDomains.isNotEmpty() || activePreset.blockIps.isNotEmpty()) &&
+                                (activePreset.blockApps.isNotEmpty() || activePreset.blockIps.isNotEmpty()) &&
                                 !PermissionsHelper.isVpnPrepared(context)
                             ) {
                                 onRequestVpnPermission()

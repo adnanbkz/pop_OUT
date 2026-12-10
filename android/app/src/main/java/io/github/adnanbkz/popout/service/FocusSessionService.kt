@@ -6,8 +6,10 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.PowerManager
@@ -28,22 +30,49 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /**
- * Foreground service that tracks foreground package changes via UsageStatsManager.queryEvents
- * delta cursor (zero heavy polling) + PowerManager.isInteractive screen-off pause,
- * drives FocusEngine ticks, enforces Instant App Shield, and keeps the live timer notification updated.
+ * Event & deadline-driven foreground focus service:
+ * - Listens to ACTION_SCREEN_OFF / ACTION_SCREEN_ON / ACTION_USER_PRESENT and completely
+ *   suspends all wakeups (0% CPU) while the phone screen is off.
+ * - Sleeps to exact FocusEngine.nextWakeDelayMs() deadlines (break end, grace expiry,
+ *   repeat nudge, milestone, session completion) instead of waking every 1 second.
+ * - Uses in-memory PackageManager label caching and async batched disk flushes.
+ * - Updates the foreground notification only on minute boundaries or session state changes.
  */
 class FocusSessionService : LifecycleService() {
 
-    private var tickJob: Job? = null
+    private var schedulerJob: Job? = null
     private var lastEventCursorMs: Long = 0L
     private var lastObservedPackage: String? = ShieldValidator.SELF_PACKAGE
-    private var lastNotifUpdateSec: Int = -1
+    private var lastNotifMinute: Int = -1
+    private var receiverRegistered = false
+
+    private val screenReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            when (intent?.action) {
+                Intent.ACTION_SCREEN_OFF -> {
+                    // Stop waking up completely while screen is locked/off
+                    schedulerJob?.cancel()
+                    schedulerJob = null
+                    AppRuntime.markScreenOffPause(System.currentTimeMillis())
+                }
+                Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT -> {
+                    val now = System.currentTimeMillis()
+                    lastEventCursorMs = now - 1_500L
+                    AppRuntime.markScreenOffPause(now)
+                    if (AppRuntime.session.value.active) {
+                        armDeadlineScheduler()
+                    }
+                }
+            }
+        }
+    }
 
     override fun onCreate() {
         super.onCreate()
         AppRuntime.ensureInit(this)
         ensureChannels()
         lastEventCursorMs = System.currentTimeMillis() - 5_000L
+        registerScreenReceiver()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -53,20 +82,61 @@ class FocusSessionService : LifecycleService() {
                 if (AppRuntime.session.value.active) {
                     AppRuntime.stopFocusSession(this)
                 }
-                stopLoopAndService()
+                stopSchedulerAndService()
                 return START_NOT_STICKY
+            }
+            ACTION_WAKE -> {
+                if (AppRuntime.session.value.active && isScreenInteractive()) {
+                    armDeadlineScheduler()
+                }
+                return START_STICKY
             }
             else -> {
                 startForegroundCompat(buildSessionNotification())
-                startTickLoop()
+                if (isScreenInteractive()) {
+                    armDeadlineScheduler()
+                }
                 return START_STICKY
             }
         }
     }
 
     override fun onDestroy() {
-        tickJob?.cancel()
+        schedulerJob?.cancel()
+        schedulerJob = null
+        unregisterScreenReceiver()
+        AppRuntime.flushPersistedState()
         super.onDestroy()
+    }
+
+    private fun registerScreenReceiver() {
+        if (receiverRegistered) return
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_USER_PRESENT)
+        }
+        ContextCompat.registerReceiver(
+            this,
+            screenReceiver,
+            filter,
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        )
+        receiverRegistered = true
+    }
+
+    private fun unregisterScreenReceiver() {
+        if (!receiverRegistered) return
+        try {
+            unregisterReceiver(screenReceiver)
+        } catch (_: Exception) {
+        }
+        receiverRegistered = false
+    }
+
+    private fun isScreenInteractive(): Boolean {
+        val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
+        return pm?.isInteractive ?: true
     }
 
     private fun startForegroundCompat(notification: Notification) {
@@ -81,22 +151,25 @@ class FocusSessionService : LifecycleService() {
         }
     }
 
-    private fun startTickLoop() {
-        if (tickJob?.isActive == true) return
-        lastEventCursorMs = System.currentTimeMillis() - 3_000L
-        tickJob = lifecycleScope.launch {
+    private fun armDeadlineScheduler() {
+        schedulerJob?.cancel()
+        schedulerJob = lifecycleScope.launch {
             while (isActive) {
                 val session = AppRuntime.session.value
                 if (!session.active) {
-                    stopLoopAndService()
+                    stopSchedulerAndService()
+                    break
+                }
+
+                if (!isScreenInteractive()) {
+                    // Screen turned off before broadcast arrived; suspend until ACTION_SCREEN_ON
+                    AppRuntime.markScreenOffPause(System.currentTimeMillis())
                     break
                 }
 
                 val nowMs = System.currentTimeMillis()
-                val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
-                val interactive = pm?.isInteractive ?: true
-
-                if (interactive && PermissionsHelper.hasUsageStatsPermission(this@FocusSessionService)) {
+                val hasUsageAccess = PermissionsHelper.hasUsageStatsPermission(this@FocusSessionService)
+                if (hasUsageAccess) {
                     pollForegroundPackageDelta(nowMs)
                 }
 
@@ -114,13 +187,14 @@ class FocusSessionService : LifecycleService() {
                     petName = pet.name,
                     foregroundPkg = pkg,
                     foregroundLabel = appLabel,
-                    screenInteractive = interactive,
+                    screenInteractive = true,
                     nowMs = nowMs
                 )
 
                 var recordedDistract: String? = null
                 var recordedBlock = false
                 var completed = false
+                val hitMilestone = result.session.lastMilestone > session.lastMilestone
 
                 for (effect in result.effects) {
                     when (effect) {
@@ -154,22 +228,32 @@ class FocusSessionService : LifecycleService() {
                     recordedDistractionApp = recordedDistract,
                     recordedBlock = recordedBlock,
                     sessionCompleted = completed,
+                    flushToDisk = hitMilestone || completed,
                     nowMs = nowMs
                 )
 
-                val remSec = (result.session.durationSec - result.session.focusedSec).coerceAtLeast(0)
-                if (remSec != lastNotifUpdateSec) {
-                    lastNotifUpdateSec = remSec
+                // Update persistent notification only when displayed minute changes
+                val remMin = ((result.session.durationSec - result.session.focusedSec).coerceAtLeast(0) + 59) / 60
+                if (remMin != lastNotifMinute) {
+                    lastNotifMinute = remMin
                     val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
                     nm.notify(NOTIF_ID_SESSION, buildSessionNotification())
                 }
 
                 if (completed || !result.session.active) {
-                    stopLoopAndService()
+                    stopSchedulerAndService()
                     break
                 }
 
-                delay(1_000L)
+                val sleepMs = FocusEngine.nextWakeDelayMs(
+                    session = result.session,
+                    preset = preset,
+                    settings = persisted.settings,
+                    hasUsageStatsPermission = hasUsageAccess,
+                    nowMs = System.currentTimeMillis()
+                )
+                if (sleepMs <= 0L) break
+                delay(sleepMs)
             }
         }
     }
@@ -217,9 +301,9 @@ class FocusSessionService : LifecycleService() {
         }
     }
 
-    private fun stopLoopAndService() {
-        tickJob?.cancel()
-        tickJob = null
+    private fun stopSchedulerAndService() {
+        schedulerJob?.cancel()
+        schedulerJob = null
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
@@ -228,8 +312,8 @@ class FocusSessionService : LifecycleService() {
         val st = AppRuntime.state.value
         val s = AppRuntime.session.value
         val lang = st.settings.lang
-        val rem = (s.durationSec - s.focusedSec).coerceAtLeast(0)
-        val timeText = FocusEngine.formatDurationMmSs(rem)
+        val remMin = ((s.durationSec - s.focusedSec).coerceAtLeast(0) + 59) / 60
+        val timeText = "$remMin ${I18n.t(lang, "focus_minutes")}"
         val taskTitle = s.task.ifBlank { I18n.t(lang, "nav_focus") }
 
         val openIntent = PendingIntent.getActivity(
@@ -307,6 +391,7 @@ class FocusSessionService : LifecycleService() {
     companion object {
         const val ACTION_START = "io.github.adnanbkz.popout.session.START"
         const val ACTION_STOP = "io.github.adnanbkz.popout.session.STOP"
+        const val ACTION_WAKE = "io.github.adnanbkz.popout.session.WAKE"
         const val EXTRA_FROM_SHIELD = "extra_from_shield"
 
         private const val CHANNEL_SESSION = "popout_focus_session"
@@ -319,6 +404,16 @@ class FocusSessionService : LifecycleService() {
                 action = ACTION_START
             }
             ContextCompat.startForegroundService(context, intent)
+        }
+
+        fun nudgeWake(context: Context) {
+            val intent = Intent(context, FocusSessionService::class.java).apply {
+                action = ACTION_WAKE
+            }
+            try {
+                context.startService(intent)
+            } catch (_: Exception) {
+            }
         }
 
         fun stop(context: Context) {

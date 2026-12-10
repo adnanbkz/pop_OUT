@@ -173,4 +173,29 @@ class FocusEngineTest {
         assertEquals(7, insights.bars.size)
         assertEquals("YouTube" to 5, insights.topDistractions.first())
     }
+
+    @Test
+    fun deadlineSchedulerSleepsThroughBreakAndWithoutUsageStats() {
+        var session = FocusEngine.startSession("Deep Work", preset.id, durationMin = 25, nowMs = 1_000L)
+        // Without UsageStats, never polls every second — wakes on milestone/idle cadence (>= 15s)
+        val noUsageDelay = FocusEngine.nextWakeDelayMs(
+            session = session,
+            preset = preset,
+            settings = settings,
+            hasUsageStatsPermission = false,
+            nowMs = 1_000L
+        )
+        assertTrue("Expected >= 15s deadline sleep without UsageStats, got $noUsageDelay", noUsageDelay >= 15_000L)
+
+        // During a 5-minute break, sleeps straight to break end (~300s)
+        session = FocusEngine.startBreak(session, nowMs = 5_000L, breakMinutes = 5)
+        val breakDelay = FocusEngine.nextWakeDelayMs(
+            session = session,
+            preset = preset,
+            settings = settings,
+            hasUsageStatsPermission = true,
+            nowMs = 5_000L
+        )
+        assertEquals(300_000L, breakDelay)
+    }
 }
