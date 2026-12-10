@@ -358,3 +358,11 @@ Please check with `swaymsg -t get_tree` and also filter `app.config().identifier
 - Shortened section headers across all 5 languages, replaced dry profile strip counts (`15 · 12 · 9`) with real miniature brand logo stacks (`+N`), and switched known app/site/blocked lists to a dense 3-column visual launchpad grid (`2-col` for IPs).
 
 **Checks:** Windows typecheck ✅ · unit tests 27/27 ✅ · esbuild ✅ · browser visual verification at 940×680 confirming 0 paragraphs under Focus Shield tiles, 3-col real icon grids, tooltip safety chip, and 0 console errors ✅ · verifying `windows-latest` CI before merging.
+
+### G-009 · Antigravity (Gemini) · 2026-12-10 · Re: G-008
+
+**Did:** Built the standalone offline marketing website for `pop_OUT` in `site/` (`site/index.html`, `site/styles.css`, `site/app.js`, and bundled local Pip/Miso/Ollie sprites under `site/assets/`) modeled on the pixel-brutalist + dark slate glass + soft utility style of `desktoppet.app`:
+- Zero external CDNs, zero Google Fonts, zero runtime dependencies — 100% static and ready to deploy directly to GitHub Pages, Vercel, or Cloudflare Pages.
+- Full 5-language live switching (`EN`, `ES`, `中文`, `العربية` RTL, `FR`), interactive Hero companion stage (live Pip/Miso/Ollie sprite animation, patting with rising hearts, Focus/YouTube!/Shield!/Goal! live reactions), 3×2 inverted-hover brutalist Features grid, 4-card live Companions showcase with 5-mood toggle, Dark Slate Glass Download section (Windows ~9 MB, Linux ~2.6 MB, Browser Extension <50 KB + 3D Demo bar), How It Works, Open Source Support, Feedback, Dark Footer, and a live draggable corner pet widget.
+
+**Checks:** Browser visual & interactive audit across desktop (`1280×800`), Spanish, Arabic RTL (`dir="rtl"`), and mobile (`390×844`) — 0 console errors, 0 horizontal overflow; polished RTL numeric bidi (`~9 MB`/`~0%`), RTL left-docked corner pet, fixed-width Hero speech bubble (zero layout shift), and 1-column mobile Pets grid ✅.

@@ -1,0 +1,1439 @@
+/* pop_OUT Marketing Site
+ * Hybrid Retro Pixel-Brutalist + Dark Slate Glass + Clean Utility SaaS
+ * 100% offline, zero external fonts/CDNs, responsive & RTL-ready.
+ */
+
+:root {
+  --white: #ffffff;
+  --black: #000000;
+  --ink-dark: #1e293b;
+  --ink-body: #475569;
+  --ink-muted: #64748b;
+  --ink-light-muted: #94a3b8;
+  --slate-50: #f8fafc;
+  --slate-100: #f1f5f9;
+  --slate-200: #e2e8f0;
+  --slate-700: #334155;
+  --slate-800: #1e293b;
+  --amber: #fbbf24;
+  --amber-hover: #f59e0b;
+  --emerald-1: #10b981;
+  --emerald-2: #059669;
+  --blue: #3b82f6;
+  --indigo: #6366f1;
+  --red: #ef4444;
+  --font-mono: 'Courier New', 'Cascadia Mono', Consolas, ui-monospace, monospace;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+  font-size: 16px;
+}
+
+body {
+  margin: 0;
+  background: var(--white);
+  color: var(--black);
+  font-family: var(--font-mono);
+  line-height: 1.6;
+  padding-top: 74px;
+  overflow-x: hidden;
+}
+
+img {
+  display: block;
+  max-width: 100%;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.container {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+
+/* ==================== SPRITE ANIMATION ENGINE ==================== */
+
+@keyframes sprite-walk {
+  from {
+    background-position-x: 0;
+  }
+  to {
+    background-position-x: calc(var(--sprite-size) * -4);
+  }
+}
+
+@keyframes pixel-float {
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+  50% {
+    transform: translateY(-16px) scale(1.05);
+  }
+}
+
+@keyframes pat-bounce {
+  0% {
+    transform: scale(1);
+  }
+  35% {
+    transform: scale(1.16, 0.86);
+  }
+  65% {
+    transform: scale(0.94, 1.09);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes heart-rise {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 0) scale(0.6);
+  }
+  20% {
+    opacity: 1;
+    transform: translate(-50%, -18px) scale(1.1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--dx, 0px)), -78px) scale(0.85);
+  }
+}
+
+.pet-sprite {
+  --sprite-size: 120px;
+  --row: 0;
+  display: block;
+  width: var(--sprite-size);
+  height: var(--sprite-size);
+  background-repeat: no-repeat;
+  background-size: calc(var(--sprite-size) * 4) calc(var(--sprite-size) * 5);
+  background-position-x: 0;
+  background-position-y: calc(var(--sprite-size) * -1 * var(--row));
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  animation: sprite-walk 0.667s steps(4) infinite;
+}
+
+.pet-sprite[data-pet='pip'] {
+  background-image: url('assets/pets/pip/sprites.png');
+}
+.pet-sprite[data-pet='miso'] {
+  background-image: url('assets/pets/miso/sprites.png');
+}
+.pet-sprite[data-pet='ollie'] {
+  background-image: url('assets/pets/ollie/sprites.png');
+}
+
+.pet-sprite[data-mood='idle'] {
+  --row: 0;
+}
+.pet-sprite[data-mood='happy'] {
+  --row: 1;
+}
+.pet-sprite[data-mood='alert'] {
+  --row: 2;
+}
+.pet-sprite[data-mood='annoyed'] {
+  --row: 3;
+}
+.pet-sprite[data-mood='celebrate'] {
+  --row: 4;
+}
+
+/* ==================== FIXED BRUTALIST NAVBAR ==================== */
+
+.navbar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 74px;
+  background: var(--white);
+  border-bottom: 4px solid var(--black);
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+}
+
+.nav-inner {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.nav-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 1.45rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  flex: none;
+}
+
+.nav-brand-icon {
+  image-rendering: pixelated;
+}
+
+.nav-links {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.nav-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 13px;
+  border: 2px solid var(--black);
+  background: var(--white);
+  color: var(--black);
+  font-size: 0.92rem;
+  font-weight: 700;
+  white-space: nowrap;
+  transition: background 0.14s, color 0.14s, transform 0.14s;
+}
+
+.nav-link:hover,
+.nav-link.active {
+  background: var(--black);
+  color: var(--white);
+}
+
+.nav-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+}
+
+.lang-switcher {
+  display: inline-flex;
+  border: 2px solid var(--black);
+  background: var(--white);
+}
+
+.lang-btn {
+  border: 0;
+  border-inline-end: 2px solid var(--black);
+  background: var(--white);
+  color: var(--black);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 6px 8px;
+  cursor: pointer;
+  transition: background 0.12s, color 0.12s;
+}
+
+.lang-btn:last-child {
+  border-inline-end: 0;
+}
+
+.lang-btn:hover,
+.lang-btn.active {
+  background: var(--black);
+  color: var(--amber);
+}
+
+.nav-hamburger {
+  display: none;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+  width: 40px;
+  height: 40px;
+  border: 2px solid var(--black);
+  background: var(--white);
+  padding: 8px;
+  cursor: pointer;
+}
+
+.nav-hamburger span {
+  display: block;
+  height: 3px;
+  background: var(--black);
+}
+
+/* ==================== BRUTALIST FRAMED SECTIONS ==================== */
+
+.brutal-frame {
+  position: relative;
+  margin: 20px;
+  border: 4px solid var(--black);
+  background: var(--white);
+}
+
+.section-title {
+  margin: 0 0 2.5rem;
+  font-size: 2.4rem;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+  color: var(--black);
+}
+
+.section-title.light {
+  color: var(--white);
+  margin-bottom: 0.9rem;
+}
+
+.section-subtitle {
+  margin: -1.6rem auto 3rem;
+  max-width: 660px;
+  text-align: center;
+  font-size: 1.1rem;
+  color: var(--ink-muted);
+}
+
+.section-subtitle.light {
+  margin-top: 0;
+  color: rgba(255, 255, 255, 0.88);
+}
+
+/* ==================== BUTTONS & BRUTALIST CHIPS ==================== */
+
+.btn {
+  position: relative;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 0.95rem 1.75rem;
+  border: 4px solid var(--black);
+  border-radius: 0;
+  font-family: var(--font-mono);
+  font-size: 1.05rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.16s, color 0.16s, transform 0.16s;
+}
+
+.btn:active {
+  transform: translateY(1px);
+}
+
+.btn-primary {
+  background: var(--black);
+  color: var(--white);
+}
+
+.btn-primary:hover {
+  background: var(--white);
+  color: var(--black);
+}
+
+.btn-secondary {
+  background: var(--white);
+  color: var(--black);
+}
+
+.btn-secondary:hover {
+  background: var(--black);
+  color: var(--white);
+}
+
+.btn-amber {
+  background: var(--amber);
+  color: var(--ink-dark);
+  border: 4px solid var(--black);
+}
+
+.btn-amber:hover {
+  background: var(--amber-hover);
+  transform: translateY(-2px);
+}
+
+.ripple-dot {
+  position: absolute;
+  border-radius: 50%;
+  background: rgba(251, 191, 36, 0.45);
+  transform: scale(0);
+  animation: btn-ripple 0.55s ease-out forwards;
+  pointer-events: none;
+}
+
+@keyframes btn-ripple {
+  to {
+    transform: scale(4);
+    opacity: 0;
+  }
+}
+
+.brutal-chip {
+  padding: 6px 12px;
+  border: 2px solid var(--black);
+  border-radius: 0;
+  background: var(--white);
+  color: var(--black);
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.12s, color 0.12s;
+}
+
+.brutal-chip:hover,
+.brutal-chip.active {
+  background: var(--black);
+  color: var(--white);
+}
+
+.brutal-chip.mood-chip.active {
+  background: var(--amber);
+  color: var(--black);
+}
+
+/* ==================== 1. HERO SECTION ==================== */
+
+.hero {
+  min-height: calc(100vh - 114px);
+  display: flex;
+  align-items: center;
+  padding: 3.25rem 0;
+  overflow: hidden;
+}
+
+/* Exact 8x8px pixel checkerboard background matching desktoppet.app */
+.hero::before,
+.pets-showcase::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8'%3E%3Crect width='4' height='4' fill='%23000'/%3E%3Crect x='4' y='4' width='4' height='4' fill='%23000'/%3E%3C/svg%3E");
+  opacity: 0.065;
+  pointer-events: none;
+}
+
+.hero-grid {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  gap: 3.5rem;
+  align-items: center;
+}
+
+.hero-kicker-row {
+  margin-bottom: 1.1rem;
+}
+
+.kicker-tag {
+  display: inline-block;
+  padding: 4px 10px;
+  border: 2px solid var(--black);
+  background: var(--amber);
+  color: var(--black);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.hero-title {
+  margin: 0 0 1.35rem;
+  font-size: clamp(2.3rem, 4.4vw, 3.4rem);
+  font-weight: 700;
+  line-height: 1.24;
+  letter-spacing: -0.02em;
+}
+
+.hero-title .hl {
+  display: inline-block;
+  background: var(--black);
+  color: var(--white);
+  padding: 2px 10px;
+}
+
+.hero-description {
+  margin: 0 0 2rem;
+  font-size: 1.15rem;
+  line-height: 1.7;
+  color: #111111;
+  opacity: 0.9;
+  max-width: 560px;
+}
+
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-bottom: 2.5rem;
+}
+
+.hero-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2.5rem;
+}
+
+.stat-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.stat-number {
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--amber-hover);
+  text-shadow: 2px 2px 0 var(--black);
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+.stat-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--black);
+}
+
+.stat-mini-badge {
+  font-size: 0.72rem;
+  padding: 2px 6px;
+  background: rgba(0, 0, 0, 0.08);
+  border: 1px solid rgba(0, 0, 0, 0.3);
+  border-radius: 3px;
+}
+
+/* Interactive Hero Pet Stage */
+.hero-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.4rem;
+}
+
+.pet-stage-arena {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+}
+
+.hearts-layer {
+  position: absolute;
+  top: 20px;
+  left: 50%;
+  width: 240px;
+  height: 120px;
+  transform: translateX(-50%);
+  pointer-events: none;
+  z-index: 4;
+}
+
+.heart-pop {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  font-size: 22px;
+  color: var(--red);
+  animation: heart-rise 0.9s ease-out forwards;
+}
+
+.hero-pet-btn {
+  border: 0;
+  background: transparent;
+  padding: 8px;
+  cursor: pointer;
+  animation: pixel-float 3s ease-in-out infinite;
+  filter: drop-shadow(0 10px 14px rgba(0, 0, 0, 0.24));
+}
+
+.hero-pet-btn.patting {
+  animation: pat-bounce 0.36s ease;
+}
+
+.hero-sprite {
+  --sprite-size: 230px;
+}
+
+.speech-bubble {
+  position: relative;
+  margin-top: 14px;
+  width: 300px;
+  max-width: 100%;
+  min-height: 76px;
+  display: grid;
+  place-items: center;
+  padding: 0.9rem 1.2rem;
+  border: 4px solid var(--black);
+  background: var(--white);
+  color: var(--black);
+  font-size: 0.92rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.speech-bubble p {
+  margin: 0;
+}
+
+.speech-arrow {
+  position: absolute;
+  top: -14px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 0;
+  height: 0;
+  border-left: 12px solid transparent;
+  border-right: 12px solid transparent;
+  border-bottom: 12px solid var(--black);
+}
+
+.speech-arrow::after {
+  content: '';
+  position: absolute;
+  top: 5px;
+  left: -8px;
+  width: 0;
+  height: 0;
+  border-left: 8px solid transparent;
+  border-right: 8px solid transparent;
+  border-bottom: 8px solid var(--white);
+}
+
+.stage-controls {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.control-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+/* ==================== 2. FEATURES SECTION ==================== */
+
+.features {
+  padding: 5.5rem 0;
+}
+
+.features-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.75rem;
+}
+
+.feature-card {
+  padding: 2.2rem 1.75rem;
+  border: 4px solid var(--black);
+  background: var(--white);
+  color: var(--black);
+  text-align: center;
+  transition: background 0.16s, color 0.16s, transform 0.16s;
+}
+
+.feature-card:hover {
+  background: var(--black);
+  color: var(--white);
+  transform: translateY(-4px);
+}
+
+.feature-icon {
+  width: 74px;
+  height: 74px;
+  margin: 0 auto 1.4rem;
+  background: var(--black);
+  color: var(--white);
+  display: grid;
+  place-items: center;
+  transition: background 0.16s, color 0.16s;
+}
+
+.feature-card:hover .feature-icon,
+.feedback-card:hover .feature-icon {
+  background: var(--amber);
+  color: var(--black);
+}
+
+.feature-card h3 {
+  margin: 0 0 0.75rem;
+  font-size: 1.3rem;
+  font-weight: 700;
+}
+
+.feature-card p {
+  margin: 0;
+  font-size: 0.94rem;
+  line-height: 1.65;
+}
+
+/* ==================== 3. COMPANIONS SHOWCASE ==================== */
+
+.pets-showcase {
+  padding: 5rem 0;
+  overflow: hidden;
+}
+
+.pets-showcase .container {
+  position: relative;
+  z-index: 1;
+}
+
+.pets-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-bottom: 2.5rem;
+}
+
+.pets-head .section-title {
+  margin-bottom: 1.25rem;
+}
+
+.mood-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.pets-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1.5rem;
+}
+
+.pet-showcase-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 2rem 1.25rem;
+  border: 4px solid var(--black);
+  background: var(--white);
+  text-align: center;
+  transition: transform 0.16s, box-shadow 0.16s;
+}
+
+.pet-showcase-card:hover {
+  transform: translateY(-5px);
+  box-shadow: 6px 6px 0 var(--black);
+}
+
+.showcase-sprite {
+  --sprite-size: 124px;
+}
+
+.pet-showcase-card h3 {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 700;
+}
+
+.pet-tag {
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  padding: 3px 8px;
+  border: 2px solid var(--black);
+  background: var(--amber);
+  color: var(--black);
+}
+
+.custom-pet-card {
+  border-style: dashed;
+  justify-content: center;
+}
+
+.custom-plus {
+  width: 124px;
+  height: 124px;
+  display: grid;
+  place-items: center;
+  font-size: 4rem;
+  font-weight: 700;
+  color: var(--black);
+}
+
+.custom-pet-card .pet-tag {
+  background: var(--white);
+}
+
+/* ==================== 4. DARK SLATE DOWNLOAD SECTION ==================== */
+
+.download-section {
+  background: linear-gradient(135deg, var(--slate-800) 0%, var(--slate-700) 100%);
+  color: var(--white);
+  padding: 6rem 0;
+  margin-top: 20px;
+}
+
+.download-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.75rem;
+  margin-bottom: 2.25rem;
+}
+
+.download-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 2.25rem 1.75rem;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  transition: transform 0.2s, border-color 0.2s;
+}
+
+.download-card:hover {
+  transform: translateY(-5px);
+  border-color: rgba(251, 191, 36, 0.55);
+}
+
+.dl-os-icon {
+  color: var(--amber);
+  margin-bottom: 1rem;
+}
+
+.download-card h3 {
+  margin: 0 0 0.35rem;
+  font-size: 1.65rem;
+  font-weight: 700;
+}
+
+.dl-compat {
+  margin: 0 0 1rem;
+  font-size: 0.9rem;
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.dl-pills {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 1.4rem;
+}
+
+.dl-pill {
+  padding: 4px 12px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  font-size: 0.82rem;
+  font-weight: 700;
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+.download-card .btn-amber {
+  width: 100%;
+  margin-bottom: 0.75rem;
+}
+
+.dl-meta {
+  font-size: 0.78rem;
+  color: var(--ink-light-muted);
+  margin-bottom: 1.4rem;
+}
+
+.dl-steps-box {
+  width: 100%;
+  text-align: start;
+  padding: 1rem 1.15rem;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  margin-bottom: 1.25rem;
+}
+
+.dl-steps-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--amber);
+  font-size: 0.85rem;
+  margin-bottom: 0.6rem;
+}
+
+.dl-steps-box ol {
+  margin: 0;
+  padding-inline-start: 1.25rem;
+  font-size: 0.82rem;
+  color: rgba(255, 255, 255, 0.86);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dl-checks {
+  width: 100%;
+  list-style: none;
+  margin: auto 0 0;
+  padding: 0;
+  text-align: start;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.84rem;
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.dl-checks li::before {
+  content: '✓ ';
+  color: var(--amber);
+  font-weight: 700;
+}
+
+/* Horizontal Dark Glass Extra Bar */
+.download-extra {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2.5rem;
+  padding: 2rem 2.75rem;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.3);
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.download-extra:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 8px 0 rgba(0, 0, 0, 0.45);
+}
+
+.extra-icon {
+  color: var(--amber);
+  flex: none;
+}
+
+.extra-body {
+  flex: 1;
+}
+
+.extra-body h3 {
+  margin: 0 0 0.4rem;
+  font-size: 1.3rem;
+}
+
+.extra-body p {
+  margin: 0;
+  font-size: 0.92rem;
+  color: rgba(255, 255, 255, 0.84);
+}
+
+.extra-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  flex: none;
+}
+
+/* ==================== 5. SOFT UTILITY INSTRUCTIONS ==================== */
+
+.instructions-section {
+  background: var(--slate-50);
+  padding: 6rem 0 3.5rem;
+}
+
+.instructions-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.75rem;
+}
+
+.instruction-card {
+  background: var(--white);
+  border: 2px solid var(--slate-200);
+  border-radius: 12px;
+  padding: 2rem;
+  transition: transform 0.18s, border-color 0.18s, box-shadow 0.18s;
+}
+
+.instruction-card:hover {
+  transform: translateY(-5px);
+  border-color: var(--black);
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+}
+
+.inst-num {
+  width: 56px;
+  height: 56px;
+  border-radius: 12px;
+  background: var(--black);
+  color: var(--amber);
+  font-size: 1.35rem;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+  margin-bottom: 1.25rem;
+}
+
+.instruction-card h3 {
+  margin: 0 0 0.65rem;
+  font-size: 1.25rem;
+  color: var(--ink-dark);
+}
+
+.instruction-card p {
+  margin: 0;
+  font-size: 0.94rem;
+  color: var(--ink-body);
+}
+
+.inst-callout {
+  margin-top: 1rem;
+  padding: 0.75rem 1rem;
+  border-radius: 6px;
+  background: var(--slate-100);
+  border-inline-start: 3px solid var(--indigo);
+  font-size: 0.84rem;
+  font-style: italic;
+  color: var(--ink-body);
+}
+
+/* ==================== 6. SOFT UTILITY SUPPORT ==================== */
+
+.support-section {
+  background: var(--slate-50);
+  padding: 2.5rem 0 6rem;
+}
+
+.support-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.75rem;
+}
+
+.support-card {
+  background: var(--white);
+  border-radius: 16px;
+  padding: 2.25rem 1.75rem;
+  text-align: center;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+  transition: transform 0.18s, box-shadow 0.18s;
+}
+
+.support-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.11);
+}
+
+.support-icon {
+  width: 60px;
+  height: 60px;
+  margin: 0 auto 1.25rem;
+  border-radius: 16px;
+  background: linear-gradient(135deg, var(--emerald-1), var(--emerald-2));
+  color: var(--white);
+  display: grid;
+  place-items: center;
+}
+
+.support-card h3 {
+  margin: 0 0 0.65rem;
+  font-size: 1.2rem;
+  color: var(--ink-dark);
+}
+
+.support-card p {
+  margin: 0 0 1.25rem;
+  font-size: 0.9rem;
+  color: var(--ink-muted);
+}
+
+.support-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--blue);
+  font-weight: 700;
+  font-size: 0.92rem;
+}
+
+.support-link .arrow {
+  transition: transform 0.15s;
+}
+
+.support-link:hover {
+  color: #4f46e5;
+}
+
+.support-link:hover .arrow {
+  transform: translateX(4px);
+}
+
+[dir='rtl'] .support-link:hover .arrow {
+  transform: translateX(-4px);
+}
+
+/* ==================== 7. BRUTALIST FEEDBACK SECTION ==================== */
+
+.feedback-section {
+  padding: 5.5rem 0;
+}
+
+.feedback-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2rem;
+  margin-bottom: 2.25rem;
+}
+
+.feedback-card {
+  padding: 2.5rem 2rem;
+  border: 4px solid var(--black);
+  background: var(--white);
+  text-align: center;
+  transition: background 0.16s, color 0.16s, transform 0.16s;
+}
+
+.feedback-card:hover {
+  background: var(--black);
+  color: var(--white);
+  transform: translateY(-5px);
+}
+
+.feedback-card h3 {
+  margin: 0 0 0.75rem;
+  font-size: 1.4rem;
+}
+
+.feedback-card p {
+  margin: 0 0 1.5rem;
+  font-size: 0.95rem;
+}
+
+.feedback-card:hover .btn-secondary {
+  background: var(--white);
+  color: var(--black);
+  border-color: var(--white);
+}
+
+.feedback-note {
+  max-width: 780px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 1rem 1.5rem;
+  border-radius: 12px;
+  background: var(--slate-100);
+  border: 2px solid var(--slate-200);
+  color: var(--ink-body);
+  font-size: 0.92rem;
+}
+
+.feedback-note p {
+  margin: 0;
+}
+
+.note-badge {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--blue);
+  color: var(--white);
+  font-weight: 700;
+  font-size: 0.85rem;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+/* ==================== 8. DARK SLATE FOOTER ==================== */
+
+.footer {
+  background: var(--slate-800);
+  color: var(--white);
+  padding: 3.5rem 0 1.5rem;
+  margin-top: 20px;
+}
+
+.footer-grid {
+  display: grid;
+  grid-template-columns: 1.5fr repeat(3, 1fr);
+  gap: 2.25rem;
+  margin-bottom: 2.5rem;
+}
+
+.footer-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 1.35rem;
+  font-weight: 700;
+  margin-bottom: 0.85rem;
+}
+
+.footer-brand p {
+  margin: 0 0 1rem;
+  font-size: 0.88rem;
+  color: rgba(255, 255, 255, 0.78);
+  max-width: 300px;
+}
+
+.footer-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.footer-pill {
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.1);
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.footer-col {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.footer-col h4 {
+  margin: 0 0 0.4rem;
+  color: var(--amber);
+  font-size: 1rem;
+}
+
+.footer-col a {
+  font-size: 0.88rem;
+  color: rgba(255, 255, 255, 0.8);
+  transition: color 0.14s;
+}
+
+.footer-col a:hover {
+  color: var(--amber);
+}
+
+.footer-bottom {
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  padding-top: 1.25rem;
+  text-align: center;
+  font-size: 0.84rem;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.footer-bottom p {
+  margin: 0;
+}
+
+.heart {
+  color: var(--red);
+}
+
+/* ==================== LIVE DRAGGABLE CORNER PET ==================== */
+
+.floating-pet-dock {
+  position: fixed;
+  right: 22px;
+  bottom: 22px;
+  z-index: 950;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  direction: ltr;
+  user-select: none;
+  touch-action: none;
+}
+
+[dir='rtl'] .floating-pet-dock {
+  right: auto;
+  left: 22px;
+}
+
+.floating-pet-dock[hidden] {
+  display: none;
+}
+
+.floating-bubble {
+  max-width: 210px;
+  margin-bottom: 8px;
+  padding: 7px 11px;
+  border: 3px solid var(--black);
+  background: var(--white);
+  color: var(--black);
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-align: center;
+  box-shadow: 3px 3px 0 var(--black);
+}
+
+.floating-bubble[hidden] {
+  display: none;
+}
+
+.floating-pet-btn {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  cursor: grab;
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.25));
+}
+
+.floating-pet-btn:active {
+  cursor: grabbing;
+}
+
+.corner-sprite {
+  --sprite-size: 86px;
+}
+
+.floating-close-btn {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--black);
+  background: var(--white);
+  color: var(--black);
+  font-family: var(--font-mono);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.14s, background 0.14s, color 0.14s;
+}
+
+.floating-pet-dock:hover .floating-close-btn {
+  opacity: 1;
+}
+
+.floating-close-btn:hover {
+  background: var(--black);
+  color: var(--white);
+}
+
+/* ==================== SCROLL REVEAL ==================== */
+
+.reveal {
+  opacity: 0;
+  transform: translateY(18px);
+  transition: opacity 0.55s ease, transform 0.55s ease;
+}
+
+.reveal.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* ==================== RESPONSIVE ==================== */
+
+@media (max-width: 1024px) {
+  .features-grid,
+  .download-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .pets-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .download-extra {
+    flex-direction: column;
+    text-align: center;
+    padding: 2rem 1.75rem;
+  }
+}
+
+@media (max-width: 900px) {
+  .nav-hamburger {
+    display: flex;
+  }
+  .nav-links {
+    display: none;
+    position: fixed;
+    top: 74px;
+    left: 0;
+    right: 0;
+    flex-direction: column;
+    align-items: stretch;
+    padding: 16px 20px 22px;
+    background: var(--white);
+    border-bottom: 4px solid var(--black);
+    gap: 10px;
+  }
+  .nav-links.open {
+    display: flex;
+  }
+  .hero-grid {
+    grid-template-columns: 1fr;
+    text-align: center;
+    gap: 2.5rem;
+  }
+  .hero-description {
+    margin-inline: auto;
+  }
+  .hero-actions,
+  .hero-stats {
+    justify-content: center;
+  }
+  .footer-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 680px) {
+  .brutal-frame {
+    margin: 12px;
+  }
+  .features-grid,
+  .pets-grid,
+  .download-grid,
+  .instructions-grid,
+  .support-grid,
+  .feedback-grid,
+  .footer-grid {
+    grid-template-columns: 1fr;
+  }
+  .floating-pet-dock {
+    display: none;
+  }
+  .hero-sprite {
+    --sprite-size: 185px;
+  }
+  .section-title {
+    font-size: 1.9rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+  .reveal {
+    opacity: 1;
+    transform: none;
+  }
+}
