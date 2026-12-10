@@ -12,6 +12,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import io.github.adnanbkz.popout.service.AppRuntime
 import io.github.adnanbkz.popout.service.PermissionSnapshot
@@ -61,7 +62,7 @@ class MainActivity : ComponentActivity() {
         refreshPermissions()
 
         setContent {
-            var lastDark by mutableStateOf<Boolean?>(null)
+            var lastDark by remember { mutableStateOf<Boolean?>(null) }
 
             PopOutApp(
                 permissions = permissionSnapshot,
