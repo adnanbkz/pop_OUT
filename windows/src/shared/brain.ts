@@ -5,6 +5,7 @@ import type { Lang, Mood } from './types';
 
 export type BrainEvent =
   | { kind: 'distracted'; target: string; task: string; streakNudges: number; visits: number; focusedMin: number }
+  | { kind: 'blocked'; target: string; task: string }
   | { kind: 'back'; task: string; leftMin: number }
   | { kind: 'milestone'; percent: number; leftMin: number; task: string }
   | { kind: 'done'; task: string; goalMin: number }
@@ -18,7 +19,7 @@ export interface Reaction {
   autoHide: number;
 }
 
-type Pools = Record<'gentle' | 'firm' | 'repeat' | 'tired' | 'back' | 'milestone' | 'done' | 'test', string[]>;
+type Pools = Record<'gentle' | 'firm' | 'repeat' | 'tired' | 'blocked' | 'back' | 'milestone' | 'done' | 'test', string[]>;
 
 const phrases: Record<Lang, Pools> = {
   en: {
@@ -39,6 +40,10 @@ const phrases: Record<Lang, Pools> = {
     ],
     tired: [
       'You\'ve focused for {focusedMin} min straight. Need a real break? Take 5, then return.',
+    ],
+    blocked: [
+      'Shield active — tucked {target} away so you stay on "{task}".',
+      'Blocked {target} while focusing on "{task}". Back in the zone!',
     ],
     back: [
       'Welcome back! Focus timer rolling again.',
@@ -76,6 +81,10 @@ const phrases: Record<Lang, Pools> = {
     tired: [
       '你已经连续专注 {focusedMin} 分钟啦。要不要正经休息 5 分钟再继续？',
     ],
+    blocked: [
+      '专注护盾已拦截 {target}，助你留在“{task}”。',
+      '已收起 {target}，继续推进“{task}”吧！',
+    ],
     back: [
       '欢迎回来！专注计时继续前进。',
       '太棒了！“{task}”只剩 {leftMin} 分钟。',
@@ -111,6 +120,10 @@ const phrases: Record<Lang, Pools> = {
     ],
     tired: [
       'Llevas {focusedMin} min de foco seguido. ¿Necesitas un descanso real? Tómate 5 min y vuelves.',
+    ],
+    blocked: [
+      'Escudo activo: aparté {target} para que sigas con "{task}".',
+      '{target} bloqueado mientras trabajas en "{task}". ¡De vuelta al foco!',
     ],
     back: [
       '¡Bienvenido de vuelta! El reloj sigue sumando.',
@@ -148,6 +161,10 @@ const phrases: Record<Lang, Pools> = {
     tired: [
       'ركّزت {focusedMin} دقيقة متواصلة. هل تحتاج استراحة حقيقية؟ خذ 5 دقائق ثم عُد.',
     ],
+    blocked: [
+      'الدرع نشط: تم إبعاد {target} مؤقتاً لتواصل التركيز على "{task}".',
+      'تم حجب {target} أثناء تركيزك على "{task}". عد إلى مهمتك!',
+    ],
     back: [
       'أهلاً بعودتك! المؤقّت يعمل من جديد.',
       'ممتاز! بقي {leftMin} دقيقة على "{task}".',
@@ -183,6 +200,10 @@ const phrases: Record<Lang, Pools> = {
     ],
     tired: [
       'Tu es concentré depuis {focusedMin} min. Besoin d’une vraie pause ? Prends 5 min puis repars.',
+    ],
+    blocked: [
+      'Bouclier actif : {target} a été écarté pour te garder sur « {task} ».',
+      '{target} bloqué pendant « {task} ». De retour dans ta zone !',
     ],
     back: [
       'Bon retour ! Le chrono repart.',
@@ -258,6 +279,14 @@ export function react(event: BrainEvent, lang: Lang, rand: () => number = Math.r
         autoHide: 0,
       };
     }
+    case 'blocked':
+      return {
+        text: fill(pick(p.blocked, rand), event),
+        mood: 'alert',
+        offerBreak: false,
+        allowTarget: event.target,
+        autoHide: 6,
+      };
     case 'back':
       return { text: fill(pick(p.back, rand), event), mood: 'happy', offerBreak: false, allowTarget: null, autoHide: 4 };
     case 'milestone':

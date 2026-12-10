@@ -1,0 +1,273 @@
+// Safe, deterministic Focus Shield validator and plan builder.
+// Enforces hard safety guardrails so pop_OUT can NEVER block Windows core
+// processes, localhost, private LAN routers, or overly broad IP masks.
+import type { Preset, ShieldPlan } from './types.ts';
+import { normalizeEntry, normalizeProcess } from './match.ts';
+
+/** Critical Windows / self processes that pop_OUT unconditionally refuses to minimize, close, or block. */
+export const PROTECTED_PROCESSES = new Set([
+  'explorer.exe',
+  'taskmgr.exe',
+  'svchost.exe',
+  'csrss.exe',
+  'winlogon.exe',
+  'lsass.exe',
+  'dwm.exe',
+  'services.exe',
+  'smss.exe',
+  'wininit.exe',
+  'system',
+  'registry',
+  'conhost.exe',
+  'control.exe',
+  'mmc.exe',
+  'regedit.exe',
+  'shellexperiencehost.exe',
+  'startmenuexperiencehost.exe',
+  'searchhost.exe',
+  'lockapp.exe',
+  'logonui.exe',
+  'pop-out-windows.exe',
+  'pop_out.exe',
+]);
+
+/** Critical local / OS connectivity domains that must never be written to the Windows hosts file. */
+export const PROTECTED_DOMAINS = new Set([
+  'localhost',
+  'localhost.localdomain',
+  'local',
+  'msftconnecttest.com',
+  'www.msftconnecttest.com',
+  'msftncsi.com',
+  'www.msftncsi.com',
+  'windowsupdate.com',
+  'update.microsoft.com',
+]);
+
+/** Maps popular preset keywords to their real domains for clean hosts-file blocking. */
+const KEYWORD_DOMAIN_MAP: Record<string, string[]> = {
+  youtube: ['youtube.com', 'www.youtube.com', 'm.youtube.com', 'youtu.be'],
+  'youtube.com': ['youtube.com', 'www.youtube.com', 'm.youtube.com', 'youtu.be'],
+  'youtu.be': ['youtu.be', 'youtube.com', 'www.youtube.com'],
+  tiktok: ['tiktok.com', 'www.tiktok.com', 'm.tiktok.com'],
+  'tiktok.com': ['tiktok.com', 'www.tiktok.com', 'm.tiktok.com'],
+  instagram: ['instagram.com', 'www.instagram.com'],
+  'instagram.com': ['instagram.com', 'www.instagram.com'],
+  reddit: ['reddit.com', 'www.reddit.com', 'old.reddit.com'],
+  'reddit.com': ['reddit.com', 'www.reddit.com', 'old.reddit.com'],
+  netflix: ['netflix.com', 'www.netflix.com'],
+  'netflix.com': ['netflix.com', 'www.netflix.com'],
+  twitch: ['twitch.tv', 'www.twitch.tv', 'm.twitch.tv'],
+  'twitch.tv': ['twitch.tv', 'www.twitch.tv', 'm.twitch.tv'],
+  'x.com': ['x.com', 'www.x.com', 'twitter.com', 'www.twitter.com'],
+  twitter: ['x.com', 'www.x.com', 'twitter.com', 'www.twitter.com'],
+  'twitter.com': ['x.com', 'www.x.com', 'twitter.com', 'www.twitter.com'],
+  facebook: ['facebook.com', 'www.facebook.com', 'm.facebook.com', 'fb.com'],
+  'facebook.com': ['facebook.com', 'www.facebook.com', 'm.facebook.com', 'fb.com'],
+  'prime video': ['primevideo.com', 'www.primevideo.com'],
+  'disney+': ['disneyplus.com', 'www.disneyplus.com'],
+  discord: ['discord.com', 'www.discord.com'],
+  'discord.exe': ['discord.com', 'www.discord.com'],
+  whatsapp: ['web.whatsapp.com'],
+  'whatsapp.exe': ['web.whatsapp.com'],
+  telegram: ['web.telegram.org'],
+  'telegram.exe': ['web.telegram.org'],
+  steam: ['store.steampowered.com', 'steamcommunity.com'],
+  'steam.exe': ['store.steampowered.com', 'steamcommunity.com'],
+  epicgames: ['store.epicgames.com'],
+  'epic games': ['store.epicgames.com'],
+  'epicgameslauncher.exe': ['store.epicgames.com'],
+  roblox: ['roblox.com', 'www.roblox.com'],
+  'robloxplayerbeta.exe': ['roblox.com', 'www.roblox.com'],
+  spotify: ['open.spotify.com'],
+  'spotify.exe': ['open.spotify.com'],
+};
+
+const HOSTNAME_RE =
+  /^(?=.{3,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$/;
+
+export function isProtectedProcess(proc: string): boolean {
+  return PROTECTED_PROCESSES.has(normalizeProcess(proc));
+}
+
+export function isProtectedDomain(domain: string): boolean {
+  const clean = normalizeEntry(domain);
+  return !clean || PROTECTED_DOMAINS.has(clean) || clean.endsWith('.local') || clean.endsWith('.localhost');
+}
+
+export type IpValidationResult =
+  | { ok: true; normalized: string; family: 'v4' | 'v6'; isCidr: boolean }
+  | { ok: false; reason: 'invalid' | 'protected_local' | 'too_broad' };
+
+function parseIpv4(addr: string): [number, number, number, number] | null {
+  const parts = addr.split('.');
+  if (parts.length !== 4) return null;
+  const nums: number[] = [];
+  for (const p of parts) {
+    if (!/^\d{1,3}$/.test(p)) return null;
+    if (p.length > 1 && p.startsWith('0')) return null;
+    const n = Number(p);
+    if (!Number.isInteger(n) || n < 0 || n > 255) return null;
+    nums.push(n);
+  }
+  return [nums[0], nums[1], nums[2], nums[3]];
+}
+
+function isProtectedIpv4([a, b, c, d]: [number, number, number, number]): boolean {
+  if (a === 0) return true; // 0.0.0.0/8 unspecified
+  if (a === 10) return true; // 10.0.0.0/8 RFC1918 LAN
+  if (a === 100 && b >= 64 && b <= 127) return true; // CGNAT 100.64.0.0/10
+  if (a === 127) return true; // 127.0.0.0/8 loopback
+  if (a === 169 && b === 254) return true; // link-local
+  if (a === 172 && b >= 16 && b <= 31) return true; // 172.16.0.0/12 RFC1918 LAN
+  if (a === 192 && b === 168) return true; // 192.168.0.0/16 RFC1918 LAN
+  if (a >= 224) return true; // multicast / reserved / broadcast
+  if (a === 255 && b === 255 && c === 255 && d === 255) return true;
+  return false;
+}
+
+function expandIpv6(addr: string): number[] | null {
+  if (!addr || !addr.includes(':')) return null;
+  const lower = addr.toLowerCase();
+  if (/[^0-9a-f:]/.test(lower)) return null;
+  const halves = lower.split('::');
+  if (halves.length > 2) return null;
+
+  const parseGroups = (seg: string): number[] | null => {
+    if (!seg) return [];
+    const parts = seg.split(':');
+    const out: number[] = [];
+    for (const p of parts) {
+      if (!/^[0-9a-f]{1,4}$/.test(p)) return null;
+      out.push(parseInt(p, 16));
+    }
+    return out;
+  };
+
+  const left = parseGroups(halves[0]);
+  const right = halves.length === 2 ? parseGroups(halves[1]) : [];
+  if (!left || !right) return null;
+
+  if (halves.length === 1) {
+    return left.length === 8 ? left : null;
+  }
+  const missing = 8 - (left.length + right.length);
+  if (missing < 1) return null;
+  return [...left, ...Array<number>(missing).fill(0), ...right];
+}
+
+function isProtectedIpv6(groups: number[]): boolean {
+  const allZero = groups.every((g) => g === 0);
+  if (allZero) return true; // ::
+  const isLoopback = groups.slice(0, 7).every((g) => g === 0) && groups[7] === 1;
+  if (isLoopback) return true; // ::1
+  const first = groups[0];
+  if ((first & 0xfe00) === 0xfc00) return true; // fc00::/7 unique local LAN
+  if ((first & 0xffc0) === 0xfe80) return true; // fe80::/10 link-local
+  if ((first & 0xff00) === 0xff00) return true; // ff00::/8 multicast
+  return false;
+}
+
+/**
+ * Validate a single IPv4, IPv6, or CIDR target (e.g. "198.51.100.10", "203.0.113.0/24", "2001:db8::1").
+ * Unconditionally rejects localhost, private LAN subnets, multicast, and overly broad CIDR masks.
+ */
+export function validateIpOrCidr(raw: string): IpValidationResult {
+  const trimmed = raw.trim().toLowerCase();
+  if (!trimmed || /\s/.test(trimmed)) return { ok: false, reason: 'invalid' };
+
+  const slashIdx = trimmed.indexOf('/');
+  const addrPart = slashIdx >= 0 ? trimmed.slice(0, slashIdx) : trimmed;
+  const maskPart = slashIdx >= 0 ? trimmed.slice(slashIdx + 1) : null;
+  if (maskPart !== null && !/^\d{1,3}$/.test(maskPart)) {
+    return { ok: false, reason: 'invalid' };
+  }
+
+  const v4 = parseIpv4(addrPart);
+  if (v4) {
+    if (isProtectedIpv4(v4)) return { ok: false, reason: 'protected_local' };
+    if (maskPart !== null) {
+      const mask = Number(maskPart);
+      if (mask < 0 || mask > 32) return { ok: false, reason: 'invalid' };
+      if (mask < 8) return { ok: false, reason: 'too_broad' };
+      return { ok: true, normalized: `${v4.join('.')}/${mask}`, family: 'v4', isCidr: true };
+    }
+    return { ok: true, normalized: v4.join('.'), family: 'v4', isCidr: false };
+  }
+
+  const v6 = expandIpv6(addrPart);
+  if (v6) {
+    if (isProtectedIpv6(v6)) return { ok: false, reason: 'protected_local' };
+    if (maskPart !== null) {
+      const mask = Number(maskPart);
+      if (mask < 0 || mask > 128) return { ok: false, reason: 'invalid' };
+      if (mask < 32) return { ok: false, reason: 'too_broad' };
+      return { ok: true, normalized: `${addrPart}/${mask}`, family: 'v6', isCidr: true };
+    }
+    return { ok: true, normalized: addrPart, family: 'v6', isCidr: false };
+  }
+
+  return { ok: false, reason: 'invalid' };
+}
+
+/** Expand a preset's blockedKeywords into safe, valid domains for Windows hosts-file blocking. */
+export function extractBlockDomains(blockedKeywords: string[]): string[] {
+  const out = new Set<string>();
+  for (const raw of blockedKeywords) {
+    const clean = normalizeEntry(raw);
+    if (!clean) continue;
+
+    const mapped = KEYWORD_DOMAIN_MAP[clean];
+    if (mapped) {
+      for (const d of mapped) {
+        if (!isProtectedDomain(d) && HOSTNAME_RE.test(d)) out.add(d);
+      }
+      continue;
+    }
+
+    // Ignore Windows executables like "discord.exe" unless mapped above
+    if (clean.endsWith('.exe')) continue;
+
+    // Strip any path or port if user pasted "example.com/feed"
+    const host = clean.split(/[/?#:]/)[0];
+    if (HOSTNAME_RE.test(host) && !isProtectedDomain(host)) {
+      out.add(host);
+      // For apex domains like "marca.com", also cover "www.marca.com"
+      if (host.split('.').length === 2 && !host.startsWith('www.')) {
+        out.add(`www.${host}`);
+      }
+    }
+  }
+  return [...out].sort();
+}
+
+/** Build a validated, safe OS ShieldPlan from a Preset. */
+export function buildShieldPlan(preset: Preset, expiresAtMs: number): ShieldPlan {
+  const domains = extractBlockDomains(preset.blockedKeywords);
+  const ipsSet = new Set<string>();
+
+  for (const raw of preset.blockedIps ?? []) {
+    const res = validateIpOrCidr(raw);
+    if (res.ok) ipsSet.add(res.normalized);
+  }
+  // Also catch any valid public IP/CIDR the user typed inside blockedKeywords
+  for (const raw of preset.blockedKeywords) {
+    const res = validateIpOrCidr(raw);
+    if (res.ok) ipsSet.add(res.normalized);
+  }
+
+  const appsSet = new Set<string>();
+  for (const raw of preset.blockedKeywords) {
+    const proc = normalizeProcess(raw);
+    if (proc.endsWith('.exe') && !isProtectedProcess(proc)) {
+      appsSet.add(proc);
+    }
+  }
+
+  return {
+    domains,
+    ips: [...ipsSet].sort(),
+    blockedApps: [...appsSet].sort(),
+    expiresAtMs,
+  };
+}

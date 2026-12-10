@@ -10,8 +10,12 @@ import {
   type CatalogCategory,
 } from '../shared/catalog.ts';
 import {
+  applyOsShield,
+  clearOsShield,
   closeOrHideWindow,
+  enforceWindowShield,
   getActiveWindow,
+  getShieldStatus,
   getWindowsAutostart,
   hideToTray,
   isTauriEnv,
@@ -21,6 +25,7 @@ import {
   onOverlayAction,
   onPetMoved,
   onTrayCommand,
+  recordAllowedWindow,
   resetDesktopPetPosition,
   savePersistedState,
   setCompactWindowMode,
@@ -55,10 +60,12 @@ import {
   spriteStyle,
   validateManifest,
 } from '../shared/pets.ts';
+import { buildShieldPlan, validateIpOrCidr } from '../shared/shield.ts';
 import { playChime, setAmbientSound, stopAmbient } from '../shared/sound.ts';
 import type {
   ActiveWindow,
   AmbientSound,
+  BlockMode,
   DesktopPetState,
   Lang,
   Mood,
@@ -69,6 +76,7 @@ import type {
   Preset,
   RunningApp,
   Session,
+  ShieldStatus,
   StoredPet,
   Theme,
 } from '../shared/types.ts';
@@ -91,6 +99,20 @@ let clearConfirmUntil = 0;
 let sessionTimer: number | undefined;
 let lastTraySync = 0;
 let previewSimMode: 'vscode' | 'youtube' | 'discord' | 'idle' = 'vscode';
+let shieldStatus: ShieldStatus = {
+  osActive: false,
+  domainsCount: 0,
+  ipsCount: 0,
+  domains: [],
+  ips: [],
+  expiresAtMs: null,
+  staleRecovery: false,
+  isElevated: false,
+};
+let lastShieldInterceptAt = 0;
+let lastShieldInterceptKey = '';
+let shieldNoticeMsg = '';
+let shieldNoticeTimer: number | undefined;
 
 function allPets(): StoredPet[] {
   return [...builtinPets, ...state.customPets];
@@ -708,6 +730,29 @@ async function runEvaluationStep(fromOsEvent: boolean): Promise<void> {
   const out = evaluateTick(session, state.settings, latestWindow, now);
   session = out.session;
 
+  if (out.recordAllowed) {
+    lastShieldInterceptKey = '';
+    void recordAllowedWindow();
+  }
+
+  if (out.shieldIntercept) {
+    const key = `${out.shieldIntercept.processName.toLowerCase()}|${out.shieldIntercept.target.toLowerCase()}`;
+    if (key !== lastShieldInterceptKey || now - lastShieldInterceptAt > 2500) {
+      lastShieldInterceptKey = key;
+      lastShieldInterceptAt = now;
+      const shouldClose = !out.shieldIntercept.isBrowser && state.settings.shieldCloseApps;
+      const enforced = await enforceWindowShield(out.shieldIntercept.processName, shouldClose);
+      if (enforced && session) {
+        session = { ...session, shieldBlocks: (session.shieldBlocks ?? 0) + 1 };
+        await triggerOverlayEvent({
+          kind: 'blocked',
+          target: out.shieldIntercept.target,
+          task: session.task,
+        });
+      }
+    }
+  }
+
   for (const ev of out.events) {
     await triggerOverlayEvent(ev);
   }
@@ -715,9 +760,14 @@ async function runEvaluationStep(fromOsEvent: boolean): Promise<void> {
   if (out.justCompleted) {
     stopSessionTickLoop();
     stopAmbient();
+    if (shieldStatus.osActive) {
+      const cleared = await clearOsShield();
+      shieldStatus = cleared.status;
+    }
     state.history = mergeSessionIntoHistory(state.history, session, true, now);
     await persist();
     renderInsights();
+    renderShieldControls();
   }
 
   renderFocusView();
@@ -754,6 +804,24 @@ async function startNewSession(task: string, presetId: string, goalMin: number):
 
   session = createSession(presetId, task, goalMin, now);
   stopConfirmUntil = 0;
+  lastShieldInterceptKey = '';
+  lastShieldInterceptAt = 0;
+
+  if (state.settings.blockMode === 'strict') {
+    const preset = state.settings.presets.find((p) => p.id === presetId);
+    if (preset) {
+      const plan = buildShieldPlan(preset, now + goalMin * 60_000 + 300_000);
+      if (plan.domains.length > 0 || plan.ips.length > 0) {
+        const res = await applyOsShield(plan);
+        shieldStatus = res.status;
+        if (!res.ok && res.cancelled) {
+          showTemporaryShieldNotice(t(state.settings.lang, 'shieldUacCancelled'));
+        }
+        renderShieldControls();
+      }
+    }
+  }
+
   latestWindow = isTauriEnv() ? await getActiveWindow().catch(() => null) : buildSimulatedWindow();
   await runEvaluationStep(true);
   startSessionTickLoop();
@@ -812,6 +880,10 @@ async function handleEndSession(force = false): Promise<void> {
   $('stopBtn').textContent = t(state.settings.lang, 'stop');
 
   stopAmbient();
+  if (shieldStatus.osActive) {
+    const cleared = await clearOsShield();
+    shieldStatus = cleared.status;
+  }
   if (!session.done) {
     state.history = mergeSessionIntoHistory(state.history, session, false, now);
     await persist();
@@ -819,6 +891,7 @@ async function handleEndSession(force = false): Promise<void> {
   }
   stopSessionTickLoop();
   session = null;
+  renderShieldControls();
   renderFocusView();
   syncTray(now, true);
 }
@@ -980,6 +1053,20 @@ function renderFocusView(): void {
   $('runPresetEmoji').textContent = preset?.emoji ?? '🚀';
   $('sessionHero').dataset.status = session.status;
   $('runTask').textContent = session.task;
+
+  const shieldPill = $('runShieldPill');
+  if (state.settings.blockMode === 'nudge' && !shieldStatus.osActive) {
+    shieldPill.hidden = true;
+  } else {
+    shieldPill.hidden = false;
+    shieldPill.dataset.mode = shieldStatus.osActive ? 'strict' : 'shield';
+    $('runShieldText').textContent = shieldStatus.osActive
+      ? t(lang, 'shieldRunBadgeNetwork', {
+          domains: shieldStatus.domainsCount,
+          ips: shieldStatus.ipsCount,
+        })
+      : t(lang, 'shieldRunBadgeWindow', { count: session.shieldBlocks ?? 0 });
+  }
   $('runStatusBadge').textContent = t(lang, `status_${session.status}` as Key);
   $('runTime').textContent = fmtClock(live);
   $('runLeft').textContent = `${fmtClock(Math.max(0, goal - live))} ${t(lang, 'remainingLabel')}`;
@@ -1237,10 +1324,204 @@ function renderPresetsView(): void {
   $('appsCountPill').textContent = String(preset.apps.length);
   $('sitesCountPill').textContent = String(preset.browserKeywords.length);
   $('blockedCountPill').textContent = String(preset.blockedKeywords.length);
+  const ips = preset.blockedIps ?? [];
+  $('ipsCountPill').textContent = String(ips.length);
 
   renderVisualItemList('presetAppsList', preset, 'apps', 'emptyAppsList');
   renderVisualItemList('presetSitesList', preset, 'sites', 'emptySitesList');
   renderVisualItemList('presetBlockedList', preset, 'blocked', 'emptyBlockedList');
+  renderIpsList(preset);
+  renderShieldControls();
+}
+
+const IP_SHIELD_SVG =
+  '<path d="M12 2.5 19 5.3v5.4c0 4.5-3 7.8-7 9.1-4-1.3-7-4.6-7-9.1V5.3L12 2.5Z" fill="#F59E0B" fill-opacity=".18" stroke="#F59E0B" stroke-width="1.8" stroke-linejoin="round"/><path d="M9 10.5h6M9 13.5h4" stroke="#F59E0B" stroke-width="1.8" stroke-linecap="round"/>';
+
+function renderIpsList(preset: Preset): void {
+  const ul = $('presetIpsList');
+  const lang = state.settings.lang;
+  const ips = preset.blockedIps ?? [];
+  if (!ips.length) {
+    const li = document.createElement('li');
+    li.className = 'visual-list-empty';
+    const span = document.createElement('span');
+    span.textContent = t(lang, 'emptyIpsList');
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'mini-chip-btn';
+    btn.textContent = `+ ${t(lang, 'addIpLabel')}`;
+    btn.onclick = () => openAddIpModal();
+    li.append(span, btn);
+    ul.replaceChildren(li);
+    return;
+  }
+
+  const rows = ips.map((ipRaw) => {
+    const check = validateIpOrCidr(ipRaw);
+    const li = document.createElement('li');
+    li.className = 'visual-item-row';
+
+    const icon = createIconElement(IP_SHIELD_SVG, '#F59E0B', '0 0 24 24', true);
+    const info = document.createElement('div');
+    info.className = 'visual-item-info';
+    const label = document.createElement('span');
+    label.className = 'visual-item-label ip-mono';
+    label.textContent = ipRaw;
+    const sub = document.createElement('span');
+    sub.className = 'visual-item-sub';
+    sub.textContent = check.ok
+      ? `${check.family === 'v6' ? 'IPv6' : 'IPv4'}${check.isCidr ? ' CIDR' : ''} · Windows Firewall`
+      : 'Windows Firewall';
+    info.append(label, sub);
+
+    const rm = document.createElement('button');
+    rm.type = 'button';
+    rm.className = 'item-remove-btn';
+    rm.textContent = '×';
+    rm.title = t(lang, 'remove');
+    rm.setAttribute('aria-label', `${t(lang, 'remove')} ${ipRaw}`);
+    rm.onclick = async () => {
+      preset.blockedIps = (preset.blockedIps ?? []).filter((x) => x !== ipRaw);
+      renderPresetsView();
+      await autoSavePresets();
+    };
+
+    li.append(icon, info, rm);
+    return li;
+  });
+
+  ul.replaceChildren(...rows);
+}
+
+function showTemporaryShieldNotice(msg: string): void {
+  shieldNoticeMsg = msg;
+  clearTimeout(shieldNoticeTimer);
+  renderShieldControls();
+  shieldNoticeTimer = window.setTimeout(() => {
+    shieldNoticeMsg = '';
+    renderShieldControls();
+  }, 5500);
+}
+
+function renderShieldControls(): void {
+  const lang = state.settings.lang;
+  const mode = state.settings.blockMode;
+
+  document.querySelectorAll<HTMLButtonElement>('.shield-mode-card').forEach((card) => {
+    const active = card.dataset.blockMode === mode;
+    card.classList.toggle('active', active);
+    card.setAttribute('aria-checked', String(active));
+  });
+
+  const closeRow = $('shieldCloseRow');
+  closeRow.hidden = mode === 'nudge';
+  $<HTMLInputElement>('shieldCloseAppsToggle').checked = state.settings.shieldCloseApps;
+
+  const livePill = $('shieldLivePill');
+  if (shieldStatus.osActive) {
+    livePill.dataset.state = 'network';
+    livePill.textContent = t(lang, 'shieldStatusNetwork', {
+      domains: shieldStatus.domainsCount,
+      ips: shieldStatus.ipsCount,
+    });
+  } else if (mode === 'strict') {
+    livePill.dataset.state = 'armed';
+    livePill.textContent = t(lang, 'shieldModeStrictBadge');
+  } else if (mode === 'shield') {
+    livePill.dataset.state = 'window';
+    livePill.textContent = t(lang, 'shieldStatusWindow');
+  } else {
+    livePill.dataset.state = 'idle';
+    livePill.textContent = t(lang, 'shieldStatusIdle');
+  }
+
+  $('presetRestoreShieldBtn').hidden = !shieldStatus.osActive;
+
+  // Top crash-recovery / feedback banner
+  const banner = $('shieldRecoveryBanner');
+  const needsRecovery = shieldStatus.osActive && (!session || shieldStatus.staleRecovery);
+  if (needsRecovery) {
+    banner.hidden = false;
+    banner.dataset.kind = 'recovery';
+    $('shieldRecoveryText').textContent = t(lang, 'shieldRecoveryBanner');
+    $('shieldRecoveryBtn').hidden = false;
+  } else if (shieldNoticeMsg) {
+    banner.hidden = false;
+    banner.dataset.kind = 'info';
+    $('shieldRecoveryText').textContent = shieldNoticeMsg;
+    $('shieldRecoveryBtn').hidden = true;
+  } else {
+    banner.hidden = true;
+  }
+}
+
+async function handleRestoreOsShield(): Promise<void> {
+  const res = await clearOsShield();
+  shieldStatus = res.status;
+  renderShieldControls();
+  renderFocusView();
+  if (res.ok) {
+    showTemporaryShieldNotice(t(state.settings.lang, 'shieldRestoreDone'));
+  } else if (res.cancelled) {
+    showTemporaryShieldNotice(t(state.settings.lang, 'shieldUacCancelled'));
+  }
+}
+
+function openAddIpModal(): void {
+  const preset = activeEditorPreset();
+  if (!preset) return;
+  $('addIpProfileBadge').textContent = `${preset.emoji} ${preset.name}`;
+  const input = $<HTMLInputElement>('addIpInput');
+  input.value = '';
+  $('addIpModal').hidden = false;
+  updateIpValidationUi();
+  window.setTimeout(() => input.focus(), 30);
+}
+
+function closeAddIpModal(): void {
+  $('addIpModal').hidden = true;
+}
+
+function updateIpValidationUi(): void {
+  const preset = activeEditorPreset();
+  const lang = state.settings.lang;
+  const raw = $<HTMLInputElement>('addIpInput').value.trim();
+  const feedback = $('ipValidationFeedback');
+  const submit = $<HTMLButtonElement>('submitAddIpBtn');
+
+  if (!raw) {
+    feedback.hidden = true;
+    submit.disabled = true;
+    return;
+  }
+
+  const res = validateIpOrCidr(raw);
+  feedback.hidden = false;
+  if (!res.ok) {
+    feedback.dataset.state = 'error';
+    const key: Key =
+      res.reason === 'protected_local'
+        ? 'ipErrProtected'
+        : res.reason === 'too_broad'
+          ? 'ipErrTooBroad'
+          : 'ipErrInvalid';
+    feedback.textContent = `⚠ ${t(lang, key)}`;
+    submit.disabled = true;
+    return;
+  }
+
+  const existing = (preset?.blockedIps ?? []).map((x) => x.toLowerCase());
+  if (existing.includes(res.normalized.toLowerCase())) {
+    feedback.dataset.state = 'error';
+    feedback.textContent = `⚠ ${t(lang, 'ipErrDuplicate')}`;
+    submit.disabled = true;
+    return;
+  }
+
+  feedback.dataset.state = 'ok';
+  const okKey: Key = res.isCidr ? 'ipValidCidr' : res.family === 'v6' ? 'ipValidV6' : 'ipValidV4';
+  feedback.textContent = `✓ ${t(lang, okKey)}`;
+  submit.disabled = false;
 }
 
 async function openAddItemModal(mode: AddModalMode): Promise<void> {
@@ -1892,6 +2173,50 @@ function bindEvents(): void {
   $('openAddAppsBtn').onclick = () => void openAddItemModal('apps');
   $('openAddSitesBtn').onclick = () => void openAddItemModal('sites');
   $('openAddBlockedBtn').onclick = () => void openAddItemModal('blocked');
+  $('openAddIpBtn').onclick = () => openAddIpModal();
+  $('closeAddIpModalBtn').onclick = closeAddIpModal;
+  $('cancelAddIpBtn').onclick = closeAddIpModal;
+  $('addIpModal').onclick = (e) => {
+    if (e.target === $('addIpModal')) closeAddIpModal();
+  };
+  $<HTMLInputElement>('addIpInput').oninput = () => updateIpValidationUi();
+  $('addIpForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const preset = activeEditorPreset();
+    if (!preset) return;
+    const res = validateIpOrCidr($<HTMLInputElement>('addIpInput').value);
+    if (!res.ok) return;
+    const list = preset.blockedIps ?? [];
+    if (!list.some((x) => x.toLowerCase() === res.normalized.toLowerCase())) {
+      preset.blockedIps = [...list, res.normalized];
+      renderPresetsView();
+      await autoSavePresets();
+    }
+    closeAddIpModal();
+  });
+
+  // Focus Shield mode selector & safe restore buttons
+  document.querySelectorAll<HTMLButtonElement>('.shield-mode-card').forEach((card) => {
+    card.onclick = async () => {
+      const next = card.dataset.blockMode as BlockMode;
+      state.settings.blockMode = next;
+      if (next !== 'strict' && shieldStatus.osActive) {
+        const cleared = await clearOsShield();
+        shieldStatus = cleared.status;
+      }
+      renderShieldControls();
+      renderFocusView();
+      await autoSavePresets();
+    };
+  });
+  $<HTMLInputElement>('shieldCloseAppsToggle').onchange = async (e) => {
+    state.settings.shieldCloseApps = (e.target as HTMLInputElement).checked;
+    await autoSavePresets();
+  };
+  $('presetRestoreShieldBtn').onclick = () => void handleRestoreOsShield();
+  $('settingsRestoreShieldBtn').onclick = () => void handleRestoreOsShield();
+  $('shieldRecoveryBtn').onclick = () => void handleRestoreOsShield();
+
   $('closeAddModalBtn').onclick = closeAddItemModal;
   $('doneAddModalBtn').onclick = closeAddItemModal;
   $('modalRefreshAppsBtn').onclick = () => void refreshRunningApps();
@@ -1927,6 +2252,7 @@ function bindEvents(): void {
       apps: [],
       browserKeywords: [],
       blockedKeywords: ['youtube', 'discord.exe', 'steam.exe'],
+      blockedIps: [],
       allowUnknownBrowsers: false,
     };
     state.settings.presets.push(fresh);
@@ -1939,6 +2265,7 @@ function bindEvents(): void {
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
       if (!$('addItemModal').hidden) closeAddItemModal();
+      if (!$('addIpModal').hidden) closeAddIpModal();
       if (!$('newPresetModal').hidden) closeNewPreset();
       $('emojiPopover').hidden = true;
     }
@@ -2100,6 +2427,7 @@ function bindEvents(): void {
 async function init(): Promise<void> {
   buildChronometerTicks();
   [state, builtinPets] = await Promise.all([loadPersistedState(), loadBuiltinPets()]);
+  shieldStatus = await getShieldStatus();
 
   selectedPresetId = state.lastPresetId || state.settings.presets[0]?.id || '';
   $<HTMLInputElement>('goalInput').value = String(state.lastGoalMin || 25);
@@ -2121,6 +2449,7 @@ async function init(): Promise<void> {
       if (cmd === 'toggle-pause') handleTogglePause();
       if (cmd === 'toggle-pet') void setDesktopPetEnabled(!state.settings.desktopPetEnabled);
       if (cmd === 'test-pop') void handleTestPop();
+      if (cmd === 'restore-shield') void handleRestoreOsShield();
     });
     await onOverlayAction((ev) => {
       if (ev.action === 'break5') handleBreak5();

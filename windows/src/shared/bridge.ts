@@ -15,6 +15,9 @@ import type {
   PetPosition,
   PetSize,
   RunningApp,
+  ShieldApplyResult,
+  ShieldPlan,
+  ShieldStatus,
 } from './types.ts';
 
 export { defaultSettings };
@@ -64,6 +67,11 @@ export async function loadPersistedState(): Promise<PersistedState> {
 }
 
 function mergeState(base: PersistedState, saved: Partial<PersistedState>): PersistedState {
+  const rawPresets = saved.settings?.presets?.length ? saved.settings.presets : base.settings.presets;
+  const presets = rawPresets.map((p) => ({
+    ...p,
+    blockedIps: Array.isArray(p.blockedIps) ? p.blockedIps : [],
+  }));
   return {
     ...base,
     ...saved,
@@ -71,7 +79,7 @@ function mergeState(base: PersistedState, saved: Partial<PersistedState>): Persi
     settings: {
       ...base.settings,
       ...(saved.settings ?? {}),
-      presets: saved.settings?.presets?.length ? saved.settings.presets : base.settings.presets,
+      presets,
     },
     customPets: Array.isArray(saved.customPets) ? saved.customPets : base.customPets,
     history: Array.isArray(saved.history) ? saved.history : base.history,
@@ -186,6 +194,7 @@ export async function updateTrayState(tooltip: string, lang: Lang, isPaused: boo
       pause: isPaused ? t(lang, 'trayResume') : t(lang, 'trayPause'),
       togglePet: t(lang, 'trayTogglePet'),
       testPop: t(lang, 'trayTestPop'),
+      restoreShield: t(lang, 'trayRestoreShield'),
       quit: t(lang, 'trayQuit'),
     },
     hasSession,
@@ -200,6 +209,88 @@ export async function setWindowsAutostart(enabled: boolean): Promise<boolean> {
 export async function getWindowsAutostart(): Promise<boolean> {
   if (!isTauriEnv()) return false;
   return invoke<boolean>('get_autostart').catch(() => false);
+}
+
+// ==================== FOCUS SHIELD (WINDOW + HOSTS + FIREWALL) ====================
+
+let previewShieldStatus: ShieldStatus = {
+  osActive: false,
+  domainsCount: 0,
+  ipsCount: 0,
+  domains: [],
+  ips: [],
+  expiresAtMs: null,
+  staleRecovery: false,
+  isElevated: false,
+};
+
+export async function recordAllowedWindow(): Promise<void> {
+  if (!isTauriEnv()) return;
+  await invoke('record_allowed_window').catch(() => {});
+}
+
+export async function enforceWindowShield(expectedProcess: string, closeApp: boolean): Promise<boolean> {
+  if (!isTauriEnv()) return true;
+  return invoke<boolean>('enforce_window_shield', { expectedProcess, closeApp }).catch(() => false);
+}
+
+export async function getShieldStatus(): Promise<ShieldStatus> {
+  if (!isTauriEnv()) return { ...previewShieldStatus };
+  return invoke<ShieldStatus>('get_shield_status').catch(() => ({ ...previewShieldStatus }));
+}
+
+export async function applyOsShield(plan: ShieldPlan): Promise<ShieldApplyResult> {
+  if (!isTauriEnv()) {
+    previewShieldStatus = {
+      osActive: plan.domains.length > 0 || plan.ips.length > 0,
+      domainsCount: plan.domains.length,
+      ipsCount: plan.ips.length,
+      domains: [...plan.domains],
+      ips: [...plan.ips],
+      expiresAtMs: plan.expiresAtMs,
+      staleRecovery: false,
+      isElevated: true,
+    };
+    return {
+      ok: true,
+      cancelled: false,
+      message: 'Preview shield active',
+      status: { ...previewShieldStatus },
+    };
+  }
+  return invoke<ShieldApplyResult>('apply_os_shield', { plan }).catch((err) => ({
+    ok: false,
+    cancelled: false,
+    message: String(err),
+    status: { ...previewShieldStatus },
+  }));
+}
+
+export async function clearOsShield(): Promise<ShieldApplyResult> {
+  if (!isTauriEnv()) {
+    previewShieldStatus = {
+      osActive: false,
+      domainsCount: 0,
+      ipsCount: 0,
+      domains: [],
+      ips: [],
+      expiresAtMs: null,
+      staleRecovery: false,
+      isElevated: false,
+    };
+    return {
+      ok: true,
+      cancelled: false,
+      message: 'Preview shield cleared',
+      status: { ...previewShieldStatus },
+    };
+  }
+  return invoke<ShieldApplyResult>('clear_os_shield').catch((err) => ({
+    ok: false,
+    cancelled: false,
+    message: String(err),
+    status: { ...previewShieldStatus },
+  }));
 }
 
 export async function setCompactWindowMode(compact: boolean): Promise<void> {
@@ -227,9 +318,11 @@ export async function onActiveWindowChanged(cb: (win: ActiveWindow) => void): Pr
   return listen<ActiveWindow>('win-active-changed', (e) => cb(e.payload));
 }
 
-export async function onTrayCommand(cb: (cmd: 'toggle-pause' | 'test-pop' | 'toggle-pet') => void): Promise<UnlistenFn> {
+export async function onTrayCommand(
+  cb: (cmd: 'toggle-pause' | 'test-pop' | 'toggle-pet' | 'restore-shield') => void,
+): Promise<UnlistenFn> {
   if (!isTauriEnv()) return () => {};
-  return listen<'toggle-pause' | 'test-pop' | 'toggle-pet'>('tray-command', (e) => cb(e.payload));
+  return listen<'toggle-pause' | 'test-pop' | 'toggle-pet' | 'restore-shield'>('tray-command', (e) => cb(e.payload));
 }
 
 export async function onOverlayAction(

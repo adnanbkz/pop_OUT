@@ -2182,6 +2182,7 @@ body.compact-mode .app-shell {
 .section-dot.apps { background: var(--ok); box-shadow: 0 0 10px var(--ok); }
 .section-dot.sites { background: var(--accent-2); box-shadow: 0 0 10px var(--accent-2); }
 .section-dot.blocked { background: var(--bad); box-shadow: 0 0 10px var(--bad); }
+.section-dot.ips { background: var(--warn); box-shadow: 0 0 10px var(--warn); }
 
 .count-pill {
   font-size: 11px;
@@ -2196,6 +2197,11 @@ body.compact-mode .app-shell {
 .count-pill.bad {
   background: var(--bad-soft);
   color: var(--bad);
+}
+
+.count-pill.ips {
+  background: var(--warn-soft);
+  color: var(--warn);
 }
 
 .plus-fab {
@@ -2230,6 +2236,18 @@ body.compact-mode .app-shell {
   background: var(--bad);
   color: #ffffff;
   box-shadow: 0 6px 16px rgba(251, 113, 133, 0.3);
+}
+
+.plus-fab.ips {
+  border-color: color-mix(in srgb, var(--warn) 42%, transparent);
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.plus-fab.ips:hover {
+  background: var(--warn);
+  color: #111318;
+  box-shadow: 0 6px 16px rgba(245, 158, 11, 0.3);
 }
 
 /* Visual App/Site List Rows */
@@ -3650,6 +3668,334 @@ html[dir="rtl"] .preview-qmenu {
   color: var(--bad);
 }
 
+/* ==================== FOCUS SHIELD & IP FIREWALL UI ==================== */
+
+.shield-recovery-banner[hidden],
+.session-shield-pill[hidden],
+.shield-close-row[hidden],
+.ip-validation-pill[hidden] {
+  display: none !important;
+}
+
+.shield-recovery-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 15px;
+  margin-bottom: 14px;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--warn) 16%, var(--bg-card-strong)), var(--bg-card));
+  color: var(--fg);
+  font-size: 12.5px;
+  font-weight: 600;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.18);
+}
+
+.shield-recovery-banner[data-kind="info"] {
+  border-color: color-mix(in srgb, var(--accent) 42%, transparent);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 14%, var(--bg-card-strong)), var(--bg-card));
+}
+
+.shield-recovery-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.shield-recovery-left svg {
+  flex: none;
+  color: var(--warn);
+}
+
+.shield-recovery-banner[data-kind="info"] .shield-recovery-left svg {
+  color: var(--accent);
+}
+
+.btn-solid.sm {
+  padding: 6px 12px;
+  font-size: 12px;
+  flex: none;
+}
+
+.session-top-pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.session-shield-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--ok);
+  background: color-mix(in srgb, var(--ok) 13%, var(--bg-card-strong));
+  border: 1px solid color-mix(in srgb, var(--ok) 32%, transparent);
+}
+
+.session-shield-pill[data-mode="strict"] {
+  color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 14%, var(--bg-card-strong));
+  border-color: color-mix(in srgb, var(--warn) 36%, transparent);
+}
+
+.shield-config-card {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  padding: 16px 18px;
+  border-color: color-mix(in srgb, var(--accent) 22%, var(--border));
+  background: linear-gradient(155deg, color-mix(in srgb, var(--accent) 6%, var(--bg-card)), var(--bg-card));
+}
+
+.shield-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.shield-head-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.shield-title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.shield-title-row h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--fg);
+}
+
+.shield-icon-chip {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  background: var(--accent-soft);
+  color: var(--accent);
+  border: 1px solid color-mix(in srgb, var(--accent) 34%, transparent);
+  flex: none;
+}
+
+.shield-sub {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.shield-live-pill {
+  font-size: 11px;
+  font-weight: 800;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--track);
+  color: var(--muted);
+  border: 1px solid var(--border);
+}
+
+.shield-live-pill[data-state="window"] {
+  background: color-mix(in srgb, var(--ok) 14%, transparent);
+  color: var(--ok);
+  border-color: color-mix(in srgb, var(--ok) 32%, transparent);
+}
+
+.shield-live-pill[data-state="network"],
+.shield-live-pill[data-state="armed"] {
+  background: color-mix(in srgb, var(--warn) 16%, transparent);
+  color: var(--warn);
+  border-color: color-mix(in srgb, var(--warn) 38%, transparent);
+}
+
+.shield-mode-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.shield-mode-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 12px 13px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--bg-input);
+  color: var(--fg);
+  text-align: start;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s, transform 0.15s, box-shadow 0.15s;
+}
+
+.shield-mode-card:hover {
+  border-color: var(--border-strong);
+  background: var(--bg-card-hover);
+  transform: translateY(-1px);
+}
+
+.shield-mode-card.active {
+  border-color: var(--accent);
+  background: linear-gradient(145deg, var(--accent-soft), color-mix(in srgb, var(--accent-2) 7%, var(--bg-card-strong)));
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--accent) 14%, transparent), var(--specular);
+}
+
+.shield-mode-card[data-block-mode="strict"].active {
+  border-color: var(--warn);
+  background: linear-gradient(145deg, color-mix(in srgb, var(--warn) 16%, var(--bg-card-strong)), var(--bg-card));
+  box-shadow: 0 8px 20px rgba(245, 158, 11, 0.14), var(--specular);
+}
+
+.shield-mode-card .sm-top {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+}
+
+.shield-mode-card .sm-emoji {
+  font-size: 15px;
+  line-height: 1;
+}
+
+.shield-mode-card .sm-badge {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+  letter-spacing: 0.01em;
+}
+
+.shield-mode-card .sm-badge.safe {
+  background: color-mix(in srgb, var(--ok) 15%, transparent);
+  color: var(--ok);
+}
+
+.shield-mode-card .sm-badge.net {
+  background: color-mix(in srgb, var(--warn) 16%, transparent);
+  color: var(--warn);
+}
+
+.shield-mode-card p {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.42;
+  color: var(--muted);
+}
+
+.shield-close-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  font-size: 12.5px;
+  color: var(--fg-soft);
+  cursor: pointer;
+}
+
+.shield-safety-strip {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--ok) 9%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ok) 22%, transparent);
+  color: var(--fg-soft);
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+
+.shield-safety-strip svg {
+  flex: none;
+  margin-top: 1px;
+  color: var(--ok);
+}
+
+.shield-safety-strip.compact {
+  font-size: 11px;
+  padding: 8px 10px;
+}
+
+.ip-mono {
+  font-family: ui-monospace, 'Cascadia Code', 'Consolas', monospace;
+  letter-spacing: 0.01em;
+}
+
+.modal-accent-dot[data-mode="ips"] {
+  background: var(--warn);
+  box-shadow: 0 0 10px var(--warn);
+}
+
+.ip-input-wrap {
+  margin-top: 4px;
+}
+
+.ip-validation-pill {
+  padding: 9px 12px;
+  border-radius: 11px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  border: 1px solid var(--border);
+}
+
+.ip-validation-pill[data-state="ok"] {
+  color: var(--ok);
+  background: color-mix(in srgb, var(--ok) 11%, transparent);
+  border-color: color-mix(in srgb, var(--ok) 32%, transparent);
+}
+
+.ip-validation-pill[data-state="error"] {
+  color: var(--bad);
+  background: color-mix(in srgb, var(--bad) 11%, transparent);
+  border-color: color-mix(in srgb, var(--bad) 32%, transparent);
+}
+
+.shield-restore-row {
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.shield-restore-row .btn-soft {
+  white-space: nowrap;
+  flex: none;
+}
+
+.setting-row-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.setting-row-copy strong {
+  font-size: 13px;
+  color: var(--fg);
+}
+
 /* ==================== RESPONSIVE ==================== */
 
 @media (max-width: 740px) {
@@ -3683,6 +4029,7 @@ html[dir="rtl"] .preview-qmenu {
   }
   .setup-split-row,
   .visual-item-list,
+  .shield-mode-grid,
   .studio-grid {
     grid-template-columns: 1fr;
   }

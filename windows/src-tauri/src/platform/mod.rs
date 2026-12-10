@@ -5,6 +5,8 @@
 use serde::{Deserialize, Serialize};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+pub mod shield;
+
 #[cfg(windows)]
 mod win32;
 
@@ -138,6 +140,25 @@ pub fn set_autostart(enabled: bool) -> bool {
     #[cfg(not(windows))]
     {
         let _ = enabled;
+        false
+    }
+}
+
+pub fn record_allowed_window() {
+    #[cfg(windows)]
+    {
+        win32::record_allowed_window();
+    }
+}
+
+pub fn enforce_window_shield(expected_process: &str, close_app: bool) -> bool {
+    #[cfg(windows)]
+    {
+        win32::enforce_window_shield(expected_process, close_app)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (expected_process, close_app);
         false
     }
 }

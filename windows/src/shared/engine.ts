@@ -2,7 +2,8 @@
 // No DOM, no timers, no side effects — returns structured events for the UI / overlay / tray.
 import type { BrainEvent } from './brain.ts';
 import { detectLang } from './i18n.ts';
-import { defaultPresets, evaluateActiveWindow } from './match.ts';
+import { defaultPresets, evaluateActiveWindow, isBrowserProcess } from './match.ts';
+import { isProtectedProcess } from './shield.ts';
 import type { ActiveWindow, DailyStat, Lang, Session, Settings, Status } from './types.ts';
 
 export function defaultSettings(lang: Lang = detectLang()): Settings {
@@ -21,15 +22,25 @@ export function defaultSettings(lang: Lang = detectLang()): Settings {
     soundEnabled: true,
     ambientSound: 'off',
     ambientVolume: 0.35,
+    blockMode: 'shield',
+    shieldCloseApps: false,
     minimizeToTray: true,
     launchAtStartup: false,
   };
+}
+
+export interface ShieldIntercept {
+  processName: string;
+  target: string;
+  isBrowser: boolean;
 }
 
 export interface EngineOutput {
   session: Session;
   events: BrainEvent[];
   justCompleted: boolean;
+  shieldIntercept: ShieldIntercept | null;
+  recordAllowed: boolean;
 }
 
 export function createSession(presetId: string, task: string, goalMin: number, now: number): Session {
@@ -47,6 +58,7 @@ export function createSession(presetId: string, task: string, goalMin: number, n
     currentProcess: '',
     currentTitle: '',
     distractions: {},
+    shieldBlocks: 0,
     tempAllowed: [],
     streakNudges: 0,
     totalNudges: 0,
@@ -110,7 +122,7 @@ export function evaluateTick(
   now: number,
 ): EngineOutput {
   if (prevSession.done) {
-    return { session: prevSession, events: [], justCompleted: false };
+    return { session: prevSession, events: [], justCompleted: false, shieldIntercept: null, recordAllowed: false };
   }
 
   let s = bankTime(prevSession, now);
@@ -126,6 +138,7 @@ export function evaluateTick(
   let nextTarget = s.currentTarget;
   let nextProc = win?.processName ?? s.currentProcess;
   let nextTitle = win?.windowTitle ?? s.currentTitle;
+  let explicitlyBlocked = false;
 
   if (s.pausedUntil !== null && s.pausedUntil > now) {
     nextStatus = 'paused';
@@ -137,7 +150,23 @@ export function evaluateTick(
     const res = evaluateActiveWindow(win, preset, s.tempAllowed);
     nextStatus = res.verdict;
     nextTarget = res.target;
+    explicitlyBlocked = res.explicitlyBlocked;
   }
+
+  const shieldIntercept: ShieldIntercept | null =
+    explicitlyBlocked &&
+    settings.blockMode !== 'nudge' &&
+    win &&
+    win.processName &&
+    !isProtectedProcess(win.processName)
+      ? {
+          processName: win.processName,
+          target: nextTarget,
+          isBrowser: isBrowserProcess(win.processName),
+        }
+      : null;
+
+  const recordAllowed = Boolean(nextStatus === 'focus' && win && !win.isSelf && win.processName);
 
   const prevStatus = s.status;
   const targetChanged = nextStatus === 'distracted' && nextTarget !== s.currentTarget;
@@ -211,7 +240,7 @@ export function evaluateTick(
     }
   }
 
-  return { session: s, events, justCompleted };
+  return { session: s, events, justCompleted, shieldIntercept, recordAllowed };
 }
 
 /** Seconds remaining until the next distraction pet pop-out (null if not counting down). */

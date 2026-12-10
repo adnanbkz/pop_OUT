@@ -135,6 +135,15 @@
     </aside>
 
     <main class="stage">
+      <!-- Crash-Safe Recovery / OS Shield Alert Banner (hidden when clean) -->
+      <div class="shield-recovery-banner" id="shieldRecoveryBanner" hidden>
+        <div class="shield-recovery-left">
+          <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2.2 16.5 4.8v4.8c0 4-2.7 6.9-6.5 8.1-3.8-1.2-6.5-4.1-6.5-8.1V4.8L10 2.2Z"/><path d="M10 7v3.6M10 13.6h.01"/></svg>
+          <span id="shieldRecoveryText" data-i18n="shieldRecoveryBanner"></span>
+        </div>
+        <button type="button" class="btn-solid sm" id="shieldRecoveryBtn" data-i18n="shieldRecoveryBtn"></button>
+      </div>
+
       <!-- ==================== VIEW 1: FOCUS ==================== -->
       <section class="view active" id="view-focus">
         <!-- Setup State -->
@@ -249,9 +258,15 @@
           <div class="session-hero" id="sessionHero" data-status="neutral">
             <div class="session-aura" aria-hidden="true"></div>
 
-            <div class="session-header-pill">
-              <span class="session-preset-emoji" id="runPresetEmoji">🚀</span>
-              <p class="session-task" id="runTask"></p>
+            <div class="session-top-pills">
+              <div class="session-header-pill">
+                <span class="session-preset-emoji" id="runPresetEmoji">🚀</span>
+                <p class="session-task" id="runTask"></p>
+              </div>
+              <div class="session-shield-pill" id="runShieldPill" hidden>
+                <svg viewBox="0 0 18 18" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 2 14.5 4.3v4.4c0 3.5-2.3 6.1-5.5 7.1-3.2-1-5.5-3.6-5.5-7.1V4.3L9 2Z"/><path d="m6.7 9 1.6 1.6 3.1-3.2"/></svg>
+                <span id="runShieldText"></span>
+              </div>
             </div>
 
             <div class="ring-stage">
@@ -430,6 +445,61 @@
             <ul class="visual-item-list" id="presetSitesList"></ul>
           </div>
 
+          <!-- Focus Shield: Safe App, Domain & IP Blocker -->
+          <div class="glass-card shield-config-card" id="shieldConfigCard">
+            <div class="shield-card-head">
+              <div class="shield-head-copy">
+                <div class="shield-title-row">
+                  <span class="shield-icon-chip" aria-hidden="true">
+                    <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2.2 16.5 4.8v4.8c0 4-2.7 6.9-6.5 8.1-3.8-1.2-6.5-4.1-6.5-8.1V4.8L10 2.2Z"/><path d="m7.3 10.1 1.8 1.8 3.6-3.7"/></svg>
+                  </span>
+                  <h3 data-i18n="shieldCardTitle">Focus Shield</h3>
+                  <span class="shield-live-pill" id="shieldLivePill"></span>
+                </div>
+                <p class="shield-sub" data-i18n="shieldCardSub"></p>
+              </div>
+              <button type="button" class="mini-chip-btn shield-restore-btn" id="presetRestoreShieldBtn" hidden data-i18n="shieldRestoreBtn"></button>
+            </div>
+
+            <div class="shield-mode-grid" id="shieldModeGrid" role="radiogroup">
+              <button type="button" class="shield-mode-card" data-block-mode="nudge" role="radio" aria-checked="false">
+                <div class="sm-top">
+                  <span class="sm-emoji" aria-hidden="true">🔔</span>
+                  <strong data-i18n="shieldModeNudge">Gentle nudges</strong>
+                </div>
+                <p data-i18n="shieldModeNudgeDesc"></p>
+              </button>
+
+              <button type="button" class="shield-mode-card" data-block-mode="shield" role="radio" aria-checked="true">
+                <div class="sm-top">
+                  <span class="sm-emoji" aria-hidden="true">🛡️</span>
+                  <strong data-i18n="shieldModeShield">Instant Shield</strong>
+                </div>
+                <span class="sm-badge safe" data-i18n="shieldModeShieldBadge"></span>
+                <p data-i18n="shieldModeShieldDesc"></p>
+              </button>
+
+              <button type="button" class="shield-mode-card" data-block-mode="strict" role="radio" aria-checked="false">
+                <div class="sm-top">
+                  <span class="sm-emoji" aria-hidden="true">🔒</span>
+                  <strong data-i18n="shieldModeStrict">Full Network Block</strong>
+                </div>
+                <span class="sm-badge net" data-i18n="shieldModeStrictBadge"></span>
+                <p data-i18n="shieldModeStrictDesc"></p>
+              </button>
+            </div>
+
+            <label class="shield-close-row" id="shieldCloseRow">
+              <span data-i18n="shieldCloseAppsToggle"></span>
+              <input type="checkbox" id="shieldCloseAppsToggle" class="fluent-switch" />
+            </label>
+
+            <div class="shield-safety-strip">
+              <svg viewBox="0 0 18 18" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="8" width="10" height="7.5" rx="2"/><path d="M6.5 8V5.8a2.5 2.5 0 0 1 5 0V8"/></svg>
+              <span data-i18n="shieldSafetyNote"></span>
+            </div>
+          </div>
+
           <!-- List 3: Always Distracting -->
           <div class="glass-card list-section-card" data-tone="blocked">
             <div class="list-section-head">
@@ -444,6 +514,22 @@
               </button>
             </div>
             <ul class="visual-item-list" id="presetBlockedList"></ul>
+          </div>
+
+          <!-- List 4: Blocked IPs & CIDR Ranges (Windows Defender Firewall) -->
+          <div class="glass-card list-section-card" data-tone="ips">
+            <div class="list-section-head">
+              <div class="list-section-title">
+                <span class="section-dot ips" aria-hidden="true"></span>
+                <h3 data-i18n="sectionIpsTitle">Blocked IPs & CIDR ranges (Firewall)</h3>
+                <span class="count-pill ips" id="ipsCountPill">0</span>
+              </div>
+              <button type="button" class="plus-fab ips" id="openAddIpBtn" aria-label="Add IP">
+                <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M8 3v10M3 8h10"/></svg>
+                <span data-i18n="addIpLabel">Add IP</span>
+              </button>
+            </div>
+            <ul class="visual-item-list" id="presetIpsList"></ul>
           </div>
         </div>
       </section>
@@ -629,6 +715,13 @@
             <span data-i18n="launchAtStartup"></span>
             <input id="autostartToggle" type="checkbox" class="fluent-switch" />
           </label>
+          <div class="setting-row shield-restore-row">
+            <div class="setting-row-copy">
+              <strong data-i18n="settingsShieldRestoreTitle">Emergency block restore</strong>
+              <span class="view-sub" data-i18n="settingsShieldRestoreDesc"></span>
+            </div>
+            <button type="button" class="btn-soft" id="settingsRestoreShieldBtn" data-i18n="shieldRestoreBtn"></button>
+          </div>
         </div>
 
         <div class="privacy-banner">
@@ -708,6 +801,38 @@
       <div class="modal-foot">
         <button type="button" class="btn-soft" id="cancelNewPresetBtn" data-i18n="modalCancel">Cancel</button>
         <button type="submit" class="btn-solid" data-i18n="modalNewPresetCreate">Create profile</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Visual Pop-Up Modal: Add IP / CIDR Firewall Rule -->
+  <div class="modal-backdrop" id="addIpModal" hidden role="dialog" aria-modal="true" aria-labelledby="addIpModalTitle">
+    <form class="modal-sheet sm" id="addIpForm">
+      <div class="modal-head">
+        <div class="modal-head-left">
+          <span class="modal-accent-dot" data-mode="ips"></span>
+          <div>
+            <h3 id="addIpModalTitle" data-i18n="modalAddIpTitle">Block IP or CIDR</h3>
+            <span class="modal-sub" id="addIpProfileBadge"></span>
+          </div>
+        </div>
+        <button type="button" class="modal-close-btn" id="closeAddIpModalBtn" aria-label="Close">×</button>
+      </div>
+      <div class="new-preset-body">
+        <p class="view-sub" data-i18n="modalAddIpDesc"></p>
+        <div class="modal-search-wrap ip-input-wrap">
+          <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2.5 16 5v4.5c0 3.6-2.5 6.3-6 7.5-3.5-1.2-6-3.9-6-7.5V5l6-2.5Z"/><circle cx="10" cy="9.5" r="2.2"/></svg>
+          <input type="text" id="addIpInput" autocomplete="off" spellcheck="false" data-i18n-placeholder="modalAddIpPlaceholder" />
+        </div>
+        <div class="ip-validation-pill" id="ipValidationFeedback" hidden></div>
+        <div class="shield-safety-strip compact">
+          <svg viewBox="0 0 18 18" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="8" width="10" height="7.5" rx="2"/><path d="M6.5 8V5.8a2.5 2.5 0 0 1 5 0V8"/></svg>
+          <span data-i18n="shieldSafetyNote"></span>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn-soft" id="cancelAddIpBtn" data-i18n="modalCancel">Cancel</button>
+        <button type="submit" class="btn-solid" id="submitAddIpBtn" disabled data-i18n="modalAddIpSubmit">Add IP rule</button>
       </div>
     </form>
   </div>

@@ -7,6 +7,7 @@ mod storage;
 mod tray;
 
 use overlay::{ExpandedLayout, OverlayState, PetPosition};
+use platform::shield::{ShieldApplyResult, ShieldPlan, ShieldStatus};
 use platform::{ActiveWindowInfo, RunningAppInfo};
 use serde::Serialize;
 use serde_json::Value;
@@ -140,6 +141,43 @@ fn set_autostart(enabled: bool) -> bool {
 }
 
 #[tauri::command]
+fn record_allowed_window() {
+    platform::record_allowed_window();
+}
+
+#[tauri::command]
+fn enforce_window_shield(expected_process: String, close_app: bool) -> bool {
+    platform::enforce_window_shield(&expected_process, close_app)
+}
+
+#[tauri::command]
+fn get_shield_status(app: AppHandle) -> Result<ShieldStatus, String> {
+    let dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| format!("app_data_dir failed: {e}"))?;
+    Ok(platform::shield::get_shield_status(&dir))
+}
+
+#[tauri::command]
+fn apply_os_shield(app: AppHandle, plan: ShieldPlan) -> Result<ShieldApplyResult, String> {
+    let dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| format!("app_data_dir failed: {e}"))?;
+    Ok(platform::shield::apply_os_shield(&dir, plan))
+}
+
+#[tauri::command]
+fn clear_os_shield(app: AppHandle) -> Result<ShieldApplyResult, String> {
+    let dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| format!("app_data_dir failed: {e}"))?;
+    Ok(platform::shield::clear_os_shield(&dir))
+}
+
+#[tauri::command]
 fn set_minimize_to_tray(prefs: State<'_, AppPrefs>, enabled: bool) {
     prefs.minimize_to_tray.store(enabled, Ordering::Relaxed);
 }
@@ -172,6 +210,10 @@ fn set_compact_mode(app: AppHandle, compact: bool) -> Result<(), String> {
 }
 
 fn main() {
+    if let Some(code) = platform::shield::maybe_handle_cli_shield_args() {
+        std::process::exit(code);
+    }
+
     tauri::Builder::default()
         .manage(AppPrefs {
             minimize_to_tray: AtomicBool::new(true),
@@ -195,6 +237,8 @@ fn main() {
                     if prefs.minimize_to_tray.load(Ordering::Relaxed) {
                         api.prevent_close();
                         let _ = window.hide();
+                    } else if let Ok(dir) = window.app_handle().path().app_data_dir() {
+                        let _ = platform::shield::clear_os_shield(&dir);
                     }
                 } else if window.label() == "overlay" {
                     api.prevent_close();
@@ -222,6 +266,11 @@ fn main() {
             update_tray,
             get_autostart,
             set_autostart,
+            record_allowed_window,
+            enforce_window_shield,
+            get_shield_status,
+            apply_os_shield,
+            clear_os_shield,
             set_minimize_to_tray,
             hide_main_window,
             set_compact_mode,

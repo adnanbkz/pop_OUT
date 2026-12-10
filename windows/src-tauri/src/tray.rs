@@ -15,7 +15,13 @@ pub struct TrayLabels {
     pub pause: String,
     pub toggle_pet: String,
     pub test_pop: String,
+    #[serde(default = "default_restore_label")]
+    pub restore_shield: String,
     pub quit: String,
+}
+
+fn default_restore_label() -> String {
+    "Restore blocked sites & IPs".into()
 }
 
 impl Default for TrayLabels {
@@ -25,6 +31,7 @@ impl Default for TrayLabels {
             pause: "Pause session".into(),
             toggle_pet: "Show / Hide desktop pet".into(),
             test_pop: "Test floating pet".into(),
+            restore_shield: default_restore_label(),
             quit: "Quit pop_OUT".into(),
         }
     }
@@ -41,6 +48,8 @@ pub fn build_tray_menu<R: Runtime>(
         .build(app)?;
     let toggle_pet = MenuItemBuilder::with_id("toggle-pet", &labels.toggle_pet).build(app)?;
     let test_pop = MenuItemBuilder::with_id("test-pop", &labels.test_pop).build(app)?;
+    let restore_shield =
+        MenuItemBuilder::with_id("restore-shield", &labels.restore_shield).build(app)?;
     let quit = MenuItemBuilder::with_id("quit", &labels.quit).build(app)?;
 
     MenuBuilder::new(app)
@@ -49,6 +58,7 @@ pub fn build_tray_menu<R: Runtime>(
         .item(&toggle_pet)
         .item(&test_pop)
         .separator()
+        .item(&restore_shield)
         .item(&quit)
         .build()
 }
@@ -78,7 +88,13 @@ pub fn init_tray<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
             "test-pop" => {
                 let _ = app.emit_to("main", "tray-command", "test-pop");
             }
+            "restore-shield" => {
+                let _ = app.emit_to("main", "tray-command", "restore-shield");
+            }
             "quit" => {
+                if let Ok(dir) = app.path().app_data_dir() {
+                    let _ = crate::platform::shield::clear_os_shield(&dir);
+                }
                 app.exit(0);
             }
             _ => {}

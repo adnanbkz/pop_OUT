@@ -286,10 +286,10 @@ export function evaluateActiveWindow(
   win: ActiveWindow,
   preset: Preset,
   tempAllowed: string[] = [],
-): { verdict: WindowVerdict; target: string } {
+): { verdict: WindowVerdict; target: string; explicitlyBlocked: boolean } {
   const target = friendlyTarget(win);
   if (isNeutralWindow(win)) {
-    return { verdict: 'neutral', target };
+    return { verdict: 'neutral', target, explicitlyBlocked: false };
   }
 
   const proc = normalizeProcess(win.processName);
@@ -303,13 +303,13 @@ export function evaluateActiveWindow(
       return a && (a === targetLower || a === proc || matchesAppRule(proc, titleLower, a));
     })
   ) {
-    return { verdict: 'focus', target };
+    return { verdict: 'focus', target, explicitlyBlocked: false };
   }
 
   // 2. Explicit "Always distracting" blocklist takes priority
   for (const blocked of preset.blockedKeywords) {
     if (matchesAppRule(proc, titleLower, blocked) || matchesKeyword(`${titleLower} ${targetLower}`, blocked)) {
-      return { verdict: 'distracted', target };
+      return { verdict: 'distracted', target, explicitlyBlocked: true };
     }
   }
 
@@ -318,17 +318,17 @@ export function evaluateActiveWindow(
     const cleanLower = cleanBrowserTitle(win.windowTitle).toLowerCase();
     const combined = `${cleanLower} ${targetLower}`;
     if (preset.browserKeywords.some((kw) => matchesKeyword(combined, kw))) {
-      return { verdict: 'focus', target };
+      return { verdict: 'focus', target, explicitlyBlocked: false };
     }
-    return { verdict: preset.allowUnknownBrowsers ? 'focus' : 'distracted', target };
+    return { verdict: preset.allowUnknownBrowsers ? 'focus' : 'distracted', target, explicitlyBlocked: false };
   }
 
   // 4. Desktop app: match process name or title against preset.apps
   if (preset.apps.some((appRule) => matchesAppRule(proc, titleLower, appRule))) {
-    return { verdict: 'focus', target };
+    return { verdict: 'focus', target, explicitlyBlocked: false };
   }
 
-  return { verdict: 'distracted', target };
+  return { verdict: 'distracted', target, explicitlyBlocked: false };
 }
 
 export function defaultPresets(lang: Lang): Preset[] {
@@ -353,6 +353,7 @@ export function defaultPresets(lang: Lang): Preset[] {
       ],
       browserKeywords: ['github', 'gitlab', 'stackoverflow', 'mdn', 'localhost', 'claude', 'chatgpt', 'rust'],
       blockedKeywords: [...commonBlocked],
+      blockedIps: [],
       allowUnknownBrowsers: false,
     },
     {
@@ -372,6 +373,7 @@ export function defaultPresets(lang: Lang): Preset[] {
       ],
       browserKeywords: ['gmail', 'calendar', 'google docs', 'google sheets', 'notion', 'slack', 'linear', 'figma', 'jira'],
       blockedKeywords: [...commonBlocked],
+      blockedIps: [],
       allowUnknownBrowsers: false,
     },
     {
@@ -390,6 +392,7 @@ export function defaultPresets(lang: Lang): Preset[] {
       ],
       browserKeywords: ['wikipedia', 'khan academy', 'coursera', 'google docs', 'classroom', 'claude', 'deepl', 'scholar', 'pdf', 'overleaf'],
       blockedKeywords: [...commonBlocked],
+      blockedIps: [],
       allowUnknownBrowsers: false,
     },
     {
@@ -399,6 +402,7 @@ export function defaultPresets(lang: Lang): Preset[] {
       apps: ['winword.exe', 'obsidian.exe', 'notion.exe', 'notepad.exe', 'notepad++.exe', 'typora.exe'],
       browserKeywords: ['google docs', 'notion', 'deepl', 'wordreference', 'thesaurus'],
       blockedKeywords: [...commonBlocked, 'x.com', 'twitter', 'facebook'],
+      blockedIps: [],
       allowUnknownBrowsers: false,
     },
   ];

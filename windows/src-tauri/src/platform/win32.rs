@@ -7,11 +7,15 @@
 // - GetLastInputInfo queries system-wide keyboard/mouse idle duration in microseconds.
 // - HKCU\Software\Microsoft\Windows\CurrentVersion\Run manages optional launch at startup.
 
+use super::shield::is_protected_process;
 use super::{basename_from_path, now_millis, ActiveWindowInfo, RunningAppInfo};
 use std::ffi::OsString;
 use std::os::windows::ffi::OsStringExt;
 use std::ptr::{null, null_mut};
-use std::sync::{mpsc, OnceLock};
+use std::sync::{
+    atomic::{AtomicIsize, Ordering},
+    mpsc, OnceLock,
+};
 use std::thread;
 use windows_sys::Win32::Foundation::{BOOL, CloseHandle, ERROR_SUCCESS, HWND, LPARAM};
 use windows_sys::Win32::System::Registry::{
@@ -26,14 +30,17 @@ use windows_sys::Win32::UI::Accessibility::{SetWinEventHook, UnhookWinEvent, HWI
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     DispatchMessageW, EnumWindows, GetForegroundWindow, GetMessageW, GetWindowTextLengthW,
-    GetWindowTextW, GetWindowThreadProcessId, IsWindowVisible, TranslateMessage,
-    EVENT_OBJECT_NAMECHANGE, EVENT_SYSTEM_FOREGROUND, MSG, OBJID_WINDOW, WINEVENT_OUTOFCONTEXT,
+    GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindow, IsWindowVisible, PostMessageW,
+    SetForegroundWindow, ShowWindow, TranslateMessage, EVENT_OBJECT_NAMECHANGE,
+    EVENT_SYSTEM_FOREGROUND, MSG, OBJID_WINDOW, SW_MINIMIZE, SW_RESTORE, WINEVENT_OUTOFCONTEXT,
+    WM_CLOSE,
 };
 
 const RUN_SUBKEY: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\Run";
 const RUN_VALUE_NAME: &str = "pop_OUT";
 
 static EVENT_TX: OnceLock<mpsc::Sender<ActiveWindowInfo>> = OnceLock::new();
+static LAST_ALLOWED_HWND: AtomicIsize = AtomicIsize::new(0);
 
 fn to_wide_null(s: &str) -> Vec<u16> {
     s.encode_utf16().chain(std::iter::once(0)).collect()
@@ -131,6 +138,54 @@ fn inspect_hwnd(hwnd: HWND) -> ActiveWindowInfo {
 pub fn query_active_window() -> ActiveWindowInfo {
     let hwnd = unsafe { GetForegroundWindow() };
     inspect_hwnd(hwnd)
+}
+
+/// Remember the current foreground work window so the Focus Shield can snap the user back safely.
+pub fn record_allowed_window() {
+    let hwnd = unsafe { GetForegroundWindow() };
+    if hwnd.is_null() {
+        return;
+    }
+    let info = inspect_hwnd(hwnd);
+    if info.is_self || info.process_name.is_empty() || is_protected_process(&info.process_name) {
+        return;
+    }
+    LAST_ALLOWED_HWND.store(hwnd as isize, Ordering::Relaxed);
+}
+
+/// Zero-admin Focus Shield: minimizes (or gently sends WM_CLOSE to) a blocked foreground window
+/// ONLY after verifying its process still matches `expected_process` and is not a system process.
+pub fn enforce_window_shield(expected_process: &str, close_app: bool) -> bool {
+    let fg = unsafe { GetForegroundWindow() };
+    if fg.is_null() {
+        return false;
+    }
+    let info = inspect_hwnd(fg);
+    if info.is_self
+        || info.process_name.is_empty()
+        || is_protected_process(&info.process_name)
+        || !info.process_name.eq_ignore_ascii_case(expected_process.trim())
+    {
+        return false;
+    }
+
+    unsafe {
+        if close_app {
+            PostMessageW(fg, WM_CLOSE, 0, 0);
+        } else {
+            ShowWindow(fg, SW_MINIMIZE);
+        }
+
+        let prev_raw = LAST_ALLOWED_HWND.load(Ordering::Relaxed);
+        let prev = prev_raw as HWND;
+        if !prev.is_null() && prev != fg && IsWindow(prev) != 0 {
+            if IsIconic(prev) != 0 {
+                ShowWindow(prev, SW_RESTORE);
+            }
+            SetForegroundWindow(prev);
+        }
+    }
+    true
 }
 
 unsafe extern "system" fn win_event_proc(

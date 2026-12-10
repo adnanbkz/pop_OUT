@@ -7,6 +7,38 @@ export type Theme = 'auto' | 'obsidian' | 'paper' | 'forest' | 'sakura';
 
 export type AmbientSound = 'off' | 'rain' | 'brown' | 'drone';
 
+/**
+ * nudge  = gentle mode: pet pops out and timer freezes on distractions (no window/network blocking)
+ * shield = Zero-Admin Instant Shield: immediately minimizes explicitly blocked apps/tabs & restores work window
+ * strict = Full OS Network Block: Instant Shield + Windows hosts (domains) + Windows Defender Firewall (IPs/CIDRs)
+ */
+export type BlockMode = 'nudge' | 'shield' | 'strict';
+
+export interface ShieldPlan {
+  domains: string[];
+  ips: string[];
+  blockedApps: string[];
+  expiresAtMs: number;
+}
+
+export interface ShieldStatus {
+  osActive: boolean;
+  domainsCount: number;
+  ipsCount: number;
+  domains: string[];
+  ips: string[];
+  expiresAtMs: number | null;
+  staleRecovery: boolean;
+  isElevated: boolean;
+}
+
+export interface ShieldApplyResult {
+  ok: boolean;
+  cancelled: boolean;
+  message: string;
+  status: ShieldStatus;
+}
+
 export type PetSize = 'sm' | 'md' | 'lg';
 
 export interface PetPosition {
@@ -26,6 +58,8 @@ export interface Preset {
   browserKeywords: string[];
   /** Explicit distraction apps or browser keywords that always count as off-track. */
   blockedKeywords: string[];
+  /** Explicit IPv4 / IPv6 / CIDR addresses blocked via Windows Defender Firewall in Strict mode. */
+  blockedIps?: string[];
   /** If true, unmatched browser tabs count as focused unless they hit blockedKeywords. */
   allowUnknownBrowsers: boolean;
 }
@@ -55,6 +89,10 @@ export interface Settings {
   ambientSound: AmbientSound;
   /** Ambient soundscape volume (0.05..1). */
   ambientVolume: number;
+  /** How pop_OUT enforces blocked distractions during a focus session. */
+  blockMode: BlockMode;
+  /** Optional: send graceful WM_CLOSE (instead of only minimizing) to blocked .exe apps. */
+  shieldCloseApps: boolean;
   /** Hide to the Windows system tray instead of quitting when clicking X. */
   minimizeToTray: boolean;
   /** Register pop_OUT in HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run. */
@@ -107,6 +145,8 @@ export interface Session {
   currentTitle: string;
   /** Visits per distracting app/page during this session. */
   distractions: Record<string, number>;
+  /** Number of distraction attempts actively intercepted by the Focus Shield. */
+  shieldBlocks?: number;
   /** Apps/targets temporarily allowed for the remainder of this session. */
   tempAllowed: string[];
   /** Nudges shown during the current continuous distraction streak. */
