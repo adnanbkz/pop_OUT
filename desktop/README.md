@@ -1,6 +1,18 @@
 # pop_OUT for Linux
 
-This first desktop version runs a manual focus timer in a Tauri 2 window. Enter a task and duration, then start, pause or resume the countdown. Pip displays the session state in the window. The app comes with Spanish and English, requires no extension or account, and runs offline. Closing the window ends the session. Automatic app detection and desktop notifications are outside this prototype.
+pop_OUT runs a focus timer in a Tauri 2 window. It works offline and comes in Spanish and English.
+
+## Focus with Pip
+
+1. Open a work app, switch back to pop_OUT, and select **Add** next to its name. Repeat for each work app.
+2. Enter a task and duration and start the session. Switch to an app in your list to start counting.
+3. Switch to a different app. The timer stops, and Pip sends one desktop notification after 30 seconds away. Return to a work app to continue from where you left off.
+
+You can pause at any time. The pop_OUT window and windows without a detected application class leave the timer waiting. Leave the app list empty for a manual timer. Closing pop_OUT ends the session.
+
+Application detection requires a local X11 session and a window manager that publishes the active window. On Wayland, pop_OUT offers the manual timer. The tracker reads the application's X11 class and the window PID used to ignore pop_OUT itself. It keeps the latest app in memory and does not read window titles, URLs, or text. The display is monitored through window manager events. [X11 active window specification](https://specifications.freedesktop.org/wm/latest-single/)
+
+The package installs `notify-send` for desktop notifications. Linux notification settings can silence them. Pip also displays the reminder in the app while you are distracted.
 
 ## Build a Debian package
 
@@ -14,6 +26,4 @@ npm test
 npm run build
 ```
 
-The build produces a `.deb` in `src-tauri/target/release/bundle/deb/`. Install the package with `sudo apt install ./path/to/package.deb` and open **pop_OUT** from the app launcher. Use a package built for your CPU architecture.
-
-The UI and Pip image ship inside the binary. The window has no Tauri commands, plugins, or server to start. The countdown computes time from a deadline and refreshes the seconds while visible.
+The build produces a `.deb` in `src-tauri/target/release/bundle/deb/`. Install it with `sudo apt install ./path/to/package.deb` and open **pop_OUT** from the app launcher. Use a package built for your CPU architecture.

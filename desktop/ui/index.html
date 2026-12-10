@@ -18,12 +18,19 @@
       <h1 id="heading">Tu sesión de enfoque</h1>
       <strong id="remaining" aria-live="off">25:00</strong>
       <p id="status" role="status">Ponle nombre a tu próxima tarea.</p>
+      <p id="active-app" class="note" hidden></p>
     </section>
     <form id="setup">
       <label for="task" data-copy="task">Tarea</label>
       <input id="task" type="text" required maxlength="100" placeholder="¿En qué vas a trabajar?">
       <label for="minutes" data-copy="minutes">Duración en minutos</label>
       <input id="minutes" type="number" min="1" max="180" required value="25">
+      <fieldset id="app-picker" hidden>
+        <legend data-copy="apps">Aplicaciones de trabajo</legend>
+        <p id="picker-hint"></p>
+        <ul id="allowed-apps" aria-label="Aplicaciones de trabajo"></ul>
+        <button id="add-app" type="button" class="secondary" hidden></button>
+      </fieldset>
       <button class="primary" type="submit" data-copy="start">Iniciar sesión</button>
     </form>
     <div id="actions" hidden>

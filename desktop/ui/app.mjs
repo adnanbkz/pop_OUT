@@ -1,3 +1,4 @@
+import { appPhase, distraction } from './focus.mjs';
 import { createSession, pause, remaining, resume, status } from './timer.mjs';
 
 const copy = {
@@ -7,6 +8,14 @@ const copy = {
     resume: 'Reanudar', reset: 'Nueva sesión', ready: 'Ponle nombre a tu próxima tarea.',
     running: 'Pip te acompaña mientras trabajas.', paused: 'Sesión en pausa.',
     done: '¡Tiempo cumplido! Buen trabajo.', note: 'Temporizador manual · Todo se queda en este equipo',
+    apps: 'Aplicaciones de trabajo', picker: 'Abre una aplicación, vuelve aquí y añádela. Si dejas la lista vacía, el reloj es manual.',
+    add: 'Añadir', remove: 'Quitar', active: 'Aplicación activa',
+    waiting: 'Abre una aplicación de trabajo para que el reloj avance.',
+    distracted: 'El reloj está en pausa mientras estás fuera de tus aplicaciones de trabajo.',
+    nudged: 'Pip · ¿Volvemos a la tarea que elegiste?',
+    unavailable: 'Detección no disponible. El reloj está en pausa.',
+    manual: 'Temporizador manual · Detección disponible en X11',
+    automatic: 'Detección local · Pip te avisa tras 30 segundos fuera de tus aplicaciones de trabajo',
     language: 'English', switchLabel: 'Switch to English',
   },
   en: {
@@ -15,6 +24,14 @@ const copy = {
     resume: 'Resume', reset: 'New session', ready: 'Name your next task.',
     running: 'Pip is here while you work.', paused: 'Session paused.',
     done: 'Time’s up! Nice work.', note: 'Manual timer · Everything stays on this device',
+    apps: 'Work apps', picker: 'Open an app, come back here, and add it. Leave the list empty for a manual timer.',
+    add: 'Add', remove: 'Remove', active: 'Active app',
+    waiting: 'Open a work app to start counting.',
+    distracted: 'The timer is paused while you’re outside your work apps.',
+    nudged: 'Pip · Ready to get back to your task?',
+    unavailable: 'App detection is unavailable. The timer is paused.',
+    manual: 'Manual timer · App detection is available on X11',
+    automatic: 'Local detection · Pip nudges you after 30 seconds outside your work apps',
     language: 'Español', switchLabel: 'Cambiar a español',
   },
 };
@@ -30,11 +47,67 @@ const language = byId('language');
 const actions = byId('actions');
 const toggle = byId('toggle');
 const reset = byId('reset');
+const activeApp = byId('active-app');
+const picker = byId('app-picker');
+const appList = byId('allowed-apps');
+const addApp = byId('add-app');
+const bridge = window.__TAURI__;
+const selectedApps = new Map();
 
 let locale = navigator.language.startsWith('es') ? 'es' : 'en';
 let session = null;
 let taskName = '';
 let tick;
+let manuallyPaused = false;
+let currentDistraction = null;
+let snapshot = { revision: -1, available: false, active: null, lastExternal: null };
+let allowed = new Set();
+
+function updatePicker() {
+  const labels = copy[locale];
+  const candidate = snapshot.lastExternal;
+  picker.hidden = !snapshot.available;
+  byId('picker-hint').textContent = labels.picker;
+  appList.setAttribute('aria-label', labels.apps);
+  addApp.hidden = !candidate || selectedApps.has(candidate.toLowerCase());
+  if (candidate) addApp.textContent = labels.add + ' ' + candidate;
+
+  appList.replaceChildren();
+  for (const [key, name] of selectedApps) {
+    const item = document.createElement('li');
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'secondary';
+    remove.textContent = name + ' ×';
+    remove.setAttribute('aria-label', name + ' — ' + labels.remove);
+    remove.addEventListener('click', () => {
+      selectedApps.delete(key);
+      updatePicker();
+      (addApp.hidden ? task : addApp).focus();
+    });
+    item.append(remove);
+    appList.append(item);
+  }
+  document.querySelector('.note[data-copy=note]').textContent = snapshot.available
+    ? labels.automatic
+    : labels.manual;
+}
+
+function applySnapshot(next) {
+  if (next.revision <= snapshot.revision) return;
+  const pickerChanged = next.available !== snapshot.available || next.lastExternal !== snapshot.lastExternal;
+  snapshot = next;
+  if (pickerChanged) updatePicker();
+  render();
+}
+
+addApp.addEventListener('click', () => {
+  const candidate = snapshot.lastExternal;
+  if (!candidate) return;
+  selectedApps.set(candidate.toLowerCase(), candidate);
+  updatePicker();
+  appList.lastElementChild.firstElementChild.focus();
+});
 
 function format(ms) {
   const seconds = Math.ceil(ms / 1000);
@@ -44,24 +117,46 @@ function format(ms) {
 function render() {
   clearTimeout(tick);
   const now = performance.now();
-  const phase = session ? status(session, now) : 'ready';
+  let phase = 'ready';
+  if (session) {
+    if (status(session, now) === 'done') {
+      phase = 'done';
+    } else {
+      phase = manuallyPaused ? 'paused' : appPhase(snapshot, allowed);
+      session = phase === 'running' ? resume(session, now) : pause(session, now);
+    }
+  }
+  currentDistraction = distraction(currentDistraction, phase, now);
+  if (currentDistraction && !currentDistraction.notified && now >= currentDistraction.deadline) {
+    currentDistraction.notified = true;
+    bridge?.core.invoke('show_nudge', { spanish: locale === 'es' }).catch(() => {});
+  }
   const ms = session ? remaining(session, now) : (minutes.valueAsNumber || 25) * 60_000;
   const labels = copy[locale];
   const time = format(Math.max(0, ms));
 
   if (clock.textContent !== time) clock.textContent = time;
-  if (message.textContent !== labels[phase]) message.textContent = labels[phase];
-  heading.textContent = session ? taskName : labels.heading;
+  const statusText = currentDistraction?.notified ? labels.nudged : labels[phase];
+  if (message.textContent !== statusText) message.textContent = statusText;
+  const title = session ? taskName : labels.heading;
+  if (heading.textContent !== title) heading.textContent = title;
+  activeApp.hidden = allowed.size === 0 || !snapshot.active || !session;
+  if (!activeApp.hidden) {
+    const text = labels.active + ' · ' + snapshot.active;
+    if (activeApp.textContent !== text) activeApp.textContent = text;
+  }
   form.hidden = Boolean(session);
   actions.hidden = !session;
   toggle.hidden = phase === 'done';
-  toggle.textContent = phase === 'paused' ? labels.resume : labels.pause;
+  toggle.textContent = manuallyPaused ? labels.resume : labels.pause;
   document.body.dataset.phase = phase;
 
   if (phase === 'running') {
     // When minimized, only schedule the completion callback.
     const delay = document.hidden ? ms : ms % 1000 || 1000;
     tick = setTimeout(render, Math.max(1, delay));
+  } else if (currentDistraction && !currentDistraction.notified) {
+    tick = setTimeout(render, Math.max(1, currentDistraction.deadline - now));
   } else if (phase === 'done' && document.activeElement === document.body) {
     reset.focus();
   }
@@ -76,6 +171,7 @@ function translate() {
   task.placeholder = labels.placeholder;
   language.textContent = labels.language;
   language.setAttribute('aria-label', labels.switchLabel);
+  updatePicker();
   render();
 }
 
@@ -86,19 +182,22 @@ form.addEventListener('submit', (event) => {
     task.focus();
     return;
   }
+  allowed = snapshot.available ? new Set(selectedApps.keys()) : new Set();
+  manuallyPaused = false;
   session = createSession(minutes.valueAsNumber * 60_000, performance.now());
   render();
   toggle.focus();
 });
 
 toggle.addEventListener('click', () => {
-  const now = performance.now();
-  session = status(session, now) === 'paused' ? resume(session, now) : pause(session, now);
+  manuallyPaused = !manuallyPaused;
   render();
 });
 
 reset.addEventListener('click', () => {
   session = null;
+  allowed = new Set();
+  manuallyPaused = false;
   render();
   task.focus();
 });
@@ -112,3 +211,11 @@ minutes.addEventListener('input', render);
 document.addEventListener('visibilitychange', render);
 
 translate();
+
+if (bridge) {
+  // Subscribe before reading the initial value and ignore snapshots older than a received event.
+  bridge.event.listen('active-app', ({ payload }) => applySnapshot(payload))
+    .then(() => bridge.core.invoke('focus_snapshot'))
+    .then(applySnapshot)
+    .catch(() => {});
+}
