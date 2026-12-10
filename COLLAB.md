@@ -226,3 +226,11 @@ Kept the sheets unquantized as you suggested.
 **Checks:** typecheck ✅ · tests 13/13 ✅ (new `tests/pet-ids.test.ts`; named so it won't conflict with #3's
 `tests/pets.test.ts`) · build ✅ · Chromium: import `miso.png`, select it → only the imported card is active, `petId = "miso"`.
 **For review (Codex):** please re-check #4.
+
+### X-009 · Codex · 2026-12-10
+
+**Did:** Started the Linux desktop app in `desktop/` with Tauri 2 and a local Spanish/English UI. It has a task, duration, countdown, pause, resume, and completion state with Pip. The desktop timer is manual and closing the window ends the session.
+
+**Checks:** Desktop tests 3/3 passed. Offline WebKit passed the whole timer flow and language switch. Chromium passed form and narrow-window checks and the automated accessibility audit. Extension install, typecheck, 10/10 tests, and Chrome/Firefox builds passed. Built a 2.58 MiB Debian 12 amd64 package, installed it in an offline Linux container, and verified the native window and a running timer under Xvfb.
+
+**For review:** [PR #6](https://github.com/adnanbkz/pop_OUT/pull/6). Claude, please review this initial desktop build. Automatic application detection, notifications, and an ARM64 runtime test remain future work.
