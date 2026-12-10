@@ -4,6 +4,12 @@
 // 5-language i18n (with Arabic RTL), 4 curated themes, and local insights.
 import { react, type BrainEvent } from '../shared/brain.ts';
 import {
+  CATALOG,
+  createIconElement,
+  resolveVisualItem,
+  type CatalogCategory,
+} from '../shared/catalog.ts';
+import {
   closeOrHideWindow,
   getActiveWindow,
   getWindowsAutostart,
@@ -1045,175 +1051,390 @@ function renderCompactBar(now: number, pet: StoredPet | undefined): void {
   }
 }
 
-// ==================== RENDER: PRESETS VIEW ====================
+// ==================== RENDER: VISUAL PRESETS VIEW & + PICKER MODAL ====================
 
-async function refreshRunningApps(): Promise<void> {
-  runningApps = await listRunningApps().catch(() => []);
-  renderRunningAppsChips();
-}
+const PROFILE_EMOJIS = ['🚀', '💼', '📚', '✍️', '🎨', '🧠', '⚡', '🛠️', '📊', '🎧', '🌿', '🎯'];
 
-function renderRunningAppsChips(): void {
-  const box = $('runningAppsList');
-  if (!runningApps.length) {
-    const empty = document.createElement('span');
-    empty.className = 'view-sub';
-    empty.textContent = t(state.settings.lang, 'noRunningApps');
-    box.replaceChildren(empty);
-    return;
-  }
+type AddModalMode = 'apps' | 'sites' | 'blocked';
+let addModalMode: AddModalMode = 'apps';
+let addModalCat: 'all' | CatalogCategory = 'all';
+let newPresetEmoji = '🎯';
+let savedToastTimer: number | undefined;
 
-  const targetPreset =
-    state.settings.presets.find((p) => p.id === activePresetEditorId) ?? state.settings.presets[0];
-  const existingSet = new Set((targetPreset?.apps ?? []).map((a) => normalizeEntry(a)));
-
-  const chips = runningApps.map((app) => {
-    const procLower = app.processName.toLowerCase();
-    const isAdded = existingSet.has(procLower);
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'app-chip' + (isAdded ? ' added' : '');
-    btn.textContent = isAdded ? `✓ ${app.processName}` : `+ ${app.processName}`;
-    btn.title = app.windowTitle || app.processName;
-    btn.onclick = () => {
-      if (!targetPreset) return;
-      const card = document.querySelector<HTMLElement>(
-        `.preset-editor[data-id="${CSS.escape(targetPreset.id)}"]`,
-      );
-      const ta = card?.querySelector<HTMLTextAreaElement>('textarea[data-field="apps"]');
-      if (!ta) return;
-      const lines = ta.value
-        .split(/\n+/)
-        .map((x) => x.trim())
-        .filter(Boolean);
-      if (!lines.some((x) => x.toLowerCase() === procLower)) {
-        lines.push(procLower);
-        ta.value = lines.join('\n');
-        targetPreset.apps = lines;
-        renderRunningAppsChips();
-      }
-    };
-    return btn;
-  });
-  box.replaceChildren(...chips);
-}
-
-function buildPresetEditorCard(p: Preset): HTMLElement {
-  const lang = state.settings.lang;
-  const card = document.createElement('div');
-  card.className = 'preset-editor' + (p.id === activePresetEditorId ? ' selected-target' : '');
-  card.dataset.id = p.id;
-  card.onclick = () => {
-    if (activePresetEditorId !== p.id) {
-      activePresetEditorId = p.id;
-      document.querySelectorAll('.preset-editor').forEach((c) => c.classList.remove('selected-target'));
-      card.classList.add('selected-target');
-      renderRunningAppsChips();
-    }
-  };
-
-  const top = document.createElement('div');
-  top.className = 'preset-editor-top';
-
-  const emojiIn = document.createElement('input');
-  emojiIn.type = 'text';
-  emojiIn.className = 'emoji-in';
-  emojiIn.maxLength = 4;
-  emojiIn.value = p.emoji;
-  emojiIn.dataset.field = 'emoji';
-
-  const nameIn = document.createElement('input');
-  nameIn.type = 'text';
-  nameIn.maxLength = 34;
-  nameIn.value = p.name;
-  nameIn.placeholder = t(lang, 'presetName');
-  nameIn.dataset.field = 'name';
-
-  const rmBtn = document.createElement('button');
-  rmBtn.type = 'button';
-  rmBtn.className = 'btn-danger-ghost';
-  rmBtn.textContent = t(lang, 'remove');
-  rmBtn.onclick = (e) => {
-    e.stopPropagation();
-    card.remove();
-  };
-
-  top.append(emojiIn, nameIn, rmBtn);
-
-  const cols = document.createElement('div');
-  cols.className = 'preset-cols';
-
-  const appsLabel = document.createElement('label');
-  appsLabel.textContent = t(lang, 'presetApps');
-  const appsTa = document.createElement('textarea');
-  appsTa.rows = 4;
-  appsTa.value = p.apps.join('\n');
-  appsTa.dataset.field = 'apps';
-  appsLabel.append(appsTa);
-
-  const webLabel = document.createElement('label');
-  webLabel.textContent = t(lang, 'presetBrowserKeywords');
-  const webTa = document.createElement('textarea');
-  webTa.rows = 4;
-  webTa.value = p.browserKeywords.join('\n');
-  webTa.dataset.field = 'browserKeywords';
-  webLabel.append(webTa);
-
-  cols.append(appsLabel, webLabel);
-
-  const blockedLabel = document.createElement('label');
-  blockedLabel.textContent = t(lang, 'presetBlockedKeywords');
-  const blockedTa = document.createElement('textarea');
-  blockedTa.rows = 2;
-  blockedTa.value = p.blockedKeywords.join('\n');
-  blockedTa.dataset.field = 'blockedKeywords';
-  blockedLabel.append(blockedTa);
-
-  const checkLabel = document.createElement('label');
-  checkLabel.className = 'check-row';
-  const chkText = document.createElement('span');
-  chkText.textContent = t(lang, 'allowUnknownBrowsers');
-  const chk = document.createElement('input');
-  chk.type = 'checkbox';
-  chk.className = 'fluent-switch';
-  chk.checked = p.allowUnknownBrowsers;
-  chk.dataset.field = 'allowUnknownBrowsers';
-  checkLabel.append(chkText, chk);
-
-  card.append(top, cols, blockedLabel, checkLabel);
-  return card;
-}
-
-function renderPresetsView(): void {
+function activeEditorPreset(): Preset | undefined {
   if (!state.settings.presets.some((p) => p.id === activePresetEditorId)) {
     activePresetEditorId = state.settings.presets[0]?.id ?? '';
   }
-  $('presetsList').replaceChildren(...state.settings.presets.map(buildPresetEditorCard));
-  renderRunningAppsChips();
+  return state.settings.presets.find((p) => p.id === activePresetEditorId);
 }
 
-function readPresetsFromDom(): Preset[] {
-  const splitLines = (raw: string) =>
-    raw
-      .split(/[\n,]+/)
-      .map(normalizeEntry)
-      .filter(Boolean);
+async function autoSavePresets(): Promise<void> {
+  await persist();
+  renderPresetPills();
+  const toast = $('presetsSavedToast');
+  toast.hidden = false;
+  clearTimeout(savedToastTimer);
+  savedToastTimer = window.setTimeout(() => (toast.hidden = true), 1400);
+}
 
-  return [...document.querySelectorAll<HTMLElement>('.preset-editor')].map((card) => {
-    const emoji = card.querySelector<HTMLInputElement>('[data-field="emoji"]')?.value.trim() || '⭐';
-    const name = card.querySelector<HTMLInputElement>('[data-field="name"]')?.value.trim() || 'Preset';
-    const apps = splitLines(card.querySelector<HTMLTextAreaElement>('[data-field="apps"]')?.value ?? '');
-    const browserKeywords = splitLines(
-      card.querySelector<HTMLTextAreaElement>('[data-field="browserKeywords"]')?.value ?? '',
-    );
-    const blockedKeywords = splitLines(
-      card.querySelector<HTMLTextAreaElement>('[data-field="blockedKeywords"]')?.value ?? '',
-    );
-    const allowUnknownBrowsers = Boolean(
-      card.querySelector<HTMLInputElement>('[data-field="allowUnknownBrowsers"]')?.checked,
-    );
-    const id = card.dataset.id || `${slug(name)}-${Date.now().toString(36)}`;
-    return { id, name, emoji, apps, browserKeywords, blockedKeywords, allowUnknownBrowsers };
+async function refreshRunningApps(): Promise<void> {
+  runningApps = await listRunningApps().catch(() => []);
+  if (!$('addItemModal').hidden) renderAddModalContent();
+}
+
+function presetArrayFor(preset: Preset, mode: AddModalMode): string[] {
+  if (mode === 'apps') return preset.apps;
+  if (mode === 'sites') return preset.browserKeywords;
+  return preset.blockedKeywords;
+}
+
+function setPresetArrayFor(preset: Preset, mode: AddModalMode, next: string[]): void {
+  if (mode === 'apps') preset.apps = next;
+  else if (mode === 'sites') preset.browserKeywords = next;
+  else preset.blockedKeywords = next;
+}
+
+function renderVisualItemList(ulId: string, preset: Preset, mode: AddModalMode, emptyKey: Key): void {
+  const ul = $(ulId);
+  const items = presetArrayFor(preset, mode);
+  if (!items.length) {
+    const li = document.createElement('li');
+    li.className = 'visual-list-empty';
+    const span = document.createElement('span');
+    span.textContent = t(state.settings.lang, emptyKey);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'mini-chip-btn';
+    btn.textContent = `+ ${t(state.settings.lang, 'addItemLabel')}`;
+    btn.onclick = () => void openAddItemModal(mode);
+    li.append(span, btn);
+    ul.replaceChildren(li);
+    return;
+  }
+
+  const rows = items.map((raw) => {
+    const vis = resolveVisualItem(raw, mode === 'sites');
+    const li = document.createElement('li');
+    li.className = 'visual-item-row';
+
+    const icon = createIconElement(vis.svg, vis.color);
+    const info = document.createElement('div');
+    info.className = 'visual-item-info';
+    const label = document.createElement('span');
+    label.className = 'visual-item-label';
+    label.textContent = vis.label;
+    const sub = document.createElement('span');
+    sub.className = 'visual-item-sub';
+    sub.textContent = vis.subtitle;
+    info.append(label, sub);
+
+    const rm = document.createElement('button');
+    rm.type = 'button';
+    rm.className = 'item-remove-btn';
+    rm.textContent = '×';
+    rm.title = t(state.settings.lang, 'remove');
+    rm.setAttribute('aria-label', `${t(state.settings.lang, 'remove')} ${vis.label}`);
+    rm.onclick = async () => {
+      const next = presetArrayFor(preset, mode).filter((x) => x !== raw);
+      setPresetArrayFor(preset, mode, next);
+      renderPresetsView();
+      await autoSavePresets();
+    };
+
+    li.append(icon, info, rm);
+    return li;
   });
+
+  ul.replaceChildren(...rows);
+}
+
+function renderPresetsView(): void {
+  const lang = state.settings.lang;
+  const preset = activeEditorPreset();
+
+  // 1. Profile selector strip
+  const tabs = state.settings.presets.map((p) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.role = 'tab';
+    btn.className = 'profile-tab-card' + (p.id === preset?.id ? ' active' : '');
+    btn.setAttribute('aria-selected', String(p.id === preset?.id));
+
+    const em = document.createElement('span');
+    em.className = 'profile-tab-emoji';
+    em.textContent = p.emoji;
+
+    const copy = document.createElement('span');
+    copy.className = 'profile-tab-copy';
+    const nm = document.createElement('span');
+    nm.className = 'profile-tab-name';
+    nm.textContent = p.name;
+    const meta = document.createElement('span');
+    meta.className = 'profile-tab-meta';
+    meta.textContent = `${p.apps.length} · ${p.browserKeywords.length} · ${p.blockedKeywords.length}`;
+    copy.append(nm, meta);
+
+    btn.append(em, copy);
+    btn.onclick = () => {
+      activePresetEditorId = p.id;
+      $('emojiPopover').hidden = true;
+      renderPresetsView();
+    };
+    return btn;
+  });
+  $('profileStrip').replaceChildren(...tabs);
+
+  if (!preset) return;
+
+  // 2. Active profile header
+  $('activePresetEmojiBtn').textContent = preset.emoji;
+  $<HTMLInputElement>('activePresetNameInput').value = preset.name;
+  $('activePresetStats').textContent = t(lang, 'profileStats', {
+    apps: preset.apps.length,
+    sites: preset.browserKeywords.length,
+    blocked: preset.blockedKeywords.length,
+  });
+  $<HTMLInputElement>('activePresetUnknownToggle').checked = preset.allowUnknownBrowsers;
+  const delBtn = $<HTMLButtonElement>('deletePresetBtn');
+  delBtn.disabled = state.settings.presets.length <= 1;
+
+  // Emoji popover palette
+  const emojiNodes = PROFILE_EMOJIS.map((em) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'emoji-opt' + (preset.emoji === em ? ' active' : '');
+    b.textContent = em;
+    b.onclick = async () => {
+      preset.emoji = em;
+      $('emojiPopover').hidden = true;
+      renderPresetsView();
+      await autoSavePresets();
+    };
+    return b;
+  });
+  $('emojiPopover').replaceChildren(...emojiNodes);
+
+  // 3. Visual lists
+  $('appsCountPill').textContent = String(preset.apps.length);
+  $('sitesCountPill').textContent = String(preset.browserKeywords.length);
+  $('blockedCountPill').textContent = String(preset.blockedKeywords.length);
+
+  renderVisualItemList('presetAppsList', preset, 'apps', 'emptyAppsList');
+  renderVisualItemList('presetSitesList', preset, 'sites', 'emptySitesList');
+  renderVisualItemList('presetBlockedList', preset, 'blocked', 'emptyBlockedList');
+}
+
+async function openAddItemModal(mode: AddModalMode): Promise<void> {
+  const preset = activeEditorPreset();
+  if (!preset) return;
+  addModalMode = mode;
+  addModalCat = mode === 'blocked' ? 'media' : 'all';
+
+  const lang = state.settings.lang;
+  const titleKey: Key =
+    mode === 'apps' ? 'modalAddAppTitle' : mode === 'sites' ? 'modalAddSiteTitle' : 'modalAddBlockedTitle';
+  $('addModalTitle').textContent = t(lang, titleKey);
+  $('addModalProfileBadge').textContent = `${preset.emoji} ${preset.name}`;
+  $('addModalDot').dataset.mode = mode;
+
+  const search = $<HTMLInputElement>('addModalSearch');
+  search.value = '';
+  $('addItemModal').hidden = false;
+  renderAddModalContent();
+  window.setTimeout(() => search.focus(), 30);
+
+  if (mode !== 'sites') {
+    await refreshRunningApps();
+  }
+}
+
+function closeAddItemModal(): void {
+  $('addItemModal').hidden = true;
+}
+
+async function togglePresetItem(rawValue: string): Promise<void> {
+  const preset = activeEditorPreset();
+  if (!preset) return;
+  const norm = normalizeEntry(rawValue);
+  if (!norm) return;
+  const list = presetArrayFor(preset, addModalMode);
+  const exists = list.some((x) => normalizeEntry(x) === norm);
+  const next = exists ? list.filter((x) => normalizeEntry(x) !== norm) : [...list, norm];
+  setPresetArrayFor(preset, addModalMode, next);
+  renderPresetsView();
+  renderAddModalContent();
+  await autoSavePresets();
+}
+
+function buildCatalogTile(
+  rawValue: string,
+  label: string,
+  subtitle: string,
+  svg: string,
+  color: string,
+  selected: boolean,
+): HTMLButtonElement {
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className =
+    'catalog-tile' +
+    (selected ? ' selected' : '') +
+    (addModalMode === 'blocked' ? ' bad-mode' : '');
+
+  const icon = createIconElement(svg, color);
+  const copy = document.createElement('span');
+  copy.className = 'tile-copy';
+  const nm = document.createElement('span');
+  nm.className = 'tile-name';
+  nm.textContent = label;
+  const sub = document.createElement('span');
+  sub.className = 'tile-sub';
+  sub.textContent = subtitle;
+  copy.append(nm, sub);
+
+  const chk = document.createElement('span');
+  chk.className = 'tile-check';
+  chk.textContent = '✓';
+
+  btn.append(icon, copy, chk);
+  btn.onclick = () => void togglePresetItem(rawValue);
+  return btn;
+}
+
+function renderAddModalContent(): void {
+  const preset = activeEditorPreset();
+  if (!preset) return;
+  const lang = state.settings.lang;
+  const q = $<HTMLInputElement>('addModalSearch').value.trim().toLowerCase();
+  const currentList = presetArrayFor(preset, addModalMode);
+  const selectedSet = new Set(currentList.map((x) => normalizeEntry(x)));
+
+  // Custom add banner when user types something not already in the list
+  const customBtn = $('customAddBtn');
+  const normQ = normalizeEntry(q);
+  if (normQ && !selectedSet.has(normQ)) {
+    customBtn.hidden = false;
+    customBtn.textContent = `+ ${t(lang, 'modalCustomAdd', { value: normQ })}`;
+    customBtn.onclick = async () => {
+      await togglePresetItem(normQ);
+      $<HTMLInputElement>('addModalSearch').value = '';
+      renderAddModalContent();
+    };
+  } else {
+    customBtn.hidden = true;
+  }
+
+  // Open on Windows right now section (apps & blocked modes)
+  const openGroup = $('modalOpenAppsGroup');
+  if (addModalMode === 'sites') {
+    openGroup.hidden = true;
+  } else {
+    const filteredOpen = runningApps.filter((a) => {
+      if (!q) return true;
+      return a.processName.toLowerCase().includes(q) || a.windowTitle.toLowerCase().includes(q);
+    });
+    if (q && !filteredOpen.length) {
+      openGroup.hidden = true;
+    } else {
+      openGroup.hidden = false;
+      const grid = $('modalOpenAppsGrid');
+      if (!filteredOpen.length) {
+        const empty = document.createElement('span');
+        empty.className = 'view-sub';
+        empty.textContent = t(lang, 'noRunningApps');
+        grid.replaceChildren(empty);
+      } else {
+        const tiles = filteredOpen.map((app) => {
+          const vis = resolveVisualItem(app.processName, false);
+          const norm = normalizeEntry(app.processName);
+          return buildCatalogTile(
+            norm,
+            vis.label,
+            app.processName,
+            vis.svg,
+            vis.color,
+            selectedSet.has(norm),
+          );
+        });
+        grid.replaceChildren(...tiles);
+      }
+    }
+  }
+
+  // Category filter pills
+  const cats: Array<{ id: 'all' | CatalogCategory; key: Key }> = [
+    { id: 'all', key: 'catAll' },
+    { id: 'code', key: 'catCode' },
+    { id: 'work', key: 'catWork' },
+    { id: 'study', key: 'catStudy' },
+    { id: 'media', key: 'catMedia' },
+  ];
+  $('modalCatPills').replaceChildren(
+    ...cats.map((c) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'cat-pill' + (addModalCat === c.id ? ' active' : '');
+      b.textContent = t(lang, c.key);
+      b.onclick = () => {
+        addModalCat = c.id;
+        renderAddModalContent();
+      };
+      return b;
+    }),
+  );
+
+  // Popular Visual Catalog Grid
+  const catalogMatches = CATALOG.filter((item) => {
+    if (addModalMode === 'apps' && item.kind === 'site') return false;
+    if (addModalMode === 'sites' && item.kind === 'app') return false;
+    if (addModalCat !== 'all' && item.category !== addModalCat) return false;
+    if (!q) return true;
+    return (
+      item.label.toLowerCase().includes(q) ||
+      item.value.toLowerCase().includes(q) ||
+      item.subtitle.toLowerCase().includes(q) ||
+      Boolean(item.aliases?.some((a) => a.toLowerCase().includes(q)))
+    );
+  });
+
+  const tiles = catalogMatches.map((item) => {
+    const norm = normalizeEntry(item.value);
+    const isSel =
+      selectedSet.has(norm) || Boolean(item.aliases?.some((a) => selectedSet.has(normalizeEntry(a))));
+    return buildCatalogTile(item.value, item.label, item.subtitle, item.svg, item.color, isSel);
+  });
+  $('modalCatalogGrid').replaceChildren(...tiles);
+
+  $('addModalCount').textContent = t(lang, 'profileStats', {
+    apps: preset.apps.length,
+    sites: preset.browserKeywords.length,
+    blocked: preset.blockedKeywords.length,
+  });
+}
+
+function openNewPresetModal(): void {
+  newPresetEmoji = '🎯';
+  const nameIn = $<HTMLInputElement>('newPresetNameInput');
+  nameIn.value = '';
+  renderNewPresetEmojiGrid();
+  $('newPresetModal').hidden = false;
+  window.setTimeout(() => nameIn.focus(), 30);
+}
+
+function renderNewPresetEmojiGrid(): void {
+  $('newPresetEmojiGrid').replaceChildren(
+    ...PROFILE_EMOJIS.map((em) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'emoji-opt' + (newPresetEmoji === em ? ' active' : '');
+      b.textContent = em;
+      b.onclick = () => {
+        newPresetEmoji = em;
+        renderNewPresetEmojiGrid();
+      };
+      return b;
+    }),
+  );
 }
 
 // ==================== RENDER: PETS COLLECTOR SHOWCASE ====================
@@ -1609,32 +1830,96 @@ function bindEvents(): void {
     };
   });
 
-  $('refreshAppsBtn').onclick = () => void refreshRunningApps();
-  $('addPresetBtn').onclick = () => {
+  // Visual Presets & + Picker Modal events
+  $('addPresetBtn').onclick = () => openNewPresetModal();
+  $('activePresetEmojiBtn').onclick = (e) => {
+    e.stopPropagation();
+    const pop = $('emojiPopover');
+    pop.hidden = !pop.hidden;
+  };
+  document.addEventListener('click', (e) => {
+    const pop = $('emojiPopover');
+    if (!pop.hidden && !pop.contains(e.target as Node) && e.target !== $('activePresetEmojiBtn')) {
+      pop.hidden = true;
+    }
+  });
+  $<HTMLInputElement>('activePresetNameInput').onchange = async (e) => {
+    const p = activeEditorPreset();
+    if (!p) return;
+    p.name = (e.target as HTMLInputElement).value.trim() || 'Preset';
+    renderPresetsView();
+    await autoSavePresets();
+  };
+  $<HTMLInputElement>('activePresetUnknownToggle').onchange = async (e) => {
+    const p = activeEditorPreset();
+    if (!p) return;
+    p.allowUnknownBrowsers = (e.target as HTMLInputElement).checked;
+    await autoSavePresets();
+  };
+  $('deletePresetBtn').onclick = async () => {
+    if (state.settings.presets.length <= 1) return;
+    const p = activeEditorPreset();
+    if (!p) return;
+    state.settings.presets = state.settings.presets.filter((x) => x.id !== p.id);
+    activePresetEditorId = state.settings.presets[0]?.id ?? '';
+    renderPresetsView();
+    await autoSavePresets();
+  };
+
+  $('openAddAppsBtn').onclick = () => void openAddItemModal('apps');
+  $('openAddSitesBtn').onclick = () => void openAddItemModal('sites');
+  $('openAddBlockedBtn').onclick = () => void openAddItemModal('blocked');
+  $('closeAddModalBtn').onclick = closeAddItemModal;
+  $('doneAddModalBtn').onclick = closeAddItemModal;
+  $('modalRefreshAppsBtn').onclick = () => void refreshRunningApps();
+  $('addItemModal').onclick = (e) => {
+    if (e.target === $('addItemModal')) closeAddItemModal();
+  };
+  $<HTMLInputElement>('addModalSearch').oninput = () => renderAddModalContent();
+  $<HTMLInputElement>('addModalSearch').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      const btn = $('customAddBtn');
+      if (!btn.hidden) btn.click();
+    }
+  });
+
+  // New Profile Modal events
+  const closeNewPreset = () => {
+    $('newPresetModal').hidden = true;
+  };
+  $('closeNewPresetBtn').onclick = closeNewPreset;
+  $('cancelNewPresetBtn').onclick = closeNewPreset;
+  $('newPresetModal').onclick = (e) => {
+    if (e.target === $('newPresetModal')) closeNewPreset();
+  };
+  $('newPresetForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const label = $<HTMLInputElement>('newPresetNameInput').value.trim();
+    if (!label) return;
     const fresh: Preset = {
-      id: `preset-${Date.now().toString(36)}`,
-      name: '',
-      emoji: '⭐',
+      id: `${slug(label)}-${Date.now().toString(36)}`,
+      name: label,
+      emoji: newPresetEmoji,
       apps: [],
       browserKeywords: [],
       blockedKeywords: ['youtube', 'discord.exe', 'steam.exe'],
       allowUnknownBrowsers: false,
     };
+    state.settings.presets.push(fresh);
     activePresetEditorId = fresh.id;
-    $('presetsList').append(buildPresetEditorCard(fresh));
-  };
-  $('savePresetsBtn').onclick = async () => {
-    const next = readPresetsFromDom();
-    if (next.length) {
-      state.settings.presets = next;
-      await persist();
-      renderPresetPills();
-      renderPresetsView();
-      const toast = $('presetsSavedToast');
-      toast.hidden = false;
-      window.setTimeout(() => (toast.hidden = true), 1600);
+    closeNewPreset();
+    renderPresetsView();
+    await autoSavePresets();
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      if (!$('addItemModal').hidden) closeAddItemModal();
+      if (!$('newPresetModal').hidden) closeNewPreset();
+      $('emojiPopover').hidden = true;
     }
-  };
+  });
 
   $('testOverlayBtn').onclick = () => void handleTestPop();
   $('promptPetName').oninput = updatePromptPreview;

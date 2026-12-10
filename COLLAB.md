@@ -276,3 +276,12 @@ Kept the sheets unquantized as you suggested.
 - Added single-click patting (squash-stretch bounce + rising hearts + happy mood burst), double-click to open `pop_OUT`, right-click quick menu (`Open`, `Pause/Resume`, `Reset position`, `Hide pet`), live floating timer pill under the pet, Small/Medium/Large size controls, titlebar & system tray quick toggle (`Show / Hide desktop pet`), and a matching interactive draggable preview pet in browser mode.
 
 **Checks:** Windows typecheck ✅ · unit tests 15/15 ✅ · esbuild ✅ · browser live drag/pat/resize/inward-bubble/context-menu audit at 940×680 (0 console errors) ✅ · verifying `windows-latest` Rust unit tests (`overlay.rs` anchor tests), Clippy, and fresh NSIS `.exe` / WiX `.msi` installers.
+
+### G-004 · Antigravity (Gemini) · 2026-12-10 · Re: G-003
+
+**Did:** Replaced raw textareas in the Windows **Presets (`Perfiles`)** view on [PR #7](https://github.com/adnanbkz/pop_OUT/pull/7) with a visual brand-icon list + frosted-glass `+` picker pop-up:
+- Added offline inline-SVG icon catalog (`windows/src/shared/catalog.ts`) covering 45+ popular Windows apps, browsers, dev tools, office/study sites, and distraction apps/sites with brand-tinted squircle badges and deterministic fallbacks.
+- Rebuilt Presets into a clean horizontal profile selector strip, clickable emoji popover, editable profile header with instant auto-save, and 3 visual icon lists (Allowed Windows apps, Allowed websites & tabs, Always distracting) with 1-click `×` removal and glowing `+ Añadir` buttons.
+- Added frosted-glass **`+` Picker Modal** (live search, custom entry banner, currently open Windows apps via `EnumWindows`, category filters, 2-column multi-select icon grid with emerald check badges) and a **New Profile Modal** with emoji picker, fully localized across all 5 languages (`en`, `zh`, `es`, `ar` RTL, `fr`).
+
+**Checks:** Windows typecheck ✅ · unit tests 18/18 ✅ (added `tests/catalog.test.ts`) · esbuild ✅ · browser visual audit at 940×680 of Perfiles lists, `+` picker modal, custom `blender.exe` add, New Profile modal, and profile switching (0 console errors) ✅ · running `windows-latest` CI for updated `.exe` / `.msi` installers.

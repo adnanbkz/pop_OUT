@@ -358,7 +358,7 @@
         </div>
       </section>
 
-      <!-- ==================== VIEW 2: PRESETS ==================== -->
+      <!-- ==================== VIEW 2: PRESETS (VISUAL LIST + POP-UP PICKER) ==================== -->
       <section class="view" id="view-presets">
         <div class="view-head">
           <div>
@@ -366,21 +366,86 @@
             <p class="view-sub" data-i18n="presetsSubtitle"></p>
           </div>
           <div class="head-actions">
-            <button type="button" class="btn-soft" id="addPresetBtn" data-i18n="addPreset"></button>
-            <button type="button" class="btn-solid" id="savePresetsBtn" data-i18n="savePresets"></button>
             <span class="saved-toast" id="presetsSavedToast" hidden data-i18n="saved"></span>
+            <button type="button" class="btn-solid" id="addPresetBtn">
+              <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M8 3v10M3 8h10"/></svg>
+              <span data-i18n="addPreset">New preset</span>
+            </button>
           </div>
         </div>
 
-        <div class="glass-card picker-card">
-          <div class="picker-head">
-            <strong data-i18n="pickRunningApps">Pick from open Windows apps</strong>
-            <button type="button" class="mini-chip-btn" id="refreshAppsBtn" data-i18n="refreshApps"></button>
-          </div>
-          <div class="running-apps-chips" id="runningAppsList"></div>
-        </div>
+        <!-- Visual Profile Selector Strip -->
+        <div class="profile-strip" id="profileStrip" role="tablist"></div>
 
-        <div class="presets-list" id="presetsList"></div>
+        <!-- Active Profile Visual Editor -->
+        <div class="profile-workspace" id="profileWorkspace">
+          <!-- Profile Header Card -->
+          <div class="glass-card profile-header-card">
+            <div class="profile-header-top">
+              <div class="emoji-picker-wrap">
+                <button type="button" class="profile-emoji-btn" id="activePresetEmojiBtn" aria-label="Choose icon">🚀</button>
+                <div class="emoji-popover" id="emojiPopover" hidden></div>
+              </div>
+              <div class="profile-title-col">
+                <input type="text" id="activePresetNameInput" class="profile-name-input" maxlength="34" />
+                <span class="profile-stats-line" id="activePresetStats"></span>
+              </div>
+              <button type="button" class="btn-danger-ghost" id="deletePresetBtn" data-i18n="remove"></button>
+            </div>
+            <label class="profile-unknown-row">
+              <span data-i18n="allowUnknownBrowsers"></span>
+              <input type="checkbox" id="activePresetUnknownToggle" class="fluent-switch" />
+            </label>
+          </div>
+
+          <!-- List 1: Allowed Windows Apps -->
+          <div class="glass-card list-section-card" data-tone="apps">
+            <div class="list-section-head">
+              <div class="list-section-title">
+                <span class="section-dot apps" aria-hidden="true"></span>
+                <h3 data-i18n="sectionAppsTitle">Allowed Windows apps</h3>
+                <span class="count-pill" id="appsCountPill">0</span>
+              </div>
+              <button type="button" class="plus-fab" id="openAddAppsBtn" aria-label="Add app">
+                <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M8 3v10M3 8h10"/></svg>
+                <span data-i18n="addItemLabel">Add</span>
+              </button>
+            </div>
+            <ul class="visual-item-list" id="presetAppsList"></ul>
+          </div>
+
+          <!-- List 2: Allowed Websites & Tabs -->
+          <div class="glass-card list-section-card" data-tone="sites">
+            <div class="list-section-head">
+              <div class="list-section-title">
+                <span class="section-dot sites" aria-hidden="true"></span>
+                <h3 data-i18n="sectionSitesTitle">Allowed websites & tabs</h3>
+                <span class="count-pill" id="sitesCountPill">0</span>
+              </div>
+              <button type="button" class="plus-fab" id="openAddSitesBtn" aria-label="Add site">
+                <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M8 3v10M3 8h10"/></svg>
+                <span data-i18n="addItemLabel">Add</span>
+              </button>
+            </div>
+            <ul class="visual-item-list" id="presetSitesList"></ul>
+          </div>
+
+          <!-- List 3: Always Distracting -->
+          <div class="glass-card list-section-card" data-tone="blocked">
+            <div class="list-section-head">
+              <div class="list-section-title">
+                <span class="section-dot blocked" aria-hidden="true"></span>
+                <h3 data-i18n="sectionBlockedTitle">Always distracting</h3>
+                <span class="count-pill bad" id="blockedCountPill">0</span>
+              </div>
+              <button type="button" class="plus-fab bad" id="openAddBlockedBtn" aria-label="Add distraction">
+                <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M8 3v10M3 8h10"/></svg>
+                <span data-i18n="addItemLabel">Add</span>
+              </button>
+            </div>
+            <ul class="visual-item-list" id="presetBlockedList"></ul>
+          </div>
+        </div>
       </section>
 
       <!-- ==================== VIEW 3: PETS ==================== -->
@@ -572,6 +637,79 @@
         </div>
       </section>
     </main>
+  </div>
+
+  <!-- Visual Pop-Up Modal: Add Apps / Sites / Distractions (+) -->
+  <div class="modal-backdrop" id="addItemModal" hidden role="dialog" aria-modal="true" aria-labelledby="addModalTitle">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <div class="modal-head-left">
+          <span class="modal-accent-dot" id="addModalDot"></span>
+          <div>
+            <h3 id="addModalTitle">Add apps</h3>
+            <span class="modal-sub" id="addModalProfileBadge"></span>
+          </div>
+        </div>
+        <button type="button" class="modal-close-btn" id="closeAddModalBtn" aria-label="Close">×</button>
+      </div>
+
+      <div class="modal-search-wrap">
+        <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="9" cy="9" r="5.8"/><path d="m13.5 13.5 3.3 3.3"/></svg>
+        <input type="text" id="addModalSearch" autocomplete="off" data-i18n-placeholder="modalSearchPlaceholder" />
+      </div>
+
+      <button type="button" class="custom-add-banner" id="customAddBtn" hidden></button>
+
+      <div class="modal-scroll">
+        <!-- Currently Open Windows Apps (shown for apps & blocked) -->
+        <div class="modal-group" id="modalOpenAppsGroup">
+          <div class="modal-group-head">
+            <div class="modal-group-title">
+              <span class="live-open-dot" aria-hidden="true"></span>
+              <span data-i18n="modalOpenNow">Open on Windows right now</span>
+            </div>
+            <button type="button" class="mini-chip-btn" id="modalRefreshAppsBtn" data-i18n="refreshApps"></button>
+          </div>
+          <div class="catalog-grid compact" id="modalOpenAppsGrid"></div>
+        </div>
+
+        <!-- Popular Visual Icon Catalog -->
+        <div class="modal-group">
+          <div class="modal-group-head">
+            <span data-i18n="modalCatalog">Popular apps & sites</span>
+            <div class="cat-pills" id="modalCatPills"></div>
+          </div>
+          <div class="catalog-grid" id="modalCatalogGrid"></div>
+        </div>
+      </div>
+
+      <div class="modal-foot">
+        <span class="modal-foot-count" id="addModalCount"></span>
+        <button type="button" class="btn-solid" id="doneAddModalBtn" data-i18n="modalDone">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Visual Pop-Up Modal: Create New Profile -->
+  <div class="modal-backdrop" id="newPresetModal" hidden role="dialog" aria-modal="true" aria-labelledby="newPresetTitle">
+    <form class="modal-sheet sm" id="newPresetForm">
+      <div class="modal-head">
+        <h3 id="newPresetTitle" data-i18n="modalNewPresetTitle">Create new focus profile</h3>
+        <button type="button" class="modal-close-btn" id="closeNewPresetBtn" aria-label="Close">×</button>
+      </div>
+      <div class="new-preset-body">
+        <span class="field-label" data-i18n="modalNewPresetEmoji">Choose an icon</span>
+        <div class="new-emoji-grid" id="newPresetEmojiGrid"></div>
+        <label class="form-field">
+          <span data-i18n="modalNewPresetName">Profile name</span>
+          <input type="text" id="newPresetNameInput" maxlength="34" required data-i18n-placeholder="modalNewPresetPlaceholder" />
+        </label>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn-soft" id="cancelNewPresetBtn" data-i18n="modalCancel">Cancel</button>
+        <button type="submit" class="btn-solid" data-i18n="modalNewPresetCreate">Create profile</button>
+      </div>
+    </form>
   </div>
 
   <!-- Browser-only preview overlay mount -->
