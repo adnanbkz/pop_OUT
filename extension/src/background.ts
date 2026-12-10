@@ -155,10 +155,20 @@ async function nudgeNow(): Promise<void> {
 
 // ---------- showing the pet ----------
 
+/**
+ * Draws the pet without waiting for the page. Injecting into a slow page can take seconds,
+ * and pop() is called from inside the session queue: if we waited, tab switches made meanwhile
+ * would only be read after the drawing ended. Drawing never touches the session, so it's safe
+ * to let it finish on its own.
+ */
 async function pop(settings: Settings, tabId: number | undefined, event: Event): Promise<void> {
   const reaction = react(event, settings.lang);
   const pet = await getPet(settings.petId);
   const msg: PopMessage = { type: 'pop', ...reaction, pet, lang: settings.lang };
+  void draw(tabId, msg, reaction.text);
+}
+
+async function draw(tabId: number | undefined, msg: PopMessage, text: string): Promise<void> {
   const shown = tabId !== undefined && (await showInTab(tabId, msg));
   if (!shown) {
     // Can't draw on this page (new tab, browser settings, store pages…):
@@ -167,7 +177,7 @@ async function pop(settings: Settings, tabId: number | undefined, event: Event):
       type: 'basic',
       iconUrl: chrome.runtime.getURL('icons/icon-128.png'),
       title: 'pop_OUT',
-      message: reaction.text,
+      message: text,
       silent: true,
     });
   }
@@ -274,7 +284,9 @@ async function handleNow(cmd: Command): Promise<void> {
 // ---------- wiring: every listener is registered at top level ----------
 
 chrome.runtime.onMessage.addListener((cmd: Command, _sender, reply) => {
-  enqueue(() => handleNow(cmd)).then(() => reply({ ok: true }), (e) => reply({ ok: false, error: String(e) }));
+  // The test pop-up only reads settings and draws, so it doesn't need to wait in the session queue.
+  const run = cmd.type === 'test-pop' ? handleNow(cmd) : enqueue(() => handleNow(cmd));
+  run.then(() => reply({ ok: true }), (e) => reply({ ok: false, error: String(e) }));
   return true; // async reply
 });
 

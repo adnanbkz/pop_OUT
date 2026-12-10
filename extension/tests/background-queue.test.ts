@@ -18,6 +18,7 @@ function fakeChrome() {
   const store: Record<string, unknown> = {};
   let badge = '';
   let releaseInjection: () => void = () => {};
+  const tab = { id: 1, url: 'https://www.youtube.com/watch?v=1', active: true };
   let injectionStarted: () => void = () => {};
   const injectionStartedP = new Promise<void>((r) => (injectionStarted = r));
   const chrome = {
@@ -38,7 +39,7 @@ function fakeChrome() {
     },
     alarms: { create: async () => {}, clear: async () => true, onAlarm: ev() },
     tabs: {
-      query: async () => [{ id: 1, url: 'https://www.youtube.com/watch?v=1', active: true }],
+      query: async () => [{ ...tab }],
       sendMessage: async () => {},
       onActivated: ev(),
       onUpdated: ev(),
@@ -70,6 +71,7 @@ function fakeChrome() {
   return {
     chrome,
     store,
+    tab,
     badge: () => badge,
     injectionStarted: injectionStartedP,
     release: () => releaseInjection(),
@@ -80,16 +82,23 @@ function send(fake: ReturnType<typeof fakeChrome>, cmd: unknown): Promise<unknow
   return new Promise((resolve) => fake.chrome.runtime.onMessage.fire(cmd, {}, resolve));
 }
 
-test('Stop during a pending nudge wins', async () => {
+/** Load a fresh copy of the real background script against a new fake browser. */
+async function boot() {
   const fake = fakeChrome();
   (globalThis as any).chrome = fake.chrome;
   (globalThis as any).navigator ??= { language: 'en' };
   (globalThis as any).fetch = async (url: string) => ({
     json: async () => JSON.parse(readFileSync(url.replace('ext://', ''), 'utf8')),
   });
-
   const out = await build({ entryPoints: ['src/background.ts'], bundle: true, format: 'iife', write: false, logLevel: 'silent' });
   new Function(out.outputFiles[0].text)();
+  return fake;
+}
+
+const settle = () => new Promise((r) => setTimeout(r, 30));
+
+test('Stop during a pending nudge wins', async () => {
+  const fake = await boot();
 
   await send(fake, { type: 'start', presetId: 'project', task: 'Essay', goalMin: 25 });
   assert.equal((fake.store.session as any).status, 'distracted');
@@ -102,4 +111,25 @@ test('Stop during a pending nudge wins', async () => {
 
   assert.equal(fake.store.session, undefined, 'session must stay deleted');
   assert.equal(fake.badge(), '', 'badge must be cleared');
+});
+
+// Regression for Codex's review of PR #3: a slow test pop-up held the queue, so a
+// tab switch was only read after the user had already come back.
+test('a slow pop-up does not delay tracking tab switches', async () => {
+  const fake = await boot();
+  fake.tab.url = 'https://github.com/adnanbkz/pop_OUT';
+  await send(fake, { type: 'start', presetId: 'project', task: 'Essay', goalMin: 25 });
+  assert.equal((fake.store.session as any).status, 'focus');
+
+  const preview = send(fake, { type: 'test-pop' });
+  await fake.injectionStarted; // the pet is still being drawn…
+  fake.tab.url = 'https://www.youtube.com/'; // …and the user drifts
+  fake.chrome.tabs.onActivated.fire({});
+  await settle();
+
+  const s = fake.store.session as any;
+  assert.equal(s.status, 'distracted', 'the switch is seen while the pop-up is still drawing');
+  assert.equal(s.distractions['youtube.com'], 1);
+  fake.release();
+  await preview;
 });

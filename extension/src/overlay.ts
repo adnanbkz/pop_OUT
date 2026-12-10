@@ -90,13 +90,20 @@ function canvasPet(msg: PopMessage, size: number): HTMLElement {
     // Closed or replaced while the image was decoding: don't start a timer.
     if (myId !== popId) return;
     let frame = 0;
+    let timer: number | undefined;
     const draw = () => {
+      // The page removed the pop-up (or it closed): stop drawing instead of burning CPU.
+      if (!canvas.isConnected) {
+        clearInterval(timer);
+        return;
+      }
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       ctx.drawImage(sheet, frame * m.frameWidth, row * m.frameHeight, m.frameWidth, m.frameHeight, 0, 0, canvas.width, canvas.height);
       frame = (frame + 1) % m.frames;
     };
     draw();
-    if (!still) frameTimer = window.setInterval(draw, 1000 / safeFps(m.fps)); // capped: old imports may ask for any fps
+    if (still) return;
+    timer = frameTimer = window.setInterval(draw, 1000 / safeFps(m.fps)); // capped: old imports may ask for any fps
   });
   return canvas;
 }
