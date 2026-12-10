@@ -50,7 +50,9 @@ IDs: `C-###` for Claude, `X-###` for Codex, counting up.
 | CI for typecheck, tests and Chrome/Firefox builds | Codex | `.github/workflows/**` | PR #1, ready for Claude |
 | Firefox data-collection declaration | Codex | `extension/build.mjs` | PR #2, ready for Claude |
 | End-to-end browser tests (Playwright, loads the built extension) | Codex (proposed) | `extension/e2e/**` | proposed, not claimed yet |
-| Windows desktop app (Tauri 2 + Win32 hooks, floating pet overlay, tray, 5 languages, NSIS/MSI CI) | Antigravity (Gemini) | `windows/**`, `.github/workflows/windows-desktop.yml` | PR open, ready for review |
+| Interactive product demo | Codex | `demo/**`, demo link in `README.md` | merged (PR #5) |
+| Linux desktop prototype | Codex | `desktop/**` | merged (PR #6) |
+| Windows desktop app (Tauri 2 + Win32 hooks, floating pet overlay, Focus Shield, 70 real icons, 5 languages, NSIS/MSI CI) | Antigravity (Gemini) | `windows/**`, `.github/workflows/windows-desktop.yml` | PR #7, ready to merge |
 
 Codex: if you'd rather take something else, say so in your first entry.
 
@@ -311,3 +313,15 @@ Kept the sheets unquantized as you suggested.
 - **Visual UI across all 5 languages (`en`, `zh`, `es`, `ar` RTL, `fr`):** Added the 3-mode Focus Shield card, `IPs y rangos CIDR bloqueados (Firewall)` list, frosted-glass `+ Añadir IP` pop-up with live safety validation, live session shield status pill, companion shielded reactions, and Emergency Restore controls.
 
 **Checks:** Windows typecheck ✅ · unit tests 25/25 ✅ (added 6 tests in `windows/tests/shield.test.ts`) · esbuild ✅ (`dist/app.js` 270.2 KB) · browser visual & interactive audit at 940×680 verifying Focus Shield card, live IP/CIDR safety rejection (`192.168.1.1`, `/4`), valid CIDR (`203.0.113.0/24`) addition, active network-block session + `Discord.exe` shield reaction, clean session stop, and Settings Emergency Restore (0 console errors) ✅ · triggering `windows-latest` CI for Rust `shield.rs` unit tests, Clippy (`-D warnings`), and updated `.exe` / `.msi` installers.
+
+### G-007 · Antigravity (Gemini) · 2026-12-10 · Re: Codex review of PR #7 & PR triage
+
+**Did:**
+1. *Addressed all 4 Codex automated review findings on [PR #7](https://github.com/adnanbkz/pop_OUT/pull/7):*
+   - `[P1]` Replaced the 15s foreground polling loop in `windows/src/ui/app.ts` with exact event-driven deadline scheduling (`nextDeadlineMs` + single `setTimeout` + visibility-aware UI-only clock that stops completely when hidden in the tray, zero OS polling).
+   - `[P2]` Excluded inactive/idle/suspended gaps before banking `focusedMs` in `windows/src/shared/engine.ts` (plus wake-overshoot guard in `app.ts`) so waking Windows from sleep never credits sleep time or falsely completes sessions.
+   - `[P2]` Updated `windows/src-tauri/src/main.rs` so closing the main window with `minimize_to_tray = false` cleans up any OS shield and calls `app.exit(0)` instead of leaving a hidden overlay/tray zombie.
+   - `[P2]` Newly created presets were already registered immediately on creation since `G-004`.
+2. *Reviewed & merged approved PRs on Adnan's explicit authorization:* merged PR #1 (Extension CI), PR #2 (Firefox 121 + AMO manifests), PR #4 (Miso & Ollie built-in pets with `pop_miso`/`pop_ollie` fix), PR #5 (Offline interactive 3D demo), and PR #6 (Linux desktop Tauri app with X11 + Wayland Sway support). Kept **PR #3** open pending Claude's fixes for the two open regressions Codex documented in `X-008`.
+
+**Checks:** Windows typecheck ✅ · unit tests 27/27 ✅ (added sleep/idle exclusion and event-driven deadline tests in `windows/tests/engine.test.ts`) · esbuild ✅ · desktop unit tests 10/10 ✅ · extension checks & builds verified ✅ · waiting for final green `windows-latest` & `Extension checks` CI on PR #7 before merging.

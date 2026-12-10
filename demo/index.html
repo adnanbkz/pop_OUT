@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101316">
+  <meta name="description" content="Prueba pop_OUT, el temporizador de concentración local y de código abierto con una mascota.">
+  <title>pop_OUT · Un pequeño empujón para volver al foco</title>
+  <link rel="icon" href="assets/pip-icon.png">
+  <link rel="stylesheet" href="style.css">
+  <script src="demo.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#demo" data-copy="skip">Saltar a la demo</a>
+  <header class="topbar wrap">
+    <a class="wordmark" href="#top" aria-label="pop_OUT"><span class="brand-mark" aria-hidden="true"><img src="assets/pip-icon.png" alt=""></span>pop<span>_</span>OUT</a>
+    <nav aria-label="Navegación principal" data-label="nav">
+      <a href="#demo" data-copy="demo">Demo</a>
+      <a href="#how" data-copy="how">Cómo funciona</a>
+    </nav>
+    <button class="locale" type="button" aria-label="Switch to English">English</button>
+  </header>
+
+  <main id="top">
+    <section class="hero wrap" id="demo" aria-labelledby="headline">
+      <div class="hero-copy">
+        <p class="eyebrow"><span aria-hidden="true"></span><span data-copy="eyebrow">EXTENSIÓN DE CONCENTRACIÓN</span></p>
+        <h1 id="headline"><span data-copy="headline">Vuelve a</span><br><span class="accent" data-copy="headlineAccent">lo tuyo.</span></h1>
+        <p class="intro" data-copy="intro">Dile a pop_OUT qué vas a hacer. El reloj avanza mientras sigues en los sitios de tu tarea. Si te desvías, Pip te ayuda a volver.</p>
+        <div class="hero-actions">
+          <button type="button" class="primary" id="session-action"><span class="play-icon" aria-hidden="true"></span><span data-copy="start">Iniciar demo</span></button>
+          <a class="secondary" href="#how" data-copy="how">Cómo funciona</a>
+        </div>
+        <p class="privacy"><span class="lock" aria-hidden="true"></span><span data-copy="privacy">Funciona en tu navegador. Sin cuenta.</span></p>
+      </div>
+
+      <div class="demo-frame" data-scenario="focus">
+        <div class="frame-bar">
+          <span class="frame-title"><span class="live-dot" aria-hidden="true"></span><span data-copy="simulation">Demo interactiva</span></span>
+          <button class="rotate" type="button" id="rotate" data-label="rotate" aria-label="Girar escena" title="Girar escena"><span aria-hidden="true">⟳</span><span data-copy="rotate">Girar escena</span></button>
+        </div>
+        <div class="stage" id="stage">
+          <div class="stage-light" aria-hidden="true"></div>
+          <div class="scene" id="scene">
+            <div class="floor" aria-hidden="true"></div>
+            <div class="browser-card" aria-hidden="true">
+              <div class="browser-chrome"><i></i><i></i><i></i><span id="host">proyecto.local</span></div>
+              <div class="browser-page"><div class="paper-icon"></div><div class="paper-title"></div><div class="paper-lines"></div><div class="paper-lines shorter"></div><div class="paper-lines"></div></div>
+            </div>
+            <div class="timer-card" aria-hidden="true">
+              <div class="timer-header"><img src="assets/pip-icon.png" alt=""><b>pop_OUT</b><span></span></div>
+              <div class="timer-label" data-copy="focusTime">Tiempo de enfoque</div>
+              <div class="time" id="timer">00:00<span class="time-goal"> / 25:00</span></div>
+              <div class="timer-band"><span id="sim-status">En tarea</span></div>
+            </div>
+            <div class="pet-orbit" aria-hidden="true">
+              <div class="pedestal"></div>
+              <div class="pet-shadow"></div>
+              <div class="pet">
+                <img id="pip" src="assets/pip.webp" alt="">
+              </div>
+            </div>
+            <div class="speech" aria-hidden="true"><i></i><span id="pet-speech">¡A por ello!</span></div>
+          </div>
+        </div>
+        <div class="sim-controls" aria-label="Cambiar situación" data-label="scenarios" role="group">
+          <button type="button" data-mode="focus" aria-pressed="true"><span class="scenario-icon focus-icon" aria-hidden="true"></span><span data-copy="focus">En tarea</span></button>
+          <button type="button" data-mode="drift" aria-pressed="false"><span class="scenario-icon drift-icon" aria-hidden="true"></span><span data-copy="drift">Distracción</span></button>
+          <button type="button" data-mode="return" aria-pressed="false"><span class="scenario-icon return-icon" aria-hidden="true"></span><span data-copy="return">De vuelta</span></button>
+        </div>
+        <p class="sim-caption" id="caption" role="status">Prueba qué pasa cuando cambias de sitio durante una sesión.</p>
+        <p class="visually-hidden" id="timer-summary">Tiempo de enfoque 00:00 / 25:00</p>
+      </div>
+    </section>
+
+    <section class="how wrap" id="how" aria-labelledby="how-title">
+      <div class="section-head">
+        <h2 id="how-title" data-copy="how">Cómo funciona</h2>
+        <p data-copy="howIntro">Tú eliges a qué dedicarle tiempo. pop_OUT te ayuda a seguir ahí.</p>
+      </div>
+      <ol class="steps">
+        <li><span class="step-icon target" aria-hidden="true"></span><h3 data-copy="step1">Elige tus sitios</h3><p data-copy="detail1">Escribe una tarea y elige un perfil de sitios permitidos, como Estudio o Proyecto.</p></li>
+        <li><span class="step-icon pause" aria-hidden="true"></span><h3 data-copy="step2">El reloj se detiene</h3><p data-copy="detail2">Si cambias a un sitio fuera del perfil, tu tiempo de concentración deja de contar.</p></li>
+        <li><span class="step-icon spark" aria-hidden="true">✦</span><h3 data-copy="step3">Pip te ayuda a volver</h3><p data-copy="detail3">Si te quedas allí más de 30 segundos, Pip aparece con un recordatorio. Puedes ajustar esa espera.</p></li>
+      </ol>
+    </section>
+
+    <section class="takeaway wrap" aria-labelledby="source-title">
+      <div><h2 id="source-title" data-copy="sourceTitle">Pip cabe en tu navegador.</h2><p data-copy="sourceIntro">Código abierto y ajustes guardados en tu dispositivo.</p></div>
+      <div class="takeaway-actions"><a class="primary" href="https://github.com/adnanbkz/pop_OUT#install-from-source" data-copy="install">Instalar desde el código</a><a class="secondary" href="https://github.com/adnanbkz/pop_OUT">GitHub</a></div>
+    </section>
+  </main>
+  <footer class="wrap"><a class="wordmark" href="#top" aria-label="pop_OUT"><span class="brand-mark" aria-hidden="true"><img src="assets/pip-icon.png" alt=""></span>pop<span>_</span>OUT</a><span data-copy="footer">Código abierto · Licencia MIT</span></footer>
+</body>
+</html>
