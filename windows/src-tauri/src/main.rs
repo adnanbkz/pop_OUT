@@ -6,13 +6,15 @@ mod platform;
 mod storage;
 mod tray;
 
+use overlay::{ExpandedLayout, OverlayState, PetPosition};
 use platform::{ActiveWindowInfo, RunningAppInfo};
 use serde::Serialize;
 use serde_json::Value;
-use std::sync::atomic::{AtomicBool, Ordering};
-use tauri::{
-    AppHandle, Emitter, LogicalSize, Manager, Size, State, WindowEvent,
+use std::sync::{
+    atomic::{AtomicBool, Ordering},
+    Mutex,
 };
+use tauri::{AppHandle, Emitter, LogicalSize, Manager, Size, State, WindowEvent};
 use tray::TrayLabels;
 
 struct AppPrefs {
@@ -55,17 +57,64 @@ fn list_running_apps() -> Vec<RunningAppInfo> {
 }
 
 #[tauri::command]
-fn show_overlay(app: AppHandle, payload: Value) -> Result<(), String> {
-    overlay::show_overlay_window(&app, payload)
+fn sync_desktop_pet(
+    app: AppHandle,
+    overlay_state: State<'_, Mutex<OverlayState>>,
+    state: Value,
+) -> Result<(), String> {
+    overlay::sync_desktop_pet(&app, &overlay_state, state)
 }
 
 #[tauri::command]
-fn hide_overlay(app: AppHandle) -> Result<(), String> {
-    overlay::hide_overlay_window(&app)
+fn show_overlay(
+    app: AppHandle,
+    overlay_state: State<'_, Mutex<OverlayState>>,
+    payload: Value,
+) -> Result<(), String> {
+    overlay::show_overlay_bubble(&app, &overlay_state, payload)
+}
+
+#[tauri::command]
+fn dismiss_overlay_bubble(
+    app: AppHandle,
+    overlay_state: State<'_, Mutex<OverlayState>>,
+) -> Result<(), String> {
+    overlay::dismiss_bubble(&app, &overlay_state)
+}
+
+#[tauri::command]
+fn set_overlay_expanded(
+    app: AppHandle,
+    overlay_state: State<'_, Mutex<OverlayState>>,
+    expanded: bool,
+) -> Result<ExpandedLayout, String> {
+    overlay::set_expanded(&app, &overlay_state, expanded)
+}
+
+#[tauri::command]
+fn reset_pet_position(
+    app: AppHandle,
+    overlay_state: State<'_, Mutex<OverlayState>>,
+    corner: String,
+    pet_size: String,
+) -> Result<Option<PetPosition>, String> {
+    overlay::reset_pet_position(&app, &overlay_state, corner, pet_size)
+}
+
+#[tauri::command]
+fn hide_overlay(
+    app: AppHandle,
+    overlay_state: State<'_, Mutex<OverlayState>>,
+) -> Result<(), String> {
+    overlay::hide_overlay_window(&app, &overlay_state)
 }
 
 #[tauri::command]
 fn overlay_action(app: AppHandle, action: String, target: Option<String>) -> Result<(), String> {
+    if action == "open-main" {
+        tray::show_main_window(&app);
+        return Ok(());
+    }
     app.emit_to("main", "overlay-action", OverlayActionEvent { action, target })
         .map_err(|e| format!("emit overlay-action failed: {e}"))
 }
@@ -127,6 +176,7 @@ fn main() {
         .manage(AppPrefs {
             minimize_to_tray: AtomicBool::new(true),
         })
+        .manage(Mutex::new(OverlayState::default()))
         .setup(|app| {
             tray::init_tray(app.handle())?;
 
@@ -138,23 +188,37 @@ fn main() {
 
             Ok(())
         })
-        .on_window_event(|window, event| {
-            if let WindowEvent::CloseRequested { api, .. } = event {
+        .on_window_event(|window, event| match event {
+            WindowEvent::CloseRequested { api, .. } => {
                 if window.label() == "main" {
                     let prefs = window.state::<AppPrefs>();
                     if prefs.minimize_to_tray.load(Ordering::Relaxed) {
                         api.prevent_close();
                         let _ = window.hide();
                     }
+                } else if window.label() == "overlay" {
+                    api.prevent_close();
+                    let _ = window.hide();
                 }
             }
+            WindowEvent::Moved(pos) => {
+                if window.label() == "overlay" {
+                    let overlay_state = window.state::<Mutex<OverlayState>>();
+                    overlay::handle_overlay_moved(window.app_handle(), &overlay_state, *pos);
+                }
+            }
+            _ => {}
         })
         .invoke_handler(tauri::generate_handler![
             load_state,
             save_state,
             get_active_window,
             list_running_apps,
+            sync_desktop_pet,
             show_overlay,
+            dismiss_overlay_bubble,
+            set_overlay_expanded,
+            reset_pet_position,
             hide_overlay,
             overlay_action,
             update_tray,

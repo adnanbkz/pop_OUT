@@ -7,9 +7,13 @@ import { defaultSettings } from './engine.ts';
 import { t } from './i18n.ts';
 import type {
   ActiveWindow,
+  DesktopPetState,
   Lang,
+  OverlayCorner,
   OverlayPayload,
   PersistedState,
+  PetPosition,
+  PetSize,
   RunningApp,
 } from './types.ts';
 
@@ -117,6 +121,14 @@ export async function listRunningApps(): Promise<RunningApp[]> {
   ];
 }
 
+export async function syncDesktopPet(petState: DesktopPetState): Promise<void> {
+  if (isTauriEnv()) {
+    await invoke('sync_desktop_pet', { state: petState }).catch(() => {});
+    return;
+  }
+  window.dispatchEvent(new CustomEvent<DesktopPetState>('popout:preview-pet-sync', { detail: petState }));
+}
+
 export async function showPetOverlay(payload: OverlayPayload): Promise<void> {
   if (isTauriEnv()) {
     await invoke('show_overlay', { payload });
@@ -125,13 +137,41 @@ export async function showPetOverlay(payload: OverlayPayload): Promise<void> {
   window.dispatchEvent(new CustomEvent<OverlayPayload>('popout:preview-overlay', { detail: payload }));
 }
 
+export async function dismissPetBubble(): Promise<void> {
+  if (isTauriEnv()) {
+    await invoke('dismiss_overlay_bubble').catch(() => {});
+    return;
+  }
+  window.dispatchEvent(new CustomEvent('popout:preview-bubble-dismiss'));
+}
+
 export async function hidePetOverlay(): Promise<void> {
   if (isTauriEnv()) {
     await invoke('hide_overlay');
   }
 }
 
-export async function sendOverlayAction(action: 'dismiss' | 'break5' | 'allow-once', target?: string | null): Promise<void> {
+export async function resetDesktopPetPosition(corner: OverlayCorner, petSize: PetSize): Promise<PetPosition | null> {
+  if (isTauriEnv()) {
+    return invoke<PetPosition | null>('reset_pet_position', { corner, petSize }).catch(() => null);
+  }
+  window.dispatchEvent(new CustomEvent('popout:preview-pet-reset'));
+  return null;
+}
+
+export async function setOverlayExpanded(expanded: boolean): Promise<{ side: 'left' | 'right'; vertical: 'bottom' | 'top' }> {
+  if (isTauriEnv()) {
+    return invoke<{ side: 'left' | 'right'; vertical: 'bottom' | 'top' }>('set_overlay_expanded', { expanded }).catch(
+      () => ({ side: 'left', vertical: 'bottom' }),
+    );
+  }
+  return { side: 'left', vertical: 'bottom' };
+}
+
+export async function sendOverlayAction(
+  action: 'dismiss' | 'break5' | 'allow-once' | 'open-main' | 'toggle-pause' | 'reset-pos' | 'hide-pet',
+  target?: string | null,
+): Promise<void> {
   if (isTauriEnv()) {
     await invoke('overlay_action', { action, target: target ?? null });
   }
@@ -144,6 +184,7 @@ export async function updateTrayState(tooltip: string, lang: Lang, isPaused: boo
     labels: {
       open: t(lang, 'trayOpen'),
       pause: isPaused ? t(lang, 'trayResume') : t(lang, 'trayPause'),
+      togglePet: t(lang, 'trayTogglePet'),
       testPop: t(lang, 'trayTestPop'),
       quit: t(lang, 'trayQuit'),
     },
@@ -186,16 +227,25 @@ export async function onActiveWindowChanged(cb: (win: ActiveWindow) => void): Pr
   return listen<ActiveWindow>('win-active-changed', (e) => cb(e.payload));
 }
 
-export async function onTrayCommand(cb: (cmd: 'toggle-pause' | 'test-pop') => void): Promise<UnlistenFn> {
+export async function onTrayCommand(cb: (cmd: 'toggle-pause' | 'test-pop' | 'toggle-pet') => void): Promise<UnlistenFn> {
   if (!isTauriEnv()) return () => {};
-  return listen<'toggle-pause' | 'test-pop'>('tray-command', (e) => cb(e.payload));
+  return listen<'toggle-pause' | 'test-pop' | 'toggle-pet'>('tray-command', (e) => cb(e.payload));
 }
 
 export async function onOverlayAction(
-  cb: (ev: { action: 'dismiss' | 'break5' | 'allow-once'; target: string | null }) => void,
+  cb: (ev: {
+    action: 'dismiss' | 'break5' | 'allow-once' | 'open-main' | 'toggle-pause' | 'reset-pos' | 'hide-pet';
+    target: string | null;
+  }) => void,
 ): Promise<UnlistenFn> {
   if (!isTauriEnv()) return () => {};
-  return listen<{ action: 'dismiss' | 'break5' | 'allow-once'; target: string | null }>('overlay-action', (e) =>
-    cb(e.payload),
-  );
+  return listen<{
+    action: 'dismiss' | 'break5' | 'allow-once' | 'open-main' | 'toggle-pause' | 'reset-pos' | 'hide-pet';
+    target: string | null;
+  }>('overlay-action', (e) => cb(e.payload));
+}
+
+export async function onPetMoved(cb: (pos: PetPosition) => void): Promise<UnlistenFn> {
+  if (!isTauriEnv()) return () => {};
+  return listen<PetPosition>('pet-moved', (e) => cb(e.payload));
 }

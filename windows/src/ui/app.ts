@@ -13,12 +13,15 @@ import {
   loadPersistedState,
   onActiveWindowChanged,
   onOverlayAction,
+  onPetMoved,
   onTrayCommand,
+  resetDesktopPetPosition,
   savePersistedState,
   setCompactWindowMode,
   setMinimizeToTrayPref,
   setWindowsAutostart,
   showPetOverlay,
+  syncDesktopPet,
   updateTrayState,
 } from '../shared/bridge.ts';
 import {
@@ -50,11 +53,13 @@ import { playChime, setAmbientSound, stopAmbient } from '../shared/sound.ts';
 import type {
   ActiveWindow,
   AmbientSound,
+  DesktopPetState,
   Lang,
   Mood,
   OverlayCorner,
   OverlayPayload,
   PersistedState,
+  PetSize,
   Preset,
   RunningApp,
   Session,
@@ -217,7 +222,109 @@ function renderAmbientPills(): void {
   fillContainer('ambientPillsRun');
 }
 
-// ==================== FLOATING PET OVERLAY ====================
+// ==================== FLOATING DRAGGABLE DESKTOP PET ====================
+
+function buildDesktopPetState(now: number): DesktopPetState {
+  const pet = currentPet();
+  const hasSession = Boolean(session && !session.done);
+  let timerText = '';
+  if (session) {
+    const live = liveFocusedMs(session, now);
+    const goal = session.goalMin * 60_000;
+    timerText = session.done ? '✓' : fmtClock(Math.max(0, goal - live));
+  }
+  return {
+    visible: state.settings.desktopPetEnabled,
+    pet,
+    mood: moodForSession(session),
+    lang: state.settings.lang,
+    theme: resolvedTheme(),
+    corner: state.settings.overlayCorner,
+    petSize: state.settings.petSize,
+    petPosition: state.settings.petPosition,
+    status: session ? (session.done ? 'focus' : session.status) : 'ready',
+    timerText,
+    hasSession,
+    isPaused: session?.status === 'paused',
+    soundEnabled: state.settings.soundEnabled,
+  };
+}
+
+let lastPetSyncHash = '';
+function pushDesktopPetSync(force = false): void {
+  const pet = currentPet();
+  if (!pet) return;
+  const petState = buildDesktopPetState(Date.now());
+  const hash = JSON.stringify([
+    petState.visible,
+    petState.pet.manifest.id,
+    petState.mood,
+    petState.lang,
+    petState.theme,
+    petState.corner,
+    petState.petSize,
+    petState.status,
+    petState.timerText,
+    petState.hasSession,
+    petState.isPaused,
+    petState.soundEnabled,
+  ]);
+  if (!force && hash === lastPetSyncHash) return;
+  lastPetSyncHash = hash;
+  void syncDesktopPet(petState);
+}
+
+async function setDesktopPetEnabled(enabled: boolean): Promise<void> {
+  state.settings.desktopPetEnabled = enabled;
+  await persist();
+  renderDesktopPetControls();
+  pushDesktopPetSync(true);
+}
+
+async function setDesktopPetSize(size: PetSize): Promise<void> {
+  state.settings.petSize = size;
+  await persist();
+  renderDesktopPetControls();
+  pushDesktopPetSync(true);
+}
+
+async function handleResetPetPosition(): Promise<void> {
+  state.settings.petPosition = null;
+  previewPetPos = null;
+  const pos = await resetDesktopPetPosition(state.settings.overlayCorner, state.settings.petSize);
+  if (pos) state.settings.petPosition = pos;
+  await persist();
+  pushDesktopPetSync(true);
+}
+
+function renderDesktopPetControls(): void {
+  const lang = state.settings.lang;
+  const enabled = state.settings.desktopPetEnabled;
+  const tbBtn = $('desktopPetBtn');
+  tbBtn.classList.toggle('active', enabled);
+  tbBtn.setAttribute('aria-pressed', String(enabled));
+
+  $<HTMLInputElement>('petsDesktopToggle').checked = enabled;
+  $<HTMLInputElement>('desktopPetToggle').checked = enabled;
+
+  const sizes: Array<{ id: PetSize; key: Key }> = [
+    { id: 'sm', key: 'petSizeSm' },
+    { id: 'md', key: 'petSizeMd' },
+    { id: 'lg', key: 'petSizeLg' },
+  ];
+  for (const id of ['petsSizePills', 'settingsSizePills']) {
+    const box = $(id);
+    const pills = sizes.map((sz) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'size-pill' + (state.settings.petSize === sz.id ? ' active' : '');
+      btn.textContent = t(lang, sz.key);
+      btn.onclick = () => void setDesktopPetSize(sz.id);
+      return btn;
+    });
+    box.replaceChildren(...pills);
+  }
+}
 
 async function triggerOverlayEvent(event: BrainEvent): Promise<void> {
   const pet = currentPet();
@@ -230,6 +337,7 @@ async function triggerOverlayEvent(event: BrainEvent): Promise<void> {
     lang: state.settings.lang,
     theme: resolvedTheme(),
     corner: state.settings.overlayCorner,
+    petSize: state.settings.petSize,
     offerBreak: reaction.offerBreak,
     allowTarget: reaction.allowTarget,
     autoHide: reaction.autoHide,
@@ -249,60 +357,275 @@ async function triggerOverlayEvent(event: BrainEvent): Promise<void> {
   }
 }
 
-function renderPreviewOverlay(payload: OverlayPayload): void {
+// ---------- Interactive Freely-Draggable Preview Desktop Pet (Browser Mode) ----------
+
+let previewPetPos: { x: number; y: number } | null = null;
+let previewBubblePayload: OverlayPayload | null = null;
+let previewBubbleTimer: number | undefined;
+let previewQuickMenuOpen = false;
+let previewPatMoodUntil = 0;
+let previewPetDragging = false;
+let previewPetState: DesktopPetState | null = null;
+
+function previewPetPixels(sz: PetSize): number {
+  return sz === 'sm' ? 74 : sz === 'lg' ? 116 : 92;
+}
+
+function defaultPreviewPetPos(corner: OverlayCorner, px: number): { x: number; y: number } {
+  const margin = 18;
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  const x = corner.endsWith('left') ? margin : Math.max(margin, w - px - margin);
+  const y = corner.startsWith('top') ? 54 : Math.max(54, h - px - 34);
+  return { x, y };
+}
+
+function renderPreviewDesktopPet(): void {
+  if (isTauriEnv()) return;
   const mount = $('previewOverlayMount');
-  mount.replaceChildren();
-  const box = document.createElement('div');
-  box.className = 'preview-overlay';
-  box.dataset.corner = payload.corner;
-
-  const bubble = document.createElement('div');
-  bubble.className = 'preview-bubble';
-  const p = document.createElement('p');
-  p.textContent = payload.text;
-
-  const row = document.createElement('div');
-  row.className = 'row';
-  const okBtn = document.createElement('button');
-  okBtn.type = 'button';
-  okBtn.className = 'btn-solid';
-  okBtn.textContent = payload.offerBreak ? t(payload.lang, 'backToWork') : t(payload.lang, 'ok');
-  okBtn.onclick = () => box.remove();
-  row.append(okBtn);
-
-  if (payload.offerBreak) {
-    const brk = document.createElement('button');
-    brk.type = 'button';
-    brk.className = 'btn-soft';
-    brk.textContent = t(payload.lang, 'break5');
-    brk.onclick = () => {
-      handleBreak5();
-      box.remove();
-    };
-    row.append(brk);
-  }
-  if (payload.allowTarget) {
-    const allow = document.createElement('button');
-    allow.type = 'button';
-    allow.className = 'btn-soft';
-    allow.textContent = t(payload.lang, 'allowOnce');
-    allow.onclick = () => {
-      if (payload.allowTarget) handleAllowTarget(payload.allowTarget);
-      box.remove();
-    };
-    row.append(allow);
+  const st = previewPetState;
+  const shouldShow = Boolean(st?.visible || previewBubblePayload);
+  if (!st || !shouldShow) {
+    mount.replaceChildren();
+    return;
   }
 
-  bubble.append(p, row);
+  const px = previewPetPixels(st.petSize);
+  if (!previewPetPos) {
+    previewPetPos = defaultPreviewPetPos(st.corner, px);
+  }
+  const maxX = Math.max(8, window.innerWidth - px - 8);
+  const maxY = Math.max(46, window.innerHeight - px - 28);
+  previewPetPos.x = Math.max(8, Math.min(maxX, previewPetPos.x));
+  previewPetPos.y = Math.max(46, Math.min(maxY, previewPetPos.y));
+
+  const onRightHalf = previewPetPos.x + px / 2 >= window.innerWidth / 2;
+  const nearTop = previewPetPos.y < 140;
+  const side: 'left' | 'right' = onRightHalf ? 'left' : 'right';
+  const vertical: 'bottom' | 'top' = nearTop ? 'top' : 'bottom';
+
+  let dock = document.getElementById('previewPetDock');
+  if (!dock) {
+    dock = document.createElement('div');
+    dock.id = 'previewPetDock';
+    dock.className = 'preview-pet-dock';
+    mount.replaceChildren(dock);
+  }
+  dock.dataset.side = side;
+  dock.dataset.vertical = vertical;
+
+  // Position dock anchored strictly to pet's top-left (previewPetPos.x, previewPetPos.y)
+  const dockContent: HTMLElement[] = [];
+
+  if (previewBubblePayload) {
+    const bp = previewBubblePayload;
+    const bubble = document.createElement('div');
+    bubble.className = 'preview-bubble';
+    const p = document.createElement('p');
+    p.textContent = bp.text;
+
+    const row = document.createElement('div');
+    row.className = 'row';
+    const okBtn = document.createElement('button');
+    okBtn.type = 'button';
+    okBtn.className = 'btn-solid';
+    okBtn.textContent = bp.offerBreak ? t(bp.lang, 'backToWork') : t(bp.lang, 'ok');
+    okBtn.onclick = () => {
+      previewBubblePayload = null;
+      clearTimeout(previewBubbleTimer);
+      renderPreviewDesktopPet();
+    };
+    row.append(okBtn);
+
+    if (bp.offerBreak) {
+      const brk = document.createElement('button');
+      brk.type = 'button';
+      brk.className = 'btn-soft';
+      brk.textContent = t(bp.lang, 'break5');
+      brk.onclick = () => {
+        handleBreak5();
+        previewBubblePayload = null;
+        renderPreviewDesktopPet();
+      };
+      row.append(brk);
+    }
+    if (bp.allowTarget) {
+      const allow = document.createElement('button');
+      allow.type = 'button';
+      allow.className = 'btn-soft';
+      allow.textContent = t(bp.lang, 'allowOnce');
+      allow.onclick = () => {
+        if (bp.allowTarget) handleAllowTarget(bp.allowTarget);
+        previewBubblePayload = null;
+        renderPreviewDesktopPet();
+      };
+      row.append(allow);
+    }
+
+    bubble.append(p, row);
+    dockContent.push(bubble);
+  } else if (previewQuickMenuOpen) {
+    const menu = document.createElement('div');
+    menu.className = 'preview-qmenu';
+    if (st.hasSession) {
+      const pauseBtn = document.createElement('button');
+      pauseBtn.type = 'button';
+      pauseBtn.textContent = st.isPaused ? t(st.lang, 'resume') : t(st.lang, 'pause');
+      pauseBtn.onclick = () => {
+        previewQuickMenuOpen = false;
+        handleTogglePause();
+      };
+      menu.append(pauseBtn);
+    }
+    const resetBtn = document.createElement('button');
+    resetBtn.type = 'button';
+    resetBtn.textContent = t(st.lang, 'petMenuReset');
+    resetBtn.onclick = () => {
+      previewQuickMenuOpen = false;
+      void handleResetPetPosition();
+    };
+    const hideBtn = document.createElement('button');
+    hideBtn.type = 'button';
+    hideBtn.className = 'danger';
+    hideBtn.textContent = t(st.lang, 'petMenuHide');
+    hideBtn.onclick = () => {
+      previewQuickMenuOpen = false;
+      void setDesktopPetEnabled(false);
+    };
+    menu.append(resetBtn, hideBtn);
+    dockContent.push(menu);
+  }
+
+  const col = document.createElement('div');
+  col.className = 'preview-pet-col';
+  const hearts = document.createElement('div');
+  hearts.className = 'preview-pet-hearts';
+  const actor = document.createElement('div');
+  actor.className = 'preview-pet-actor' + (previewPetDragging ? ' dragging' : '');
+  actor.title = t(st.lang, 'petDragHint');
+
   const sprite = document.createElement('div');
   sprite.className = 'pet-sprite';
-  sprite.setAttribute('style', spriteStyle(payload.pet.manifest, payload.pet.sheetUrl, payload.mood, 90));
-  sprite.onclick = () => box.remove();
+  const activeMood: Mood = previewBubblePayload
+    ? previewBubblePayload.mood
+    : Date.now() < previewPatMoodUntil
+      ? 'happy'
+      : st.mood;
+  sprite.setAttribute('style', spriteStyle(st.pet.manifest, st.pet.sheetUrl, activeMood, px));
+  actor.append(sprite);
+  col.append(hearts, actor);
 
-  box.append(bubble, sprite);
-  mount.append(box);
-  if (payload.autoHide > 0) {
-    window.setTimeout(() => box.remove(), payload.autoHide * 1000);
+  if (st.hasSession && st.timerText) {
+    const pill = document.createElement('div');
+    pill.className = 'preview-pet-timer';
+    const dot = document.createElement('span');
+    dot.className = 'dot';
+    dot.dataset.status = st.status;
+    const tm = document.createElement('span');
+    tm.textContent = st.timerText;
+    pill.append(dot, tm);
+    col.append(pill);
+  }
+
+  // Drag & pat interaction on the preview pet
+  const attachDrag = (el: HTMLElement) => {
+    el.onpointerdown = (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      const startX = e.clientX;
+      const startY = e.clientY;
+      const origX = previewPetPos?.x ?? 0;
+      const origY = previewPetPos?.y ?? 0;
+      let moved = false;
+
+      const onMove = (ev: PointerEvent) => {
+        const dx = ev.clientX - startX;
+        const dy = ev.clientY - startY;
+        if (!moved && Math.hypot(dx, dy) > 4) {
+          moved = true;
+          previewPetDragging = true;
+          actor.classList.add('dragging');
+        }
+        if (moved) {
+          previewPetPos = {
+            x: Math.max(8, Math.min(window.innerWidth - px - 8, origX + dx)),
+            y: Math.max(46, Math.min(window.innerHeight - px - 28, origY + dy)),
+          };
+          positionPreviewDock(dock!, px);
+        }
+      };
+
+      const onUp = () => {
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+        previewPetDragging = false;
+        actor.classList.remove('dragging');
+        if (!moved) {
+          if (previewQuickMenuOpen) {
+            previewQuickMenuOpen = false;
+            renderPreviewDesktopPet();
+          } else {
+            previewPatMoodUntil = Date.now() + 2200;
+            playChime('back', st.soundEnabled);
+            renderPreviewDesktopPet();
+            const liveActor = document.querySelector<HTMLElement>('.preview-pet-actor');
+            const liveHearts = document.querySelector<HTMLElement>('.preview-pet-hearts');
+            liveActor?.classList.add('patted');
+            if (liveHearts) {
+              ['♥', '✦', '♥'].forEach((sym, i) => {
+                const h = document.createElement('span');
+                h.className = 'preview-pet-heart';
+                h.textContent = sym;
+                h.style.left = `${20 + i * 26}%`;
+                h.style.animationDelay = `${i * 70}ms`;
+                liveHearts.append(h);
+                window.setTimeout(() => h.remove(), 1000);
+              });
+            }
+            window.setTimeout(() => renderPreviewDesktopPet(), 2250);
+          }
+        } else {
+          // Re-render to flip bubble side if dragged across center line
+          renderPreviewDesktopPet();
+        }
+      };
+
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+    };
+
+    el.oncontextmenu = (e) => {
+      e.preventDefault();
+      previewBubblePayload = null;
+      previewQuickMenuOpen = !previewQuickMenuOpen;
+      renderPreviewDesktopPet();
+    };
+  };
+
+  attachDrag(actor);
+
+  dockContent.push(col);
+  dock.replaceChildren(...dockContent);
+  positionPreviewDock(dock, px);
+}
+
+function positionPreviewDock(dock: HTMLElement, px: number): void {
+  if (!previewPetPos) return;
+  const side = dock.dataset.side;
+  const vertical = dock.dataset.vertical;
+  if (side === 'left') {
+    dock.style.left = 'auto';
+    dock.style.right = `${Math.max(8, window.innerWidth - previewPetPos.x - px)}px`;
+  } else {
+    dock.style.right = 'auto';
+    dock.style.left = `${previewPetPos.x}px`;
+  }
+  if (vertical === 'top') {
+    dock.style.bottom = 'auto';
+    dock.style.top = `${previewPetPos.y}px`;
+  } else {
+    dock.style.top = 'auto';
+    dock.style.bottom = `${Math.max(8, window.innerHeight - previewPetPos.y - px - 22)}px`;
   }
 }
 
@@ -590,6 +913,7 @@ function renderFocusView(): void {
   $('focusDone').hidden = !session?.done;
 
   renderSidebarCompanion();
+  pushDesktopPetSync();
 
   const pill = $('titleStatusPill');
   if (!session) {
@@ -1127,6 +1451,7 @@ function renderSettingsView(): void {
       applyTheme();
       await persist();
       renderSettingsView();
+      pushDesktopPetSync(true);
     };
     return btn;
   });
@@ -1170,9 +1495,11 @@ async function switchLanguage(nextLang: Lang): Promise<void> {
     return p;
   });
   state.settings.lang = nextLang;
-  $('previewOverlayMount').replaceChildren();
+  previewBubblePayload = null;
+  previewQuickMenuOpen = false;
   await persist();
   renderAll();
+  pushDesktopPetSync(true);
   syncTray(Date.now(), true);
 }
 
@@ -1201,6 +1528,7 @@ async function toggleCompactMode(next: boolean): Promise<void> {
 function renderAll(): void {
   applyTheme();
   applyTranslations();
+  renderDesktopPetControls();
   renderPresetPills();
   renderAmbientPills();
   renderFocusView();
@@ -1208,11 +1536,20 @@ function renderAll(): void {
   renderPetsView();
   renderInsights();
   renderSettingsView();
+  pushDesktopPetSync(true);
 }
 
 // ==================== EVENT WIRING ====================
 
 function bindEvents(): void {
+  $('desktopPetBtn').onclick = () => void setDesktopPetEnabled(!state.settings.desktopPetEnabled);
+  $<HTMLInputElement>('petsDesktopToggle').onchange = (e) =>
+    void setDesktopPetEnabled((e.target as HTMLInputElement).checked);
+  $<HTMLInputElement>('desktopPetToggle').onchange = (e) =>
+    void setDesktopPetEnabled((e.target as HTMLInputElement).checked);
+  $('petsResetPosBtn').onclick = () => void handleResetPetPosition();
+  $('settingsResetPosBtn').onclick = () => void handleResetPetPosition();
+
   $('quickLangBtn').onclick = () => {
     const idx = LANGUAGES.findIndex((l) => l.code === state.settings.lang);
     const next = LANGUAGES[(idx + 1) % LANGUAGES.length].code;
@@ -1355,6 +1692,7 @@ function bindEvents(): void {
     await persist();
     renderInsights();
     renderSidebarCompanion();
+  pushDesktopPetSync();
   };
 
   $<HTMLInputElement>('graceInput').onchange = async (e) => {
@@ -1375,8 +1713,12 @@ function bindEvents(): void {
   document.querySelectorAll<HTMLButtonElement>('.corner-btn').forEach((btn) => {
     btn.onclick = async () => {
       state.settings.overlayCorner = btn.dataset.corner as OverlayCorner;
+      state.settings.petPosition = null;
+      previewPetPos = null;
+      await resetDesktopPetPosition(state.settings.overlayCorner, state.settings.petSize);
       await persist();
       renderSettingsView();
+      pushDesktopPetSync(true);
     };
   });
   $<HTMLInputElement>('soundToggle').onchange = async (e) => {
@@ -1411,8 +1753,37 @@ function bindEvents(): void {
     if (state.settings.theme === 'auto') applyTheme();
   });
 
+  window.addEventListener('popout:preview-pet-sync', (ev) => {
+    previewPetState = (ev as CustomEvent<DesktopPetState>).detail;
+    renderPreviewDesktopPet();
+  });
+
   window.addEventListener('popout:preview-overlay', (ev) => {
-    renderPreviewOverlay((ev as CustomEvent<OverlayPayload>).detail);
+    previewBubblePayload = (ev as CustomEvent<OverlayPayload>).detail;
+    previewQuickMenuOpen = false;
+    clearTimeout(previewBubbleTimer);
+    renderPreviewDesktopPet();
+    if (previewBubblePayload.autoHide > 0) {
+      previewBubbleTimer = window.setTimeout(() => {
+        previewBubblePayload = null;
+        renderPreviewDesktopPet();
+      }, previewBubblePayload.autoHide * 1000);
+    }
+  });
+
+  window.addEventListener('popout:preview-bubble-dismiss', () => {
+    previewBubblePayload = null;
+    clearTimeout(previewBubbleTimer);
+    renderPreviewDesktopPet();
+  });
+
+  window.addEventListener('popout:preview-pet-reset', () => {
+    previewPetPos = null;
+    renderPreviewDesktopPet();
+  });
+
+  window.addEventListener('resize', () => {
+    if (!isTauriEnv()) renderPreviewDesktopPet();
   });
 }
 
@@ -1440,11 +1811,19 @@ async function init(): Promise<void> {
     });
     await onTrayCommand((cmd) => {
       if (cmd === 'toggle-pause') handleTogglePause();
+      if (cmd === 'toggle-pet') void setDesktopPetEnabled(!state.settings.desktopPetEnabled);
       if (cmd === 'test-pop') void handleTestPop();
     });
     await onOverlayAction((ev) => {
       if (ev.action === 'break5') handleBreak5();
       if (ev.action === 'allow-once' && ev.target) handleAllowTarget(ev.target);
+      if (ev.action === 'toggle-pause') handleTogglePause();
+      if (ev.action === 'reset-pos') void handleResetPetPosition();
+      if (ev.action === 'hide-pet') void setDesktopPetEnabled(false);
+    });
+    await onPetMoved((pos) => {
+      state.settings.petPosition = pos;
+      void persist();
     });
   } else {
     $('previewChip').hidden = false;

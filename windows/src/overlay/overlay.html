@@ -7,8 +7,9 @@
   <link rel="stylesheet" href="overlay.css" />
 </head>
 <body>
-  <div id="overlayRoot" class="overlay-root" data-corner="bottom-right" hidden>
-    <div class="bubble" id="bubble">
+  <div id="overlayRoot" class="overlay-root" data-side="left" data-vertical="bottom" data-expanded="false">
+    <!-- Speech Bubble (distraction nudge / milestone / welcome back / test) -->
+    <div class="bubble" id="bubble" hidden>
       <div class="bubble-head">
         <span class="brand-dot" id="moodDot"></span>
         <span class="bubble-brand">pop_OUT</span>
@@ -17,9 +18,27 @@
       <p class="bubble-text" id="bubbleText"></p>
       <div class="bubble-actions" id="bubbleActions"></div>
     </div>
-    <div class="pet-stage" id="petStage" title="pop_OUT">
-      <div class="pet-glow" id="petGlow" aria-hidden="true"></div>
-      <div class="pet-sprite" id="petSprite"></div>
+
+    <!-- Sleek Right-Click Quick Context Menu -->
+    <div class="quick-menu" id="quickMenu" hidden>
+      <button type="button" class="qm-item" id="qmOpen"></button>
+      <button type="button" class="qm-item" id="qmPause" hidden></button>
+      <button type="button" class="qm-item" id="qmReset"></button>
+      <button type="button" class="qm-item danger" id="qmHide"></button>
+    </div>
+
+    <!-- Freely Draggable Living Desktop Companion -->
+    <div class="pet-column" id="petColumn">
+      <div class="pet-hearts" id="petHearts" aria-hidden="true"></div>
+      <div class="pet-stage" id="petStage">
+        <div class="pet-glow" id="petGlow" aria-hidden="true"></div>
+        <div class="pet-sprite" id="petSprite"></div>
+        <div class="pet-shadow" aria-hidden="true"></div>
+      </div>
+      <div class="pet-pill" id="petPill" hidden>
+        <span class="pet-pill-dot" id="petPillDot"></span>
+        <span class="pet-pill-time" id="petPillTime">25:00</span>
+      </div>
     </div>
   </div>
   <script type="module" src="overlay.js"></script>

@@ -7,6 +7,13 @@ export type Theme = 'auto' | 'obsidian' | 'paper' | 'forest' | 'sakura';
 
 export type AmbientSound = 'off' | 'rain' | 'brown' | 'drone';
 
+export type PetSize = 'sm' | 'md' | 'lg';
+
+export interface PetPosition {
+  x: number;
+  y: number;
+}
+
 export type OverlayCorner = 'bottom-right' | 'bottom-left' | 'top-right' | 'top-left';
 
 export interface Preset {
@@ -34,8 +41,14 @@ export interface Settings {
   nudgeRepeatSeconds: number;
   /** Minutes without keyboard/mouse input (Win32 GetLastInputInfo) before pausing. */
   idleMinutes: number;
-  /** Which corner of the Windows work area the floating pet appears in. */
+  /** Which corner of the Windows work area the floating pet defaults to. */
   overlayCorner: OverlayCorner;
+  /** Keep the draggable companion always visible on the Windows desktop (Codex Pet style). */
+  desktopPetEnabled: boolean;
+  /** Visual size of the floating desktop pet (sm=76px, md=96px, lg=120px). */
+  petSize: PetSize;
+  /** Saved physical screen anchor (x, y) when the user drags the pet on the desktop. */
+  petPosition: PetPosition | null;
   /** Play subtle offline synthesized chimes for nudges and milestones. */
   soundEnabled: boolean;
   /** Optional offline synthesized focus soundscape (off by default). */
@@ -138,6 +151,22 @@ export interface StoredPet {
   builtin: boolean;
 }
 
+export interface DesktopPetState {
+  visible: boolean;
+  pet: StoredPet;
+  mood: Mood;
+  lang: Lang;
+  theme: Exclude<Theme, 'auto'>;
+  corner: OverlayCorner;
+  petSize: PetSize;
+  petPosition: PetPosition | null;
+  status: Status | 'ready';
+  timerText: string;
+  hasSession: boolean;
+  isPaused: boolean;
+  soundEnabled: boolean;
+}
+
 export interface OverlayPayload {
   text: string;
   mood: Mood;
@@ -145,10 +174,11 @@ export interface OverlayPayload {
   lang: Lang;
   theme: Exclude<Theme, 'auto'>;
   corner: OverlayCorner;
+  petSize: PetSize;
   offerBreak: boolean;
   /** When set, shows an "Allow once" action for this target. */
   allowTarget: string | null;
-  /** Auto-hide after this many seconds (0 = stay until dismissed). */
+  /** Auto-hide bubble after this many seconds (0 = stay until dismissed). */
   autoHide: number;
   soundEnabled: boolean;
 }

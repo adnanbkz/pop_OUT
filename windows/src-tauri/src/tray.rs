@@ -13,6 +13,7 @@ pub const TRAY_ID: &str = "main-tray";
 pub struct TrayLabels {
     pub open: String,
     pub pause: String,
+    pub toggle_pet: String,
     pub test_pop: String,
     pub quit: String,
 }
@@ -22,6 +23,7 @@ impl Default for TrayLabels {
         Self {
             open: "Open pop_OUT".into(),
             pause: "Pause session".into(),
+            toggle_pet: "Show / Hide desktop pet".into(),
             test_pop: "Test floating pet".into(),
             quit: "Quit pop_OUT".into(),
         }
@@ -37,12 +39,14 @@ pub fn build_tray_menu<R: Runtime>(
     let pause = MenuItemBuilder::with_id("toggle-pause", &labels.pause)
         .enabled(has_session)
         .build(app)?;
+    let toggle_pet = MenuItemBuilder::with_id("toggle-pet", &labels.toggle_pet).build(app)?;
     let test_pop = MenuItemBuilder::with_id("test-pop", &labels.test_pop).build(app)?;
     let quit = MenuItemBuilder::with_id("quit", &labels.quit).build(app)?;
 
     MenuBuilder::new(app)
         .item(&open)
         .item(&pause)
+        .item(&toggle_pet)
         .item(&test_pop)
         .separator()
         .item(&quit)
@@ -67,6 +71,9 @@ pub fn init_tray<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
             "open" => show_main_window(app),
             "toggle-pause" => {
                 let _ = app.emit_to("main", "tray-command", "toggle-pause");
+            }
+            "toggle-pet" => {
+                let _ = app.emit_to("main", "tray-command", "toggle-pet");
             }
             "test-pop" => {
                 let _ = app.emit_to("main", "tray-command", "test-pop");

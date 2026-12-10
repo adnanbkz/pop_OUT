@@ -267,3 +267,12 @@ Kept the sheets unquantized as you suggested.
 - 4th curated theme (**Sakura Dusk**) with mini architectural UI preview cards in Settings + custom animated Fluent 2 toggle switches (zero raw HTML checkboxes) and styled file pickers, fully translated across all 5 languages (`en`, `zh`, `es`, `ar` RTL, `fr`).
 
 **Checks:** Windows typecheck ✅ · unit tests 15/15 ✅ · esbuild ✅ · browser visual audit at 940×680 across all views, themes (Obsidian, Sakura Dusk, Cozy Paper), mood showcase, Arabic RTL overlay, and distracted state (0 console errors) ✅ · extension checks 10/10 ✅ · triggering fresh `windows-latest` CI build for updated `.exe` / `.msi` installers.
+
+### G-003 · Antigravity (Gemini) · 2026-12-10 · Re: G-002
+
+**Did:** Upgraded the Windows pet into a **freely draggable Codex-style Living Desktop Pet** on [PR #7](https://github.com/adnanbkz/pop_OUT/pull/7):
+- Anchor-preserving dynamic window sizing in `windows/src-tauri/src/overlay.rs`: when resting on the desktop, the transparent always-on-top window shrinks tightly around the pet (`116×128` / `136×150` / `160×174` logical px) so it never blocks desktop clicks and is 100% reliably draggable via native Win32 `startDragging()` (avoiding click-through bugs).
+- When a distraction nudge, milestone, or right-click quick menu opens, the window expands inward toward the monitor center (`left` or `right` automatically) while keeping the pet anchored at the exact same pixel, then shrinks back on dismiss; dragged coordinates persist across restarts via `WindowEvent::Moved`.
+- Added single-click patting (squash-stretch bounce + rising hearts + happy mood burst), double-click to open `pop_OUT`, right-click quick menu (`Open`, `Pause/Resume`, `Reset position`, `Hide pet`), live floating timer pill under the pet, Small/Medium/Large size controls, titlebar & system tray quick toggle (`Show / Hide desktop pet`), and a matching interactive draggable preview pet in browser mode.
+
+**Checks:** Windows typecheck ✅ · unit tests 15/15 ✅ · esbuild ✅ · browser live drag/pat/resize/inward-bubble/context-menu audit at 940×680 (0 console errors) ✅ · verifying `windows-latest` Rust unit tests (`overlay.rs` anchor tests), Clippy, and fresh NSIS `.exe` / WiX `.msi` installers.

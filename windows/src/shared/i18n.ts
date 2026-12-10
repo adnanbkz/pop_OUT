@@ -186,7 +186,19 @@ const en = {
   trayPause: 'Pause session',
   trayResume: 'Resume session',
   trayTestPop: 'Test floating pet',
+  trayTogglePet: 'Show / Hide desktop pet',
   trayQuit: 'Quit pop_OUT',
+  desktopPetToggle: 'Always show draggable pet on desktop',
+  desktopPetPill: 'Desktop Pet',
+  petSizeLabel: 'Desktop pet size',
+  petSizeSm: 'Small',
+  petSizeMd: 'Medium',
+  petSizeLg: 'Large',
+  resetPetPos: 'Reset position',
+  petDragHint: 'Drag me anywhere · Click to pet · Right-click for menu',
+  petMenuOpen: 'Open pop_OUT',
+  petMenuReset: 'Reset position',
+  petMenuHide: 'Hide pet',
 } as const;
 
 export type Key = keyof typeof en;
@@ -347,7 +359,19 @@ const zh: Record<Key, string> = {
   trayPause: '暂停专注',
   trayResume: '继续专注',
   trayTestPop: '测试悬浮伙伴',
+  trayTogglePet: '显示 / 隐藏桌面宠物',
   trayQuit: '退出 pop_OUT',
+  desktopPetToggle: '始终在桌面显示可自由拖动的桌面宠物',
+  desktopPetPill: '桌面宠物',
+  petSizeLabel: '桌面宠物大小',
+  petSizeSm: '小号',
+  petSizeMd: '中号',
+  petSizeLg: '大号',
+  resetPetPos: '重置位置',
+  petDragHint: '按住我随意拖动 · 点击抚摸 · 右键菜单',
+  petMenuOpen: '打开 pop_OUT',
+  petMenuReset: '重置位置',
+  petMenuHide: '隐藏宠物',
 };
 
 const es: Record<Key, string> = {
@@ -506,7 +530,19 @@ const es: Record<Key, string> = {
   trayPause: 'Pausar sesión',
   trayResume: 'Reanudar sesión',
   trayTestPop: 'Probar mascota flotante',
+  trayTogglePet: 'Mostrar / Ocultar mascota de escritorio',
   trayQuit: 'Salir de pop_OUT',
+  desktopPetToggle: 'Mostrar siempre la mascota arrastrable en tu escritorio',
+  desktopPetPill: 'Mascota libre',
+  petSizeLabel: 'Tamaño de la mascota de escritorio',
+  petSizeSm: 'Pequeña',
+  petSizeMd: 'Mediana',
+  petSizeLg: 'Grande',
+  resetPetPos: 'Centrar / Resetear posición',
+  petDragHint: 'Arrástrame por tu escritorio · Clic para acariciar · Clic derecho menú',
+  petMenuOpen: 'Abrir pop_OUT',
+  petMenuReset: 'Resetear posición',
+  petMenuHide: 'Ocultar mascota',
 };
 
 const ar: Record<Key, string> = {
@@ -665,7 +701,19 @@ const ar: Record<Key, string> = {
   trayPause: 'إيقاف الجلسة مؤقتاً',
   trayResume: 'استئناف الجلسة',
   trayTestPop: 'تجربة المرافق العائم',
+  trayTogglePet: 'إظهار / إخفاء مرافق سطح المكتب',
   trayQuit: 'إنهاء pop_OUT',
+  desktopPetToggle: 'إبقاء المرافق القابل للسحب ظاهراً دائماً على سطح المكتب',
+  desktopPetPill: 'مرافق المكتب',
+  petSizeLabel: 'حجم مرافق سطح المكتب',
+  petSizeSm: 'صغير',
+  petSizeMd: 'متوسط',
+  petSizeLg: 'كبير',
+  resetPetPos: 'إعادة ضبط الموقع',
+  petDragHint: 'اسحبني لأي مكان · انقر للمداعبة · زر أيمن للقائمة',
+  petMenuOpen: 'فتح pop_OUT',
+  petMenuReset: 'إعادة ضبط الموقع',
+  petMenuHide: 'إخفاء المرافق',
 };
 
 const fr: Record<Key, string> = {
@@ -824,7 +872,19 @@ const fr: Record<Key, string> = {
   trayPause: 'Mettre en pause',
   trayResume: 'Reprendre',
   trayTestPop: 'Tester le compagnon',
+  trayTogglePet: 'Afficher / Masquer le compagnon de bureau',
   trayQuit: 'Quitter pop_OUT',
+  desktopPetToggle: 'Toujours afficher le compagnon déplaçable sur le bureau',
+  desktopPetPill: 'Compagnon libre',
+  petSizeLabel: 'Taille du compagnon de bureau',
+  petSizeSm: 'Petit',
+  petSizeMd: 'Moyen',
+  petSizeLg: 'Grand',
+  resetPetPos: 'Réinitialiser la position',
+  petDragHint: 'Glisse-moi partout · Clique pour caresser · Clic droit menu',
+  petMenuOpen: 'Ouvrir pop_OUT',
+  petMenuReset: 'Réinitialiser',
+  petMenuHide: 'Masquer',
 };
 
 export const DICT: Record<Lang, Record<Key, string>> = { en, zh, es, ar, fr };

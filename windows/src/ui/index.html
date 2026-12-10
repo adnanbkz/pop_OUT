@@ -25,6 +25,10 @@
       <span class="preview-chip" id="previewChip" hidden></span>
     </div>
     <div class="titlebar-actions">
+      <button type="button" class="tb-pet-toggle active" id="desktopPetBtn" aria-pressed="true">
+        <span class="tb-pet-dot" aria-hidden="true"></span>
+        <span data-i18n="desktopPetPill">Desktop Pet</span>
+      </button>
       <button type="button" class="tb-lang" id="quickLangBtn" aria-label="Language"></button>
       <button type="button" class="tb-btn" id="compactBtn" aria-label="Compact mode" title="Compact mode">
         <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
@@ -389,6 +393,21 @@
           <button type="button" class="btn-solid" id="testOverlayBtn" data-i18n="testOverlayBtn"></button>
         </div>
 
+        <!-- Desktop Pet Live Controls (Codex Pet style) -->
+        <div class="glass-card desktop-pet-bar">
+          <label class="dp-toggle-label">
+            <input id="petsDesktopToggle" type="checkbox" class="fluent-switch" />
+            <div>
+              <strong data-i18n="desktopPetToggle">Always show draggable pet on desktop</strong>
+              <span class="dp-hint" data-i18n="petDragHint">Drag me anywhere · Click to pet · Right-click for menu</span>
+            </div>
+          </label>
+          <div class="dp-controls">
+            <div class="size-pills" id="petsSizePills"></div>
+            <button type="button" class="mini-chip-btn" id="petsResetPosBtn" data-i18n="resetPetPos"></button>
+          </div>
+        </div>
+
         <!-- Interactive Live Mood Showcase Bar -->
         <div class="mood-bar-card">
           <span class="mood-bar-label" data-i18n="moodPreviewLabel">Preview emotion</span>
@@ -512,6 +531,17 @@
 
         <div class="glass-card">
           <h3 data-i18n="windowsSection">Windows experience</h3>
+          <label class="setting-toggle">
+            <span data-i18n="desktopPetToggle"></span>
+            <input id="desktopPetToggle" type="checkbox" class="fluent-switch" />
+          </label>
+          <div class="setting-row">
+            <span data-i18n="petSizeLabel"></span>
+            <div class="dp-controls">
+              <div class="size-pills" id="settingsSizePills"></div>
+              <button type="button" class="mini-chip-btn" id="settingsResetPosBtn" data-i18n="resetPetPos"></button>
+            </div>
+          </div>
           <div class="setting-row corner-row">
             <span data-i18n="overlayCorner"></span>
             <div class="monitor-picker" id="cornerPicker" role="radiogroup">
