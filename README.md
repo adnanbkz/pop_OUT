@@ -13,9 +13,10 @@ Drift to something else and your pet pops out to ask what happened.
 
 Status: **v0.1, browser extension** (Chrome, Edge, Brave, Firefox; Safari through Xcode). Desktop (macOS, Ubuntu) and mobile (iOS, Android) come next, see [Roadmap](#roadmap).
 
-## Interactive demo
+## Interactive demo & marketing site
 
-Open [demo/index.html](demo/index.html) from a local checkout in your browser. Start the demo, switch to a distraction, then return to the task to see what Pip does. The demo runs offline and simulates the extension without installing it.
+- **Marketing landing page:** Open [site/index.html](site/index.html) (deploy-ready static site in 5 languages, 100% offline with zero external dependencies).
+- **Interactive 3D demo:** Open [demo/index.html](demo/index.html) from a local checkout in your browser. Start the demo, switch to a distraction, then return to the task to see what Pip does. The demo runs offline and simulates the extension without installing it.
 
 ## Install (from source)
 
