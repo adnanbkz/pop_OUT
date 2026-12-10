@@ -886,14 +886,33 @@ function renderPresetPills(): void {
     nm.className = 'pname';
     nm.textContent = p.name;
 
-    const sampleApps = [...p.apps.slice(0, 2).map((a) => a.replace(/\.exe$/i, '')), ...p.browserKeywords.slice(0, 1)]
-      .filter(Boolean)
-      .join(' · ');
-    const sub = document.createElement('span');
-    sub.className = 'psub';
-    sub.textContent = sampleApps || `${p.apps.length} apps`;
-
-    textCol.append(nm, sub);
+    const previewItems: Array<{ raw: string; isSite: boolean }> = [
+      ...p.apps.slice(0, 3).map((raw) => ({ raw, isSite: false })),
+      ...p.browserKeywords.slice(0, 2).map((raw) => ({ raw, isSite: true })),
+    ].slice(0, 4);
+    const totalCount = p.apps.length + p.browserKeywords.length;
+    if (previewItems.length) {
+      const iconRow = document.createElement('span');
+      iconRow.className = 'preset-mini-icons';
+      for (const entry of previewItems) {
+        const vis = resolveVisualItem(entry.raw, entry.isSite);
+        const mini = createIconElement(vis.svg, vis.color, vis.viewBox, vis.known, 'sm');
+        mini.title = vis.label;
+        iconRow.append(mini);
+      }
+      if (totalCount > previewItems.length) {
+        const more = document.createElement('span');
+        more.className = 'preset-mini-more';
+        more.textContent = `+${totalCount - previewItems.length}`;
+        iconRow.append(more);
+      }
+      textCol.append(nm, iconRow);
+    } else {
+      const sub = document.createElement('span');
+      sub.className = 'psub';
+      sub.textContent = `${p.apps.length} apps`;
+      textCol.append(nm, sub);
+    }
     btn.append(badge, textCol);
     btn.onclick = () => {
       selectedPresetId = p.id;
@@ -1117,7 +1136,7 @@ function renderVisualItemList(ulId: string, preset: Preset, mode: AddModalMode, 
     const li = document.createElement('li');
     li.className = 'visual-item-row';
 
-    const icon = createIconElement(vis.svg, vis.color);
+    const icon = createIconElement(vis.svg, vis.color, vis.viewBox, vis.known);
     const info = document.createElement('div');
     info.className = 'visual-item-info';
     const label = document.createElement('span');
@@ -1272,6 +1291,8 @@ function buildCatalogTile(
   subtitle: string,
   svg: string,
   color: string,
+  viewBox: string,
+  known: boolean,
   selected: boolean,
 ): HTMLButtonElement {
   const btn = document.createElement('button');
@@ -1281,7 +1302,7 @@ function buildCatalogTile(
     (selected ? ' selected' : '') +
     (addModalMode === 'blocked' ? ' bad-mode' : '');
 
-  const icon = createIconElement(svg, color);
+  const icon = createIconElement(svg, color, viewBox, known);
   const copy = document.createElement('span');
   copy.className = 'tile-copy';
   const nm = document.createElement('span');
@@ -1353,6 +1374,8 @@ function renderAddModalContent(): void {
             app.processName,
             vis.svg,
             vis.color,
+            vis.viewBox,
+            vis.known,
             selectedSet.has(norm),
           );
         });
@@ -1401,7 +1424,7 @@ function renderAddModalContent(): void {
     const norm = normalizeEntry(item.value);
     const isSel =
       selectedSet.has(norm) || Boolean(item.aliases?.some((a) => selectedSet.has(normalizeEntry(a))));
-    return buildCatalogTile(item.value, item.label, item.subtitle, item.svg, item.color, isSel);
+    return buildCatalogTile(item.value, item.label, item.subtitle, item.svg, item.color, item.viewBox, true, isSel);
   });
   $('modalCatalogGrid').replaceChildren(...tiles);
 

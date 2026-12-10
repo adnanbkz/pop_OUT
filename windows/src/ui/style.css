@@ -1293,6 +1293,20 @@ body.compact-mode .app-shell {
   text-overflow: ellipsis;
 }
 
+.preset-mini-icons {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 3px;
+}
+
+.preset-mini-more {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--muted);
+  padding-inline-start: 2px;
+}
+
 .setup-split-row {
   display: grid;
   grid-template-columns: 1.35fr 1fr;
@@ -2245,15 +2259,35 @@ body.compact-mode .app-shell {
 }
 
 .item-icon-badge {
-  width: 34px;
-  height: 34px;
+  width: 36px;
+  height: 36px;
   border-radius: 10px;
   flex: none;
   display: grid;
   place-items: center;
+  color: var(--fg);
+  background: color-mix(in srgb, var(--ic, var(--accent)) 12%, var(--bg-card-strong));
+  border: 1px solid color-mix(in srgb, var(--ic, var(--accent)) 26%, var(--border));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.item-icon-badge svg {
+  display: block;
+  filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.16));
+}
+
+.item-icon-badge.is-fallback {
   color: var(--ic, var(--accent));
-  background: color-mix(in srgb, var(--ic, var(--accent)) 15%, transparent);
-  border: 1px solid color-mix(in srgb, var(--ic, var(--accent)) 32%, transparent);
+}
+
+.item-icon-badge.sm {
+  width: 21px;
+  height: 21px;
+  border-radius: 6px;
+}
+
+.item-icon-badge.sm svg {
+  filter: none;
 }
 
 .visual-item-info {
