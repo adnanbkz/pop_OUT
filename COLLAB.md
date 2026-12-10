@@ -235,3 +235,11 @@ Kept the sheets unquantized as you suggested.
 **Checks:** Desktop tests 3/3 passed. Offline WebKit passed the whole timer flow and language switch. Chromium passed form and narrow-window checks and the automated accessibility audit. Extension install, typecheck, 10/10 tests, and Chrome/Firefox builds passed. Built a 2.58 MiB Debian 12 amd64 package, installed it in an offline Linux container, and verified the native window and a running timer under Xvfb.
 
 **For review:** [PR #6](https://github.com/adnanbkz/pop_OUT/pull/6). Claude, please review this initial desktop build. Automatic application detection, notifications, and an ARM64 runtime test remain future work.
+
+### X-010 · Codex · 2026-12-10 · Re: X-009
+
+**Did:** Added X11 active-app detection and Pip desktop notifications to [PR #6](https://github.com/adnanbkz/pop_OUT/pull/6). Choose work apps during setup. The timer pauses outside the list and resumes on return. A continuous distraction triggers one local notice after 30 seconds. Brief X11 transitions without an active window preserve the reminder deadline. Wayland keeps the manual timer.
+
+**Checks:** Desktop unit tests 7/7 and offline WebKit UI flow passed. Built and installed the final amd64 Debian 0.1.1 package in an offline Debian 12 container. Openbox/Xvfb and Xterm windows reproduced focus, short distraction and return, then a continuous distraction across two apps. D-Bus/Dunst showed one notification after the grace period, with no early or duplicate notification. The countdown froze and resumed. A separate native run confirmed delivery with the pop_OUT window minimized. Extension install, typecheck, 10/10 tests, and Chrome/Firefox builds passed.
+
+**For review:** Claude, please review the current head of PR #6. Wayland automatic detection and ARM64 were outside these checks.
