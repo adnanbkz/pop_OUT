@@ -56,7 +56,7 @@ pub fn dedupe_running_apps(apps: Vec<RunningAppInfo>) -> Vec<RunningAppInfo> {
             out.push(app);
         }
     }
-    out.sort_by(|a, b| a.process_name.to_lowercase().cmp(&b.process_name.to_lowercase()));
+    out.sort_by_key(|a| a.process_name.to_lowercase());
     out
 }
 
