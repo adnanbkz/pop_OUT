@@ -1,0 +1,262 @@
+package io.github.adnanbkz.popout.ui.screens
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import io.github.adnanbkz.popout.core.FocusEngine
+import io.github.adnanbkz.popout.core.InsightsSummary
+import io.github.adnanbkz.popout.ui.theme.LocalPopOutPalette
+import io.github.adnanbkz.popout.ui.theme.tr
+import kotlin.math.max
+
+@Composable
+fun InsightsScreen(insights: InsightsSummary) {
+    val palette = LocalPopOutPalette.current
+    val scroll = rememberScrollState()
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(scroll)
+            .padding(horizontal = 20.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Text(
+            text = tr("nav_insights"),
+            style = MaterialTheme.typography.headlineMedium,
+            color = palette.textPrimary
+        )
+
+        // 2x2 Tabular KPI Grid
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            InsightKpiCard(
+                label = tr("focus_today"),
+                value = FocusEngine.formatCompactMinutes(insights.todayFocusedSec, tr("focus_minutes")),
+                modifier = Modifier.weight(1f)
+            )
+            InsightKpiCard(
+                label = tr("focus_streak"),
+                value = "${insights.streakDays}${tr("focus_days")}",
+                modifier = Modifier.weight(1f)
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            InsightKpiCard(
+                label = tr("insights_7d"),
+                value = FocusEngine.formatCompactMinutes(insights.weekFocusedSec, tr("focus_minutes")),
+                modifier = Modifier.weight(1f)
+            )
+            InsightKpiCard(
+                label = tr("insights_blocks"),
+                value = insights.weekBlocks.toString(),
+                modifier = Modifier.weight(1f)
+            )
+        }
+
+        // 7-Day Focus Bar Chart Card
+        Surface(
+            shape = RoundedCornerShape(20.dp),
+            color = palette.surface,
+            border = BorderStroke(1.dp, palette.border),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Text(
+                    text = tr("insights_7d"),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = palette.textPrimary
+                )
+
+                val maxSec = max(60, insights.bars.maxOfOrNull { it.focusedSec } ?: 60)
+
+                Canvas(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(148.dp)
+                ) {
+                    val count = insights.bars.size.coerceAtLeast(1)
+                    val slotW = size.width / count
+                    val barW = (slotW * 0.44f).coerceAtMost(28.dp.toPx())
+                    val maxH = size.height - 8.dp.toPx()
+
+                    insights.bars.forEachIndexed { idx, pt ->
+                        val ratio = (pt.focusedSec.toFloat() / maxSec.toFloat()).coerceIn(0f, 1f)
+                        val barH = max(6.dp.toPx(), maxH * ratio)
+                        val left = idx * slotW + (slotW - barW) / 2f
+                        val top = size.height - barH
+                        val isToday = idx == insights.bars.lastIndex
+                        val color = when {
+                            pt.focusedSec == 0 -> palette.border.copy(alpha = 0.55f)
+                            isToday -> palette.accent
+                            else -> palette.accent.copy(alpha = 0.55f)
+                        }
+                        drawRoundRect(
+                            color = color,
+                            topLeft = Offset(left, top),
+                            size = Size(barW, barH),
+                            cornerRadius = CornerRadius(8.dp.toPx(), 8.dp.toPx())
+                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    insights.bars.forEachIndexed { idx, pt ->
+                        val isToday = idx == insights.bars.lastIndex
+                        Box(
+                            modifier = Modifier.weight(1f),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = pt.dayShort,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (isToday) palette.accent else palette.textMuted
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Top Distractions Card
+        Surface(
+            shape = RoundedCornerShape(20.dp),
+            color = palette.surface,
+            border = BorderStroke(1.dp, palette.border),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    text = tr("insights_top_distractions"),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = palette.textPrimary
+                )
+
+                if (insights.topDistractions.isEmpty()) {
+                    Text(
+                        text = tr("insights_empty"),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = palette.textMuted
+                    )
+                } else {
+                    val topCount = max(1, insights.topDistractions.first().second)
+                    insights.topDistractions.forEach { (app, count) ->
+                        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = app,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = palette.textPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = count.toString(),
+                                    style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                                    color = palette.warning
+                                )
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(7.dp)
+                                    .clip(CircleShape)
+                                    .background(palette.surfaceElevated)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth((count.toFloat() / topCount.toFloat()).coerceIn(0.08f, 1f))
+                                        .height(7.dp)
+                                        .clip(CircleShape)
+                                        .background(palette.warning)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+    }
+}
+
+@Composable
+private fun InsightKpiCard(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalPopOutPalette.current
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = palette.surface,
+        border = BorderStroke(1.dp, palette.border),
+        modifier = modifier
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                color = palette.textMuted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = value,
+                style = MaterialTheme.typography.headlineMedium.copy(
+                    fontFeatureSettings = "tnum",
+                    fontWeight = FontWeight.Bold
+                ),
+                color = palette.textPrimary,
+                maxLines = 1
+            )
+        }
+    }
+}

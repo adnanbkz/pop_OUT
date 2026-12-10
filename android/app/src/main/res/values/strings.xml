@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">pop_OUT</string>
+    <string name="vpn_service_name">pop_OUT Focus Shield</string>
+    <string name="notif_channel_session">Active Focus Session</string>
+    <string name="notif_channel_session_desc">Shows your live focus timer while a session is running.</string>
+    <string name="notif_channel_nudge">Companion Nudges</string>
+    <string name="notif_channel_nudge_desc">Gentle alerts when you drift to a distracting app.</string>
+</resources>

@@ -1,0 +1,179 @@
+package io.github.adnanbkz.popout.service
+
+import android.Manifest
+import android.app.AppOpsManager
+import android.app.usage.UsageStatsManager
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.Drawable
+import android.net.Uri
+import android.net.VpnService
+import android.os.Build
+import android.os.Process
+import android.provider.Settings
+import android.util.LruCache
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.core.content.ContextCompat
+import io.github.adnanbkz.popout.core.ShieldValidator
+import io.github.adnanbkz.popout.model.InstalledAppInfo
+
+data class PermissionSnapshot(
+    val overlay: Boolean,
+    val usageStats: Boolean,
+    val notifications: Boolean,
+    val vpnPrepared: Boolean
+)
+
+object PermissionsHelper {
+
+    private val iconCache = LruCache<String, ImageBitmap>(120)
+
+    fun snapshot(context: Context): PermissionSnapshot = PermissionSnapshot(
+        overlay = hasOverlayPermission(context),
+        usageStats = hasUsageStatsPermission(context),
+        notifications = hasNotificationPermission(context),
+        vpnPrepared = isVpnPrepared(context)
+    )
+
+    fun hasOverlayPermission(context: Context): Boolean =
+        Settings.canDrawOverlays(context)
+
+    fun hasUsageStatsPermission(context: Context): Boolean {
+        val appOps = context.getSystemService(Context.APP_OPS_SERVICE) as? AppOpsManager ?: return false
+        val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            appOps.unsafeCheckOpNoThrow(
+                AppOpsManager.OPSTR_GET_USAGE_STATS,
+                Process.myUid(),
+                context.packageName
+            )
+        } else {
+            @Suppress("DEPRECATION")
+            appOps.checkOpNoThrow(
+                AppOpsManager.OPSTR_GET_USAGE_STATS,
+                Process.myUid(),
+                context.packageName
+            )
+        }
+        if (mode == AppOpsManager.MODE_ALLOWED) return true
+        if (mode == AppOpsManager.MODE_DEFAULT) {
+            return try {
+                val usm = context.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager
+                    ?: return false
+                val now = System.currentTimeMillis()
+                val stats = usm.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, now - 3600_000L, now)
+                !stats.isNullOrEmpty()
+            } catch (_: Exception) {
+                false
+            }
+        }
+        return false
+    }
+
+    fun hasNotificationPermission(context: Context): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return true
+        return ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.POST_NOTIFICATIONS
+        ) == PackageManager.PERMISSION_GRANTED
+    }
+
+    fun isVpnPrepared(context: Context): Boolean = try {
+        VpnService.prepare(context) == null
+    } catch (_: Exception) {
+        false
+    }
+
+    fun openOverlaySettings(context: Context) {
+        val intent = Intent(
+            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+            Uri.parse("package:${context.packageName}")
+        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        startActivitySafe(context, intent)
+    }
+
+    fun openUsageStatsSettings(context: Context) {
+        val intent = Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        startActivitySafe(context, intent)
+    }
+
+    fun openAppNotificationSettings(context: Context) {
+        val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+            .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        startActivitySafe(context, intent)
+    }
+
+    private fun startActivitySafe(context: Context, intent: Intent) {
+        try {
+            context.startActivity(intent)
+        } catch (_: Exception) {
+            try {
+                context.startActivity(
+                    Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+            } catch (_: Exception) {
+                // Ignore if device restricts settings intent
+            }
+        }
+    }
+
+    fun loadInstalledLauncherApps(context: Context): List<InstalledAppInfo> {
+        return try {
+            val pm = context.packageManager
+            val queryIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+            val resolved = pm.queryIntentActivities(queryIntent, 0)
+            val seen = HashSet<String>()
+            val list = ArrayList<InstalledAppInfo>(resolved.size)
+            for (ri in resolved) {
+                val pkg = ri.activityInfo?.packageName ?: continue
+                if (pkg == ShieldValidator.SELF_PACKAGE) continue
+                if (!seen.add(pkg)) continue
+                val label = ri.loadLabel(pm)?.toString()?.trim().orEmpty().ifEmpty { pkg }
+                list += InstalledAppInfo(packageName = pkg, label = label)
+            }
+            list.sortedBy { it.label.lowercase() }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    fun loadAppLabel(context: Context, packageName: String): String? {
+        return try {
+            val pm = context.packageManager
+            val appInfo = pm.getApplicationInfo(packageName, 0)
+            pm.getApplicationLabel(appInfo)?.toString()?.trim()?.takeIf { it.isNotEmpty() }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    fun loadAppIconBitmap(context: Context, packageName: String, sizePx: Int = 96): ImageBitmap? {
+        iconCache.get(packageName)?.let { return it }
+        return try {
+            val drawable = context.packageManager.getApplicationIcon(packageName)
+            val bmp = drawableToBitmap(drawable, sizePx)
+            val img = bmp.asImageBitmap()
+            iconCache.put(packageName, img)
+            img
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun drawableToBitmap(drawable: Drawable, sizePx: Int): Bitmap {
+        if (drawable is BitmapDrawable && drawable.bitmap != null) {
+            return Bitmap.createScaledBitmap(drawable.bitmap, sizePx, sizePx, true)
+        }
+        val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        drawable.setBounds(0, 0, canvas.width, canvas.height)
+        drawable.draw(canvas)
+        return bitmap
+    }
+}
