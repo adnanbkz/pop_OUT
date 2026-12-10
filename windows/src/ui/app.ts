@@ -43,6 +43,7 @@ import {
   focusScorePercent,
   liveFocusedMs,
   mergeSessionIntoHistory,
+  nextDeadlineMs,
   pauseSession,
   resumeSession,
   secondsUntilNudge,
@@ -96,7 +97,9 @@ let previewPetsMood: Mood = 'happy';
 let compactMode = false;
 let stopConfirmUntil = 0;
 let clearConfirmUntil = 0;
-let sessionTimer: number | undefined;
+let sessionDeadlineTimer: number | undefined;
+let scheduledDeadlineAt = 0;
+let visualClockTimer: number | undefined;
 let lastTraySync = 0;
 let previewSimMode: 'vscode' | 'youtube' | 'discord' | 'idle' = 'vscode';
 let shieldStatus: ShieldStatus = {
@@ -701,30 +704,73 @@ function buildSimulatedWindow(): ActiveWindow {
   }
 }
 
-function startSessionTickLoop(): void {
-  stopSessionTickLoop();
-  sessionTimer = window.setInterval(() => {
-    void runEvaluationStep(false);
+function startVisualClockLoop(): void {
+  stopVisualClockLoop();
+  if (!session || session.done || document.hidden) return;
+  visualClockTimer = window.setInterval(() => {
+    if (!session || session.done || document.hidden) {
+      stopVisualClockLoop();
+      return;
+    }
+    // Pure UI-only clock frame update: zero OS polling, zero IPC.
+    renderFocusView();
   }, 1000);
 }
 
-function stopSessionTickLoop(): void {
-  if (sessionTimer !== undefined) {
-    clearInterval(sessionTimer);
-    sessionTimer = undefined;
+function stopVisualClockLoop(): void {
+  if (visualClockTimer !== undefined) {
+    clearInterval(visualClockTimer);
+    visualClockTimer = undefined;
   }
 }
 
-async function runEvaluationStep(fromOsEvent: boolean): Promise<void> {
+function scheduleNextSessionDeadline(): void {
+  if (sessionDeadlineTimer !== undefined) {
+    clearTimeout(sessionDeadlineTimer);
+    sessionDeadlineTimer = undefined;
+  }
+  scheduledDeadlineAt = 0;
+  if (!session || session.done) return;
+
+  const now = Date.now();
+  const next = nextDeadlineMs(session, state.settings, latestWindow, now);
+  if (!next) return;
+
+  scheduledDeadlineAt = now + next.delayMs;
+  sessionDeadlineTimer = window.setTimeout(() => {
+    sessionDeadlineTimer = undefined;
+    const firedAt = Date.now();
+    // If Windows slept/suspended far past the scheduled deadline, avoid banking asleep time.
+    if (session && scheduledDeadlineAt > 0 && firedAt - scheduledDeadlineAt > 30_000) {
+      session = { ...session, lastTick: firedAt };
+    }
+    void runEvaluationStep(false, next.checkIdle);
+  }, next.delayMs);
+}
+
+function startSessionTickLoop(): void {
+  scheduleNextSessionDeadline();
+  startVisualClockLoop();
+}
+
+function stopSessionTickLoop(): void {
+  if (sessionDeadlineTimer !== undefined) {
+    clearTimeout(sessionDeadlineTimer);
+    sessionDeadlineTimer = undefined;
+  }
+  scheduledDeadlineAt = 0;
+  stopVisualClockLoop();
+}
+
+async function runEvaluationStep(fromOsEvent: boolean, checkIdle = false): Promise<void> {
   if (!session) return;
   const now = Date.now();
 
   if (!isTauriEnv()) {
     latestWindow = buildSimulatedWindow();
-  } else if (!fromOsEvent) {
-    if (!latestWindow || now - latestWindow.timestamp >= 15_000) {
-      latestWindow = await getActiveWindow().catch(() => latestWindow);
-    }
+  } else if (!fromOsEvent && (checkIdle || !latestWindow)) {
+    // Only query OS on exact idle deadline or initial snapshot — zero periodic polling.
+    latestWindow = await getActiveWindow().catch(() => latestWindow);
   }
 
   const out = evaluateTick(session, state.settings, latestWindow, now);
@@ -768,6 +814,11 @@ async function runEvaluationStep(fromOsEvent: boolean): Promise<void> {
     await persist();
     renderInsights();
     renderShieldControls();
+  } else {
+    scheduleNextSessionDeadline();
+    if (!document.hidden && visualClockTimer === undefined) {
+      startVisualClockLoop();
+    }
   }
 
   renderFocusView();
@@ -840,6 +891,7 @@ function handleTogglePause(): void {
     session = pauseSession(session, null, now);
     stopAmbient();
   }
+  scheduleNextSessionDeadline();
   renderFocusView();
   syncTray(now, true);
 }
@@ -849,6 +901,7 @@ function handleBreak5(): void {
   const now = Date.now();
   session = pauseSession(session, 5, now);
   stopAmbient();
+  scheduleNextSessionDeadline();
   renderFocusView();
   syncTray(now, true);
 }
@@ -2419,6 +2472,15 @@ function bindEvents(): void {
 
   window.addEventListener('resize', () => {
     if (!isTauriEnv()) renderPreviewDesktopPet();
+  });
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      stopVisualClockLoop();
+    } else if (session && !session.done) {
+      renderFocusView();
+      startVisualClockLoop();
+    }
   });
 }
 

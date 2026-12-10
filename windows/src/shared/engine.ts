@@ -101,8 +101,9 @@ export function allowTargetInSession(session: Session, target: string): Session 
   };
 }
 
-function bankTime(session: Session, now: number): Session {
-  const delta = Math.max(0, now - session.lastTick);
+function bankTime(session: Session, now: number, excludeInactiveMs = 0): Session {
+  const rawDelta = Math.max(0, now - session.lastTick);
+  const delta = Math.max(0, rawDelta - Math.max(0, excludeInactiveMs));
   return {
     ...session,
     focusedMs: session.status === 'focus' ? session.focusedMs + delta : session.focusedMs,
@@ -125,7 +126,11 @@ export function evaluateTick(
     return { session: prevSession, events: [], justCompleted: false, shieldIntercept: null, recordAllowed: false };
   }
 
-  let s = bankTime(prevSession, now);
+  // Exclude idle/suspended time before banking focus or distraction time so waking
+  // Windows from sleep or inactivity never inflates focusedMs or falsely completes a session.
+  const idleThresholdSec = Math.max(1, settings.idleMinutes) * 60;
+  const excludeInactiveMs = win && win.idleSeconds >= idleThresholdSec ? win.idleSeconds * 1000 : 0;
+  let s = bankTime(prevSession, now, excludeInactiveMs);
   const events: BrainEvent[] = [];
 
   // Auto-resume timed breaks (e.g. 5-minute break finished)
@@ -252,6 +257,62 @@ export function secondsUntilNudge(session: Session, settings: Settings, now: num
   }
   const repeatMs = Math.max(15, settings.nudgeRepeatSeconds) * 1000;
   return Math.max(0, Math.ceil((session.lastNudgeAt + repeatMs - now) / 1000));
+}
+
+export interface ScheduledDeadline {
+  delayMs: number;
+  checkIdle: boolean;
+}
+
+/**
+ * Compute the next exact event-driven deadline (nudge, milestone, goal completion,
+ * timed break end, or idle threshold check) so pop_OUT needs zero background polling.
+ */
+export function nextDeadlineMs(
+  session: Session,
+  settings: Settings,
+  win: ActiveWindow | null,
+  now: number,
+): ScheduledDeadline | null {
+  if (session.done) return null;
+
+  if (session.status === 'paused') {
+    if (session.pausedUntil === null || session.pausedUntil >= Number.MAX_SAFE_INTEGER / 2) {
+      return null; // Indefinite pause: wake only on manual resume
+    }
+    return { delayMs: Math.max(250, session.pausedUntil - now), checkIdle: false };
+  }
+
+  if (session.status === 'distracted') {
+    const waitMs =
+      session.lastNudgeAt === null
+        ? session.since + Math.max(5, settings.graceSeconds) * 1000 - now
+        : session.lastNudgeAt + Math.max(15, settings.nudgeRepeatSeconds) * 1000 - now;
+    return { delayMs: Math.max(250, waitMs), checkIdle: false };
+  }
+
+  if (session.status === 'idle') {
+    // Low-frequency check only while idle so returning to the same app without switching windows resumes.
+    return { delayMs: 30_000, checkIdle: true };
+  }
+
+  if (session.status === 'focus') {
+    const goalMs = session.goalMin * 60_000;
+    const live = liveFocusedMs(session, now);
+    const remainingToGoal = Math.max(250, goalMs - live);
+    const nextMsIdx = session.lastMilestone + 1;
+    const nextMilestoneTarget = nextMsIdx <= 3 ? (goalMs * nextMsIdx) / 4 : goalMs;
+    const remainingToMilestone = Math.max(250, nextMilestoneTarget - live);
+
+    const idleThresholdMs = Math.max(1, settings.idleMinutes) * 60_000;
+    const lastIdleMs = Math.max(0, (win?.idleSeconds ?? 0) * 1000);
+    const remainingToIdle = Math.max(1_000, idleThresholdMs - lastIdleMs);
+
+    const soonest = Math.min(remainingToGoal, remainingToMilestone, remainingToIdle);
+    return { delayMs: soonest, checkIdle: soonest === remainingToIdle };
+  }
+
+  return null;
 }
 
 export function liveFocusedMs(session: Session, now: number): number {

@@ -8,6 +8,7 @@ import {
   evaluateTick,
   focusScorePercent,
   mergeSessionIntoHistory,
+  nextDeadlineMs,
   pauseSession,
   resumeSession,
   secondsUntilNudge,
@@ -114,4 +115,53 @@ test('aggregates local daily history, 7-day chart, streak, and top distractions'
   assert.equal(insights.last7Days.length, 7);
   assert.equal(insights.topDistractions[0].name, 'YouTube');
   assert.equal(insights.topDistractions[0].count, 5);
+});
+
+test('excludes suspended or idle gap before banking focus time (prevents sleep completion bug)', () => {
+  const settings = { ...defaultSettings('en'), idleMinutes: 5 };
+  const t0 = 1_700_000_000_000;
+  let s = createSession('project', 'Deep work', 25, t0);
+
+  // Establish focus on VS Code at t0 + 1s
+  let out = evaluateTick(s, settings, win('Code.exe', 'main.rs - Visual Studio Code', 0), t0 + 1_000);
+  s = out.session;
+  assert.equal(s.status, 'focus');
+
+  // Simulate Windows sleeping for 30 minutes (idleSeconds = 1800)
+  out = evaluateTick(s, settings, win('Code.exe', 'main.rs - Visual Studio Code', 1800), t0 + 1_000 + 30 * 60_000);
+  assert.equal(out.justCompleted, false);
+  assert.equal(out.session.done, false);
+  assert.equal(out.session.status, 'idle');
+  assert.equal(out.session.focusedMs, 0);
+
+  // Partial work (5 min active) followed by 10 min idle -> credits only the 5 active minutes
+  let s2 = createSession('project', 'Partial work', 25, t0);
+  s2 = evaluateTick(s2, settings, win('Code.exe', 'VS Code', 0), t0 + 1_000).session;
+  const out2 = evaluateTick(s2, settings, win('Code.exe', 'VS Code', 600), t0 + 1_000 + 15 * 60_000);
+  assert.equal(out2.session.status, 'idle');
+  assert.equal(out2.session.focusedMs, 5 * 60_000);
+});
+
+test('schedules exact event-driven deadlines without background polling', () => {
+  const settings = { ...defaultSettings('en'), graceSeconds: 30, idleMinutes: 5 };
+  const t0 = 1_700_000_000_000;
+  let s = createSession('project', 'Event driven', 25, t0);
+
+  // Indefinite pause -> no timer scheduled at all
+  const paused = pauseSession(s, null, t0 + 1000);
+  assert.equal(nextDeadlineMs(paused, settings, null, t0 + 2000), null);
+
+  // Timed 5-min break -> wakes exactly at break end
+  const brk = pauseSession(s, 5, t0 + 1000);
+  const brkDl = nextDeadlineMs(brk, settings, null, t0 + 61_000);
+  assert.ok(brkDl);
+  assert.equal(brkDl.delayMs, 4 * 60_000);
+  assert.equal(brkDl.checkIdle, false);
+
+  // Distracted -> wakes exactly at grace period deadline
+  const distOut = evaluateTick(s, settings, win('Discord.exe', 'Discord', 0), t0 + 2000);
+  const distDl = nextDeadlineMs(distOut.session, settings, null, t0 + 12_000);
+  assert.ok(distDl);
+  assert.equal(distDl.delayMs, 20_000);
+  assert.equal(distDl.checkIdle, false);
 });

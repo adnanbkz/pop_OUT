@@ -237,8 +237,11 @@ fn main() {
                     if prefs.minimize_to_tray.load(Ordering::Relaxed) {
                         api.prevent_close();
                         let _ = window.hide();
-                    } else if let Ok(dir) = window.app_handle().path().app_data_dir() {
-                        let _ = platform::shield::clear_os_shield(&dir);
+                    } else {
+                        if let Ok(dir) = window.app_handle().path().app_data_dir() {
+                            let _ = platform::shield::clear_os_shield(&dir);
+                        }
+                        window.app_handle().exit(0);
                     }
                 } else if window.label() == "overlay" {
                     api.prevent_close();
