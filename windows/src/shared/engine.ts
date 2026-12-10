@@ -16,6 +16,8 @@ export function defaultSettings(lang: Lang = detectLang()): Settings {
     idleMinutes: 5,
     overlayCorner: 'bottom-right',
     soundEnabled: true,
+    ambientSound: 'off',
+    ambientVolume: 0.35,
     minimizeToTray: true,
     launchAtStartup: false,
   };

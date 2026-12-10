@@ -110,13 +110,13 @@ fn set_compact_mode(app: AppHandle, compact: bool) -> Result<(), String> {
         .ok_or_else(|| "main window not found".to_string())?;
 
     if compact {
-        let _ = win.set_min_size(Some(Size::Logical(LogicalSize::new(280.0, 68.0))));
-        let _ = win.set_size(Size::Logical(LogicalSize::new(334.0, 74.0)));
+        let _ = win.set_min_size(Some(Size::Logical(LogicalSize::new(300.0, 74.0))));
+        let _ = win.set_size(Size::Logical(LogicalSize::new(364.0, 78.0)));
         let _ = win.set_always_on_top(true);
     } else {
         let _ = win.set_always_on_top(false);
-        let _ = win.set_min_size(Some(Size::Logical(LogicalSize::new(520.0, 540.0))));
-        let _ = win.set_size(Size::Logical(LogicalSize::new(760.0, 690.0)));
+        let _ = win.set_min_size(Some(Size::Logical(LogicalSize::new(620.0, 560.0))));
+        let _ = win.set_size(Size::Logical(LogicalSize::new(940.0, 680.0)));
         let _ = win.center();
     }
     Ok(())

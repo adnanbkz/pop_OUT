@@ -1,7 +1,8 @@
-// pop_OUT for Windows — Main Window Controller
-// Coordinates Win32 active-window events, session engine, floating pet overlay,
-// Windows system tray, 5-language i18n (with Arabic RTL), 3 themes, and local insights.
-import { react, type BrainEvent } from '../shared/brain';
+// pop_OUT for Windows — Main Window Controller (100x Flagship UI)
+// Coordinates Win32 active-window events, session engine, horological chronometer,
+// ambient offline soundscapes, floating pet overlay, Windows system tray,
+// 5-language i18n (with Arabic RTL), 4 curated themes, and local insights.
+import { react, type BrainEvent } from '../shared/brain.ts';
 import {
   closeOrHideWindow,
   getActiveWindow,
@@ -19,7 +20,7 @@ import {
   setWindowsAutostart,
   showPetOverlay,
   updateTrayState,
-} from '../shared/bridge';
+} from '../shared/bridge.ts';
 import {
   allowTargetInSession,
   computeInsights,
@@ -31,22 +32,24 @@ import {
   pauseSession,
   resumeSession,
   secondsUntilNudge,
-} from '../shared/engine';
-import { applyDirection, LANGUAGES, t, type Key } from '../shared/i18n';
-import { defaultPresets, normalizeEntry } from '../shared/match';
+} from '../shared/engine.ts';
+import { applyDirection, LANGUAGES, t, type Key } from '../shared/i18n.ts';
+import { defaultPresets, normalizeEntry } from '../shared/match.ts';
 import {
   buildPrompt,
   loadBuiltinPets,
   manifestFor,
+  MOODS,
   normalizeSheet,
   safeCustomPetId,
   slug,
   spriteStyle,
   validateManifest,
-} from '../shared/pets';
-import { playChime } from '../shared/sound';
+} from '../shared/pets.ts';
+import { playChime, setAmbientSound, stopAmbient } from '../shared/sound.ts';
 import type {
   ActiveWindow,
+  AmbientSound,
   Lang,
   Mood,
   OverlayCorner,
@@ -57,10 +60,10 @@ import type {
   Session,
   StoredPet,
   Theme,
-} from '../shared/types';
+} from '../shared/types.ts';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-const RING_CIRCUMFERENCE = 2 * Math.PI * 96; // r=96 -> 603.19
+const RING_CIRCUMFERENCE = 2 * Math.PI * 104; // r=104 -> 653.45
 
 let state: PersistedState;
 let builtinPets: StoredPet[] = [];
@@ -70,13 +73,12 @@ let runningApps: RunningApp[] = [];
 let activeTab: 'focus' | 'presets' | 'pets' | 'insights' | 'settings' = 'focus';
 let selectedPresetId = '';
 let activePresetEditorId = '';
+let previewPetsMood: Mood = 'happy';
 let compactMode = false;
 let stopConfirmUntil = 0;
 let clearConfirmUntil = 0;
 let sessionTimer: number | undefined;
 let lastTraySync = 0;
-
-// In browser preview mode, simulate Windows apps smoothly
 let previewSimMode: 'vscode' | 'youtube' | 'discord' | 'idle' = 'vscode';
 
 function allPets(): StoredPet[] {
@@ -123,12 +125,36 @@ function moodForSession(s: Session | null): Mood {
 }
 
 function setPetEl(el: HTMLElement, pet: StoredPet, mood: Mood, size: number): void {
-  el.className = `${el.className.split(' ')[0]} pet-sprite`;
+  const baseClass = el.className.split(' ')[0] || 'pet';
+  el.className = `${baseClass} pet-sprite`;
   el.setAttribute('style', spriteStyle(pet.manifest, pet.sheetUrl, mood, size));
 }
 
 async function persist(): Promise<void> {
   await savePersistedState(state);
+}
+
+// ==================== HOROLOGICAL 60-TICK WATCH BEZEL ====================
+
+function buildChronometerTicks(): void {
+  const g = document.getElementById('ringTicks');
+  if (!g || g.childElementCount > 0) return;
+  const ns = 'http://www.w3.org/2000/svg';
+  const cx = 130;
+  const cy = 130;
+  for (let i = 0; i < 60; i++) {
+    const isMajor = i % 5 === 0;
+    const angle = (i / 60) * Math.PI * 2;
+    const rOuter = 119;
+    const rInner = isMajor ? 113.5 : 116;
+    const line = document.createElementNS(ns, 'line');
+    line.setAttribute('x1', (cx + Math.cos(angle) * rInner).toFixed(2));
+    line.setAttribute('y1', (cy + Math.sin(angle) * rInner).toFixed(2));
+    line.setAttribute('x2', (cx + Math.cos(angle) * rOuter).toFixed(2));
+    line.setAttribute('y2', (cy + Math.sin(angle) * rOuter).toFixed(2));
+    if (isMajor) line.setAttribute('class', 'major');
+    g.append(line);
+  }
 }
 
 // ==================== I18N & HEADER ====================
@@ -158,6 +184,39 @@ function applyTranslations(): void {
   $('previewChip').textContent = t(lang, 'simulationBadge');
 }
 
+// ==================== AMBIENT SOUNDSCAPE PILLS ====================
+
+function renderAmbientPills(): void {
+  const lang = state.settings.lang;
+  const options: Array<{ id: AmbientSound; key: Key }> = [
+    { id: 'off', key: 'ambientOff' },
+    { id: 'rain', key: 'ambientRain' },
+    { id: 'brown', key: 'ambientBrown' },
+    { id: 'drone', key: 'ambientDrone' },
+  ];
+
+  const fillContainer = (id: string) => {
+    const box = $(id);
+    const nodes = options.map((opt) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'amb-chip' + (state.settings.ambientSound === opt.id ? ' active' : '');
+      btn.textContent = t(lang, opt.key);
+      btn.onclick = async () => {
+        state.settings.ambientSound = opt.id;
+        setAmbientSound(opt.id, state.settings.ambientVolume);
+        await persist();
+        renderAmbientPills();
+      };
+      return btn;
+    });
+    box.replaceChildren(...nodes);
+  };
+
+  fillContainer('ambientPillsSetup');
+  fillContainer('ambientPillsRun');
+}
+
 // ==================== FLOATING PET OVERLAY ====================
 
 async function triggerOverlayEvent(event: BrainEvent): Promise<void> {
@@ -177,9 +236,15 @@ async function triggerOverlayEvent(event: BrainEvent): Promise<void> {
     soundEnabled: state.settings.soundEnabled,
   };
   await showPetOverlay(payload);
-  // In Tauri, overlay window plays its own chime; in preview mode, play here
   if (!isTauriEnv()) {
-    const kind = event.kind === 'done' ? 'done' : event.kind === 'milestone' ? 'milestone' : event.kind === 'back' ? 'back' : 'nudge';
+    const kind =
+      event.kind === 'done'
+        ? 'done'
+        : event.kind === 'milestone'
+          ? 'milestone'
+          : event.kind === 'back'
+            ? 'back'
+            : 'nudge';
     playChime(kind, state.settings.soundEnabled);
   }
 }
@@ -231,7 +296,7 @@ function renderPreviewOverlay(payload: OverlayPayload): void {
   bubble.append(p, row);
   const sprite = document.createElement('div');
   sprite.className = 'pet-sprite';
-  sprite.setAttribute('style', spriteStyle(payload.pet.manifest, payload.pet.sheetUrl, payload.mood, 88));
+  sprite.setAttribute('style', spriteStyle(payload.pet.manifest, payload.pet.sheetUrl, payload.mood, 90));
   sprite.onclick = () => box.remove();
 
   box.append(bubble, sprite);
@@ -306,7 +371,6 @@ async function runEvaluationStep(fromOsEvent: boolean): Promise<void> {
   if (!isTauriEnv()) {
     latestWindow = buildSimulatedWindow();
   } else if (!fromOsEvent) {
-    // Only query lightweight Win32 idle/active check every 15s (OS hook drives instant changes!)
     if (!latestWindow || now - latestWindow.timestamp >= 15_000) {
       latestWindow = await getActiveWindow().catch(() => latestWindow);
     }
@@ -321,6 +385,7 @@ async function runEvaluationStep(fromOsEvent: boolean): Promise<void> {
 
   if (out.justCompleted) {
     stopSessionTickLoop();
+    stopAmbient();
     state.history = mergeSessionIntoHistory(state.history, session, true, now);
     await persist();
     renderInsights();
@@ -354,6 +419,10 @@ async function startNewSession(task: string, presetId: string, goalMin: number):
   state.lastGoalMin = goalMin;
   await persist();
 
+  if (state.settings.ambientSound !== 'off') {
+    setAmbientSound(state.settings.ambientSound, state.settings.ambientVolume);
+  }
+
   session = createSession(presetId, task, goalMin, now);
   stopConfirmUntil = 0;
   latestWindow = isTauriEnv() ? await getActiveWindow().catch(() => null) : buildSimulatedWindow();
@@ -365,7 +434,15 @@ async function startNewSession(task: string, presetId: string, goalMin: number):
 function handleTogglePause(): void {
   if (!session || session.done) return;
   const now = Date.now();
-  session = session.status === 'paused' ? resumeSession(session, now) : pauseSession(session, null, now);
+  if (session.status === 'paused') {
+    session = resumeSession(session, now);
+    if (state.settings.ambientSound !== 'off') {
+      setAmbientSound(state.settings.ambientSound, state.settings.ambientVolume);
+    }
+  } else {
+    session = pauseSession(session, null, now);
+    stopAmbient();
+  }
   renderFocusView();
   syncTray(now, true);
 }
@@ -374,6 +451,7 @@ function handleBreak5(): void {
   if (!session || session.done) return;
   const now = Date.now();
   session = pauseSession(session, 5, now);
+  stopAmbient();
   renderFocusView();
   syncTray(now, true);
 }
@@ -404,6 +482,7 @@ async function handleEndSession(force = false): Promise<void> {
   $('stopBtn').classList.remove('confirming');
   $('stopBtn').textContent = t(state.settings.lang, 'stop');
 
+  stopAmbient();
   if (!session.done) {
     state.history = mergeSessionIntoHistory(state.history, session, false, now);
     await persist();
@@ -417,14 +496,44 @@ async function handleEndSession(force = false): Promise<void> {
 
 async function handleTestPop(): Promise<void> {
   const lang = state.settings.lang;
-  const task = session?.task || (lang === 'es' ? 'tu proyecto' : lang === 'zh' ? '你的核心任务' : lang === 'ar' ? 'مهمتك الحالية' : lang === 'fr' ? 'ton projet' : 'your project');
+  const task =
+    session?.task ||
+    (lang === 'es'
+      ? 'tu proyecto'
+      : lang === 'zh'
+        ? '你的核心任务'
+        : lang === 'ar'
+          ? 'مهمتك الحالية'
+          : lang === 'fr'
+            ? 'ton projet'
+            : 'your project');
   await triggerOverlayEvent({ kind: 'test', target: 'YouTube', task });
 }
 
-// ==================== RENDER: FOCUS VIEW & COMPACT BAR ====================
+// ==================== RENDER: SIDEBAR, FOCUS VIEW & COMPACT BAR ====================
 
 let lastDrawnSetupKey = '';
 let lastDrawnRunKey = '';
+let lastDrawnSidebarKey = '';
+
+function renderSidebarCompanion(): void {
+  const pet = currentPet();
+  const lang = state.settings.lang;
+  const summary = computeInsights(state.history, Date.now());
+  const mood = moodForSession(session);
+  const key = `${pet?.manifest.id}:${mood}`;
+  if (pet && key !== lastDrawnSidebarKey) {
+    lastDrawnSidebarKey = key;
+    setPetEl($('sidebarPet'), pet, mood, 38);
+  }
+  if (pet) $('sidebarPetName').textContent = pet.manifest.name;
+  $('sidebarMomentum').textContent = `${fmtMinutes(summary.todayMin)} · ${summary.streakDays}${t(lang, 'daysUnit')}`;
+
+  // Home momentum pod
+  $('homeTodayMin').textContent = fmtMinutes(summary.todayMin);
+  $('homeStreak').textContent = `${summary.streakDays}${t(lang, 'daysUnit')}`;
+  $('homeSessions').textContent = `${summary.sessionsDone} ${t(lang, 'sessionsDone').toLowerCase()}`;
+}
 
 function renderPresetPills(): void {
   const box = $('presetPills');
@@ -437,13 +546,26 @@ function renderPresetPills(): void {
     btn.className = 'preset-pill' + (p.id === selectedPresetId ? ' active' : '');
     btn.setAttribute('role', 'radio');
     btn.setAttribute('aria-checked', String(p.id === selectedPresetId));
-    const em = document.createElement('span');
-    em.className = 'emoji';
-    em.textContent = p.emoji;
+
+    const badge = document.createElement('span');
+    badge.className = 'preset-emoji-badge';
+    badge.textContent = p.emoji;
+
+    const textCol = document.createElement('span');
+    textCol.className = 'preset-pill-text';
     const nm = document.createElement('span');
     nm.className = 'pname';
     nm.textContent = p.name;
-    btn.append(em, nm);
+
+    const sampleApps = [...p.apps.slice(0, 2).map((a) => a.replace(/\.exe$/i, '')), ...p.browserKeywords.slice(0, 1)]
+      .filter(Boolean)
+      .join(' · ');
+    const sub = document.createElement('span');
+    sub.className = 'psub';
+    sub.textContent = sampleApps || `${p.apps.length} apps`;
+
+    textCol.append(nm, sub);
+    btn.append(badge, textCol);
     btn.onclick = () => {
       selectedPresetId = p.id;
       renderPresetPills();
@@ -467,7 +589,8 @@ function renderFocusView(): void {
   $('focusRunning').hidden = !session || session.done;
   $('focusDone').hidden = !session?.done;
 
-  // Titlebar live status pill
+  renderSidebarCompanion();
+
   const pill = $('titleStatusPill');
   if (!session) {
     pill.hidden = true;
@@ -479,20 +602,20 @@ function renderFocusView(): void {
     pill.textContent = session.done ? t(lang, 'doneTitle') : fmtClock(Math.max(0, goal - live));
   }
 
-  // Compact bar update
   renderCompactBar(now, pet);
 
   if (!session) {
+    $('setupGreeting').textContent = t(lang, 'petGreetingReady');
     const setupKey = `${pet?.manifest.id}:idle`;
     if (pet && setupKey !== lastDrawnSetupKey) {
       lastDrawnSetupKey = setupKey;
-      setPetEl($('setupPet'), pet, 'idle', 88);
+      setPetEl($('setupPet'), pet, 'idle', 94);
     }
     return;
   }
 
   if (session.done) {
-    if (pet) setPetEl($('donePet'), pet, 'celebrate', 104);
+    if (pet) setPetEl($('donePet'), pet, 'celebrate', 108);
     $('doneTask').textContent = session.task;
     $('doneFocused').textContent = fmtMinutes(session.goalMin);
     $('doneScore').textContent = `${focusScorePercent(session)}%`;
@@ -500,34 +623,50 @@ function renderFocusView(): void {
     return;
   }
 
-  // Active session ring + radar
   const live = liveFocusedMs(session, now);
   const goal = session.goalMin * 60_000;
   const ratio = Math.min(1, live / goal);
 
+  const preset = state.settings.presets.find((p) => p.id === session?.presetId);
+  $('runPresetEmoji').textContent = preset?.emoji ?? '🚀';
   $('sessionHero').dataset.status = session.status;
   $('runTask').textContent = session.task;
   $('runStatusBadge').textContent = t(lang, `status_${session.status}` as Key);
   $('runTime').textContent = fmtClock(live);
   $('runLeft').textContent = `${fmtClock(Math.max(0, goal - live))} ${t(lang, 'remainingLabel')}`;
 
+  // Precision chronometer progress arc + glowing orbiting tip bead
   const arc = $('ringArc') as unknown as SVGCircleElement;
   arc.style.strokeDashoffset = String(RING_CIRCUMFERENCE * (1 - ratio));
+  const tipOrbit = document.getElementById('ringTipOrbit');
+  if (tipOrbit) {
+    tipOrbit.style.transform = `rotate(${(ratio * 360).toFixed(2)}deg)`;
+    tipOrbit.style.opacity = ratio > 0.004 ? '1' : '0';
+  }
 
   $('ms25').classList.toggle('reached', ratio >= 0.25);
   $('ms50').classList.toggle('reached', ratio >= 0.5);
   $('ms75').classList.toggle('reached', ratio >= 0.75);
 
+  // Live alcove thought bubble & pet mood
+  const thoughtKey: Key =
+    session.status === 'distracted'
+      ? 'petGreetingDistracted'
+      : session.status === 'paused' || session.status === 'idle'
+        ? 'petGreetingPaused'
+        : 'petGreetingFocus';
+  $('runThought').textContent = t(lang, thoughtKey);
+
   const mood = moodForSession(session);
   const runKey = `${pet?.manifest.id}:${mood}`;
   if (pet && runKey !== lastDrawnRunKey) {
     lastDrawnRunKey = runKey;
-    setPetEl($('runPet'), pet, mood, 92);
+    setPetEl($('runPet'), pet, mood, 98);
   }
 
   $('pauseBtn').textContent = session.status === 'paused' ? t(lang, 'resume') : t(lang, 'pause');
 
-  // Radar strip
+  // Dynamic Island Live Radar
   const radar = $('radarCard');
   radar.dataset.status = session.status;
   $('radarKicker').textContent = t(lang, 'radarActive');
@@ -544,7 +683,8 @@ function renderFocusView(): void {
     cd.textContent = t(lang, 'radarPopIn', { sec: secLeft });
     allowBtn.hidden = !session.currentTarget;
     graceBar.hidden = false;
-    const totalWindow = session.lastNudgeAt === null ? state.settings.graceSeconds : state.settings.nudgeRepeatSeconds;
+    const totalWindow =
+      session.lastNudgeAt === null ? state.settings.graceSeconds : state.settings.nudgeRepeatSeconds;
     const pct = Math.min(100, Math.max(0, ((totalWindow - secLeft) / Math.max(1, totalWindow)) * 100));
     graceFill.style.width = `${pct}%`;
   } else {
@@ -553,7 +693,6 @@ function renderFocusView(): void {
     graceBar.hidden = true;
   }
 
-  // Simulator bar only in browser preview
   $('simBar').hidden = isTauriEnv();
 }
 
@@ -561,7 +700,7 @@ function renderCompactBar(now: number, pet: StoredPet | undefined): void {
   if (!compactMode) return;
   const lang = state.settings.lang;
   const mood = moodForSession(session);
-  if (pet) setPetEl($('compactPet'), pet, mood, 48);
+  if (pet) setPetEl($('compactPet'), pet, mood, 46);
 
   const dot = $('compactDot');
   if (!session) {
@@ -599,7 +738,8 @@ function renderRunningAppsChips(): void {
     return;
   }
 
-  const targetPreset = state.settings.presets.find((p) => p.id === activePresetEditorId) ?? state.settings.presets[0];
+  const targetPreset =
+    state.settings.presets.find((p) => p.id === activePresetEditorId) ?? state.settings.presets[0];
   const existingSet = new Set((targetPreset?.apps ?? []).map((a) => normalizeEntry(a)));
 
   const chips = runningApps.map((app) => {
@@ -612,10 +752,15 @@ function renderRunningAppsChips(): void {
     btn.title = app.windowTitle || app.processName;
     btn.onclick = () => {
       if (!targetPreset) return;
-      const card = document.querySelector<HTMLElement>(`.preset-editor[data-id="${CSS.escape(targetPreset.id)}"]`);
+      const card = document.querySelector<HTMLElement>(
+        `.preset-editor[data-id="${CSS.escape(targetPreset.id)}"]`,
+      );
       const ta = card?.querySelector<HTMLTextAreaElement>('textarea[data-field="apps"]');
       if (!ta) return;
-      const lines = ta.value.split(/\n+/).map((x) => x.trim()).filter(Boolean);
+      const lines = ta.value
+        .split(/\n+/)
+        .map((x) => x.trim())
+        .filter(Boolean);
       if (!lines.some((x) => x.toLowerCase() === procLower)) {
         lines.push(procLower);
         ta.value = lines.join('\n');
@@ -701,11 +846,14 @@ function buildPresetEditorCard(p: Preset): HTMLElement {
 
   const checkLabel = document.createElement('label');
   checkLabel.className = 'check-row';
+  const chkText = document.createElement('span');
+  chkText.textContent = t(lang, 'allowUnknownBrowsers');
   const chk = document.createElement('input');
   chk.type = 'checkbox';
+  chk.className = 'fluent-switch';
   chk.checked = p.allowUnknownBrowsers;
   chk.dataset.field = 'allowUnknownBrowsers';
-  checkLabel.append(chk, t(lang, 'allowUnknownBrowsers'));
+  checkLabel.append(chkText, chk);
 
   card.append(top, cols, blockedLabel, checkLabel);
   return card;
@@ -730,32 +878,71 @@ function readPresetsFromDom(): Preset[] {
     const emoji = card.querySelector<HTMLInputElement>('[data-field="emoji"]')?.value.trim() || '⭐';
     const name = card.querySelector<HTMLInputElement>('[data-field="name"]')?.value.trim() || 'Preset';
     const apps = splitLines(card.querySelector<HTMLTextAreaElement>('[data-field="apps"]')?.value ?? '');
-    const browserKeywords = splitLines(card.querySelector<HTMLTextAreaElement>('[data-field="browserKeywords"]')?.value ?? '');
-    const blockedKeywords = splitLines(card.querySelector<HTMLTextAreaElement>('[data-field="blockedKeywords"]')?.value ?? '');
-    const allowUnknownBrowsers = Boolean(card.querySelector<HTMLInputElement>('[data-field="allowUnknownBrowsers"]')?.checked);
+    const browserKeywords = splitLines(
+      card.querySelector<HTMLTextAreaElement>('[data-field="browserKeywords"]')?.value ?? '',
+    );
+    const blockedKeywords = splitLines(
+      card.querySelector<HTMLTextAreaElement>('[data-field="blockedKeywords"]')?.value ?? '',
+    );
+    const allowUnknownBrowsers = Boolean(
+      card.querySelector<HTMLInputElement>('[data-field="allowUnknownBrowsers"]')?.checked,
+    );
     const id = card.dataset.id || `${slug(name)}-${Date.now().toString(36)}`;
     return { id, name, emoji, apps, browserKeywords, blockedKeywords, allowUnknownBrowsers };
   });
 }
 
-// ==================== RENDER: PETS VIEW ====================
+// ==================== RENDER: PETS COLLECTOR SHOWCASE ====================
+
+function renderMoodPreviewPills(): void {
+  const lang = state.settings.lang;
+  const moodKeys: Record<Mood, Key> = {
+    idle: 'moodIdle',
+    happy: 'moodHappy',
+    alert: 'moodAlert',
+    annoyed: 'moodAnnoyed',
+    celebrate: 'moodCelebrate',
+  };
+  const pills = MOODS.map((m) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'mood-pill' + (previewPetsMood === m ? ' active' : '');
+    btn.textContent = t(lang, moodKeys[m]);
+    btn.onclick = () => {
+      previewPetsMood = m;
+      renderPetsView();
+    };
+    return btn;
+  });
+  $('moodPreviewPills').replaceChildren(...pills);
+}
 
 function renderPetsView(): void {
   const lang = state.settings.lang;
   const list = allPets();
 
+  renderMoodPreviewPills();
+
   const cards = list.map((pet) => {
     const isActive = pet.manifest.id === state.settings.petId;
     const card = document.createElement('div');
     card.className = 'pet-card' + (isActive ? ' active' : '');
+    card.dataset.petId = pet.manifest.id;
 
     const badge = document.createElement('span');
     badge.className = 'pet-badge';
     badge.textContent = pet.builtin ? t(lang, 'builtinBadge') : t(lang, 'customBadge');
 
+    const stage = document.createElement('div');
+    stage.className = 'pet-showcase-stage';
+    const aura = document.createElement('div');
+    aura.className = 'pet-card-aura';
     const sprite = document.createElement('div');
     sprite.className = 'pet-sprite';
-    sprite.setAttribute('style', spriteStyle(pet.manifest, pet.sheetUrl, isActive ? 'happy' : 'idle', 92));
+    sprite.setAttribute('style', spriteStyle(pet.manifest, pet.sheetUrl, previewPetsMood, 96));
+    const disc = document.createElement('div');
+    disc.className = 'pedestal-disc sm';
+    stage.append(aura, sprite, disc);
 
     const name = document.createElement('span');
     name.className = 'pet-name';
@@ -773,6 +960,7 @@ function renderPetsView(): void {
       state.settings.petId = pet.manifest.id;
       lastDrawnSetupKey = '';
       lastDrawnRunKey = '';
+      lastDrawnSidebarKey = '';
       await persist();
       renderPetsView();
       renderFocusView();
@@ -789,6 +977,7 @@ function renderPetsView(): void {
         if (state.settings.petId === pet.manifest.id) state.settings.petId = 'pip';
         lastDrawnSetupKey = '';
         lastDrawnRunKey = '';
+        lastDrawnSidebarKey = '';
         await persist();
         renderPetsView();
         renderFocusView();
@@ -796,7 +985,7 @@ function renderPetsView(): void {
       actions.append(del);
     }
 
-    card.append(badge, sprite, name, actions);
+    card.append(badge, stage, name, actions);
     return card;
   });
 
@@ -821,7 +1010,6 @@ function renderInsights(): void {
   $('kpiStreak').textContent = `${summary.streakDays}${t(lang, 'daysUnit')}`;
   $('kpiSessions').textContent = String(summary.sessionsDone);
 
-  // 7-day pure bar chart
   const maxMin = Math.max(30, ...summary.last7Days.map((d) => d.minutes));
   const chart = document.createElement('div');
   chart.className = 'bar-chart';
@@ -850,7 +1038,6 @@ function renderInsights(): void {
   }
   $('weekChart').replaceChildren(chart);
 
-  // Top distractions
   const distBox = $('topDistractionsList');
   if (!summary.topDistractions.length) {
     const empty = document.createElement('p');
@@ -891,33 +1078,50 @@ function renderSettingsView(): void {
   const s = state.settings;
   const lang = s.lang;
 
-  // 5 Languages grid
+  // 5 Languages cards with ISO code badges
   const langCards = LANGUAGES.map((info) => {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'lang-card' + (info.code === s.lang ? ' active' : '');
-    btn.textContent = info.nativeName;
+    const main = document.createElement('span');
+    main.textContent = info.nativeName;
+    const sub = document.createElement('small');
+    sub.textContent = info.rtl ? `${info.code.toUpperCase()} · RTL` : info.code.toUpperCase();
+    btn.append(main, sub);
     btn.onclick = () => void switchLanguage(info.code);
     return btn;
   });
   $('langGrid').replaceChildren(...langCards);
 
-  // Themes grid
-  const themeDefs: Array<{ id: Theme; labelKey: Key; swatch: string }> = [
-    { id: 'auto', labelKey: 'themeAuto', swatch: 'swatch-auto' },
-    { id: 'obsidian', labelKey: 'themeObsidian', swatch: 'swatch-obsidian' },
-    { id: 'paper', labelKey: 'themePaper', swatch: 'swatch-paper' },
-    { id: 'forest', labelKey: 'themeForest', swatch: 'swatch-forest' },
+  // 5 Architectural Theme Preview Cards
+  const themeDefs: Array<{ id: Theme; labelKey: Key; cls: string }> = [
+    { id: 'auto', labelKey: 'themeAuto', cls: 'tp-auto' },
+    { id: 'obsidian', labelKey: 'themeObsidian', cls: 'tp-obsidian' },
+    { id: 'paper', labelKey: 'themePaper', cls: 'tp-paper' },
+    { id: 'forest', labelKey: 'themeForest', cls: 'tp-forest' },
+    { id: 'sakura', labelKey: 'themeSakura', cls: 'tp-sakura' },
   ];
   const themeCards = themeDefs.map((td) => {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'theme-card' + (td.id === s.theme ? ' active' : '');
-    const sw = document.createElement('span');
-    sw.className = `theme-swatch ${td.swatch}`;
+
+    const preview = document.createElement('div');
+    preview.className = `theme-preview ${td.cls}`;
+    const side = document.createElement('div');
+    side.className = 'tp-side';
+    const main = document.createElement('div');
+    main.className = 'tp-main';
+    const ring = document.createElement('span');
+    ring.className = 'tp-ring';
+    const bar = document.createElement('span');
+    bar.className = 'tp-bar';
+    main.append(ring, bar);
+    preview.append(side, main);
+
     const lb = document.createElement('span');
     lb.textContent = t(lang, td.labelKey);
-    btn.append(sw, lb);
+    btn.append(preview, lb);
     btn.onclick = async () => {
       state.settings.theme = td.id;
       applyTheme();
@@ -928,22 +1132,25 @@ function renderSettingsView(): void {
   });
   $('themeGrid').replaceChildren(...themeCards);
 
-  // Timing inputs
   $<HTMLInputElement>('graceInput').value = String(s.graceSeconds);
   $<HTMLInputElement>('repeatInput').value = String(s.nudgeRepeatSeconds);
   $<HTMLInputElement>('idleInput').value = String(s.idleMinutes);
 
-  // Corner picker
   document.querySelectorAll<HTMLButtonElement>('.corner-btn').forEach((btn) => {
     const c = btn.dataset.corner as OverlayCorner;
     btn.classList.toggle('active', c === s.overlayCorner);
     const titleKey: Key =
-      c === 'top-left' ? 'cornerTL' : c === 'top-right' ? 'cornerTR' : c === 'bottom-left' ? 'cornerBL' : 'cornerBR';
+      c === 'top-left'
+        ? 'cornerTL'
+        : c === 'top-right'
+          ? 'cornerTR'
+          : c === 'bottom-left'
+            ? 'cornerBL'
+            : 'cornerBR';
     btn.title = t(lang, titleKey);
     btn.setAttribute('aria-label', t(lang, titleKey));
   });
 
-  // Switches
   $<HTMLInputElement>('soundToggle').checked = s.soundEnabled;
   $<HTMLInputElement>('trayToggle').checked = s.minimizeToTray;
   $<HTMLInputElement>('autostartToggle').checked = s.launchAtStartup;
@@ -952,7 +1159,6 @@ function renderSettingsView(): void {
 async function switchLanguage(nextLang: Lang): Promise<void> {
   const prevLang = state.settings.lang;
   if (prevLang === nextLang) return;
-  // Translate untouched default preset names nicely when switching language
   const prevDefaults = defaultPresets(prevLang);
   const nextDefaults = defaultPresets(nextLang);
   state.settings.presets = state.settings.presets.map((p) => {
@@ -996,6 +1202,7 @@ function renderAll(): void {
   applyTheme();
   applyTranslations();
   renderPresetPills();
+  renderAmbientPills();
   renderFocusView();
   renderPresetsView();
   renderPetsView();
@@ -1006,7 +1213,6 @@ function renderAll(): void {
 // ==================== EVENT WIRING ====================
 
 function bindEvents(): void {
-  // Titlebar controls
   $('quickLangBtn').onclick = () => {
     const idx = LANGUAGES.findIndex((l) => l.code === state.settings.lang);
     const next = LANGUAGES[(idx + 1) % LANGUAGES.length].code;
@@ -1018,12 +1224,10 @@ function bindEvents(): void {
   $('closeBtn').onclick = () => void closeOrHideWindow();
   $('compactPauseBtn').onclick = handleTogglePause;
 
-  // Navigation tabs
   document.querySelectorAll<HTMLButtonElement>('.nav-tab').forEach((btn) => {
     btn.onclick = () => switchTab(btn.dataset.tab as typeof activeTab);
   });
 
-  // Duration chips
   const goalInput = $<HTMLInputElement>('goalInput');
   const syncDurationChips = (val: number) => {
     document.querySelectorAll<HTMLButtonElement>('.dur-chip').forEach((chip) => {
@@ -1039,7 +1243,6 @@ function bindEvents(): void {
   });
   goalInput.oninput = () => syncDurationChips(Number(goalInput.value) || 25);
 
-  // Start focus form
   $('startForm').addEventListener('submit', (e) => {
     e.preventDefault();
     const task = $<HTMLInputElement>('taskInput').value.trim();
@@ -1051,7 +1254,6 @@ function bindEvents(): void {
     void startNewSession(task, selectedPresetId, goalMin);
   });
 
-  // Active session controls
   $('pauseBtn').onclick = handleTogglePause;
   $('break5Btn').onclick = handleBreak5;
   $('stopBtn').onclick = () => void handleEndSession(false);
@@ -1061,7 +1263,6 @@ function bindEvents(): void {
     if (session?.currentTarget) handleAllowTarget(session.currentTarget);
   };
 
-  // Browser preview simulator buttons
   document.querySelectorAll<HTMLButtonElement>('.sim-chip').forEach((chip) => {
     chip.onclick = () => {
       previewSimMode = chip.dataset.sim as typeof previewSimMode;
@@ -1071,7 +1272,6 @@ function bindEvents(): void {
     };
   });
 
-  // Presets actions
   $('refreshAppsBtn').onclick = () => void refreshRunningApps();
   $('addPresetBtn').onclick = () => {
     const fresh: Preset = {
@@ -1099,7 +1299,6 @@ function bindEvents(): void {
     }
   };
 
-  // Pets actions
   $('testOverlayBtn').onclick = () => void handleTestPop();
   $('promptPetName').oninput = updatePromptPreview;
   $('promptPetDesc').oninput = updatePromptPreview;
@@ -1122,6 +1321,9 @@ function bindEvents(): void {
       state.customPets = state.customPets.filter((p) => p.manifest.id !== manifest.id);
       state.customPets.push({ manifest, sheetUrl, builtin: false });
       state.settings.petId = manifest.id;
+      lastDrawnSetupKey = '';
+      lastDrawnRunKey = '';
+      lastDrawnSidebarKey = '';
       await persist();
       out.textContent = `✓ ${t(state.settings.lang, 'importOk')}`;
       renderPetsView();
@@ -1131,7 +1333,6 @@ function bindEvents(): void {
     }
   };
 
-  // Insights clear history (2-click safety)
   $('clearHistoryBtn').onclick = async () => {
     const now = Date.now();
     const btn = $('clearHistoryBtn');
@@ -1153,15 +1354,18 @@ function bindEvents(): void {
     state.history = [];
     await persist();
     renderInsights();
+    renderSidebarCompanion();
   };
 
-  // Settings controls
   $<HTMLInputElement>('graceInput').onchange = async (e) => {
     state.settings.graceSeconds = Math.max(10, Math.min(600, Number((e.target as HTMLInputElement).value) || 30));
     await persist();
   };
   $<HTMLInputElement>('repeatInput').onchange = async (e) => {
-    state.settings.nudgeRepeatSeconds = Math.max(30, Math.min(600, Number((e.target as HTMLInputElement).value) || 120));
+    state.settings.nudgeRepeatSeconds = Math.max(
+      30,
+      Math.min(600, Number((e.target as HTMLInputElement).value) || 120),
+    );
     await persist();
   };
   $<HTMLInputElement>('idleInput').onchange = async (e) => {
@@ -1192,7 +1396,6 @@ function bindEvents(): void {
     await persist();
   };
 
-  // Global keyboard shortcuts (Raycast-style power UX)
   document.addEventListener('keydown', (e) => {
     if (e.ctrlKey && e.key >= '1' && e.key <= '5') {
       e.preventDefault();
@@ -1204,12 +1407,10 @@ function bindEvents(): void {
     }
   });
 
-  // React to Windows Light/Dark mode change when theme === 'auto'
   window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => {
     if (state.settings.theme === 'auto') applyTheme();
   });
 
-  // Browser preview overlay event listener
   window.addEventListener('popout:preview-overlay', (ev) => {
     renderPreviewOverlay((ev as CustomEvent<OverlayPayload>).detail);
   });
@@ -1218,6 +1419,7 @@ function bindEvents(): void {
 // ==================== BOOT ====================
 
 async function init(): Promise<void> {
+  buildChronometerTicks();
   [state, builtinPets] = await Promise.all([loadPersistedState(), loadBuiltinPets()]);
 
   selectedPresetId = state.lastPresetId || state.settings.presets[0]?.id || '';

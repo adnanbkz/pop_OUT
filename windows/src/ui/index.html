@@ -7,11 +7,20 @@
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <!-- Custom Windows 11 Fluent Titlebar -->
+  <!-- Subtle atmospheric mesh & cinema velvet grain (pure CSS, 0 JS, GPU-only) -->
+  <div class="atmo-bg" aria-hidden="true">
+    <div class="atmo-orb orb-a"></div>
+    <div class="atmo-orb orb-b"></div>
+    <div class="atmo-grain"></div>
+  </div>
+
+  <!-- Custom Windows 11 Fluent 2 Titlebar -->
   <header class="titlebar" id="titlebar" data-tauri-drag-region>
     <div class="titlebar-brand" data-tauri-drag-region>
-      <img src="icons/icon-32.png" alt="" class="brand-icon" width="18" height="18" />
-      <span class="wordmark">pop<span class="accent-us">_</span>OUT</span>
+      <div class="brand-badge" data-tauri-drag-region>
+        <img src="icons/icon-32.png" alt="" class="brand-icon" width="18" height="18" />
+      </div>
+      <span class="wordmark" data-tauri-drag-region>pop<span class="accent-us">_</span>OUT</span>
       <span class="title-pill" id="titleStatusPill" hidden></span>
       <span class="preview-chip" id="previewChip" hidden></span>
     </div>
@@ -19,13 +28,14 @@
       <button type="button" class="tb-lang" id="quickLangBtn" aria-label="Language"></button>
       <button type="button" class="tb-btn" id="compactBtn" aria-label="Compact mode" title="Compact mode">
         <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-          <rect x="2" y="3" width="12" height="10" rx="2" />
-          <path d="M5 9.5h6" />
+          <rect x="2" y="4" width="12" height="8" rx="4" />
+          <circle cx="6" cy="8" r="1.2" fill="currentColor" stroke="none" />
+          <path d="M9 8h2.5" />
         </svg>
       </button>
       <button type="button" class="tb-btn" id="trayBtn" aria-label="Hide to tray" title="Hide to tray">
         <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
-          <path d="M3.5 9.5h9" />
+          <path d="M3.5 10h9" />
         </svg>
       </button>
       <button type="button" class="tb-btn tb-close" id="closeBtn" aria-label="Close" title="Close">
@@ -36,9 +46,11 @@
     </div>
   </header>
 
-  <!-- Compact Always-On-Top Floating Pill Mode (Raycast / Session style) -->
+  <!-- Compact Always-On-Top Dynamic Island Bar (Raycast Focus / Session style) -->
   <section class="compact-bar" id="compactBar" hidden data-tauri-drag-region>
-    <div class="compact-pet" id="compactPet" data-tauri-drag-region></div>
+    <div class="compact-pet-ring" id="compactPetRing" data-tauri-drag-region>
+      <div class="compact-pet" id="compactPet" data-tauri-drag-region></div>
+    </div>
     <div class="compact-info" data-tauri-drag-region>
       <div class="compact-top">
         <span class="status-dot" id="compactDot"></span>
@@ -58,45 +70,104 @@
     </div>
   </section>
 
-  <!-- Full App Shell -->
+  <!-- Spatial Desktop App Shell: Translucent Mica Sidebar + Atmospheric Stage -->
   <div class="app-shell" id="appShell">
-    <nav class="nav-rail" aria-label="Main navigation">
-      <button type="button" class="nav-tab active" data-tab="focus">
-        <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="7"/><circle cx="10" cy="10" r="3"/></svg>
-        <span data-i18n="navFocus">Focus</span>
-      </button>
-      <button type="button" class="nav-tab" data-tab="presets">
-        <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="6" height="5" rx="1.5"/><rect x="11" y="4" width="6" height="5" rx="1.5"/><rect x="3" y="11" width="6" height="5" rx="1.5"/><rect x="11" y="11" width="6" height="5" rx="1.5"/></svg>
-        <span data-i18n="navPresets">Presets</span>
-      </button>
-      <button type="button" class="nav-tab" data-tab="pets">
-        <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4c4 0 5.5 4.2 5.5 7.2 0 3.2-2.2 4.8-5.5 4.8s-5.5-1.6-5.5-4.8C4.5 8.2 6 4 10 4Z"/><circle cx="8" cy="10" r=".9" fill="currentColor"/><circle cx="12" cy="10" r=".9" fill="currentColor"/></svg>
-        <span data-i18n="navPets">Pets</span>
-      </button>
-      <button type="button" class="nav-tab" data-tab="insights">
-        <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15V9M8 15V5M12 15v-4M16 15V7"/></svg>
-        <span data-i18n="navInsights">Insights</span>
-      </button>
-      <button type="button" class="nav-tab" data-tab="settings">
-        <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="2.7"/><path d="M10 3v2M10 15v2M3 10h2M15 10h2M5.1 5.1l1.4 1.4M13.5 13.5l1.4 1.4M14.9 5.1l-1.4 1.4M6.5 13.5l-1.4 1.4"/></svg>
-        <span data-i18n="navSettings">Settings</span>
-      </button>
-    </nav>
+    <aside class="sidebar" aria-label="Main navigation">
+      <nav class="nav-list">
+        <button type="button" class="nav-tab active" data-tab="focus">
+          <span class="nav-icon">
+            <svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="7"/><circle cx="10" cy="10" r="3"/></svg>
+          </span>
+          <span class="nav-label" data-i18n="navFocus">Focus</span>
+          <kbd class="nav-kbd">1</kbd>
+        </button>
+        <button type="button" class="nav-tab" data-tab="presets">
+          <span class="nav-icon">
+            <svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3.5" width="6" height="5.5" rx="1.6"/><rect x="11" y="3.5" width="6" height="5.5" rx="1.6"/><rect x="3" y="11" width="6" height="5.5" rx="1.6"/><rect x="11" y="11" width="6" height="5.5" rx="1.6"/></svg>
+          </span>
+          <span class="nav-label" data-i18n="navPresets">Presets</span>
+          <kbd class="nav-kbd">2</kbd>
+        </button>
+        <button type="button" class="nav-tab" data-tab="pets">
+          <span class="nav-icon">
+            <svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4c4.1 0 5.6 4.2 5.6 7.2 0 3.2-2.2 4.8-5.6 4.8s-5.6-1.6-5.6-4.8C4.4 8.2 5.9 4 10 4Z"/><circle cx="8" cy="10" r=".95" fill="currentColor"/><circle cx="12" cy="10" r=".95" fill="currentColor"/></svg>
+          </span>
+          <span class="nav-label" data-i18n="navPets">Pets</span>
+          <kbd class="nav-kbd">3</kbd>
+        </button>
+        <button type="button" class="nav-tab" data-tab="insights">
+          <span class="nav-icon">
+            <svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15.5V9.5M8 15.5V5M12 15.5v-4.5M16 15.5V7"/></svg>
+          </span>
+          <span class="nav-label" data-i18n="navInsights">Insights</span>
+          <kbd class="nav-kbd">4</kbd>
+        </button>
+        <button type="button" class="nav-tab" data-tab="settings">
+          <span class="nav-icon">
+            <svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="2.7"/><path d="M10 3v2M10 15v2M3 10h2M15 10h2M5.1 5.1l1.4 1.4M13.5 13.5l1.4 1.4M14.9 5.1l-1.4 1.4M6.5 13.5l-1.4 1.4"/></svg>
+          </span>
+          <span class="nav-label" data-i18n="navSettings">Settings</span>
+          <kbd class="nav-kbd">5</kbd>
+        </button>
+      </nav>
+
+      <!-- Living Companion & Daily Momentum Footer Card in Sidebar -->
+      <div class="sidebar-footer">
+        <div class="sidebar-companion" id="sidebarCompanion">
+          <div class="sb-pet-frame">
+            <div class="sb-pet-glow" aria-hidden="true"></div>
+            <div class="sb-pet" id="sidebarPet"></div>
+          </div>
+          <div class="sb-meta">
+            <strong class="sb-pet-name" id="sidebarPetName">Pip</strong>
+            <span class="sb-momentum" id="sidebarMomentum">0m · 0d</span>
+          </div>
+        </div>
+        <div class="sb-privacy">
+          <span class="sb-lock-dot" aria-hidden="true"></span>
+          <span data-i18n="localOnlyShort">100% local</span>
+        </div>
+      </div>
+    </aside>
 
     <main class="stage">
       <!-- ==================== VIEW 1: FOCUS ==================== -->
       <section class="view active" id="view-focus">
         <!-- Setup State -->
         <div id="focusSetup" class="focus-setup">
-          <div class="hero-stage">
-            <div class="aura" aria-hidden="true"></div>
-            <div class="hero-pet" id="setupPet"></div>
-            <h1 class="hero-title" data-i18n="focusHeading">What are you focusing on?</h1>
-            <p class="hero-sub" data-i18n="tagline">Break out of autopilot</p>
+          <!-- Living Pet Sanctuary Hero Banner -->
+          <div class="sanctuary-hero">
+            <div class="sanctuary-left">
+              <div class="pedestal-wrap">
+                <div class="pedestal-aura" aria-hidden="true"></div>
+                <div class="pedestal-sparkles" aria-hidden="true">
+                  <span></span><span></span><span></span>
+                </div>
+                <div class="hero-pet" id="setupPet"></div>
+                <div class="pedestal-disc" aria-hidden="true"></div>
+              </div>
+              <div class="hero-copy">
+                <span class="pet-speech-pill" id="setupGreeting">Ready when you are ✨</span>
+                <h1 class="hero-title" data-i18n="focusHeading">What are you focusing on?</h1>
+                <p class="hero-sub" data-i18n="tagline">Break out of autopilot</p>
+              </div>
+            </div>
+            <div class="momentum-pod">
+              <span class="momentum-label" data-i18n="momentumTitle">Today's momentum</span>
+              <div class="momentum-nums">
+                <strong id="homeTodayMin">0m</strong>
+                <span class="streak-pill" id="homeStreak">0d</span>
+              </div>
+              <span class="momentum-sub" id="homeSessions">0</span>
+            </div>
           </div>
 
+          <!-- Raycast Command Card -->
           <form id="startForm" class="setup-card">
-            <div class="input-glow-wrap">
+            <div class="command-input-wrap">
+              <span class="cmd-icon" aria-hidden="true">
+                <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10" cy="10" r="6.5"/><circle cx="10" cy="10" r="2.2"/></svg>
+              </span>
               <input
                 id="taskInput"
                 type="text"
@@ -105,6 +176,7 @@
                 autocomplete="off"
                 data-i18n-placeholder="taskPlaceholder"
               />
+              <kbd class="cmd-kbd" data-i18n="shortcutHint">Enter</kbd>
             </div>
 
             <div class="field-block">
@@ -115,20 +187,29 @@
               <div class="preset-pills" id="presetPills" role="radiogroup"></div>
             </div>
 
-            <div class="field-block">
-              <div class="field-head">
-                <span class="field-label" data-i18n="durationLabel">Duration</span>
+            <div class="setup-split-row">
+              <div class="field-block">
+                <div class="field-head">
+                  <span class="field-label" data-i18n="durationLabel">Duration</span>
+                </div>
+                <div class="duration-row" id="durationRow">
+                  <button type="button" class="dur-chip" data-min="15">15m</button>
+                  <button type="button" class="dur-chip active" data-min="25">25m</button>
+                  <button type="button" class="dur-chip" data-min="45">45m</button>
+                  <button type="button" class="dur-chip" data-min="60">60m</button>
+                  <button type="button" class="dur-chip" data-min="90">90m</button>
+                  <label class="dur-custom">
+                    <input id="goalInput" type="number" min="1" max="600" value="25" aria-label="Minutes" />
+                    <span data-i18n="minutesShort">min</span>
+                  </label>
+                </div>
               </div>
-              <div class="duration-row" id="durationRow">
-                <button type="button" class="dur-chip" data-min="15">15m</button>
-                <button type="button" class="dur-chip active" data-min="25">25m</button>
-                <button type="button" class="dur-chip" data-min="45">45m</button>
-                <button type="button" class="dur-chip" data-min="60">60m</button>
-                <button type="button" class="dur-chip" data-min="90">90m</button>
-                <label class="dur-custom">
-                  <input id="goalInput" type="number" min="1" max="600" value="25" aria-label="Minutes" />
-                  <span data-i18n="minutesShort">min</span>
-                </label>
+
+              <div class="field-block ambient-block">
+                <div class="field-head">
+                  <span class="field-label" data-i18n="ambientLabel">Focus soundscape</span>
+                </div>
+                <div class="ambient-pills" id="ambientPillsSetup"></div>
               </div>
             </div>
 
@@ -140,9 +221,9 @@
           </form>
         </div>
 
-        <!-- Active Session State -->
+        <!-- Active Session State: Opal + Dieter Rams Precision Sanctuary -->
         <div id="focusRunning" class="focus-running" hidden>
-          <!-- Live Windows Active-Window Radar -->
+          <!-- Dynamic Island Live Windows Radar -->
           <div class="radar-card" id="radarCard" data-status="neutral">
             <div class="radar-left">
               <span class="radar-dot" id="radarDot"></span>
@@ -160,34 +241,48 @@
             </div>
           </div>
 
-          <!-- Hero Focus Ring + Live Pet -->
+          <!-- Precision Chronometer + Companion Sanctuary Stage -->
           <div class="session-hero" id="sessionHero" data-status="neutral">
             <div class="session-aura" aria-hidden="true"></div>
-            <p class="session-task" id="runTask"></p>
+
+            <div class="session-header-pill">
+              <span class="session-preset-emoji" id="runPresetEmoji">🚀</span>
+              <p class="session-task" id="runTask"></p>
+            </div>
 
             <div class="ring-stage">
               <div class="ring-wrap">
-                <svg class="ring-svg" viewBox="0 0 220 220" aria-hidden="true">
+                <svg class="ring-svg" viewBox="0 0 260 260" aria-hidden="true">
                   <defs>
                     <linearGradient id="ringGradFocus" x1="0%" y1="0%" x2="100%" y2="100%">
                       <stop offset="0%" stop-color="#5eead4" />
-                      <stop offset="100%" stop-color="#22d3ee" />
+                      <stop offset="55%" stop-color="#2dd4bf" />
+                      <stop offset="100%" stop-color="#38bdf8" />
                     </linearGradient>
                     <linearGradient id="ringGradBad" x1="0%" y1="0%" x2="100%" y2="100%">
                       <stop offset="0%" stop-color="#fb7185" />
                       <stop offset="100%" stop-color="#f97316" />
                     </linearGradient>
                     <linearGradient id="ringGradWarn" x1="0%" y1="0%" x2="100%" y2="100%">
-                      <stop offset="0%" stop-color="#fbbf24" />
+                      <stop offset="0%" stop-color="#fde047" />
                       <stop offset="100%" stop-color="#f59e0b" />
                     </linearGradient>
                   </defs>
-                  <circle class="ring-track" cx="110" cy="110" r="96" />
-                  <!-- Milestone ticks at 25%, 50%, 75% -->
-                  <circle class="milestone-dot" id="ms25" cx="206" cy="110" r="3.5" />
-                  <circle class="milestone-dot" id="ms50" cx="110" cy="206" r="3.5" />
-                  <circle class="milestone-dot" id="ms75" cx="14" cy="110" r="3.5" />
-                  <circle class="ring-progress" id="ringArc" cx="110" cy="110" r="96" />
+                  <!-- Outer horological bezel -->
+                  <circle class="ring-bezel" cx="130" cy="130" r="122" />
+                  <g class="ring-ticks" id="ringTicks"></g>
+                  <!-- Track & Progress Arc (r = 104, C = 653.45) -->
+                  <circle class="ring-track" cx="130" cy="130" r="104" />
+                  <circle class="ring-progress" id="ringArc" cx="130" cy="130" r="104" />
+                  <!-- Milestone jewels at 25%, 50%, 75% -->
+                  <circle class="milestone-dot" id="ms25" cx="234" cy="130" r="4" />
+                  <circle class="milestone-dot" id="ms50" cx="130" cy="234" r="4" />
+                  <circle class="milestone-dot" id="ms75" cx="26" cy="130" r="4" />
+                  <!-- Glowing orbiting tip orb -->
+                  <g class="ring-tip-orbit" id="ringTipOrbit">
+                    <circle class="ring-tip-glow" cx="234" cy="130" r="9" />
+                    <circle class="ring-tip-core" cx="234" cy="130" r="4.5" />
+                  </g>
                 </svg>
                 <div class="ring-center">
                   <span class="status-badge" id="runStatusBadge"></span>
@@ -195,8 +290,16 @@
                   <span class="clock-left" id="runLeft"></span>
                 </div>
               </div>
+
+              <!-- Sculpted Pet Sanctuary Alcove -->
               <div class="stage-pet-pod">
-                <div class="stage-pet" id="runPet"></div>
+                <span class="alcove-thought" id="runThought">Locked in — keep rolling!</span>
+                <div class="alcove-pedestal">
+                  <div class="alcove-glow" aria-hidden="true"></div>
+                  <div class="stage-pet" id="runPet"></div>
+                  <div class="pedestal-disc sm" aria-hidden="true"></div>
+                </div>
+                <div class="ambient-pills mini" id="ambientPillsRun"></div>
               </div>
             </div>
 
@@ -207,7 +310,7 @@
               <button type="button" class="btn-danger-ghost" id="stopBtn" data-i18n="stop"></button>
             </div>
 
-            <!-- Interactive simulator shown ONLY in browser preview mode (never inside real Windows Tauri app) -->
+            <!-- Interactive simulator shown ONLY in browser preview mode -->
             <div class="sim-bar" id="simBar" hidden>
               <span class="sim-label">Windows Simulator:</span>
               <button type="button" class="sim-chip active" data-sim="vscode">VS Code (Focus)</button>
@@ -222,7 +325,11 @@
         <div id="focusDone" class="focus-done" hidden>
           <div class="done-card">
             <div class="done-aura" aria-hidden="true"></div>
+            <div class="pedestal-sparkles done-sparks" aria-hidden="true">
+              <span></span><span></span><span></span>
+            </div>
             <div class="done-pet" id="donePet"></div>
+            <span class="pet-speech-pill celebrate-pill" data-i18n="petGreetingDone">Pure focus champion!</span>
             <h2 data-i18n="doneTitle">Goal reached!</h2>
             <p class="done-task" id="doneTask"></p>
             <p class="done-sub" data-i18n="doneSubtitle"></p>
@@ -261,7 +368,6 @@
           </div>
         </div>
 
-        <!-- Open Windows Apps Picker -->
         <div class="glass-card picker-card">
           <div class="picker-head">
             <strong data-i18n="pickRunningApps">Pick from open Windows apps</strong>
@@ -281,6 +387,12 @@
             <p class="view-sub" data-i18n="petsSubtitle"></p>
           </div>
           <button type="button" class="btn-solid" id="testOverlayBtn" data-i18n="testOverlayBtn"></button>
+        </div>
+
+        <!-- Interactive Live Mood Showcase Bar -->
+        <div class="mood-bar-card">
+          <span class="mood-bar-label" data-i18n="moodPreviewLabel">Preview emotion</span>
+          <div class="mood-pills" id="moodPreviewPills"></div>
         </div>
 
         <div class="pets-grid" id="petsGrid"></div>
@@ -335,19 +447,19 @@
 
         <div class="kpi-grid">
           <div class="kpi-card">
-            <span data-i18n="todayFocused">Today</span>
+            <span class="kpi-label" data-i18n="todayFocused">Today</span>
             <strong id="kpiToday">0m</strong>
           </div>
           <div class="kpi-card">
-            <span data-i18n="weekFocused">Last 7 days</span>
+            <span class="kpi-label" data-i18n="weekFocused">Last 7 days</span>
             <strong id="kpiWeek">0m</strong>
           </div>
           <div class="kpi-card">
-            <span data-i18n="currentStreak">Day streak</span>
+            <span class="kpi-label" data-i18n="currentStreak">Day streak</span>
             <strong id="kpiStreak">0d</strong>
           </div>
           <div class="kpi-card">
-            <span data-i18n="sessionsDone">Completed</span>
+            <span class="kpi-label" data-i18n="sessionsDone">Completed</span>
             <strong id="kpiSessions">0</strong>
           </div>
         </div>
@@ -407,19 +519,20 @@
               <button type="button" class="corner-btn" data-corner="top-right"></button>
               <button type="button" class="corner-btn" data-corner="bottom-left"></button>
               <button type="button" class="corner-btn" data-corner="bottom-right"></button>
+              <div class="monitor-taskbar" aria-hidden="true"></div>
             </div>
           </div>
           <label class="setting-toggle">
             <span data-i18n="soundEnabled"></span>
-            <input id="soundToggle" type="checkbox" />
+            <input id="soundToggle" type="checkbox" class="fluent-switch" />
           </label>
           <label class="setting-toggle">
             <span data-i18n="minimizeToTray"></span>
-            <input id="trayToggle" type="checkbox" />
+            <input id="trayToggle" type="checkbox" class="fluent-switch" />
           </label>
           <label class="setting-toggle">
             <span data-i18n="launchAtStartup"></span>
-            <input id="autostartToggle" type="checkbox" />
+            <input id="autostartToggle" type="checkbox" class="fluent-switch" />
           </label>
         </div>
 
@@ -431,7 +544,7 @@
     </main>
   </div>
 
-  <!-- Browser-only preview overlay mount (on Windows Tauri uses the native transparent overlay window) -->
+  <!-- Browser-only preview overlay mount -->
   <div id="previewOverlayMount"></div>
 
   <script type="module" src="app.js"></script>

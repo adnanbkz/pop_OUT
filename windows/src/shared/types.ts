@@ -3,7 +3,9 @@
 
 export type Lang = 'en' | 'zh' | 'es' | 'ar' | 'fr';
 
-export type Theme = 'auto' | 'obsidian' | 'paper' | 'forest';
+export type Theme = 'auto' | 'obsidian' | 'paper' | 'forest' | 'sakura';
+
+export type AmbientSound = 'off' | 'rain' | 'brown' | 'drone';
 
 export type OverlayCorner = 'bottom-right' | 'bottom-left' | 'top-right' | 'top-left';
 
@@ -36,6 +38,10 @@ export interface Settings {
   overlayCorner: OverlayCorner;
   /** Play subtle offline synthesized chimes for nudges and milestones. */
   soundEnabled: boolean;
+  /** Optional offline synthesized focus soundscape (off by default). */
+  ambientSound: AmbientSound;
+  /** Ambient soundscape volume (0.05..1). */
+  ambientVolume: number;
   /** Hide to the Windows system tray instead of quitting when clicking X. */
   minimizeToTray: boolean;
   /** Register pop_OUT in HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run. */
