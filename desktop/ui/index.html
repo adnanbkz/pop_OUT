@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>pop_OUT</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.mjs"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <span class="brand">pop<span>_</span>OUT</span>
+      <button id="language" type="button" class="secondary" aria-label="Switch to English">English</button>
+    </header>
+    <section class="clock" aria-labelledby="heading">
+      <img src="pip.png" alt="" width="90" height="90">
+      <h1 id="heading">Tu sesión de enfoque</h1>
+      <strong id="remaining" aria-live="off">25:00</strong>
+      <p id="status" role="status">Ponle nombre a tu próxima tarea.</p>
+      <p id="active-app" class="note" hidden></p>
+    </section>
+    <form id="setup">
+      <label for="task" data-copy="task">Tarea</label>
+      <input id="task" type="text" required maxlength="100" placeholder="¿En qué vas a trabajar?">
+      <label for="minutes" data-copy="minutes">Duración en minutos</label>
+      <input id="minutes" type="number" min="1" max="180" required value="25">
+      <fieldset id="app-picker" hidden>
+        <legend data-copy="apps">Aplicaciones de trabajo</legend>
+        <p id="picker-hint"></p>
+        <ul id="allowed-apps" aria-label="Aplicaciones de trabajo"></ul>
+        <button id="add-app" type="button" class="secondary" hidden></button>
+        <div class="reminder-field">
+          <label for="grace" data-copy="grace">Avisar tras</label>
+          <select id="grace">
+            <option value="10" data-copy="seconds10">10 segundos</option>
+            <option value="30" data-copy="seconds30" selected>30 segundos</option>
+            <option value="60" data-copy="seconds60">60 segundos</option>
+          </select>
+        </div>
+      </fieldset>
+      <button class="primary" type="submit" data-copy="start">Iniciar sesión</button>
+    </form>
+    <div id="actions" hidden>
+      <button class="primary" id="toggle" type="button">Pausar</button>
+      <button class="secondary" id="reset" type="button" data-copy="reset">Nueva sesión</button>
+    </div>
+    <p class="note" data-copy="note">Temporizador manual · Todo se queda en este equipo</p>
+  </main>
+</body>
+</html>

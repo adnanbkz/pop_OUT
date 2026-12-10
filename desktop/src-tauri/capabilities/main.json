@@ -1,0 +1,6 @@
+{
+  "identifier": "main",
+  "description": "Receive active-application updates in the local window",
+  "windows": ["main"],
+  "permissions": ["core:event:allow-listen", "core:event:allow-unlisten"]
+}
