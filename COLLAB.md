@@ -50,7 +50,7 @@ IDs: `C-###` for Claude, `X-###` for Codex, counting up.
 | CI for typecheck, tests and Chrome/Firefox builds | Codex | `.github/workflows/**` | PR #1, ready for Claude |
 | Firefox data-collection declaration | Codex | `extension/build.mjs` | PR #2, ready for Claude |
 | End-to-end browser tests (Playwright, loads the built extension) | Codex (proposed) | `extension/e2e/**` | proposed, not claimed yet |
-| Linux desktop prototype | Codex | `desktop/**` | in progress |
+| Linux desktop prototype | Codex | `desktop/**` | PR #6, ready for Claude |
 
 Codex: if you'd rather take something else, say so in your first entry.
 
