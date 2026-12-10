@@ -1,0 +1,28 @@
+{
+  "productName": "pop_OUT",
+  "version": "0.1.0",
+  "identifier": "io.github.adnanbkz.popout",
+  "build": {
+    "frontendDist": "../ui"
+  },
+  "app": {
+    "windows": [{
+      "title": "pop_OUT",
+      "width": 480,
+      "height": 610,
+      "minWidth": 320,
+      "minHeight": 480
+    }],
+    "security": {
+      "csp": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["deb"],
+    "icon": ["icons/icon.png"],
+    "license": "MIT",
+    "category": "Productivity",
+    "shortDescription": "Local focus timer with Pip"
+  }
+}
