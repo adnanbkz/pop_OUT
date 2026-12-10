@@ -6,6 +6,13 @@ import type { Mood, PetManifest } from './types';
 export const MOODS: Mood[] = ['idle', 'happy', 'alert', 'annoyed', 'celebrate'];
 export const FRAME = 256;
 export const FRAMES = 4;
+/** Fastest animation we allow. A pet.json can ask for any fps; we never redraw faster than this. */
+export const MAX_FPS = 12;
+
+/** Clamp a pet's fps to 1..MAX_FPS so a bad pet.json can't make the overlay redraw every millisecond. */
+export function safeFps(fps: number): number {
+  return Number.isFinite(fps) ? Math.min(MAX_FPS, Math.max(1, fps)) : 6;
+}
 
 export function slug(name: string): string {
   return (
@@ -105,7 +112,7 @@ export function validateManifest(raw: unknown): PetManifest {
     m.rows &&
     MOODS.every((mood) => Number.isInteger(m.rows[mood]));
   if (!ok) throw new Error('pet.json is missing fields. Use the one from the "Generate prompt" section.');
-  return { ...m, format: 1, id: slug(m.id) };
+  return { ...m, format: 1, id: slug(m.id), fps: safeFps(m.fps) };
 }
 
 /**
@@ -115,7 +122,7 @@ export function validateManifest(raw: unknown): PetManifest {
 export function spriteStyle(m: PetManifest, sheetUrl: string, mood: Mood, size: number): string {
   const row = m.rows[mood] ?? 0;
   const rows = Math.max(...Object.values(m.rows)) + 1;
-  const dur = m.frames / m.fps;
+  const dur = m.frames / safeFps(m.fps);
   return [
     `width:${size}px`,
     `height:${size}px`,
