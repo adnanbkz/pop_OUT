@@ -1,5 +1,6 @@
 // Thin wrapper around chrome.storage.local (on-device only, never synced).
 import { detectLang } from './i18n';
+import { customPetId } from './pets';
 import type { PetManifest, Preset, Session, Settings, StoredPet } from './types';
 
 export const DEFAULT_PRESETS: Preset[] = [
@@ -55,17 +56,24 @@ export async function saveSession(session: Session | null): Promise<void> {
   else await chrome.storage.local.remove('session');
 }
 
-/** Pets that ship inside the extension (folder /pets). */
-export const BUILTIN_PET_IDS = ['pip'];
+/**
+ * Folders in /pets that ship inside the extension. The selection id is the one in each pet.json:
+ * "pip", "pop_miso", "pop_ollie". Ids with "_" can't clash with imported pets (see customPetId).
+ */
+export const BUILTIN_PET_DIRS = ['pip', 'miso', 'ollie'];
 
-export async function getPets(): Promise<StoredPet[]> {
-  const builtin = await Promise.all(
-    BUILTIN_PET_IDS.map(async (id) => {
-      const res = await fetch(chrome.runtime.getURL(`pets/${id}/pet.json`));
+async function getBuiltinPets(): Promise<StoredPet[]> {
+  return await Promise.all(
+    BUILTIN_PET_DIRS.map(async (dir) => {
+      const res = await fetch(chrome.runtime.getURL(`pets/${dir}/pet.json`));
       const manifest = (await res.json()) as PetManifest;
-      return { manifest, sheetUrl: chrome.runtime.getURL(`pets/${id}/${manifest.sheet}`), builtin: true };
+      return { manifest, sheetUrl: chrome.runtime.getURL(`pets/${dir}/${manifest.sheet}`), builtin: true };
     }),
   );
+}
+
+export async function getPets(): Promise<StoredPet[]> {
+  const builtin = await getBuiltinPets();
   const { customPets } = await chrome.storage.local.get('customPets');
   return [...builtin, ...((customPets as StoredPet[] | undefined) ?? [])];
 }
@@ -76,6 +84,8 @@ export async function getPet(id: string): Promise<StoredPet> {
 }
 
 export async function addCustomPet(pet: StoredPet): Promise<void> {
+  const builtinIds = (await getBuiltinPets()).map((p) => p.manifest.id);
+  pet = { ...pet, manifest: { ...pet.manifest, id: customPetId(pet.manifest.id, builtinIds) } };
   const { customPets } = await chrome.storage.local.get('customPets');
   const list = ((customPets as StoredPet[] | undefined) ?? []).filter((p) => p.manifest.id !== pet.manifest.id);
   list.push(pet);

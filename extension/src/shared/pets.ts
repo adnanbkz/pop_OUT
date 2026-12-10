@@ -25,6 +25,14 @@ export function slug(name: string): string {
   );
 }
 
+/**
+ * Id for an imported pet that can't clash with a built-in one. Built-ins added after Pip use ids with
+ * "_" (slug() never makes one), but Pip's id is plain "pip", so an import named "pip" gets "-custom".
+ */
+export function customPetId(id: string, builtinIds: string[]): string {
+  return builtinIds.includes(id) ? `${id}-custom` : id;
+}
+
 export function manifestFor(name: string): PetManifest {
   return {
     format: 1,

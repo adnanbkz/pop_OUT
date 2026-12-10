@@ -10,7 +10,7 @@
     "watch": "node build.mjs --watch",
     "typecheck": "tsc --noEmit",
     "test": "node --test tests/*.test.ts",
-    "pets": "node scripts/make-pip.mjs"
+    "pets": "node scripts/make-pip.mjs && node scripts/make-pets.mjs"
   },
   "devDependencies": {
     "@types/chrome": "^0.0.287",
