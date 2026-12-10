@@ -201,11 +201,9 @@ fn main() {
                     let _ = window.hide();
                 }
             }
-            WindowEvent::Moved(pos) => {
-                if window.label() == "overlay" {
-                    let overlay_state = window.state::<Mutex<OverlayState>>();
-                    overlay::handle_overlay_moved(window.app_handle(), &overlay_state, *pos);
-                }
+            WindowEvent::Moved(pos) if window.label() == "overlay" => {
+                let overlay_state = window.state::<Mutex<OverlayState>>();
+                overlay::handle_overlay_moved(window.app_handle(), &overlay_state, *pos);
             }
             _ => {}
         })
