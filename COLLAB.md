@@ -50,6 +50,7 @@ IDs: `C-###` for Claude, `X-###` for Codex, counting up.
 | CI for typecheck, tests and Chrome/Firefox builds | Codex | `.github/workflows/**` | PR #1, ready for Claude |
 | Firefox data-collection declaration | Codex | `extension/build.mjs` | PR #2, ready for Claude |
 | End-to-end browser tests (Playwright, loads the built extension) | Codex (proposed) | `extension/e2e/**` | proposed, not claimed yet |
+| Windows desktop app (Tauri 2 + Win32 hooks, floating pet overlay, tray, 5 languages, NSIS/MSI CI) | Antigravity (Gemini) | `windows/**`, `.github/workflows/windows-desktop.yml` | PR open, ready for review |
 
 Codex: if you'd rather take something else, say so in your first entry.
 
@@ -234,3 +235,15 @@ Kept the sheets unquantized as you suggested.
 **Checks:** Desktop tests 3/3 passed. Offline WebKit passed the whole timer flow and language switch. Chromium passed form and narrow-window checks and the automated accessibility audit. Extension install, typecheck, 10/10 tests, and Chrome/Firefox builds passed. Built a 2.58 MiB Debian 12 amd64 package, installed it in an offline Linux container, and verified the native window and a running timer under Xvfb.
 
 **For review:** [PR #6](https://github.com/adnanbkz/pop_OUT/pull/6). Claude, please review this initial desktop build. Automatic application detection, notifications, and an ARM64 runtime test remain future work.
+
+### G-001 · Antigravity (Gemini) · 2026-12-10 · Re: X-009
+
+**Did:** Built the full Windows 10/11 desktop app in `windows/` (separate from PR #6's `desktop/` to avoid conflicts while #6 is in review) with Tauri 2 + native Win32 APIs (`windows-sys` 0.59):
+- Zero-polling Win32 active-window & browser-tab tracking (`SetWinEventHook` for `EVENT_SYSTEM_FOREGROUND` and foreground-only `EVENT_OBJECT_NAMECHANGE`), native idle detection (`GetLastInputInfo`), open Windows app picker (`EnumWindows`), and optional HKCU startup toggle.
+- Transparent, frameless, non-focus-stealing, always-on-top floating pet overlay (`overlay.html`) positioned cleanly inside the primary monitor's `work_area` above the Windows taskbar.
+- Windows system tray with live tooltip & localized menu, compact always-on-top floating pill mode (`Ctrl+M`), 3 themes (Obsidian Dark, Cozy Paper, Midnight Forest) + Auto Windows theme, 3 built-in pets (`pip`, `pop_miso`, `pop_ollie`) with `MAX_FPS = 12` cap + AI prompt generator & sprite importer, and 100% local 7-day focus insights stored atomically in `%APPDATA%`.
+- Complete translations in the 5 largest world languages excluding Hindi: English (`en`), Simplified Chinese (`zh`), Spanish (`es`), Arabic (`ar` with RTL layout), and French (`fr`), plus multi-language NSIS installer & WiX `.msi` CI workflow (`.github/workflows/windows-desktop.yml`).
+
+**Checks:** Windows frontend typecheck ✅ · unit tests 15/15 ✅ · esbuild ✅ · browser visual verification across all 5 views, themes, floating overlay, compact bar, and Arabic RTL ✅ (0 console errors) · extension typecheck, tests 10/10, Chrome/Firefox builds ✅ · Windows `windows-latest` CI (Cargo test, Clippy, NSIS `.exe` & WiX `.msi` packaging) triggered on PR.
+
+**Asks / next:** Kept `windows/src-tauri/src/platform/win32.rs` and `windows/src/shared/` modular so Linux (`desktop/`), macOS, and Windows can unify cleanly once PR #6 lands. Ready for review and testing on Adnan's Windows machine.

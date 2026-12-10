@@ -1,0 +1,277 @@
+/* Transparent always-on-top Windows 11 floating pet overlay */
+:root,
+[data-theme="obsidian"] {
+  --bubble-bg: rgba(15, 20, 30, 0.94);
+  --bubble-fg: #f8fafc;
+  --bubble-muted: #94a3b8;
+  --bubble-border: rgba(255, 255, 255, 0.12);
+  --btn-bg: #5eead4;
+  --btn-fg: #062825;
+  --btn-ghost: rgba(255, 255, 255, 0.09);
+  --btn-ghost-fg: #e2e8f0;
+  --shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+}
+
+[data-theme="paper"] {
+  --bubble-bg: rgba(255, 255, 255, 0.96);
+  --bubble-fg: #111827;
+  --bubble-muted: #64748b;
+  --bubble-border: rgba(15, 23, 42, 0.1);
+  --btn-bg: #0f172a;
+  --btn-fg: #ffffff;
+  --btn-ghost: rgba(15, 23, 42, 0.07);
+  --btn-ghost-fg: #1e293b;
+  --shadow: 0 14px 34px rgba(15, 23, 42, 0.22);
+}
+
+[data-theme="forest"] {
+  --bubble-bg: rgba(15, 28, 25, 0.95);
+  --bubble-fg: #ecfdf5;
+  --bubble-muted: #99b8af;
+  --bubble-border: rgba(94, 234, 212, 0.18);
+  --btn-bg: #5eead4;
+  --btn-fg: #052e2b;
+  --btn-ghost: rgba(94, 234, 212, 0.12);
+  --btn-ghost-fg: #d1fae5;
+  --shadow: 0 14px 36px rgba(0, 0, 0, 0.48);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  background: transparent !important;
+  overflow: hidden;
+  user-select: none;
+  font-family: "Segoe UI Variable", "Segoe UI", "Microsoft YaHei UI", "Tahoma", system-ui, sans-serif;
+}
+
+.overlay-root {
+  direction: ltr;
+  width: 100%;
+  height: 100%;
+  padding: 14px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  gap: 12px;
+  animation: pop-in 0.36s cubic-bezier(0.22, 1.32, 0.36, 1) both;
+}
+
+html[dir="rtl"] .bubble {
+  direction: rtl;
+  text-align: right;
+}
+
+.overlay-root[hidden] {
+  display: none !important;
+}
+
+.overlay-root.leaving {
+  animation: pop-out 0.22s ease-in both;
+}
+
+/* Corner layouts */
+.overlay-root[data-corner="bottom-left"] {
+  flex-direction: row-reverse;
+  justify-content: flex-end;
+}
+
+.overlay-root[data-corner="top-right"] {
+  align-items: flex-start;
+}
+
+.overlay-root[data-corner="top-left"] {
+  flex-direction: row-reverse;
+  align-items: flex-start;
+  justify-content: flex-end;
+}
+
+.bubble {
+  flex: 1;
+  max-width: 280px;
+  background: var(--bubble-bg);
+  color: var(--bubble-fg);
+  border: 1px solid var(--bubble-border);
+  border-radius: 18px 18px 6px 18px;
+  padding: 12px 14px 13px;
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(18px);
+}
+
+.overlay-root[data-corner="bottom-left"] .bubble {
+  border-radius: 18px 18px 18px 6px;
+}
+
+.overlay-root[data-corner="top-right"] .bubble {
+  border-radius: 18px 6px 18px 18px;
+}
+
+.overlay-root[data-corner="top-left"] .bubble {
+  border-radius: 6px 18px 18px 18px;
+}
+
+.bubble-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.brand-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: #5eead4;
+  flex: none;
+}
+
+.brand-dot[data-mood="alert"] { background: #f59e0b; }
+.brand-dot[data-mood="annoyed"] { background: #fb7185; }
+.brand-dot[data-mood="happy"] { background: #34d399; }
+.brand-dot[data-mood="celebrate"] { background: #facc15; }
+
+.bubble-brand {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--bubble-muted);
+  flex: 1;
+}
+
+.bubble-x {
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--bubble-muted);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  transition: background 0.15s, color 0.15s;
+}
+
+.bubble-x:hover {
+  background: var(--btn-ghost);
+  color: var(--bubble-fg);
+}
+
+.bubble-text {
+  margin: 0 0 11px;
+  font-size: 13.5px;
+  line-height: 1.45;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.bubble-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.bubble-actions button {
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  border: 0;
+  border-radius: 999px;
+  padding: 6px 12px;
+  cursor: pointer;
+  transition: transform 0.12s ease, opacity 0.12s ease;
+}
+
+.bubble-actions button:hover {
+  transform: translateY(-1px);
+}
+
+.bubble-actions button:active {
+  transform: scale(0.97);
+}
+
+.bubble-actions button.primary {
+  background: var(--btn-bg);
+  color: var(--btn-fg);
+}
+
+.bubble-actions button.ghost {
+  background: var(--btn-ghost);
+  color: var(--btn-ghost-fg);
+}
+
+.pet-stage {
+  position: relative;
+  width: 108px;
+  height: 108px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.pet-glow {
+  position: absolute;
+  inset: 14px;
+  border-radius: 999px;
+  background: radial-gradient(circle, rgba(94, 234, 212, 0.35), transparent 70%);
+  filter: blur(8px);
+  pointer-events: none;
+}
+
+.pet-glow[data-mood="alert"] {
+  background: radial-gradient(circle, rgba(245, 158, 11, 0.36), transparent 70%);
+}
+
+.pet-glow[data-mood="annoyed"] {
+  background: radial-gradient(circle, rgba(251, 113, 133, 0.4), transparent 70%);
+}
+
+.pet-glow[data-mood="celebrate"] {
+  background: radial-gradient(circle, rgba(250, 204, 21, 0.42), transparent 70%);
+}
+
+.pet-sprite {
+  position: relative;
+  z-index: 1;
+  filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.35));
+}
+
+@keyframes pop-in {
+  from {
+    transform: translateY(38px) scale(0.84);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+@keyframes pop-out {
+  to {
+    transform: translateY(28px) scale(0.9);
+    opacity: 0;
+  }
+}
+
+@keyframes pop-sprite {
+  from { background-position-x: 0; }
+  to { background-position-x: var(--pop-w); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .overlay-root,
+  .overlay-root.leaving,
+  .pet-sprite {
+    animation: none !important;
+  }
+}

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en" dir="ltr" data-theme="obsidian">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>pop_OUT Pet</title>
+  <link rel="stylesheet" href="overlay.css" />
+</head>
+<body>
+  <div id="overlayRoot" class="overlay-root" data-corner="bottom-right" hidden>
+    <div class="bubble" id="bubble">
+      <div class="bubble-head">
+        <span class="brand-dot" id="moodDot"></span>
+        <span class="bubble-brand">pop_OUT</span>
+        <button type="button" class="bubble-x" id="dismissX" aria-label="Close">×</button>
+      </div>
+      <p class="bubble-text" id="bubbleText"></p>
+      <div class="bubble-actions" id="bubbleActions"></div>
+    </div>
+    <div class="pet-stage" id="petStage" title="pop_OUT">
+      <div class="pet-glow" id="petGlow" aria-hidden="true"></div>
+      <div class="pet-sprite" id="petSprite"></div>
+    </div>
+  </div>
+  <script type="module" src="overlay.js"></script>
+</body>
+</html>

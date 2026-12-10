@@ -1,0 +1,439 @@
+<!doctype html>
+<html lang="en" dir="ltr" data-theme="obsidian">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>pop_OUT</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- Custom Windows 11 Fluent Titlebar -->
+  <header class="titlebar" id="titlebar" data-tauri-drag-region>
+    <div class="titlebar-brand" data-tauri-drag-region>
+      <img src="icons/icon-32.png" alt="" class="brand-icon" width="18" height="18" />
+      <span class="wordmark">pop<span class="accent-us">_</span>OUT</span>
+      <span class="title-pill" id="titleStatusPill" hidden></span>
+      <span class="preview-chip" id="previewChip" hidden></span>
+    </div>
+    <div class="titlebar-actions">
+      <button type="button" class="tb-lang" id="quickLangBtn" aria-label="Language"></button>
+      <button type="button" class="tb-btn" id="compactBtn" aria-label="Compact mode" title="Compact mode">
+        <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="2" y="3" width="12" height="10" rx="2" />
+          <path d="M5 9.5h6" />
+        </svg>
+      </button>
+      <button type="button" class="tb-btn" id="trayBtn" aria-label="Hide to tray" title="Hide to tray">
+        <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+          <path d="M3.5 9.5h9" />
+        </svg>
+      </button>
+      <button type="button" class="tb-btn tb-close" id="closeBtn" aria-label="Close" title="Close">
+        <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+          <path d="M4 4l8 8M12 4l-8 8" />
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Compact Always-On-Top Floating Pill Mode (Raycast / Session style) -->
+  <section class="compact-bar" id="compactBar" hidden data-tauri-drag-region>
+    <div class="compact-pet" id="compactPet" data-tauri-drag-region></div>
+    <div class="compact-info" data-tauri-drag-region>
+      <div class="compact-top">
+        <span class="status-dot" id="compactDot"></span>
+        <strong class="compact-time" id="compactTime">25:00</strong>
+      </div>
+      <span class="compact-sub" id="compactSub">pop_OUT</span>
+    </div>
+    <div class="compact-controls">
+      <button type="button" class="icon-pill" id="compactPauseBtn" aria-label="Pause">
+        <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor"><rect x="4" y="3" width="3" height="10" rx="1"/><rect x="9" y="3" width="3" height="10" rx="1"/></svg>
+      </button>
+      <button type="button" class="icon-pill" id="expandBtn" aria-label="Expand">
+        <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M10 3h3v3M6 13H3v-3M13 3L9 7M3 13l4-4" />
+        </svg>
+      </button>
+    </div>
+  </section>
+
+  <!-- Full App Shell -->
+  <div class="app-shell" id="appShell">
+    <nav class="nav-rail" aria-label="Main navigation">
+      <button type="button" class="nav-tab active" data-tab="focus">
+        <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="7"/><circle cx="10" cy="10" r="3"/></svg>
+        <span data-i18n="navFocus">Focus</span>
+      </button>
+      <button type="button" class="nav-tab" data-tab="presets">
+        <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="6" height="5" rx="1.5"/><rect x="11" y="4" width="6" height="5" rx="1.5"/><rect x="3" y="11" width="6" height="5" rx="1.5"/><rect x="11" y="11" width="6" height="5" rx="1.5"/></svg>
+        <span data-i18n="navPresets">Presets</span>
+      </button>
+      <button type="button" class="nav-tab" data-tab="pets">
+        <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4c4 0 5.5 4.2 5.5 7.2 0 3.2-2.2 4.8-5.5 4.8s-5.5-1.6-5.5-4.8C4.5 8.2 6 4 10 4Z"/><circle cx="8" cy="10" r=".9" fill="currentColor"/><circle cx="12" cy="10" r=".9" fill="currentColor"/></svg>
+        <span data-i18n="navPets">Pets</span>
+      </button>
+      <button type="button" class="nav-tab" data-tab="insights">
+        <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15V9M8 15V5M12 15v-4M16 15V7"/></svg>
+        <span data-i18n="navInsights">Insights</span>
+      </button>
+      <button type="button" class="nav-tab" data-tab="settings">
+        <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="2.7"/><path d="M10 3v2M10 15v2M3 10h2M15 10h2M5.1 5.1l1.4 1.4M13.5 13.5l1.4 1.4M14.9 5.1l-1.4 1.4M6.5 13.5l-1.4 1.4"/></svg>
+        <span data-i18n="navSettings">Settings</span>
+      </button>
+    </nav>
+
+    <main class="stage">
+      <!-- ==================== VIEW 1: FOCUS ==================== -->
+      <section class="view active" id="view-focus">
+        <!-- Setup State -->
+        <div id="focusSetup" class="focus-setup">
+          <div class="hero-stage">
+            <div class="aura" aria-hidden="true"></div>
+            <div class="hero-pet" id="setupPet"></div>
+            <h1 class="hero-title" data-i18n="focusHeading">What are you focusing on?</h1>
+            <p class="hero-sub" data-i18n="tagline">Break out of autopilot</p>
+          </div>
+
+          <form id="startForm" class="setup-card">
+            <div class="input-glow-wrap">
+              <input
+                id="taskInput"
+                type="text"
+                maxlength="90"
+                required
+                autocomplete="off"
+                data-i18n-placeholder="taskPlaceholder"
+              />
+            </div>
+
+            <div class="field-block">
+              <div class="field-head">
+                <span class="field-label" data-i18n="presetLabel">Focus preset</span>
+                <span class="field-meta" id="selectedPresetMeta"></span>
+              </div>
+              <div class="preset-pills" id="presetPills" role="radiogroup"></div>
+            </div>
+
+            <div class="field-block">
+              <div class="field-head">
+                <span class="field-label" data-i18n="durationLabel">Duration</span>
+              </div>
+              <div class="duration-row" id="durationRow">
+                <button type="button" class="dur-chip" data-min="15">15m</button>
+                <button type="button" class="dur-chip active" data-min="25">25m</button>
+                <button type="button" class="dur-chip" data-min="45">45m</button>
+                <button type="button" class="dur-chip" data-min="60">60m</button>
+                <button type="button" class="dur-chip" data-min="90">90m</button>
+                <label class="dur-custom">
+                  <input id="goalInput" type="number" min="1" max="600" value="25" aria-label="Minutes" />
+                  <span data-i18n="minutesShort">min</span>
+                </label>
+              </div>
+            </div>
+
+            <button type="submit" class="cta-primary" id="startBtn">
+              <svg viewBox="0 0 18 18" width="16" height="16" fill="currentColor"><path d="M5 3.6a.9.9 0 0 1 1.35-.78l8.1 5.4a.9.9 0 0 1 0 1.56l-8.1 5.4A.9.9 0 0 1 5 14.4V3.6Z"/></svg>
+              <span data-i18n="startFocus">Start Focus</span>
+            </button>
+            <p class="start-hint" data-i18n="startHint"></p>
+          </form>
+        </div>
+
+        <!-- Active Session State -->
+        <div id="focusRunning" class="focus-running" hidden>
+          <!-- Live Windows Active-Window Radar -->
+          <div class="radar-card" id="radarCard" data-status="neutral">
+            <div class="radar-left">
+              <span class="radar-dot" id="radarDot"></span>
+              <div class="radar-copy">
+                <span class="radar-kicker" id="radarKicker"></span>
+                <strong class="radar-target" id="radarTarget"></strong>
+              </div>
+            </div>
+            <div class="radar-right">
+              <span class="radar-countdown" id="radarCountdown" hidden></span>
+              <button type="button" class="mini-chip-btn" id="allowOnceBtn" hidden data-i18n="radarAllowOnce"></button>
+            </div>
+            <div class="radar-grace-bar" id="radarGraceBar" hidden>
+              <div class="radar-grace-fill" id="radarGraceFill"></div>
+            </div>
+          </div>
+
+          <!-- Hero Focus Ring + Live Pet -->
+          <div class="session-hero" id="sessionHero" data-status="neutral">
+            <div class="session-aura" aria-hidden="true"></div>
+            <p class="session-task" id="runTask"></p>
+
+            <div class="ring-stage">
+              <div class="ring-wrap">
+                <svg class="ring-svg" viewBox="0 0 220 220" aria-hidden="true">
+                  <defs>
+                    <linearGradient id="ringGradFocus" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stop-color="#5eead4" />
+                      <stop offset="100%" stop-color="#22d3ee" />
+                    </linearGradient>
+                    <linearGradient id="ringGradBad" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stop-color="#fb7185" />
+                      <stop offset="100%" stop-color="#f97316" />
+                    </linearGradient>
+                    <linearGradient id="ringGradWarn" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stop-color="#fbbf24" />
+                      <stop offset="100%" stop-color="#f59e0b" />
+                    </linearGradient>
+                  </defs>
+                  <circle class="ring-track" cx="110" cy="110" r="96" />
+                  <!-- Milestone ticks at 25%, 50%, 75% -->
+                  <circle class="milestone-dot" id="ms25" cx="206" cy="110" r="3.5" />
+                  <circle class="milestone-dot" id="ms50" cx="110" cy="206" r="3.5" />
+                  <circle class="milestone-dot" id="ms75" cx="14" cy="110" r="3.5" />
+                  <circle class="ring-progress" id="ringArc" cx="110" cy="110" r="96" />
+                </svg>
+                <div class="ring-center">
+                  <span class="status-badge" id="runStatusBadge"></span>
+                  <strong class="clock-big" id="runTime">00:00</strong>
+                  <span class="clock-left" id="runLeft"></span>
+                </div>
+              </div>
+              <div class="stage-pet-pod">
+                <div class="stage-pet" id="runPet"></div>
+              </div>
+            </div>
+
+            <div class="session-actions">
+              <button type="button" class="btn-solid" id="pauseBtn"></button>
+              <button type="button" class="btn-soft" id="break5Btn" data-i18n="break5"></button>
+              <button type="button" class="btn-soft" id="testPopSessionBtn" data-i18n="testPopNow"></button>
+              <button type="button" class="btn-danger-ghost" id="stopBtn" data-i18n="stop"></button>
+            </div>
+
+            <!-- Interactive simulator shown ONLY in browser preview mode (never inside real Windows Tauri app) -->
+            <div class="sim-bar" id="simBar" hidden>
+              <span class="sim-label">Windows Simulator:</span>
+              <button type="button" class="sim-chip active" data-sim="vscode">VS Code (Focus)</button>
+              <button type="button" class="sim-chip" data-sim="youtube">YouTube in Edge</button>
+              <button type="button" class="sim-chip" data-sim="discord">Discord.exe</button>
+              <button type="button" class="sim-chip" data-sim="idle">Away / Idle</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Goal Reached State -->
+        <div id="focusDone" class="focus-done" hidden>
+          <div class="done-card">
+            <div class="done-aura" aria-hidden="true"></div>
+            <div class="done-pet" id="donePet"></div>
+            <h2 data-i18n="doneTitle">Goal reached!</h2>
+            <p class="done-task" id="doneTask"></p>
+            <p class="done-sub" data-i18n="doneSubtitle"></p>
+
+            <div class="done-stats">
+              <div class="mini-stat">
+                <span data-i18n="statFocused">Focused</span>
+                <strong id="doneFocused">25m</strong>
+              </div>
+              <div class="mini-stat">
+                <span data-i18n="statFocusScore">Focus score</span>
+                <strong id="doneScore">100%</strong>
+              </div>
+              <div class="mini-stat">
+                <span data-i18n="statNudges">Pet nudges</span>
+                <strong id="doneNudges">0</strong>
+              </div>
+            </div>
+
+            <button type="button" class="cta-primary" id="newSessionBtn" data-i18n="newSession"></button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== VIEW 2: PRESETS ==================== -->
+      <section class="view" id="view-presets">
+        <div class="view-head">
+          <div>
+            <h2 data-i18n="presetsTitle">Focus presets</h2>
+            <p class="view-sub" data-i18n="presetsSubtitle"></p>
+          </div>
+          <div class="head-actions">
+            <button type="button" class="btn-soft" id="addPresetBtn" data-i18n="addPreset"></button>
+            <button type="button" class="btn-solid" id="savePresetsBtn" data-i18n="savePresets"></button>
+            <span class="saved-toast" id="presetsSavedToast" hidden data-i18n="saved"></span>
+          </div>
+        </div>
+
+        <!-- Open Windows Apps Picker -->
+        <div class="glass-card picker-card">
+          <div class="picker-head">
+            <strong data-i18n="pickRunningApps">Pick from open Windows apps</strong>
+            <button type="button" class="mini-chip-btn" id="refreshAppsBtn" data-i18n="refreshApps"></button>
+          </div>
+          <div class="running-apps-chips" id="runningAppsList"></div>
+        </div>
+
+        <div class="presets-list" id="presetsList"></div>
+      </section>
+
+      <!-- ==================== VIEW 3: PETS ==================== -->
+      <section class="view" id="view-pets">
+        <div class="view-head">
+          <div>
+            <h2 data-i18n="petsTitle">Your focus companions</h2>
+            <p class="view-sub" data-i18n="petsSubtitle"></p>
+          </div>
+          <button type="button" class="btn-solid" id="testOverlayBtn" data-i18n="testOverlayBtn"></button>
+        </div>
+
+        <div class="pets-grid" id="petsGrid"></div>
+
+        <div class="studio-grid">
+          <div class="glass-card">
+            <h3 data-i18n="promptTitle">Generate a custom pet prompt</h3>
+            <p class="card-sub" data-i18n="promptHelp"></p>
+            <label class="form-field">
+              <span data-i18n="promptName">Pet name</span>
+              <input id="promptPetName" type="text" maxlength="30" value="Kitsune" />
+            </label>
+            <label class="form-field">
+              <span data-i18n="promptDesc">Character description</span>
+              <textarea id="promptPetDesc" rows="2" data-i18n-placeholder="promptDescPlaceholder"></textarea>
+            </label>
+            <div class="inline-actions">
+              <button type="button" class="btn-solid" id="copyPromptBtn" data-i18n="copyPrompt"></button>
+              <span class="saved-toast" id="copiedToast" hidden data-i18n="copied"></span>
+            </div>
+            <pre class="prompt-box" id="promptPreview"></pre>
+          </div>
+
+          <div class="glass-card">
+            <h3 data-i18n="importTitle">Import sprite sheet</h3>
+            <p class="card-sub" data-i18n="importHelp"></p>
+            <div class="file-stack">
+              <label class="file-drop">
+                <span data-i18n="chooseImage">Choose sprite image</span>
+                <input id="petSheetInput" type="file" accept="image/png,image/webp" />
+              </label>
+              <label class="file-drop secondary">
+                <span data-i18n="chooseJson">Optional pet.json</span>
+                <input id="petJsonInput" type="file" accept=".json,application/json" />
+              </label>
+            </div>
+            <button type="button" class="btn-solid full-w" id="importPetBtn" data-i18n="importBtn"></button>
+            <p class="import-msg" id="importMsg"></p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== VIEW 4: INSIGHTS ==================== -->
+      <section class="view" id="view-insights">
+        <div class="view-head">
+          <div>
+            <h2 data-i18n="insightsTitle">Local focus insights</h2>
+            <p class="view-sub" data-i18n="insightsSubtitle"></p>
+          </div>
+          <button type="button" class="btn-danger-ghost" id="clearHistoryBtn" data-i18n="clearHistory"></button>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <span data-i18n="todayFocused">Today</span>
+            <strong id="kpiToday">0m</strong>
+          </div>
+          <div class="kpi-card">
+            <span data-i18n="weekFocused">Last 7 days</span>
+            <strong id="kpiWeek">0m</strong>
+          </div>
+          <div class="kpi-card">
+            <span data-i18n="currentStreak">Day streak</span>
+            <strong id="kpiStreak">0d</strong>
+          </div>
+          <div class="kpi-card">
+            <span data-i18n="sessionsDone">Completed</span>
+            <strong id="kpiSessions">0</strong>
+          </div>
+        </div>
+
+        <div class="glass-card chart-card">
+          <h3 data-i18n="last7DaysChart">Daily focus minutes (last 7 days)</h3>
+          <div class="chart-wrap" id="weekChart"></div>
+        </div>
+
+        <div class="glass-card">
+          <h3 data-i18n="topDistractions">Most frequent autopilot detours</h3>
+          <div id="topDistractionsList" class="distraction-bars"></div>
+        </div>
+      </section>
+
+      <!-- ==================== VIEW 5: SETTINGS ==================== -->
+      <section class="view" id="view-settings">
+        <div class="view-head">
+          <div>
+            <h2 data-i18n="settingsTitle">Settings</h2>
+            <p class="view-sub" data-i18n="settingsSubtitle"></p>
+          </div>
+        </div>
+
+        <div class="glass-card">
+          <h3 data-i18n="languageLabel">Language</h3>
+          <div class="lang-grid" id="langGrid"></div>
+        </div>
+
+        <div class="glass-card">
+          <h3 data-i18n="themeLabel">Appearance</h3>
+          <div class="theme-grid" id="themeGrid"></div>
+        </div>
+
+        <div class="glass-card">
+          <h3 data-i18n="timingSection">Timing & detection</h3>
+          <label class="setting-row">
+            <span data-i18n="graceSeconds"></span>
+            <input id="graceInput" type="number" min="10" max="600" step="5" />
+          </label>
+          <label class="setting-row">
+            <span data-i18n="nudgeRepeatSeconds"></span>
+            <input id="repeatInput" type="number" min="30" max="600" step="10" />
+          </label>
+          <label class="setting-row">
+            <span data-i18n="idleMinutes"></span>
+            <input id="idleInput" type="number" min="1" max="60" />
+          </label>
+        </div>
+
+        <div class="glass-card">
+          <h3 data-i18n="windowsSection">Windows experience</h3>
+          <div class="setting-row corner-row">
+            <span data-i18n="overlayCorner"></span>
+            <div class="monitor-picker" id="cornerPicker" role="radiogroup">
+              <button type="button" class="corner-btn" data-corner="top-left"></button>
+              <button type="button" class="corner-btn" data-corner="top-right"></button>
+              <button type="button" class="corner-btn" data-corner="bottom-left"></button>
+              <button type="button" class="corner-btn" data-corner="bottom-right"></button>
+            </div>
+          </div>
+          <label class="setting-toggle">
+            <span data-i18n="soundEnabled"></span>
+            <input id="soundToggle" type="checkbox" />
+          </label>
+          <label class="setting-toggle">
+            <span data-i18n="minimizeToTray"></span>
+            <input id="trayToggle" type="checkbox" />
+          </label>
+          <label class="setting-toggle">
+            <span data-i18n="launchAtStartup"></span>
+            <input id="autostartToggle" type="checkbox" />
+          </label>
+        </div>
+
+        <div class="privacy-banner">
+          <svg viewBox="0 0 18 18" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2.2 14.5 4.5v4.3c0 3.5-2.3 6.1-5.5 7-3.2-.9-5.5-3.5-5.5-7V4.5L9 2.2Z"/><path d="m6.7 9.2 1.6 1.6 3.2-3.3"/></svg>
+          <span data-i18n="privacyBadge"></span>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Browser-only preview overlay mount (on Windows Tauri uses the native transparent overlay window) -->
+  <div id="previewOverlayMount"></div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,75 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "pop_OUT",
+  "version": "0.2.0",
+  "identifier": "io.github.adnanbkz.popout",
+  "build": {
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "pop_OUT",
+        "url": "index.html",
+        "width": 760,
+        "height": 690,
+        "minWidth": 520,
+        "minHeight": 540,
+        "decorations": false,
+        "shadow": true,
+        "center": true,
+        "visible": true
+      },
+      {
+        "label": "overlay",
+        "title": "pop_OUT Pet",
+        "url": "overlay.html",
+        "width": 430,
+        "height": 170,
+        "decorations": false,
+        "transparent": true,
+        "shadow": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "resizable": false,
+        "focus": false,
+        "visible": false
+      }
+    ],
+    "security": {
+      "csp": "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis", "msi"],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.ico"
+    ],
+    "license": "MIT",
+    "category": "Productivity",
+    "shortDescription": "Local focus companion that pulls you out of autopilot",
+    "longDescription": "pop_OUT for Windows is an open-source, 100% local focus companion. It uses native Win32 events to track your active Windows apps and browser tabs with near-zero CPU, and pops your animated pet out whenever you drift into autopilot.",
+    "windows": {
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper"
+      },
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": [
+          "English",
+          "SimpChinese",
+          "Spanish",
+          "Arabic",
+          "French"
+        ],
+        "displayLanguageSelector": true
+      }
+    }
+  }
+}

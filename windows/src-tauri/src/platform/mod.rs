@@ -1,0 +1,188 @@
+// Cross-platform abstraction for OS window tracking, idle detection, and autostart.
+// On Windows, backed by native Win32 event hooks (SetWinEventHook + GetLastInputInfo)
+// with zero polling loops. On non-Windows hosts, provides a clean no-op stub so
+// unit tests and cross-platform builds remain clean.
+use serde::{Deserialize, Serialize};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+#[cfg(windows)]
+mod win32;
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct ActiveWindowInfo {
+    pub process_name: String,
+    pub window_title: String,
+    pub exe_path: String,
+    pub is_self: bool,
+    pub idle_seconds: u64,
+    pub timestamp: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct RunningAppInfo {
+    pub process_name: String,
+    pub window_title: String,
+    pub exe_path: String,
+}
+
+pub fn now_millis() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0)
+}
+
+/// Extract the executable file name (e.g. "Code.exe") from a full Windows or Unix path.
+pub fn basename_from_path(path: &str) -> String {
+    path.rsplit(['\\', '/'])
+        .next()
+        .unwrap_or("")
+        .trim()
+        .to_string()
+}
+
+/// Filter and deduplicate visible applications by lowercase process name.
+pub fn dedupe_running_apps(apps: Vec<RunningAppInfo>) -> Vec<RunningAppInfo> {
+    let mut seen = std::collections::HashSet::new();
+    let mut out = Vec::new();
+    for app in apps {
+        let key = app.process_name.to_lowercase();
+        if key.is_empty() || is_shell_noise(&key) {
+            continue;
+        }
+        if seen.insert(key) {
+            out.push(app);
+        }
+    }
+    out.sort_by(|a, b| a.process_name.to_lowercase().cmp(&b.process_name.to_lowercase()));
+    out
+}
+
+fn is_shell_noise(proc_lower: &str) -> bool {
+    matches!(
+        proc_lower,
+        "textinputhost.exe"
+            | "searchhost.exe"
+            | "searchapp.exe"
+            | "shellexperiencehost.exe"
+            | "startmenuexperiencehost.exe"
+            | "systemsettings.exe"
+            | "applicationframehost.exe"
+            | "dwm.exe"
+            | "pop-out-windows.exe"
+            | "pop_out.exe"
+    )
+}
+
+pub fn query_active_window() -> ActiveWindowInfo {
+    #[cfg(windows)]
+    {
+        win32::query_active_window()
+    }
+    #[cfg(not(windows))]
+    {
+        ActiveWindowInfo {
+            process_name: String::new(),
+            window_title: String::new(),
+            exe_path: String::new(),
+            is_self: false,
+            idle_seconds: 0,
+            timestamp: now_millis(),
+        }
+    }
+}
+
+pub fn list_running_apps() -> Vec<RunningAppInfo> {
+    #[cfg(windows)]
+    {
+        dedupe_running_apps(win32::list_running_apps())
+    }
+    #[cfg(not(windows))]
+    {
+        Vec::new()
+    }
+}
+
+pub fn start_window_monitor<F>(on_change: F)
+where
+    F: Fn(ActiveWindowInfo) + Send + Sync + 'static,
+{
+    #[cfg(windows)]
+    {
+        win32::start_window_monitor(on_change);
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = on_change;
+    }
+}
+
+pub fn get_autostart() -> bool {
+    #[cfg(windows)]
+    {
+        win32::get_autostart()
+    }
+    #[cfg(not(windows))]
+    {
+        false
+    }
+}
+
+pub fn set_autostart(enabled: bool) -> bool {
+    #[cfg(windows)]
+    {
+        win32::set_autostart(enabled)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = enabled;
+        false
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn extracts_windows_exe_basename() {
+        assert_eq!(
+            basename_from_path(r"C:\Program Files\Microsoft VS Code\Code.exe"),
+            "Code.exe"
+        );
+        assert_eq!(basename_from_path("/usr/bin/code"), "code");
+        assert_eq!(basename_from_path(""), "");
+    }
+
+    #[test]
+    fn dedupes_and_filters_shell_noise() {
+        let raw = vec![
+            RunningAppInfo {
+                process_name: "Code.exe".into(),
+                window_title: "Window 1".into(),
+                exe_path: String::new(),
+            },
+            RunningAppInfo {
+                process_name: "code.exe".into(),
+                window_title: "Window 2".into(),
+                exe_path: String::new(),
+            },
+            RunningAppInfo {
+                process_name: "TextInputHost.exe".into(),
+                window_title: "Windows Input".into(),
+                exe_path: String::new(),
+            },
+            RunningAppInfo {
+                process_name: "Discord.exe".into(),
+                window_title: "#general".into(),
+                exe_path: String::new(),
+            },
+        ];
+        let res = dedupe_running_apps(raw);
+        assert_eq!(res.len(), 2);
+        assert_eq!(res[0].process_name, "Code.exe");
+        assert_eq!(res[1].process_name, "Discord.exe");
+    }
+}

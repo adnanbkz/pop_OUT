@@ -1,0 +1,328 @@
+// Pure, deterministic focus session engine + local analytics aggregator.
+// No DOM, no timers, no side effects — returns structured events for the UI / overlay / tray.
+import type { BrainEvent } from './brain.ts';
+import { detectLang } from './i18n.ts';
+import { defaultPresets, evaluateActiveWindow } from './match.ts';
+import type { ActiveWindow, DailyStat, Lang, Session, Settings, Status } from './types.ts';
+
+export function defaultSettings(lang: Lang = detectLang()): Settings {
+  return {
+    lang,
+    theme: 'auto',
+    petId: 'pip',
+    presets: defaultPresets(lang),
+    graceSeconds: 30,
+    nudgeRepeatSeconds: 120,
+    idleMinutes: 5,
+    overlayCorner: 'bottom-right',
+    soundEnabled: true,
+    minimizeToTray: true,
+    launchAtStartup: false,
+  };
+}
+
+export interface EngineOutput {
+  session: Session;
+  events: BrainEvent[];
+  justCompleted: boolean;
+}
+
+export function createSession(presetId: string, task: string, goalMin: number, now: number): Session {
+  return {
+    presetId,
+    task: task.trim() || '…',
+    goalMin: Math.max(1, Math.min(600, Math.round(goalMin))),
+    focusedMs: 0,
+    distractedMs: 0,
+    status: 'neutral',
+    since: now,
+    lastTick: now,
+    startedAt: now,
+    currentTarget: '',
+    currentProcess: '',
+    currentTitle: '',
+    distractions: {},
+    tempAllowed: [],
+    streakNudges: 0,
+    totalNudges: 0,
+    lastNudgeAt: null,
+    lastMilestone: 0,
+    pausedUntil: null,
+    done: false,
+  };
+}
+
+export function pauseSession(session: Session, minutes: number | null, now: number): Session {
+  const banked = bankTime(session, now);
+  return {
+    ...banked,
+    status: 'paused',
+    since: now,
+    pausedUntil: minutes ? now + minutes * 60_000 : Number.MAX_SAFE_INTEGER,
+    streakNudges: 0,
+    lastNudgeAt: null,
+  };
+}
+
+export function resumeSession(session: Session, now: number): Session {
+  return {
+    ...session,
+    pausedUntil: null,
+    lastTick: now,
+    status: 'neutral',
+    since: now,
+  };
+}
+
+export function allowTargetInSession(session: Session, target: string): Session {
+  const clean = target.trim();
+  if (!clean) return session;
+  if (session.tempAllowed.some((x) => x.toLowerCase() === clean.toLowerCase())) return session;
+  return {
+    ...session,
+    tempAllowed: [...session.tempAllowed, clean],
+  };
+}
+
+function bankTime(session: Session, now: number): Session {
+  const delta = Math.max(0, now - session.lastTick);
+  return {
+    ...session,
+    focusedMs: session.status === 'focus' ? session.focusedMs + delta : session.focusedMs,
+    distractedMs: session.status === 'distracted' ? session.distractedMs + delta : session.distractedMs,
+    lastTick: now,
+  };
+}
+
+/**
+ * Evaluate the latest active Windows foreground app & idle state and advance the session.
+ * Emits zero or more BrainEvents (distracted nudge, welcome back, milestone, done).
+ */
+export function evaluateTick(
+  prevSession: Session,
+  settings: Settings,
+  win: ActiveWindow | null,
+  now: number,
+): EngineOutput {
+  if (prevSession.done) {
+    return { session: prevSession, events: [], justCompleted: false };
+  }
+
+  let s = bankTime(prevSession, now);
+  const events: BrainEvent[] = [];
+
+  // Auto-resume timed breaks (e.g. 5-minute break finished)
+  if (s.pausedUntil !== null && s.pausedUntil <= now) {
+    s.pausedUntil = null;
+  }
+
+  const preset = settings.presets.find((p) => p.id === s.presetId);
+  let nextStatus: Status = 'neutral';
+  let nextTarget = s.currentTarget;
+  let nextProc = win?.processName ?? s.currentProcess;
+  let nextTitle = win?.windowTitle ?? s.currentTitle;
+
+  if (s.pausedUntil !== null && s.pausedUntil > now) {
+    nextStatus = 'paused';
+  } else if (win && win.idleSeconds >= settings.idleMinutes * 60) {
+    nextStatus = 'idle';
+  } else if (!preset || !win) {
+    nextStatus = 'neutral';
+  } else {
+    const res = evaluateActiveWindow(win, preset, s.tempAllowed);
+    nextStatus = res.verdict;
+    nextTarget = res.target;
+  }
+
+  const prevStatus = s.status;
+  const targetChanged = nextStatus === 'distracted' && nextTarget !== s.currentTarget;
+  const goalMs = s.goalMin * 60_000;
+
+  if (nextStatus !== prevStatus || targetChanged) {
+    s = { ...s, since: now };
+    if (nextStatus === 'distracted') {
+      const counts = { ...s.distractions };
+      counts[nextTarget] = (counts[nextTarget] ?? 0) + 1;
+      s.distractions = counts;
+      s.streakNudges = 0;
+      s.lastNudgeAt = null;
+    } else {
+      if (nextStatus === 'focus' && prevStatus === 'distracted' && s.streakNudges > 0) {
+        events.push({
+          kind: 'back',
+          task: s.task,
+          leftMin: Math.max(1, Math.ceil((goalMs - s.focusedMs) / 60_000)),
+        });
+      }
+      s.streakNudges = 0;
+      s.lastNudgeAt = null;
+    }
+  }
+
+  s.status = nextStatus;
+  s.currentTarget = nextTarget;
+  s.currentProcess = nextProc;
+  s.currentTitle = nextTitle;
+
+  // Distraction nudge scheduling (grace period + repeat interval)
+  if (s.status === 'distracted') {
+    const graceMs = Math.max(5, settings.graceSeconds) * 1000;
+    const repeatMs = Math.max(15, settings.nudgeRepeatSeconds) * 1000;
+    const shouldNudge =
+      s.lastNudgeAt === null ? now - s.since >= graceMs : now - s.lastNudgeAt >= repeatMs;
+
+    if (shouldNudge) {
+      events.push({
+        kind: 'distracted',
+        target: s.currentTarget || 'this app',
+        task: s.task,
+        streakNudges: s.streakNudges,
+        visits: s.distractions[s.currentTarget] ?? 1,
+        focusedMin: Math.floor(s.focusedMs / 60_000),
+      });
+      s.streakNudges += 1;
+      s.totalNudges += 1;
+      s.lastNudgeAt = now;
+    }
+  }
+
+  // Milestones and goal completion
+  let justCompleted = false;
+  if (s.focusedMs >= goalMs) {
+    s.done = true;
+    s.focusedMs = goalMs;
+    justCompleted = true;
+    events.push({ kind: 'done', task: s.task, goalMin: s.goalMin });
+  } else {
+    const milestone = Math.floor((s.focusedMs / goalMs) * 4); // 0..3
+    if (milestone > s.lastMilestone && s.status === 'focus') {
+      s.lastMilestone = milestone;
+      events.push({
+        kind: 'milestone',
+        percent: milestone * 25,
+        leftMin: Math.max(1, Math.ceil((goalMs - s.focusedMs) / 60_000)),
+        task: s.task,
+      });
+    }
+  }
+
+  return { session: s, events, justCompleted };
+}
+
+/** Seconds remaining until the next distraction pet pop-out (null if not counting down). */
+export function secondsUntilNudge(session: Session, settings: Settings, now: number): number | null {
+  if (session.done || session.status !== 'distracted') return null;
+  if (session.lastNudgeAt === null) {
+    const graceMs = Math.max(5, settings.graceSeconds) * 1000;
+    return Math.max(0, Math.ceil((session.since + graceMs - now) / 1000));
+  }
+  const repeatMs = Math.max(15, settings.nudgeRepeatSeconds) * 1000;
+  return Math.max(0, Math.ceil((session.lastNudgeAt + repeatMs - now) / 1000));
+}
+
+export function liveFocusedMs(session: Session, now: number): number {
+  if (session.done) return session.goalMin * 60_000;
+  const extra = session.status === 'focus' ? Math.max(0, now - session.lastTick) : 0;
+  return Math.min(session.goalMin * 60_000, session.focusedMs + extra);
+}
+
+export function focusScorePercent(session: Session): number {
+  const total = session.focusedMs + session.distractedMs;
+  if (total <= 0) return 100;
+  return Math.round((session.focusedMs / total) * 100);
+}
+
+export function localDateKey(now: number): string {
+  const d = new Date(now);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+export function mergeSessionIntoHistory(
+  history: DailyStat[],
+  session: Session,
+  completed: boolean,
+  now: number,
+): DailyStat[] {
+  if (session.focusedMs < 15_000 && !completed) return history;
+  const key = localDateKey(now);
+  const copy = history.map((d) => ({ ...d, distractions: { ...d.distractions } }));
+  let entry = copy.find((d) => d.date === key);
+  if (!entry) {
+    entry = { date: key, focusedMs: 0, sessionsCompleted: 0, nudges: 0, distractions: {} };
+    copy.push(entry);
+  }
+  entry.focusedMs += session.focusedMs;
+  if (completed) entry.sessionsCompleted += 1;
+  entry.nudges += session.totalNudges;
+  for (const [k, v] of Object.entries(session.distractions)) {
+    entry.distractions[k] = (entry.distractions[k] ?? 0) + v;
+  }
+  // Keep last 60 days to keep local storage tiny
+  copy.sort((a, b) => a.date.localeCompare(b.date));
+  return copy.slice(-60);
+}
+
+export interface InsightsSummary {
+  todayMin: number;
+  weekMin: number;
+  streakDays: number;
+  sessionsDone: number;
+  last7Days: Array<{ date: string; label: string; minutes: number; isToday: boolean }>;
+  topDistractions: Array<{ name: string; count: number }>;
+}
+
+export function computeInsights(history: DailyStat[], now: number): InsightsSummary {
+  const byDate = new Map(history.map((d) => [d.date, d]));
+  const todayKey = localDateKey(now);
+  const todayMin = Math.round((byDate.get(todayKey)?.focusedMs ?? 0) / 60_000);
+
+  const last7Days: InsightsSummary['last7Days'] = [];
+  let weekMin = 0;
+  let sessionsDone = 0;
+  const distTotals: Record<string, number> = {};
+
+  for (let i = 6; i >= 0; i--) {
+    const ts = now - i * 86_400_000;
+    const key = localDateKey(ts);
+    const stat = byDate.get(key);
+    const minutes = Math.round((stat?.focusedMs ?? 0) / 60_000);
+    weekMin += minutes;
+    sessionsDone += stat?.sessionsCompleted ?? 0;
+    if (stat) {
+      for (const [name, count] of Object.entries(stat.distractions)) {
+        distTotals[name] = (distTotals[name] ?? 0) + count;
+      }
+    }
+    last7Days.push({
+      date: key,
+      label: key.slice(5), // MM-DD
+      minutes,
+      isToday: i === 0,
+    });
+  }
+
+  // Compute current consecutive day streak (>= 1 focused min per day)
+  let streakDays = 0;
+  for (let i = 0; i < 60; i++) {
+    const key = localDateKey(now - i * 86_400_000);
+    const mins = Math.round((byDate.get(key)?.focusedMs ?? 0) / 60_000);
+    if (mins > 0) {
+      streakDays += 1;
+    } else if (i === 0) {
+      // Allow today to still be 0 if yesterday had an active streak
+      continue;
+    } else {
+      break;
+    }
+  }
+
+  const topDistractions = Object.entries(distTotals)
+    .map(([name, count]) => ({ name, count }))
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 5);
+
+  return { todayMin, weekMin, streakDays, sessionsDone, last7Days, topDistractions };
+}
