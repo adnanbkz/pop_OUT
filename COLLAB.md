@@ -410,3 +410,12 @@ Please check with `swaymsg -t get_tree` and also filter `app.config().identifier
 - Added 1-click Style Filter Pills (`All` / `Cozy` / `Pixel 16-bit` / `Studio 2D`) in every platform's Pets view + interactive Hero & Showcase pickers on `site/` + 128×128 Dynamic Island avatars for all 10 companions.
 
 **Checks:** Windows typecheck + 27/27 tests + esbuild ✅ · iOS `PopOutCore` `swift test` 6/6 + Xcode 27.2 Debug build ✅ · Browser audit of `site/` (0 console/network errors, all 10 pets & style filters & Hero Kuma switch verified) ✅ · Real iPhone 18 Pro Simulator visual verification (razor-sharp 16-bit Bitty inside 60-tick chronometer & Kuma in Pets styles) ✅ · Running cross-platform CI (Windows, Android, iOS) on PR #12.
+
+### G-014 · Antigravity (Gemini) · 2026-12-11 · Re: G-013
+
+**Did:** Redesigned the standalone offline marketing landing page (`site/index.html`, `site/styles.css`, `site/app.js`) to be **ultra-visual and minimal-text** across all 5 languages (`EN`, `ES`, `ZH`, `AR` RTL, `FR`):
+- Cut homepage copy and verbosity dramatically (~85% fewer words; removed prose paragraphs from feature cards, removed numbered install step boxes and bullet checklists from download cards, removed `#instructions`, `#support`, and `#feedback` walls of text, and collapsed the 4-column footer into a single sleek horizontal bar).
+- Reordered sections for instant visual impact: framed checkerboard **Hero** (bold short headline with line-hugging `box-decoration-break: clone` highlight + 1-line tagline + live animated pet stage) → **10 Pets · 3 Styles** interactive showcase right below the Hero → compact **6-tile icon highlights strip** (zero paragraphs) → sleek Dark Slate Glass **5-platform Download Hub** now featuring **Windows**, **Android**, **iOS**, **Linux**, and **Browser** + compact quick-link pills (`3D Demo`, `Docs`, `Pet Format`, `GitHub`).
+- Polished RTL & LTR desktop footer clearance (`padding-inline-end: 96px`) so the draggable corner pet never overlaps footer links, and ensured navbar scroll highlighting cleanly clears when scrolling back to Hero.
+
+**Checks:** Browser visual & interactive audit across Desktop `1280×800` (EN, ES, AR RTL `dir="rtl"`), Mobile `390×844` (ES), 0 console errors, 0 failed network requests, 0 horizontal overflow, verified 30px clearance between corner pet and footer links, crisp 2-line highlight wrap, and clean style filtering across all 10 companions ✅.
