@@ -53,6 +53,7 @@ import io.github.adnanbkz.popout.model.Mood
 import io.github.adnanbkz.popout.model.PersistedState
 import io.github.adnanbkz.popout.model.PetDescriptor
 import io.github.adnanbkz.popout.model.PetSize
+import io.github.adnanbkz.popout.model.PetStyle
 import io.github.adnanbkz.popout.ui.components.PetSpriteView
 import io.github.adnanbkz.popout.ui.theme.LocalPopOutPalette
 import io.github.adnanbkz.popout.ui.theme.tr
@@ -75,7 +76,13 @@ fun PetsScreen(
     val scroll = rememberScrollState()
 
     var previewMood by remember { mutableStateOf(Mood.IDLE) }
+    var styleFilter by remember { mutableStateOf<PetStyle?>(null) }
     var copiedPrompt by remember { mutableStateOf(false) }
+
+    val filteredPets = remember(pets, styleFilter) {
+        if (styleFilter == null) pets
+        else pets.filter { !it.isBuiltIn || it.style == styleFilter }
+    }
 
     Column(
         modifier = Modifier
@@ -157,8 +164,49 @@ fun PetsScreen(
             }
         }
 
+        // Companion Art Style Filter Pills (All / Cozy / Pixel 16-bit / Studio 2D)
+        val styleOptions = listOf(
+            null to "pet_style_all",
+            PetStyle.COZY to "pet_style_cozy",
+            PetStyle.PIXEL to "pet_style_pixel",
+            PetStyle.STUDIO to "pet_style_studio"
+        )
+        LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            contentPadding = PaddingValues(vertical = 2.dp)
+        ) {
+            items(styleOptions) { (style, key) ->
+                val active = styleFilter == style
+                Surface(
+                    shape = CircleShape,
+                    color = if (active) palette.accent else palette.surface,
+                    border = BorderStroke(1.dp, if (active) palette.accent else palette.border),
+                    modifier = Modifier
+                        .height(38.dp)
+                        .clip(CircleShape)
+                        .clickable {
+                            if (state.settings.hapticsEnabled) {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            }
+                            styleFilter = style
+                        }
+                ) {
+                    Box(
+                        modifier = Modifier.padding(horizontal = 14.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = tr(key),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = if (active) palette.onAccent else palette.textPrimary
+                        )
+                    }
+                }
+            }
+        }
+
         // Companion Selector Grid (2-col visual cards)
-        val rows = pets.chunked(2)
+        val rows = filteredPets.chunked(2)
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             rows.forEach { rowPets ->
                 Row(

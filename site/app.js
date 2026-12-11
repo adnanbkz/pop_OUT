@@ -46,9 +46,20 @@ const I18N = {
     moodAlert: 'Alert',
     moodAnnoyed: 'Annoyed',
     moodCelebrate: 'Celebrate',
-    petPipTag: 'BUILT-IN · BLOB',
-    petMisoTag: 'BUILT-IN · CAT',
-    petOllieTag: 'BUILT-IN · OWL',
+    styleAll: 'All (10)',
+    styleCozy: 'Cozy',
+    stylePixel: 'Pixel 16-bit',
+    styleStudio: 'Studio 2D',
+    petPipTag: 'COZY · SPROUT',
+    petMisoTag: 'COZY · CAT',
+    petOllieTag: 'COZY · OWL',
+    petBobaTag: 'COZY · CAPYBARA',
+    petKeroTag: 'COZY · LO-FI FROG',
+    petBittyTag: 'PIXEL 16-BIT · SHIBA',
+    petByteTag: 'PIXEL 16-BIT · ROBOT',
+    petNoriTag: 'PIXEL 16-BIT · CAT',
+    petKumaTag: 'STUDIO 2D · RED PANDA',
+    petAxoTag: 'STUDIO 2D · AXOLOTL',
     petCustomTitle: 'Your Pet',
     petCustomTag: '4×5 PNG SPRITE',
     dlTitle: 'Download pop_OUT',
@@ -166,9 +177,20 @@ const I18N = {
     moodAlert: 'Alerta',
     moodAnnoyed: 'Serio',
     moodCelebrate: 'Celebrar',
-    petPipTag: 'INCLUIDA · BLOB',
-    petMisoTag: 'INCLUIDA · GATO',
-    petOllieTag: 'INCLUIDA · BÚHO',
+    styleAll: 'Todas (10)',
+    styleCozy: 'Cozy',
+    stylePixel: 'Pixel 16-bit',
+    styleStudio: 'Studio 2D',
+    petPipTag: 'COZY · BROTE',
+    petMisoTag: 'COZY · GATO',
+    petOllieTag: 'COZY · BÚHO',
+    petBobaTag: 'COZY · CAPIBARA',
+    petKeroTag: 'COZY · RANA LO-FI',
+    petBittyTag: 'PIXEL 16-BIT · SHIBA',
+    petByteTag: 'PIXEL 16-BIT · ROBOT',
+    petNoriTag: 'PIXEL 16-BIT · GATO',
+    petKumaTag: 'STUDIO 2D · PANDA ROJO',
+    petAxoTag: 'STUDIO 2D · AJOLOTE',
     petCustomTitle: 'Tu Mascota',
     petCustomTag: 'SPRITE PNG 4×5',
     dlTitle: 'Descarga pop_OUT',
@@ -286,9 +308,20 @@ const I18N = {
     moodAlert: '提醒',
     moodAnnoyed: '催促',
     moodCelebrate: '庆祝',
-    petPipTag: '内置 · 萌团',
-    petMisoTag: '内置 · 小猫',
-    petOllieTag: '内置 · 猫头鹰',
+    styleAll: '全部 (10)',
+    styleCozy: '萌趣矢量',
+    stylePixel: '16-bit 像素',
+    styleStudio: '绘本 2D',
+    petPipTag: '萌趣 · 小芽',
+    petMisoTag: '萌趣 · 小猫',
+    petOllieTag: '萌趣 · 猫头鹰',
+    petBobaTag: '萌趣 · 水豚',
+    petKeroTag: '萌趣 · 音乐青蛙',
+    petBittyTag: '16-bit · 柴犬',
+    petByteTag: '16-bit · 复古机器人',
+    petNoriTag: '16-bit · 黑猫',
+    petKumaTag: '绘本 2D · 小熊猫',
+    petAxoTag: '绘本 2D · 六角恐龙',
     petCustomTitle: '你的宠物',
     petCustomTag: '4×5 PNG 精灵图',
     dlTitle: '下载 pop_OUT',
@@ -406,9 +439,20 @@ const I18N = {
     moodAlert: 'منتبه',
     moodAnnoyed: 'حازم',
     moodCelebrate: 'احتفال',
-    petPipTag: 'مدمج · كائن',
-    petMisoTag: 'مدمج · قط',
-    petOllieTag: 'مدمج · بومة',
+    styleAll: 'الكل (10)',
+    styleCozy: 'لطيف',
+    stylePixel: 'بكسل 16-bit',
+    styleStudio: 'ستوديو 2D',
+    petPipTag: 'لطيف · برعم',
+    petMisoTag: 'لطيف · قط',
+    petOllieTag: 'لطيف · بومة',
+    petBobaTag: 'لطيف · كابيبارا',
+    petKeroTag: 'لطيف · ضفدع',
+    petBittyTag: 'بكسل · شيبا',
+    petByteTag: 'بكسل · روبوت',
+    petNoriTag: 'بكسل · قط أسود',
+    petKumaTag: 'ستوديو 2D · باندا أحمر',
+    petAxoTag: 'ستوديو 2D · أكسولوتل',
     petCustomTitle: 'مرافقك',
     petCustomTag: 'صورة PNG 4×5',
     dlTitle: 'نزّل pop_OUT',
@@ -526,9 +570,20 @@ const I18N = {
     moodAlert: 'Alerte',
     moodAnnoyed: 'Ferme',
     moodCelebrate: 'Fête',
-    petPipTag: 'INTÉGRÉ · BLOB',
-    petMisoTag: 'INTÉGRÉ · CHAT',
-    petOllieTag: 'INTÉGRÉ · HIBOU',
+    styleAll: 'Tous (10)',
+    styleCozy: 'Cozy',
+    stylePixel: 'Pixel 16-bit',
+    styleStudio: 'Studio 2D',
+    petPipTag: 'COZY · POUSSE',
+    petMisoTag: 'COZY · CHAT',
+    petOllieTag: 'COZY · HIBOU',
+    petBobaTag: 'COZY · CAPYBARA',
+    petKeroTag: 'COZY · GRENOUILLE',
+    petBittyTag: 'PIXEL 16-BIT · SHIBA',
+    petByteTag: 'PIXEL 16-BIT · ROBOT',
+    petNoriTag: 'PIXEL 16-BIT · CHAT',
+    petKumaTag: 'STUDIO 2D · PANDA ROUX',
+    petAxoTag: 'STUDIO 2D · AXOLOTL',
     petCustomTitle: 'Ton Compagnon',
     petCustomTag: 'SPRITE PNG 4×5',
     dlTitle: 'Télécharger pop_OUT',
@@ -718,6 +773,17 @@ function setShowcaseMood(mood) {
   });
 }
 
+function setShowcaseStyle(style) {
+  document.querySelectorAll('[data-showcase-style]').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.showcaseStyle === style);
+  });
+  document.querySelectorAll('.pet-showcase-card').forEach((card) => {
+    const cardStyle = card.dataset.style || 'all';
+    const show = style === 'all' || cardStyle === 'all' || cardStyle === style;
+    card.hidden = !show;
+  });
+}
+
 // ==================== LIVE DRAGGABLE CORNER PET ====================
 
 function initDraggableCornerPet() {
@@ -814,6 +880,17 @@ function initInteractions() {
 
   document.querySelectorAll('[data-showcase-mood]').forEach((btn) => {
     btn.addEventListener('click', () => setShowcaseMood(btn.dataset.showcaseMood));
+  });
+
+  document.querySelectorAll('[data-showcase-style]').forEach((btn) => {
+    btn.addEventListener('click', () => setShowcaseStyle(btn.dataset.showcaseStyle));
+  });
+
+  document.querySelectorAll('[data-pick-pet]').forEach((card) => {
+    card.addEventListener('click', () => {
+      setHeroPet(card.dataset.pickPet);
+      patHeroPet();
+    });
   });
 
   // Mobile hamburger

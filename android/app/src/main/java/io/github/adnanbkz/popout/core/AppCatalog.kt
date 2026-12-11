@@ -2,6 +2,7 @@ package io.github.adnanbkz.popout.core
 
 import io.github.adnanbkz.popout.model.BlockMode
 import io.github.adnanbkz.popout.model.PetDescriptor
+import io.github.adnanbkz.popout.model.PetStyle
 import io.github.adnanbkz.popout.model.Preset
 
 data class CatalogApp(
@@ -15,27 +16,19 @@ data class CatalogApp(
 object AppCatalog {
 
     val builtInPets: List<PetDescriptor> = listOf(
-        PetDescriptor(
-            id = "pip",
-            name = "Pip",
-            taglineKey = "pet_pip_tag",
-            assetPath = "pets/pip/sprites.png",
-            isBuiltIn = true
-        ),
-        PetDescriptor(
-            id = "miso",
-            name = "Miso",
-            taglineKey = "pet_miso_tag",
-            assetPath = "pets/miso/sprites.png",
-            isBuiltIn = true
-        ),
-        PetDescriptor(
-            id = "ollie",
-            name = "Ollie",
-            taglineKey = "pet_ollie_tag",
-            assetPath = "pets/ollie/sprites.png",
-            isBuiltIn = true
-        )
+        // Cozy Vector
+        PetDescriptor(id = "pip", name = "Pip", taglineKey = "pet_pip_tag", assetPath = "pets/pip/sprites.png", isBuiltIn = true, style = PetStyle.COZY),
+        PetDescriptor(id = "miso", name = "Miso", taglineKey = "pet_miso_tag", assetPath = "pets/miso/sprites.png", isBuiltIn = true, style = PetStyle.COZY),
+        PetDescriptor(id = "ollie", name = "Ollie", taglineKey = "pet_ollie_tag", assetPath = "pets/ollie/sprites.png", isBuiltIn = true, style = PetStyle.COZY),
+        PetDescriptor(id = "boba", name = "Boba", taglineKey = "pet_boba_tag", assetPath = "pets/boba/sprites.png", isBuiltIn = true, style = PetStyle.COZY),
+        PetDescriptor(id = "kero", name = "Kero", taglineKey = "pet_kero_tag", assetPath = "pets/kero/sprites.png", isBuiltIn = true, style = PetStyle.COZY),
+        // Pixel 16-bit
+        PetDescriptor(id = "bitty", name = "Bitty", taglineKey = "pet_bitty_tag", assetPath = "pets/bitty/sprites.png", isBuiltIn = true, style = PetStyle.PIXEL, pixelated = true),
+        PetDescriptor(id = "byte", name = "Byte", taglineKey = "pet_byte_tag", assetPath = "pets/byte/sprites.png", isBuiltIn = true, style = PetStyle.PIXEL, pixelated = true),
+        PetDescriptor(id = "nori", name = "Nori", taglineKey = "pet_nori_tag", assetPath = "pets/nori/sprites.png", isBuiltIn = true, style = PetStyle.PIXEL, pixelated = true),
+        // Studio 2D Illustration
+        PetDescriptor(id = "kuma", name = "Kuma", taglineKey = "pet_kuma_tag", assetPath = "pets/kuma/sprites.png", isBuiltIn = true, style = PetStyle.STUDIO),
+        PetDescriptor(id = "axo", name = "Axo", taglineKey = "pet_axo_tag", assetPath = "pets/axo/sprites.png", isBuiltIn = true, style = PetStyle.STUDIO)
     )
 
     val popularApps: List<CatalogApp> = listOf(

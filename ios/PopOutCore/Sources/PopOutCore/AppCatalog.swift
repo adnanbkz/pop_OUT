@@ -21,27 +21,19 @@ public struct CatalogApp: Equatable, Sendable, Identifiable {
 public enum AppCatalog {
 
     public static let builtInPets: [PetDescriptor] = [
-        PetDescriptor(
-            id: "pip",
-            name: "Pip",
-            taglineKey: "pet_pip_tag",
-            bundleResourceName: "Pets/pip/sprites",
-            isBuiltIn: true
-        ),
-        PetDescriptor(
-            id: "miso",
-            name: "Miso",
-            taglineKey: "pet_miso_tag",
-            bundleResourceName: "Pets/miso/sprites",
-            isBuiltIn: true
-        ),
-        PetDescriptor(
-            id: "ollie",
-            name: "Ollie",
-            taglineKey: "pet_ollie_tag",
-            bundleResourceName: "Pets/ollie/sprites",
-            isBuiltIn: true
-        )
+        // Cozy Vector
+        PetDescriptor(id: "pip", name: "Pip", taglineKey: "pet_pip_tag", bundleResourceName: "Pets/pip/sprites", isBuiltIn: true, style: .cozy),
+        PetDescriptor(id: "miso", name: "Miso", taglineKey: "pet_miso_tag", bundleResourceName: "Pets/miso/sprites", isBuiltIn: true, style: .cozy),
+        PetDescriptor(id: "ollie", name: "Ollie", taglineKey: "pet_ollie_tag", bundleResourceName: "Pets/ollie/sprites", isBuiltIn: true, style: .cozy),
+        PetDescriptor(id: "boba", name: "Boba", taglineKey: "pet_boba_tag", bundleResourceName: "Pets/boba/sprites", isBuiltIn: true, style: .cozy),
+        PetDescriptor(id: "kero", name: "Kero", taglineKey: "pet_kero_tag", bundleResourceName: "Pets/kero/sprites", isBuiltIn: true, style: .cozy),
+        // Pixel 16-bit
+        PetDescriptor(id: "bitty", name: "Bitty", taglineKey: "pet_bitty_tag", bundleResourceName: "Pets/bitty/sprites", isBuiltIn: true, style: .pixel, pixelated: true),
+        PetDescriptor(id: "byte", name: "Byte", taglineKey: "pet_byte_tag", bundleResourceName: "Pets/byte/sprites", isBuiltIn: true, style: .pixel, pixelated: true),
+        PetDescriptor(id: "nori", name: "Nori", taglineKey: "pet_nori_tag", bundleResourceName: "Pets/nori/sprites", isBuiltIn: true, style: .pixel, pixelated: true),
+        // Studio 2D Illustration
+        PetDescriptor(id: "kuma", name: "Kuma", taglineKey: "pet_kuma_tag", bundleResourceName: "Pets/kuma/sprites", isBuiltIn: true, style: .studio),
+        PetDescriptor(id: "axo", name: "Axo", taglineKey: "pet_axo_tag", bundleResourceName: "Pets/axo/sprites", isBuiltIn: true, style: .studio)
     ]
 
     public static let popularApps: [CatalogApp] = [

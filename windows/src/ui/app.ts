@@ -1853,10 +1853,51 @@ function renderMoodPreviewPills(): void {
   $('moodPreviewPills').replaceChildren(...pills);
 }
 
+let activePetStyleFilter: 'all' | 'cozy' | 'pixel' | 'studio' = 'all';
+
+function petStyleBadgeText(lang: Lang, pet: StoredPet): string {
+  if (!pet.builtin) return t(lang, 'customBadge');
+  switch (pet.style) {
+    case 'pixel':
+      return t(lang, 'petStylePixel');
+    case 'studio':
+      return t(lang, 'petStyleStudio');
+    default:
+      return t(lang, 'petStyleCozy');
+  }
+}
+
+function renderPetStylePills(): void {
+  const lang = state.settings.lang;
+  const styles: Array<{ id: 'all' | 'cozy' | 'pixel' | 'studio'; key: Key }> = [
+    { id: 'all', key: 'petStyleAll' },
+    { id: 'cozy', key: 'petStyleCozy' },
+    { id: 'pixel', key: 'petStylePixel' },
+    { id: 'studio', key: 'petStyleStudio' },
+  ];
+  const pills = styles.map((s) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'mood-pill' + (activePetStyleFilter === s.id ? ' active' : '');
+    btn.textContent = t(lang, s.key);
+    btn.onclick = () => {
+      activePetStyleFilter = s.id;
+      renderPetsView();
+    };
+    return btn;
+  });
+  $('petStylePills').replaceChildren(...pills);
+}
+
 function renderPetsView(): void {
   const lang = state.settings.lang;
-  const list = allPets();
+  const list = allPets().filter((pet) => {
+    if (activePetStyleFilter === 'all') return true;
+    if (!pet.builtin) return true;
+    return (pet.style ?? 'cozy') === activePetStyleFilter;
+  });
 
+  renderPetStylePills();
   renderMoodPreviewPills();
 
   const cards = list.map((pet) => {
@@ -1867,7 +1908,7 @@ function renderPetsView(): void {
 
     const badge = document.createElement('span');
     badge.className = 'pet-badge';
-    badge.textContent = pet.builtin ? t(lang, 'builtinBadge') : t(lang, 'customBadge');
+    badge.textContent = petStyleBadgeText(lang, pet);
 
     const stage = document.createElement('div');
     stage.className = 'pet-showcase-stage';

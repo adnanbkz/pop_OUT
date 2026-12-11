@@ -81,7 +81,7 @@ struct PetSpriteView: View {
                 if let sheet = SpriteSheetCache.shared.cgImage(for: pet, customURL: customURL),
                    let frame = SpriteSheetCache.shared.croppedFrame(sheet: sheet, col: col, row: activeRow) {
                     Image(decorative: frame, scale: 1.0)
-                        .interpolation(.low)
+                        .interpolation(pet.pixelated ? .none : .high)
                         .resizable()
                         .scaledToFit()
                         .frame(width: size * 0.9, height: size * 0.9)

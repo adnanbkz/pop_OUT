@@ -77,13 +77,22 @@ data class Preset(
     val blockMode: BlockMode = BlockMode.SOFT_APP
 )
 
+enum class PetStyle(val id: String) {
+    COZY("cozy"),
+    PIXEL("pixel"),
+    STUDIO("studio"),
+    CUSTOM("custom")
+}
+
 data class PetDescriptor(
     val id: String,
     val name: String,
     val taglineKey: String,
     val assetPath: String? = null,
     val customFileName: String? = null,
-    val isBuiltIn: Boolean = true
+    val isBuiltIn: Boolean = true,
+    val style: PetStyle = PetStyle.COZY,
+    val pixelated: Boolean = false
 )
 
 data class Settings(

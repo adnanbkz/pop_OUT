@@ -123,8 +123,7 @@ a {
   background-size: calc(var(--sprite-size) * 4) calc(var(--sprite-size) * 5);
   background-position-x: 0;
   background-position-y: calc(var(--sprite-size) * -1 * var(--row));
-  image-rendering: pixelated;
-  image-rendering: crisp-edges;
+  image-rendering: auto;
   animation: sprite-walk 0.667s steps(4) infinite;
 }
 
@@ -136,6 +135,48 @@ a {
 }
 .pet-sprite[data-pet='ollie'] {
   background-image: url('assets/pets/ollie/sprites.png');
+}
+.pet-sprite[data-pet='boba'] {
+  background-image: url('assets/pets/boba/sprites.png');
+}
+.pet-sprite[data-pet='kero'] {
+  background-image: url('assets/pets/kero/sprites.png');
+}
+.pet-sprite[data-pet='bitty'] {
+  background-image: url('assets/pets/bitty/sprites.png');
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+.pet-sprite[data-pet='byte'] {
+  background-image: url('assets/pets/byte/sprites.png');
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+.pet-sprite[data-pet='nori'] {
+  background-image: url('assets/pets/nori/sprites.png');
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+.pet-sprite[data-pet='kuma'] {
+  background-image: url('assets/pets/kuma/sprites.png');
+}
+.pet-sprite[data-pet='axo'] {
+  background-image: url('assets/pets/axo/sprites.png');
+}
+
+.pet-showcase-card[hidden] {
+  display: none !important;
+}
+
+.pets-controls-stack {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+  align-items: center;
+}
+
+.pet-showcase-card[data-pick-pet] {
+  cursor: pointer;
 }
 
 .pet-sprite[data-mood='idle'] {

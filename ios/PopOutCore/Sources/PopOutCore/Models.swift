@@ -113,6 +113,15 @@ public struct Preset: Codable, Equatable, Sendable, Identifiable {
     }
 }
 
+public enum PetArtStyle: String, CaseIterable, Codable, Sendable, Identifiable {
+    case cozy
+    case pixel
+    case studio
+    case custom
+
+    public var id: String { rawValue }
+}
+
 public struct PetDescriptor: Codable, Equatable, Sendable, Identifiable {
     public var id: String
     public var name: String
@@ -120,6 +129,8 @@ public struct PetDescriptor: Codable, Equatable, Sendable, Identifiable {
     public var bundleResourceName: String?
     public var customFileName: String?
     public var isBuiltIn: Bool
+    public var style: PetArtStyle
+    public var pixelated: Bool
 
     public init(
         id: String,
@@ -127,7 +138,9 @@ public struct PetDescriptor: Codable, Equatable, Sendable, Identifiable {
         taglineKey: String,
         bundleResourceName: String? = nil,
         customFileName: String? = nil,
-        isBuiltIn: Bool = true
+        isBuiltIn: Bool = true,
+        style: PetArtStyle = .cozy,
+        pixelated: Bool = false
     ) {
         self.id = id
         self.name = name
@@ -135,6 +148,20 @@ public struct PetDescriptor: Codable, Equatable, Sendable, Identifiable {
         self.bundleResourceName = bundleResourceName
         self.customFileName = customFileName
         self.isBuiltIn = isBuiltIn
+        self.style = style
+        self.pixelated = pixelated
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        name = try c.decode(String.self, forKey: .name)
+        taglineKey = try c.decode(String.self, forKey: .taglineKey)
+        bundleResourceName = try c.decodeIfPresent(String.self, forKey: .bundleResourceName)
+        customFileName = try c.decodeIfPresent(String.self, forKey: .customFileName)
+        isBuiltIn = try c.decodeIfPresent(Bool.self, forKey: .isBuiltIn) ?? true
+        style = try c.decodeIfPresent(PetArtStyle.self, forKey: .style) ?? (isBuiltIn ? .cozy : .custom)
+        pixelated = try c.decodeIfPresent(Bool.self, forKey: .pixelated) ?? false
     }
 }
 
