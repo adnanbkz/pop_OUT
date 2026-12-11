@@ -1,0 +1,149 @@
+import XCTest
+@testable import PopOutCore
+
+final class PopOutCoreTests: XCTestCase {
+
+    func testAllFiveLanguagesHaveCompleteKeyParity() {
+        let baseKeys = I18n.allKeys()
+        XCTAssertGreaterThan(baseKeys.count, 50)
+        XCTAssertEqual(Lang.allCases.count, 5)
+        for lang in Lang.allCases {
+            XCTAssertEqual(I18n.keysFor(lang), baseKeys, "Missing keys for \(lang.rawValue)")
+            for key in baseKeys {
+                XCTAssertFalse(I18n.t(lang, key).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                               "Empty translation for \(lang.rawValue).\(key)")
+            }
+        }
+        XCTAssertTrue(Lang.ar.isRtl)
+        XCTAssertFalse(Lang.en.isRtl)
+        XCTAssertFalse(Lang.es.isRtl)
+        XCTAssertFalse(Lang.zh.isRtl)
+        XCTAssertFalse(Lang.fr.isRtl)
+    }
+
+    func testCompanionBrainSubstitutesAllPlaceholdersAcrossLanguages() {
+        for lang in Lang.allCases {
+            for kind in CompanionBrain.EventKind.allCases {
+                let line = CompanionBrain.react(
+                    lang: lang,
+                    kind: kind,
+                    app: "YouTube",
+                    task: "Ship iOS",
+                    mins: 25,
+                    pct: 50,
+                    pet: "Pip",
+                    variantSeed: 1
+                )
+                XCTAssertFalse(line.title.isEmpty)
+                XCTAssertFalse(line.body.isEmpty)
+                XCTAssertFalse(line.title.contains("{"), "Unreplaced placeholder in \(lang.rawValue)/\(kind): \(line.title)")
+                XCTAssertFalse(line.body.contains("{"), "Unreplaced placeholder in \(lang.rawValue)/\(kind): \(line.body)")
+            }
+        }
+    }
+
+    func testShieldValidatorProtectsAppleSystemBundlesAndRejectsUnsafeIps() {
+        XCTAssertTrue(ShieldValidator.isProtectedBundle(ShieldValidator.selfBundleId))
+        XCTAssertTrue(ShieldValidator.isProtectedBundle("com.apple.Preferences"))
+        XCTAssertTrue(ShieldValidator.isProtectedBundle("com.apple.mobilephone"))
+        XCTAssertTrue(ShieldValidator.isProtectedBundle("com.apple.MobileSMS"))
+        XCTAssertTrue(ShieldValidator.isProtectedBundle("com.apple.springboard"))
+        XCTAssertFalse(ShieldValidator.isProtectedBundle("com.zhiliaoapp.musically"))
+        XCTAssertFalse(ShieldValidator.isProtectedBundle("com.google.ios.youtube"))
+
+        // Valid public IPv4 & CIDR
+        let v4 = ShieldValidator.validatePublicIpOrCidr("203.0.113.10")
+        XCTAssertEqual(v4?.canonical, "203.0.113.10")
+        XCTAssertEqual(v4?.prefixLength, 32)
+
+        let v4Cidr = ShieldValidator.validatePublicIpOrCidr("198.51.100.42/24")
+        XCTAssertEqual(v4Cidr?.canonical, "198.51.100.0/24")
+
+        // Valid public IPv6 & CIDR
+        let v6 = ShieldValidator.validatePublicIpOrCidr("2606:4700:4700::1111")
+        XCTAssertNotNil(v6)
+        XCTAssertTrue(v6?.isIpv6 == true)
+
+        let v6Cidr = ShieldValidator.validatePublicIpOrCidr("2001:4860:4860::1/48")
+        XCTAssertEqual(v6Cidr?.prefixLength, 48)
+
+        // Rejected unsafe / private / broad / malformed ranges
+        let forbidden = [
+            "127.0.0.1", "127.0.0.0/8", "10.0.0.1", "192.168.1.1", "172.16.0.1",
+            "169.254.1.1", "0.0.0.0/0", "8.0.0.0/4", "192.160.0.0/12", "224.0.0.1",
+            "::1", "::", "fe80::1", "fc00::1", "ff02::1", "2000::/16",
+            "::ffff:192.168.1.1", "not-an-ip"
+        ]
+        for bad in forbidden {
+            XCTAssertNil(ShieldValidator.validatePublicIpOrCidr(bad), "Expected \(bad) to be rejected")
+        }
+    }
+
+    func testFocusEngineMilestonesBreakCompletionAndInsights() {
+        let settings = Settings(idlePauseSec: 120)
+        var session = FocusEngine.startSession(task: "Build iOS", presetId: "code", durationMin: 2, nowMs: 1_000)
+
+        // Advance 35s (>25% of 120s)
+        let r1 = FocusEngine.evaluateTick(session: session, settings: settings, petName: "Pip", nowMs: 36_000)
+        session = r1.session
+        XCTAssertEqual(session.focusedSec, 35)
+        XCTAssertEqual(session.lastMilestone, 25)
+        XCTAssertFalse(r1.effects.isEmpty)
+
+        // Break suppresses focus credit
+        session = FocusEngine.startBreak(session, nowMs: 36_000, breakMinutes: 5)
+        let rBreak = FocusEngine.evaluateTick(session: session, settings: settings, petName: "Pip", nowMs: 60_000)
+        XCTAssertEqual(rBreak.addedFocusedSec, 0)
+
+        // Resume and complete remaining 85s
+        session = FocusEngine.endBreak(rBreak.session, nowMs: 60_000)
+        let rDone = FocusEngine.evaluateTick(session: session, settings: settings, petName: "Pip", nowMs: 145_000)
+        XCTAssertFalse(rDone.session.active)
+        XCTAssertTrue(rDone.session.completed)
+        XCTAssertEqual(rDone.session.focusedSec, 120)
+        XCTAssertTrue(rDone.effects.contains {
+            if case .sessionCompleted = $0 { return true }
+            return false
+        })
+
+        // Insights & streak calculation
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(secondsFromGMT: 0)!
+        let today = cal.date(from: DateComponents(year: 2026, month: 6, day: 10, hour: 12))!
+        let d0 = FocusEngine.dateKey(for: today, calendar: cal)
+        let d1 = FocusEngine.dateKey(for: cal.date(byAdding: .day, value: -1, to: today)!, calendar: cal)
+        let d2 = FocusEngine.dateKey(for: cal.date(byAdding: .day, value: -2, to: today)!, calendar: cal)
+
+        let stats: [String: DailyStat] = [
+            d0: DailyStat(dateKey: d0, focusedSec: 1500, sessionsCompleted: 1, distractions: ["YouTube": 2], blocks: 3),
+            d1: DailyStat(dateKey: d1, focusedSec: 1800, sessionsCompleted: 2, distractions: ["YouTube": 1], blocks: 1),
+            d2: DailyStat(dateKey: d2, focusedSec: 900, sessionsCompleted: 1)
+        ]
+        let summary = FocusEngine.computeInsights(stats: stats, today: today, calendar: cal)
+        XCTAssertEqual(summary.streakDays, 3)
+        XCTAssertEqual(summary.todayFocusedSec, 1500)
+        XCTAssertEqual(summary.weekFocusedSec, 4200)
+        XCTAssertEqual(summary.weekBlocks, 4)
+        XCTAssertEqual(summary.bars.count, 7)
+        XCTAssertEqual(summary.topDistractions.first?.0, "YouTube")
+        XCTAssertEqual(summary.topDistractions.first?.1, 3)
+    }
+
+    func testStateCodecRoundTripsAndHandlesCorruption() throws {
+        let state = PersistedState(
+            settings: Settings(lang: .ar, theme: .sakura, petId: "ollie", graceSec: 12, liveActivityEnabled: true, hapticsEnabled: false),
+            presets: AppCatalog.defaultPresets(),
+            activePresetId: "study",
+            customPets: [PetDescriptor(id: "c1", name: "Kitsune", taglineKey: "pet_custom_tag", customFileName: "c1.png", isBuiltIn: false)],
+            stats: ["2026-06-10": DailyStat(dateKey: "2026-06-10", focusedSec: 1200, sessionsCompleted: 1, blocks: 2)],
+            lastSessionSummary: SessionSummary(task: "Ship", presetId: "study", focusedSec: 1200, goalSec: 1500, distractCount: 0, blockedCount: 2, completedAtMs: 999, reachedGoal: false)
+        )
+        let data = try StateCodec.encode(state)
+        let decoded = StateCodec.decode(data)
+        XCTAssertEqual(decoded, state)
+
+        let recovered = StateCodec.decode(Data("not-json".utf8))
+        XCTAssertFalse(recovered.presets.isEmpty)
+        XCTAssertEqual(recovered.settings.petId, "pip")
+    }
+}
