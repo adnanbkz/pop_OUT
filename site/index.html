@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>pop_OUT — Pop out of autopilot with a living desktop pet</title>
-  <meta name="description" content="pop_OUT is a ~9 MB, 100% offline, open-source focus companion and desktop pet built in Rust for Windows, Linux, and your browser." />
+  <title>pop_OUT — Living Focus Pet</title>
+  <meta name="description" content="pop_OUT — 100% offline, open-source focus pet for Windows, Android, iOS, Linux, and your browser." />
   <link rel="icon" type="image/png" href="assets/icon.png" />
   <link rel="stylesheet" href="styles.css" />
 </head>
@@ -18,11 +18,8 @@
       </a>
 
       <nav class="nav-links" id="navLinks" aria-label="Primary navigation">
-        <a href="#features" class="nav-link" data-i18n="navFeatures">Features</a>
         <a href="#pets" class="nav-link" data-i18n="navPets">Pets</a>
         <a href="#download" class="nav-link" data-i18n="navDownload">Download</a>
-        <a href="#instructions" class="nav-link" data-i18n="navHow">How it works</a>
-        <a href="#feedback" class="nav-link" data-i18n="navFeedback">Feedback</a>
         <a href="https://github.com/adnanbkz/pop_OUT" target="_blank" rel="noopener noreferrer" class="nav-link nav-github">
           <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>
           <span>GitHub</span>
@@ -50,46 +47,43 @@
       <div class="container hero-grid">
         <div class="hero-copy">
           <div class="hero-kicker-row">
-            <span class="kicker-tag" data-i18n="heroBadge">v0.2 · OPEN SOURCE · 100% OFFLINE</span>
+            <span class="kicker-tag" data-i18n="heroBadge">OPEN SOURCE · 100% OFFLINE</span>
           </div>
           <h1 class="hero-title" id="heroTitle">
-            Pop out of <span class="hl">autopilot</span> with a <span class="hl">living</span> desktop pet
+            Pop out of <span class="hl">autopilot</span>
           </h1>
           <p class="hero-description" data-i18n="heroDesc">
-            A tiny Rust-powered focus companion that lives on your desktop, pauses when you drift, and gently pulls you back to real work.
+            Your living focus pet on every screen.
           </p>
 
           <div class="hero-actions">
             <a href="#download" class="btn btn-primary ripple-btn">
               <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3v10m0 0-4-4m4 4 4-4M4 16h12"/></svg>
-              <span data-i18n="heroCtaDownload">Download Free</span>
+              <span data-i18n="heroCtaDownload">Download</span>
             </a>
             <button type="button" class="btn btn-secondary ripple-btn" id="heroTryBtn">
               <svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M6 4.5a1 1 0 0 1 1.5-.86l8 4.86a1 1 0 0 1 0 1.72l-8 4.86A1 1 0 0 1 6 14.22V4.5Z"/></svg>
-              <span data-i18n="heroCtaTry">Test Distraction</span>
+              <span data-i18n="heroCtaTry">Try distraction</span>
             </button>
           </div>
 
           <div class="hero-stats">
             <div class="stat-item">
               <span class="stat-number">~9 MB</span>
-              <span class="stat-label" data-i18n="statSizeLabel">Rust + Tauri 2</span>
+              <span class="stat-label" data-i18n="statSizeLabel">Rust</span>
             </div>
             <div class="stat-item">
               <span class="stat-number">~0%</span>
-              <span class="stat-label" data-i18n="statCpuLabel">Idle CPU Hooks</span>
+              <span class="stat-label" data-i18n="statCpuLabel">Idle CPU</span>
             </div>
             <div class="stat-item">
               <span class="stat-number">100%</span>
-              <span class="stat-label">
-                <span data-i18n="statLocalLabel">Local &amp; MIT</span>
-                <span class="stat-mini-badge" data-i18n="statZeroTrack">0 tracking</span>
-              </span>
+              <span class="stat-label" data-i18n="statLocalLabel">Offline</span>
             </div>
           </div>
         </div>
 
-        <!-- Right: Live Animated pop_OUT Companion Stage -->
+        <!-- Right: Live Animated Companion Stage -->
         <div class="hero-stage">
           <div class="pet-stage-arena">
             <div class="hearts-layer" id="heroHearts" aria-hidden="true"></div>
@@ -98,11 +92,10 @@
             </button>
             <div class="speech-bubble" id="heroBubble" role="status" aria-live="polite">
               <span class="speech-arrow" aria-hidden="true"></span>
-              <p id="heroBubbleText">Click me to pat — or test what happens when you open YouTube!</p>
+              <p id="heroBubbleText">Locked in! Tap to pat.</p>
             </div>
           </div>
 
-          <!-- Interactive Pet & Mood Controls -->
           <div class="stage-controls">
             <div class="control-row" role="group" aria-label="Choose companion">
               <button type="button" class="brutal-chip active" data-hero-pet="pip">Pip</button>
@@ -123,67 +116,11 @@
       </div>
     </section>
 
-    <!-- ==================== 2. FRAMED BRUTALIST FEATURES ==================== -->
-    <section id="features" class="features brutal-frame">
-      <div class="container">
-        <h2 class="section-title" data-i18n="featuresTitle">Built to keep you in flow</h2>
-        <div class="features-grid">
-          <article class="feature-card reveal">
-            <div class="feature-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9 10h.01M15 10h.01M9.5 15a3.5 3.5 0 0 0 5 0"/></svg>
-            </div>
-            <h3 data-i18n="feat1Title">Living Desktop Pet</h3>
-            <p data-i18n="feat1Desc">Drag your companion anywhere over your windows. Pat for hearts, right-click for quick controls, and get nudges only when you stray.</p>
-          </article>
-
-          <article class="feature-card reveal">
-            <div class="feature-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8Z"/></svg>
-            </div>
-            <h3 data-i18n="feat2Title">Zero-Polling Rust Core</h3>
-            <p data-i18n="feat2Desc">Native Win32 &amp; Wayland hooks sleep at ~0% CPU until you switch apps or browser tabs. ~9 MB instead of 150+ MB Electron bloat.</p>
-          </article>
-
-          <article class="feature-card reveal">
-            <div class="feature-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5 19.5 5.5v5.5c0 4.8-3.2 8.4-7.5 10-4.3-1.6-7.5-5.2-7.5-10V5.5L12 2.5Z"/><path d="m8.8 12.2 2.2 2.2 4.3-4.5"/></svg>
-            </div>
-            <h3 data-i18n="feat3Title">Safe Focus Shield</h3>
-            <p data-i18n="feat3Desc">Minimize blocked apps instantly with zero admin rights — or block domains &amp; IPs via Windows Firewall with automatic crash-safe restore.</p>
-          </article>
-
-          <article class="feature-card reveal">
-            <div class="feature-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
-            </div>
-            <h3 data-i18n="feat4Title">Visual Presets &amp; 70 Logos</h3>
-            <p data-i18n="feat4Desc">Icon-first profiles for Code, Work, Study, and Writing with 70 crisp bundled brand icons and live open-app picking.</p>
-          </article>
-
-          <article class="feature-card reveal">
-            <div class="feature-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.6 5.4 6 .8-4.3 4.2 1 6-5.3-2.8-5.3 2.8 1-6-4.3-4.2 6-.8L12 3Z"/></svg>
-            </div>
-            <h3 data-i18n="feat5Title">Bring Your Own Pet</h3>
-            <p data-i18n="feat5Desc">Ships with Pip, Miso, and Ollie — plus an offline AI sprite-sheet prompt generator to import any 2D character you imagine.</p>
-          </article>
-
-          <article class="feature-card reveal">
-            <div class="feature-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="1"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
-            </div>
-            <h3 data-i18n="feat6Title">100% Local · 5 Languages</h3>
-            <p data-i18n="feat6Desc">No account, no cloud, no analytics, zero network calls. Full native support for English, 中文, Español, العربية (RTL) &amp; Français.</p>
-          </article>
-        </div>
-      </div>
-    </section>
-
-    <!-- ==================== 3. LIVE COMPANIONS SHOWCASE ==================== -->
+    <!-- ==================== 2. LIVE COMPANIONS SHOWCASE ==================== -->
     <section id="pets" class="pets-showcase brutal-frame">
       <div class="container">
         <div class="pets-head">
-          <h2 class="section-title" data-i18n="petsTitle">Meet your focus crew</h2>
+          <h2 class="section-title" data-i18n="petsTitle">10 Pets · 3 Styles</h2>
           <div class="pets-controls-stack">
             <div class="mood-bar" role="group" aria-label="Companion art style">
               <button type="button" class="brutal-chip active" data-showcase-style="all" data-i18n="styleAll">All (10)</button>
@@ -192,369 +129,210 @@
               <button type="button" class="brutal-chip" data-showcase-style="studio" data-i18n="styleStudio">Studio 2D</button>
             </div>
             <div class="mood-bar" role="group" aria-label="Preview mood">
-              <button type="button" class="brutal-chip active" data-showcase-mood="idle" data-i18n="moodIdle">Idle</button>
-              <button type="button" class="brutal-chip" data-showcase-mood="happy" data-i18n="moodHappy">Happy</button>
-              <button type="button" class="brutal-chip" data-showcase-mood="alert" data-i18n="moodAlert">Alert</button>
-              <button type="button" class="brutal-chip" data-showcase-mood="annoyed" data-i18n="moodAnnoyed">Annoyed</button>
-              <button type="button" class="brutal-chip" data-showcase-mood="celebrate" data-i18n="moodCelebrate">Celebrate</button>
+              <button type="button" class="brutal-chip mood-chip active" data-showcase-mood="idle" data-i18n="moodIdle">Idle</button>
+              <button type="button" class="brutal-chip mood-chip" data-showcase-mood="happy" data-i18n="moodHappy">Happy</button>
+              <button type="button" class="brutal-chip mood-chip" data-showcase-mood="alert" data-i18n="moodAlert">Alert</button>
+              <button type="button" class="brutal-chip mood-chip" data-showcase-mood="annoyed" data-i18n="moodAnnoyed">Annoyed</button>
+              <button type="button" class="brutal-chip mood-chip" data-showcase-mood="celebrate" data-i18n="moodCelebrate">Celebrate</button>
             </div>
           </div>
         </div>
 
         <div class="pets-grid">
-          <div class="pet-showcase-card reveal" data-style="cozy" data-pick-pet="pip">
+          <button type="button" class="pet-showcase-card reveal selected" data-style="cozy" data-pick-pet="pip">
             <span class="pet-sprite showcase-sprite" data-pet="pip" data-mood="idle"></span>
             <h3>Pip</h3>
-            <span class="pet-tag" data-i18n="petPipTag">COZY · SPROUT</span>
-          </div>
-          <div class="pet-showcase-card reveal" data-style="cozy" data-pick-pet="miso">
+            <span class="pet-tag" data-i18n="petPipTag">SPROUT</span>
+          </button>
+          <button type="button" class="pet-showcase-card reveal" data-style="cozy" data-pick-pet="miso">
             <span class="pet-sprite showcase-sprite" data-pet="miso" data-mood="idle"></span>
             <h3>Miso</h3>
-            <span class="pet-tag" data-i18n="petMisoTag">COZY · CAT</span>
-          </div>
-          <div class="pet-showcase-card reveal" data-style="cozy" data-pick-pet="ollie">
+            <span class="pet-tag" data-i18n="petMisoTag">CAT</span>
+          </button>
+          <button type="button" class="pet-showcase-card reveal" data-style="cozy" data-pick-pet="ollie">
             <span class="pet-sprite showcase-sprite" data-pet="ollie" data-mood="idle"></span>
             <h3>Ollie</h3>
-            <span class="pet-tag" data-i18n="petOllieTag">COZY · OWL</span>
-          </div>
-          <div class="pet-showcase-card reveal" data-style="cozy" data-pick-pet="boba">
+            <span class="pet-tag" data-i18n="petOllieTag">OWL</span>
+          </button>
+          <button type="button" class="pet-showcase-card reveal" data-style="cozy" data-pick-pet="boba">
             <span class="pet-sprite showcase-sprite" data-pet="boba" data-mood="idle"></span>
             <h3>Boba</h3>
-            <span class="pet-tag" data-i18n="petBobaTag">COZY · CAPYBARA</span>
-          </div>
-          <div class="pet-showcase-card reveal" data-style="cozy" data-pick-pet="kero">
+            <span class="pet-tag" data-i18n="petBobaTag">CAPYBARA</span>
+          </button>
+          <button type="button" class="pet-showcase-card reveal" data-style="cozy" data-pick-pet="kero">
             <span class="pet-sprite showcase-sprite" data-pet="kero" data-mood="idle"></span>
             <h3>Kero</h3>
-            <span class="pet-tag" data-i18n="petKeroTag">COZY · LO-FI FROG</span>
-          </div>
-          <div class="pet-showcase-card reveal" data-style="pixel" data-pick-pet="bitty">
+            <span class="pet-tag" data-i18n="petKeroTag">FROG</span>
+          </button>
+          <button type="button" class="pet-showcase-card reveal" data-style="pixel" data-pick-pet="bitty">
             <span class="pet-sprite showcase-sprite" data-pet="bitty" data-mood="idle"></span>
             <h3>Bitty</h3>
-            <span class="pet-tag" data-i18n="petBittyTag">PIXEL 16-BIT · SHIBA</span>
-          </div>
-          <div class="pet-showcase-card reveal" data-style="pixel" data-pick-pet="byte">
+            <span class="pet-tag" data-i18n="petBittyTag">SHIBA</span>
+          </button>
+          <button type="button" class="pet-showcase-card reveal" data-style="pixel" data-pick-pet="byte">
             <span class="pet-sprite showcase-sprite" data-pet="byte" data-mood="idle"></span>
             <h3>Byte</h3>
-            <span class="pet-tag" data-i18n="petByteTag">PIXEL 16-BIT · ROBOT</span>
-          </div>
-          <div class="pet-showcase-card reveal" data-style="pixel" data-pick-pet="nori">
+            <span class="pet-tag" data-i18n="petByteTag">ROBOT</span>
+          </button>
+          <button type="button" class="pet-showcase-card reveal" data-style="pixel" data-pick-pet="nori">
             <span class="pet-sprite showcase-sprite" data-pet="nori" data-mood="idle"></span>
             <h3>Nori</h3>
-            <span class="pet-tag" data-i18n="petNoriTag">PIXEL 16-BIT · CAT</span>
-          </div>
-          <div class="pet-showcase-card reveal" data-style="studio" data-pick-pet="kuma">
+            <span class="pet-tag" data-i18n="petNoriTag">BLACK CAT</span>
+          </button>
+          <button type="button" class="pet-showcase-card reveal" data-style="studio" data-pick-pet="kuma">
             <span class="pet-sprite showcase-sprite" data-pet="kuma" data-mood="idle"></span>
             <h3>Kuma</h3>
-            <span class="pet-tag" data-i18n="petKumaTag">STUDIO 2D · RED PANDA</span>
-          </div>
-          <div class="pet-showcase-card reveal" data-style="studio" data-pick-pet="axo">
+            <span class="pet-tag" data-i18n="petKumaTag">RED PANDA</span>
+          </button>
+          <button type="button" class="pet-showcase-card reveal" data-style="studio" data-pick-pet="axo">
             <span class="pet-sprite showcase-sprite" data-pet="axo" data-mood="idle"></span>
             <h3>Axo</h3>
-            <span class="pet-tag" data-i18n="petAxoTag">STUDIO 2D · AXOLOTL</span>
-          </div>
+            <span class="pet-tag" data-i18n="petAxoTag">AXOLOTL</span>
+          </button>
           <a href="https://github.com/adnanbkz/pop_OUT/blob/main/docs/PET_FORMAT.md" target="_blank" rel="noopener noreferrer" class="pet-showcase-card custom-pet-card reveal" data-style="all">
             <span class="custom-plus" aria-hidden="true">+</span>
             <h3 data-i18n="petCustomTitle">Your Pet</h3>
-            <span class="pet-tag" data-i18n="petCustomTag">4×5 PNG SPRITE</span>
+            <span class="pet-tag" data-i18n="petCustomTag">4×5 PNG</span>
           </a>
         </div>
       </div>
     </section>
 
-    <!-- ==================== 4. DARK SLATE GLASS DOWNLOAD SECTION ==================== -->
+    <!-- ==================== 3. VISUAL ICON HIGHLIGHTS (ZERO PROSE) ==================== -->
+    <section id="features" class="features-strip brutal-frame" aria-label="Highlights">
+      <div class="container">
+        <div class="highlights-grid">
+          <div class="highlight-tile reveal">
+            <div class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9 10h.01M15 10h.01M9.5 15a3.5 3.5 0 0 0 5 0"/></svg>
+            </div>
+            <span data-i18n="feat1Title">Floating Pet</span>
+          </div>
+
+          <div class="highlight-tile reveal">
+            <div class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5 19.5 5.5v5.5c0 4.8-3.2 8.4-7.5 10-4.3-1.6-7.5-5.2-7.5-10V5.5L12 2.5Z"/><path d="m8.8 12.2 2.2 2.2 4.3-4.5"/></svg>
+            </div>
+            <span data-i18n="feat3Title">Focus Shield</span>
+          </div>
+
+          <div class="highlight-tile reveal">
+            <div class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8Z"/></svg>
+            </div>
+            <span data-i18n="feat2Title">~0% CPU Rust</span>
+          </div>
+
+          <div class="highlight-tile reveal">
+            <div class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+            </div>
+            <span data-i18n="feat4Title">70 App Icons</span>
+          </div>
+
+          <div class="highlight-tile reveal">
+            <div class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.6 5.4 6 .8-4.3 4.2 1 6-5.3-2.8-5.3 2.8 1-6-4.3-4.2 6-.8L12 3Z"/></svg>
+            </div>
+            <span data-i18n="feat5Title">Custom Sprites</span>
+          </div>
+
+          <div class="highlight-tile reveal">
+            <div class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="1"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+            </div>
+            <span data-i18n="feat6Title">100% Offline</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 4. DARK SLATE GLASS DOWNLOAD HUB ==================== -->
     <section id="download" class="download-section">
       <div class="container">
-        <h2 class="section-title light" data-i18n="dlTitle">Download pop_OUT</h2>
-        <p class="section-subtitle light" data-i18n="dlSubtitle">Pick your platform — 100% free, open source, and ready in seconds.</p>
+        <h2 class="section-title light" data-i18n="dlTitle">Download</h2>
 
         <div class="download-grid">
-          <!-- Windows Card -->
+          <!-- Windows -->
           <div class="download-card reveal">
             <div class="dl-os-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="60" height="60" fill="currentColor"><path d="M2 3.7 10.6 2.5v8.8H2V3.7Zm9.8-1.4L22 1v10.3H11.8V2.3ZM2 12.6h8.6v8.8L2 20.2v-7.6Zm9.8 0H22V23l-10.2-1.4v-9Z"/></svg>
+              <svg viewBox="0 0 24 24" width="44" height="44" fill="currentColor"><path d="M2 3.7 10.6 2.5v8.8H2V3.7Zm9.8-1.4L22 1v10.3H11.8V2.3ZM2 12.6h8.6v8.8L2 20.2v-7.6Zm9.8 0H22V23l-10.2-1.4v-9Z"/></svg>
             </div>
             <h3>Windows</h3>
-            <p class="dl-compat" data-i18n="dlWinCompat">Windows 10 / 11 (64-bit)</p>
-            <div class="dl-pills">
-              <span class="dl-pill">~9 MB</span>
-              <span class="dl-pill">EXE / MSI</span>
-            </div>
-            <a href="https://github.com/adnanbkz/pop_OUT/actions/workflows/windows-desktop.yml" target="_blank" rel="noopener noreferrer" class="btn btn-amber ripple-btn">
-              <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3v10m0 0-4-4m4 4 4-4M4 16h12"/></svg>
-              <span data-i18n="dlWinBtn">Download for Windows</span>
-            </a>
-            <span class="dl-meta" data-i18n="dlWinMeta">v0.2 · NSIS Installer, MSI &amp; Portable</span>
-
-            <div class="dl-steps-box">
-              <div class="dl-steps-head">
-                <span class="warn-tri" aria-hidden="true">▲</span>
-                <strong data-i18n="dlInstallHead">Installation Instructions:</strong>
-              </div>
-              <ol>
-                <li data-i18n="dlWinStep1">Open the latest green Windows Desktop Build artifact on GitHub.</li>
-                <li data-i18n="dlWinStep2">Run the .exe installer (or portable binary) — zero setup required.</li>
-                <li data-i18n="dlWinStep3">Drag your companion anywhere and pick your Focus Shield mode.</li>
-              </ol>
-            </div>
-
-            <ul class="dl-checks">
-              <li data-i18n="dlWinCheck1">Native Win32 hooks (~0% idle CPU)</li>
-              <li data-i18n="dlWinCheck2">Draggable pet + Hosts &amp; Firewall Shield</li>
-              <li data-i18n="dlWinCheck3">5 languages (EN, 中文, ES, AR RTL, FR)</li>
-            </ul>
+            <span class="dl-pill">EXE · ~9 MB</span>
+            <a href="https://github.com/adnanbkz/pop_OUT/actions/workflows/windows-desktop.yml" target="_blank" rel="noopener noreferrer" class="btn btn-amber ripple-btn" data-i18n="dlGet">Get</a>
           </div>
 
-          <!-- Linux Card -->
+          <!-- Android -->
           <div class="download-card reveal">
             <div class="dl-os-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="60" height="60" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7.5 9.5 3 2.5-3 2.5M12.5 14.5h4"/></svg>
+              <svg viewBox="0 0 24 24" width="44" height="44" fill="currentColor"><path d="M17.6 9.48 19.44 6.3a.63.63 0 0 0-.23-.86.63.63 0 0 0-.86.23l-1.87 3.23A11.43 11.43 0 0 0 12 8a11.43 11.43 0 0 0-4.48.9L5.65 5.67a.63.63 0 0 0-.86-.23.63.63 0 0 0-.23.86L6.4 9.48A10.78 10.78 0 0 0 1 18h22a10.78 10.78 0 0 0-5.4-8.52ZM7 15.25a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5Zm10 0a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5Z"/></svg>
+            </div>
+            <h3>Android</h3>
+            <span class="dl-pill">APK · Compose</span>
+            <a href="https://github.com/adnanbkz/pop_OUT/actions/workflows/android-app.yml" target="_blank" rel="noopener noreferrer" class="btn btn-amber ripple-btn" data-i18n="dlGet">Get</a>
+          </div>
+
+          <!-- iOS -->
+          <div class="download-card reveal">
+            <div class="dl-os-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="44" height="44" fill="currentColor"><path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11Z"/></svg>
+            </div>
+            <h3>iOS</h3>
+            <span class="dl-pill">SwiftUI · Live</span>
+            <a href="https://github.com/adnanbkz/pop_OUT/actions/workflows/ios-app.yml" target="_blank" rel="noopener noreferrer" class="btn btn-amber ripple-btn" data-i18n="dlGet">Get</a>
+          </div>
+
+          <!-- Linux -->
+          <div class="download-card reveal">
+            <div class="dl-os-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7.5 9.5 3 2.5-3 2.5M12.5 14.5h4"/></svg>
             </div>
             <h3>Linux</h3>
-            <p class="dl-compat" data-i18n="dlLinCompat">Debian / Ubuntu · X11 &amp; Wayland</p>
-            <div class="dl-pills">
-              <span class="dl-pill">~2.6 MB</span>
-              <span class="dl-pill">DEB / Source</span>
-            </div>
-            <a href="https://github.com/adnanbkz/pop_OUT/tree/main/desktop" target="_blank" rel="noopener noreferrer" class="btn btn-amber ripple-btn">
-              <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3v10m0 0-4-4m4 4 4-4M4 16h12"/></svg>
-              <span data-i18n="dlLinBtn">Get Linux App</span>
-            </a>
-            <span class="dl-meta" data-i18n="dlLinMeta">v0.1.2 · Tauri 2 + X11 &amp; Sway</span>
-
-            <div class="dl-steps-box">
-              <div class="dl-steps-head">
-                <span class="warn-tri" aria-hidden="true">▲</span>
-                <strong data-i18n="dlInstallHead">Installation Instructions:</strong>
-              </div>
-              <ol>
-                <li data-i18n="dlLinStep1">Clone the repo and cd into desktop/.</li>
-                <li data-i18n="dlLinStep2">Run npm ci &amp;&amp; npm run build to generate the .deb package.</li>
-                <li data-i18n="dlLinStep3">Works natively with X11, Sway Wayland &amp; D-Bus alerts.</li>
-              </ol>
-            </div>
-
-            <ul class="dl-checks">
-              <li data-i18n="dlLinCheck1">Event-driven X11 &amp; wlr Wayland tracking</li>
-              <li data-i18n="dlLinCheck2">Native D-Bus desktop notifications</li>
-              <li data-i18n="dlLinCheck3">Minimal footprint (~2.6 MiB .deb)</li>
-            </ul>
+            <span class="dl-pill">DEB · ~2.6 MB</span>
+            <a href="https://github.com/adnanbkz/pop_OUT/tree/main/desktop" target="_blank" rel="noopener noreferrer" class="btn btn-amber ripple-btn" data-i18n="dlGet">Get</a>
           </div>
 
-          <!-- Browser Extension Card -->
+          <!-- Browser -->
           <div class="download-card reveal">
             <div class="dl-os-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="60" height="60" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3.5 12h17M12 3a13 13 0 0 1 0 18M12 3a13 13 0 0 0 0 18"/></svg>
+              <svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3.5 12h17M12 3a13 13 0 0 1 0 18M12 3a13 13 0 0 0 0 18"/></svg>
             </div>
-            <h3 data-i18n="dlExtHeading">Browser Extension</h3>
-            <p class="dl-compat" data-i18n="dlExtCompat">Chrome · Edge · Brave · Firefox</p>
-            <div class="dl-pills">
-              <span class="dl-pill">&lt; 50 KB</span>
-              <span class="dl-pill">MV3</span>
-            </div>
-            <a href="https://github.com/adnanbkz/pop_OUT/tree/main/extension" target="_blank" rel="noopener noreferrer" class="btn btn-amber ripple-btn">
-              <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3v10m0 0-4-4m4 4 4-4M4 16h12"/></svg>
-              <span data-i18n="dlExtBtn">Get Extension</span>
-            </a>
-            <span class="dl-meta" data-i18n="dlExtMeta">v0.1 · Chrome, Firefox 121+ &amp; AMO</span>
-
-            <div class="dl-steps-box">
-              <div class="dl-steps-head">
-                <span class="warn-tri" aria-hidden="true">▲</span>
-                <strong data-i18n="dlInstallHead">Installation Instructions:</strong>
-              </div>
-              <ol>
-                <li data-i18n="dlExtStep1">In extension/, run npm ci &amp;&amp; npm run build.</li>
-                <li data-i18n="dlExtStep2">Load dist/chrome in chrome://extensions (Developer mode).</li>
-                <li data-i18n="dlExtStep3">Or load dist/firefox in about:debugging.</li>
-              </ol>
-            </div>
-
-            <ul class="dl-checks">
-              <li data-i18n="dlExtCheck1">Closed Shadow DOM + strict CSP canvas</li>
-              <li data-i18n="dlExtCheck2">Pip, Miso &amp; Ollie built right in</li>
-              <li data-i18n="dlExtCheck3">Zero host data sent anywhere</li>
-            </ul>
+            <h3 data-i18n="dlExtHeading">Browser</h3>
+            <span class="dl-pill">MV3 · &lt;50 KB</span>
+            <a href="https://github.com/adnanbkz/pop_OUT/tree/main/extension" target="_blank" rel="noopener noreferrer" class="btn btn-amber ripple-btn" data-i18n="dlGet">Get</a>
           </div>
         </div>
 
-        <!-- Dark Glass Horizontal Extra Card (desktoppet.app signature bar) -->
-        <div class="download-extra reveal">
-          <div class="extra-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 2 7l10 5 10-5-10-5ZM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
-          </div>
-          <div class="extra-body">
-            <h3 data-i18n="extraTitle">Try the offline 3D demo or inspect every line of code</h3>
-            <p data-i18n="extraDesc">pop_OUT is 100% open source (MIT). Launch the interactive 3D browser preview right now or verify our zero-telemetry Rust &amp; TypeScript codebase on GitHub.</p>
-          </div>
-          <div class="extra-actions">
-            <a href="../demo/index.html" class="btn btn-secondary ripple-btn" data-i18n="extraDemoBtn">Launch 3D Demo</a>
-            <a href="https://github.com/adnanbkz/pop_OUT" target="_blank" rel="noopener noreferrer" class="btn btn-amber ripple-btn" data-i18n="extraSourceBtn">View Source</a>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ==================== 5. SOFT SAAS INSTRUCTIONS SECTION ==================== -->
-    <section id="instructions" class="instructions-section">
-      <div class="container">
-        <h2 class="section-title" data-i18n="howTitle">How pop_OUT works</h2>
-        <p class="section-subtitle" data-i18n="howSub">Four simple steps — zero setup friction, zero background noise.</p>
-
-        <div class="instructions-grid">
-          <article class="instruction-card reveal">
-            <div class="inst-num">01</div>
-            <h3 data-i18n="step1Title">Pick a visual profile</h3>
-            <p data-i18n="step1Desc">Choose Code, Work, Study, or Writing — or hit + to pick from 70 real brand icons and your open Windows apps.</p>
-          </article>
-
-          <article class="instruction-card reveal">
-            <div class="inst-num">02</div>
-            <h3 data-i18n="step2Title">Only real focus counts</h3>
-            <p data-i18n="step2Desc">The horological timer advances only while you stay on allowed apps &amp; tabs. Switch to a distraction and the clock freezes.</p>
-          </article>
-
-          <article class="instruction-card reveal">
-            <div class="inst-num">03</div>
-            <h3 data-i18n="step3Title">Your pet snaps you back</h3>
-            <p data-i18n="step3Desc">Your floating pet pops out with a gentle nudge — or Focus Shield instantly tucks blocked apps &amp; IPs out of the way.</p>
-            <div class="inst-callout" data-i18n="step3Tip">Safe by design: Focus Shield never blocks Windows core apps, localhost, or your local router, and auto-restores on stop.</div>
-          </article>
-
-          <article class="instruction-card reveal">
-            <div class="inst-num">04</div>
-            <h3 data-i18n="step4Title">100% private on your PC</h3>
-            <p data-i18n="step4Desc">Sessions, 7-day insights, custom pets, and presets live in local storage. Zero accounts, zero servers, zero tracking.</p>
-            <div class="inst-callout" data-i18n="step4Tip">Auditable open source: every Win32 hook and firewall rule is readable in our MIT GitHub repository.</div>
-          </article>
-        </div>
-      </div>
-    </section>
-
-    <!-- ==================== 6. SOFT UTILITY SUPPORT / ECOSYSTEM SECTION ==================== -->
-    <section id="support" class="support-section">
-      <div class="container">
-        <div class="support-grid">
-          <article class="support-card reveal">
-            <div class="support-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"/></svg>
-            </div>
-            <h3 data-i18n="sup1Title">Plain-Language Docs</h3>
-            <p data-i18n="sup1Desc">Read HOW_IT_WORKS.md to see exactly how our event-driven hooks and local brain work under the hood.</p>
-            <a href="https://github.com/adnanbkz/pop_OUT/blob/main/docs/HOW_IT_WORKS.md" target="_blank" rel="noopener noreferrer" class="support-link">
-              <span data-i18n="sup1Link">Read architecture</span>
-              <span class="arrow" aria-hidden="true">→</span>
-            </a>
-          </article>
-
-          <article class="support-card reveal">
-            <div class="support-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01"/></svg>
-            </div>
-            <h3 data-i18n="sup2Title">Custom Pet Format</h3>
-            <p data-i18n="sup2Desc">Turn any 2D character into a 4×5 sprite sheet with our built-in prompt template and drop it right into pop_OUT.</p>
-            <a href="https://github.com/adnanbkz/pop_OUT/blob/main/docs/PET_FORMAT.md" target="_blank" rel="noopener noreferrer" class="support-link">
-              <span data-i18n="sup2Link">See pet spec</span>
-              <span class="arrow" aria-hidden="true">→</span>
-            </a>
-          </article>
-
-          <article class="support-card reveal">
-            <div class="support-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5 19.5 5.5v5.5c0 4.8-3.2 8.4-7.5 10-4.3-1.6-7.5-5.2-7.5-10V5.5L12 2.5Z"/></svg>
-            </div>
-            <h3 data-i18n="sup3Title">Zero Telemetry Promise</h3>
-            <p data-i18n="sup3Desc">No accounts, no cloud sync, no hidden requests. Verified by strict CSP and open GitHub Actions CI builds.</p>
-            <a href="https://github.com/adnanbkz/pop_OUT/actions" target="_blank" rel="noopener noreferrer" class="support-link">
-              <span data-i18n="sup3Link">Inspect CI builds</span>
-              <span class="arrow" aria-hidden="true">→</span>
-            </a>
-          </article>
-        </div>
-      </div>
-    </section>
-
-    <!-- ==================== 7. FRAMED BRUTALIST FEEDBACK SECTION ==================== -->
-    <section id="feedback" class="feedback-section brutal-frame">
-      <div class="container">
-        <h2 class="section-title" data-i18n="fbTitle">Help shape pop_OUT</h2>
-        <p class="section-subtitle" data-i18n="fbSub">Open source, built in the open — your ideas and custom pets are always welcome.</p>
-
-        <div class="feedback-grid">
-          <article class="feedback-card reveal">
-            <div class="feature-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-            </div>
-            <h3 data-i18n="fb1Title">Request a Feature or Report a Bug</h3>
-            <p data-i18n="fb1Desc">Missing your favorite app icon, Wayland compositor, or language tweak? Open an issue on GitHub.</p>
-            <a href="https://github.com/adnanbkz/pop_OUT/issues" target="_blank" rel="noopener noreferrer" class="btn btn-secondary ripple-btn" data-i18n="fb1Btn">Open Issue</a>
-          </article>
-
-          <article class="feedback-card reveal">
-            <div class="feature-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M13 6h3a2 2 0 0 1 2 2v7M6 9v12"/></svg>
-            </div>
-            <h3 data-i18n="fb2Title">Contribute Code or Art</h3>
-            <p data-i18n="fb2Desc">Fork the repo, add a new pet or platform improvement, and open a pull request — MIT licensed forever.</p>
-            <a href="https://github.com/adnanbkz/pop_OUT/pulls" target="_blank" rel="noopener noreferrer" class="btn btn-secondary ripple-btn" data-i18n="fb2Btn">View Pull Requests</a>
-          </article>
-        </div>
-
-        <div class="feedback-note">
-          <span class="note-badge" aria-hidden="true">i</span>
-          <p data-i18n="fbNote">100% free forever under the MIT License — no paywalls, no subscriptions, no data collection.</p>
+        <div class="quick-links-bar reveal">
+          <a href="../demo/index.html" class="quick-pill" data-i18n="linkDemo">3D Demo</a>
+          <a href="https://github.com/adnanbkz/pop_OUT/blob/main/docs/HOW_IT_WORKS.md" target="_blank" rel="noopener noreferrer" class="quick-pill" data-i18n="linkDocs">Docs</a>
+          <a href="https://github.com/adnanbkz/pop_OUT/blob/main/docs/PET_FORMAT.md" target="_blank" rel="noopener noreferrer" class="quick-pill" data-i18n="linkSpec">Pet Format</a>
+          <a href="https://github.com/adnanbkz/pop_OUT" target="_blank" rel="noopener noreferrer" class="quick-pill">GitHub</a>
         </div>
       </div>
     </section>
   </main>
 
-  <!-- ==================== 8. DARK SLATE FOOTER ==================== -->
+  <!-- ==================== COMPACT 1-ROW FOOTER ==================== -->
   <footer class="footer">
-    <div class="container">
-      <div class="footer-grid">
-        <div class="footer-brand">
-          <div class="footer-logo">
-            <img src="assets/icon.png" alt="" width="28" height="28" />
-            <span>pop_OUT</span>
-          </div>
-          <p data-i18n="footerTagline">Pop out of autopilot — local-first desktop focus pet built in Rust.</p>
-          <div class="footer-pills">
-            <span class="footer-pill">MIT License</span>
-            <span class="footer-pill">100% Offline</span>
-            <span class="footer-pill">~9 MB Rust</span>
-          </div>
-        </div>
-
-        <div class="footer-col">
-          <h4 data-i18n="footerColProduct">Product</h4>
-          <a href="#features" data-i18n="navFeatures">Features</a>
-          <a href="#pets" data-i18n="navPets">Pets</a>
-          <a href="#download" data-i18n="navDownload">Download</a>
-          <a href="../demo/index.html" data-i18n="extraDemoBtn">Launch 3D Demo</a>
-        </div>
-
-        <div class="footer-col">
-          <h4 data-i18n="footerColPlatforms">Platforms</h4>
-          <a href="#download">Windows 10/11 (.exe / .msi)</a>
-          <a href="#download">Linux (X11 / Wayland)</a>
-          <a href="#download" data-i18n="dlExtHeading">Browser Extension</a>
-        </div>
-
-        <div class="footer-col">
-          <h4 data-i18n="footerColOpen">Open Source</h4>
-          <a href="https://github.com/adnanbkz/pop_OUT" target="_blank" rel="noopener noreferrer">GitHub</a>
-          <a href="https://github.com/adnanbkz/pop_OUT/blob/main/docs/HOW_IT_WORKS.md" target="_blank" rel="noopener noreferrer" data-i18n="sup1Title">Plain-Language Docs</a>
-          <a href="https://github.com/adnanbkz/pop_OUT/blob/main/docs/PET_FORMAT.md" target="_blank" rel="noopener noreferrer" data-i18n="sup2Title">Custom Pet Format</a>
-          <a href="https://github.com/adnanbkz/pop_OUT/issues" target="_blank" rel="noopener noreferrer">Issues</a>
-        </div>
+    <div class="container footer-bar">
+      <div class="footer-left">
+        <img src="assets/icon.png" alt="" width="24" height="24" />
+        <strong>pop_OUT</strong>
+        <span class="footer-sep" aria-hidden="true">·</span>
+        <span class="footer-meta" data-i18n="footerMeta">MIT · 100% Offline</span>
       </div>
-
-      <div class="footer-bottom">
-        <p>pop_OUT · Built with Rust, Tauri 2 &amp; <span class="heart" aria-label="love">♥</span> · MIT Open Source</p>
+      <div class="footer-links">
+        <a href="https://github.com/adnanbkz/pop_OUT" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="https://github.com/adnanbkz/pop_OUT/blob/main/docs/HOW_IT_WORKS.md" target="_blank" rel="noopener noreferrer" data-i18n="linkDocs">Docs</a>
+        <a href="https://github.com/adnanbkz/pop_OUT/issues" target="_blank" rel="noopener noreferrer">Issues</a>
+        <a href="../demo/index.html" data-i18n="linkDemo">3D Demo</a>
       </div>
     </div>
   </footer>
 
-  <!-- Live Interactive Draggable Corner Pet (experience pop_OUT right on the site!) -->
+  <!-- Live Interactive Draggable Corner Pet -->
   <div class="floating-pet-dock" id="floatingPetDock" aria-label="Interactive desktop pet">
     <div class="floating-bubble" id="floatingBubble" hidden></div>
     <button type="button" class="floating-pet-btn" id="floatingPetBtn" title="Drag me anywhere or click to pat!">
