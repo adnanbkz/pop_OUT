@@ -1,0 +1,68 @@
+name: iOS App CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "ios/**"
+      - ".github/workflows/ios-app.yml"
+  pull_request:
+    paths:
+      - "ios/**"
+      - ".github/workflows/ios-app.yml"
+  workflow_dispatch:
+
+jobs:
+  build-ios:
+    name: Swift Tests & Xcode iOS Build
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Show Xcode & Swift versions
+        run: |
+          xcodebuild -version
+          swift --version
+
+      - name: Run PopOutCore Swift unit tests
+        working-directory: ios/PopOutCore
+        run: swift test
+
+      - name: Build Debug iOS Simulator App + Dynamic Island Widget
+        run: |
+          xcodebuild -project ios/PopOut.xcodeproj \
+            -scheme PopOut \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath ios-derived-data \
+            -configuration Debug \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Build Release iOS Simulator App (whole-module optimization check)
+        run: |
+          xcodebuild -project ios/PopOut.xcodeproj \
+            -scheme PopOut \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath ios-derived-data \
+            -configuration Release \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Package Simulator App Artifact
+        run: |
+          mkdir -p ios-dist
+          ditto -c -k --sequesterRsrc --keepParent \
+            ios-derived-data/Build/Products/Debug-iphonesimulator/PopOut.app \
+            ios-dist/pop_OUT-ios-simulator.app.zip
+          ls -lh ios-dist
+
+      - name: Upload iOS Simulator App artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: pop_OUT-ios-simulator-app
+          path: ios-dist/pop_OUT-ios-simulator.app.zip
+          retention-days: 30

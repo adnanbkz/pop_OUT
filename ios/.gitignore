@@ -1,0 +1,7 @@
+PopOutCore/.build/
+PopOutCore/.swiftpm/
+PopOut.xcodeproj/xcuserdata/
+PopOut.xcodeproj/project.xcworkspace/xcuserdata/
+*.xcuserstate
+DerivedData/
+.DS_Store

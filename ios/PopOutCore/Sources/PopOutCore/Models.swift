@@ -1,0 +1,328 @@
+import Foundation
+
+public enum Lang: String, CaseIterable, Codable, Sendable, Identifiable {
+    case en
+    case zh
+    case es
+    case ar
+    case fr
+
+    public var id: String { rawValue }
+
+    public var nativeName: String {
+        switch self {
+        case .en: return "English"
+        case .zh: return "中文"
+        case .es: return "Español"
+        case .ar: return "العربية"
+        case .fr: return "Français"
+        }
+    }
+
+    public var isRtl: Bool { self == .ar }
+
+    public static func fromCode(_ code: String?) -> Lang {
+        guard let c = code?.lowercased() else { return .en }
+        return Lang(rawValue: c) ?? .en
+    }
+}
+
+public enum AppThemeMode: String, CaseIterable, Codable, Sendable, Identifiable {
+    case auto
+    case obsidian
+    case paper
+    case forest
+    case sakura
+
+    public var id: String { rawValue }
+}
+
+public enum BlockMode: String, CaseIterable, Codable, Sendable, Identifiable {
+    case gentle
+    case softApp = "soft_app"
+    case strictShield = "strict_shield"
+
+    public var id: String { rawValue }
+}
+
+public enum Mood: Int, CaseIterable, Codable, Sendable, Identifiable {
+    case idle = 0
+    case happy = 1
+    case alert = 2
+    case annoyed = 3
+    case celebrate = 4
+
+    public var id: Int { rawValue }
+}
+
+public enum PetSize: String, CaseIterable, Codable, Sendable, Identifiable {
+    case small = "S"
+    case medium = "M"
+    case large = "L"
+
+    public var id: String { rawValue }
+
+    public var points: Double {
+        switch self {
+        case .small: return 88
+        case .medium: return 112
+        case .large: return 138
+        }
+    }
+}
+
+public enum AppCategory: String, Codable, Sendable {
+    case allow
+    case distract
+    case blocked
+    case neutral
+    case selfApp = "self"
+}
+
+public struct Preset: Codable, Equatable, Sendable, Identifiable {
+    public var id: String
+    public var name: String
+    public var iconKey: String
+    public var accentHex: UInt32
+    public var allowApps: [String]
+    public var distractApps: [String]
+    public var blockApps: [String]
+    public var blockIps: [String]
+    public var blockMode: BlockMode
+
+    public init(
+        id: String,
+        name: String,
+        iconKey: String,
+        accentHex: UInt32,
+        allowApps: [String],
+        distractApps: [String],
+        blockApps: [String],
+        blockIps: [String],
+        blockMode: BlockMode = .softApp
+    ) {
+        self.id = id
+        self.name = name
+        self.iconKey = iconKey
+        self.accentHex = accentHex
+        self.allowApps = allowApps
+        self.distractApps = distractApps
+        self.blockApps = blockApps
+        self.blockIps = blockIps
+        self.blockMode = blockMode
+    }
+}
+
+public struct PetDescriptor: Codable, Equatable, Sendable, Identifiable {
+    public var id: String
+    public var name: String
+    public var taglineKey: String
+    public var bundleResourceName: String?
+    public var customFileName: String?
+    public var isBuiltIn: Bool
+
+    public init(
+        id: String,
+        name: String,
+        taglineKey: String,
+        bundleResourceName: String? = nil,
+        customFileName: String? = nil,
+        isBuiltIn: Bool = true
+    ) {
+        self.id = id
+        self.name = name
+        self.taglineKey = taglineKey
+        self.bundleResourceName = bundleResourceName
+        self.customFileName = customFileName
+        self.isBuiltIn = isBuiltIn
+    }
+}
+
+public struct Settings: Codable, Equatable, Sendable {
+    public var lang: Lang
+    public var theme: AppThemeMode
+    public var petId: String
+    public var graceSec: Int
+    public var repeatSec: Int
+    public var idlePauseSec: Int
+    public var liveActivityEnabled: Bool
+    public var floatingPetEnabled: Bool
+    public var floatingPetSize: PetSize
+    public var hapticsEnabled: Bool
+
+    public init(
+        lang: Lang = .en,
+        theme: AppThemeMode = .obsidian,
+        petId: String = "pip",
+        graceSec: Int = 8,
+        repeatSec: Int = 60,
+        idlePauseSec: Int = 120,
+        liveActivityEnabled: Bool = true,
+        floatingPetEnabled: Bool = true,
+        floatingPetSize: PetSize = .medium,
+        hapticsEnabled: Bool = true
+    ) {
+        self.lang = lang
+        self.theme = theme
+        self.petId = petId
+        self.graceSec = graceSec
+        self.repeatSec = repeatSec
+        self.idlePauseSec = idlePauseSec
+        self.liveActivityEnabled = liveActivityEnabled
+        self.floatingPetEnabled = floatingPetEnabled
+        self.floatingPetSize = floatingPetSize
+        self.hapticsEnabled = hapticsEnabled
+    }
+}
+
+public struct SessionSummary: Codable, Equatable, Sendable {
+    public var task: String
+    public var presetId: String
+    public var focusedSec: Int
+    public var goalSec: Int
+    public var distractCount: Int
+    public var blockedCount: Int
+    public var completedAtMs: Int64
+    public var reachedGoal: Bool
+
+    public init(
+        task: String,
+        presetId: String,
+        focusedSec: Int,
+        goalSec: Int,
+        distractCount: Int,
+        blockedCount: Int,
+        completedAtMs: Int64,
+        reachedGoal: Bool
+    ) {
+        self.task = task
+        self.presetId = presetId
+        self.focusedSec = focusedSec
+        self.goalSec = goalSec
+        self.distractCount = distractCount
+        self.blockedCount = blockedCount
+        self.completedAtMs = completedAtMs
+        self.reachedGoal = reachedGoal
+    }
+}
+
+public struct FocusSession: Codable, Equatable, Sendable {
+    public var active: Bool
+    public var task: String
+    public var presetId: String
+    public var durationSec: Int
+    public var startedAtMs: Int64
+    public var focusedSec: Int
+    public var lastTickAtMs: Int64
+    public var distractCount: Int
+    public var blockedCount: Int
+    public var lastMilestone: Int
+    public var breakUntilMs: Int64
+    public var completed: Bool
+    public var completedSummary: SessionSummary?
+
+    public init(
+        active: Bool = false,
+        task: String = "",
+        presetId: String = "code",
+        durationSec: Int = 25 * 60,
+        startedAtMs: Int64 = 0,
+        focusedSec: Int = 0,
+        lastTickAtMs: Int64 = 0,
+        distractCount: Int = 0,
+        blockedCount: Int = 0,
+        lastMilestone: Int = 0,
+        breakUntilMs: Int64 = 0,
+        completed: Bool = false,
+        completedSummary: SessionSummary? = nil
+    ) {
+        self.active = active
+        self.task = task
+        self.presetId = presetId
+        self.durationSec = durationSec
+        self.startedAtMs = startedAtMs
+        self.focusedSec = focusedSec
+        self.lastTickAtMs = lastTickAtMs
+        self.distractCount = distractCount
+        self.blockedCount = blockedCount
+        self.lastMilestone = lastMilestone
+        self.breakUntilMs = breakUntilMs
+        self.completed = completed
+        self.completedSummary = completedSummary
+    }
+}
+
+public struct DailyStat: Codable, Equatable, Sendable {
+    public var dateKey: String
+    public var focusedSec: Int
+    public var sessionsCompleted: Int
+    public var distractions: [String: Int]
+    public var blocks: Int
+
+    public init(
+        dateKey: String,
+        focusedSec: Int = 0,
+        sessionsCompleted: Int = 0,
+        distractions: [String: Int] = [:],
+        blocks: Int = 0
+    ) {
+        self.dateKey = dateKey
+        self.focusedSec = focusedSec
+        self.sessionsCompleted = sessionsCompleted
+        self.distractions = distractions
+        self.blocks = blocks
+    }
+}
+
+public struct PersistedState: Codable, Equatable, Sendable {
+    public var settings: Settings
+    public var presets: [Preset]
+    public var activePresetId: String
+    public var customPets: [PetDescriptor]
+    public var stats: [String: DailyStat]
+    public var lastSessionSummary: SessionSummary?
+
+    public init(
+        settings: Settings = Settings(),
+        presets: [Preset] = AppCatalog.defaultPresets(),
+        activePresetId: String = "code",
+        customPets: [PetDescriptor] = [],
+        stats: [String: DailyStat] = [:],
+        lastSessionSummary: SessionSummary? = nil
+    ) {
+        self.settings = settings
+        self.presets = presets
+        self.activePresetId = activePresetId
+        self.customPets = customPets
+        self.stats = stats
+        self.lastSessionSummary = lastSessionSummary
+    }
+}
+
+public struct ValidatedIpRoute: Equatable, Sendable {
+    public let address: String
+    public let prefixLength: Int
+    public let isIpv6: Bool
+    public let canonical: String
+
+    public init(address: String, prefixLength: Int, isIpv6: Bool, canonical: String) {
+        self.address = address
+        self.prefixLength = prefixLength
+        self.isIpv6 = isIpv6
+        self.canonical = canonical
+    }
+}
+
+public struct OverlayNotice: Equatable, Sendable {
+    public let mood: Mood
+    public let title: String
+    public let body: String
+    public let createdAtMs: Int64
+
+    public init(mood: Mood, title: String, body: String, createdAtMs: Int64) {
+        self.mood = mood
+        self.title = title
+        self.body = body
+        self.createdAtMs = createdAtMs
+    }
+}

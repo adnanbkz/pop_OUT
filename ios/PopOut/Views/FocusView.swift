@@ -1,0 +1,501 @@
+import PopOutCore
+import SwiftUI
+
+struct FocusView: View {
+    @ObservedObject var runtime: AppRuntime
+    @Binding var showPermissionsSheet: Bool
+
+    @Environment(\.palette) private var palette
+    @Environment(\.appLang) private var lang
+
+    @State private var taskInput: String = ""
+    @State private var selectedMinutes: Int = 25
+    @State private var patCount: Int = 0
+    @State private var greetingText: String?
+
+    private let durations = [15, 25, 45, 60, 90]
+
+    private var capabilitiesReady: Bool {
+        runtime.notifications.authorized && (runtime.screenTime.authorized || runtime.liveActivity.liveActivitySupported)
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 12) {
+                // Header row: Brand wordmark + Setup/Ready status pill
+                HStack {
+                    HStack(spacing: 8) {
+                        Circle()
+                            .fill(palette.accent)
+                            .frame(width: 10, height: 10)
+                        Text(I18n.t(lang, "app_name"))
+                            .font(.system(size: 24, weight: .bold))
+                            .foregroundStyle(palette.textPrimary)
+                    }
+                    Spacer()
+                    Button {
+                        showPermissionsSheet = true
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: capabilitiesReady ? "checkmark.circle.fill" : "slider.horizontal.3")
+                                .font(.system(size: 13, weight: .semibold))
+                                .foregroundStyle(capabilitiesReady ? palette.accent : palette.warning)
+                            Text(I18n.t(lang, capabilitiesReady ? "perm_ready" : "perm_setup"))
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(capabilitiesReady ? palette.accent : palette.textPrimary)
+                        }
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 7)
+                        .background(
+                            Capsule()
+                                .fill(capabilitiesReady ? palette.accentContainer : palette.surfaceElevated)
+                        )
+                        .overlay(
+                            Capsule()
+                                .strokeBorder(
+                                    (capabilitiesReady ? palette.accent : palette.warning).opacity(0.45),
+                                    lineWidth: 1
+                                )
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    .frame(minHeight: 40)
+                }
+
+                if runtime.session.active {
+                    runningSection
+                } else if runtime.session.completed, let summary = runtime.session.completedSummary {
+                    completedSection(summary: summary)
+                } else {
+                    idleSection
+                }
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 4)
+            .padding(.bottom, 16)
+        }
+        .background(palette.bg.ignoresSafeArea())
+        .scrollDismissesKeyboard(.interactively)
+    }
+
+    // MARK: - Idle Sanctuary State
+    @ViewBuilder
+    private var idleSection: some View {
+        // Pet Sanctuary Hero Card (compact so Start CTA sits cleanly above iOS Tab Bar without scrolling)
+        VStack(spacing: 4) {
+            HStack {
+                Text(runtime.activePet.name)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(palette.textPrimary)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4)
+                    .background(Capsule().fill(palette.surfaceElevated))
+                Spacer()
+                if runtime.state.settings.liveActivityEnabled {
+                    HStack(spacing: 5) {
+                        Image(systemName: "waveform.path.ecg")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(palette.accent)
+                        Text(I18n.t(lang, "perm_live_activity"))
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(palette.textSecondary)
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4)
+                    .background(Capsule().fill(palette.surfaceElevated))
+                }
+            }
+
+            PetSpriteView(
+                pet: runtime.activePet,
+                customURL: runtime.customSpriteURL(for: runtime.activePet),
+                mood: .idle,
+                size: 96,
+                draggable: runtime.state.settings.floatingPetEnabled
+            ) {
+                runtime.triggerSelectionHaptic()
+                patCount += 1
+                let line = CompanionBrain.react(
+                    lang: lang,
+                    kind: .pat,
+                    task: taskInput,
+                    pet: runtime.activePet.name,
+                    variantSeed: patCount
+                )
+                greetingText = line.body
+            }
+
+            Text(greetingText ?? I18n.t(lang, "focus_pat_hint"))
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(greetingText != nil ? palette.accent : palette.textMuted)
+                .lineLimit(1)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .frame(maxWidth: .infinity)
+        .background(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .fill(palette.surface)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .strokeBorder(palette.border, lineWidth: 1)
+        )
+
+        // 3-KPI Momentum Strip (Tabular numerals)
+        let insights = runtime.insights
+        HStack(spacing: 8) {
+            MomentumCard(
+                label: I18n.t(lang, "focus_today"),
+                value: FocusEngine.formatCompactMinutes(insights.todayFocusedSec, minSuffix: I18n.t(lang, "focus_minutes"))
+            )
+            MomentumCard(
+                label: I18n.t(lang, "focus_streak"),
+                value: "\(insights.streakDays)\(I18n.t(lang, "focus_days"))"
+            )
+            MomentumCard(
+                label: I18n.t(lang, "focus_sessions"),
+                value: "\(insights.todaySessions)"
+            )
+        }
+
+        // Task Input (12pt continuous corners)
+        TextField(
+            "",
+            text: $taskInput,
+            prompt: Text(I18n.t(lang, "focus_task_placeholder")).foregroundStyle(palette.textMuted)
+        )
+        .font(.system(size: 14, weight: .medium))
+        .foregroundStyle(palette.textPrimary)
+        .padding(.horizontal, 14)
+        .frame(height: 44)
+        .background(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(palette.surface)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(palette.border, lineWidth: 1)
+        )
+
+        // 2-Column Visual Profile Bento Grid
+        LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
+            ForEach(runtime.state.presets) { preset in
+                PresetBentoCard(
+                    preset: preset,
+                    title: runtime.localizedPresetTitle(preset),
+                    selected: preset.id == runtime.activePreset.id
+                ) {
+                    runtime.triggerSelectionHaptic()
+                    runtime.selectPreset(preset.id)
+                }
+            }
+        }
+
+        // Duration Selector Pills
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(durations, id: \.self) { mins in
+                    let active = selectedMinutes == mins
+                    Button {
+                        runtime.triggerSelectionHaptic()
+                        selectedMinutes = mins
+                    } label: {
+                        Text("\(mins) \(I18n.t(lang, "focus_minutes"))")
+                            .font(.system(size: 13, weight: .semibold))
+                            .monospacedDigit()
+                            .foregroundStyle(active ? palette.onAccent : palette.textPrimary)
+                            .padding(.horizontal, 16)
+                            .frame(height: 38)
+                            .background(Capsule().fill(active ? palette.accent : palette.surface))
+                            .overlay(Capsule().strokeBorder(active ? palette.accent : palette.border, lineWidth: 1))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+
+        // Primary Full-Width Pill CTA (locked single theme accent, >= 52pt, visible above TabBar!)
+        Button {
+            runtime.startFocusSession(task: taskInput, durationMin: selectedMinutes)
+        } label: {
+            HStack(spacing: 8) {
+                Image(systemName: "play.fill")
+                    .font(.system(size: 15, weight: .bold))
+                Text(I18n.t(lang, "focus_start"))
+                    .font(.system(size: 16, weight: .semibold))
+            }
+            .foregroundStyle(palette.onAccent)
+            .frame(maxWidth: .infinity)
+            .frame(height: 52)
+            .background(Capsule().fill(palette.accent))
+        }
+        .buttonStyle(.plain)
+    }
+
+    // MARK: - Active Running Chronometer State
+    @ViewBuilder
+    private var runningSection: some View {
+        let session = runtime.session
+        let remaining = max(0, session.durationSec - session.focusedSec)
+        let progress = session.durationSec > 0 ? Double(session.focusedSec) / Double(session.durationSec) : 0
+        let nowMs = Int64(Date().timeIntervalSince1970 * 1000)
+        let onBreak = session.breakUntilMs > nowMs
+        let shieldOn = runtime.screenTime.shieldActive || runtime.activePreset.blockMode != .gentle
+
+        VStack(spacing: 14) {
+            HStack {
+                Text(runtime.localizedPresetTitle(runtime.activePreset))
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(palette.textPrimary)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .background(Capsule().fill(palette.surfaceElevated))
+
+                Spacer()
+
+                if shieldOn {
+                    HStack(spacing: 5) {
+                        Image(systemName: "shield.lefthalf.filled")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(palette.accent)
+                        Text(I18n.t(lang, "focus_shield_on"))
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(palette.accent)
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(Capsule().fill(palette.accentContainer))
+                }
+            }
+
+            ChronometerRing(
+                progress: progress,
+                size: 256,
+                accentColor: onBreak ? palette.warning : palette.accent
+            ) {
+                VStack(spacing: 2) {
+                    PetSpriteView(
+                        pet: runtime.activePet,
+                        customURL: runtime.customSpriteURL(for: runtime.activePet),
+                        mood: onBreak ? .happy : (runtime.notice?.mood ?? .idle),
+                        size: 76
+                    )
+                    Text(FocusEngine.formatDurationMmSs(remaining))
+                        .font(.system(size: 40, weight: .bold))
+                        .monospacedDigit()
+                        .foregroundStyle(palette.textPrimary)
+                    Text(I18n.t(lang, onBreak ? "focus_on_break" : "focus_remaining"))
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(onBreak ? palette.warning : palette.textMuted)
+                }
+            }
+
+            if !session.task.isEmpty {
+                Text(session.task)
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(palette.textPrimary)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.center)
+            }
+
+            if runtime.liveActivity.isRunning {
+                HStack(spacing: 6) {
+                    Circle()
+                        .fill(palette.accent)
+                        .frame(width: 7, height: 7)
+                    Text(I18n.t(lang, "focus_island_live"))
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(palette.textSecondary)
+                }
+            }
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity)
+        .background(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .fill(palette.surface)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .strokeBorder(palette.border, lineWidth: 1)
+        )
+
+        // Controls Row: 5m Break / Resume + End Session
+        HStack(spacing: 12) {
+            Button {
+                if onBreak {
+                    runtime.endBreak()
+                } else {
+                    runtime.startBreak5m()
+                }
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: onBreak ? "play.fill" : "cup.and.saucer.fill")
+                        .font(.system(size: 14, weight: .semibold))
+                    Text(I18n.t(lang, onBreak ? "focus_end_break" : "focus_break_5m"))
+                        .font(.system(size: 14, weight: .semibold))
+                }
+                .foregroundStyle(palette.textPrimary)
+                .frame(maxWidth: .infinity)
+                .frame(height: 52)
+                .background(Capsule().fill(palette.surfaceElevated))
+                .overlay(Capsule().strokeBorder(palette.border, lineWidth: 1))
+            }
+            .buttonStyle(.plain)
+
+            Button {
+                runtime.stopFocusSession()
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "stop.fill")
+                        .font(.system(size: 14, weight: .semibold))
+                    Text(I18n.t(lang, "focus_stop"))
+                        .font(.system(size: 14, weight: .semibold))
+                }
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity)
+                .frame(height: 52)
+                .background(Capsule().fill(palette.danger))
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    // MARK: - Session Complete Celebration Card
+    @ViewBuilder
+    private func completedSection(summary: SessionSummary) -> some View {
+        VStack(spacing: 16) {
+            PetSpriteView(
+                pet: runtime.activePet,
+                customURL: runtime.customSpriteURL(for: runtime.activePet),
+                mood: .celebrate,
+                size: 132
+            )
+
+            Text(I18n.t(lang, summary.reachedGoal ? "focus_done_title" : "focus_done_early"))
+                .font(.system(size: 24, weight: .bold))
+                .foregroundStyle(palette.textPrimary)
+
+            HStack(spacing: 10) {
+                MomentumCard(
+                    label: I18n.t(lang, "insights_total"),
+                    value: FocusEngine.formatCompactMinutes(summary.focusedSec, minSuffix: I18n.t(lang, "focus_minutes"))
+                )
+                MomentumCard(
+                    label: I18n.t(lang, "insights_blocks"),
+                    value: "\(summary.blockedCount)"
+                )
+            }
+
+            Button {
+                runtime.resetCompletedSession()
+            } label: {
+                Text(I18n.t(lang, "focus_new_session"))
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(palette.onAccent)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 52)
+                    .background(Capsule().fill(palette.accent))
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(22)
+        .frame(maxWidth: .infinity)
+        .background(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .fill(palette.surface)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .strokeBorder(palette.accent.opacity(0.5), lineWidth: 1.5)
+        )
+    }
+}
+
+private struct MomentumCard: View {
+    let label: String
+    let value: String
+
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(label)
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(palette.textMuted)
+                .lineLimit(1)
+            Text(value)
+                .font(.system(size: 18, weight: .bold))
+                .monospacedDigit()
+                .foregroundStyle(palette.textPrimary)
+                .lineLimit(1)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 9)
+        .background(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .fill(palette.surface)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .strokeBorder(palette.border, lineWidth: 1)
+        )
+    }
+}
+
+private struct PresetBentoCard: View {
+    let preset: Preset
+    let title: String
+    let selected: Bool
+    let action: () -> Void
+
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        let previewApps = Array((preset.allowApps.prefix(2) + preset.blockApps.prefix(1)).prefix(3))
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: 7) {
+                HStack {
+                    ZStack {
+                        Circle()
+                            .fill(selected ? palette.accent.opacity(0.22) : palette.surfaceElevated)
+                            .frame(width: 30, height: 30)
+                        Image(systemName: presetSymbolName(preset.iconKey))
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(selected ? palette.accent : palette.textSecondary)
+                    }
+                    Spacer()
+                    if preset.blockMode != .gentle {
+                        Image(systemName: "shield.lefthalf.filled")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(selected ? palette.accent : palette.textMuted)
+                    }
+                }
+
+                Text(title)
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(palette.textPrimary)
+                    .lineLimit(1)
+
+                HStack(spacing: 5) {
+                    ForEach(previewApps, id: \.self) { bundleId in
+                        AppIconTile(bundleId: bundleId, size: 20)
+                    }
+                }
+            }
+            .padding(11)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .fill(selected ? palette.accentContainer : palette.surface)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .strokeBorder(selected ? palette.accent : palette.border, lineWidth: selected ? 1.5 : 1)
+            )
+        }
+        .buttonStyle(.plain)
+    }
+}

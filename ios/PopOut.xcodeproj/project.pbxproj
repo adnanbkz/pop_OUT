@@ -1,0 +1,479 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		20E45B07CDD28153CA20922F /* PopOutApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 25A5A741668A5ECCF36B53A4 /* PopOutApp.swift */; };
+		A0FC6F450EC16B119DB2C8C6 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D60DDEEF20B19BD20EA575F /* Theme.swift */; };
+		7C4F404FB302E33403C0778A /* SpriteCanvas.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BE1A6D7251DEE9FD9C8D62C /* SpriteCanvas.swift */; };
+		303F2726A0C3C256AD5851C3 /* LocalStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2AB0E52AEC718A9E35CCA90A /* LocalStore.swift */; };
+		677BBE49BF18ACEBA775B377 /* NotificationManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 60908B3ABFD5EBD5F46C86C2 /* NotificationManager.swift */; };
+		DA10B5BCAEA72EE95E7B8688 /* ScreenTimeShieldManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2AD6E5AA5219EB4ABC12B03D /* ScreenTimeShieldManager.swift */; };
+		9A0F110F66B65758200ACB43 /* LiveActivityManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B64C003263C16D255B0D246 /* LiveActivityManager.swift */; };
+		081EF571BD4ACD3E6AD38BD4 /* AppRuntime.swift in Sources */ = {isa = PBXBuildFile; fileRef = 201582DB0F909F4B7C582891 /* AppRuntime.swift */; };
+		7F5E3A5DE2CE94F5F0B0BF93 /* FocusView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6737D7803C7625A17680918E /* FocusView.swift */; };
+		BA5BF34B4AAEB2D94E564572 /* PresetsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 14EEA7E4027161A107B0D108 /* PresetsView.swift */; };
+		6DD0100362A30D6000012D7E /* PetsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E37055E2E703E00E7B0729D8 /* PetsView.swift */; };
+		D1BEF63D013983342635C76D /* InsightsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC9B7AABDE9046164741A232 /* InsightsView.swift */; };
+		63227A9EEF3CEFE4FDEA69BA /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5526E6B234C4172E605ACFA5 /* SettingsView.swift */; };
+		BE9AC31E9C5C9D4E92A7A16F /* PopOutActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = C829EF35527F03A6EBB3159F /* PopOutActivityAttributes.swift */; };
+		EC2D19BBD254EDF1A8C10564 /* PopOutActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = C829EF35527F03A6EBB3159F /* PopOutActivityAttributes.swift */; };
+		638C5551683465062283295A /* PopOutLiveActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83A0F32B23ABC53A6D1CFDF7 /* PopOutLiveActivity.swift */; };
+		940D3A21BCA39549421BAAD8 /* PopOutWidgetsBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = E2ADA282BCE75386F1612646 /* PopOutWidgetsBundle.swift */; };
+		EFCAEC5485A85D213467E48C /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F0E0D8DBC09C3A05422655E4 /* Assets.xcassets */; };
+		FC0D4AE324C9E60F6B450B84 /* Pets in Resources */ = {isa = PBXBuildFile; fileRef = 971BD4FBEBD84213E15D59BC /* Pets */; };
+		4315F77652192B67484970ED /* Pets in Resources */ = {isa = PBXBuildFile; fileRef = F81F981D4B421451D63FE68C /* Pets */; };
+		06872E55F750D8A7CF497FC3 /* PopOutCore in Frameworks */ = {isa = PBXBuildFile; productRef = 916E1B58C285BE87B633D511 /* PopOutCore */; };
+		9CB22204A1774F57B3F2A66F /* PopOutWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = EB0A1B7B7CB787B80EFEB10C /* PopOutWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		60ED4B0B53612C4488AD8200 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 16EEAF57BAFC2A41CAB7C99A /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 08505FA8978AF28DC15EE23D;
+			remoteInfo = PopOutWidgets;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		E348BE248AB7B10FFD6CA20F /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				9CB22204A1774F57B3F2A66F /* PopOutWidgets.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		8F69C61A45E28A99C09C28F6 /* PopOut.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = PopOut.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		EB0A1B7B7CB787B80EFEB10C /* PopOutWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = PopOutWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		4BE1A6D7251DEE9FD9C8D62C /* SpriteCanvas.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PopOut/Components/SpriteCanvas.swift"; sourceTree = "<group>"; };
+		25A5A741668A5ECCF36B53A4 /* PopOutApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PopOut/PopOutApp.swift"; sourceTree = "<group>"; };
+		201582DB0F909F4B7C582891 /* AppRuntime.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PopOut/Services/AppRuntime.swift"; sourceTree = "<group>"; };
+		7B64C003263C16D255B0D246 /* LiveActivityManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PopOut/Services/LiveActivityManager.swift"; sourceTree = "<group>"; };
+		2AB0E52AEC718A9E35CCA90A /* LocalStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PopOut/Services/LocalStore.swift"; sourceTree = "<group>"; };
+		60908B3ABFD5EBD5F46C86C2 /* NotificationManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PopOut/Services/NotificationManager.swift"; sourceTree = "<group>"; };
+		2AD6E5AA5219EB4ABC12B03D /* ScreenTimeShieldManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PopOut/Services/ScreenTimeShieldManager.swift"; sourceTree = "<group>"; };
+		0D60DDEEF20B19BD20EA575F /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PopOut/Theme/Theme.swift"; sourceTree = "<group>"; };
+		6737D7803C7625A17680918E /* FocusView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PopOut/Views/FocusView.swift"; sourceTree = "<group>"; };
+		AC9B7AABDE9046164741A232 /* InsightsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PopOut/Views/InsightsView.swift"; sourceTree = "<group>"; };
+		E37055E2E703E00E7B0729D8 /* PetsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PopOut/Views/PetsView.swift"; sourceTree = "<group>"; };
+		14EEA7E4027161A107B0D108 /* PresetsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PopOut/Views/PresetsView.swift"; sourceTree = "<group>"; };
+		5526E6B234C4172E605ACFA5 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PopOut/Views/SettingsView.swift"; sourceTree = "<group>"; };
+		C829EF35527F03A6EBB3159F /* PopOutActivityAttributes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PopOutWidgets/PopOutActivityAttributes.swift"; sourceTree = "<group>"; };
+		83A0F32B23ABC53A6D1CFDF7 /* PopOutLiveActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PopOutWidgets/PopOutLiveActivity.swift"; sourceTree = "<group>"; };
+		E2ADA282BCE75386F1612646 /* PopOutWidgetsBundle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PopOutWidgets/PopOutWidgetsBundle.swift"; sourceTree = "<group>"; };
+		F0E0D8DBC09C3A05422655E4 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = "PopOut/Assets.xcassets"; sourceTree = "<group>"; };
+		971BD4FBEBD84213E15D59BC /* Pets */ = {isa = PBXFileReference; lastKnownFileType = folder; path = "PopOut/Resources/Pets"; sourceTree = "<group>"; };
+		F81F981D4B421451D63FE68C /* Pets */ = {isa = PBXFileReference; lastKnownFileType = folder; path = "PopOutWidgets/Resources/Pets"; sourceTree = "<group>"; };
+		40EC02C1BC319B85F98C16C2 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "PopOut/Info.plist"; sourceTree = "<group>"; };
+		5788B021FE3971B022318575 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "PopOutWidgets/Info.plist"; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		0E11BAECE2F0F99D25855549 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				06872E55F750D8A7CF497FC3 /* PopOutCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		829FFF72BA948AA9BE89668A /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		3C9D7F1ECE6B1C2C05B9A223 = {
+			isa = PBXGroup;
+			children = (
+				FDBDEEC77EA1DB023A30F615 /* PopOut */,
+				086ABDA395593A2F24BF8EBA /* PopOutWidgets */,
+				5ADE8A4128725EB9150C196B /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		5ADE8A4128725EB9150C196B /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				8F69C61A45E28A99C09C28F6 /* PopOut.app */,
+				EB0A1B7B7CB787B80EFEB10C /* PopOutWidgets.appex */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		FDBDEEC77EA1DB023A30F615 /* PopOut */ = {
+			isa = PBXGroup;
+			children = (
+				25A5A741668A5ECCF36B53A4,
+				0D60DDEEF20B19BD20EA575F,
+				4BE1A6D7251DEE9FD9C8D62C,
+				2AB0E52AEC718A9E35CCA90A,
+				60908B3ABFD5EBD5F46C86C2,
+				2AD6E5AA5219EB4ABC12B03D,
+				7B64C003263C16D255B0D246,
+				201582DB0F909F4B7C582891,
+				6737D7803C7625A17680918E,
+				14EEA7E4027161A107B0D108,
+				E37055E2E703E00E7B0729D8,
+				AC9B7AABDE9046164741A232,
+				5526E6B234C4172E605ACFA5,
+				F0E0D8DBC09C3A05422655E4,
+				971BD4FBEBD84213E15D59BC,
+				40EC02C1BC319B85F98C16C2,
+			);
+			name = PopOut;
+			sourceTree = "<group>";
+		};
+		086ABDA395593A2F24BF8EBA /* PopOutWidgets */ = {
+			isa = PBXGroup;
+			children = (
+				C829EF35527F03A6EBB3159F,
+				83A0F32B23ABC53A6D1CFDF7,
+				E2ADA282BCE75386F1612646,
+				F81F981D4B421451D63FE68C,
+				5788B021FE3971B022318575,
+			);
+			name = PopOutWidgets;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		4463214C206F029C3B6CF93B /* PopOut */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 81F49444CB2F6C145A55E68B /* Build configuration list for PBXNativeTarget "PopOut" */;
+			buildPhases = (
+				19DEBD7C556826355AD3BAB0 /* Sources */,
+				0E11BAECE2F0F99D25855549 /* Frameworks */,
+				A1C095E80DD6ECE2EEB4778A /* Resources */,
+				E348BE248AB7B10FFD6CA20F /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				4216B1085E7FA922CCF1386D /* PBXTargetDependency */,
+			);
+			name = PopOut;
+			packageProductDependencies = (
+				916E1B58C285BE87B633D511 /* PopOutCore */,
+			);
+			productName = PopOut;
+			productReference = 8F69C61A45E28A99C09C28F6 /* PopOut.app */;
+			productType = "com.apple.product-type.application";
+		};
+		08505FA8978AF28DC15EE23D /* PopOutWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 99CC6C157C94DD1B4C1A8CAF /* Build configuration list for PBXNativeTarget "PopOutWidgets" */;
+			buildPhases = (
+				ED8F4D439D24315DAF7DC364 /* Sources */,
+				829FFF72BA948AA9BE89668A /* Frameworks */,
+				DF49897287DF04F90294A10D /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = PopOutWidgets;
+			productName = PopOutWidgets;
+			productReference = EB0A1B7B7CB787B80EFEB10C /* PopOutWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		16EEAF57BAFC2A41CAB7C99A /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1600;
+				LastUpgradeCheck = 1600;
+			};
+			buildConfigurationList = 85F4F624983B0D41CA77EC42 /* Build configuration list for PBXProject "PopOut" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 3C9D7F1ECE6B1C2C05B9A223;
+			packageReferences = (
+				5FB0247003DB67A19740D9BA /* XCLocalSwiftPackageReference "PopOutCore" */,
+			);
+			productRefGroup = 5ADE8A4128725EB9150C196B /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				4463214C206F029C3B6CF93B /* PopOut */,
+				08505FA8978AF28DC15EE23D /* PopOutWidgets */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		A1C095E80DD6ECE2EEB4778A /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				EFCAEC5485A85D213467E48C /* Assets.xcassets in Resources */,
+				FC0D4AE324C9E60F6B450B84 /* Pets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		DF49897287DF04F90294A10D /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				4315F77652192B67484970ED /* Pets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		19DEBD7C556826355AD3BAB0 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				20E45B07CDD28153CA20922F /* PopOutApp.swift in Sources */,
+				A0FC6F450EC16B119DB2C8C6 /* Theme.swift in Sources */,
+				7C4F404FB302E33403C0778A /* SpriteCanvas.swift in Sources */,
+				303F2726A0C3C256AD5851C3 /* LocalStore.swift in Sources */,
+				677BBE49BF18ACEBA775B377 /* NotificationManager.swift in Sources */,
+				DA10B5BCAEA72EE95E7B8688 /* ScreenTimeShieldManager.swift in Sources */,
+				9A0F110F66B65758200ACB43 /* LiveActivityManager.swift in Sources */,
+				081EF571BD4ACD3E6AD38BD4 /* AppRuntime.swift in Sources */,
+				7F5E3A5DE2CE94F5F0B0BF93 /* FocusView.swift in Sources */,
+				BA5BF34B4AAEB2D94E564572 /* PresetsView.swift in Sources */,
+				6DD0100362A30D6000012D7E /* PetsView.swift in Sources */,
+				D1BEF63D013983342635C76D /* InsightsView.swift in Sources */,
+				63227A9EEF3CEFE4FDEA69BA /* SettingsView.swift in Sources */,
+				BE9AC31E9C5C9D4E92A7A16F /* PopOutActivityAttributes.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		ED8F4D439D24315DAF7DC364 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				EC2D19BBD254EDF1A8C10564 /* PopOutActivityAttributes.swift in Sources */,
+				638C5551683465062283295A /* PopOutLiveActivity.swift in Sources */,
+				940D3A21BCA39549421BAAD8 /* PopOutWidgetsBundle.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		4216B1085E7FA922CCF1386D /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 08505FA8978AF28DC15EE23D /* PopOutWidgets */;
+			targetProxy = 60ED4B0B53612C4488AD8200 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		F64BD0253F8E84C28779DEA8 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		CA96A018E4A4736A7CB9AABE /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		A7D5D50E2CCDA79B7F9F20D9 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = PopOut/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.2.0;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.adnanbkz.popout;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		63677A37EFA635F211C06BFF /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = PopOut/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.2.0;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.adnanbkz.popout;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		DC1FECB77C611E38DB11C739 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = PopOutWidgets/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 0.2.0;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.adnanbkz.popout.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		EC8C847EBD158DEBFF69C46A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = PopOutWidgets/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 0.2.0;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.adnanbkz.popout.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		85F4F624983B0D41CA77EC42 /* Build configuration list for PBXProject "PopOut" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F64BD0253F8E84C28779DEA8 /* Debug */,
+				CA96A018E4A4736A7CB9AABE /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		81F49444CB2F6C145A55E68B /* Build configuration list for PBXNativeTarget "PopOut" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A7D5D50E2CCDA79B7F9F20D9 /* Debug */,
+				63677A37EFA635F211C06BFF /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		99CC6C157C94DD1B4C1A8CAF /* Build configuration list for PBXNativeTarget "PopOutWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				DC1FECB77C611E38DB11C739 /* Debug */,
+				EC8C847EBD158DEBFF69C46A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		5FB0247003DB67A19740D9BA /* XCLocalSwiftPackageReference "PopOutCore" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = PopOutCore;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		916E1B58C285BE87B633D511 /* PopOutCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 5FB0247003DB67A19740D9BA /* XCLocalSwiftPackageReference "PopOutCore" */;
+			productName = PopOutCore;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 16EEAF57BAFC2A41CAB7C99A /* Project object */;
+}
