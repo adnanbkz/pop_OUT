@@ -146,4 +146,12 @@ final class PopOutCoreTests: XCTestCase {
         XCTAssertFalse(recovered.presets.isEmpty)
         XCTAssertEqual(recovered.settings.petId, "pip")
     }
+
+    func testBuiltInPetsCoverAllThreeArtStyles() {
+        let pets = AppCatalog.builtInPets
+        XCTAssertEqual(pets.count, 10)
+        XCTAssertEqual(pets.filter { $0.style == .cozy }.count, 5)
+        XCTAssertEqual(pets.filter { $0.style == .pixel && $0.pixelated }.count, 3)
+        XCTAssertEqual(pets.filter { $0.style == .studio }.count, 2)
+    }
 }

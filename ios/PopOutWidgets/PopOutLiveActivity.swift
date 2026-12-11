@@ -105,11 +105,13 @@ private struct PetAvatarBadge: View {
     let size: CGFloat
 
     var body: some View {
-        let validId = ["pip", "miso", "ollie"].contains(petId) ? petId : "pip"
+        let knownIds: Set<String> = ["pip", "miso", "ollie", "boba", "kero", "bitty", "byte", "nori", "kuma", "axo"]
+        let pixelIds: Set<String> = ["bitty", "byte", "nori"]
+        let validId = knownIds.contains(petId) ? petId : "pip"
         if let path = Bundle.main.path(forResource: "avatar", ofType: "png", inDirectory: "Pets/\(validId)"),
            let uiImage = UIImage(contentsOfFile: path) {
             Image(uiImage: uiImage)
-                .interpolation(.low)
+                .interpolation(pixelIds.contains(validId) ? .none : .high)
                 .resizable()
                 .scaledToFit()
                 .frame(width: size, height: size)

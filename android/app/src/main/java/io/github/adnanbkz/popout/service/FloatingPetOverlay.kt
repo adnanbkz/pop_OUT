@@ -361,7 +361,7 @@ class FloatingPetOverlay(
         if (currentPetId != pet.id) {
             currentPetId = pet.id
             val bmp = loadSpriteBitmap(pet, customSpriteFile)
-            sView.setBitmap(bmp)
+            sView.setBitmap(bmp, pixelated = pet.pixelated)
         }
         val petPx = dp(size.dp)
         val lp = sView.layoutParams
@@ -461,8 +461,10 @@ class FloatingPetOverlay(
             }
         }
 
-        fun setBitmap(bmp: Bitmap?) {
+        fun setBitmap(bmp: Bitmap?, pixelated: Boolean = false) {
             sheet = bmp
+            bitmapPaint.isFilterBitmap = !pixelated
+            bitmapPaint.isAntiAlias = !pixelated
             invalidate()
         }
 

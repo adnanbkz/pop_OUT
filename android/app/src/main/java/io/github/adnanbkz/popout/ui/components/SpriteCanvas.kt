@@ -184,7 +184,7 @@ fun PetSpriteView(
                     srcSize = IntSize(fw, fh),
                     dstOffset = IntOffset(pad, (pad - lift).toInt()),
                     dstSize = dstSize,
-                    filterQuality = FilterQuality.Low
+                    filterQuality = if (pet.pixelated) FilterQuality.None else FilterQuality.High
                 )
             }
         }

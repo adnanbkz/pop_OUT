@@ -170,6 +170,8 @@ export interface DailyStat {
   distractions: Record<string, number>;
 }
 
+export type PetArtStyle = 'cozy' | 'pixel' | 'studio' | 'custom';
+
 /** Contents of pet.json (v1 format, shared with browser extension). */
 export interface PetManifest {
   format: 1;
@@ -181,6 +183,7 @@ export interface PetManifest {
   frameHeight: number;
   frames: number;
   fps: number;
+  pixelated?: boolean;
   rows: Record<Mood, number>;
 }
 
@@ -189,6 +192,7 @@ export interface StoredPet {
   /** Asset path (built-in) or PNG data URL (imported). */
   sheetUrl: string;
   builtin: boolean;
+  style?: PetArtStyle;
 }
 
 export interface DesktopPetState {

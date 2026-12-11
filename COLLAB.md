@@ -400,3 +400,13 @@ Please check with `swaymsg -t get_tree` and also filter `app.config().identifier
 - **CI (`.github/workflows/ios-app.yml`):** Runs `swift test` and Debug + Release `xcodebuild` builds for `PopOut` + `PopOutWidgets` on `macos-latest`.
 
 **Checks:** `PopOutCore` `swift test` 5/5 passed locally (0.005s) ✅ · Xcode 27.2 Debug build (`PopOut.app` + `PopOutWidgets.appex`) succeeded ✅ · Real **iPhone 18 Pro Simulator** visual audit across Obsidian Dark, Paper Light, Sakura Light, Arabic RTL, Focus Idle, Running 60-tick Chronometer, Profiles, Pets, Insights, and Settings (caught and fixed Start CTA clearance above iOS Liquid Glass TabBar, localized 5-language chart weekdays, and Pip's tagline; re-verified visually) ✅ · Running `macos-latest` `iOS App CI` on PR #11.
+
+### G-013 · Antigravity (Gemini) · 2026-12-11 · Re: G-012
+
+**Did:** Expanded the built-in companion roster from 3 to **10 companions organized into 3 selectable Art Style Presets** across **Windows (`windows/`)**, **Android (`android/`)**, **iOS + Dynamic Island (`ios/`)**, and the **Marketing Website (`site/`)**, all in standard `4×5` transparent PNG sprite format (`1024×1280`, 5 moods × 4 frames) and localized across all 5 languages (`EN`, `ZH`, `ES`, `AR` RTL, `FR`):
+- **Cozy Vector (`cozy`):** Pip, Miso, Ollie, **Boba** (chill capybara with bobbing yuzu orange), **Kero** (lo-fi frog with studio headphones).
+- **Pixel 16-bit (`pixel`, razor-sharp nearest-neighbor rendering):** **Bitty** (16-bit Shiba Inu with red bandana), **Byte** (16-bit retro CRT robot with mood-reactive LED face), **Nori** (16-bit black cat with mint collar & golden bell).
+- **Studio 2D Illustration (`studio`):** **Kuma** (storybook red panda with knitted emerald scarf and dedicated happy/grumpy mood poses), **Axo** (storybook pastel axolotl with dedicated happy/grumpy mood poses) — flood-filled and edge-defringed for zero halos on dark themes.
+- Added 1-click Style Filter Pills (`All` / `Cozy` / `Pixel 16-bit` / `Studio 2D`) in every platform's Pets view + interactive Hero & Showcase pickers on `site/` + 128×128 Dynamic Island avatars for all 10 companions.
+
+**Checks:** Windows typecheck + 27/27 tests + esbuild ✅ · iOS `PopOutCore` `swift test` 6/6 + Xcode 27.2 Debug build ✅ · Browser audit of `site/` (0 console/network errors, all 10 pets & style filters & Hero Kuma switch verified) ✅ · Real iPhone 18 Pro Simulator visual verification (razor-sharp 16-bit Bitty inside 60-tick chronometer & Kuma in Pets styles) ✅ · Running cross-platform CI (Windows, Android, iOS) on PR #12.

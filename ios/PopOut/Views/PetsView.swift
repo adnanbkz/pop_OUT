@@ -10,8 +10,21 @@ struct PetsView: View {
     @Environment(\.appLang) private var lang
 
     @State private var previewMood: Mood = .idle
+    @State private var selectedStyle: PetArtStyle? = nil
     @State private var pickedPhoto: PhotosPickerItem?
     @State private var copiedPrompt = false
+
+    private var filteredPets: [PetDescriptor] {
+        guard let selectedStyle else { return runtime.allPets }
+        return runtime.allPets.filter { !$0.isBuiltIn || $0.style == selectedStyle }
+    }
+
+    private let styleOptions: [(PetArtStyle?, String)] = [
+        (nil, "pet_style_all"),
+        (.cozy, "pet_style_cozy"),
+        (.pixel, "pet_style_pixel"),
+        (.studio, "pet_style_studio")
+    ]
 
     private let moodEntries: [(Mood, String)] = [
         (.idle, "mood_idle"),
@@ -69,9 +82,31 @@ struct PetsView: View {
                 .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(palette.surface))
                 .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(palette.border, lineWidth: 1))
 
+                // Companion Art Style Filter Pills (All / Cozy / Pixel 16-bit / Studio 2D)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(styleOptions, id: \.1) { entry in
+                            let active = selectedStyle == entry.0
+                            Button {
+                                runtime.triggerSelectionHaptic()
+                                selectedStyle = entry.0
+                            } label: {
+                                Text(I18n.t(lang, entry.1))
+                                    .font(.system(size: 13, weight: .semibold))
+                                    .foregroundStyle(active ? palette.onAccent : palette.textPrimary)
+                                    .padding(.horizontal, 14)
+                                    .frame(height: 38)
+                                    .background(Capsule().fill(active ? palette.accent : palette.surface))
+                                    .overlay(Capsule().strokeBorder(active ? palette.accent : palette.border, lineWidth: 1))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+
                 // Companion Selector 2-Col Grid
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
-                    ForEach(runtime.allPets) { pet in
+                    ForEach(filteredPets) { pet in
                         let selected = pet.id == runtime.activePet.id
                         Button {
                             runtime.triggerSelectionHaptic()

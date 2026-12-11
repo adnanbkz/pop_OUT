@@ -1,16 +1,32 @@
 // Pet format v1 helpers shared with pop_OUT browser extension.
 // Includes MAX_FPS = 12 cap and built-in ID collision protection (pip, pop_miso, pop_ollie).
-import type { Mood, PetManifest, StoredPet } from './types';
+import type { Mood, PetArtStyle, PetManifest, StoredPet } from './types';
 
 export const MOODS: Mood[] = ['idle', 'happy', 'alert', 'annoyed', 'celebrate'];
 export const FRAME = 256;
 export const FRAMES = 4;
 export const MAX_FPS = 12;
 
-export const BUILTIN_PET_DEFS: Array<{ id: string; folder: string; name: string }> = [
-  { id: 'pip', folder: 'pip', name: 'Pip' },
-  { id: 'pop_miso', folder: 'miso', name: 'Miso' },
-  { id: 'pop_ollie', folder: 'ollie', name: 'Ollie' },
+export const BUILTIN_PET_DEFS: Array<{
+  id: string;
+  folder: string;
+  name: string;
+  style: Exclude<PetArtStyle, 'custom'>;
+  pixelated?: boolean;
+}> = [
+  // Cozy Vector
+  { id: 'pip', folder: 'pip', name: 'Pip', style: 'cozy' },
+  { id: 'pop_miso', folder: 'miso', name: 'Miso', style: 'cozy' },
+  { id: 'pop_ollie', folder: 'ollie', name: 'Ollie', style: 'cozy' },
+  { id: 'pop_boba', folder: 'boba', name: 'Boba', style: 'cozy' },
+  { id: 'pop_kero', folder: 'kero', name: 'Kero', style: 'cozy' },
+  // Pixel 16-bit
+  { id: 'pop_bitty', folder: 'bitty', name: 'Bitty', style: 'pixel', pixelated: true },
+  { id: 'pop_byte', folder: 'byte', name: 'Byte', style: 'pixel', pixelated: true },
+  { id: 'pop_nori', folder: 'nori', name: 'Nori', style: 'pixel', pixelated: true },
+  // Studio 2D Illustration
+  { id: 'pop_kuma', folder: 'kuma', name: 'Kuma', style: 'studio' },
+  { id: 'pop_axo', folder: 'axo', name: 'Axo', style: 'studio' },
 ];
 
 export const BUILTIN_PET_IDS = BUILTIN_PET_DEFS.map((d) => d.id);
@@ -135,7 +151,7 @@ export function spriteStyle(m: PetManifest, sheetUrl: string, mood: Mood, size: 
   const rows = Math.max(...Object.values(m.rows)) + 1;
   const fps = safeFps(m.fps);
   const dur = Number((m.frames / fps).toFixed(3));
-  return [
+  const rules = [
     `width:${size}px`,
     `height:${size}px`,
     `background-image:url("${sheetUrl}")`,
@@ -144,7 +160,9 @@ export function spriteStyle(m: PetManifest, sheetUrl: string, mood: Mood, size: 
     `background-position:0 ${-row * size}px`,
     `--pop-w:${-size * m.frames}px`,
     `animation:pop-sprite ${dur}s steps(${m.frames}) infinite`,
-  ].join(';');
+  ];
+  if (m.pixelated) rules.push('image-rendering:pixelated');
+  return rules.join(';');
 }
 
 export const spriteKeyframes = `@keyframes pop-sprite{from{background-position-x:0}to{background-position-x:var(--pop-w)}}
@@ -157,9 +175,15 @@ export async function loadBuiltinPets(): Promise<StoredPet[]> {
         const res = await fetch(`pets/${def.folder}/pet.json`);
         const manifest = (await res.json()) as PetManifest;
         return {
-          manifest: { ...manifest, id: def.id, fps: safeFps(manifest.fps) },
+          manifest: {
+            ...manifest,
+            id: def.id,
+            fps: safeFps(manifest.fps),
+            pixelated: def.pixelated ?? manifest.pixelated,
+          },
           sheetUrl: `pets/${def.folder}/${manifest.sheet}`,
           builtin: true,
+          style: def.style,
         };
       } catch {
         return {
@@ -172,10 +196,12 @@ export async function loadBuiltinPets(): Promise<StoredPet[]> {
             frameHeight: FRAME,
             frames: FRAMES,
             fps: 6,
+            pixelated: def.pixelated,
             rows: { idle: 0, happy: 1, alert: 2, annoyed: 3, celebrate: 4 },
           },
           sheetUrl: `pets/${def.folder}/sprites.png`,
           builtin: true,
+          style: def.style,
         };
       }
     }),

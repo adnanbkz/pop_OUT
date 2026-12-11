@@ -106,8 +106,11 @@
           <div class="stage-controls">
             <div class="control-row" role="group" aria-label="Choose companion">
               <button type="button" class="brutal-chip active" data-hero-pet="pip">Pip</button>
-              <button type="button" class="brutal-chip" data-hero-pet="miso">Miso</button>
-              <button type="button" class="brutal-chip" data-hero-pet="ollie">Ollie</button>
+              <button type="button" class="brutal-chip" data-hero-pet="boba">Boba</button>
+              <button type="button" class="brutal-chip" data-hero-pet="bitty">Bitty</button>
+              <button type="button" class="brutal-chip" data-hero-pet="byte">Byte</button>
+              <button type="button" class="brutal-chip" data-hero-pet="kuma">Kuma</button>
+              <button type="button" class="brutal-chip" data-hero-pet="axo">Axo</button>
             </div>
             <div class="control-row" role="group" aria-label="Test pet reaction">
               <button type="button" class="brutal-chip mood-chip active" data-demo-scene="focus" data-i18n="demoFocus">Focus</button>
@@ -181,32 +184,75 @@
       <div class="container">
         <div class="pets-head">
           <h2 class="section-title" data-i18n="petsTitle">Meet your focus crew</h2>
-          <div class="mood-bar" role="group" aria-label="Preview mood">
-            <button type="button" class="brutal-chip active" data-showcase-mood="idle" data-i18n="moodIdle">Idle</button>
-            <button type="button" class="brutal-chip" data-showcase-mood="happy" data-i18n="moodHappy">Happy</button>
-            <button type="button" class="brutal-chip" data-showcase-mood="alert" data-i18n="moodAlert">Alert</button>
-            <button type="button" class="brutal-chip" data-showcase-mood="annoyed" data-i18n="moodAnnoyed">Annoyed</button>
-            <button type="button" class="brutal-chip" data-showcase-mood="celebrate" data-i18n="moodCelebrate">Celebrate</button>
+          <div class="pets-controls-stack">
+            <div class="mood-bar" role="group" aria-label="Companion art style">
+              <button type="button" class="brutal-chip active" data-showcase-style="all" data-i18n="styleAll">All (10)</button>
+              <button type="button" class="brutal-chip" data-showcase-style="cozy" data-i18n="styleCozy">Cozy</button>
+              <button type="button" class="brutal-chip" data-showcase-style="pixel" data-i18n="stylePixel">Pixel 16-bit</button>
+              <button type="button" class="brutal-chip" data-showcase-style="studio" data-i18n="styleStudio">Studio 2D</button>
+            </div>
+            <div class="mood-bar" role="group" aria-label="Preview mood">
+              <button type="button" class="brutal-chip active" data-showcase-mood="idle" data-i18n="moodIdle">Idle</button>
+              <button type="button" class="brutal-chip" data-showcase-mood="happy" data-i18n="moodHappy">Happy</button>
+              <button type="button" class="brutal-chip" data-showcase-mood="alert" data-i18n="moodAlert">Alert</button>
+              <button type="button" class="brutal-chip" data-showcase-mood="annoyed" data-i18n="moodAnnoyed">Annoyed</button>
+              <button type="button" class="brutal-chip" data-showcase-mood="celebrate" data-i18n="moodCelebrate">Celebrate</button>
+            </div>
           </div>
         </div>
 
         <div class="pets-grid">
-          <div class="pet-showcase-card reveal">
+          <div class="pet-showcase-card reveal" data-style="cozy" data-pick-pet="pip">
             <span class="pet-sprite showcase-sprite" data-pet="pip" data-mood="idle"></span>
             <h3>Pip</h3>
-            <span class="pet-tag" data-i18n="petPipTag">BUILT-IN · BLOB</span>
+            <span class="pet-tag" data-i18n="petPipTag">COZY · SPROUT</span>
           </div>
-          <div class="pet-showcase-card reveal">
+          <div class="pet-showcase-card reveal" data-style="cozy" data-pick-pet="miso">
             <span class="pet-sprite showcase-sprite" data-pet="miso" data-mood="idle"></span>
             <h3>Miso</h3>
-            <span class="pet-tag" data-i18n="petMisoTag">BUILT-IN · CAT</span>
+            <span class="pet-tag" data-i18n="petMisoTag">COZY · CAT</span>
           </div>
-          <div class="pet-showcase-card reveal">
+          <div class="pet-showcase-card reveal" data-style="cozy" data-pick-pet="ollie">
             <span class="pet-sprite showcase-sprite" data-pet="ollie" data-mood="idle"></span>
             <h3>Ollie</h3>
-            <span class="pet-tag" data-i18n="petOllieTag">BUILT-IN · OWL</span>
+            <span class="pet-tag" data-i18n="petOllieTag">COZY · OWL</span>
           </div>
-          <a href="https://github.com/adnanbkz/pop_OUT/blob/main/docs/PET_FORMAT.md" target="_blank" rel="noopener noreferrer" class="pet-showcase-card custom-pet-card reveal">
+          <div class="pet-showcase-card reveal" data-style="cozy" data-pick-pet="boba">
+            <span class="pet-sprite showcase-sprite" data-pet="boba" data-mood="idle"></span>
+            <h3>Boba</h3>
+            <span class="pet-tag" data-i18n="petBobaTag">COZY · CAPYBARA</span>
+          </div>
+          <div class="pet-showcase-card reveal" data-style="cozy" data-pick-pet="kero">
+            <span class="pet-sprite showcase-sprite" data-pet="kero" data-mood="idle"></span>
+            <h3>Kero</h3>
+            <span class="pet-tag" data-i18n="petKeroTag">COZY · LO-FI FROG</span>
+          </div>
+          <div class="pet-showcase-card reveal" data-style="pixel" data-pick-pet="bitty">
+            <span class="pet-sprite showcase-sprite" data-pet="bitty" data-mood="idle"></span>
+            <h3>Bitty</h3>
+            <span class="pet-tag" data-i18n="petBittyTag">PIXEL 16-BIT · SHIBA</span>
+          </div>
+          <div class="pet-showcase-card reveal" data-style="pixel" data-pick-pet="byte">
+            <span class="pet-sprite showcase-sprite" data-pet="byte" data-mood="idle"></span>
+            <h3>Byte</h3>
+            <span class="pet-tag" data-i18n="petByteTag">PIXEL 16-BIT · ROBOT</span>
+          </div>
+          <div class="pet-showcase-card reveal" data-style="pixel" data-pick-pet="nori">
+            <span class="pet-sprite showcase-sprite" data-pet="nori" data-mood="idle"></span>
+            <h3>Nori</h3>
+            <span class="pet-tag" data-i18n="petNoriTag">PIXEL 16-BIT · CAT</span>
+          </div>
+          <div class="pet-showcase-card reveal" data-style="studio" data-pick-pet="kuma">
+            <span class="pet-sprite showcase-sprite" data-pet="kuma" data-mood="idle"></span>
+            <h3>Kuma</h3>
+            <span class="pet-tag" data-i18n="petKumaTag">STUDIO 2D · RED PANDA</span>
+          </div>
+          <div class="pet-showcase-card reveal" data-style="studio" data-pick-pet="axo">
+            <span class="pet-sprite showcase-sprite" data-pet="axo" data-mood="idle"></span>
+            <h3>Axo</h3>
+            <span class="pet-tag" data-i18n="petAxoTag">STUDIO 2D · AXOLOTL</span>
+          </div>
+          <a href="https://github.com/adnanbkz/pop_OUT/blob/main/docs/PET_FORMAT.md" target="_blank" rel="noopener noreferrer" class="pet-showcase-card custom-pet-card reveal" data-style="all">
             <span class="custom-plus" aria-hidden="true">+</span>
             <h3 data-i18n="petCustomTitle">Your Pet</h3>
             <span class="pet-tag" data-i18n="petCustomTag">4×5 PNG SPRITE</span>
