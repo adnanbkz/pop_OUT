@@ -93,6 +93,9 @@ android {
             "NewerVersionAvailable",
             "AndroidGradlePluginVersion"
         )
+        // A colour status-bar icon renders as a blob, and a missing themed icon looks broken on
+        // Android 13+; fail the build instead of leaving a warning nobody reads.
+        error += setOf("IconColors", "MonochromeLauncherIcon")
     }
 
     packaging {
