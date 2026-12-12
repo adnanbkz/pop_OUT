@@ -9,7 +9,7 @@ Built with **Tauri 2 + native Win32 APIs (`windows-sys`)**, `pop_OUT for Windows
 ## Highlights
 
 - **Zero-polling native Win32 tracking (~0% CPU):**
-  Uses `SetWinEventHook` (`EVENT_SYSTEM_FOREGROUND` + foreground-filtered `EVENT_OBJECT_NAMECHANGE`) on a sleeping Win32 message thread. Windows notifies `pop_OUT` the instant you switch apps (e.g. `Code.exe` → `Discord.exe`) or switch tabs in Edge, Chrome, Firefox, Brave, Opera, or Arc.
+  Uses `SetWinEventHook` (`EVENT_SYSTEM_FOREGROUND` + an `EVENT_OBJECT_NAMECHANGE` hook that listens only to the app in front and moves with it) on a sleeping Win32 message thread, so title changes in background apps never wake `pop_OUT` up. Windows notifies `pop_OUT` the instant you switch apps (e.g. `Code.exe` → `Discord.exe`) or switch tabs in Edge, Chrome, Firefox, Brave, Opera, or Arc.
 - **Native idle detection:** Uses Win32 `GetLastInputInfo` to automatically pause your focus timer when you step away from keyboard/mouse.
 - **Transparent always-on-top floating pet overlay:**
   When you stay off-track past your grace period, your animated companion (**Pip**, **Miso**, **Ollie**, or your own AI-generated 2D pet) pops out cleanly above the Windows taskbar without stealing keyboard focus — with *"I'm back on it"*, *"5 min break"*, and *"Allow once"* buttons.

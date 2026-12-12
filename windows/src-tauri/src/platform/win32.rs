@@ -3,14 +3,18 @@
 // Zero polling loops:
 // - SetWinEventHook(EVENT_SYSTEM_FOREGROUND) notifies us the instant the user switches apps.
 // - SetWinEventHook(EVENT_OBJECT_NAMECHANGE) notifies us the instant the foreground window
-//   title changes (e.g. switching browser tabs in Edge, Chrome, Firefox, or Brave).
+//   title changes (e.g. switching browser tabs in Edge, Chrome, Firefox, or Brave). This hook
+//   only listens to the app in front: it is moved to the new app on every switch, so title
+//   changes elsewhere (busy apps update theirs all the time) never wake pop_OUT up.
 // - GetLastInputInfo queries system-wide keyboard/mouse idle duration in microseconds.
 // - HKCU\Software\Microsoft\Windows\CurrentVersion\Run manages optional launch at startup.
 // - A hidden window receives sleep/wake, sign-out/shutdown and unlock notifications, and,
 //   only while a session is idle, a one-shot hook reports the first real mouse move.
 
 use super::shield::is_protected_process;
-use super::{basename_from_path, now_millis, ActiveWindowInfo, RunningAppInfo, SystemEvent};
+use super::{
+    basename_from_path, now_millis, title_watch_pid, ActiveWindowInfo, RunningAppInfo, SystemEvent,
+};
 use std::cell::Cell;
 use std::ffi::OsString;
 use std::os::windows::ffi::OsStringExt;
@@ -33,7 +37,8 @@ use windows_sys::Win32::System::RemoteDesktop::{
 };
 use windows_sys::Win32::System::SystemInformation::GetTickCount;
 use windows_sys::Win32::System::Threading::{
-    GetCurrentThreadId, OpenProcess, QueryFullProcessImageNameW, PROCESS_QUERY_LIMITED_INFORMATION,
+    GetCurrentProcessId, GetCurrentThreadId, OpenProcess, QueryFullProcessImageNameW,
+    PROCESS_QUERY_LIMITED_INFORMATION,
 };
 use windows_sys::Win32::UI::Accessibility::{SetWinEventHook, UnhookWinEvent, HWINEVENTHOOK};
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO};
@@ -43,9 +48,9 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
     IsWindow, IsWindowVisible, PostMessageW, PostThreadMessageW, RegisterClassW,
     SetForegroundWindow, ShowWindow, TranslateMessage, EVENT_OBJECT_LOCATIONCHANGE,
     EVENT_OBJECT_NAMECHANGE, EVENT_SYSTEM_FOREGROUND, MSG, OBJID_CURSOR, OBJID_WINDOW,
-    PBT_APMRESUMEAUTOMATIC, PBT_APMSUSPEND, SW_MINIMIZE, SW_RESTORE, WINEVENT_OUTOFCONTEXT, WM_APP,
-    WM_CLOSE, WM_DISPLAYCHANGE, WM_POWERBROADCAST, WM_QUERYENDSESSION, WM_WTSSESSION_CHANGE,
-    WNDCLASSW, WS_OVERLAPPED, WTS_SESSION_UNLOCK,
+    PBT_APMRESUMEAUTOMATIC, PBT_APMSUSPEND, SW_MINIMIZE, SW_RESTORE, WINEVENT_OUTOFCONTEXT,
+    WINEVENT_SKIPOWNPROCESS, WM_APP, WM_CLOSE, WM_DISPLAYCHANGE, WM_POWERBROADCAST,
+    WM_QUERYENDSESSION, WM_WTSSESSION_CHANGE, WNDCLASSW, WS_OVERLAPPED, WTS_SESSION_UNLOCK,
 };
 
 const RUN_SUBKEY: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\Run";
@@ -53,6 +58,14 @@ const RUN_VALUE_NAME: &str = "pop_OUT";
 
 static EVENT_TX: OnceLock<mpsc::Sender<ActiveWindowInfo>> = OnceLock::new();
 static LAST_ALLOWED_HWND: AtomicIsize = AtomicIsize::new(0);
+/// Posted to the window-hook thread with the new foreground app's process id.
+const WM_APP_FOLLOW_TITLES: u32 = WM_APP + 2;
+
+thread_local! {
+    // Live on the window-hook thread, which installs and moves the title hook.
+    static TITLE_HOOK: Cell<HWINEVENTHOOK> = const { Cell::new(null_mut()) };
+    static TITLE_PID: Cell<u32> = const { Cell::new(0) };
+}
 
 fn to_wide_null(s: &str) -> Vec<u16> {
     s.encode_utf16().chain(std::iter::once(0)).collect()
@@ -212,7 +225,15 @@ unsafe extern "system" fn win_event_proc(
     if hwnd.is_null() {
         return;
     }
-    // For title changes (browser tabs), ignore non-foreground or child-element updates.
+    if event == EVENT_SYSTEM_FOREGROUND {
+        // Move the title hook to the app now in front. Done from the message loop, not here,
+        // so a hook is never removed from inside a callback.
+        let mut pid: u32 = 0;
+        GetWindowThreadProcessId(hwnd, &mut pid);
+        PostThreadMessageW(GetCurrentThreadId(), WM_APP_FOLLOW_TITLES, pid as usize, 0);
+    }
+    // For title changes (browser tabs), ignore non-foreground or child-element updates
+    // (the app in front may have other windows, and its controls have names too).
     if event == EVENT_OBJECT_NAMECHANGE {
         if id_object != OBJID_WINDOW || id_child != 0 {
             return;
@@ -227,6 +248,36 @@ unsafe extern "system" fn win_event_proc(
         let info = inspect_hwnd(hwnd);
         let _ = tx.send(info);
     }
+}
+
+/// Listen to title changes of process `pid` only (none for pop_OUT itself or no window).
+/// Runs on the window-hook thread.
+unsafe fn follow_titles(foreground_pid: u32) {
+    let want = title_watch_pid(foreground_pid, GetCurrentProcessId());
+    TITLE_HOOK.with(|hook| {
+        TITLE_PID.with(|followed| {
+            if !hook.get().is_null() && Some(followed.get()) == want {
+                return;
+            }
+            if !hook.get().is_null() {
+                UnhookWinEvent(hook.get());
+                hook.set(null_mut());
+            }
+            followed.set(0);
+            if let Some(pid) = want {
+                hook.set(SetWinEventHook(
+                    EVENT_OBJECT_NAMECHANGE,
+                    EVENT_OBJECT_NAMECHANGE,
+                    null_mut(),
+                    Some(win_event_proc),
+                    pid,
+                    0,
+                    WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS,
+                ));
+                followed.set(pid);
+            }
+        });
+    });
 }
 
 pub fn start_window_monitor<F>(on_change: F)
@@ -268,15 +319,12 @@ where
                 0,
                 WINEVENT_OUTOFCONTEXT,
             );
-            let title_hook = SetWinEventHook(
-                EVENT_OBJECT_NAMECHANGE,
-                EVENT_OBJECT_NAMECHANGE,
-                null_mut(),
-                Some(win_event_proc),
-                0,
-                0,
-                WINEVENT_OUTOFCONTEXT,
-            );
+            let fg = GetForegroundWindow();
+            if !fg.is_null() {
+                let mut pid: u32 = 0;
+                GetWindowThreadProcessId(fg, &mut pid);
+                follow_titles(pid);
+            }
 
             // Push initial active window immediately
             if let Some(tx) = EVENT_TX.get() {
@@ -285,6 +333,10 @@ where
 
             let mut msg: MSG = std::mem::zeroed();
             while GetMessageW(&mut msg, null_mut(), 0, 0) > 0 {
+                if msg.hwnd.is_null() && msg.message == WM_APP_FOLLOW_TITLES {
+                    follow_titles(msg.wParam as u32);
+                    continue;
+                }
                 TranslateMessage(&msg);
                 DispatchMessageW(&msg);
             }
@@ -292,9 +344,7 @@ where
             if !fg_hook.is_null() {
                 UnhookWinEvent(fg_hook);
             }
-            if !title_hook.is_null() {
-                UnhookWinEvent(title_hook);
-            }
+            follow_titles(0);
         })
         .ok();
 }

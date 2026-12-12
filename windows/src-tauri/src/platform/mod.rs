@@ -36,6 +36,13 @@ pub fn now_millis() -> u64 {
         .unwrap_or(0)
 }
 
+/// Which process the window-title hook should listen to, given the app now in front:
+/// that app, or none when it is pop_OUT itself (its own titles don't matter) or unknown (0).
+#[cfg_attr(not(windows), allow(dead_code))]
+pub(crate) fn title_watch_pid(foreground_pid: u32, own_pid: u32) -> Option<u32> {
+    (foreground_pid != 0 && foreground_pid != own_pid).then_some(foreground_pid)
+}
+
 /// Extract the executable file name (e.g. "Code.exe") from a full Windows or Unix path.
 pub fn basename_from_path(path: &str) -> String {
     path.rsplit(['\\', '/'])
@@ -208,6 +215,13 @@ pub fn enforce_window_shield(expected_process: &str, close_app: bool) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn title_hook_follows_only_the_app_in_front() {
+        assert_eq!(title_watch_pid(4242, 100), Some(4242));
+        assert_eq!(title_watch_pid(100, 100), None);
+        assert_eq!(title_watch_pid(0, 100), None);
+    }
 
     #[test]
     fn extracts_windows_exe_basename() {
