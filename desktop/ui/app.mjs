@@ -180,7 +180,7 @@ function addSelected(id) {
   render();
 }
 
-/** Every open app not yet in the list, as one-click "+ app" buttons. */
+/** Every open app not yet in the list, as one-click "app +" buttons. */
 function updateOpenApps(labels) {
   const open = (snapshot.openApps ?? []).filter((id) => !selectedApps.has(id.toLowerCase()));
   const offered = sortByName(open, appInfo, locale);

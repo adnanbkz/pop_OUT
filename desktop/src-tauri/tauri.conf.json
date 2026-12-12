@@ -38,7 +38,7 @@
     "homepage": "https://github.com/adnanbkz/pop_OUT",
     "copyright": "Copyright (c) 2026 Adnan (adnanbkz)",
     "license": "MIT",
-    "licenseFile": "../../LICENSE",
+    "licenseFile": "../LICENSE",
     "category": "Productivity",
     "shortDescription": "Focus companion: the timer runs only in your work apps",
     "longDescription": "pop_OUT is a small focus companion. Name a task, pick the apps you work in, and the timer only moves while you use them. Drift to something else and Pip, its pet, sends a gentle desktop notification to bring you back. It pauses while you are away or the screen is locked. Everything stays on your computer: no account, no network, no tracking.",
@@ -46,20 +46,20 @@
       "deb": {
         "desktopTemplate": "packaging/pop_OUT.desktop",
         "files": {
-          "/usr/share/doc/pop-out/copyright": "../../LICENSE",
+          "/usr/share/doc/pop-out/copyright": "../LICENSE",
           "/usr/share/doc/pop-out/THIRD_PARTY_NOTICES.md": "../THIRD_PARTY_NOTICES.md"
         }
       },
       "rpm": {
         "desktopTemplate": "packaging/pop_OUT.desktop",
         "files": {
-          "/usr/share/licenses/pop-out/LICENSE": "../../LICENSE",
+          "/usr/share/licenses/pop-out/LICENSE": "../LICENSE",
           "/usr/share/doc/pop-out/THIRD_PARTY_NOTICES.md": "../THIRD_PARTY_NOTICES.md"
         }
       },
       "appimage": {
         "files": {
-          "/usr/share/doc/pop-out/LICENSE": "../../LICENSE",
+          "/usr/share/doc/pop-out/LICENSE": "../LICENSE",
           "/usr/share/doc/pop-out/THIRD_PARTY_NOTICES.md": "../THIRD_PARTY_NOTICES.md"
         }
       }

@@ -24,22 +24,26 @@ test('package metadata names the project, not a piece of the identifier', () => 
 
 test('every package carries the license and the third-party notices', () => {
   const { deb, rpm, appimage } = bundle.linux;
-  assert.equal(deb.files['/usr/share/doc/pop-out/copyright'], '../../LICENSE');
-  assert.equal(rpm.files['/usr/share/licenses/pop-out/LICENSE'], '../../LICENSE');
-  assert.equal(appimage.files['/usr/share/doc/pop-out/LICENSE'], '../../LICENSE');
+  assert.equal(bundle.licenseFile, '../LICENSE');
+  assert.equal(deb.files['/usr/share/doc/pop-out/copyright'], '../LICENSE');
+  assert.equal(rpm.files['/usr/share/licenses/pop-out/LICENSE'], '../LICENSE');
+  assert.equal(appimage.files['/usr/share/doc/pop-out/LICENSE'], '../LICENSE');
   for (const files of [deb.files, rpm.files, appimage.files]) {
     assert.equal(files['/usr/share/doc/pop-out/THIRD_PARTY_NOTICES.md'], '../THIRD_PARTY_NOTICES.md');
   }
   assert.ok(existsSync(fromTauri('../THIRD_PARTY_NOTICES.md')));
 });
 
-test('the license file the packages copy exists in a full checkout', (t) => {
-  // The Docker build streams only desktop/, so the repository's LICENSE may be absent there.
-  if (!existsSync(fromTauri('../../.git')) && !existsSync(fromTauri('../../LICENSE'))) {
-    t.skip('not a full checkout');
+test('desktop/ carries its own copy of the repository license', (t) => {
+  // The copy lets desktop/ be built on its own (as the Docker check does) and still ship it.
+  const own = readFileSync(fromTauri(bundle.licenseFile), 'utf8');
+  assert.match(own, /^MIT License/);
+  const root = fromTauri('../../LICENSE');
+  if (!existsSync(root)) {
+    t.skip('desktop/ was copied without the rest of the repository');
     return;
   }
-  assert.match(readFileSync(fromTauri(bundle.licenseFile), 'utf8'), /^MIT License/);
+  assert.equal(own, readFileSync(root, 'utf8'), 'update desktop/LICENSE when LICENSE changes');
 });
 
 test('the launcher entry is translated and lets docks match the window', () => {
