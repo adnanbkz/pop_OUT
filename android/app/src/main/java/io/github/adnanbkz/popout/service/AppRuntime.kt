@@ -18,6 +18,8 @@ import io.github.adnanbkz.popout.core.TickResult
 import io.github.adnanbkz.popout.core.TimePoint
 import io.github.adnanbkz.popout.data.LatestOnlyWriter
 import io.github.adnanbkz.popout.data.LocalStore
+import io.github.adnanbkz.popout.data.SpriteImporter
+import io.github.adnanbkz.popout.data.SpritePreparation
 import io.github.adnanbkz.popout.model.AppThemeMode
 import io.github.adnanbkz.popout.model.BlockMode
 import io.github.adnanbkz.popout.model.FocusSession
@@ -31,6 +33,7 @@ import io.github.adnanbkz.popout.model.Preset
 import io.github.adnanbkz.popout.model.Settings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.delay
@@ -82,6 +85,11 @@ object AppRuntime {
 
     private val _overlayPreviewActive = MutableStateFlow(false)
     val overlayPreviewActive: StateFlow<Boolean> = _overlayPreviewActive.asStateFlow()
+
+    // A picked picture on its way to becoming a custom pet (shown as a preview before saving).
+    private val _spriteImport = MutableStateFlow<SpriteImportState?>(null)
+    val spriteImport: StateFlow<SpriteImportState?> = _spriteImport.asStateFlow()
+    private var spriteImportJob: Job? = null
 
     // Takes the floating pet off screen once the celebration or the preview is over.
     private val overlayAutoHide = OverlayAutoHide(
@@ -279,16 +287,50 @@ object AppRuntime {
         updatePersisted(flushNow = true) { st -> PresetRules.delete(st, presetId, _session.value) }
     }
 
-    fun importCustomPet(uri: Uri, name: String): PetDescriptor? {
-        val created = store?.importCustomSprite(uri, name) ?: return null
-        updatePersisted(flushNow = true) { st ->
-            st.copy(
-                customPets = st.customPets + created,
-                settings = st.settings.copy(petId = created.id)
-            )
+    /**
+     * Reads a picked picture in the background and shows a preview; nothing is saved until the
+     * user confirms. (It used to decode the full picture on the main thread and save it at once.)
+     */
+    fun beginSpriteImport(context: Context, uri: Uri) {
+        val resolver = context.applicationContext.contentResolver
+        spriteImportJob?.cancel()
+        _spriteImport.value = SpriteImportState.Working
+        spriteImportJob = mainScope.launch {
+            val prepared = withContext(Dispatchers.IO) {
+                SpriteImporter.prepare(open = { resolver.openInputStream(uri) })
+            }
+            _spriteImport.value = when (prepared) {
+                is SpritePreparation.Ready -> SpriteImportState.Preview(prepared.sheet, prepared.kind)
+                is SpritePreparation.Failed -> SpriteImportState.Failed(prepared.reasonKey)
+            }
         }
-        refreshOverlayIfVisible()
-        return created
+    }
+
+    fun confirmSpriteImport(name: String) {
+        val preview = _spriteImport.value as? SpriteImportState.Preview ?: return
+        val localStore = store ?: return
+        _spriteImport.value = SpriteImportState.Working
+        spriteImportJob = mainScope.launch {
+            val created = withContext(Dispatchers.IO) { localStore.saveCustomSprite(preview.sheet, name) }
+            if (created == null) {
+                _spriteImport.value = SpriteImportState.Failed(SpriteImportState.ERR_SAVE)
+                return@launch
+            }
+            updatePersisted(flushNow = true) { st ->
+                st.copy(
+                    customPets = st.customPets + created,
+                    settings = st.settings.copy(petId = created.id)
+                )
+            }
+            refreshOverlayIfVisible()
+            _spriteImport.value = null
+        }
+    }
+
+    fun cancelSpriteImport() {
+        spriteImportJob?.cancel()
+        spriteImportJob = null
+        _spriteImport.value = null
     }
 
     fun startFocusSession(context: Context, task: String, durationMin: Int) {

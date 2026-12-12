@@ -55,10 +55,8 @@ class MainActivity : ComponentActivity() {
     private val spritePickerLauncher = registerForActivityResult(
         ActivityResultContracts.GetContent()
     ) { uri ->
-        if (uri != null) {
-            val idx = AppRuntime.state.value.customPets.size + 1
-            AppRuntime.importCustomPet(uri, "Pet $idx")
-        }
+        // Read in the background; the preview dialog then asks before saving.
+        if (uri != null) AppRuntime.beginSpriteImport(this, uri)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

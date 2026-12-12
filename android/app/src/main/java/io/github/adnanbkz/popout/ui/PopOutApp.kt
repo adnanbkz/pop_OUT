@@ -44,8 +44,10 @@ import io.github.adnanbkz.popout.core.DisclosureGate
 import io.github.adnanbkz.popout.core.FocusEngine
 import io.github.adnanbkz.popout.core.SensitivePermission
 import io.github.adnanbkz.popout.core.SpriteCadence
+import io.github.adnanbkz.popout.core.SpriteImportRules
 import io.github.adnanbkz.popout.ui.components.PermissionDisclosureDialog
 import io.github.adnanbkz.popout.ui.components.PermissionDisclosureText
+import io.github.adnanbkz.popout.ui.components.SpriteImportDialog
 import io.github.adnanbkz.popout.ui.components.rememberAnimatorScale
 import io.github.adnanbkz.popout.ui.components.rememberToday
 import io.github.adnanbkz.popout.core.PresetRules
@@ -91,6 +93,7 @@ fun PopOutApp(
     val persisted by AppRuntime.state.collectAsState()
     val session by AppRuntime.session.collectAsState()
     val overlayMsg by AppRuntime.overlayMessage.collectAsState()
+    val spriteImport by AppRuntime.spriteImport.collectAsState()
     val shieldStatus by FocusShieldVpnService.status.collectAsState()
 
     var currentTab by rememberSaveable { mutableStateOf(NavTab.FOCUS) }
@@ -340,6 +343,15 @@ fun PopOutApp(
                         Text(tr("usage_gate_timer_only"), color = palette.textSecondary)
                     }
                 }
+            )
+        }
+
+        spriteImport?.let { importState ->
+            SpriteImportDialog(
+                state = importState,
+                defaultName = SpriteImportRules.defaultName(tr("pet_default_name"), persisted.customPets.size + 1),
+                onSave = AppRuntime::confirmSpriteImport,
+                onCancel = AppRuntime::cancelSpriteImport
             )
         }
 

@@ -220,7 +220,20 @@ object I18n {
         "a11y_size_m" to "Medium",
         "a11y_size_l" to "Large",
         "settings_calm_pet" to "Calm pet",
-        "settings_calm_pet_hint" to "Keeps the pet still: no bouncing or hearts. Also on when Android's animations are off."
+        "settings_calm_pet_hint" to "Keeps the pet still: no bouncing or hearts. Also on when Android's animations are off.",
+        "ok" to "OK",
+        "pet_default_name" to "Pet {n}",
+        "sprite_import_title" to "New pet",
+        "sprite_working" to "One moment…",
+        "sprite_preview" to "Preview of the new pet",
+        "sprite_sheet_found" to "Looks like a 4 × 5 sprite sheet: 4 frames for each of the 5 moods.",
+        "sprite_still_found" to "This picture isn't a 4 × 5 sprite sheet. It can be a still pet: the same picture in every mood, without animation.",
+        "sprite_name" to "Name",
+        "sprite_save" to "Save pet",
+        "sprite_save_still" to "Use as still pet",
+        "sprite_err_read" to "This file couldn't be read as a picture. Try a PNG or JPEG.",
+        "sprite_err_memory" to "This picture is too big to open on this phone. Try a smaller one.",
+        "sprite_err_save" to "The pet couldn't be saved. Check that the phone has free space."
     )
 
     private val es: Map<String, String> = mapOf(
@@ -431,7 +444,20 @@ object I18n {
         "a11y_size_m" to "Mediano",
         "a11y_size_l" to "Grande",
         "settings_calm_pet" to "Mascota tranquila",
-        "settings_calm_pet_hint" to "La mascota se queda quieta: sin saltos ni corazones. También se activa si quitas las animaciones de Android."
+        "settings_calm_pet_hint" to "La mascota se queda quieta: sin saltos ni corazones. También se activa si quitas las animaciones de Android.",
+        "ok" to "Aceptar",
+        "pet_default_name" to "Mascota {n}",
+        "sprite_import_title" to "Nueva mascota",
+        "sprite_working" to "Un momento…",
+        "sprite_preview" to "Vista previa de la nueva mascota",
+        "sprite_sheet_found" to "Parece una hoja de sprites de 4 × 5: 4 fotogramas para cada uno de los 5 estados de ánimo.",
+        "sprite_still_found" to "Esta imagen no es una hoja de sprites de 4 × 5. Puede ser una mascota quieta: la misma imagen en todos los estados de ánimo, sin animación.",
+        "sprite_name" to "Nombre",
+        "sprite_save" to "Guardar mascota",
+        "sprite_save_still" to "Usar como mascota quieta",
+        "sprite_err_read" to "No se pudo leer este archivo como imagen. Prueba con un PNG o JPEG.",
+        "sprite_err_memory" to "Esta imagen es demasiado grande para abrirla en este teléfono. Prueba con una más pequeña.",
+        "sprite_err_save" to "No se pudo guardar la mascota. Comprueba que el teléfono tenga espacio libre."
     )
 
     private val zh: Map<String, String> = mapOf(
@@ -642,7 +668,20 @@ object I18n {
         "a11y_size_m" to "中",
         "a11y_size_l" to "大",
         "settings_calm_pet" to "安静的宠物",
-        "settings_calm_pet_hint" to "宠物保持静止：不跳动，也不冒爱心。关闭 Android 动画时也会自动开启。"
+        "settings_calm_pet_hint" to "宠物保持静止：不跳动，也不冒爱心。关闭 Android 动画时也会自动开启。",
+        "ok" to "好",
+        "pet_default_name" to "宠物 {n}",
+        "sprite_import_title" to "新宠物",
+        "sprite_working" to "请稍候…",
+        "sprite_preview" to "新宠物预览",
+        "sprite_sheet_found" to "看起来是 4 × 5 精灵图：5 种心情各 4 帧。",
+        "sprite_still_found" to "这张图片不是 4 × 5 精灵图。可以作为静态宠物：每种心情都显示同一张图，没有动画。",
+        "sprite_name" to "名字",
+        "sprite_save" to "保存宠物",
+        "sprite_save_still" to "用作静态宠物",
+        "sprite_err_read" to "无法将此文件读取为图片。请尝试 PNG 或 JPEG。",
+        "sprite_err_memory" to "图片太大，无法在此手机上打开。请换一张小一点的。",
+        "sprite_err_save" to "无法保存宠物。请检查手机是否有剩余空间。"
     )
 
     private val ar: Map<String, String> = mapOf(
@@ -853,7 +892,20 @@ object I18n {
         "a11y_size_m" to "متوسط",
         "a11y_size_l" to "كبير",
         "settings_calm_pet" to "حيوان هادئ",
-        "settings_calm_pet_hint" to "يبقى الحيوان ثابتاً: بلا قفز ولا قلوب. ويعمل أيضاً عند إيقاف رسوم Android المتحركة."
+        "settings_calm_pet_hint" to "يبقى الحيوان ثابتاً: بلا قفز ولا قلوب. ويعمل أيضاً عند إيقاف رسوم Android المتحركة.",
+        "ok" to "حسناً",
+        "pet_default_name" to "حيوان {n}",
+        "sprite_import_title" to "حيوان جديد",
+        "sprite_working" to "لحظة من فضلك…",
+        "sprite_preview" to "معاينة الحيوان الجديد",
+        "sprite_sheet_found" to "يبدو أنها ورقة رسوم 4 × 5: أربعة إطارات لكل حالة من الحالات الخمس.",
+        "sprite_still_found" to "هذه الصورة ليست ورقة رسوم 4 × 5. يمكن استخدامها كحيوان ثابت: الصورة نفسها في كل الحالات، بلا حركة.",
+        "sprite_name" to "الاسم",
+        "sprite_save" to "حفظ الحيوان",
+        "sprite_save_still" to "استخدامها كحيوان ثابت",
+        "sprite_err_read" to "تعذّرت قراءة هذا الملف كصورة. جرّب ملف PNG أو JPEG.",
+        "sprite_err_memory" to "هذه الصورة كبيرة جداً لفتحها على هذا الهاتف. جرّب صورة أصغر.",
+        "sprite_err_save" to "تعذّر حفظ الحيوان. تأكّد من وجود مساحة فارغة في الهاتف."
     )
 
     private val fr: Map<String, String> = mapOf(
@@ -1064,7 +1116,20 @@ object I18n {
         "a11y_size_m" to "Moyen",
         "a11y_size_l" to "Grand",
         "settings_calm_pet" to "Compagnon calme",
-        "settings_calm_pet_hint" to "Le compagnon reste immobile : pas de rebonds ni de cœurs. Actif aussi quand les animations d'Android sont désactivées."
+        "settings_calm_pet_hint" to "Le compagnon reste immobile : pas de rebonds ni de cœurs. Actif aussi quand les animations d'Android sont désactivées.",
+        "ok" to "OK",
+        "pet_default_name" to "Compagnon {n}",
+        "sprite_import_title" to "Nouveau compagnon",
+        "sprite_working" to "Un instant…",
+        "sprite_preview" to "Aperçu du nouveau compagnon",
+        "sprite_sheet_found" to "On dirait une planche de sprites 4 × 5 : 4 images pour chacune des 5 humeurs.",
+        "sprite_still_found" to "Cette image n'est pas une planche de sprites 4 × 5. Elle peut servir de compagnon immobile : la même image pour chaque humeur, sans animation.",
+        "sprite_name" to "Nom",
+        "sprite_save" to "Enregistrer",
+        "sprite_save_still" to "Utiliser comme compagnon immobile",
+        "sprite_err_read" to "Impossible de lire ce fichier comme une image. Essayez un PNG ou un JPEG.",
+        "sprite_err_memory" to "Cette image est trop grande pour ce téléphone. Essayez-en une plus petite.",
+        "sprite_err_save" to "Impossible d'enregistrer le compagnon. Vérifiez que le téléphone a de l'espace libre."
     )
 
     private val tables: Map<Lang, Map<String, String>> = mapOf(

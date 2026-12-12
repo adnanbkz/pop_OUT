@@ -51,7 +51,7 @@ class StorageTest {
     fun twoQuickSavesLeaveTheNewerStateOnDisk() {
         val dir = Files.createTempDirectory("popout-store").toFile()
         try {
-            val store = LocalStore(dir, null)
+            val store = LocalStore(dir)
             val executor = ManualExecutor()
             val writer = LatestOnlyWriter<PersistedState>(executor) { store.save(it) }
             val base = store.load()
@@ -60,7 +60,7 @@ class StorageTest {
             writer.submit(base.copy(settings = Settings(graceSec = 20)))
             executor.runAll()
 
-            assertEquals(20, LocalStore(dir, null).load().settings.graceSec)
+            assertEquals(20, LocalStore(dir).load().settings.graceSec)
         } finally {
             dir.deleteRecursively()
         }
@@ -96,8 +96,8 @@ class StorageTest {
 
         val dir = Files.createTempDirectory("popout-session").toFile()
         try {
-            LocalStore(dir, null).save(state)
-            assertEquals(running, LocalStore(dir, null).load().runningSession)
+            LocalStore(dir).save(state)
+            assertEquals(running, LocalStore(dir).load().runningSession)
         } finally {
             dir.deleteRecursively()
         }

@@ -2,9 +2,8 @@ package io.github.adnanbkz.popout.data
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import android.net.Uri
 import io.github.adnanbkz.popout.core.AppCatalog
+import io.github.adnanbkz.popout.core.SpriteImportRules
 import io.github.adnanbkz.popout.model.AppCategory
 import io.github.adnanbkz.popout.model.AppThemeMode
 import io.github.adnanbkz.popout.model.BlockMode
@@ -344,13 +343,10 @@ object StateCodec {
 
 /**
  * Reads and writes the app's single state file. [dir] is the app's private files folder; tests pass
- * a temporary folder instead (with no [context], which is only needed to import sprites).
+ * a temporary folder instead.
  */
-class LocalStore internal constructor(
-    private val dir: File,
-    private val context: Context?
-) {
-    constructor(context: Context) : this(context.filesDir, context)
+class LocalStore internal constructor(private val dir: File) {
+    constructor(context: Context) : this(context.filesDir)
 
     private val stateFile: File get() = File(dir, "popout_state_v1.json")
     private val customPetsDir: File get() = File(dir, "custom_pets").apply { mkdirs() }
@@ -381,40 +377,32 @@ class LocalStore internal constructor(
 
     fun customSpriteFile(fileName: String): File = File(customPetsDir, fileName)
 
-    fun importCustomSprite(uri: Uri, name: String): PetDescriptor? {
-        val ctx = context ?: return null
+    /**
+     * Saves an already prepared 4 × 5 sheet (see SpriteImporter) as a new custom pet.
+     * Runs on a background thread; returns null (and leaves no half-written file) if it fails.
+     */
+    fun saveCustomSprite(sheet: Bitmap, name: String): PetDescriptor? {
+        val id = "custom_${UUID.randomUUID().toString().take(8)}"
+        val fileName = "$id.png"
+        val outFile = customSpriteFile(fileName)
         return try {
-            val rawBitmap = ctx.contentResolver.openInputStream(uri)?.use { stream ->
-                BitmapFactory.decodeStream(stream)
-            } ?: return null
-
-            val targetW = rawBitmap.width.coerceAtMost(1024)
-            val targetH = rawBitmap.height.coerceAtMost(1280)
-            val finalBitmap = if (rawBitmap.width > 1024 || rawBitmap.height > 1280) {
-                Bitmap.createScaledBitmap(rawBitmap, targetW, targetH, true).also {
-                    rawBitmap.recycle()
-                }
-            } else {
-                rawBitmap
+            val written = FileOutputStream(outFile).use { fos ->
+                sheet.compress(Bitmap.CompressFormat.PNG, 100, fos)
             }
-
-            val id = "custom_${UUID.randomUUID().toString().take(8)}"
-            val fileName = "$id.png"
-            val outFile = customSpriteFile(fileName)
-            FileOutputStream(outFile).use { fos ->
-                finalBitmap.compress(Bitmap.CompressFormat.PNG, 100, fos)
+            if (!written) {
+                outFile.delete()
+                return null
             }
-            finalBitmap.recycle()
-
             PetDescriptor(
                 id = id,
-                name = name.trim().ifEmpty { "Custom" }.take(18),
+                name = name.trim().ifEmpty { "Custom" }.take(SpriteImportRules.MAX_NAME),
                 taglineKey = "pet_custom_tag",
                 assetPath = null,
                 customFileName = fileName,
                 isBuiltIn = false
             )
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
+            outFile.delete()
             null
         }
     }
