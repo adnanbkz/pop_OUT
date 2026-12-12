@@ -40,7 +40,10 @@ import {
   watchUserReturn,
   setCompactWindowMode,
   setMinimizeToTrayPref,
+  hideWindowsToast,
   launchedAtLogin,
+  onToastAction,
+  showWindowsToast,
   setGlobalHotkeys,
   setWindowsAutostart,
   showPetOverlay,
@@ -96,6 +99,7 @@ import { needsBusyCheck, planBubble, releaseHeld } from '../shared/quiet.ts';
 import { MAX_TRAY_RECENT, recentToStart, rememberTask, shortTask } from '../shared/recent.ts';
 import { recapOf, topDetour } from '../shared/timeline.ts';
 import { HOTKEY_MODES, hotkeyModifiers, refusedCombos } from '../shared/hotkeys.ts';
+import { toastButtons, toastTagFor } from '../shared/toast.ts';
 import { keepNudgeMirror, type NudgeMirror } from '../shared/nudge.ts';
 import { createPetSyncer, fmtClock, petTimer } from '../shared/petsync.ts';
 import { buildShieldPlan, validateIpOrCidr } from '../shared/shield.ts';
@@ -411,7 +415,14 @@ let openNudge: { id: number | null } | null = null;
  * taskbar, paused, or ended the session). Nudges don't auto-close quickly, so without this the
  * pet could stay in the middle of the screen. Rust ignores the id if that bubble is gone.
  */
+/** The nudge went out as a Windows notification (the pet is hidden); it's taken back the same way. */
+let nudgeToastOpen = false;
+
 function closeOpenNudge(): void {
+  if (nudgeToastOpen) {
+    nudgeToastOpen = false;
+    void hideWindowsToast('nudge');
+  }
   if (!openNudge) return;
   const { id } = openNudge;
   openNudge = null;
@@ -554,6 +565,11 @@ async function triggerOverlayEvent(event: BrainEvent, opts: BubbleOptions = {}):
     if (event.kind === 'back') answerNudge();
     return;
   }
+  // The nudge came as a Windows notification: "welcome back" just takes it away (no pop-out).
+  if (event.kind === 'back' && nudgeToastOpen) {
+    answerNudge();
+    return;
+  }
   const reaction = react(event, state.settings.lang);
   const walkIn = wantsWalk && plan.allowWalk;
   const alwaysAllowLabel = prepareAlwaysAllow(event, reaction.allowTarget);
@@ -588,9 +604,21 @@ async function triggerOverlayEvent(event: BrainEvent, opts: BubbleOptions = {}):
     walkIn,
     kind,
   };
-  const showId = await showPetOverlay(payload);
+  // With the pet hidden, Windows says it (if it will); otherwise the pet pops out as always.
+  const toastTag = toastTagFor(event.kind, state.settings.desktopPetEnabled);
+  const asToast =
+    toastTag !== null &&
+    (await showWindowsToast(
+      toastTag,
+      pet.manifest.name,
+      reaction.text,
+      toastButtons(reaction, state.settings.lang),
+      !state.settings.soundEnabled,
+    ));
+  const showId = asToast ? null : await showPetOverlay(payload);
   // Any new bubble replaces the previous one; only a distraction nudge needs closing later.
-  openNudge = event.kind === 'distracted' ? { id: showId } : null;
+  if (asToast && toastTag === 'nudge') nudgeToastOpen = event.kind === 'distracted';
+  openNudge = event.kind === 'distracted' && !asToast ? { id: showId } : null;
   if (event.kind === 'distracted') {
     setNudgeMirror({
       text: reaction.text,
@@ -2982,6 +3010,16 @@ async function init(): Promise<void> {
       if (cmd === 'break5') handleBreak5();
       if (cmd === 'dismiss-bubble') closeAnyBubble();
       if (cmd.startsWith('start:')) void handleStartRecent(Number(cmd.slice('start:'.length)));
+    });
+    await onToastAction((action) => {
+      // Same answers as on the pet's bubble.
+      const target = nudgeMirror?.allowTarget ?? null;
+      if (action === 'dismiss') answerNudge();
+      if (action === 'break5') handleBreak5();
+      if (action === 'allow-once') {
+        answerNudge();
+        if (target) handleAllowTarget(target);
+      }
     });
     await onOverlayAction((ev) => {
       // Answered on the pet: the copy in the main window and the tray goes too.

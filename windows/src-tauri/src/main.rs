@@ -3,6 +3,7 @@
 
 mod hotkeys;
 mod lifecycle;
+mod notify;
 mod overlay;
 mod platform;
 mod storage;
@@ -176,6 +177,37 @@ async fn set_hotkeys(mode: String) -> Vec<String> {
         .await
         .map(hotkeys::failed_actions)
         .unwrap_or_default()
+}
+
+/// A Windows notification instead of the pet's bubble (the pet is hidden). Returns false when
+/// Windows won't show it, so the page lets the pet speak. Button clicks come back to the main
+/// window as "toast-action"; a click on the toast itself opens the window.
+#[tauri::command]
+fn show_toast(
+    app: AppHandle,
+    tag: String,
+    title: String,
+    text: String,
+    buttons: Vec<notify::ToastButton>,
+    silent: bool,
+) -> bool {
+    let xml = notify::toast_xml(&title, &text, &buttons, silent);
+    let app_id = app.config().identifier.clone();
+    let handle = app.clone();
+    platform::show_toast(&app_id, &tag, &xml, move |arguments| {
+        match notify::toast_action(&arguments) {
+            Some(notify::TOAST_OPEN) => tray::show_main_window(&handle),
+            Some(action) => {
+                let _ = handle.emit_to("main", "toast-action", action);
+            }
+            None => {}
+        }
+    })
+}
+
+#[tauri::command]
+fn hide_toast(app: AppHandle, tag: String) {
+    platform::remove_toast(&app.config().identifier, &tag);
 }
 
 /// True when Windows started pop_OUT at sign-in, so the page knows the window stayed hidden.
@@ -379,6 +411,8 @@ fn main() {
             overlay_action,
             set_hotkeys,
             launched_at_login,
+            show_toast,
+            hide_toast,
             update_tray,
             get_autostart,
             set_autostart,

@@ -1,0 +1,33 @@
+// When the desktop pet is hidden, the nudge, milestones, "goal reached" and "break's over" come as
+// Windows notifications instead of the pet popping out (Windows reads them to screen readers and
+// holds them during Do not disturb). If Windows won't show one (pop_OUT not installed, or its
+// notifications are off), the pet pops out as before.
+import type { BrainEvent, Reaction } from './brain.ts';
+import { t } from './i18n.ts';
+import type { Lang } from './types.ts';
+
+/** One notification per tag: a new nudge replaces the last one, good news replaces good news. */
+export type ToastTag = 'nudge' | 'news';
+
+export interface ToastButton {
+  id: 'dismiss' | 'break5' | 'allow-once';
+  label: string;
+}
+
+/** Which notification a bubble becomes while the pet is hidden, or null to keep the pet. */
+export function toastTagFor(kind: BrainEvent['kind'], petVisible: boolean): ToastTag | null {
+  if (petVisible) return null;
+  if (kind === 'distracted' || kind === 'blocked') return 'nudge';
+  if (kind === 'milestone' || kind === 'done' || kind === 'breakOver' || kind === 'trayHello') return 'news';
+  // Asked for (test, "say one now") or small talk (motivation, welcome back): the pet says it.
+  return null;
+}
+
+/** The same answers as the pet's bubble, in the same words. */
+export function toastButtons(reaction: Reaction, lang: Lang): ToastButton[] {
+  if (!reaction.offerBreak && !reaction.allowTarget) return [];
+  const buttons: ToastButton[] = [{ id: 'dismiss', label: t(lang, 'backToWork') }];
+  if (reaction.offerBreak) buttons.push({ id: 'break5', label: t(lang, 'break5') });
+  if (reaction.allowTarget) buttons.push({ id: 'allow-once', label: t(lang, 'allowOnce') });
+  return buttons;
+}

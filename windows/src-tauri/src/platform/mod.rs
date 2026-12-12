@@ -6,6 +6,8 @@ use serde::{Deserialize, Serialize};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 pub mod shield;
+#[cfg(windows)]
+mod toast;
 
 #[cfg(windows)]
 mod win32;
@@ -161,6 +163,35 @@ where
 }
 
 /// While a session is idle, ask to be told (once) when the mouse moves again.
+/// Show a Windows notification (see notify.rs). False when Windows won't show one for pop_OUT
+/// (not installed with a Start menu shortcut, or notifications are off); the pet speaks then.
+pub fn show_toast<F>(app_id: &str, tag: &str, xml: &str, on_click: F) -> bool
+where
+    F: Fn(String) + Send + 'static,
+{
+    #[cfg(windows)]
+    {
+        toast::show(app_id, tag, xml, on_click)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (app_id, tag, xml, on_click);
+        false
+    }
+}
+
+/// Take a Windows notification away (screen and Action Center).
+pub fn remove_toast(app_id: &str, tag: &str) {
+    #[cfg(windows)]
+    {
+        toast::remove(app_id, tag);
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (app_id, tag);
+    }
+}
+
 /// Register the global shortcuts (None removes them). Returns a bit per shortcut Windows refused.
 pub fn set_hotkeys(modifiers: Option<u32>) -> u32 {
     #[cfg(windows)]

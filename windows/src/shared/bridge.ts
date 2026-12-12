@@ -8,6 +8,7 @@ import { t } from './i18n.ts';
 import { prefersReducedMotion } from './motion.ts';
 import { cleanHotkeyMode, hotkeyCombo, withHotkey } from './hotkeys.ts';
 import { cleanRecentTasks } from './recent.ts';
+import type { ToastButton, ToastTag } from './toast.ts';
 import type {
   ActiveWindow,
   DesktopPetState,
@@ -365,6 +366,29 @@ export function trayLabels(lang: Lang, isPaused: boolean, recent: string[], hotk
     quit: t(lang, 'trayQuit'),
     recent: recent.map((label, i) => (i === 0 ? withHotkey(label, hotkeyCombo(hotkeys, 'start')) : label)),
   };
+}
+
+/** A Windows notification in place of the pet's bubble; false when Windows won't show it. */
+export async function showWindowsToast(
+  tag: ToastTag,
+  title: string,
+  text: string,
+  buttons: ToastButton[],
+  silent: boolean,
+): Promise<boolean> {
+  if (!isTauriEnv()) return false;
+  return invoke<boolean>('show_toast', { tag, title, text, buttons, silent }).catch(() => false);
+}
+
+export async function hideWindowsToast(tag: ToastTag): Promise<void> {
+  if (!isTauriEnv()) return;
+  await invoke('hide_toast', { tag }).catch(() => {});
+}
+
+/** A button pressed on one of pop_OUT's Windows notifications. */
+export async function onToastAction(cb: (action: ToastButton['id']) => void): Promise<UnlistenFn> {
+  if (!isTauriEnv()) return () => {};
+  return listen<ToastButton['id']>('toast-action', (e) => cb(e.payload));
 }
 
 /** True when Windows started pop_OUT at sign-in (the main window stayed hidden in the tray). */
