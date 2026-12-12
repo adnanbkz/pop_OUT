@@ -379,12 +379,7 @@ export async function applyOsShield(plan: ShieldPlan): Promise<ShieldApplyResult
       status: { ...previewShieldStatus },
     };
   }
-  return invoke<ShieldApplyResult>('apply_os_shield', { plan }).catch((err) => ({
-    ok: false,
-    cancelled: false,
-    message: String(err),
-    status: { ...previewShieldStatus },
-  }));
+  return invoke<ShieldApplyResult>('apply_os_shield', { plan }).catch(failedShieldCall);
 }
 
 export async function clearOsShield(): Promise<ShieldApplyResult> {
@@ -406,12 +401,15 @@ export async function clearOsShield(): Promise<ShieldApplyResult> {
       status: { ...previewShieldStatus },
     };
   }
-  return invoke<ShieldApplyResult>('clear_os_shield').catch((err) => ({
-    ok: false,
-    cancelled: false,
-    message: String(err),
-    status: { ...previewShieldStatus },
-  }));
+  return invoke<ShieldApplyResult>('clear_os_shield').catch(failedShieldCall);
+}
+
+/**
+ * The call itself failed, so it says nothing about what is blocked now: ask Windows again rather
+ * than assume "nothing is blocked" (which would hide the Restore button while a block is on).
+ */
+async function failedShieldCall(err: unknown): Promise<ShieldApplyResult> {
+  return { ok: false, cancelled: false, message: String(err), status: await getShieldStatus() };
 }
 
 export async function setCompactWindowMode(compact: boolean): Promise<void> {

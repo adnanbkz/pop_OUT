@@ -89,6 +89,7 @@ import type {
   Preset,
   RunningApp,
   Session,
+  ShieldApplyResult,
   ShieldStatus,
   StoredPet,
   Theme,
@@ -128,6 +129,10 @@ let lastShieldInterceptAt = 0;
 let lastShieldInterceptKey = '';
 let shieldNoticeMsg = '';
 let shieldNoticeTimer: number | undefined;
+/** Set while Windows is asked to add or remove the network block (UAC prompt, then netsh). */
+let shieldBusy: 'applying' | 'clearing' | null = null;
+/** Network-block changes run one after another, never two UAC prompts at once. */
+let shieldQueue: Promise<unknown> = Promise.resolve();
 /** One-off notice shown above the views until the user dismisses it. */
 let appNotice: { key: Key; vars?: Record<string, string | number> } | null = null;
 let lastSessionSaveAt = 0;
@@ -959,14 +964,12 @@ async function runEvaluationStep(fromOsEvent: boolean, checkIdle = false): Promi
   if (out.justCompleted) {
     stopSessionTickLoop();
     stopAmbient();
-    if (shieldStatus.osActive) {
-      const cleared = await clearOsShield();
-      shieldStatus = cleared.status;
-    }
+    // Bank first: removing the network block can wait on a UAC prompt.
     await bankIntoHistory(session, true, now);
     renderInsights();
     renderShieldControls();
     renderPresetDeleteState();
+    if (shieldStatus.osActive) void removeOsShield('sessionEnd');
   } else {
     syncReturnWatch();
     // Switching between two work apps changes nothing worth a write; the minute throttle covers it.
@@ -1030,12 +1033,13 @@ async function startNewSession(task: string, presetId: string, goalMin: number):
     if (preset) {
       const plan = buildShieldPlan(preset, now + goalMin * 60_000 + 300_000);
       if (plan.domains.length > 0 || plan.ips.length > 0) {
-        const res = await applyOsShield(plan);
-        shieldStatus = res.status;
-        if (!res.ok && res.cancelled) {
-          showTemporaryShieldNotice(t(state.settings.lang, 'shieldUacCancelled'));
+        const res = await runShieldOp('applying', () => applyOsShield(plan));
+        if (!res.ok) {
+          // The Instant Shield (minimizing blocked windows) still works without admin rights.
+          showTemporaryShieldNotice(
+            t(state.settings.lang, res.cancelled ? 'shieldUacCancelled' : 'shieldApplyFailed'),
+          );
         }
-        renderShieldControls();
       }
     }
   }
@@ -1112,20 +1116,20 @@ async function handleEndSession(force = false): Promise<void> {
 
   stopAmbient();
   closeOpenNudge();
-  if (shieldStatus.osActive) {
-    const cleared = await clearOsShield();
-    shieldStatus = cleared.status;
-  }
-  if (!session.done) {
-    await bankIntoHistory(session, false, now);
-    renderInsights();
-  }
+  // Close and bank the session first: removing the network block can wait on a UAC prompt,
+  // and the session must not keep reacting to window switches (or lose its minutes) meanwhile.
+  const ending = session;
   session = null;
   stopSessionTickLoop();
+  if (!ending.done) {
+    await bankIntoHistory(ending, false, now);
+    renderInsights();
+  }
   renderPresetDeleteState();
   renderShieldControls();
   renderFocusView();
   syncTray(now, true);
+  if (shieldStatus.osActive) await removeOsShield('sessionEnd');
 }
 
 async function handleTestPop(): Promise<void> {
@@ -1711,34 +1715,85 @@ function renderShieldControls(): void {
 
   $('presetRestoreShieldBtn').hidden = !shieldStatus.osActive;
 
-  // Top crash-recovery / feedback banner
+  // While Windows works on the block: no second Start, Stop or Restore (that would mean a
+  // second UAC prompt racing the first).
+  const busy = shieldBusy !== null;
+  $<HTMLButtonElement>('startBtn').disabled = busy;
+  for (const id of ['stopBtn', 'presetRestoreShieldBtn', 'settingsRestoreShieldBtn', 'shieldRecoveryBtn']) {
+    $<HTMLButtonElement>(id).disabled = busy;
+  }
+
+  // Top banner: progress first, then the latest result, then a block nothing is using any more.
   const banner = $('shieldRecoveryBanner');
-  const needsRecovery = shieldStatus.osActive && (!session || shieldStatus.staleRecovery);
-  if (needsRecovery) {
+  const needsRecovery = shieldStatus.osActive && !shieldBelongsToSession();
+  if (busy) {
     banner.hidden = false;
-    banner.dataset.kind = 'recovery';
-    $('shieldRecoveryText').textContent = t(lang, 'shieldRecoveryBanner');
-    $('shieldRecoveryBtn').hidden = false;
+    banner.dataset.kind = 'info';
+    $('shieldRecoveryText').textContent = t(lang, shieldBusy === 'applying' ? 'shieldApplying' : 'shieldClearing');
+    $('shieldRecoveryBtn').hidden = true;
   } else if (shieldNoticeMsg) {
     banner.hidden = false;
     banner.dataset.kind = 'info';
     $('shieldRecoveryText').textContent = shieldNoticeMsg;
     $('shieldRecoveryBtn').hidden = true;
+  } else if (needsRecovery) {
+    banner.hidden = false;
+    banner.dataset.kind = 'recovery';
+    $('shieldRecoveryText').textContent = t(lang, 'shieldRecoveryBanner');
+    $('shieldRecoveryBtn').hidden = false;
   } else {
     banner.hidden = true;
   }
 }
 
-async function handleRestoreOsShield(): Promise<void> {
-  const res = await clearOsShield();
-  shieldStatus = res.status;
-  renderShieldControls();
-  renderFocusView();
+/**
+ * Run one network-block change: queued behind any change still in progress, with the busy
+ * banner shown and Start, Stop and the restore buttons disabled while Windows works on it.
+ */
+function runShieldOp(
+  kind: 'applying' | 'clearing',
+  op: () => Promise<ShieldApplyResult>,
+): Promise<ShieldApplyResult> {
+  const run = async (): Promise<ShieldApplyResult> => {
+    shieldBusy = kind;
+    renderShieldControls();
+    try {
+      const res = await op();
+      shieldStatus = res.status;
+      return res;
+    } finally {
+      shieldBusy = null;
+      renderShieldControls();
+      renderFocusView();
+    }
+  };
+  const next = shieldQueue.then(run, run);
+  shieldQueue = next.catch(() => undefined);
+  return next;
+}
+
+/** True when the network block belongs to the running Strict session (so it should stay on). */
+function shieldBelongsToSession(): boolean {
+  return Boolean(session && !session.done && state.settings.blockMode === 'strict');
+}
+
+/**
+ * Remove the network block and say how it went. `sessionEnd` (Stop, goal reached, mode change)
+ * only speaks up when something went wrong; the other cases are things the user asked for or
+ * should know about.
+ */
+async function removeOsShield(reason: 'sessionEnd' | 'userRestore' | 'leftover'): Promise<void> {
+  const res = await runShieldOp('clearing', () => clearOsShield());
+  const lang = state.settings.lang;
   if (res.ok) {
-    showTemporaryShieldNotice(t(state.settings.lang, 'shieldRestoreDone'));
-  } else if (res.cancelled) {
-    showTemporaryShieldNotice(t(state.settings.lang, 'shieldUacCancelled'));
+    if (reason !== 'sessionEnd') showTemporaryShieldNotice(t(lang, 'shieldRestoreDone'));
+  } else {
+    showTemporaryShieldNotice(t(lang, res.cancelled ? 'shieldClearCancelled' : 'shieldClearFailed'));
   }
+}
+
+async function handleRestoreOsShield(): Promise<void> {
+  await removeOsShield('userRestore');
 }
 
 function openAddIpModal(): void {
@@ -2480,6 +2535,8 @@ function bindEvents(): void {
 
   $('startForm').addEventListener('submit', (e) => {
     e.preventDefault();
+    // Not while a session runs or Windows is still being asked about the network block.
+    if (shieldBusy !== null || (session && !session.done)) return;
     const task = $<HTMLInputElement>('taskInput').value.trim();
     if (!task) {
       $('taskInput').focus();
@@ -2574,10 +2631,7 @@ function bindEvents(): void {
     card.onclick = async () => {
       const next = card.dataset.blockMode as BlockMode;
       state.settings.blockMode = next;
-      if (next !== 'strict' && shieldStatus.osActive) {
-        const cleared = await clearOsShield();
-        shieldStatus = cleared.status;
-      }
+      if (next !== 'strict' && shieldStatus.osActive) await removeOsShield('sessionEnd');
       renderShieldControls();
       renderFocusView();
       await autoSavePresets();
@@ -2957,6 +3011,10 @@ async function init(): Promise<void> {
   renderAll();
   scheduleMotivationTimer();
   syncTray(Date.now(), true);
+
+  // A crash, restart or forced quit can leave the network block on with no session using it.
+  // Remove it now (Windows asks once). If the user says no, the banner keeps a Restore button.
+  if (shieldStatus.osActive && !shieldBelongsToSession()) void removeOsShield('leftover');
 
   if (session && !session.done) {
     if (session.status !== 'paused' && state.settings.ambientSound !== 'off') {

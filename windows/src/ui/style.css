@@ -3878,7 +3878,9 @@ html[dir="rtl"] .preview-qmenu {
 
 /* ==================== FOCUS SHIELD & IP FIREWALL UI ==================== */
 
+/* Buttons set their own display, which would otherwise beat the hidden attribute. */
 .shield-recovery-banner[hidden],
+.shield-recovery-banner button[hidden],
 .session-shield-pill[hidden],
 .shield-close-row[hidden],
 .ip-validation-pill[hidden] {

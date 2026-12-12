@@ -48,3 +48,39 @@ test('a good saved state loads quietly', async () => {
   assert.equal(loaded.recovery, null);
   assert.equal(loaded.state.lastGoalMin, 50);
 });
+
+test('a failed network-block call reports the real block state, not "nothing blocked"', async () => {
+  const active = {
+    osActive: true,
+    domainsCount: 1,
+    ipsCount: 0,
+    domains: ['youtube.com'],
+    ips: [],
+    expiresAtMs: 1,
+    staleRecovery: false,
+    isElevated: false,
+  };
+  const calls: string[] = [];
+  // Stand in for the Tauri backend: the change fails, but the block is still on.
+  (globalThis as { window?: unknown }).window = {
+    __TAURI_INTERNALS__: {
+      invoke: async (cmd: string) => {
+        calls.push(cmd);
+        if (cmd === 'get_shield_status') return active;
+        throw new Error('shield task failed');
+      },
+    },
+  };
+  try {
+    const { applyOsShield, clearOsShield } = await import('../src/shared/bridge.ts');
+    const cleared = await clearOsShield();
+    assert.equal(cleared.ok, false);
+    assert.equal(cleared.status.osActive, true);
+    const applied = await applyOsShield({ domains: ['youtube.com'], ips: [], blockedApps: [], expiresAtMs: 1 });
+    assert.equal(applied.ok, false);
+    assert.equal(applied.status.osActive, true);
+    assert.deepEqual(calls, ['clear_os_shield', 'get_shield_status', 'apply_os_shield', 'get_shield_status']);
+  } finally {
+    delete (globalThis as { window?: unknown }).window;
+  }
+});
