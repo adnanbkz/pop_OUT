@@ -94,6 +94,39 @@ else
   pass "no screenshot launch arguments in $executable"
 fi
 
+# Versions come from the project's MARKETING_VERSION and CURRENT_PROJECT_VERSION only, so the
+# app and its widget always match (App Store Connect rejects an extension whose version differs).
+for plist in "$IOS_DIR/PopOut/Info.plist" "$IOS_DIR/PopOutWidgets/Info.plist"; do
+  if [ "$(plutil -extract CFBundleShortVersionString raw "$plist")" = '$(MARKETING_VERSION)' ] \
+      && [ "$(plutil -extract CFBundleVersion raw "$plist")" = '$(CURRENT_PROJECT_VERSION)' ]; then
+    pass "$(basename "$(dirname "$plist")")/Info.plist reads its version from the build settings"
+  else
+    fail "$plist must use \$(MARKETING_VERSION) and \$(CURRENT_PROJECT_VERSION)"
+  fi
+done
+marketing="$(grep -m1 -o 'MARKETING_VERSION = [^;]*' "$PBXPROJ" | sed 's/MARKETING_VERSION = //')"
+for bundle in "$APP" "$APP"/PlugIns/*.appex; do
+  short="$(plutil -extract CFBundleShortVersionString raw "$bundle/Info.plist" 2>/dev/null)"
+  build="$(plutil -extract CFBundleVersion raw "$bundle/Info.plist" 2>/dev/null)"
+  if [ "$short" = "$marketing" ] && [[ "$build" =~ ^[0-9]+$ ]]; then
+    pass "$(basename "$bundle") is version $short ($build)"
+  else
+    fail "$(basename "$bundle") is version '$short' ($build), expected $marketing with a numeric build"
+  fi
+done
+if [ "$(plutil -extract CFBundleVersion raw "$APP/Info.plist")" != \
+     "$(plutil -extract CFBundleVersion raw "$APP"/PlugIns/PopOutWidgets.appex/Info.plist)" ]; then
+  fail "the widget's build number differs from the app's"
+fi
+
+# The app makes no network calls and uses no encryption of its own; saying so up front stops
+# App Store Connect asking the export-compliance question on every build.
+if [ "$(plutil -extract ITSAppUsesNonExemptEncryption raw "$APP/Info.plist" 2>/dev/null)" = "false" ]; then
+  pass "export compliance answered (ITSAppUsesNonExemptEncryption = false)"
+else
+  fail "ITSAppUsesNonExemptEncryption must be false in PopOut/Info.plist"
+fi
+
 if [ "$problems" -gt 0 ]; then
   echo "$problems problem(s) found."
   exit 1
