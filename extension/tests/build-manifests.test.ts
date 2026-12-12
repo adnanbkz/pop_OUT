@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -35,7 +35,8 @@ test('Firefox local and Add-ons packages declare compatible manifests', (context
 });
 
 // EXT-13: the name and description in the browser's extension list follow the browser's language.
-test('every build ships the en and es descriptions the manifest points to', (context) => {
+// EXT-U7: and in Chinese, Arabic and French, the other apps' languages.
+test('every build ships the descriptions the manifest points to, in all five languages', (context) => {
   const temp = mkdtempSync(join(tmpdir(), 'pop-out-locales-'));
   context.after(() => rmSync(temp, { recursive: true, force: true }));
   const extension = fileURLToPath(new URL('../', import.meta.url));
@@ -61,7 +62,8 @@ test('every build ships the en and es descriptions the manifest points to', (con
     const keys = Object.values(manifest.commands).map((c: any) => c.suggested_key?.default).filter(Boolean);
     assert.equal(new Set(keys).size, keys.length, 'no two shortcuts share a key');
     assert.ok(keys.length <= 4, 'browsers accept at most 4 suggested shortcuts');
-    for (const locale of ['en', 'es']) {
+    assert.deepEqual(readdirSync(join(dir, '_locales')).sort(), ['ar', 'en', 'es', 'fr', 'zh_CN']);
+    for (const locale of ['en', 'es', 'zh_CN', 'ar', 'fr']) {
       const file = join(dir, '_locales', locale, 'messages.json');
       assert.ok(existsSync(file), `${target}: ${locale} messages`);
       const messages = JSON.parse(readFileSync(file, 'utf8'));
