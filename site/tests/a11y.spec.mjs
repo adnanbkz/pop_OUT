@@ -1,6 +1,6 @@
 // Accessibility checks: readable contrast, correct Arabic reading order, headings not hidden by the header.
 import { test, expect } from '@playwright/test';
-import { SITE, contrastRatio } from './helpers.mjs';
+import { LANGS, SITE, contrastRatio, readI18n, setLang } from './helpers.mjs';
 
 // Reads the theme's backgrounds and the colour of every kind of small text.
 async function themeColours(page) {
@@ -104,6 +104,18 @@ test.describe('Arabic', () => {
     // The desktop itself keeps its left-to-right layout (dock, window, menu bar).
     await expect(page.locator('#desktopStage')).toHaveAttribute('dir', 'ltr');
   });
+});
+
+// WCAG 2.5.3 (label in name): the header link's name is what it shows, so screen-reader users also
+// hear the version and "beta". A hidden "pop_OUT home" label used to replace all of it.
+test('the header link is named by its visible text, "beta" included, in every language (SIT-02)', async ({ page }) => {
+  await page.goto(SITE);
+  const i18n = await readI18n(page);
+  const version = (await page.textContent('.version-pill')).trim();
+  for (const lang of LANGS) {
+    await setLang(page, lang);
+    await expect(page.locator('.nav-brand'), lang).toHaveAccessibleName(`pop_OUT ${version} ${i18n[lang].betaWord}`);
+  }
 });
 
 test.describe('in-page jumps', () => {
