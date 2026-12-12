@@ -52,7 +52,8 @@ legend { font-size: .88rem; font-weight: 650; }
 .app-chips { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 0; padding: 0; }
 .app-chips:not(:empty) { margin-top: 6px; }
 #add-app { font-size: .85rem; max-width: 100%; overflow-wrap: anywhere; }
-.app-chips button { overflow-wrap: anywhere; max-width: 100%; font-size: .85rem; }
+.app-chips button { display: inline-flex; align-items: center; gap: 6px; overflow-wrap: anywhere; max-width: 100%; font-size: .85rem; }
+.app-icon { flex: none; width: 16px; height: 16px; object-fit: contain; }
 /* Apps you can add are outlined; apps already in the preset are filled. */
 #open-apps button { background: transparent; border-style: dashed; color: var(--muted); }
 #open-apps button:hover { color: #eef6f3; }

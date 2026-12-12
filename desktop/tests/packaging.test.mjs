@@ -79,3 +79,14 @@ test('the release workflow publishes every Linux package', (t) => {
     assert.ok(text.includes('-name ' + name), name);
   }
 });
+
+test('the window shows app icons as data: images and still loads nothing from the network', () => {
+  const policy = Object.fromEntries(config.app.security.csp.split(';').map((part) => {
+    const [name, ...sources] = part.trim().split(/\s+/);
+    return [name, sources];
+  }));
+  assert.deepEqual(policy['img-src'], ["'self'", 'data:']);
+  assert.deepEqual(policy['script-src'], ["'self'"]);
+  assert.deepEqual(policy['default-src'], ["'none'"]);
+  assert.doesNotMatch(config.app.security.csp, /https?:\/\/(?!ipc\.localhost)/);
+});

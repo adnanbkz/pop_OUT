@@ -1,3 +1,4 @@
+mod apps;
 #[cfg(target_os = "linux")]
 mod bus;
 mod focus;
@@ -46,6 +47,7 @@ fn main() {
 
     tauri::Builder::default()
         .manage(focus::FocusState::default())
+        .manage(apps::Catalog::default())
         .setup(move |app| {
             #[cfg(target_os = "linux")]
             {
@@ -60,6 +62,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             focus::focus_snapshot,
             focus::set_away_minutes,
+            apps::app_info,
             notify,
             close_notification
         ])

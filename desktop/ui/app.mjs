@@ -7,6 +7,7 @@ import { createSession, pause, remaining, restoreSession, resume, status } from 
 import { newStats, summaryText, trackStats, wholeMinutes } from './stats.mjs';
 import { clockText, nextTick, taskError, windowTitle as titleFor } from './display.mjs';
 import { maxPresets, newPreset, presetLabel, renamedTo, withoutPreset } from './presets.mjs';
+import { appName, sortByName, unknownIds } from './apps.mjs';
 
 const byId = (id) => document.getElementById(id);
 const form = byId('setup');
@@ -48,6 +49,9 @@ const appWindow = bridge?.window?.getCurrentWindow?.();
 const attention = bridge?.window?.UserAttentionType?.Informational ?? 2;
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 const selectedApps = new Map();
+// Names and icons from each app's launcher entry, by lowercase ID; asked for once per ID.
+const appInfo = new Map();
+const pendingInfo = new Set();
 const settings = readSettings();
 minutes.value = String(settings.minutes);
 grace.value = String(settings.grace);
@@ -131,6 +135,44 @@ function editPresetName(editing) {
   }
 }
 
+function requestAppInfo(ids) {
+  const missing = unknownIds(ids, appInfo, pendingInfo);
+  if (!missing.length || !bridge) return;
+  for (const id of missing) pendingInfo.add(id.toLowerCase());
+  invoke('app_info', { ids: missing })
+    .catch(() => [])
+    .then((list) => {
+      for (const id of missing) pendingInfo.delete(id.toLowerCase());
+      // Remember misses and failures too, so an app without an entry isn't asked about again.
+      for (const id of missing) appInfo.set(id.toLowerCase(), { name: null, icon: null });
+      for (const item of Array.isArray(list) ? list : []) {
+        if (typeof item?.id !== 'string') continue;
+        appInfo.set(item.id.toLowerCase(), {
+          name: typeof item.name === 'string' ? item.name : null,
+          icon: typeof item.icon === 'string' && item.icon.startsWith('data:image/') ? item.icon : null,
+        });
+      }
+      updatePicker();
+      render();
+    });
+}
+
+/** A chip label: the app's icon when it has one, then its name; the raw ID shows on hover. */
+function chipLabel(button, id, text) {
+  const icon = appInfo.get(id.toLowerCase())?.icon;
+  if (icon) {
+    const image = document.createElement('img');
+    image.src = icon;
+    image.alt = '';
+    image.className = 'app-icon';
+    image.width = 16;
+    image.height = 16;
+    button.append(image);
+  }
+  button.append(text);
+  if (appName(appInfo, id) !== id) button.title = id;
+}
+
 function addSelected(id) {
   selectedApps.set(id.toLowerCase(), id);
   saveApps();
@@ -140,15 +182,17 @@ function addSelected(id) {
 
 /** Every open app not yet in the list, as one-click "+ app" buttons. */
 function updateOpenApps(labels) {
-  const offered = (snapshot.openApps ?? []).filter((id) => !selectedApps.has(id.toLowerCase()));
+  const open = (snapshot.openApps ?? []).filter((id) => !selectedApps.has(id.toLowerCase()));
+  const offered = sortByName(open, appInfo, locale);
   openLabel.hidden = offered.length === 0;
   openList.replaceChildren(...offered.map((id, index) => {
     const item = document.createElement('li');
     const add = document.createElement('button');
     add.type = 'button';
     add.className = 'secondary';
-    add.textContent = '+ ' + id;
-    add.setAttribute('aria-label', labels.add + ' ' + id);
+    // "Name +" mirrors the "Name ×" chips above; the sign says what a click does.
+    chipLabel(add, id, appName(appInfo, id) + ' +');
+    add.setAttribute('aria-label', labels.add + ' ' + appName(appInfo, id));
     add.addEventListener('click', () => {
       addSelected(id);
       // Stay in this list, so several apps can be added in a row from the keyboard.
@@ -170,11 +214,12 @@ function updatePicker() {
   moreSettings.hidden = nudgeFields.hidden && awayField.hidden;
   byId('picker-hint').textContent = labels.picker;
   appList.setAttribute('aria-label', labels.apps);
+  requestAppInfo([...selectedApps.values(), ...(snapshot.openApps ?? []), candidate]);
   const offered = updateOpenApps(labels);
   // The last app you used, in case it has closed since; an open one is already offered above.
   addApp.hidden = !candidate || selectedApps.has(candidate.toLowerCase())
     || offered.some((id) => id.toLowerCase() === candidate.toLowerCase());
-  if (candidate) addApp.textContent = labels.add + ' ' + candidate;
+  if (candidate) addApp.textContent = labels.add + ' ' + appName(appInfo, candidate);
 
   appList.replaceChildren();
   for (const [key, name] of selectedApps) {
@@ -182,8 +227,8 @@ function updatePicker() {
     const remove = document.createElement('button');
     remove.type = 'button';
     remove.className = 'secondary';
-    remove.textContent = name + ' ×';
-    remove.setAttribute('aria-label', name + ' — ' + labels.remove);
+    chipLabel(remove, name, appName(appInfo, name) + ' ×');
+    remove.setAttribute('aria-label', appName(appInfo, name) + ' — ' + labels.remove);
     remove.addEventListener('click', () => {
       selectedApps.delete(key);
       saveApps();
@@ -206,6 +251,7 @@ function applySnapshot(next) {
     loadApps();
   }
   snapshot = next;
+  requestAppInfo([next.active]);
   if (pickerChanged) updatePicker();
   render();
 }
@@ -367,7 +413,7 @@ function render() {
   setText(message, statusText);
   setText(heading, session ? taskName : labels.heading);
   activeApp.hidden = allowed.size === 0 || !snapshot.active || !session || phase === 'done';
-  if (!activeApp.hidden) setText(activeApp, labels.active + ' · ' + snapshot.active);
+  if (!activeApp.hidden) setText(activeApp, labels.active + ' · ' + appName(appInfo, snapshot.active));
 
   const note = phase === 'done' && finished ? summaryText(finished, labels, locale) : '';
   summary.hidden = !note;
