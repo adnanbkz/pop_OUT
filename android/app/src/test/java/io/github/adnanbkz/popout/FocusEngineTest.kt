@@ -376,6 +376,16 @@ class FocusEngineTest {
         val onBreak = FocusEngine.startBreak(session, now = at(5_000L), breakMinutes = 5)
         assertEquals(300_000L, FocusEngine.nextWakeDelayMs(onBreak, preset, settings, 5_000L))
 
+        // At the shortest idle pause a timer-only check still comes well inside it, so a little
+        // scheduling delay can never turn a normal minute into an uncredited "gap".
+        val shortIdle = settings.copy(idlePauseSec = 60)
+        val wait = FocusEngine.nextWakeDelayMs(timerOnly, preset, shortIdle, 0L)
+        assertEquals(30_000L, wait)
+        val late = FocusEngine.evaluateTick(timerOnly, preset, shortIdle, "Pip", null, null, true, at(wait + 500L), tracking = false)
+        assertEquals(30, late.session.focusedSec)
+        // A break still sleeps straight through to its end.
+        assertEquals(300_000L, FocusEngine.nextWakeDelayMs(onBreak, preset, shortIdle, 5_000L))
+
         // Never a busy loop.
         val almostDone = session.copy(focusedSec = session.durationSec - 1, focusCarryMs = 999)
         assertTrue(FocusEngine.nextWakeDelayMs(almostDone, preset, settings, 0L) >= 500L)

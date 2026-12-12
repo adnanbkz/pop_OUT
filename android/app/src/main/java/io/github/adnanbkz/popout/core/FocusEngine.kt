@@ -623,10 +623,23 @@ object FocusEngine {
     ): Long {
         if (!session.active) return 0L
 
-        // During a timed break, sleep straight until the break ends
+        // During a timed break, sleep straight until the break ends (breaks are never credited).
         if (session.isOnBreak(nowElapsedMs)) {
             return max(1_000L, session.breakUntilElapsedMs - nowElapsedMs)
         }
+
+        // A window longer than the idle pause counts as a gap and earns nothing, so while time is
+        // being counted never sleep anywhere near that long.
+        val maxWatchedMs = max(1_000L, settings.idlePauseSec * 1_000L / 2)
+        return min(countingWakeDelayMs(session, preset, settings, nowElapsedMs), maxWatchedMs)
+    }
+
+    private fun countingWakeDelayMs(
+        session: FocusSession,
+        preset: Preset,
+        settings: Settings,
+        nowElapsedMs: Long
+    ): Long {
 
         val remainingSec = max(0, session.durationSec - session.focusedSec)
         val remainingGoalMs = max(1_000L, remainingSec * 1_000L - session.focusCarryMs)
