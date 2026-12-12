@@ -167,6 +167,20 @@ private val PopOutTypography = Typography(
     )
 )
 
+/**
+ * The tight negative letter spacing suits Latin headlines but pulls Arabic letters apart and
+ * crowds Chinese characters, so those languages get normal spacing.
+ */
+internal fun typographyFor(lang: Lang): Typography {
+    if (lang.latinScript) return PopOutTypography
+    fun TextStyle.natural() = copy(letterSpacing = 0.sp)
+    return PopOutTypography.copy(
+        displayLarge = PopOutTypography.displayLarge.natural(),
+        headlineMedium = PopOutTypography.headlineMedium.natural(),
+        titleLarge = PopOutTypography.titleLarge.natural()
+    )
+}
+
 @Composable
 fun PopOutTheme(
     themeMode: AppThemeMode,
@@ -217,7 +231,7 @@ fun PopOutTheme(
     ) {
         MaterialTheme(
             colorScheme = colorScheme,
-            typography = PopOutTypography,
+            typography = typographyFor(lang),
             shapes = PopOutShapes,
             content = content
         )

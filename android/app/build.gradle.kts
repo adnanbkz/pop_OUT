@@ -80,6 +80,8 @@ android {
     testOptions {
         unitTests {
             isReturnDefaultValues = true
+            // Robolectric UI tests need the app's resources and manifest.
+            isIncludeAndroidResources = true
         }
     }
 
@@ -138,4 +140,9 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.org.json)
+    // Compose UI tests run on the JVM through Robolectric (no emulator needed, also in CI).
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.ui.test.junit4)
+    testImplementation(libs.robolectric)
+    debugImplementation(libs.androidx.ui.test.manifest)
 }

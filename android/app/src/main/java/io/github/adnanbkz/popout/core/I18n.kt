@@ -209,7 +209,8 @@ object I18n {
         "settings_restore_confirm_title" to "End the session and restore?",
         "settings_restore_confirm_body" to "This turns Full Shield off and ends your focus session now. Use it if an app or your connection seems stuck.",
         "settings_lang_device" to "Device language",
-        "settings_lang_device_hint" to "Following your phone: {lang}"
+        "settings_lang_device_hint" to "Following your phone: {lang}",
+        "a11y_day_focus" to "{day}: {time} of focus"
     )
 
     private val es: Map<String, String> = mapOf(
@@ -409,7 +410,8 @@ object I18n {
         "settings_restore_confirm_title" to "¿Terminar la sesión y restaurar?",
         "settings_restore_confirm_body" to "Esto apaga el Escudo Total y termina tu sesión de foco ahora. Úsalo si una app o tu conexión parecen bloqueadas.",
         "settings_lang_device" to "Idioma del dispositivo",
-        "settings_lang_device_hint" to "Según tu teléfono: {lang}"
+        "settings_lang_device_hint" to "Según tu teléfono: {lang}",
+        "a11y_day_focus" to "{day}: {time} de foco"
     )
 
     private val zh: Map<String, String> = mapOf(
@@ -609,7 +611,8 @@ object I18n {
         "settings_restore_confirm_title" to "结束专注并恢复？",
         "settings_restore_confirm_body" to "这会关闭全面护盾并立即结束本次专注。当某个应用或网络连接似乎卡住时使用。",
         "settings_lang_device" to "跟随手机",
-        "settings_lang_device_hint" to "当前跟随手机：{lang}"
+        "settings_lang_device_hint" to "当前跟随手机：{lang}",
+        "a11y_day_focus" to "{day}：专注 {time}"
     )
 
     private val ar: Map<String, String> = mapOf(
@@ -809,7 +812,8 @@ object I18n {
         "settings_restore_confirm_title" to "إنهاء الجلسة والاستعادة؟",
         "settings_restore_confirm_body" to "سيؤدي هذا إلى إيقاف الدرع الشامل وإنهاء جلسة التركيز الآن. استخدمه إذا بدا أن تطبيقًا أو اتصالك عالق.",
         "settings_lang_device" to "لغة الجهاز",
-        "settings_lang_device_hint" to "حسب لغة هاتفك: {lang}"
+        "settings_lang_device_hint" to "حسب لغة هاتفك: {lang}",
+        "a11y_day_focus" to "{day}: {time} من التركيز"
     )
 
     private val fr: Map<String, String> = mapOf(
@@ -1009,7 +1013,8 @@ object I18n {
         "settings_restore_confirm_title" to "Terminer la session et rétablir ?",
         "settings_restore_confirm_body" to "Cela coupe le Bouclier Total et termine votre session de focus maintenant. À utiliser si une app ou votre connexion semble bloquée.",
         "settings_lang_device" to "Langue de l'appareil",
-        "settings_lang_device_hint" to "Suit votre téléphone : {lang}"
+        "settings_lang_device_hint" to "Suit votre téléphone : {lang}",
+        "a11y_day_focus" to "{day} : {time} de focus"
     )
 
     private val tables: Map<Lang, Map<String, String>> = mapOf(

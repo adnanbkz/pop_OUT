@@ -1,10 +1,10 @@
 package io.github.adnanbkz.popout.ui.screens
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -23,15 +24,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.github.adnanbkz.popout.core.DayBarPoint
 import io.github.adnanbkz.popout.core.FocusEngine
 import io.github.adnanbkz.popout.core.InsightsSummary
 import io.github.adnanbkz.popout.core.LanguageResolver
+import io.github.adnanbkz.popout.model.Lang
 import io.github.adnanbkz.popout.ui.theme.LocalLang
 import io.github.adnanbkz.popout.ui.theme.LocalPopOutPalette
 import io.github.adnanbkz.popout.ui.theme.tr
@@ -105,56 +108,7 @@ fun InsightsScreen(insights: InsightsSummary) {
                     color = palette.textPrimary
                 )
 
-                val maxSec = max(60, insights.bars.maxOfOrNull { it.focusedSec } ?: 60)
-
-                Canvas(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(148.dp)
-                ) {
-                    val count = insights.bars.size.coerceAtLeast(1)
-                    val slotW = size.width / count
-                    val barW = (slotW * 0.44f).coerceAtMost(28.dp.toPx())
-                    val maxH = size.height - 8.dp.toPx()
-
-                    insights.bars.forEachIndexed { idx, pt ->
-                        val ratio = (pt.focusedSec.toFloat() / maxSec.toFloat()).coerceIn(0f, 1f)
-                        val barH = max(6.dp.toPx(), maxH * ratio)
-                        val left = idx * slotW + (slotW - barW) / 2f
-                        val top = size.height - barH
-                        val isToday = idx == insights.bars.lastIndex
-                        val color = when {
-                            pt.focusedSec == 0 -> palette.border.copy(alpha = 0.55f)
-                            isToday -> palette.accent
-                            else -> palette.accent.copy(alpha = 0.55f)
-                        }
-                        drawRoundRect(
-                            color = color,
-                            topLeft = Offset(left, top),
-                            size = Size(barW, barH),
-                            cornerRadius = CornerRadius(8.dp.toPx(), 8.dp.toPx())
-                        )
-                    }
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    insights.bars.forEachIndexed { idx, pt ->
-                        val isToday = idx == insights.bars.lastIndex
-                        Box(
-                            modifier = Modifier.weight(1f),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = LanguageResolver.shortDay(pt.date.dayOfWeek, lang),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (isToday) palette.accent else palette.textMuted
-                            )
-                        }
-                    }
-                }
+                WeekChart(bars = insights.bars, lang = lang)
             }
         }
 
@@ -224,6 +178,70 @@ fun InsightsScreen(insights: InsightsSummary) {
         }
 
         Spacer(modifier = Modifier.height(10.dp))
+    }
+}
+
+/**
+ * The 7-day bar chart. Each day is one column (bar above its label), so in Arabic the whole row
+ * mirrors together and every bar stays above its own day. Each column is also one screen-reader
+ * stop that says the day and its focus time.
+ */
+@Composable
+internal fun WeekChart(bars: List<DayBarPoint>, lang: Lang) {
+    val palette = LocalPopOutPalette.current
+    val maxSec = max(60, bars.maxOfOrNull { it.focusedSec } ?: 60)
+    val minSuffix = tr("focus_minutes")
+    val todayLabel = tr("focus_today")
+    val spokenTemplate = tr("a11y_day_focus")
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.Bottom
+    ) {
+        bars.forEachIndexed { idx, pt ->
+            val isToday = idx == bars.lastIndex
+            val ratio = (pt.focusedSec.toFloat() / maxSec.toFloat()).coerceIn(0f, 1f)
+            val dayName = LanguageResolver.fullDay(pt.date.dayOfWeek, lang)
+            val spoken = spokenTemplate
+                .replace("{day}", if (isToday) "$dayName, $todayLabel" else dayName)
+                .replace("{time}", FocusEngine.formatCompactMinutes(pt.focusedSec, minSuffix))
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("chart_day_$idx")
+                    .clearAndSetSemantics { contentDescription = spoken },
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                BoxWithConstraints(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(148.dp),
+                    contentAlignment = Alignment.BottomCenter
+                ) {
+                    val barW = minOf(maxWidth * 0.44f, 28.dp)
+                    val barH = maxOf(6.dp, maxHeight * ratio)
+                    Box(
+                        modifier = Modifier
+                            .width(barW)
+                            .height(barH)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(
+                                when {
+                                    pt.focusedSec == 0 -> palette.border.copy(alpha = 0.55f)
+                                    isToday -> palette.accent
+                                    else -> palette.accent.copy(alpha = 0.55f)
+                                }
+                            )
+                    )
+                }
+                Text(
+                    text = LanguageResolver.shortDay(pt.date.dayOfWeek, lang),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (isToday) palette.accent else palette.textMuted,
+                    maxLines = 1
+                )
+            }
+        }
     }
 }
 
