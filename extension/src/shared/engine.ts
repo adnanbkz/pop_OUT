@@ -23,6 +23,9 @@ export interface Context {
   url: string;
   windowFocused: boolean;
   idle: boolean;
+  /** The active tab and its window, when the browser says. */
+  tabId?: number;
+  windowId?: number;
 }
 
 export interface StepResult {
@@ -171,10 +174,16 @@ export function step(prev: Session, settings: Settings, ctx: Context, now: numbe
   // A new tab or browser page ("neutral") keeps the streak and its pending nudge as they are.
   s.status = status;
   s.currentHost = host;
+  // Remember where you work, so a nudge can take you back there. Only while you're looking at
+  // it: with the browser in the background, the active tab isn't the work (your editor is).
+  if (status === 'focus' && ctx.windowFocused && ctx.tabId !== undefined) {
+    s.workTab = { tabId: ctx.tabId, windowId: ctx.windowId ?? -1 };
+  }
 
   // 3. Milestones and goal.
   if (s.focusedMs >= goalMs) {
     Object.assign(s, forgetSites(s));
+    s.workTab = null;
     s.done = true;
     s.focusedMs = goalMs;
     s.nudgeAt = null;

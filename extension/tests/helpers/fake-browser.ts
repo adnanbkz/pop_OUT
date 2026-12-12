@@ -61,7 +61,9 @@ export class FakeBrowser {
   now = 1_700_000_000_000;
   store: Record<string, unknown> = {};
   alarms = new Map<string, Alarm>();
-  tab = { id: 1, url: 'https://github.com/adnanbkz/pop_OUT', active: true };
+  /** The active tab. Other open tabs (see openTab) wait in `tabs`. */
+  tab = { id: 1, url: 'https://github.com/adnanbkz/pop_OUT', active: true, windowId: 1 };
+  tabs = new Map<number, FakeBrowser['tab']>([[1, this.tab]]);
   windowFocused = true;
   idleState: 'active' | 'idle' | 'locked' = 'active';
   badge = '';
@@ -72,12 +74,23 @@ export class FakeBrowser {
     writes: 0,
     /** Every storage key read, in order. */
     reads: [] as string[],
-    injected: [] as { tabId: number; text: string; mood: string; autoHide: number; sheetUrl: string; allowHost?: string }[],
+    injected: [] as {
+      tabId: number;
+      text: string;
+      mood: string;
+      autoHide: number;
+      sheetUrl: string;
+      allowHost?: string;
+      goBack?: boolean;
+    }[],
     notified: [] as string[],
     /** Messages sent to tabs that aren't a pop-up, e.g. the keyboard shortcut. */
     tabMessages: [] as { tabId: number; msg: unknown }[],
     idleIntervals: [] as number[],
     optionsOpened: 0,
+    /** Tabs and windows the background brought to the front. */
+    activated: [] as number[],
+    focusedWindows: [] as number[],
   };
   /** While set, drawing on a page waits until release() is called, like a slow page. */
   blockInjection = false;
@@ -140,17 +153,28 @@ export class FakeBrowser {
         query: async () => [{ ...self.tab }],
         sendMessage: async (
           tabId: number,
-          msg: { type: string; text: string; mood: string; autoHide: number; pet: { sheetUrl: string }; allowHost?: string },
+          msg: { type: string; text: string; mood: string; autoHide: number; pet: { sheetUrl: string }; allowHost?: string; goBack?: boolean },
         ) => {
           if (msg.type !== 'pop') return void self.log.tabMessages.push({ tabId, msg });
-          const { text, mood, autoHide, allowHost } = msg;
-          self.log.injected.push({ tabId, text, mood, autoHide, sheetUrl: msg.pet.sheetUrl, allowHost });
+          const { text, mood, autoHide, allowHost, goBack } = msg;
+          self.log.injected.push({ tabId, text, mood, autoHide, sheetUrl: msg.pet.sheetUrl, allowHost, goBack });
+        },
+        update: async (tabId: number, props: { active?: boolean }) => {
+          const tab = self.tabs.get(tabId);
+          if (!tab) throw new Error(`No tab with id: ${tabId}.`);
+          if (props.active) {
+            self.log.activated.push(tabId);
+            self.tab = tab;
+            self.chrome.tabs.onActivated.fire({ tabId });
+          }
+          return { ...tab };
         },
         onActivated: fakeEvent(),
         onUpdated: fakeEvent(),
       },
       windows: {
         getLastFocused: async () => ({ focused: self.windowFocused }),
+        update: async (windowId: number) => void self.log.focusedWindows.push(windowId),
         onFocusChanged: fakeEvent(),
       },
       idle: {
@@ -224,6 +248,21 @@ export class FakeBrowser {
     this.tab.url = url;
     this.chrome.tabs.onActivated.fire({ tabId: this.tab.id });
     await this.settle();
+  }
+
+  /** Open a new tab with this URL and switch to it. Returns its id. */
+  async openTab(url: string): Promise<number> {
+    const id = Math.max(...this.tabs.keys()) + 1;
+    this.tab = { id, url, active: true, windowId: 1 };
+    this.tabs.set(id, this.tab);
+    this.chrome.tabs.onActivated.fire({ tabId: id });
+    await this.settle();
+    return id;
+  }
+
+  /** Close a tab (not the active one). */
+  closeTab(id: number): void {
+    this.tabs.delete(id);
   }
 
   async setWindowFocused(focused: boolean): Promise<void> {

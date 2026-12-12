@@ -75,6 +75,8 @@ export interface Session {
    * sites and are wiped when the session ends, like the other site names.
    */
   allowed?: string[];
+  /** The tab you last worked in, for the nudge's "Take me back". Ids only, never what's in the tab. */
+  workTab?: { tabId: number; windowId: number } | null;
 }
 
 export type Mood = 'idle' | 'happy' | 'alert' | 'annoyed' | 'celebrate';
@@ -112,7 +114,9 @@ export type Command =
    * (the background uses the bubble's own tab, not the name sent). From the popup, toPreset adds
    * it to the running preset for good.
    */
-  | { type: 'allow-host'; host: string; toPreset?: boolean };
+  | { type: 'allow-host'; host: string; toPreset?: boolean }
+  /** The nudge's "Take me back": switch to the tab you last worked in. */
+  | { type: 'back-to-work' };
 
 /** Message the background sends to the overlay script in a tab. */
 export interface PopMessage {
@@ -125,6 +129,8 @@ export interface PopMessage {
   offerBreak: boolean;
   /** A nudge about this site: offer to allow it for the rest of the session. Empty for none. */
   allowHost?: string;
+  /** The first button takes you back to the tab you last worked in (another tab than this one). */
+  goBack?: boolean;
   /** Auto-hide after this many seconds (0 = stay until closed). */
   autoHide: number;
 }

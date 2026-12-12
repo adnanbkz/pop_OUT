@@ -199,8 +199,19 @@ function show(msg: PopMessage): void {
   row.className = 'row';
 
   const ok = document.createElement('button');
-  ok.textContent = msg.offerBreak ? t(msg.lang, 'backToWork') : t(msg.lang, 'ok');
-  ok.onclick = close;
+  if (msg.goBack) {
+    // One click back to the tab you were working in, instead of hunting for it.
+    ok.textContent = t(msg.lang, 'takeMeBack');
+    ok.onclick = (e) => {
+      if (!e.isTrusted) return; // only a real click or key press, never a script on the page
+      const cmd: Command = { type: 'back-to-work' };
+      chrome.runtime.sendMessage(cmd);
+      close();
+    };
+  } else {
+    ok.textContent = msg.offerBreak ? t(msg.lang, 'backToWork') : t(msg.lang, 'ok');
+    ok.onclick = close;
+  }
   row.append(ok);
   firstButton = ok;
 

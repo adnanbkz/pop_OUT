@@ -82,6 +82,7 @@ const en = {
   keyboardHelpNoKey:
     "Keyboard: Esc closes your pet's bubble. To reach its buttons, give pop_OUT a shortcut in your browser's extension shortcuts.",
   allowSite: 'Allow {site} this session',
+  takeMeBack: 'Take me back',
   addToPreset: 'Add {site} to {preset}',
 } as const;
 
@@ -167,6 +168,7 @@ const es: Record<Key, string> = {
   keyboardHelpNoKey:
     'Teclado: Esc cierra el bocadillo de tu mascota. Para llegar a sus botones, dale un atajo a pop_OUT en los atajos de extensiones del navegador.',
   allowSite: 'Permitir {site} en esta sesión',
+  takeMeBack: 'Llévame de vuelta',
   addToPreset: 'Añadir {site} a {preset}',
 };
 

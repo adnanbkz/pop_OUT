@@ -407,8 +407,13 @@ test('a session: focus, nudge, welcome back, pause, resume, goal on time, stop',
   assert.deepEqual(s.alarms, ['nudge']);
   await waitFor('the pet on youtube', () => fun.evaluate(() => !!document.querySelector('pop-out-pet')), Boolean, 45_000);
 
-  await work.bringToFront();
+  // EXT-U2: the nudge's first button switches back to the tab you were working in.
+  const buttons = (await axNodes(fun)).filter((n) => n.role === 'button').map((n) => n.name);
+  assert.deepEqual(buttons, ['Take me back', '5 min break', 'Allow youtube.com this session']);
+  await focusPet();
+  await fun.keyboard.press('Enter');
   s = await waitFor('focus again', state, (v) => v.session?.status === 'focus');
+  assert.equal(await work.evaluate(() => document.visibilityState), 'visible', 'the GitHub tab is in front');
   assert.equal(s.session.totalNudges, 1);
   await waitFor('welcome back', () => work.evaluate(() => !!document.querySelector('pop-out-pet')), Boolean);
   await sleep(300);

@@ -28,13 +28,9 @@ const commandsApi = chrome.commands as typeof chrome.commands | undefined;
 
 // ---------- what is the user looking at right now? ----------
 
-interface TabContext extends Context {
-  tabId: number | undefined;
-}
-
 const idleSeconds = (settings: Settings) => Math.max(15, Math.round(settings.idleMinutes * 60));
 
-async function readContext(settings: Settings): Promise<TabContext> {
+async function readContext(settings: Settings): Promise<Context> {
   const [win, idleState] = await Promise.all([
     windowsApi?.getLastFocused({ populate: false }).catch(() => undefined),
     idleApi?.queryState(idleSeconds(settings)).catch(() => 'active' as const),
@@ -43,6 +39,7 @@ async function readContext(settings: Settings): Promise<TabContext> {
   return {
     url: tab?.url ?? '',
     tabId: tab?.id,
+    windowId: tab?.windowId,
     // Without a windows API we can't tell, so assume the browser is in front.
     windowFocused: windowsApi ? !!win?.focused : true,
     idle: (idleState ?? 'active') !== 'active',
@@ -121,8 +118,11 @@ async function evaluateNow(opts: EvalOptions = {}): Promise<void> {
     await updateBadge(session);
   }
   for (const event of pops) {
-    // A nudge can offer to allow its site for the rest of the session.
-    await pop(settings, ctx, event, event.kind === 'distracted' ? { allowHost: event.site } : {});
+    // A nudge can offer to allow its site for the rest of the session, and to go back to the tab
+    // you were working in (unless that's this very tab: you browsed away inside it).
+    const work = session.workTab;
+    const nudge = { allowHost: event.kind === 'distracted' ? event.site : '', goBack: !!work && work.tabId !== ctx.tabId };
+    await pop(settings, ctx, event, event.kind === 'distracted' ? nudge : {});
   }
 }
 
@@ -171,9 +171,9 @@ async function inlineSheet(pet: StoredPet): Promise<StoredPet> {
  */
 async function pop(
   settings: Settings,
-  ctx: Pick<TabContext, 'tabId' | 'windowFocused'>,
+  ctx: Pick<Context, 'tabId' | 'windowFocused'>,
   event: Event,
-  extra: Pick<PopMessage, 'allowHost'> = {},
+  extra: Pick<PopMessage, 'allowHost' | 'goBack'> = {},
 ): Promise<void> {
   const reaction = react(event, settings.lang);
   const stored = await getPet(settings.petId);
@@ -327,6 +327,18 @@ async function handleNow(cmd: Command, sender: chrome.runtime.MessageSender = {}
     case 'allow-host':
       await allowHost(cmd, sender);
       break;
+    case 'back-to-work': {
+      const work = (await getSession())?.workTab;
+      if (!work) break;
+      try {
+        await chrome.tabs.update(work.tabId, { active: true });
+        // The tab may be in another window: bring that window to the front too.
+        if (work.windowId >= 0) await windowsApi?.update(work.windowId, { focused: true });
+      } catch {
+        // The tab was closed since. Nowhere to go back to; the bubble has closed anyway.
+      }
+      break;
+    }
   }
 }
 

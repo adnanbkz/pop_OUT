@@ -483,3 +483,61 @@ test('the test pop-up offers no "Allow" button', async () => {
   await fake.settle();
   assert.equal(fake.log.injected.at(-1)?.allowHost, undefined);
 });
+
+// ---------- EXT-U2: "Take me back" returns to the tab you were working in ----------
+
+test('the nudge takes you back to the tab you were working in', async () => {
+  const fake = await bootBackground(); // tab 1: github
+  await start(fake);
+  await fake.openTab(YOUTUBE);
+  await fake.advance(30_000);
+  const nudge = fake.log.injected.at(-1);
+  assert.equal(nudge?.goBack, true);
+  assert.equal(nudge?.tabId, 2, 'drawn on the YouTube tab');
+
+  await fake.sendFromPage({ type: 'back-to-work' });
+  await fake.settle();
+  assert.deepEqual(fake.log.activated, [1]);
+  assert.deepEqual(fake.log.focusedWindows, [1], 'its window comes to the front too');
+  assert.equal(fake.session.status, 'focus');
+  assert.equal(fake.log.injected.at(-1)?.mood, 'happy', 'welcome back, on the work tab');
+});
+
+test('browsing away inside the work tab gives the plain "I\'m on it"', async () => {
+  const fake = await bootBackground();
+  await start(fake);
+  await fake.goTo(YOUTUBE); // same tab
+  await fake.advance(30_000);
+  assert.equal(fake.log.injected.at(-1)?.goBack, false);
+});
+
+test('a work tab closed since then: "Take me back" does nothing and breaks nothing', async () => {
+  const fake = await bootBackground();
+  await start(fake);
+  await fake.openTab(YOUTUBE);
+  fake.closeTab(1);
+  assert.deepEqual(await fake.sendFromPage({ type: 'back-to-work' }), { ok: true });
+  assert.deepEqual(fake.log.activated, []);
+  assert.equal(fake.session.status, 'distracted');
+});
+
+test('the work tab is only taken from a tab you are looking at', async () => {
+  const fake = await bootBackground({ url: YOUTUBE }); // tab 1: distracting from the start
+  await start(fake);
+  assert.equal(fake.session.workTab, undefined);
+  await fake.setWindowFocused(false); // Project counts time in other apps: focus, but not this tab
+  assert.equal(fake.session.status, 'focus');
+  assert.equal(fake.session.workTab, undefined);
+  await fake.setWindowFocused(true);
+  await fake.advance(30_000);
+  assert.equal(fake.log.injected.at(-1)?.goBack, false, 'nowhere to go back to');
+});
+
+test('a finished session forgets the work tab', async () => {
+  const fake = await bootBackground();
+  await start(fake, 1);
+  assert.deepEqual(fake.session.workTab, { tabId: 1, windowId: 1 });
+  await fake.advance(MIN);
+  assert.equal(fake.session.done, true);
+  assert.equal(fake.session.workTab, null);
+});
