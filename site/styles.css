@@ -1906,6 +1906,73 @@ section[id] {
   }
 }
 
+/* The build for the visitor's computer (markPlatform() in app.js): ringed, with a small tag on top. */
+.platform-tile {
+  position: relative;
+}
+
+.platform-tile.recommended {
+  background: rgba(255, 244, 232, 0.12);
+  border-color: var(--marker);
+  box-shadow: inset 0 0 0 1px var(--marker);
+}
+
+.plat-pick {
+  display: none;
+  position: absolute;
+  top: -9px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--marker);
+  color: var(--char);
+  font-size: 0.66rem;
+  font-weight: 700;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.recommended .plat-pick {
+  display: block;
+}
+
+.platform-hint {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 8px 12px;
+  margin: -14px auto 26px;
+  max-width: 560px;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: rgba(255, 244, 232, 0.86);
+  text-wrap: balance;
+}
+
+.platform-hint[hidden],
+.share-btn[hidden] {
+  display: none;
+}
+
+.share-btn {
+  padding: 7px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--marker);
+  color: var(--char);
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.share-btn:focus-visible {
+  outline: 2px solid var(--paper);
+  outline-offset: 2px;
+}
+
 /* Platforms that aren't released yet: shown, but not clickable. */
 .platform-tile.is-soon {
   opacity: 0.5;

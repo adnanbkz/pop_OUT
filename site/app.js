@@ -70,6 +70,10 @@ const I18N = {
     feat8Bot: 'no polling',
     dlTitle: 'Download pop_OUT',
     dlBadge: 'Free · Open Source · MIT',
+    dlForYou: 'For your system',
+    hintMac: 'On a Mac? Use the browser extension today.',
+    hintMobile: 'Mobile apps are coming soon. Open this page on your computer.',
+    dlShare: 'Share this page',
     dlBrowser: 'Browser',
     linkDemo: '3D Demo',
     linkDocs: 'How it works',
@@ -167,6 +171,10 @@ const I18N = {
     feat8Bot: 'sin sondeo',
     dlTitle: 'Descarga pop_OUT',
     dlBadge: 'Gratis · Open Source · MIT',
+    dlForYou: 'Para tu sistema',
+    hintMac: '¿Usas Mac? Usa hoy la extensión del navegador.',
+    hintMobile: 'Las apps móviles llegarán pronto. Abre esta página en tu ordenador.',
+    dlShare: 'Compartir esta página',
     dlBrowser: 'Navegador',
     linkDemo: 'Demo 3D',
     linkDocs: 'Cómo funciona',
@@ -264,6 +272,10 @@ const I18N = {
     feat8Bot: '零轮询',
     dlTitle: '下载 pop_OUT',
     dlBadge: '免费 · 开源 · MIT',
+    dlForYou: '适合你的系统',
+    hintMac: '在用 Mac？现在就用浏览器扩展吧。',
+    hintMobile: '手机应用即将推出。请在电脑上打开此页面。',
+    dlShare: '分享此页面',
     dlBrowser: '浏览器',
     linkDemo: '3D 演示',
     linkDocs: '工作原理',
@@ -361,6 +373,10 @@ const I18N = {
     feat8Bot: 'بلا فحص متكرر',
     dlTitle: 'نزّل pop_OUT',
     dlBadge: 'مجاني · مفتوح المصدر · MIT',
+    dlForYou: 'مناسب لنظامك',
+    hintMac: 'تستخدم Mac؟ استخدم إضافة المتصفح اليوم.',
+    hintMobile: 'تطبيقات الهاتف قادمة قريبًا. افتح هذه الصفحة على حاسوبك.',
+    dlShare: 'شارك هذه الصفحة',
     dlBrowser: 'المتصفح',
     linkDemo: 'العرض 3D',
     linkDocs: 'كيف يعمل',
@@ -458,6 +474,10 @@ const I18N = {
     feat8Bot: 'zéro polling',
     dlTitle: 'Télécharger pop_OUT',
     dlBadge: 'Gratuit · Open Source · MIT',
+    dlForYou: 'Pour votre système',
+    hintMac: 'Sur Mac ? Utilisez l’extension de navigateur dès aujourd’hui.',
+    hintMobile: 'Les applis mobiles arrivent bientôt. Ouvrez cette page sur votre ordinateur.',
+    dlShare: 'Partager cette page',
     dlBrowser: 'Navigateur',
     linkDemo: 'Démo 3D',
     linkDocs: 'Fonctionnement',
@@ -1287,9 +1307,57 @@ function pauseSpritesOffscreen() {
   }
 }
 
+// ==================== DOWNLOADS FOR THIS COMPUTER ====================
+
+// Which system the visitor is on, read from the browser itself. It is only used to highlight a
+// tile on this page: nothing is stored or sent anywhere.
+function detectPlatform() {
+  const ua = navigator.userAgent || '';
+  const hint = (navigator.userAgentData?.platform || '').toLowerCase();
+  if (hint === 'android' || /android/i.test(ua)) return 'android';
+  // iPads ask for the desktop site and say "Macintosh", but they have a touch screen.
+  if (/iphone|ipad|ipod/i.test(ua) || (/macintosh/i.test(ua) && navigator.maxTouchPoints > 1)) return 'ios';
+  if (hint === 'windows' || (!hint && /windows/i.test(ua))) return 'windows';
+  if (hint === 'macos' || (!hint && /macintosh|mac os x/i.test(ua))) return 'mac';
+  if (hint === 'chrome os' || (!hint && /cros/i.test(ua))) return 'chromeos';
+  if (hint === 'linux' || (!hint && /linux/i.test(ua))) return 'linux';
+  return 'other';
+}
+
+// Highlights the build for this computer: Windows and Linux get their app; everything else with a
+// desktop browser (Mac, ChromeOS) gets the extension. Phones get no tile, just a note, since the
+// mobile apps aren't out yet, and a button to send the page to their computer.
+function markPlatform(platform = detectPlatform()) {
+  const mobile = platform === 'android' || platform === 'ios';
+  const tile = mobile ? null : platform === 'windows' || platform === 'linux' ? platform : 'browser';
+  document.querySelectorAll('[data-platform]').forEach((el) => {
+    el.classList.toggle('recommended', el.dataset.platform === tile);
+  });
+  const hint = document.getElementById('platformHint');
+  const hintText = document.getElementById('platformHintText');
+  if (!hint || !hintText) return;
+  const key = mobile ? 'hintMobile' : platform === 'mac' ? 'hintMac' : '';
+  hint.hidden = !key;
+  if (key) {
+    hintText.setAttribute('data-i18n', key);
+    hintText.textContent = tr(key);
+  }
+  // The system share sheet (Messages, AirDrop, mail to yourself…); the page itself sends nothing.
+  const share = document.getElementById('shareBtn');
+  if (share) share.hidden = !(mobile && typeof navigator.share === 'function');
+}
+
+function sharePage() {
+  const url = document.querySelector('link[rel="canonical"]')?.href || location.href.split(/[?#]/)[0];
+  navigator.share({ title: 'pop_OUT', text: tr('metaDesc'), url }).catch(() => {
+    // Closing the share sheet is not an error.
+  });
+}
+
 // ==================== INIT ====================
 
 function init() {
+  markPlatform();
   applyLanguage(currentLang);
   updateClock();
 
@@ -1320,6 +1388,7 @@ function init() {
     }
   });
   document.getElementById('dockCelebrateBtn')?.addEventListener('click', triggerCelebrate);
+  document.getElementById('shareBtn')?.addEventListener('click', sharePage);
 
   document.getElementById('wallpaperBtn')?.addEventListener('click', () => {
     wpIdx = (wpIdx + 1) % WALLPAPERS.length;
