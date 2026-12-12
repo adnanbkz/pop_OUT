@@ -587,26 +587,18 @@ private struct PresetBentoCard: View {
     let action: () -> Void
 
     @Environment(\.palette) private var palette
+    @Environment(\.appLang) private var lang
 
     var body: some View {
-        let previewApps = Array((preset.allowApps.prefix(2) + preset.blockApps.prefix(1)).prefix(3))
         Button(action: action) {
             VStack(alignment: .leading, spacing: 7) {
-                HStack {
-                    ZStack {
-                        Circle()
-                            .fill(selected ? palette.accent.opacity(0.22) : palette.surfaceElevated)
-                            .frame(width: 30, height: 30)
-                        Image(systemName: presetSymbolName(preset.iconKey))
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(selected ? palette.accent : palette.textSecondary)
-                    }
-                    Spacer()
-                    if preset.blockMode != .gentle {
-                        Image(systemName: "shield.lefthalf.filled")
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(selected ? palette.accent : palette.textMuted)
-                    }
+                ZStack {
+                    Circle()
+                        .fill(selected ? palette.accent.opacity(0.22) : palette.surfaceElevated)
+                        .frame(width: 30, height: 30)
+                    Image(systemName: presetSymbolName(preset.iconKey))
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(selected ? palette.accent : palette.textSecondary)
                 }
 
                 Text(title)
@@ -614,11 +606,15 @@ private struct PresetBentoCard: View {
                     .foregroundStyle(palette.textPrimary)
                     .lineLimit(1)
 
-                HStack(spacing: 5) {
-                    ForEach(previewApps, id: \.self) { bundleId in
-                        AppIconTile(bundleId: bundleId, size: 20)
-                    }
+                // What the profile does on iPhone: timer only, or which Screen Time shield.
+                HStack(spacing: 4) {
+                    Image(systemName: preset.blockMode == .gentle ? "timer" : "shield.lefthalf.filled")
+                        .font(.system(size: 10, weight: .semibold))
+                    Text(I18n.t(lang, shieldNameKey(preset.blockMode)))
+                        .font(.system(size: 11, weight: .medium))
+                        .lineLimit(1)
                 }
+                .foregroundStyle(palette.textSecondary)
             }
             .padding(11)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -632,5 +628,13 @@ private struct PresetBentoCard: View {
             )
         }
         .buttonStyle(.plain)
+    }
+}
+
+func shieldNameKey(_ mode: BlockMode) -> String {
+    switch mode {
+    case .gentle: return "shield_gentle"
+    case .softApp: return "shield_soft_app"
+    case .strictShield: return "shield_strict"
     }
 }

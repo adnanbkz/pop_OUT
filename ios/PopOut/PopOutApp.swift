@@ -27,7 +27,22 @@ struct PopOutApp: App {
 /// just to handle "5-min break", before any window exists, and it creates the app delegate first.
 @MainActor
 final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
-    let runtime = AppRuntime()
+    let runtime = AppRuntime(store: AppDelegate.launchStore())
+
+    /// The app's data folder. Debug builds can run on throwaway data instead, for UI tests:
+    /// -popout-data <name> picks a folder, -popout-fresh empties it first (a first launch).
+    private static func launchStore() -> LocalStore {
+        #if DEBUG
+        let args = ProcessInfo.processInfo.arguments
+        if let i = args.firstIndex(of: "-popout-data"), i + 1 < args.count {
+            let dir = FileManager.default.temporaryDirectory
+                .appendingPathComponent("popout-\(args[i + 1])", isDirectory: true)
+            if args.contains("-popout-fresh") { try? FileManager.default.removeItem(at: dir) }
+            return LocalStore(directory: dir)
+        }
+        #endif
+        return LocalStore()
+    }
 
     func application(
         _ application: UIApplication,

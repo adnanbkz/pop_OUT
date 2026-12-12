@@ -219,29 +219,3 @@ struct ChronometerRing<Content: View>: View {
         .frame(width: size, height: size)
     }
 }
-
-/**
- * Crisp continuous-corner brand monogram app icon tile (zero emoji).
- */
-struct AppIconTile: View {
-    let bundleId: String
-    var size: CGFloat = 40
-
-    @Environment(\.palette) private var palette
-
-    var body: some View {
-        let cat = AppCatalog.find(bundleId)
-        let bg = cat.map { Color(hex: $0.badgeColorHex) } ?? palette.surfaceElevated
-        let text = cat?.monogram ?? String(AppCatalog.labelFor(bundleId).prefix(2)).uppercased()
-
-        ZStack {
-            RoundedRectangle(cornerRadius: size * 0.28, style: .continuous)
-                .fill(bg)
-            Text(text)
-                .font(.system(size: size * 0.35, weight: .bold, design: .rounded))
-                .foregroundStyle(.white)
-                .lineLimit(1)
-        }
-        .frame(width: size, height: size)
-    }
-}

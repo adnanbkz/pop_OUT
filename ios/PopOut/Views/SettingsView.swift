@@ -128,41 +128,12 @@ struct SettingsView: View {
                 .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(palette.surface))
                 .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(palette.border, lineWidth: 1))
 
-                // Timing & Haptics Controls (Native SwiftUI Sliders & Toggle)
+                // General. The grace, repeat and idle timings of the other apps aren't here: iOS
+                // doesn't let pop_OUT see which app is in use, so it never nudges on drift.
                 VStack(alignment: .leading, spacing: 12) {
                     Text(I18n.t(lang, "settings_behavior"))
                         .font(.system(size: 16, weight: .semibold))
                         .foregroundStyle(palette.textPrimary)
-
-                    TimingSliderControl(
-                        label: I18n.t(lang, "settings_grace"),
-                        value: Binding(
-                            get: { Double(runtime.settings.graceSec) },
-                            set: { v in runtime.updateSettings { $0.graceSec = Int(v.rounded()) } }
-                        ),
-                        range: 3...30,
-                        unit: I18n.t(lang, "sec_short")
-                    )
-
-                    TimingSliderControl(
-                        label: I18n.t(lang, "settings_repeat"),
-                        value: Binding(
-                            get: { Double(runtime.settings.repeatSec) },
-                            set: { v in runtime.updateSettings { $0.repeatSec = Int(v.rounded()) } }
-                        ),
-                        range: 20...180,
-                        unit: I18n.t(lang, "sec_short")
-                    )
-
-                    TimingSliderControl(
-                        label: I18n.t(lang, "settings_idle"),
-                        value: Binding(
-                            get: { Double(runtime.settings.idlePauseSec) },
-                            set: { v in runtime.updateSettings { $0.idlePauseSec = Int(v.rounded()) } }
-                        ),
-                        range: 60...300,
-                        unit: I18n.t(lang, "sec_short")
-                    )
 
                     Toggle(isOn: Binding(
                         get: { runtime.settings.hapticsEnabled },
@@ -258,31 +229,5 @@ struct CapabilityRow: View {
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
         .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(palette.surfaceElevated))
-    }
-}
-
-private struct TimingSliderControl: View {
-    let label: String
-    @Binding var value: Double
-    let range: ClosedRange<Double>
-    let unit: String
-
-    @Environment(\.palette) private var palette
-
-    var body: some View {
-        VStack(spacing: 4) {
-            HStack {
-                Text(label)
-                    .font(.system(size: 14, weight: .medium))
-                    .foregroundStyle(palette.textSecondary)
-                Spacer()
-                Text("\(Int(value.rounded()))\(unit)")
-                    .font(.system(size: 13, weight: .bold))
-                    .monospacedDigit()
-                    .foregroundStyle(palette.accent)
-            }
-            Slider(value: $value, in: range, step: 1)
-                .tint(palette.accent)
-        }
     }
 }

@@ -26,23 +26,32 @@ enum ShieldReleaseScheduler {
     }
 
     #if canImport(FamilyControls)
-    /// Watches the window that starts when the break ends. The picked apps ride along as the
-    /// window's event (its threshold is longer than the window, so it never fires), which is how
-    /// the extension knows what to shield without storage shared with the app.
-    static func scheduleResume(_ window: ShieldResumeWindow, selection: FamilyActivitySelection) {
+    /// Watches the window that starts when the break ends. Its name says which way to shield
+    /// (App Shield or Strict Shield), and the profile's picks ride along as the window's event
+    /// (its threshold is longer than the window, so it never fires). That is how the extension
+    /// knows what to shield without storage shared with the app.
+    static func scheduleResume(_ window: ShieldResumeWindow, plan: ShieldPlan, selection: FamilyActivitySelection) {
         #if canImport(DeviceActivity) && !targetEnvironment(simulator)
+        guard let name = ShieldResumeWindow.activityName(for: plan) else { return }
+        // Only one resume window may be waiting.
+        DeviceActivityCenter().stopMonitoring(resumeNames)
         let minutes = Int((window.endMs - window.startMs) / 60_000) + 1
-        let picked = DeviceActivityEvent(
-            applications: selection.applicationTokens,
-            categories: selection.categoryTokens,
-            webDomains: selection.webDomainTokens,
-            threshold: DateComponents(minute: minutes)
-        )
+        var events: [DeviceActivityEvent.Name: DeviceActivityEvent] = [:]
+        let hasPicks = !selection.applicationTokens.isEmpty || !selection.categoryTokens.isEmpty || !selection.webDomainTokens.isEmpty
+        if hasPicks {
+            let eventName = plan == .allExceptAllowed ? ShieldResumeWindow.allowedAppsEventName : ShieldResumeWindow.pickedAppsEventName
+            events[DeviceActivityEvent.Name(eventName)] = DeviceActivityEvent(
+                applications: selection.applicationTokens,
+                categories: selection.categoryTokens,
+                webDomains: selection.webDomainTokens,
+                threshold: DateComponents(minute: minutes)
+            )
+        }
         // If this fails, the shields come back the next time the app is opened instead.
         try? DeviceActivityCenter().startMonitoring(
-            resumeName,
+            DeviceActivityName(name),
             during: schedule(fromMs: window.startMs, toMs: window.endMs),
-            events: [DeviceActivityEvent.Name(ShieldResumeWindow.pickedAppsEventName): picked]
+            events: events
         )
         #endif
     }
@@ -50,13 +59,16 @@ enum ShieldReleaseScheduler {
 
     static func cancelResume() {
         #if canImport(DeviceActivity) && !targetEnvironment(simulator)
-        DeviceActivityCenter().stopMonitoring([resumeName])
+        DeviceActivityCenter().stopMonitoring(resumeNames)
         #endif
     }
 
     #if canImport(DeviceActivity)
     private static let releaseName = DeviceActivityName(ShieldReleaseWindow.activityName)
-    private static let resumeName = DeviceActivityName(ShieldResumeWindow.activityName)
+    private static let resumeNames = [
+        DeviceActivityName(ShieldResumeWindow.activityName),
+        DeviceActivityName(ShieldResumeWindow.strictActivityName)
+    ]
 
     private static func schedule(fromMs: Int64, toMs: Int64) -> DeviceActivitySchedule {
         let parts: Set<Calendar.Component> = [.year, .month, .day, .hour, .minute, .second]

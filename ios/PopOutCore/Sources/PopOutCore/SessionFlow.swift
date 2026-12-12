@@ -31,7 +31,7 @@ public enum SessionEvent: Equatable, Sendable {
 
 /// What the app must do outside its own state.
 public enum SessionCommand: Equatable, Sendable {
-    case applyShield(BlockMode)
+    case applyShield(ShieldTarget)
     case clearShield
     /// Replaces every pending session alert with these.
     case scheduleAlerts([SessionAlert])
@@ -51,7 +51,7 @@ public enum SessionCommand: Equatable, Sendable {
     case cancelShieldRelease
     /// Asks Screen Time to shield the picked apps again when a break ends, even if the app
     /// isn't running then.
-    case scheduleShieldResume(ShieldResumeWindow)
+    case scheduleShieldResume(ShieldResumeWindow, ShieldTarget)
     case cancelShieldResume
     case showNotice(OverlayNotice)
     case clearNotice
@@ -66,7 +66,11 @@ public struct SessionWorld: Sendable {
     public var petId: String
     public var petName: String
     public var shieldAuthorized: Bool
+    /// How many apps, categories and sites are picked for App Shield, when a profile has no
+    /// entry in `shieldSelectionCounts`.
     public var shieldSelectionCount: Int
+    /// The same count for each profile (by id); each profile picks its own apps.
+    public var shieldSelectionCounts: [String: Int]
     public var calendar: Calendar
 
     public init(
@@ -75,6 +79,7 @@ public struct SessionWorld: Sendable {
         petName: String,
         shieldAuthorized: Bool,
         shieldSelectionCount: Int,
+        shieldSelectionCounts: [String: Int] = [:],
         calendar: Calendar = .current
     ) {
         self.nowMs = nowMs
@@ -82,7 +87,102 @@ public struct SessionWorld: Sendable {
         self.petName = petName
         self.shieldAuthorized = shieldAuthorized
         self.shieldSelectionCount = shieldSelectionCount
+        self.shieldSelectionCounts = shieldSelectionCounts
         self.calendar = calendar
+    }
+
+    public func selectionCount(for presetId: String) -> Int {
+        shieldSelectionCounts[presetId] ?? shieldSelectionCount
+    }
+}
+
+/// Which profile's picks to shield, and how.
+public struct ShieldTarget: Equatable, Sendable {
+    public let presetId: String
+    public let mode: BlockMode
+
+    public init(presetId: String, mode: BlockMode) {
+        self.presetId = presetId
+        self.mode = mode
+    }
+
+    public var plan: ShieldPlan { ShieldPlan(mode: mode) }
+}
+
+/// What Screen Time covers for a profile. iOS can't block by app name or IP address, only the
+/// apps, categories and sites picked in Apple's own picker (as opaque tokens).
+public enum ShieldPlan: Equatable, Sendable {
+    /// "Timer only": nothing is shielded.
+    case none
+    /// App Shield: the picked apps, categories and sites are covered.
+    case pickedOnly
+    /// Strict Shield: every app and site is covered except the ones the user allowed.
+    case allExceptAllowed
+
+    public init(mode: BlockMode) {
+        switch mode {
+        case .gentle: self = .none
+        case .softApp: self = .pickedOnly
+        case .strictShield: self = .allExceptAllowed
+        }
+    }
+
+    /// Which of the profile's two picks this plan uses.
+    public var pickKind: ShieldPickKind? {
+        switch self {
+        case .none: return nil
+        case .pickedOnly: return .shielded
+        case .allExceptAllowed: return .allowed
+        }
+    }
+}
+
+/// A profile keeps two picks: the apps App Shield covers, and the apps Strict Shield leaves open.
+public enum ShieldPickKind: String, Codable, CaseIterable, Sendable {
+    case shielded
+    case allowed
+}
+
+/// Each profile's picks from Screen Time's picker. Generic over the selection type so the rules
+/// are tested here without Screen Time's token types; the app uses FamilyActivitySelection.
+public struct ProfileShieldPicks<Selection: Codable & Equatable & Sendable>: Codable, Equatable, Sendable {
+    public struct Picks: Codable, Equatable, Sendable {
+        public var shielded: Selection?
+        public var allowed: Selection?
+    }
+
+    public private(set) var byPreset: [String: Picks] = [:]
+
+    public init() {}
+
+    public func selection(presetId: String, kind: ShieldPickKind) -> Selection? {
+        let picks = byPreset[presetId]
+        switch kind {
+        case .shielded: return picks?.shielded
+        case .allowed: return picks?.allowed
+        }
+    }
+
+    public mutating func set(_ selection: Selection, presetId: String, kind: ShieldPickKind) {
+        var picks = byPreset[presetId] ?? Picks()
+        switch kind {
+        case .shielded: picks.shielded = selection
+        case .allowed: picks.allowed = selection
+        }
+        byPreset[presetId] = picks
+    }
+
+    /// A deleted profile's picks go with it.
+    public mutating func removePreset(_ presetId: String) {
+        byPreset[presetId] = nil
+    }
+
+    /// Earlier versions kept one selection for every profile. It becomes each profile's
+    /// shielded apps, so nobody loses what they picked.
+    public static func migrating(legacy: Selection, presetIds: [String]) -> ProfileShieldPicks {
+        var picks = ProfileShieldPicks()
+        for id in presetIds { picks.set(legacy, presetId: id, kind: .shielded) }
+        return picks
     }
 }
 
@@ -200,9 +300,12 @@ public enum ShieldStatus: String, Equatable, Sendable {
     /// Screen Time is on but no apps, categories or sites were picked.
     case noAppsSelected
 
+    /// `selectedCount` is what App Shield covers. Strict Shield covers everything but the
+    /// allowed apps, so it is on as soon as Screen Time is.
     public static func resolve(mode: BlockMode, authorized: Bool, selectedCount: Int) -> ShieldStatus {
         if mode == .gentle { return .off }
         if !authorized { return .needsPermission }
+        if mode == .strictShield { return .active }
         return selectedCount > 0 ? .active : .noAppsSelected
     }
 }
@@ -238,9 +341,32 @@ public struct ShieldReleaseWindow: Equatable, Sendable {
 public struct ShieldResumeWindow: Equatable, Sendable {
     /// The name the app and the PopOutMonitor extension both use for the window.
     public static let activityName = "io.github.adnanbkz.popout.resume"
+    /// The window for Strict Shield, which covers everything except the allowed apps. Its own
+    /// name tells the extension which way to shield.
+    public static let strictActivityName = "io.github.adnanbkz.popout.resume.strict"
     /// The window carries the picked apps under this event name, so the extension knows what
     /// to shield without any storage shared with the app.
     public static let pickedAppsEventName = "io.github.adnanbkz.popout.picked"
+    /// The same for the apps Strict Shield leaves open.
+    public static let allowedAppsEventName = "io.github.adnanbkz.popout.allowed"
+
+    /// The Screen Time window name for a plan; nil when nothing is shielded.
+    public static func activityName(for plan: ShieldPlan) -> String? {
+        switch plan {
+        case .none: return nil
+        case .pickedOnly: return activityName
+        case .allExceptAllowed: return strictActivityName
+        }
+    }
+
+    /// Asked by the extension: which plan a window that just started puts back.
+    public static func plan(forActivityName name: String) -> ShieldPlan? {
+        switch name {
+        case activityName: return .pickedOnly
+        case strictActivityName: return .allExceptAllowed
+        default: return nil
+        }
+    }
 
     /// The end of the break: the moment the shields come back.
     public let startMs: Int64
@@ -552,14 +678,15 @@ private struct Flow {
         let status = ShieldStatus.resolve(
             mode: preset.blockMode,
             authorized: world.shieldAuthorized,
-            selectedCount: world.shieldSelectionCount
+            selectedCount: world.selectionCount(for: preset.id)
         )
+        let target = ShieldTarget(presetId: preset.id, mode: preset.blockMode)
 
         // Shields are lifted during a break and back on as soon as it ends.
         if onBreak || preset.blockMode == .gentle {
             commands.append(.clearShield)
         } else {
-            commands.append(.applyShield(preset.blockMode))
+            commands.append(.applyShield(target))
         }
 
         commands.append(.scheduleAlerts(SessionFlow.alerts(for: session, lang: lang, petName: world.petName, nowMs: now)))
@@ -585,7 +712,7 @@ private struct Flow {
         // Time then puts the shields back on its own.
         if onBreak, release != nil,
            let resume = ShieldResumeWindow.after(breakEndsAtMs: session.breakUntilMs, focusEndsAtMs: focusEnd) {
-            commands.append(.scheduleShieldResume(resume))
+            commands.append(.scheduleShieldResume(resume, target))
         } else {
             commands.append(.cancelShieldResume)
         }

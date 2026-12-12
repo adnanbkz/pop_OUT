@@ -38,6 +38,16 @@
                ReferencedContainer = "container:PopOut.xcodeproj">
             </BuildableReference>
          </TestableReference>
+         <TestableReference
+            skipped = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "D8F6B2C3D4E5F6A718293009"
+               BuildableName = "PopOutUITests.xctest"
+               BlueprintName = "PopOutUITests"
+               ReferencedContainer = "container:PopOut.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
       </Testables>
    </TestAction>
    <LaunchAction

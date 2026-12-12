@@ -45,6 +45,20 @@ final class LocalStore {
         stateFile.save(state)
     }
 
+    /// Each profile's Screen Time picks (opaque tokens from Apple's picker), kept next to the
+    /// rest of the app's data.
+    private var shieldPicksURL: URL {
+        baseDirectory.appendingPathComponent("shield_picks.plist")
+    }
+
+    func loadShieldPicks() -> Data? {
+        try? Data(contentsOf: shieldPicksURL)
+    }
+
+    func saveShieldPicks(_ data: Data) {
+        try? data.write(to: shieldPicksURL, options: [.atomic])
+    }
+
     func customSpriteURL(fileName: String) -> URL {
         customPetsDirectory.appendingPathComponent(fileName)
     }

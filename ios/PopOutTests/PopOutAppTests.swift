@@ -1,4 +1,5 @@
 import ActivityKit
+import FamilyControls
 import Observation
 import PopOutCore
 import UserNotifications
@@ -217,6 +218,44 @@ final class AppRuntimeTests: XCTestCase {
         clock += 1
         runtime.tick()
         XCTAssertTrue(statsChanged, "the first whole minute shows up")
+        runtime.stopFocusSession()
+    }
+
+    // MARK: - IOS-12: each profile keeps its own Screen Time picks
+
+    func testEachProfileKeepsItsOwnScreenTimePicks() {
+        let runtime = launch()
+        runtime.createPreset(name: "Gym", iconKey: "bolt", accentHex: 0x22C58B)
+        let id = runtime.activePresetId
+        XCTAssertEqual(runtime.activePreset.allowApps + runtime.activePreset.blockApps, [],
+                       "no bundle IDs that iOS can't use")
+        runtime.screenTime.setSelection(FamilyActivitySelection(), presetId: id, kind: .allowed)
+
+        let reloaded = ScreenTimeShieldManager(store: LocalStore(directory: directory), presetIds: [])
+        XCTAssertNotNil(reloaded.picks.selection(presetId: id, kind: .allowed), "saved with the app's data")
+        XCTAssertNil(reloaded.picks.selection(presetId: id, kind: .shielded))
+        XCTAssertNil(reloaded.picks.selection(presetId: "code", kind: .allowed), "other profiles are untouched")
+
+        runtime.deletePreset(id)
+        XCTAssertNil(runtime.screenTime.picks.selection(presetId: id, kind: .allowed), "a deleted profile's picks go")
+    }
+
+    func testTheOldSingleSelectionMovesIntoEveryProfile() throws {
+        let legacy = try PropertyListEncoder().encode(FamilyActivitySelection())
+        UserDefaults.standard.set(legacy, forKey: ScreenTimeShieldManager.legacySelectionKey)
+        let manager = ScreenTimeShieldManager(store: LocalStore(directory: directory), presetIds: ["code", "work"])
+        XCTAssertNotNil(manager.picks.selection(presetId: "code", kind: .shielded))
+        XCTAssertNotNil(manager.picks.selection(presetId: "work", kind: .shielded))
+        XCTAssertNil(UserDefaults.standard.data(forKey: ScreenTimeShieldManager.legacySelectionKey), "moved, not copied")
+    }
+
+    func testStrictShieldNeedsOnlyScreenTime() {
+        let runtime = launch()
+        runtime.selectPreset("study")
+        runtime.startFocusSession(task: "", durationMin: 25)
+        // The Simulator has no Screen Time; on an iPhone with it, Strict Shield is on with no picks.
+        XCTAssertEqual(runtime.shieldStatus, .needsPermission)
+        XCTAssertEqual(ShieldStatus.resolve(mode: .strictShield, authorized: true, selectedCount: 0), .active)
         runtime.stopFocusSession()
     }
 }

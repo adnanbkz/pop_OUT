@@ -10,7 +10,8 @@ import PopOutCore
 final class PopOutMonitorExtension: DeviceActivityMonitor {
     override func intervalDidStart(for activity: DeviceActivityName) {
         super.intervalDidStart(for: activity)
-        guard activity.rawValue == ShieldResumeWindow.activityName else { return }
+        // The window's name says how the profile shields: its picked apps, or all but the allowed.
+        guard let plan = ShieldResumeWindow.plan(forActivityName: activity.rawValue) else { return }
         let center = DeviceActivityCenter()
         let releaseName = DeviceActivityName(ShieldReleaseWindow.activityName)
         guard ShieldResumeWindow.shouldReapplyShields(
@@ -18,15 +19,27 @@ final class PopOutMonitorExtension: DeviceActivityMonitor {
             releaseEndMs: Self.epochMs(center.schedule(for: releaseName)?.intervalEnd),
             nowMs: Self.nowMs()
         ) else { return }
-        // The app sent the picked apps along as the window's event.
-        guard let picked = center.events(for: activity)[DeviceActivityEvent.Name(ShieldResumeWindow.pickedAppsEventName)] else {
-            return
-        }
         // Same store and same fields as the app's own shield.
         let store = ManagedSettingsStore()
-        store.shield.applications = picked.applications.isEmpty ? nil : picked.applications
-        store.shield.applicationCategories = picked.categories.isEmpty ? nil : .specific(picked.categories)
-        store.shield.webDomains = picked.webDomains.isEmpty ? nil : picked.webDomains
+        let events = center.events(for: activity)
+        switch plan {
+        case .none:
+            return
+        case .pickedOnly:
+            // The app sent the picked apps along as the window's event.
+            guard let picked = events[DeviceActivityEvent.Name(ShieldResumeWindow.pickedAppsEventName)] else { return }
+            store.shield.applications = picked.applications.isEmpty ? nil : picked.applications
+            store.shield.applicationCategories = picked.categories.isEmpty ? nil : .specific(picked.categories)
+            store.shield.webDomains = picked.webDomains.isEmpty ? nil : picked.webDomains
+            store.shield.webDomainCategories = nil
+        case .allExceptAllowed:
+            // No event means nothing was allowed: everything is shielded.
+            let allowed = events[DeviceActivityEvent.Name(ShieldResumeWindow.allowedAppsEventName)]
+            store.shield.applications = nil
+            store.shield.applicationCategories = .all(except: allowed?.applications ?? [])
+            store.shield.webDomains = nil
+            store.shield.webDomainCategories = .all(except: allowed?.webDomains ?? [])
+        }
     }
 
     override func intervalDidEnd(for activity: DeviceActivityName) {

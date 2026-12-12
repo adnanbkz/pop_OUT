@@ -60,7 +60,7 @@ final class AppRuntime {
 
     let store: LocalStore
     let notifications = NotificationManager()
-    let screenTime = ScreenTimeShieldManager()
+    let screenTime: ScreenTimeShieldManager
     let liveActivity = LiveActivityManager()
 
     /// The exact stats (the shown ones may lag by up to a minute).
@@ -84,8 +84,8 @@ final class AppRuntime {
         exactStats = loaded.stats
         lastSessionSummary = loaded.lastSessionSummary
         savedSession = loaded.activeSession
+        screenTime = ScreenTimeShieldManager(store: store, presetIds: loaded.presets.map(\.id))
         notifications.refreshStatus()
-        screenTime.refreshStatus()
         liveActivity.refreshAvailability()
         notifications.registerNextStepButtons(lang: settings.lang)
         // Restores a session iOS ended in the background, or cleans up after one that was lost.
@@ -153,10 +153,11 @@ final class AppRuntime {
 
     /// Whether the running session's apps are really shielded, and if not, why.
     var shieldStatus: ShieldStatus {
-        ShieldStatus.resolve(
-            mode: sessionPreset.blockMode,
+        let preset = sessionPreset
+        return ShieldStatus.resolve(
+            mode: preset.blockMode,
             authorized: screenTime.authorized,
-            selectedCount: screenTime.selectedNativeCount
+            selectedCount: screenTime.count(presetId: preset.id, kind: .shielded)
         )
     }
 
@@ -229,10 +230,9 @@ final class AppRuntime {
         if session.active { send(.refresh) }
     }
 
-    /// The apps picked for Screen Time changed: a running session shields the new ones.
+    /// A profile's Screen Time picks changed: a running session shields the new ones.
     func shieldSelectionChanged() {
-        screenTime.saveSelection()
-        send(.refresh)
+        if session.active { send(.refresh) }
     }
 
     func createPreset(name: String, iconKey: String, accentHex: UInt32) {
@@ -242,9 +242,11 @@ final class AppRuntime {
             name: clean.isEmpty ? I18n.t(settings.lang, "preset_default_name") : String(clean.prefix(20)),
             iconKey: iconKey,
             accentHex: accentHex,
+            // iOS shields only what is picked in Screen Time's own picker, per profile; these
+            // lists are for the other platforms and stay empty here.
             allowApps: [],
-            distractApps: ["com.google.ios.youtube", "com.burbn.instagram"],
-            blockApps: ["com.zhiliaoapp.musically"],
+            distractApps: [],
+            blockApps: [],
             blockIps: [],
             blockMode: .softApp
         )
@@ -259,6 +261,7 @@ final class AppRuntime {
         if activePresetId == id {
             activePresetId = presets.first?.id ?? "code"
         }
+        screenTime.removePicks(presetId: id)
         saveNow()
     }
 
@@ -350,8 +353,8 @@ final class AppRuntime {
 
     private func perform(_ command: SessionCommand) {
         switch command {
-        case .applyShield(let mode):
-            screenTime.applyShield(mode: mode)
+        case .applyShield(let target):
+            screenTime.applyShield(target)
         case .clearShield:
             screenTime.clearShield()
         case .scheduleAlerts(let alerts):
@@ -370,8 +373,8 @@ final class AppRuntime {
             ShieldReleaseScheduler.schedule(window)
         case .cancelShieldRelease:
             ShieldReleaseScheduler.cancel()
-        case .scheduleShieldResume(let window):
-            screenTime.scheduleShieldResume(window)
+        case .scheduleShieldResume(let window, let target):
+            screenTime.scheduleShieldResume(window, target: target)
         case .cancelShieldResume:
             ShieldReleaseScheduler.cancelResume()
         case .showNotice(let newNotice):
@@ -395,7 +398,8 @@ final class AppRuntime {
             petId: activePet.id,
             petName: activePet.name,
             shieldAuthorized: screenTime.authorized,
-            shieldSelectionCount: screenTime.selectedNativeCount
+            shieldSelectionCount: 0,
+            shieldSelectionCounts: screenTime.shieldedCounts(presetIds: presets.map(\.id))
         )
     }
 

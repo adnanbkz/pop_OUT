@@ -5,6 +5,9 @@ import XCTest
 /// Only `saved` survives the app being killed; shields, alerts and Live Activities live in iOS.
 private struct FakePhone {
     var shield: BlockMode?
+    /// Whose picks were shielded, and how.
+    var shieldTarget: ShieldTarget?
+    var resumeTarget: ShieldTarget?
     /// What the app last shielded; the monitor extension puts back the same apps.
     var lastShield: BlockMode?
     var pendingAlerts: [String: SessionAlert] = [:]
@@ -20,9 +23,10 @@ private struct FakePhone {
     mutating func apply(_ step: SessionStep) {
         for command in step.commands {
             switch command {
-            case .applyShield(let mode):
-                shield = mode
-                lastShield = mode
+            case .applyShield(let target):
+                shield = target.mode
+                lastShield = target.mode
+                shieldTarget = target
             case .clearShield: shield = nil
             case .scheduleAlerts(let alerts):
                 pendingAlerts = Dictionary(uniqueKeysWithValues: alerts.map { ($0.id, $0) })
@@ -37,7 +41,9 @@ private struct FakePhone {
                 liveActivity = nil
             case .scheduleShieldRelease(let window): releaseWindow = window
             case .cancelShieldRelease: releaseWindow = nil
-            case .scheduleShieldResume(let window): resumeWindow = window
+            case .scheduleShieldResume(let window, let target):
+                resumeWindow = window
+                resumeTarget = target
             case .cancelShieldResume: resumeWindow = nil
             case .showNotice(let n): notice = n
             case .clearNotice: notice = nil
@@ -73,6 +79,8 @@ private struct Harness {
     var phone = FakePhone()
     var authorized = true
     var selectedApps = 3
+    /// Picks per profile; a profile not listed has `selectedApps`.
+    var selectedAppsByPreset: [String: Int] = [:]
     var calendar: Calendar
 
     init(state: PersistedState = PersistedState()) {
@@ -87,7 +95,8 @@ private struct Harness {
         phone.letTimePass(until: nowMs)
         let world = SessionWorld(
             nowMs: nowMs, petId: "pip", petName: "Pip",
-            shieldAuthorized: authorized, shieldSelectionCount: selectedApps, calendar: calendar
+            shieldAuthorized: authorized, shieldSelectionCount: selectedApps,
+            shieldSelectionCounts: selectedAppsByPreset, calendar: calendar
         )
         let step = SessionFlow.handle(event, state: state, session: session, world: world)
         state = step.state
@@ -392,6 +401,8 @@ final class SessionFlowTests: XCTestCase {
         XCTAssertEqual(ShieldStatus.resolve(mode: .strictShield, authorized: false, selectedCount: 3), .needsPermission)
         XCTAssertEqual(ShieldStatus.resolve(mode: .softApp, authorized: true, selectedCount: 0), .noAppsSelected)
         XCTAssertEqual(ShieldStatus.resolve(mode: .strictShield, authorized: true, selectedCount: 3), .active)
+        XCTAssertEqual(ShieldStatus.resolve(mode: .strictShield, authorized: true, selectedCount: 0), .active,
+                       "Strict Shield covers everything except the allowed apps, even with none allowed")
         XCTAssertEqual(ShieldStatus.resolve(mode: .gentle, authorized: true, selectedCount: 3), .off)
         XCTAssertEqual(ShieldStatus.resolve(mode: .gentle, authorized: false, selectedCount: 0), .off)
     }
@@ -572,5 +583,73 @@ final class LiveActivityPhaseTests: XCTestCase {
     func testFinalStateIsAlwaysDone() {
         XCTAssertEqual(phase(done: true, at: 0), .done)
         XCTAssertEqual(phase(done: true, onBreak: true, at: 0), .done)
+    }
+
+    // MARK: - IOS-12: each profile shields its own picks, and the two shields differ
+
+    func testEachModeHasItsOwnPlan() {
+        XCTAssertEqual(ShieldPlan(mode: .gentle), .none)
+        XCTAssertNil(ShieldPlan.none.pickKind)
+        XCTAssertEqual(ShieldPlan(mode: .softApp), .pickedOnly)
+        XCTAssertEqual(ShieldPlan.pickedOnly.pickKind, .shielded)
+        XCTAssertEqual(ShieldPlan(mode: .strictShield), .allExceptAllowed)
+        XCTAssertEqual(ShieldPlan.allExceptAllowed.pickKind, .allowed)
+    }
+
+    func testEachProfileKeepsItsOwnPicks() throws {
+        var picks = ProfileShieldPicks<[String]>()
+        picks.set(["YouTube"], presetId: "code", kind: .shielded)
+        picks.set(["Notes"], presetId: "study", kind: .allowed)
+        XCTAssertEqual(picks.selection(presetId: "code", kind: .shielded), ["YouTube"])
+        XCTAssertNil(picks.selection(presetId: "code", kind: .allowed))
+        XCTAssertNil(picks.selection(presetId: "study", kind: .shielded))
+        XCTAssertEqual(picks.selection(presetId: "study", kind: .allowed), ["Notes"])
+
+        let decoded = try JSONDecoder().decode(ProfileShieldPicks<[String]>.self, from: JSONEncoder().encode(picks))
+        XCTAssertEqual(decoded, picks)
+
+        picks.removePreset("code")
+        XCTAssertNil(picks.selection(presetId: "code", kind: .shielded), "a deleted profile's picks go with it")
+    }
+
+    func testTheOldSingleSelectionBecomesEveryProfilesShieldedApps() {
+        let picks = ProfileShieldPicks.migrating(legacy: ["TikTok"], presetIds: ["code", "work"])
+        XCTAssertEqual(picks.selection(presetId: "code", kind: .shielded), ["TikTok"])
+        XCTAssertEqual(picks.selection(presetId: "work", kind: .shielded), ["TikTok"])
+        XCTAssertNil(picks.selection(presetId: "work", kind: .allowed))
+    }
+
+    func testASessionShieldsItsOwnProfilesPicks() {
+        var h = Harness()
+        h.selectedAppsByPreset = ["code": 0, "work": 2]
+        h.send(.start(task: "", durationMin: 25, presetId: "code"), atMs: t0)
+        XCTAssertEqual(h.phone.shieldTarget, ShieldTarget(presetId: "code", mode: .softApp))
+        XCTAssertEqual(h.phone.liveActivity?.shieldActive, false, "Code has no apps picked")
+
+        h.send(.switchPreset("work"), atMs: t0 + minute)
+        XCTAssertEqual(h.phone.shieldTarget, ShieldTarget(presetId: "work", mode: .softApp))
+        XCTAssertEqual(h.phone.liveActivity?.shieldActive, true)
+    }
+
+    func testStrictShieldIsOnWithNothingAllowedAndComesBackAfterABreak() {
+        var h = Harness()
+        h.selectedAppsByPreset = ["study": 0]
+        h.send(.start(task: "", durationMin: 45, presetId: "study"), atMs: t0)
+        XCTAssertEqual(h.phone.shieldTarget?.plan, .allExceptAllowed)
+        XCTAssertEqual(h.phone.liveActivity?.shieldActive, true)
+        XCTAssertNotNil(h.phone.releaseWindow, "the shields still come off at the goal")
+
+        h.send(.startBreak(minutes: 5), atMs: t0 + 10 * minute)
+        XCTAssertEqual(h.phone.resumeTarget, ShieldTarget(presetId: "study", mode: .strictShield))
+    }
+
+    func testResumeWindowNameTellsTheExtensionWhichWayToShield() {
+        for plan in [ShieldPlan.pickedOnly, .allExceptAllowed] {
+            let name = ShieldResumeWindow.activityName(for: plan)
+            XCTAssertEqual(name.flatMap(ShieldResumeWindow.plan(forActivityName:)), plan)
+        }
+        XCTAssertNil(ShieldResumeWindow.activityName(for: .none))
+        XCTAssertNil(ShieldResumeWindow.plan(forActivityName: ShieldReleaseWindow.activityName),
+                     "the release window never shields")
     }
 }
