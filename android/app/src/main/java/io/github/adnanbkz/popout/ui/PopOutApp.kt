@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Pets
@@ -38,7 +40,11 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.github.adnanbkz.popout.core.DisclosureGate
 import io.github.adnanbkz.popout.core.FocusEngine
+import io.github.adnanbkz.popout.core.SensitivePermission
+import io.github.adnanbkz.popout.ui.components.PermissionDisclosureDialog
+import io.github.adnanbkz.popout.ui.components.PermissionDisclosureText
 import io.github.adnanbkz.popout.ui.components.rememberToday
 import io.github.adnanbkz.popout.core.PresetRules
 import io.github.adnanbkz.popout.core.SessionHonesty
@@ -84,6 +90,13 @@ fun PopOutApp(
 
     var currentTab by rememberSaveable { mutableStateOf(NavTab.FOCUS) }
     var showPermissionsSheet by remember { mutableStateOf(false) }
+    // Every request for Usage Access, overlay or VPN goes through this gate, so the plain-words
+    // explanation is always on screen before Android's permission screen opens.
+    var disclosure by remember { mutableStateOf<SensitivePermission?>(null) }
+    val disclosureGate = remember { DisclosureGate { disclosure = it } }
+    val requestUsage = { disclosureGate.request(SensitivePermission.USAGE_ACCESS, onRequestUsagePermission) }
+    val requestOverlay = { disclosureGate.request(SensitivePermission.OVERLAY, onRequestOverlayPermission) }
+    val requestVpn = { disclosureGate.request(SensitivePermission.VPN, onRequestVpnPermission) }
     // Task and minutes waiting for the user's answer about Usage Access.
     var pendingStart by remember { mutableStateOf<Pair<String, Int>?>(null) }
 
@@ -118,7 +131,7 @@ fun PopOutApp(
                 (activePreset.blockApps.isNotEmpty() || activePreset.blockIps.isNotEmpty()) &&
                 !PermissionsHelper.isVpnPrepared(context)
             ) {
-                onRequestVpnPermission()
+                requestVpn()
             }
             AppRuntime.startFocusSession(context, task, mins)
         }
@@ -204,7 +217,7 @@ fun PopOutApp(
                         onEndBreak = AppRuntime::endBreak,
                         onTestFloatingPet = ::handleTestFloatingPet,
                         onOpenPermissions = { showPermissionsSheet = true },
-                        onOpenUsageAccess = onRequestUsagePermission
+                        onOpenUsageAccess = requestUsage
                     )
 
                     NavTab.PRESETS -> PresetsScreen(
@@ -217,7 +230,7 @@ fun PopOutApp(
                             AppRuntime.createPreset(name, iconKey, accentHex)
                         },
                         onDeletePreset = AppRuntime::deletePreset,
-                        onRequestVpnConsent = onRequestVpnPermission
+                        onRequestVpnConsent = requestVpn
                     )
 
                     NavTab.PETS -> PetsScreen(
@@ -247,10 +260,10 @@ fun PopOutApp(
                         onSetLanguage = AppRuntime::setLanguage,
                         onSetTheme = AppRuntime::setTheme,
                         onUpdateSettings = AppRuntime::updateSettings,
-                        onRequestOverlayPermission = onRequestOverlayPermission,
-                        onRequestUsagePermission = onRequestUsagePermission,
+                        onRequestOverlayPermission = requestOverlay,
+                        onRequestUsagePermission = requestUsage,
                         onRequestNotificationPermission = onRequestNotificationPermission,
-                        onRequestVpnPermission = onRequestVpnPermission,
+                        onRequestVpnPermission = requestVpn,
                         onEmergencyRestore = { AppRuntime.emergencyRestoreShield(context) }
                     )
                 }
@@ -269,11 +282,10 @@ fun PopOutApp(
                     )
                 },
                 text = {
-                    Text(
-                        text = tr("usage_gate_body"),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = palette.textSecondary
-                    )
+                    // The same explanation as every other Usage Access request, right before it.
+                    Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                        PermissionDisclosureText(SensitivePermission.USAGE_ACCESS)
+                    }
                 },
                 confirmButton = {
                     TextButton(onClick = {
@@ -291,6 +303,14 @@ fun PopOutApp(
                         Text(tr("usage_gate_timer_only"), color = palette.textSecondary)
                     }
                 }
+            )
+        }
+
+        disclosure?.let { permission ->
+            PermissionDisclosureDialog(
+                permission = permission,
+                onContinue = disclosureGate::confirm,
+                onNotNow = disclosureGate::dismiss
             )
         }
 
@@ -315,23 +335,27 @@ fun PopOutApp(
                     )
                     PermissionActionRow(
                         label = tr("perm_overlay"),
+                        hint = tr("perm_overlay_hint"),
                         granted = permissions.overlay,
-                        onGrant = onRequestOverlayPermission
+                        onGrant = requestOverlay
                     )
                     PermissionActionRow(
                         label = tr("perm_usage"),
+                        hint = tr("perm_usage_hint"),
                         granted = permissions.usageStats,
-                        onGrant = onRequestUsagePermission
+                        onGrant = requestUsage
                     )
                     PermissionActionRow(
                         label = tr("perm_notif"),
+                        hint = tr("perm_notif_hint"),
                         granted = permissions.notifications,
                         onGrant = onRequestNotificationPermission
                     )
                     PermissionActionRow(
                         label = tr("perm_vpn"),
+                        hint = tr("perm_vpn_hint"),
                         granted = permissions.vpnPrepared,
-                        onGrant = onRequestVpnPermission
+                        onGrant = requestVpn
                     )
                 }
             }

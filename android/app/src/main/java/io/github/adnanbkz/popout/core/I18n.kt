@@ -40,7 +40,6 @@ object I18n {
         "focus_timer_only_body" to "pop_OUT can't see which app is open, so all screen-on time counts.",
         "focus_enable_usage" to "Turn on Usage Access",
         "usage_gate_title" to "Let pop_OUT see which app is open?",
-        "usage_gate_body" to "To count only time on your allowed apps and nudge you when you drift, pop_OUT needs Usage Access. It stays on your phone: nothing is sent anywhere.",
         "usage_gate_allow" to "Allow Usage Access",
         "usage_gate_timer_only" to "Start timer only",
 
@@ -162,7 +161,28 @@ object I18n {
         "presets_count_other_title" to "Count other apps as focus",
         "presets_count_other_off" to "Off: only allowed apps and pop_OUT move the timer. Other apps pause it, without a nudge.",
         "presets_count_other_on" to "On: every app that isn't a distraction or blocked counts as focus.",
-        "presets_allow_empty_strict" to "Tap + to add the apps you work in. Only these (and pop_OUT) count as focus."
+        "presets_allow_empty_strict" to "Tap + to add the apps you work in. Only these (and pop_OUT) count as focus.",
+        "disclose_usage_title" to "Usage Access",
+        "disclose_usage_body" to "While a focus session runs, pop_OUT reads which app is open and when you switch apps. It uses this only to count time on your allowed apps and to nudge you when you drift.",
+        "disclose_usage_local" to "It stays on your phone. pop_OUT has no internet access, sends nothing anywhere, and keeps no list of the apps you used.",
+        "disclose_usage_revoke" to "Turn it off any time in Android Settings › Apps › Special app access › Usage access.",
+        "disclose_overlay_title" to "Display over other apps",
+        "disclose_overlay_body" to "Lets your pet float over other apps and pop out when you drift. App Shield also uses it to bring you back to pop_OUT when you open a blocked app. pop_OUT can't read what's on your screen.",
+        "disclose_overlay_local" to "Nothing about the apps you see is saved or sent anywhere.",
+        "disclose_overlay_revoke" to "Turn it off any time in Android Settings › Apps › Special app access › Display over other apps.",
+        "disclose_vpn_title" to "Full Shield (local VPN)",
+        "disclose_vpn_body" to "Full Shield uses Android's VPN feature to cut the internet for the apps or addresses you blocked, only during a focus session. Blocked traffic is dropped on your phone.",
+        "disclose_vpn_local" to "There is no VPN server: nothing goes through or to anyone else, your other apps are untouched, and pop_OUT doesn't inspect or keep what your apps send.",
+        "disclose_vpn_revoke" to "It stops when the session ends. You can also stop it with Restore Shield Now in Settings, or in Android Settings › Network › VPN.",
+        "disclose_continue" to "Continue",
+        "disclose_not_now" to "Not now",
+        "settings_privacy_title" to "Privacy",
+        "settings_privacy_body" to "pop_OUT works entirely on your phone. It has no internet access, no accounts, no ads and no analytics. Your settings, profiles, pets and daily focus totals stay in the app's private storage, and uninstalling deletes them. During a session it looks at which app is open to keep the timer honest, and it never keeps a list of the apps you used.",
+        "settings_privacy_full" to "Read the full policy",
+        "perm_usage_hint" to "Counts time only on your allowed apps.",
+        "perm_overlay_hint" to "Lets your pet pop out over other apps.",
+        "perm_notif_hint" to "Shows the timer, and nudges you when the pet can't.",
+        "perm_vpn_hint" to "Only for Full Shield: takes blocked apps offline."
     )
 
     private val es: Map<String, String> = mapOf(
@@ -201,7 +221,6 @@ object I18n {
         "focus_timer_only_body" to "pop_OUT no puede ver qué app está abierta, así que cuenta todo el tiempo con la pantalla encendida.",
         "focus_enable_usage" to "Activar acceso a datos de uso",
         "usage_gate_title" to "¿Dejar que pop_OUT vea qué app está abierta?",
-        "usage_gate_body" to "Para contar solo el tiempo en tus apps permitidas y avisarte cuando te distraigas, pop_OUT necesita el acceso a datos de uso. Se queda en tu teléfono: no se envía nada a ningún sitio.",
         "usage_gate_allow" to "Permitir acceso",
         "usage_gate_timer_only" to "Empezar solo con temporizador",
 
@@ -315,7 +334,28 @@ object I18n {
         "presets_count_other_title" to "Contar otras apps como foco",
         "presets_count_other_off" to "Desactivado: solo las apps permitidas y pop_OUT avanzan el temporizador. Las demás lo pausan, sin aviso.",
         "presets_count_other_on" to "Activado: cualquier app que no sea una distracción ni esté bloqueada cuenta como foco.",
-        "presets_allow_empty_strict" to "Toca + para añadir las apps con las que trabajas. Solo esas (y pop_OUT) cuentan como foco."
+        "presets_allow_empty_strict" to "Toca + para añadir las apps con las que trabajas. Solo esas (y pop_OUT) cuentan como foco.",
+        "disclose_usage_title" to "Acceso a datos de uso",
+        "disclose_usage_body" to "Mientras hay una sesión de foco, pop_OUT lee qué app está abierta y cuándo cambias de app. Solo lo usa para contar el tiempo en tus apps permitidas y avisarte cuando te distraigas.",
+        "disclose_usage_local" to "Se queda en tu teléfono. pop_OUT no tiene acceso a internet, no envía nada a ningún sitio y no guarda ninguna lista de las apps que usaste.",
+        "disclose_usage_revoke" to "Puedes desactivarlo cuando quieras en Ajustes de Android › Aplicaciones › Acceso especial de aplicaciones › Acceso a datos de uso.",
+        "disclose_overlay_title" to "Mostrar sobre otras apps",
+        "disclose_overlay_body" to "Permite que tu mascota flote sobre otras apps y aparezca cuando te distraigas. El Escudo Apps también lo usa para devolverte a pop_OUT cuando abres una app bloqueada. pop_OUT no puede leer lo que hay en tu pantalla.",
+        "disclose_overlay_local" to "No se guarda ni se envía nada sobre las apps que ves.",
+        "disclose_overlay_revoke" to "Puedes desactivarlo cuando quieras en Ajustes de Android › Aplicaciones › Acceso especial de aplicaciones › Mostrar sobre otras apps.",
+        "disclose_vpn_title" to "Escudo Total (VPN local)",
+        "disclose_vpn_body" to "El Escudo Total usa la función VPN de Android para cortar internet a las apps o direcciones que bloqueaste, solo durante una sesión de foco. El tráfico bloqueado se descarta en tu teléfono.",
+        "disclose_vpn_local" to "No hay servidor VPN: nada pasa por nadie ni se envía a nadie, tus demás apps no se tocan y pop_OUT no revisa ni guarda lo que envían tus apps.",
+        "disclose_vpn_revoke" to "Se detiene al terminar la sesión. También puedes pararlo con «Restaurar Escudo Ahora» en Ajustes, o en Ajustes de Android › Red › VPN.",
+        "disclose_continue" to "Continuar",
+        "disclose_not_now" to "Ahora no",
+        "settings_privacy_title" to "Privacidad",
+        "settings_privacy_body" to "pop_OUT funciona por completo en tu teléfono. No tiene acceso a internet, ni cuentas, ni anuncios, ni analíticas. Tus ajustes, perfiles, mascotas y totales diarios de foco se quedan en el almacenamiento privado de la app, y al desinstalarla se borran. Durante una sesión mira qué app está abierta para que el temporizador sea honesto, y nunca guarda una lista de las apps que usaste.",
+        "settings_privacy_full" to "Leer la política completa",
+        "perm_usage_hint" to "Cuenta solo el tiempo en tus apps permitidas.",
+        "perm_overlay_hint" to "Deja que tu mascota aparezca sobre otras apps.",
+        "perm_notif_hint" to "Muestra el temporizador y te avisa cuando la mascota no puede.",
+        "perm_vpn_hint" to "Solo para el Escudo Total: deja sin conexión las apps bloqueadas."
     )
 
     private val zh: Map<String, String> = mapOf(
@@ -354,7 +394,6 @@ object I18n {
         "focus_timer_only_body" to "pop_OUT 无法看到当前打开的应用，所以亮屏时间都会计入。",
         "focus_enable_usage" to "开启使用情况访问权限",
         "usage_gate_title" to "允许 pop_OUT 查看当前打开的应用？",
-        "usage_gate_body" to "为了只统计你在允许应用上的时间，并在你分心时提醒你，pop_OUT 需要“使用情况访问权限”。数据只保存在你的手机上，不会发送到任何地方。",
         "usage_gate_allow" to "授予权限",
         "usage_gate_timer_only" to "仅开始计时",
 
@@ -468,7 +507,28 @@ object I18n {
         "presets_count_other_title" to "其他应用也计入专注",
         "presets_count_other_off" to "关闭：只有专注应用和 pop_OUT 会推进计时。其他应用会暂停计时，但不会提醒你。",
         "presets_count_other_on" to "开启：除分心应用和拦截应用外，所有应用都计入专注。",
-        "presets_allow_empty_strict" to "点按 + 添加你工作用的应用。只有这些应用（和 pop_OUT）计入专注。"
+        "presets_allow_empty_strict" to "点按 + 添加你工作用的应用。只有这些应用（和 pop_OUT）计入专注。",
+        "disclose_usage_title" to "使用情况访问权限",
+        "disclose_usage_body" to "专注计时进行时，pop_OUT 会读取当前打开的是哪个应用以及你何时切换应用。它只用这些信息来统计你在专注应用上的时间，并在你分心时提醒你。",
+        "disclose_usage_local" to "这些信息只留在你的手机上。pop_OUT 没有联网权限，不会向任何地方发送数据，也不会保存你用过的应用列表。",
+        "disclose_usage_revoke" to "你可以随时在 Android 设置 › 应用 › 特殊应用权限 › 使用情况访问权限 中关闭它。",
+        "disclose_overlay_title" to "显示在其他应用上层",
+        "disclose_overlay_body" to "让你的宠物悬浮在其他应用上方，并在你分心时跳出来。应用护盾也会用它在你打开被拦截的应用时把你带回 pop_OUT。pop_OUT 无法读取你屏幕上的内容。",
+        "disclose_overlay_local" to "不会保存或发送任何关于你所看应用的信息。",
+        "disclose_overlay_revoke" to "你可以随时在 Android 设置 › 应用 › 特殊应用权限 › 显示在其他应用上层 中关闭它。",
+        "disclose_vpn_title" to "全面护盾（本地 VPN）",
+        "disclose_vpn_body" to "全面护盾使用 Android 的 VPN 功能，只在专注计时期间切断你所拦截的应用或地址的网络。被拦截的流量会在手机上直接丢弃。",
+        "disclose_vpn_local" to "没有 VPN 服务器：流量不会经过任何人，也不会发送给任何人；你的其他应用不受影响，pop_OUT 也不会查看或保存你的应用发送的内容。",
+        "disclose_vpn_revoke" to "计时结束时它会自动停止。你也可以在设置中点“立即恢复网络与护盾”，或在 Android 设置 › 网络 › VPN 中停止它。",
+        "disclose_continue" to "继续",
+        "disclose_not_now" to "暂不",
+        "settings_privacy_title" to "隐私",
+        "settings_privacy_body" to "pop_OUT 完全在你的手机上运行。它没有联网权限，没有账号、广告或统计分析。你的设置、配置、宠物和每日专注时长只保存在应用的私有存储中，卸载即删除。计时期间它会查看当前打开的应用，以确保计时真实，但绝不会保存你用过的应用列表。",
+        "settings_privacy_full" to "阅读完整隐私政策",
+        "perm_usage_hint" to "只统计你在专注应用上的时间。",
+        "perm_overlay_hint" to "让宠物在其他应用上方跳出来。",
+        "perm_notif_hint" to "显示计时，并在宠物无法出现时提醒你。",
+        "perm_vpn_hint" to "仅用于全面护盾：让拦截的应用断网。"
     )
 
     private val ar: Map<String, String> = mapOf(
@@ -507,7 +567,6 @@ object I18n {
         "focus_timer_only_body" to "لا يستطيع pop_OUT معرفة التطبيق المفتوح، لذلك يُحتسب كل الوقت الذي تكون فيه الشاشة مضاءة.",
         "focus_enable_usage" to "تفعيل الوصول إلى بيانات الاستخدام",
         "usage_gate_title" to "هل تسمح لـ pop_OUT بمعرفة التطبيق المفتوح؟",
-        "usage_gate_body" to "لكي يحتسب pop_OUT الوقت على تطبيقاتك المسموح بها فقط وينبّهك عندما تتشتّت، يحتاج إلى إذن الوصول إلى بيانات الاستخدام. يبقى ذلك على هاتفك: لا يُرسَل أي شيء إلى أي مكان.",
         "usage_gate_allow" to "السماح بالوصول",
         "usage_gate_timer_only" to "ابدأ المؤقّت فقط",
 
@@ -621,7 +680,28 @@ object I18n {
         "presets_count_other_title" to "احتساب التطبيقات الأخرى كتركيز",
         "presets_count_other_off" to "مُطفأ: التطبيقات المسموح بها وpop_OUT فقط تُقدّم المؤقت. التطبيقات الأخرى توقفه مؤقتًا، دون تنبيه.",
         "presets_count_other_on" to "مُفعّل: كل تطبيق ليس مُشتِّتًا أو محظورًا يُحتسب تركيزًا.",
-        "presets_allow_empty_strict" to "اضغط + لإضافة التطبيقات التي تعمل عليها. هذه فقط (وpop_OUT) تُحتسب تركيزًا."
+        "presets_allow_empty_strict" to "اضغط + لإضافة التطبيقات التي تعمل عليها. هذه فقط (وpop_OUT) تُحتسب تركيزًا.",
+        "disclose_usage_title" to "الوصول إلى بيانات الاستخدام",
+        "disclose_usage_body" to "أثناء جلسة التركيز، يقرأ pop_OUT التطبيق المفتوح ومتى تنتقل بين التطبيقات. يستخدم ذلك فقط لاحتساب الوقت على تطبيقاتك المسموح بها وتنبيهك عندما تتشتّت.",
+        "disclose_usage_local" to "يبقى ذلك على هاتفك. لا يملك pop_OUT اتصالًا بالإنترنت، ولا يرسل أي شيء إلى أي مكان، ولا يحتفظ بقائمة بالتطبيقات التي استخدمتها.",
+        "disclose_usage_revoke" to "يمكنك إيقافه في أي وقت من إعدادات Android › التطبيقات › الوصول الخاص للتطبيقات › الوصول إلى بيانات الاستخدام.",
+        "disclose_overlay_title" to "الظهور فوق التطبيقات الأخرى",
+        "disclose_overlay_body" to "يسمح لرفيقك بالطفو فوق التطبيقات الأخرى والظهور عندما تتشتّت. يستخدمه درع التطبيقات أيضًا لإعادتك إلى pop_OUT عندما تفتح تطبيقًا محظورًا. لا يستطيع pop_OUT قراءة ما على شاشتك.",
+        "disclose_overlay_local" to "لا يُحفظ ولا يُرسَل أي شيء عن التطبيقات التي تراها.",
+        "disclose_overlay_revoke" to "يمكنك إيقافه في أي وقت من إعدادات Android › التطبيقات › الوصول الخاص للتطبيقات › الظهور فوق التطبيقات الأخرى.",
+        "disclose_vpn_title" to "الدرع الشامل (VPN محلي)",
+        "disclose_vpn_body" to "يستخدم الدرع الشامل ميزة VPN في Android لقطع الإنترنت عن التطبيقات أو العناوين التي حظرتها، أثناء جلسة التركيز فقط. تُسقَط حركة البيانات المحظورة على هاتفك نفسه.",
+        "disclose_vpn_local" to "لا يوجد خادم VPN: لا يمر شيء عبر أي أحد ولا يُرسَل إلى أي أحد، ولا تتأثر تطبيقاتك الأخرى، ولا يفحص pop_OUT ما ترسله تطبيقاتك ولا يحتفظ به.",
+        "disclose_vpn_revoke" to "يتوقف عند انتهاء الجلسة. يمكنك أيضًا إيقافه عبر «استعادة الدرع الآن» في الإعدادات، أو من إعدادات Android › الشبكة › VPN.",
+        "disclose_continue" to "متابعة",
+        "disclose_not_now" to "ليس الآن",
+        "settings_privacy_title" to "الخصوصية",
+        "settings_privacy_body" to "يعمل pop_OUT بالكامل على هاتفك. لا اتصال بالإنترنت، ولا حسابات، ولا إعلانات، ولا تحليلات. تبقى إعداداتك وملفاتك الشخصية ورفاقك ومجاميع تركيزك اليومية في التخزين الخاص بالتطبيق، وتُحذف عند إلغاء تثبيته. أثناء الجلسة ينظر إلى التطبيق المفتوح ليبقى المؤقّت صادقًا، ولا يحتفظ أبدًا بقائمة بالتطبيقات التي استخدمتها.",
+        "settings_privacy_full" to "قراءة السياسة كاملة",
+        "perm_usage_hint" to "يحتسب الوقت على تطبيقاتك المسموح بها فقط.",
+        "perm_overlay_hint" to "يتيح لرفيقك الظهور فوق التطبيقات الأخرى.",
+        "perm_notif_hint" to "يعرض المؤقّت، وينبّهك حين لا يستطيع الرفيق الظهور.",
+        "perm_vpn_hint" to "للدرع الشامل فقط: يقطع اتصال التطبيقات المحظورة."
     )
 
     private val fr: Map<String, String> = mapOf(
@@ -660,7 +740,6 @@ object I18n {
         "focus_timer_only_body" to "pop_OUT ne voit pas quelle app est ouverte, donc tout le temps écran allumé compte.",
         "focus_enable_usage" to "Activer l'accès aux données d'utilisation",
         "usage_gate_title" to "Laisser pop_OUT voir quelle app est ouverte ?",
-        "usage_gate_body" to "Pour ne compter que le temps passé sur vos apps autorisées et vous relancer quand vous décrochez, pop_OUT a besoin de l'accès aux données d'utilisation. Tout reste sur votre téléphone : rien n'est envoyé nulle part.",
         "usage_gate_allow" to "Autoriser l'accès",
         "usage_gate_timer_only" to "Lancer le minuteur seul",
 
@@ -774,7 +853,28 @@ object I18n {
         "presets_count_other_title" to "Compter les autres apps comme focus",
         "presets_count_other_off" to "Désactivé : seules les apps autorisées et pop_OUT font avancer le minuteur. Les autres le mettent en pause, sans rappel.",
         "presets_count_other_on" to "Activé : toute app qui n'est ni une distraction ni bloquée compte comme du focus.",
-        "presets_allow_empty_strict" to "Touchez + pour ajouter les apps où vous travaillez. Seules celles-ci (et pop_OUT) comptent comme focus."
+        "presets_allow_empty_strict" to "Touchez + pour ajouter les apps où vous travaillez. Seules celles-ci (et pop_OUT) comptent comme focus.",
+        "disclose_usage_title" to "Accès aux données d'utilisation",
+        "disclose_usage_body" to "Pendant une session de focus, pop_OUT lit quelle app est ouverte et quand vous changez d'app. Il s'en sert uniquement pour compter le temps passé sur vos apps autorisées et vous relancer quand vous décrochez.",
+        "disclose_usage_local" to "Tout reste sur votre téléphone. pop_OUT n'a pas accès à internet, n'envoie rien nulle part et ne garde aucune liste des apps que vous avez utilisées.",
+        "disclose_usage_revoke" to "Vous pouvez le désactiver à tout moment dans Paramètres Android › Applications › Accès spéciaux des applications › Accès aux données d'utilisation.",
+        "disclose_overlay_title" to "Superposition aux autres apps",
+        "disclose_overlay_body" to "Permet à votre pet de flotter au-dessus des autres apps et d'apparaître quand vous décrochez. Le Bouclier Apps s'en sert aussi pour vous ramener à pop_OUT quand vous ouvrez une app bloquée. pop_OUT ne peut pas lire ce qui est à l'écran.",
+        "disclose_overlay_local" to "Rien sur les apps que vous voyez n'est enregistré ni envoyé.",
+        "disclose_overlay_revoke" to "Vous pouvez le désactiver à tout moment dans Paramètres Android › Applications › Accès spéciaux des applications › Superposition à d'autres applis.",
+        "disclose_vpn_title" to "Bouclier Total (VPN local)",
+        "disclose_vpn_body" to "Le Bouclier Total utilise la fonction VPN d'Android pour couper internet aux apps ou adresses que vous avez bloquées, seulement pendant une session de focus. Le trafic bloqué est abandonné sur votre téléphone.",
+        "disclose_vpn_local" to "Il n'y a pas de serveur VPN : rien ne passe par quelqu'un ni ne lui est envoyé, vos autres apps ne sont pas touchées, et pop_OUT n'examine ni ne garde ce que vos apps envoient.",
+        "disclose_vpn_revoke" to "Il s'arrête à la fin de la session. Vous pouvez aussi l'arrêter avec « Rétablir le Bouclier » dans Réglages, ou dans Paramètres Android › Réseau › VPN.",
+        "disclose_continue" to "Continuer",
+        "disclose_not_now" to "Pas maintenant",
+        "settings_privacy_title" to "Confidentialité",
+        "settings_privacy_body" to "pop_OUT fonctionne entièrement sur votre téléphone. Pas d'accès à internet, pas de compte, pas de pub, pas d'analytique. Vos réglages, profils, pets et totaux de focus quotidiens restent dans le stockage privé de l'app, et la désinstaller les supprime. Pendant une session, il regarde quelle app est ouverte pour garder un minuteur honnête, et ne garde jamais de liste des apps utilisées.",
+        "settings_privacy_full" to "Lire la politique complète",
+        "perm_usage_hint" to "Ne compte que le temps sur vos apps autorisées.",
+        "perm_overlay_hint" to "Permet à votre pet d'apparaître par-dessus les autres apps.",
+        "perm_notif_hint" to "Affiche le minuteur et vous relance quand le pet ne peut pas.",
+        "perm_vpn_hint" to "Pour le Bouclier Total seulement : coupe le réseau des apps bloquées."
     )
 
     private val tables: Map<Lang, Map<String, String>> = mapOf(

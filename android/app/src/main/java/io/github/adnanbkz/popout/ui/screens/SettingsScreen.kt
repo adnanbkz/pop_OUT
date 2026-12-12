@@ -1,5 +1,7 @@
 package io.github.adnanbkz.popout.ui.screens
 
+import android.content.Context
+import android.content.Intent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -8,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,6 +24,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.RestartAlt
@@ -34,6 +38,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -43,6 +48,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.net.toUri
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import io.github.adnanbkz.popout.model.AppThemeMode
@@ -70,6 +77,7 @@ fun SettingsScreen(
     onEmergencyRestore: () -> Unit
 ) {
     val palette = LocalPopOutPalette.current
+    val context = LocalContext.current
     val scroll = rememberScrollState()
     var restoredBanner by remember { mutableStateOf(false) }
 
@@ -223,21 +231,25 @@ fun SettingsScreen(
                 )
                 PermissionActionRow(
                     label = tr("perm_overlay"),
+                    hint = tr("perm_overlay_hint"),
                     granted = permissions.overlay,
                     onGrant = onRequestOverlayPermission
                 )
                 PermissionActionRow(
                     label = tr("perm_usage"),
+                    hint = tr("perm_usage_hint"),
                     granted = permissions.usageStats,
                     onGrant = onRequestUsagePermission
                 )
                 PermissionActionRow(
                     label = tr("perm_notif"),
+                    hint = tr("perm_notif_hint"),
                     granted = permissions.notifications,
                     onGrant = onRequestNotificationPermission
                 )
                 PermissionActionRow(
                     label = tr("perm_vpn"),
+                    hint = tr("perm_vpn_hint"),
                     granted = permissions.vpnPrepared,
                     onGrant = onRequestVpnPermission
                 )
@@ -305,6 +317,54 @@ fun SettingsScreen(
             }
         }
 
+        // What pop_OUT keeps and doesn't, in plain words, with the full policy one tap away.
+        Surface(
+            shape = RoundedCornerShape(20.dp),
+            color = palette.surface,
+            border = BorderStroke(1.dp, palette.border),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Lock,
+                        contentDescription = null,
+                        tint = palette.accent,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = tr("settings_privacy_title"),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = palette.textPrimary
+                    )
+                }
+                Text(
+                    text = tr("settings_privacy_body"),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = palette.textSecondary
+                )
+                TextButton(
+                    onClick = { openPrivacyPolicy(context) },
+                    contentPadding = PaddingValues(horizontal = 0.dp, vertical = 4.dp)
+                ) {
+                    Text(text = tr("settings_privacy_full"), color = palette.accent)
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+                        contentDescription = null,
+                        tint = palette.accent,
+                        modifier = Modifier.size(14.dp)
+                    )
+                }
+            }
+        }
+
         // Emergency Shield Restore
         OutlinedButton(
             onClick = {
@@ -352,11 +412,28 @@ fun SettingsScreen(
     }
 }
 
+/**
+ * The full policy lives in the repository next to the code, so anyone can check it against the code.
+ * It opens in the browser; pop_OUT itself has no internet access.
+ */
+private const val PRIVACY_POLICY_URL = "https://github.com/adnanbkz/pop_OUT/blob/main/docs/PRIVACY.md"
+
+private fun openPrivacyPolicy(context: Context) {
+    try {
+        context.startActivity(
+            Intent(Intent.ACTION_VIEW, PRIVACY_POLICY_URL.toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+    } catch (_: Exception) {
+        // No browser on the device: the summary above is still there.
+    }
+}
+
 @Composable
 fun PermissionActionRow(
     label: String,
     granted: Boolean,
-    onGrant: () -> Unit
+    onGrant: () -> Unit,
+    hint: String? = null
 ) {
     val palette = LocalPopOutPalette.current
     Row(
@@ -368,11 +445,25 @@ fun PermissionActionRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyMedium,
-            color = palette.textPrimary
-        )
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(end = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodyMedium,
+                color = palette.textPrimary
+            )
+            if (hint != null) {
+                Text(
+                    text = hint,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = palette.textMuted
+                )
+            }
+        }
         Surface(
             shape = CircleShape,
             color = if (granted) palette.accentContainer else palette.accent,
