@@ -137,6 +137,20 @@ test('Settings warns about incognito, broken patterns and an empty preset list',
   await probe.evaluate((settings) => chrome.storage.local.set({ settings }), initial.settings);
 });
 
+// EXT-U5: on install, Settings opened straight into dense settings with no "start here".
+test('Settings welcomes you on first run, until you dismiss it', async () => {
+  let opt = await open(`chrome-extension://${extId}/options/options.html`);
+  await opt.waitForSelector('#welcome:not([hidden])');
+  assert.match((await opt.textContent('#welcome')) ?? '', /Pin pop_OUT to the toolbar/);
+  await opt.click('#welcomeDone');
+  assert.equal(await opt.isVisible('#welcome'), false);
+  await opt.close();
+  opt = await open(`chrome-extension://${extId}/options/options.html`);
+  await opt.waitForSelector('.preset');
+  assert.equal(await opt.isVisible('#welcome'), false, 'gone for good');
+  await opt.close();
+});
+
 // EXT-19: typed preset edits used to vanish when the language changed or the tab was closed.
 test('preset edits save themselves and survive a language switch and closing the tab', async () => {
   const initial = await state();
@@ -374,6 +388,7 @@ test('off track: the bubble allows the site for this session, the popup adds one
   await other.bringToFront();
   await waitFor('distracted on strict.example', state, (v) => v.session?.status === 'distracted');
   await waitFor('the popup button', () => popup.textContent('#addSite'), (text) => text === 'Add strict.example to Project');
+  assert.equal(await popup.textContent('#reason'), "strict.example isn't in Project", 'EXT-U5: the reason under the status');
   await popup.click('#addSite');
   s = await waitFor('focus on the added site', state, (v) => v.session?.status === 'focus');
   assert.ok(s.settings.presets.find((p: { id: string }) => p.id === 'project').sites.includes('strict.example'));

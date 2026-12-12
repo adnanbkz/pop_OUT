@@ -16,6 +16,7 @@ h1 { font-size: 16px; margin: 0; }
 h2 { font-size: 16px; margin: 4px 0; text-align: center; }
 .status { margin: 0; font-size: 12px; color: var(--muted); }
 .status.focus { color: var(--ok); } .status.distracted { color: var(--bad); } .status.paused { color: var(--warn); }
+.reason { margin: 2px 0 0; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 label { display: block; margin-bottom: 10px; font-size: 12px; color: var(--muted); }
 input, select { display: block; width: 100%; margin-top: 4px; padding: 8px 10px; font: inherit; color: var(--fg);
   background: transparent; border: 1px solid var(--line); border-radius: 8px; }

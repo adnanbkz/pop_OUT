@@ -16,6 +16,18 @@
       </div>
     </header>
 
+    <!-- First run: what to do before the first session. Hidden for good once dismissed. -->
+    <section id="welcome" class="welcome" hidden>
+      <h2 data-i18n="welcomeTitle"></h2>
+      <ol>
+        <li data-i18n="welcomePin"></li>
+        <li data-i18n="welcomePresets"></li>
+        <li><span data-i18n="welcomeTest"></span> <button id="welcomeTest" class="ghost" data-i18n="testPop"></button></li>
+        <li data-i18n="welcomeStart"></li>
+      </ol>
+      <button id="welcomeDone" class="primary" data-i18n="welcomeDone"></button>
+    </section>
+
     <section>
       <h2 data-i18n="general"></h2>
       <label class="inline"><span data-i18n="language"></span>

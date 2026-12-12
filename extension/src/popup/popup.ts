@@ -4,6 +4,7 @@ import { creditableMs } from '../shared/engine';
 import { applyI18n, presetLabel, t, tf, type Key } from '../shared/i18n';
 import { incognitoTipKey } from '../shared/incognito';
 import { spriteKeyframes, spriteStyle } from '../shared/pets';
+import { clock, statusReason } from '../shared/reason';
 import { getPet, getSession, getSettings } from '../shared/storage';
 import type { Command, Mood, Session, Settings, Status } from '../shared/types';
 
@@ -11,19 +12,11 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 
 let settings: Settings;
 let session: Session | null = null;
+/** The tab the popup was opened on, to tell a local file from a new tab in the reason line. */
+let tabUrl = '';
 
 function send(cmd: Command): Promise<unknown> {
   return chrome.runtime.sendMessage(cmd);
-}
-
-function fmt(ms: number): string {
-  const total = Math.floor(ms / 1000);
-  const h = Math.floor(total / 3600);
-  const m = Math.floor((total % 3600) / 60);
-  const s = total % 60;
-  const mm = String(m).padStart(2, '0');
-  const ss = String(s).padStart(2, '0');
-  return h ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
 }
 
 function moodFor(s: Session | null): Mood {
@@ -59,13 +52,19 @@ function render(): void {
   $('done').hidden = !session?.done;
 
   const status = $('status');
+  const reason = $('reason');
   if (!session) {
     status.textContent = '';
     status.className = 'status';
+    reason.hidden = true;
   } else {
     const st: Status = session.status;
     status.textContent = session.done ? t(lang, 'doneTitle') : t(lang, `status_${st}` as Key);
     status.className = `status ${session.done ? 'focus' : st}`;
+    // Why it says "Waiting" or "Off track", so the status never looks stuck.
+    const why = statusReason(session, settings, tabUrl, Date.now());
+    reason.hidden = !why;
+    if (reason.textContent !== why) reason.textContent = why;
   }
   void drawPet();
   if (!session) return;
@@ -81,8 +80,8 @@ function render(): void {
   const goal = session.goalMin * 60_000;
   const clamped = Math.min(live, goal);
   $('runTask').textContent = session.task;
-  $('time').textContent = fmt(clamped);
-  $('left').textContent = `${fmt(goal - clamped)} ${t(lang, 'left')}`;
+  $('time').textContent = clock(clamped);
+  $('left').textContent = `${clock(goal - clamped)} ${t(lang, 'left')}`;
   const arc = $('arc') as unknown as SVGCircleElement;
   arc.style.strokeDashoffset = String(276.46 * (1 - clamped / goal));
   arc.style.stroke = session.status === 'focus' ? 'var(--ok)' : session.status === 'distracted' ? 'var(--bad)' : 'var(--muted)';
@@ -104,9 +103,15 @@ async function hasHostAccess(): Promise<boolean> {
   return chrome.permissions.contains({ origins: ['<all_urls>'] });
 }
 
+async function readTabUrl(): Promise<void> {
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true }).catch(() => []);
+  tabUrl = tab?.url ?? '';
+}
+
 async function init(): Promise<void> {
   settings = await getSettings();
   session = await getSession();
+  await readTabUrl();
   applyI18n(document, settings.lang);
 
   const style = document.createElement('style');
@@ -163,7 +168,10 @@ async function init(): Promise<void> {
   };
 
   chrome.storage.onChanged.addListener(async (changes) => {
-    if (changes.session) session = changes.session.newValue ?? null;
+    if (changes.session) {
+      session = changes.session.newValue ?? null;
+      await readTabUrl(); // the status changed: the page may have too
+    }
     if (changes.settings) {
       settings = await getSettings();
       lastMood = null;

@@ -43,3 +43,7 @@ button.danger { color: var(--bad); }
 .petCard .name { font-weight: 600; }
 pre { white-space: pre-wrap; max-height: 180px; overflow: auto; font-size: 12px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
 #keyboardHelp { margin-top: 10px; }
+.welcome { border-color: var(--ok); }
+.welcome ol { margin: 0 0 14px; padding-inline-start: 22px; }
+.welcome li { margin-bottom: 8px; }
+.welcome li button { margin-inline-start: 4px; padding: 3px 12px; }

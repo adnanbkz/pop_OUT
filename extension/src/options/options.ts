@@ -50,14 +50,28 @@ function bindGeneral(): void {
     settings.idleMinutes = Math.max(1, Number(idle.value) || 5);
     await saveSettings(settings);
   };
-  $('testPop').onclick = async () => {
-    // Show it on the last tab you were on (not this settings tab).
-    const tabs = await chrome.tabs.query({ lastFocusedWindow: true });
-    const current = await chrome.tabs.getCurrent();
-    const target = tabs.filter((tb) => tb.id !== current?.id && /^https?:/.test(tb.url ?? '')).sort((a, b) => (b.lastAccessed ?? 0) - (a.lastAccessed ?? 0))[0];
-    if (target?.id) await chrome.tabs.update(target.id, { active: true });
-    const cmd: Command = { type: 'test-pop' };
-    setTimeout(() => chrome.runtime.sendMessage(cmd), 300);
+  $('testPop').onclick = testPop;
+}
+
+async function testPop(): Promise<void> {
+  // Show it on the last tab you were on (not this settings tab).
+  const tabs = await chrome.tabs.query({ lastFocusedWindow: true });
+  const current = await chrome.tabs.getCurrent();
+  const target = tabs.filter((tb) => tb.id !== current?.id && /^https?:/.test(tb.url ?? '')).sort((a, b) => (b.lastAccessed ?? 0) - (a.lastAccessed ?? 0))[0];
+  if (target?.id) await chrome.tabs.update(target.id, { active: true });
+  const cmd: Command = { type: 'test-pop' };
+  setTimeout(() => chrome.runtime.sendMessage(cmd), 300);
+}
+
+/** The first-run card: shown until "Got it", then never again. */
+async function bindWelcome(): Promise<void> {
+  const { welcomed } = await chrome.storage.local.get('welcomed');
+  const card = $('welcome');
+  card.hidden = !!welcomed;
+  $('welcomeTest').onclick = testPop;
+  $('welcomeDone').onclick = async () => {
+    card.hidden = true;
+    await chrome.storage.local.set({ welcomed: true });
   };
 }
 
@@ -289,6 +303,7 @@ async function init(): Promise<void> {
   bindPresets();
   bindPets();
   renderAll();
+  await bindWelcome();
   await showIncognitoTip();
 }
 
