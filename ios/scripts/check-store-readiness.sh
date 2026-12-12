@@ -97,6 +97,8 @@ fi
 # Versions come from the project's MARKETING_VERSION and CURRENT_PROJECT_VERSION only, so the
 # app and its widget always match (App Store Connect rejects an extension whose version differs).
 for plist in "$IOS_DIR/PopOut/Info.plist" "$IOS_DIR/PopOutWidgets/Info.plist"; do
+  # The plists must hold the literal text $(MARKETING_VERSION), so single quotes are intended.
+  # shellcheck disable=SC2016
   if [ "$(plutil -extract CFBundleShortVersionString raw "$plist")" = '$(MARKETING_VERSION)' ] \
       && [ "$(plutil -extract CFBundleVersion raw "$plist")" = '$(CURRENT_PROJECT_VERSION)' ]; then
     pass "$(basename "$(dirname "$plist")")/Info.plist reads its version from the build settings"
