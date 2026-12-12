@@ -13,6 +13,7 @@ const I18N = {
     heroSub: 'Name your task and pick the apps and sites that count. The timer only runs there. Drift away and your pet pops out to bring you back.',
     simFocusing: 'Focus',
     simPaused: 'Paused',
+    simDone: 'Done',
     shieldOff: 'Shield: Off',
     shieldOn: 'Shield: On',
     motivateOn: 'Quotes: On',
@@ -94,6 +95,7 @@ const I18N = {
     heroSub: 'Ponle nombre a tu tarea y elige las apps y webs que cuentan. El reloj solo avanza ahí. Si te desvías, tu mascota aparece para traerte de vuelta.',
     simFocusing: 'Foco',
     simPaused: 'En pausa',
+    simDone: 'Hecho',
     shieldOff: 'Escudo: Off',
     shieldOn: 'Escudo: On',
     motivateOn: 'Frases: On',
@@ -175,6 +177,7 @@ const I18N = {
     heroSub: '写下你的任务，选好算数的应用和网站。计时器只在那里走动。一走神，你的宠物就会跳出来把你拉回来。',
     simFocusing: '专注中',
     simPaused: '已暂停',
+    simDone: '完成',
     shieldOff: '护盾: 关',
     shieldOn: '护盾: 开',
     motivateOn: '鼓励: 开',
@@ -256,6 +259,7 @@ const I18N = {
     heroSub: 'سمِّ مهمتك واختر التطبيقات والمواقع التي تُحتسب. لا يتقدّم المؤقّت إلا عليها. وإن شردت، يظهر مرافقك ليعيدك إلى عملك.',
     simFocusing: 'تركيز',
     simPaused: 'متوقف',
+    simDone: 'تم',
     shieldOff: 'الدرع: مغلق',
     shieldOn: 'الدرع: نشط',
     motivateOn: 'عبارات: نشط',
@@ -337,6 +341,7 @@ const I18N = {
     heroSub: 'Nomme ta tâche et choisis les apps et sites qui comptent. Le chrono n’avance que là. Si tu décroches, ton compagnon surgit pour te ramener.',
     simFocusing: 'Focus',
     simPaused: 'En pause',
+    simDone: 'Terminé',
     shieldOff: 'Bouclier: Off',
     shieldOn: 'Bouclier: On',
     motivateOn: 'Phrases: On',
@@ -441,6 +446,8 @@ let motivateIdx = 0;
 let remainingSec = 24 * 60 + 58;
 let wpIdx = 0;
 let userDraggedPet = false;
+let userPetSpot = null;
+let goalDone = false;
 let bubbleTimer;
 let islandTimer;
 let shieldTimer;
@@ -515,12 +522,18 @@ function scheduleClock() {
   clockTimer = window.setTimeout(scheduleClock, 60000 - (Date.now() % 60000) + 50);
 }
 
-// The menu-bar countdown only moves while a focus app is open, like the real timer.
-function tickFocusTimer() {
-  if (APPS[currentApp].distracted) return;
-  remainingSec = remainingSec > 0 ? remainingSec - 1 : 25 * 60;
+function renderTimer() {
   const timerEl = document.getElementById('simTimer');
   if (timerEl) timerEl.textContent = formatTimer(remainingSec);
+}
+
+// The menu-bar countdown only moves while a focus app is open, like the real timer.
+// At zero it celebrates and stays at 00:00 until the next app switch starts a new session.
+function tickFocusTimer() {
+  if (goalDone || APPS[currentApp].distracted) return;
+  remainingSec = Math.max(0, remainingSec - 1);
+  renderTimer();
+  if (remainingSec === 0) triggerCelebrate();
 }
 
 // The simulator's repeating timers (countdown, clock, quotes) run only while it is on screen and
@@ -627,20 +640,17 @@ function walkPetTo(mode, onArrive) {
     return;
   }
 
-  const targetX = mode === 'spotlight' ? Math.min(w - 220, 520) : Math.max(12, w - 134);
-  const targetY = mode === 'spotlight' ? 174 : 292;
+  // At rest the pet goes home: the corner, or the spot the visitor dragged it to.
+  const home = userDraggedPet && userPetSpot ? userPetSpot : { left: Math.max(12, w - 134), top: 292 };
+  const targetX = mode === 'spotlight' ? Math.min(w - 220, 520) : home.left;
+  const targetY = mode === 'spotlight' ? 174 : home.top;
   const curX = parseFloat(pet.style.left) || Math.max(12, w - 134);
-
-  if (mode === 'rest' && userDraggedPet) {
-    pet.dataset.state = 'rest';
-    if (onArrive) onArrive();
-    return;
-  }
+  const edge = mode === 'spotlight' || targetX <= w - 210 ? 'center' : 'right';
 
   const distance = Math.abs(targetX - curX);
   if (distance < 18) {
     pet.dataset.state = mode === 'spotlight' ? 'spotlight' : 'rest';
-    pet.dataset.edge = mode === 'spotlight' ? 'center' : 'right';
+    pet.dataset.edge = edge;
     pet.style.left = `${targetX}px`;
     pet.style.top = `${targetY}px`;
     if (onArrive) onArrive();
@@ -650,7 +660,7 @@ function walkPetTo(mode, onArrive) {
   const facingLeft = targetX < curX;
   pet.dataset.facing = facingLeft ? 'left' : 'right';
   pet.dataset.state = mode === 'spotlight' ? 'spotlight' : 'rest';
-  pet.dataset.edge = mode === 'spotlight' ? 'center' : 'right';
+  pet.dataset.edge = edge;
   pet.classList.add('walking');
   hidePetBubble();
 
@@ -701,6 +711,7 @@ function clampPetOnResize() {
   const w = stage.clientWidth;
   if (w <= 720) {
     userDraggedPet = false;
+    userPetSpot = null;
     pet.style.left = '';
     pet.style.top = '';
     pet.dataset.edge = 'center';
@@ -716,6 +727,8 @@ function clampPetOnResize() {
   const maxY = Math.max(54, stage.clientHeight - pet.offsetHeight - 86);
   pet.style.left = `${Math.max(12, Math.min(maxX, curLeft))}px`;
   pet.style.top = `${Math.max(54, Math.min(maxY, curTop))}px`;
+  // Keep the pet's home spot inside the smaller stage too.
+  if (userPetSpot) userPetSpot = { left: Math.min(userPetSpot.left, maxX), top: Math.min(userPetSpot.top, maxY) };
   pet.dataset.edge = curLeft > w - 210 ? 'right' : 'center';
 }
 
@@ -754,7 +767,7 @@ function syncSimulatorLabels() {
   const motLabel = document.getElementById('motivateToggleLabel');
 
   if (statusPill) statusPill.dataset.state = distracted ? 'paused' : 'focus';
-  if (statusLabel) statusLabel.textContent = tr(distracted ? 'simPaused' : 'simFocusing');
+  if (statusLabel) statusLabel.textContent = tr(distracted ? 'simPaused' : goalDone ? 'simDone' : 'simFocusing');
   if (winTag) winTag.textContent = tr(distracted ? 'tagBlocked' : 'tagAllowed');
   if (shieldBtn) shieldBtn.setAttribute('aria-pressed', String(shieldEnabled));
   if (shieldLabel) shieldLabel.textContent = tr(shieldEnabled ? 'shieldOn' : 'shieldOff');
@@ -765,6 +778,11 @@ function syncSimulatorLabels() {
 function openSimApp(appId) {
   if (!APPS[appId]) return;
   clearTimeout(shieldTimer);
+  if (goalDone) {
+    goalDone = false;
+    remainingSec = 25 * 60;
+    renderTimer();
+  }
   currentApp = appId;
   const info = APPS[appId];
   if (!info.distracted) lastFocusApp = appId;
@@ -899,6 +917,10 @@ function patDesktopPet() {
 
 function triggerCelebrate() {
   if (APPS[currentApp].distracted) openSimApp(lastFocusApp);
+  goalDone = true;
+  remainingSec = 0;
+  renderTimer();
+  syncSimulatorLabels();
   const sprite = document.getElementById('desktopPetSprite');
   if (sprite) sprite.dataset.mood = 'celebrate';
   spawnConfetti();
@@ -977,7 +999,8 @@ function initDesktopPetDrag() {
     } catch {
       // ignore
     }
-    if (!moved) patDesktopPet();
+    if (moved) userPetSpot = { left: parseFloat(pet.style.left), top: parseFloat(pet.style.top) };
+    else patDesktopPet();
   });
 }
 
