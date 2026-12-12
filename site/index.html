@@ -14,7 +14,7 @@
   <!-- Frosted Sticky Header (Alcove-style zero harsh border) -->
   <header class="navbar" id="navbar">
     <div class="container nav-inner">
-      <a href="#top" class="nav-brand" aria-label="pop_OUT Home">
+      <a href="#top" class="nav-brand" aria-label="pop_OUT home" data-i18n-label="labelHome">
         <span class="brand-squircle">
           <img src="assets/icon.png" alt="" width="24" height="24" />
         </span>
@@ -23,12 +23,12 @@
       </a>
 
       <div class="nav-right">
-        <nav class="nav-links" id="navLinks" aria-label="Primary navigation">
+        <nav class="nav-links" id="navLinks" aria-label="Primary navigation" data-i18n-label="labelNav">
           <a href="#pets" class="nav-link" data-i18n="navPets">Pets</a>
           <a href="https://github.com/adnanbkz/pop_OUT" target="_blank" rel="noopener noreferrer" class="nav-link">GitHub</a>
         </nav>
 
-        <div class="lang-switcher" role="group" aria-label="Language">
+        <div class="lang-switcher" role="group" aria-label="Language" data-i18n-label="labelLang">
           <!-- Each button is named in its own language, so a screen reader says "Español", not "ES". -->
           <button type="button" class="lang-btn active" data-lang="en" lang="en" aria-label="English" aria-pressed="true">EN</button>
           <button type="button" class="lang-btn" data-lang="es" lang="es" aria-label="Español" aria-pressed="false">ES</button>
@@ -110,7 +110,7 @@
                   <svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2.5 16.5 5v4.5c0 3.9-2.7 6.8-6.5 8-3.8-1.2-6.5-4.1-6.5-8V5L10 2.5Z"/></svg>
                   <span id="shieldToggleLabel" data-i18n="shieldOff">Shield: Off</span>
                 </button>
-                <button type="button" class="menubar-pill wallpaper-btn" id="wallpaperBtn" title="Switch wallpaper" aria-label="Switch wallpaper">
+                <button type="button" class="menubar-pill wallpaper-btn" id="wallpaperBtn" title="Switch wallpaper" aria-label="Switch wallpaper" data-i18n-label="labelWallpaper">
                   <span class="wp-swatch" aria-hidden="true"></span>
                 </button>
                 <span class="menubar-clock" id="simClock">13:14</span>
@@ -169,7 +169,7 @@
                   </div>
                   <div class="yt-meta">
                     <strong data-i18n="ytVideoTitle">10 Hours of Cats Knocking Over Cups</strong>
-                    <span>4.8M views · Autoplay</span>
+                    <span data-i18n="ytMeta">4.8M views · Autoplay</span>
                   </div>
                   <div class="yt-bar"><span class="yt-progress"></span></div>
                 </div>
@@ -203,7 +203,7 @@
               <div class="pet-hearts" id="petHearts" aria-hidden="true"></div>
               <div class="pet-dust-trail" id="petDustTrail" aria-hidden="true"></div>
 
-              <button type="button" class="desktop-pet-btn" id="desktopPetBtn" aria-label="Pat or drag pet">
+              <button type="button" class="desktop-pet-btn" id="desktopPetBtn" aria-label="Pat or drag the pet" data-i18n-label="labelPet">
                 <span class="pet-sprite stage-sprite" id="desktopPetSprite" data-pet="pip" data-mood="idle"></span>
               </button>
 
@@ -212,7 +212,7 @@
             </div>
 
             <!-- Frosted Bottom App Dock -->
-            <div class="os-dock" role="toolbar" aria-label="Desktop apps">
+            <div class="os-dock" role="toolbar" aria-label="Desktop apps" data-i18n-label="labelDock">
               <button type="button" class="dock-item active" data-dock-app="code" title="VS Code" aria-label="VS Code" aria-pressed="true">
                 <span class="dock-icon icon-code">
                   <svg viewBox="0 0 24 24" width="26" height="26" fill="none" aria-hidden="true"><path d="M17.5 3.5 9.2 11.4 5.3 8.4 3.5 9.7v4.6l1.8 1.3 3.9-3 8.3 7.9 3-1.5V5l-3-1.5Zm0 4.5v8l-4.6-4 4.6-4Z" fill="#fff"/></svg>
@@ -245,7 +245,7 @@
 
               <span class="dock-divider" aria-hidden="true"></span>
 
-              <button type="button" class="dock-item" id="dockCelebrateBtn" title="Complete focus goal">
+              <button type="button" class="dock-item" id="dockCelebrateBtn" title="Complete focus goal" aria-label="Complete focus goal" data-i18n-label="labelGoal">
                 <span class="dock-icon icon-goal">
                   <svg viewBox="0 0 24 24" width="22" height="22" fill="#fff" aria-hidden="true"><path d="m12 2.5 2.7 5.7 6.3.9-4.5 4.4 1.1 6.2L12 16.7l-5.6 3 1.1-6.2L3 9.1l6.3-.9L12 2.5Z"/></svg>
                 </span>
@@ -266,13 +266,13 @@
         <div class="section-head">
           <h2 class="section-title" data-i18n="petsTitle">10 pets on Windows. Pip everywhere.</h2>
           <div class="segmented-controls">
-            <div class="seg-group" role="group" aria-label="Art style">
+            <div class="seg-group" role="group" aria-label="Art style" data-i18n-label="labelStyle">
               <button type="button" class="seg-btn active" data-showcase-style="all" aria-pressed="true" data-i18n="styleAll">All</button>
               <button type="button" class="seg-btn" data-showcase-style="cozy" aria-pressed="false" data-i18n="styleCozy">Cozy</button>
               <button type="button" class="seg-btn" data-showcase-style="pixel" aria-pressed="false" data-i18n="stylePixel">Pixel 16-bit</button>
               <button type="button" class="seg-btn" data-showcase-style="studio" aria-pressed="false" data-i18n="styleStudio">Studio 2D</button>
             </div>
-            <div class="seg-group mood-seg" role="group" aria-label="Mood">
+            <div class="seg-group mood-seg" role="group" aria-label="Mood" data-i18n-label="labelMood">
               <button type="button" class="seg-btn active" data-showcase-mood="idle" aria-pressed="true" data-i18n="moodIdle">Idle</button>
               <button type="button" class="seg-btn" data-showcase-mood="happy" aria-pressed="false" data-i18n="moodHappy">Happy</button>
               <button type="button" class="seg-btn" data-showcase-mood="alert" aria-pressed="false" data-i18n="moodAlert">Alert</button>
@@ -374,7 +374,7 @@
     </section>
 
     <!-- ==================== 3. ALCOVE-STYLE BORDERLESS 4×2 ICON CLUSTER ==================== -->
-    <section class="highlights-section" aria-label="Highlights">
+    <section class="highlights-section" aria-label="Highlights" data-i18n-label="labelHighlights">
       <div class="container">
         <div class="alcove-grid">
           <div class="alcove-item">
@@ -491,7 +491,7 @@
           <div class="capsule-links">
             <a href="https://github.com/adnanbkz/pop_OUT#download" target="_blank" rel="noopener noreferrer" data-i18n="linkInstall">Install guide</a>
             <span aria-hidden="true">·</span>
-            <a href="../demo/index.html" data-i18n="linkDemo">3D Demo</a>
+            <a href="../demo/index.html" data-demo-link data-i18n="linkDemo">3D Demo</a>
             <span aria-hidden="true">·</span>
             <a href="https://github.com/adnanbkz/pop_OUT/blob/main/docs/HOW_IT_WORKS.md" target="_blank" rel="noopener noreferrer" data-i18n="linkDocs">How it works</a>
             <span aria-hidden="true">·</span>
@@ -499,7 +499,7 @@
             <span aria-hidden="true">·</span>
             <a href="https://github.com/adnanbkz/pop_OUT" target="_blank" rel="noopener noreferrer">GitHub</a>
             <span aria-hidden="true">·</span>
-            <a href="privacy.html" data-i18n="linkPrivacy">Privacy</a>
+            <a href="privacy.html" data-privacy-link data-i18n="linkPrivacy">Privacy</a>
           </div>
         </div>
       </div>
@@ -517,9 +517,9 @@
       </div>
       <div class="footer-links">
         <a href="https://github.com/adnanbkz/pop_OUT" target="_blank" rel="noopener noreferrer">GitHub</a>
-        <a href="https://github.com/adnanbkz/pop_OUT/issues" target="_blank" rel="noopener noreferrer">Issues</a>
-        <a href="../demo/index.html" data-i18n="linkDemo">3D Demo</a>
-        <a href="privacy.html" data-i18n="linkPrivacy">Privacy</a>
+        <a href="https://github.com/adnanbkz/pop_OUT/issues" target="_blank" rel="noopener noreferrer" data-i18n="linkIssues">Issues</a>
+        <a href="../demo/index.html" data-demo-link data-i18n="linkDemo">3D Demo</a>
+        <a href="privacy.html" data-privacy-link data-i18n="linkPrivacy">Privacy</a>
       </div>
     </div>
   </footer>

@@ -84,6 +84,20 @@ const I18N = {
     noteBrowser: 'Chrome, Edge, Brave: Load unpacked. Firefox: temporary add-on for now',
     linkInstall: 'Install guide',
     dockUnread: '{n} unread',
+    metaTitle: 'pop_OUT — A living focus pet, now on your screen',
+    metaDesc: 'Name your task, pick the apps and sites that count, and your pet pops out when you drift. pop_OUT is free, open source and 100% offline. Public beta for Windows, Linux and Chrome/Firefox; Android and iOS coming soon.',
+    labelHome: 'pop_OUT home',
+    labelNav: 'Primary navigation',
+    labelLang: 'Language',
+    labelWallpaper: 'Switch wallpaper',
+    labelPet: 'Pat or drag the pet',
+    labelDock: 'Desktop apps',
+    labelGoal: 'Complete focus goal',
+    labelStyle: 'Art style',
+    labelMood: 'Mood',
+    labelHighlights: 'Highlights',
+    ytMeta: '4.8M views · Autoplay',
+    linkIssues: 'Issues',
   },
   es: {
     dir: 'ltr',
@@ -167,6 +181,20 @@ const I18N = {
     noteBrowser: 'Chrome, Edge, Brave: Cargar descomprimida. Firefox: complemento temporal por ahora',
     linkInstall: 'Guía de instalación',
     dockUnread: '{n} sin leer',
+    metaTitle: 'pop_OUT — Tu mascota de foco, viva en tu pantalla',
+    metaDesc: 'Ponle nombre a tu tarea, elige las apps y webs que cuentan y tu mascota aparece cuando te desvías. pop_OUT es gratis, de código abierto y 100% offline. Beta pública para Windows, Linux y Chrome/Firefox; Android e iOS, próximamente.',
+    labelHome: 'Inicio de pop_OUT',
+    labelNav: 'Navegación principal',
+    labelLang: 'Idioma',
+    labelWallpaper: 'Cambiar fondo de pantalla',
+    labelPet: 'Acaricia o arrastra la mascota',
+    labelDock: 'Apps del escritorio',
+    labelGoal: 'Completar la meta de foco',
+    labelStyle: 'Estilo artístico',
+    labelMood: 'Estado de ánimo',
+    labelHighlights: 'Lo más destacado',
+    ytMeta: '4,8 M de visualizaciones · Reproducción automática',
+    linkIssues: 'Incidencias',
   },
   zh: {
     dir: 'ltr',
@@ -250,6 +278,20 @@ const I18N = {
     noteBrowser: 'Chrome、Edge、Brave：加载已解压的扩展程序。Firefox：暂为临时附加组件',
     linkInstall: '安装指南',
     dockUnread: '{n} 条未读',
+    metaTitle: 'pop_OUT — 活在屏幕上的专注宠物',
+    metaDesc: '写下你的任务，选好算数的应用和网站，一走神，宠物就会跳出来。pop_OUT 免费、开源、100% 离线。Windows、Linux 和 Chrome/Firefox 公开测试版；Android 和 iOS 即将推出。',
+    labelHome: 'pop_OUT 首页',
+    labelNav: '主导航',
+    labelLang: '语言',
+    labelWallpaper: '切换壁纸',
+    labelPet: '摸摸或拖动宠物',
+    labelDock: '桌面应用',
+    labelGoal: '完成专注目标',
+    labelStyle: '画风',
+    labelMood: '心情',
+    labelHighlights: '亮点',
+    ytMeta: '480 万次观看 · 自动播放',
+    linkIssues: '问题反馈',
   },
   ar: {
     dir: 'rtl',
@@ -333,6 +375,20 @@ const I18N = {
     noteBrowser: 'Chrome وEdge وBrave: تحميل الإضافة غير المضغوطة. Firefox: إضافة مؤقتة حالياً',
     linkInstall: 'دليل التثبيت',
     dockUnread: 'رسائل غير مقروءة: {n}',
+    metaTitle: 'pop_OUT — مرافق تركيز حيّ على شاشتك',
+    metaDesc: 'سمِّ مهمتك واختر التطبيقات والمواقع التي تُحتسب، وسيظهر مرافقك عندما تشرد. pop_OUT مجاني ومفتوح المصدر ويعمل أوفلاين 100%. نسخة تجريبية عامة لـ Windows وLinux وChrome/Firefox؛ وAndroid وiOS قريبًا.',
+    labelHome: 'الصفحة الرئيسية لـ pop_OUT',
+    labelNav: 'التنقل الرئيسي',
+    labelLang: 'اللغة',
+    labelWallpaper: 'تغيير الخلفية',
+    labelPet: 'ربّت على المرافق أو اسحبه',
+    labelDock: 'تطبيقات سطح المكتب',
+    labelGoal: 'إكمال هدف التركيز',
+    labelStyle: 'النمط الفني',
+    labelMood: 'المزاج',
+    labelHighlights: 'أبرز الميزات',
+    ytMeta: '4.8 مليون مشاهدة · تشغيل تلقائي',
+    linkIssues: 'الإبلاغ عن مشكلة',
   },
   fr: {
     dir: 'ltr',
@@ -416,6 +472,20 @@ const I18N = {
     noteBrowser: 'Chrome, Edge, Brave : Charger l’extension non empaquetée. Firefox : module temporaire pour l’instant',
     linkInstall: 'Guide d’installation',
     dockUnread: '{n} en attente',
+    metaTitle: 'pop_OUT — Un compagnon de focus, vivant sur ton écran',
+    metaDesc: 'Nomme ta tâche, choisis les apps et sites qui comptent, et ton compagnon surgit quand tu décroches. pop_OUT est gratuit, open source et 100% hors ligne. Bêta publique pour Windows, Linux et Chrome/Firefox ; Android et iOS bientôt.',
+    labelHome: 'Accueil pop_OUT',
+    labelNav: 'Navigation principale',
+    labelLang: 'Langue',
+    labelWallpaper: 'Changer de fond d’écran',
+    labelPet: 'Caresse ou déplace le compagnon',
+    labelDock: 'Apps du bureau',
+    labelGoal: 'Atteindre l’objectif de focus',
+    labelStyle: 'Style graphique',
+    labelMood: 'Humeur',
+    labelHighlights: 'Points forts',
+    ytMeta: '4,8 M de vues · Lecture auto',
+    linkIssues: 'Signaler un bug',
   },
 };
 
@@ -435,9 +505,12 @@ const PET_NAMES = {
 const APPS = {
   code: { title: 'focus_engine.rs — VS Code', distracted: false },
   figma: { title: 'Hero.fig — Figma', distracted: false },
-  youtube: { title: 'YouTube — Browser', distracted: true },
+  youtube: { title: 'YouTube — {browser}', distracted: true },
   discord: { title: '#general — Discord', distracted: true },
 };
+
+// The visitor's language choice, kept only in this browser (shared with the demo page).
+const LANG_KEY = 'popout.lang';
 
 const WALLPAPERS = ['twilight', 'sunset', 'forest'];
 
@@ -454,7 +527,9 @@ let userDraggedPet = false;
 let userPetSpot = null;
 let goalDone = false;
 let bubbleTimer;
+let bubbleKey = '';
 let islandTimer;
+let islandKey = '';
 let shieldTimer;
 let walkTimer;
 let dustInterval;
@@ -467,13 +542,52 @@ let usingKeyboard = false;
 let announceTimer;
 let pendingAnnouncement = '';
 
+// First match wins: a ?lang= in the link, then the language the visitor picked here before,
+// then the browser's languages in order of preference, then English.
 function detectLang() {
-  const nav = (navigator.language || 'en').toLowerCase();
-  if (nav.startsWith('es')) return 'es';
-  if (nav.startsWith('zh')) return 'zh';
-  if (nav.startsWith('ar')) return 'ar';
-  if (nav.startsWith('fr')) return 'fr';
+  const match = (tag) => (tag ? Object.keys(I18N).find((l) => String(tag).toLowerCase().startsWith(l)) : undefined);
+  let fromLink = null;
+  let saved = null;
+  try {
+    fromLink = new URLSearchParams(location.search).get('lang');
+  } catch {
+    // no query string support: ignore
+  }
+  try {
+    saved = localStorage.getItem(LANG_KEY);
+  } catch {
+    // storage blocked (private mode, file:// in some browsers): ignore
+  }
+  const browser = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language];
+  for (const tag of [fromLink, saved, ...browser]) {
+    const lang = match(tag);
+    if (lang) return lang;
+  }
   return 'en';
+}
+
+// A click on a language button: apply it, remember it, and drop any ?lang= from the address
+// so a reload keeps what the visitor just chose.
+function chooseLanguage(lang) {
+  applyLanguage(lang);
+  try {
+    localStorage.setItem(LANG_KEY, currentLang);
+  } catch {
+    // storage blocked: the choice lasts until the page closes
+  }
+  try {
+    const url = new URL(location.href);
+    if (url.searchParams.has('lang')) {
+      url.searchParams.delete('lang');
+      history.replaceState(null, '', url);
+    }
+  } catch {
+    // some file:// setups refuse replaceState: harmless
+  }
+}
+
+function appTitle(appId) {
+  return APPS[appId].title.replace('{browser}', tr('dlBrowser'));
 }
 
 function tr(key) {
@@ -498,6 +612,35 @@ function applyLanguage(lang) {
 
   const heroTitle = document.getElementById('heroTitle');
   if (heroTitle) heroTitle.innerHTML = dict.heroTitleHtml;
+
+  // Tab title, description (read by link previews that run scripts) and the names screen readers hear.
+  document.title = dict.metaTitle;
+  document.querySelector('meta[name="description"]')?.setAttribute('content', dict.metaDesc);
+  document.querySelectorAll('[data-i18n-label]').forEach((el) => {
+    const label = dict[el.getAttribute('data-i18n-label')];
+    if (!label) return;
+    el.setAttribute('aria-label', label);
+    if (el.hasAttribute('title')) el.title = label;
+  });
+
+  // The privacy page has English and Spanish sections; Spanish readers land on theirs.
+  document.querySelectorAll('a[data-privacy-link]').forEach((a) => {
+    a.setAttribute('href', currentLang === 'es' ? 'privacy.html#es' : 'privacy.html');
+  });
+  // The demo opens in the same language, even where pages can't share storage (file://).
+  document.querySelectorAll('a[data-demo-link]').forEach((a) => {
+    a.setAttribute('href', `${a.getAttribute('href').split('?')[0]}?lang=${currentLang}`);
+  });
+
+  // Texts the simulator is showing right now switch language too.
+  const winTitle = document.getElementById('simWinTitle');
+  if (winTitle) winTitle.textContent = appTitle(currentApp);
+  const bubble = document.getElementById('petBubble');
+  const bubbleText = document.getElementById('petBubbleText');
+  if (bubble && bubbleText && !bubble.hidden && bubbleKey) bubbleText.textContent = tr(bubbleKey);
+  const island = document.getElementById('dynamicIsland');
+  const islandText = document.getElementById('islandText');
+  if (island && islandText && island.classList.contains('expanded') && islandKey) islandText.textContent = tr(islandKey);
 
   // The simulated desktop keeps its left-to-right layout in every language (dir="ltr" on the stage),
   // but its texts follow the language, so an Arabic "25 ... !" keeps the number and "!" in place.
@@ -622,11 +765,13 @@ function initSimTimers() {
   stage?.addEventListener('focusin', wake);
 }
 
-function pulseIsland(text, tone = 'focus', ms = 2600) {
+function pulseIsland(key, tone = 'focus', ms = 2600) {
   const island = document.getElementById('dynamicIsland');
   const label = document.getElementById('islandText');
   if (!island || !label) return;
   clearTimeout(islandTimer);
+  const text = tr(key);
+  islandKey = key;
   island.dataset.tone = tone;
   label.textContent = text;
   island.classList.add('expanded');
@@ -634,16 +779,19 @@ function pulseIsland(text, tone = 'focus', ms = 2600) {
   islandTimer = window.setTimeout(() => {
     island.classList.remove('expanded');
     island.dataset.tone = 'focus';
+    islandKey = '';
     label.textContent = 'pop_OUT';
   }, ms);
 }
 
-function showPetBubble(text, { actions = false, duration = 2600, kind = 'nudge' } = {}) {
+function showPetBubble(key, { actions = false, duration = 2600, kind = 'nudge' } = {}) {
   const bubble = document.getElementById('petBubble');
   const p = document.getElementById('petBubbleText');
   const acts = document.getElementById('petBubbleActions');
   if (!bubble || !p || !acts) return;
   clearTimeout(bubbleTimer);
+  const text = tr(key);
+  bubbleKey = key;
   bubble.dataset.kind = kind;
   p.textContent = text;
   if (!actions) keepFocusOutOf(acts);
@@ -800,7 +948,7 @@ function sayMotivationalQuote() {
   const key = `motivate${(motivateIdx % 4) + 1}`;
   motivateIdx += 1;
   if (sprite) sprite.dataset.mood = 'happy';
-  showPetBubble(tr(key), { actions: false, duration: 4200, kind: 'motivate' });
+  showPetBubble(key, { actions: false, duration: 4200, kind: 'motivate' });
   window.setTimeout(() => {
     if (sprite && sprite.dataset.mood === 'happy' && !APPS[currentApp].distracted) {
       sprite.dataset.mood = 'idle';
@@ -859,7 +1007,7 @@ function openSimApp(appId) {
     win.dataset.app = appId;
     win.classList.add('pop-in');
   }
-  if (title) title.textContent = info.title;
+  if (title) title.textContent = appTitle(appId);
 
   document.querySelectorAll('[data-app-view]').forEach((v) => {
     v.classList.toggle('active', v.dataset.appView === appId);
@@ -884,14 +1032,14 @@ function openSimApp(appId) {
   if (info.distracted) {
     clearTimeout(motivateTimer);
     if (sprite) sprite.dataset.mood = appId === 'youtube' ? 'alert' : 'annoyed';
-    pulseIsland(tr(shieldEnabled ? 'islandShielded' : 'islandPaused'), shieldEnabled ? 'shield' : 'alert', 2800);
+    pulseIsland(shieldEnabled ? 'islandShielded' : 'islandPaused', shieldEnabled ? 'shield' : 'alert', 2800);
 
     // Walk across the screen from the corner into the center spotlight, THEN speak!
     walkPetTo('spotlight', () => {
       if (!APPS[currentApp].distracted) return;
       if (shieldEnabled) {
         if (sprite) sprite.dataset.mood = 'annoyed';
-        showPetBubble(tr('nudgeShielded'), { actions: false, duration: 2200, kind: 'nudge' });
+        showPetBubble('nudgeShielded', { actions: false, duration: 2200, kind: 'nudge' });
         shieldTimer = window.setTimeout(() => {
           if (win) win.classList.add('minimizing');
           window.setTimeout(() => {
@@ -904,7 +1052,7 @@ function openSimApp(appId) {
           }, 360);
         }, 520);
       } else {
-        showPetBubble(tr(appId === 'youtube' ? 'nudgeYoutube' : 'nudgeDiscord'), {
+        showPetBubble(appId === 'youtube' ? 'nudgeYoutube' : 'nudgeDiscord', {
           actions: true,
           duration: 0,
           kind: 'nudge',
@@ -970,7 +1118,7 @@ function patDesktopPet() {
   btn.classList.add('patting');
   sprite.dataset.mood = 'happy';
   spawnHearts();
-  showPetBubble(tr('nudgePat'), { actions: false, duration: 1500 });
+  showPetBubble('nudgePat', { actions: false, duration: 1500 });
   window.setTimeout(() => {
     btn.classList.remove('patting');
     if (sprite.dataset.mood === 'happy') {
@@ -988,8 +1136,8 @@ function triggerCelebrate() {
   const sprite = document.getElementById('desktopPetSprite');
   if (sprite) sprite.dataset.mood = 'celebrate';
   spawnConfetti();
-  pulseIsland(tr('islandGoal'), 'focus', 3000);
-  showPetBubble(tr('nudgeGoal'), { actions: false, duration: 2800 });
+  pulseIsland('islandGoal', 'focus', 3000);
+  showPetBubble('nudgeGoal', { actions: false, duration: 2800 });
   window.setTimeout(() => {
     if (sprite && sprite.dataset.mood === 'celebrate') sprite.dataset.mood = 'idle';
   }, 2800);
@@ -1151,7 +1299,7 @@ function init() {
 
   // Language switcher
   document.querySelectorAll('.lang-btn').forEach((btn) => {
-    btn.addEventListener('click', () => applyLanguage(btn.dataset.lang));
+    btn.addEventListener('click', () => chooseLanguage(btn.dataset.lang));
   });
 
   // Dock apps
