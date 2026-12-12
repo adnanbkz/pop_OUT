@@ -56,7 +56,9 @@ for (const target of targets) {
     bundle: true,
     format: 'iife',
     target: ['chrome116', 'firefox121', 'safari16'],
-    minify: !watch,
+    // Mozilla's reviewers read the code they approve, so the Add-ons package is bundled but
+    // not minified: names, layout and structure stay as in src/. See BUILDING.md.
+    minify: !watch && target !== 'firefox-amo',
     legalComments: 'none',
     logLevel: 'info',
   };

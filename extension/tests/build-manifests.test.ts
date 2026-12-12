@@ -64,3 +64,25 @@ test('every build ships the en and es descriptions the manifest points to', (con
     }
   }
 });
+
+// EXT-07: Mozilla's reviewers rebuild the Add-ons package from source and compare. It must be
+// readable (not minified) and come out byte for byte the same every time (see BUILDING.md).
+test('the Firefox Add-ons package is readable and the same on every build', (context) => {
+  const extension = fileURLToPath(new URL('../', import.meta.url));
+  const builds = [0, 1].map(() => {
+    const temp = mkdtempSync(join(tmpdir(), 'pop-out-amo-'));
+    context.after(() => rmSync(temp, { recursive: true, force: true }));
+    for (const input of ['src', 'icons', 'pets', 'package.json']) {
+      cpSync(join(extension, input), join(temp, input), { recursive: true });
+    }
+    execFileSync(process.execPath, [join(extension, 'build.mjs'), '--firefox-amo'], { cwd: temp, stdio: 'pipe' });
+    return join(temp, 'dist', 'firefox-amo');
+  });
+  for (const file of ['background.js', 'overlay.js', 'popup/popup.js', 'options/options.js', 'manifest.json']) {
+    const [a, b] = builds.map((dir) => readFileSync(join(dir, file)));
+    assert.ok(a.equals(b), `${file} differs between two builds`);
+  }
+  const background = readFileSync(join(builds[0], 'background.js'), 'utf8');
+  assert.match(background, /async function evaluateNow\(/, 'function names are kept');
+  assert.match(background, /\/\/ src\/shared\/engine\.ts/, 'each source file is marked');
+});

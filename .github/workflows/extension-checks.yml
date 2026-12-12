@@ -32,6 +32,17 @@ jobs:
       # Builds the Firefox Add-ons package and checks it with addons-linter,
       # the same checker addons.mozilla.org runs on upload. Warnings fail the job.
       - run: npm run lint:firefox
+      # What a Firefox Add-ons reviewer does (see extension/BUILDING.md): rebuild the
+      # package from the source archive and check it matches the one built above.
+      - name: Rebuild the Add-ons package from the source archive
+        run: |
+          npm run source:zip
+          rm -rf "$RUNNER_TEMP/review" && mkdir -p "$RUNNER_TEMP/review"
+          unzip -q dist/pop_OUT-extension-source.zip -d "$RUNNER_TEMP/review"
+          cd "$RUNNER_TEMP/review/pop_OUT-extension-source"
+          npm ci
+          node build.mjs --firefox-amo
+          diff -r dist/firefox-amo "$GITHUB_WORKSPACE/extension/dist/firefox-amo"
 
   e2e:
     name: Built extension in a real Chromium
