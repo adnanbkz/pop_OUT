@@ -214,7 +214,8 @@ a:focus-visible {
 .pet-sprite[data-pet='axo'] { --sheet: url('assets/pets/axo/sprites.webp'); }
 
 /* The hero pet loads at once. The shelf's sheets load only when the shelf comes near the screen
- * (app.js adds .shelf-ready), so they don't compete with the first screen on slow connections. */
+ * (app.js adds .shelf-ready), so they don't compete with the first screen on slow connections.
+ * Without JavaScript, a <noscript> rule in index.html loads them at once instead. */
 .stage-sprite,
 .shelf-ready .shelf-sprite {
   background-image: var(--sheet);

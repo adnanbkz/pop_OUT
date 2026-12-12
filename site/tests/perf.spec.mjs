@@ -22,6 +22,20 @@ test('every pet has a 1024×1280 WebP sheet and no PNG copy (SIT-05)', async ({ 
   }
 });
 
+test.describe('without JavaScript', () => {
+  test.use({ javaScriptEnabled: false });
+
+  test('the shelf still shows every pet (SIT-05)', async ({ page }) => {
+    const sheets = new Set();
+    page.on('response', (r) => isSheet(r.url()) && r.ok() && sheets.add(petOf(r.url())));
+    await page.goto(SITE, { waitUntil: 'load' });
+    const images = await page.$$eval('.shelf-sprite', (els) => els.map((el) => getComputedStyle(el).backgroundImage));
+    expect(images).toHaveLength(PETS.length);
+    for (const image of images) expect(image).toMatch(/\/assets\/pets\/[^/]+\/sprites\.webp/);
+    await expect.poll(() => sheets.size).toBe(PETS.length);
+  });
+});
+
 test.describe('phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 3 });
 
