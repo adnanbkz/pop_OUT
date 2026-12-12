@@ -7,8 +7,11 @@ struct FocusView: View {
 
     @Environment(\.palette) private var palette
     @Environment(\.appLang) private var lang
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var taskInput: String = ""
+    /// Bumped once when the pet's message expires, so the bubble hides even if nothing else redraws.
+    @State private var noticeExpiryTick = 0
     @State private var selectedMinutes: Int = 25
     @State private var patCount: Int = 0
     @State private var greetingText: String?
@@ -245,6 +248,10 @@ struct FocusView: View {
         let preset = runtime.sessionPreset
         // Shields are lifted during a break, so the chip only speaks for focus time.
         let shieldStatus: ShieldStatus = onBreak ? .off : runtime.shieldStatus
+        let _ = noticeExpiryTick
+        // The pet says its milestone line for a few seconds, then relaxes.
+        let spokenNotice = onBreak ? nil : CompanionPresence.visibleNotice(runtime.notice, nowMs: nowMs)
+        let mood = CompanionPresence.runningMood(notice: runtime.notice, onBreak: onBreak, nowMs: nowMs)
 
         VStack(spacing: 14) {
             HStack {
@@ -269,7 +276,7 @@ struct FocusView: View {
                     PetSpriteView(
                         pet: runtime.activePet,
                         customURL: runtime.customSpriteURL(for: runtime.activePet),
-                        mood: onBreak ? .happy : (runtime.notice?.mood ?? .idle),
+                        mood: mood,
                         size: 76
                     )
                     Text(FocusEngine.formatDurationMmSs(remaining))
@@ -280,6 +287,22 @@ struct FocusView: View {
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(onBreak ? palette.warning : palette.textMuted)
                 }
+            }
+            .overlay(alignment: .top) {
+                if let spokenNotice {
+                    PetSpeechBubble(notice: spokenNotice)
+                        .offset(y: -6)
+                        .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .bottom)))
+                }
+            }
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: spokenNotice?.createdAtMs)
+            .task(id: runtime.notice?.createdAtMs) {
+                // One wait per message (no timer): hide the bubble when its time is up.
+                guard let shown = runtime.notice?.createdAtMs else { return }
+                let leftMs = shown + CompanionPresence.noticeShownMs - Int64(Date().timeIntervalSince1970 * 1000)
+                guard leftMs > 0 else { return }
+                try? await Task.sleep(for: .milliseconds(leftMs))
+                noticeExpiryTick += 1
             }
 
             if !session.task.isEmpty {
@@ -414,6 +437,15 @@ struct FocusView: View {
                 .font(.system(size: 24, weight: .bold))
                 .foregroundStyle(palette.textPrimary)
 
+            // What the pet says about the finished goal.
+            if summary.reachedGoal, let notice = runtime.notice {
+                Text(notice.body)
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(palette.textSecondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
             HStack(spacing: 10) {
                 MomentumCard(
                     label: I18n.t(lang, "insights_total"),
@@ -447,6 +479,54 @@ struct FocusView: View {
             RoundedRectangle(cornerRadius: 20, style: .continuous)
                 .strokeBorder(palette.accent.opacity(0.5), lineWidth: 1.5)
         )
+    }
+}
+
+/// The running pet's milestone message, drawn as a small speech bubble above it.
+private struct PetSpeechBubble: View {
+    let notice: OverlayNotice
+
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        VStack(spacing: 0) {
+            VStack(spacing: 2) {
+                Text(notice.title)
+                    .font(.system(size: 13, weight: .bold))
+                    .foregroundStyle(palette.textPrimary)
+                Text(notice.body)
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(palette.textSecondary)
+                    .lineLimit(2)
+            }
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .frame(maxWidth: 240)
+            .background(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(palette.surfaceElevated)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .strokeBorder(palette.accent.opacity(0.5), lineWidth: 1)
+            )
+            BubbleTail()
+                .fill(palette.surfaceElevated)
+                .frame(width: 14, height: 7)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private struct BubbleTail: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: rect.minX, y: rect.minY))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
+        path.addLine(to: CGPoint(x: rect.midX, y: rect.maxY))
+        path.closeSubpath()
+        return path
     }
 }
 

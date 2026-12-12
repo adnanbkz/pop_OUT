@@ -313,6 +313,8 @@ private struct Flow {
                 guard session.active else { return }
                 session = FocusEngine.stopSessionEarly(session, nowMs: now)
                 state.lastSessionSummary = session.completedSummary
+                // An old milestone line ("Halfway there") must not end up on the summary card.
+                commands.append(.clearNotice)
             }
             cleanUpEverything()
             needsSave = true

@@ -274,6 +274,8 @@ final class AppRuntime: ObservableObject {
             ShieldReleaseScheduler.cancel()
         case .showNotice(let newNotice):
             notice = newNotice
+            // VoiceOver users hear what the pet says; the bubble alone would be missed.
+            AccessibilityNotification.Announcement("\(newNotice.title). \(newNotice.body)").post()
         case .clearNotice:
             notice = nil
         case .celebrate:
