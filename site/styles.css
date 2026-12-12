@@ -12,7 +12,7 @@
   --surface-elevated: #fffaf4;
   --ink: #1f1b18;
   --ink-muted: #6f6459;
-  --ink-subtle: #968779;
+  --ink-subtle: #726457; /* 4.6:1 or better on every light background (WCAG AA for small text) */
   --marker: #ffa7b9;
   --loop: #9b6af5;
   --emerald: #22c55e;
