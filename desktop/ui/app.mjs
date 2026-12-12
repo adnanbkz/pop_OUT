@@ -154,7 +154,11 @@ function render() {
   const nudge = phase === 'distracted' ? currentDistraction : null;
   if (nudge && !nudge.notified && now >= nudge.deadline) {
     nudge.notified = true;
-    bridge?.core.invoke('show_nudge', { spanish: locale === 'es' }).catch(() => {});
+    bridge?.core.invoke('notify', {
+      title: 'Pip · pop_OUT',
+      body: locale === 'es' ? '¿Volvemos a la tarea que elegiste?' : 'Ready to get back to your task?',
+      replaces: 0,
+    }).catch(() => {});
   }
   const ms = session ? remaining(session, now) : (minutes.valueAsNumber || 25) * 60_000;
   const labels = copy[locale];

@@ -30,13 +30,6 @@
     ],
     "license": "MIT",
     "category": "Productivity",
-    "shortDescription": "Local focus timer with Pip",
-    "linux": {
-      "deb": {
-        "depends": [
-          "libnotify-bin"
-        ]
-      }
-    }
+    "shortDescription": "Local focus timer with Pip"
   }
 }

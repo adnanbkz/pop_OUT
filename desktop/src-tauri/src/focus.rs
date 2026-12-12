@@ -10,6 +10,25 @@ pub struct FocusSnapshot {
     backend: Option<&'static str>,
     active: Option<String>,
     last_external: Option<String>,
+    /// No keyboard or mouse input for the "away" delay.
+    idle: bool,
+    /// The screen is locked or covered by the screensaver.
+    locked: bool,
+    /// An idle detector runs, so the "away" setting has an effect.
+    idle_available: bool,
+    #[serde(skip)]
+    session_locked: bool,
+    #[serde(skip)]
+    screensaver_active: bool,
+}
+
+/// One change reported by an idle or screen-lock detector.
+#[derive(Clone, Copy, Debug)]
+pub enum Presence {
+    IdleDetector(bool),
+    Idle(bool),
+    SessionLocked(bool),
+    ScreenSaver(bool),
 }
 
 impl FocusSnapshot {
@@ -28,14 +47,88 @@ impl FocusSnapshot {
         self.active = active;
         true
     }
+
+    /// Applies an idle or lock change. Returns false when what the UI sees did not change.
+    fn apply_presence(&mut self, change: Presence) -> bool {
+        let before = (self.idle, self.locked, self.idle_available);
+        match change {
+            Presence::IdleDetector(available) => {
+                self.idle_available = available;
+                self.idle &= available;
+            }
+            Presence::Idle(idle) => self.idle = idle && self.idle_available,
+            Presence::SessionLocked(locked) => self.session_locked = locked,
+            Presence::ScreenSaver(active) => self.screensaver_active = active,
+        }
+        // Several sources can report a lock; the screen counts as locked while any of them says so.
+        self.locked = self.session_locked || self.screensaver_active;
+        if (self.idle, self.locked, self.idle_available) == before {
+            return false;
+        }
+        self.revision += 1;
+        true
+    }
+}
+
+/// How long without input counts as "away". Matches the Windows app's default.
+const DEFAULT_AWAY_MS: u32 = 5 * 60_000;
+
+type ArmIdle = Box<dyn Fn(u32) + Send>;
+
+struct AwaySetting {
+    timeout_ms: u32,
+    detectors: Vec<ArmIdle>,
+}
+
+impl Default for AwaySetting {
+    fn default() -> Self {
+        Self {
+            timeout_ms: DEFAULT_AWAY_MS,
+            detectors: Vec::new(),
+        }
+    }
 }
 
 #[derive(Default)]
-pub struct FocusState(Mutex<FocusSnapshot>);
+pub struct FocusState {
+    snapshot: Mutex<FocusSnapshot>,
+    away: Mutex<AwaySetting>,
+}
 
 #[tauri::command]
 pub fn focus_snapshot(state: State<'_, FocusState>) -> FocusSnapshot {
-    state.0.lock().unwrap().clone()
+    state.snapshot.lock().unwrap().clone()
+}
+
+fn away_timeout_ms(minutes: u32) -> u32 {
+    minutes.clamp(1, 60) * 60_000
+}
+
+/// Changes the "away" delay. Idle detectors are re-armed with it; changing the setting takes a
+/// click, so the user is active at that moment and every detector starts from "not idle".
+#[tauri::command]
+pub async fn set_away_minutes(app: AppHandle, minutes: u32) {
+    let timeout = away_timeout_ms(minutes);
+    let _ = tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<FocusState>();
+        let mut away = state.away.lock().unwrap();
+        if away.timeout_ms != timeout {
+            away.timeout_ms = timeout;
+            for arm in &away.detectors {
+                arm(timeout);
+            }
+        }
+    })
+    .await;
+}
+
+/// Arms an idle detector now with the current delay, and again whenever the setting changes.
+#[cfg(target_os = "linux")]
+fn on_away_setting(app: &AppHandle, arm: impl Fn(u32) + Send + 'static) {
+    let state = app.state::<FocusState>();
+    let mut away = state.away.lock().unwrap();
+    arm(away.timeout_ms);
+    away.detectors.push(Box::new(arm));
 }
 
 /// The names pop_OUT's own window can have. Desktops report it differently: the binary name on
@@ -85,10 +178,10 @@ fn is_wayland_session(session_type: &str, has_wayland_socket: bool) -> bool {
 }
 
 #[cfg(target_os = "linux")]
-fn publish(app: &AppHandle, backend: Option<&'static str>, active: Option<String>) {
+fn update(app: &AppHandle, change: impl FnOnce(&mut FocusSnapshot) -> bool) {
     let state = app.state::<FocusState>();
-    let mut current = state.0.lock().unwrap();
-    if !current.apply(backend, active) {
+    let mut current = state.snapshot.lock().unwrap();
+    if !change(&mut current) {
         return;
     }
     let snapshot = current.clone();
@@ -97,110 +190,20 @@ fn publish(app: &AppHandle, backend: Option<&'static str>, active: Option<String
 }
 
 #[cfg(target_os = "linux")]
+fn publish(app: &AppHandle, backend: Option<&'static str>, active: Option<String>) {
+    update(app, |snapshot| snapshot.apply(backend, active));
+}
+
+#[cfg(target_os = "linux")]
+pub fn set_presence(app: &AppHandle, change: Presence) {
+    update(app, |snapshot| snapshot.apply_presence(change));
+}
+
+#[cfg(target_os = "linux")]
 mod wayland;
 
 #[cfg(target_os = "linux")]
-mod x11 {
-    use super::*;
-    use std::{env, error::Error};
-    use x11rb::{
-        connection::Connection,
-        protocol::{
-            xproto::{Atom, AtomEnum, ChangeWindowAttributesAux, ConnectionExt, EventMask},
-            Event,
-        },
-        rust_connection::RustConnection,
-    };
-
-    x11rb::atom_manager! {
-        Atoms: AtomsCookie {
-            _NET_ACTIVE_WINDOW,
-            _NET_SUPPORTED,
-            _NET_WM_PID,
-        }
-    }
-
-    fn active_class(
-        conn: &RustConnection,
-        root: u32,
-        atoms: &Atoms,
-        own: &OwnIds,
-    ) -> Option<String> {
-        let reply = conn
-            .get_property(
-                false,
-                root,
-                atoms._NET_ACTIVE_WINDOW,
-                AtomEnum::WINDOW,
-                0,
-                1,
-            )
-            .ok()?
-            .reply()
-            .ok()?;
-        let window = reply.value32()?.next().filter(|id| *id != 0)?;
-
-        let pid = conn
-            .get_property(false, window, atoms._NET_WM_PID, AtomEnum::CARDINAL, 0, 1)
-            .ok()?
-            .reply()
-            .ok()?;
-        if pid.value32().and_then(|mut values| values.next()) == Some(std::process::id()) {
-            return None;
-        }
-
-        let class = conn
-            .get_property(false, window, AtomEnum::WM_CLASS, AtomEnum::STRING, 0, 64)
-            .ok()?
-            .reply()
-            .ok()?;
-        clean_app_id(&parse_wm_class(&class.value)?, own)
-    }
-
-    pub fn watch(app: &AppHandle, own: &OwnIds) -> Result<(), Box<dyn Error>> {
-        let display = env::var("DISPLAY").unwrap_or_default();
-        if !(display.starts_with(':') || display.starts_with("unix:")) {
-            return Ok(());
-        }
-
-        let (conn, screen) = x11rb::connect(Some(&display))?;
-        let root = conn.setup().roots[screen].root;
-        let atoms = Atoms::new(&conn)?.reply()?;
-        conn.change_window_attributes(
-            root,
-            &ChangeWindowAttributesAux::new().event_mask(EventMask::PROPERTY_CHANGE),
-        )?
-        .check()?;
-
-        let update = || -> Result<(), Box<dyn Error>> {
-            let supported = conn
-                .get_property(false, root, atoms._NET_SUPPORTED, AtomEnum::ATOM, 0, 1024)?
-                .reply()?;
-            let available = supported.value32().is_some_and(|mut values| {
-                values.any(|atom: Atom| atom == atoms._NET_ACTIVE_WINDOW)
-            });
-            publish(
-                app,
-                available.then_some("x11"),
-                if available {
-                    active_class(&conn, root, &atoms, own)
-                } else {
-                    None
-                },
-            );
-            Ok(())
-        };
-
-        update()?;
-        loop {
-            if let Event::PropertyNotify(event) = conn.wait_for_event()? {
-                if event.atom == atoms._NET_ACTIVE_WINDOW || event.atom == atoms._NET_SUPPORTED {
-                    update()?;
-                }
-            }
-        }
-    }
-}
+mod x11;
 
 pub fn start(app: AppHandle) {
     #[cfg(target_os = "linux")]
@@ -219,7 +222,9 @@ pub fn start(app: AppHandle) {
             } else {
                 x11::watch(&app, &own)
             };
+            // The display connection is gone: fall back to a manual timer that never looks idle.
             publish(&app, None, None);
+            set_presence(&app, Presence::IdleDetector(false));
         });
     }
     #[cfg(not(target_os = "linux"))]

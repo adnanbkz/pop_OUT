@@ -1,12 +1,24 @@
-use super::{clean_app_id, publish, OwnIds};
-use std::{collections::HashMap, error::Error, hash::Hash};
+use super::{clean_app_id, on_away_setting, publish, set_presence, OwnIds, Presence};
+use std::{
+    collections::HashMap,
+    error::Error,
+    hash::Hash,
+    sync::{
+        atomic::{AtomicU64, Ordering},
+        Arc, Mutex,
+    },
+};
 use tauri::AppHandle;
 use wayland_client::{
     backend::ObjectId,
     event_created_child,
-    globals::{registry_queue_init, GlobalListContents},
-    protocol::wl_registry::WlRegistry,
+    globals::{registry_queue_init, GlobalList, GlobalListContents},
+    protocol::{wl_registry::WlRegistry, wl_seat::WlSeat},
     Connection, Dispatch, Proxy, QueueHandle,
+};
+use wayland_protocols::ext::idle_notify::v1::client::{
+    ext_idle_notification_v1::{self as idle_notification, ExtIdleNotificationV1},
+    ext_idle_notifier_v1::ExtIdleNotifierV1,
 };
 use wayland_protocols_wlr::foreign_toplevel::v1::client::{
     zwlr_foreign_toplevel_handle_v1::{self as handle, ZwlrForeignToplevelHandleV1},
@@ -102,6 +114,10 @@ fn is_activated(state: &[u8]) -> bool {
 struct Monitor {
     toplevels: Toplevels<ObjectId>,
     finished: bool,
+    /// Idle changes since the last publish, oldest first.
+    idle_events: Vec<bool>,
+    /// Bumped each time the away delay changes, so events from a replaced notification are ignored.
+    idle_generation: Arc<AtomicU64>,
 }
 
 impl Dispatch<WlRegistry, GlobalListContents> for Monitor {
@@ -162,17 +178,111 @@ impl Dispatch<ZwlrForeignToplevelHandleV1, ()> for Monitor {
     }
 }
 
+impl Dispatch<WlSeat, ()> for Monitor {
+    fn event(
+        _: &mut Self,
+        _: &WlSeat,
+        _: wayland_client::protocol::wl_seat::Event,
+        _: &(),
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+    }
+}
+
+impl Dispatch<ExtIdleNotifierV1, ()> for Monitor {
+    fn event(
+        _: &mut Self,
+        _: &ExtIdleNotifierV1,
+        _: wayland_protocols::ext::idle_notify::v1::client::ext_idle_notifier_v1::Event,
+        _: &(),
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+    }
+}
+
+impl Dispatch<ExtIdleNotificationV1, u64> for Monitor {
+    fn event(
+        monitor: &mut Self,
+        _: &ExtIdleNotificationV1,
+        event: idle_notification::Event,
+        generation: &u64,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+        if *generation != monitor.idle_generation.load(Ordering::SeqCst) {
+            return;
+        }
+        match event {
+            idle_notification::Event::Idled => monitor.idle_events.push(true),
+            idle_notification::Event::Resumed => monitor.idle_events.push(false),
+            _ => {}
+        }
+    }
+}
+
+/// Asks the compositor to say when the seat has had no input for the away delay
+/// (ext-idle-notify: Sway, KDE Plasma, Hyprland and others). Returns false when it can't.
+fn watch_idle(
+    app: &AppHandle,
+    conn: &Connection,
+    globals: &GlobalList,
+    qh: &QueueHandle<Monitor>,
+    generation: Arc<AtomicU64>,
+) -> bool {
+    let Ok(notifier) = globals.bind::<ExtIdleNotifierV1, _, _>(qh, 1..=1, ()) else {
+        return false;
+    };
+    let Ok(seat) = globals.bind::<WlSeat, _, _>(qh, 1..=1, ()) else {
+        return false;
+    };
+    set_presence(app, Presence::IdleDetector(true));
+    let current: Mutex<Option<ExtIdleNotificationV1>> = Mutex::new(None);
+    let (conn, qh, handle) = (conn.clone(), qh.clone(), app.clone());
+    // The delay is fixed per notification, so a new delay means a new notification.
+    on_away_setting(app, move |timeout| {
+        let mut current = current.lock().unwrap();
+        if let Some(old) = current.take() {
+            old.destroy();
+        }
+        let next = generation.fetch_add(1, Ordering::SeqCst) + 1;
+        *current = Some(notifier.get_idle_notification(timeout, &seat, &qh, next));
+        let _ = conn.flush();
+        set_presence(&handle, Presence::Idle(false));
+    });
+    true
+}
+
 pub fn watch(app: &AppHandle, own: &OwnIds) -> Result<(), Box<dyn Error>> {
     let conn = Connection::connect_to_env()?;
     let (globals, mut queue) = registry_queue_init::<Monitor>(&conn)?;
-    let _manager: ZwlrForeignToplevelManagerV1 = globals.bind(&queue.handle(), 1..=1, ())?;
-    let mut monitor = Monitor::default();
+    let qh = queue.handle();
+    // GNOME and KDE don't offer the window list; KDE still offers idle detection.
+    let manager = globals
+        .bind::<ZwlrForeignToplevelManagerV1, _, _>(&qh, 1..=1, ())
+        .ok();
+    let mut monitor = Monitor {
+        finished: manager.is_none(),
+        ..Monitor::default()
+    };
+    let idle_watched = watch_idle(app, &conn, &globals, &qh, monitor.idle_generation.clone());
+    if manager.is_none() && !idle_watched {
+        return Ok(());
+    }
     queue.roundtrip(&mut monitor)?;
-    while !monitor.finished {
-        publish(app, Some("wayland"), monitor.toplevels.active_app(own));
+    loop {
+        let backend = (!monitor.finished).then_some("wayland");
+        let active = backend.and_then(|_| monitor.toplevels.active_app(own));
+        publish(app, backend, active);
+        for idle in monitor.idle_events.drain(..) {
+            set_presence(app, Presence::Idle(idle));
+        }
+        if monitor.finished && !idle_watched {
+            return Ok(());
+        }
         queue.blocking_dispatch(&mut monitor)?;
     }
-    Ok(())
 }
 
 #[cfg(test)]
