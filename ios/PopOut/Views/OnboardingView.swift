@@ -25,7 +25,7 @@ struct OnboardingView: View {
                 }
 
                 Text(I18n.t(lang, "onb_title"))
-                    .font(.system(size: 26, weight: .bold))
+                    .scaledFont(26, weight: .bold)
                     .foregroundStyle(palette.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
@@ -46,7 +46,7 @@ struct OnboardingView: View {
                     runtime.finishOnboarding()
                 } label: {
                     Text(I18n.t(lang, "onb_start"))
-                        .font(.system(size: 16, weight: .semibold))
+                        .scaledFont(16, weight: .semibold)
                         .foregroundStyle(palette.onAccent)
                         .frame(maxWidth: .infinity, minHeight: 52)
                         .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(palette.accent))
@@ -66,7 +66,7 @@ struct OnboardingView: View {
                 .frame(width: 24)
                 .accessibilityHidden(true)
             Text(I18n.t(lang, key))
-                .font(.system(size: 15, weight: .regular))
+                .scaledFont(15, weight: .regular)
                 .foregroundStyle(palette.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
         }

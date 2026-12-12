@@ -13,7 +13,7 @@ struct InsightsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 Text(I18n.t(lang, "nav_insights"))
-                    .font(.system(size: 26, weight: .bold))
+                    .scaledFont(26, weight: .bold)
                     .foregroundStyle(palette.textPrimary)
 
                 // 2x2 Tabular KPI Grid
@@ -39,7 +39,7 @@ struct InsightsView: View {
                 // 7-Day Focus Bar Chart Card
                 VStack(alignment: .leading, spacing: 14) {
                     Text(I18n.t(lang, "insights_7d"))
-                        .font(.system(size: 16, weight: .semibold))
+                        .scaledFont(16, weight: .semibold)
                         .foregroundStyle(palette.textPrimary)
 
                     let maxSec = max(60, insights.bars.map(\.focusedSec).max() ?? 60)
@@ -71,7 +71,7 @@ struct InsightsView: View {
                             .accessibilityValue(I18n.t(lang, "a11y_minutes").replacingOccurrences(of: "{n}", with: "\(pt.focusedSec / 60)"))
                         }
                     }
-                    .frame(height: 164, alignment: .bottom)
+                    .frame(minHeight: 164, alignment: .bottom)
                 }
                 .padding(16)
                 .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(palette.surface))
@@ -81,12 +81,12 @@ struct InsightsView: View {
                 // "Top Distractions" list this shows what pop_OUT does know: your own sessions.
                 VStack(alignment: .leading, spacing: 12) {
                     Text(I18n.t(lang, "insights_your_sessions"))
-                        .font(.system(size: 16, weight: .semibold))
+                        .scaledFont(16, weight: .semibold)
                         .foregroundStyle(palette.textPrimary)
 
                     if insights.weekSessions == 0 {
                         Text(I18n.t(lang, "insights_empty"))
-                            .font(.system(size: 14, weight: .regular))
+                            .scaledFont(14, weight: .regular)
                             .foregroundStyle(palette.textMuted)
                     } else {
                         InsightRow(
@@ -138,14 +138,15 @@ private struct InsightKpiTile: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(label)
-                .font(.system(size: 12, weight: .medium))
+                .scaledFont(12, weight: .medium)
                 .foregroundStyle(palette.textMuted)
                 .lineLimit(1)
             Text(value)
-                .font(.system(size: 24, weight: .bold))
+                .scaledFont(24, weight: .bold)
                 .monospacedDigit()
                 .foregroundStyle(palette.textPrimary)
                 .lineLimit(1)
+                .minimumScaleFactor(0.5)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(14)
@@ -164,11 +165,11 @@ private struct InsightRow: View {
     var body: some View {
         HStack {
             Text(label)
-                .font(.system(size: 14, weight: .medium))
+                .scaledFont(14, weight: .medium)
                 .foregroundStyle(palette.textSecondary)
             Spacer()
             Text(value)
-                .font(.system(size: 15, weight: .bold))
+                .scaledFont(15, weight: .bold)
                 .monospacedDigit()
                 .foregroundStyle(palette.textPrimary)
         }

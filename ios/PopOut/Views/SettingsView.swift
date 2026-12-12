@@ -22,13 +22,13 @@ struct SettingsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 Text(I18n.t(lang, "nav_settings"))
-                    .font(.system(size: 26, weight: .bold))
+                    .scaledFont(26, weight: .bold)
                     .foregroundStyle(palette.textPrimary)
 
                 // 5 World Languages (EN, ZH, ES, AR RTL, FR)
                 VStack(alignment: .leading, spacing: 12) {
                     Text(I18n.t(lang, "settings_language"))
-                        .font(.system(size: 16, weight: .semibold))
+                        .scaledFont(16, weight: .semibold)
                         .foregroundStyle(palette.textPrimary)
 
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 94), spacing: 8)], alignment: .leading, spacing: 8) {
@@ -39,7 +39,7 @@ struct SettingsView: View {
                                 runtime.updateSettings { $0.lang = item }
                             } label: {
                                 Text(item.nativeName)
-                                    .font(.system(size: 13, weight: .semibold))
+                                    .scaledFont(13, weight: .semibold)
                                     .foregroundStyle(active ? palette.onAccent : palette.textPrimary)
                                     .frame(maxWidth: .infinity)
                                     .frame(minHeight: 40)
@@ -58,7 +58,7 @@ struct SettingsView: View {
                 // 5 Visual Themes
                 VStack(alignment: .leading, spacing: 12) {
                     Text(I18n.t(lang, "settings_theme"))
-                        .font(.system(size: 16, weight: .semibold))
+                        .scaledFont(16, weight: .semibold)
                         .foregroundStyle(palette.textPrimary)
 
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 108), spacing: 8)], alignment: .leading, spacing: 8) {
@@ -75,7 +75,7 @@ struct SettingsView: View {
                                         Circle().fill(preview.accent).frame(width: 10, height: 10)
                                     }
                                     Text(I18n.t(lang, entry.1))
-                                        .font(.system(size: 13, weight: .semibold))
+                                        .scaledFont(13, weight: .semibold)
                                         .foregroundStyle(palette.textPrimary)
                                         .lineLimit(1)
                                 }
@@ -103,7 +103,7 @@ struct SettingsView: View {
                 // iOS Capabilities Hub
                 VStack(alignment: .leading, spacing: 10) {
                     Text(I18n.t(lang, "settings_permissions"))
-                        .font(.system(size: 16, weight: .semibold))
+                        .scaledFont(16, weight: .semibold)
                         .foregroundStyle(palette.textPrimary)
 
                     PermissionRows(runtime: runtime)
@@ -116,7 +116,7 @@ struct SettingsView: View {
                 // doesn't let pop_OUT see which app is in use, so it never nudges on drift.
                 VStack(alignment: .leading, spacing: 12) {
                     Text(I18n.t(lang, "settings_behavior"))
-                        .font(.system(size: 16, weight: .semibold))
+                        .scaledFont(16, weight: .semibold)
                         .foregroundStyle(palette.textPrimary)
 
                     Toggle(isOn: Binding(
@@ -124,7 +124,7 @@ struct SettingsView: View {
                         set: { val in runtime.updateSettings { $0.hapticsEnabled = val } }
                     )) {
                         Text(I18n.t(lang, "settings_haptics"))
-                            .font(.system(size: 14, weight: .medium))
+                            .scaledFont(14, weight: .medium)
                             .foregroundStyle(palette.textPrimary)
                     }
                     .tint(palette.accent)
@@ -142,11 +142,11 @@ struct SettingsView: View {
                         Image(systemName: "arrow.counterclockwise")
                             .font(.system(size: 15, weight: .semibold))
                         Text(I18n.t(lang, liftedNotice ? "settings_restored" : "settings_emergency_restore"))
-                            .font(.system(size: 14, weight: .semibold))
+                            .scaledFont(14, weight: .semibold)
                     }
                     .foregroundStyle(palette.danger)
                     .frame(maxWidth: .infinity)
-                    .frame(height: 48)
+                    .frame(minHeight: 48)
                     .background(Capsule().strokeBorder(palette.danger.opacity(0.65), lineWidth: 1.2))
                 }
                 .buttonStyle(.plain)
@@ -159,7 +159,7 @@ struct SettingsView: View {
                         Image(systemName: "chart.bar.xaxis")
                             .font(.system(size: 15, weight: .semibold))
                         Text(I18n.t(lang, "settings_reset_stats"))
-                            .font(.system(size: 14, weight: .semibold))
+                            .scaledFont(14, weight: .semibold)
                     }
                     .foregroundStyle(palette.textSecondary)
                     .frame(maxWidth: .infinity)
@@ -184,7 +184,7 @@ struct SettingsView: View {
                         .font(.system(size: 12))
                         .foregroundStyle(palette.textMuted)
                     Text(I18n.t(lang, "settings_privacy_badge"))
-                        .font(.system(size: 12, weight: .medium))
+                        .scaledFont(12, weight: .medium)
                         .foregroundStyle(palette.textMuted)
                 }
                 .frame(maxWidth: .infinity)
@@ -252,11 +252,11 @@ struct CapabilityRow: View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
                 Text(label)
-                    .font(.system(size: 14, weight: .medium))
+                    .scaledFont(14, weight: .medium)
                     .foregroundStyle(palette.textPrimary)
                 if let noteKey {
                     Text(I18n.t(lang, noteKey))
-                        .font(.system(size: 11, weight: .regular))
+                        .scaledFont(11, weight: .regular)
                         .foregroundStyle(palette.textMuted)
                 }
             }
@@ -266,7 +266,7 @@ struct CapabilityRow: View {
                     Image(systemName: "checkmark.circle.fill")
                         .font(.system(size: 12, weight: .semibold))
                     Text(I18n.t(lang, "perm_granted"))
-                        .font(.system(size: 12, weight: .semibold))
+                        .scaledFont(12, weight: .semibold)
                 }
                 .foregroundStyle(palette.accent)
                 .padding(.horizontal, 12)
@@ -281,7 +281,7 @@ struct CapabilityRow: View {
                     }
                 } label: {
                     Text(I18n.t(lang, action == .openSettings ? "perm_open_settings" : "perm_grant"))
-                        .font(.system(size: 12, weight: .semibold))
+                        .scaledFont(12, weight: .semibold)
                         .foregroundStyle(palette.onAccent)
                         .padding(.horizontal, 12)
                         .padding(.vertical, 7)

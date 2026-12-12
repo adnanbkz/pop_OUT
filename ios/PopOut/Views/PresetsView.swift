@@ -27,7 +27,7 @@ struct PresetsView: View {
                 // Header
                 HStack {
                     Text(I18n.t(lang, "nav_presets"))
-                        .font(.system(size: 26, weight: .bold))
+                        .scaledFont(26, weight: .bold)
                         .foregroundStyle(palette.textPrimary)
                     Spacer()
                     // Hidden while a session runs on this profile; asks before deleting.
@@ -78,7 +78,7 @@ struct PresetsView: View {
                                         .font(.system(size: 14, weight: .semibold))
                                         .foregroundStyle(selected ? palette.onAccent : palette.textSecondary)
                                     Text(runtime.localizedPresetTitle(preset))
-                                        .font(.system(size: 13, weight: .semibold))
+                                        .scaledFont(13, weight: .semibold)
                                         .foregroundStyle(selected ? palette.onAccent : palette.textPrimary)
                                 }
                                 .padding(.horizontal, 14)
@@ -125,7 +125,7 @@ struct PresetsView: View {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack {
                         Text(I18n.t(lang, "presets_shield_title"))
-                            .font(.system(size: 16, weight: .semibold))
+                            .scaledFont(16, weight: .semibold)
                             .foregroundStyle(palette.textPrimary)
                         Spacer()
                         Button {
@@ -171,7 +171,7 @@ struct PresetsView: View {
 
                     // One plain sentence on what the chosen mode does on iPhone.
                     Text(I18n.t(lang, modeDescriptionKey(activePreset.blockMode)))
-                        .font(.system(size: 13, weight: .medium))
+                        .scaledFont(13, weight: .medium)
                         .foregroundStyle(palette.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
 
@@ -189,7 +189,7 @@ struct PresetsView: View {
             NewProfileSheet { name, iconKey in
                 runtime.createPreset(name: name, iconKey: iconKey, accentHex: 0x22C58B)
             }
-            .presentationDetents([.height(300)])
+            .presentationDetents([.medium, .large])
             .presentationDragIndicator(.visible)
         }
         .alert(I18n.t(lang, "shield_safety_title"), isPresented: $showSafetyAlert) {
@@ -245,10 +245,10 @@ struct PresetsView: View {
                     Image(systemName: kind == .allowed ? "checkmark.shield" : "apps.iphone.badge.plus")
                         .font(.system(size: 15, weight: .semibold))
                     Text(I18n.t(lang, kind == .allowed ? "presets_picks_allowed" : "presets_picks_shielded"))
-                        .font(.system(size: 13, weight: .semibold))
+                        .scaledFont(13, weight: .semibold)
                     Spacer()
                     Text("\(runtime.screenTime.count(presetId: activePreset.id, kind: kind))")
-                        .font(.system(size: 12, weight: .bold))
+                        .scaledFont(12, weight: .bold)
                         .monospacedDigit()
                         .padding(.horizontal, 9)
                         .padding(.vertical, 3)
@@ -256,7 +256,7 @@ struct PresetsView: View {
                 }
                 .foregroundStyle(palette.accent)
                 .padding(.horizontal, 14)
-                .frame(height: 44)
+                .frame(minHeight: 44)
                 .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(palette.accentContainer))
             }
             .buttonStyle(.plain)
@@ -265,7 +265,7 @@ struct PresetsView: View {
                 Image(systemName: "iphone")
                     .font(.system(size: 14, weight: .semibold))
                 Text(I18n.t(lang, "perm_sim_note"))
-                    .font(.system(size: 13, weight: .medium))
+                    .scaledFont(13, weight: .medium)
             }
             .foregroundStyle(palette.textMuted)
             .padding(.horizontal, 14)
@@ -279,12 +279,12 @@ struct PresetsView: View {
                     Image(systemName: "hourglass")
                         .font(.system(size: 15, weight: .semibold))
                     Text(I18n.t(lang, "presets_enable_screentime"))
-                        .font(.system(size: 13, weight: .semibold))
+                        .scaledFont(13, weight: .semibold)
                     Spacer()
                 }
                 .foregroundStyle(palette.onAccent)
                 .padding(.horizontal, 14)
-                .frame(height: 44)
+                .frame(minHeight: 44)
                 .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(palette.accent))
             }
             .buttonStyle(.plain)
@@ -313,13 +313,15 @@ private struct ShieldOrbCard: View {
                         .foregroundStyle(selected ? palette.accent : palette.textSecondary)
                 }
                 Text(label)
-                    .font(.system(size: 12, weight: .semibold))
+                    .scaledFont(12, weight: .semibold)
                     .foregroundStyle(selected ? palette.textPrimary : palette.textSecondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.85)
+                    // Two lines at larger text sizes rather than "Strict Shie…".
+                    .lineLimit(2)
+                    .multilineTextAlignment(.center)
+                    .minimumScaleFactor(0.8)
             }
             .frame(maxWidth: .infinity)
-            .frame(height: 98)
+            .frame(minHeight: 98)
             .background(
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
                     .fill(selected ? palette.accentContainer : palette.surface)
@@ -357,7 +359,7 @@ private struct NewProfileSheet: View {
                 )
                 .foregroundStyle(palette.textPrimary)
                 .padding(.horizontal, 14)
-                .frame(height: 48)
+                .frame(minHeight: 48)
                 .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(palette.surfaceElevated))
 
                 HStack(spacing: 10) {
@@ -385,10 +387,10 @@ private struct NewProfileSheet: View {
                     }
                 } label: {
                     Text(I18n.t(lang, "add"))
-                        .font(.system(size: 15, weight: .semibold))
+                        .scaledFont(15, weight: .semibold)
                         .foregroundStyle(palette.onAccent)
                         .frame(maxWidth: .infinity)
-                        .frame(height: 48)
+                        .frame(minHeight: 48)
                         .background(Capsule().fill(palette.accent))
                 }
                 .buttonStyle(.plain)

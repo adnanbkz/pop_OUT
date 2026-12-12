@@ -210,4 +210,20 @@ final class PopOutUITests: XCTestCase {
         XCTAssertTrue(bars.firstMatch.waitForExistence(timeout: 15), "each day's bar reads its minutes")
         XCTAssertEqual(bars.count, 7)
     }
+
+    // MARK: - IOS-17: text follows the iPhone's text size
+
+    func testLabelsGrowWithLargerTextSizes() {
+        launch()
+        openTab("Settings")
+        let label = app.staticTexts["Language"]
+        XCTAssertTrue(label.waitForExistence(timeout: 15))
+        let normal = label.frame.height
+        app.terminate()
+
+        launch(fresh: false, ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"])
+        openTab("Settings")
+        XCTAssertTrue(label.waitForExistence(timeout: 15))
+        XCTAssertGreaterThan(label.frame.height, normal * 1.5, "Larger Accessibility Sizes make labels bigger")
+    }
 }

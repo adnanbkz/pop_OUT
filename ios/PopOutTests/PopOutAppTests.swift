@@ -3,6 +3,7 @@ import FamilyControls
 import ImageIO
 import Observation
 import PopOutCore
+import SwiftUI
 import UIKit
 import UserNotifications
 import XCTest
@@ -394,5 +395,20 @@ final class AppRuntimeTests: XCTestCase {
         XCTAssertTrue(cache.hasFrames(petId: pip.id))
         center.post(name: UIApplication.didReceiveMemoryWarningNotification, object: nil)
         XCTAssertFalse(cache.hasFrames(petId: pip.id))
+    }
+
+    // MARK: - IOS-17: each design size grows like the nearest text style
+
+    func testDesignSizesFollowTheNearestTextStyle() {
+        XCTAssertEqual(FontScale.textStyle(for: 11), .caption2)
+        XCTAssertEqual(FontScale.textStyle(for: 12), .caption)
+        XCTAssertEqual(FontScale.textStyle(for: 13), .footnote)
+        XCTAssertEqual(FontScale.textStyle(for: 14), .subheadline)
+        XCTAssertEqual(FontScale.textStyle(for: 15), .subheadline)
+        XCTAssertEqual(FontScale.textStyle(for: 16), .callout)
+        XCTAssertEqual(FontScale.textStyle(for: 18), .body)
+        XCTAssertEqual(FontScale.textStyle(for: 24), .title2)
+        XCTAssertEqual(FontScale.textStyle(for: 26), .title)
+        XCTAssertEqual(FontScale.textStyle(for: 40), .largeTitle)
     }
 }

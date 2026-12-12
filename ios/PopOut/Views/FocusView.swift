@@ -36,7 +36,7 @@ struct FocusView: View {
                             .fill(palette.accent)
                             .frame(width: 10, height: 10)
                         Text(I18n.t(lang, "app_name"))
-                            .font(.system(size: 24, weight: .bold))
+                            .scaledFont(24, weight: .bold)
                             .foregroundStyle(palette.textPrimary)
                     }
                     Spacer()
@@ -48,7 +48,7 @@ struct FocusView: View {
                                 .font(.system(size: 13, weight: .semibold))
                                 .foregroundStyle(capabilitiesReady ? palette.accent : palette.warning)
                             Text(I18n.t(lang, capabilitiesReady ? "perm_ready" : "perm_setup"))
-                                .font(.system(size: 12, weight: .semibold))
+                                .scaledFont(12, weight: .semibold)
                                 .foregroundStyle(capabilitiesReady ? palette.accent : palette.textPrimary)
                         }
                         .padding(.horizontal, 12)
@@ -92,7 +92,7 @@ struct FocusView: View {
         VStack(spacing: 4) {
             HStack {
                 Text(runtime.activePet.name)
-                    .font(.system(size: 12, weight: .semibold))
+                    .scaledFont(12, weight: .semibold)
                     .foregroundStyle(palette.textPrimary)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 4)
@@ -104,7 +104,7 @@ struct FocusView: View {
                             .font(.system(size: 11, weight: .semibold))
                             .foregroundStyle(palette.accent)
                         Text(I18n.t(lang, "perm_live_activity"))
-                            .font(.system(size: 11, weight: .medium))
+                            .scaledFont(11, weight: .medium)
                             .foregroundStyle(palette.textSecondary)
                     }
                     .padding(.horizontal, 10)
@@ -133,7 +133,7 @@ struct FocusView: View {
             }
 
             Text(greetingText ?? I18n.t(lang, "focus_pat_hint"))
-                .font(.system(size: 11, weight: .medium))
+                .scaledFont(11, weight: .medium)
                 .foregroundStyle(greetingText != nil ? palette.accent : palette.textMuted)
                 .lineLimit(1)
         }
@@ -172,10 +172,10 @@ struct FocusView: View {
             text: $taskInput,
             prompt: Text(I18n.t(lang, "focus_task_placeholder")).foregroundStyle(palette.textMuted)
         )
-        .font(.system(size: 14, weight: .medium))
+        .scaledFont(14, weight: .medium)
         .foregroundStyle(palette.textPrimary)
         .padding(.horizontal, 14)
-        .frame(height: 44)
+        .frame(minHeight: 44)
         .background(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .fill(palette.surface)
@@ -235,11 +235,11 @@ struct FocusView: View {
                 Image(systemName: "play.fill")
                     .font(.system(size: 15, weight: .bold))
                 Text(I18n.t(lang, "focus_start"))
-                    .font(.system(size: 16, weight: .semibold))
+                    .scaledFont(16, weight: .semibold)
             }
             .foregroundStyle(palette.onAccent)
             .frame(maxWidth: .infinity)
-            .frame(height: 52)
+            .frame(minHeight: 52)
             .background(Capsule().fill(palette.accent))
         }
         .buttonStyle(.plain)
@@ -256,7 +256,7 @@ struct FocusView: View {
                         .font(.system(size: 11, weight: .semibold))
                 }
                 Text(text)
-                    .font(.system(size: 13, weight: .semibold))
+                    .scaledFont(13, weight: .semibold)
                     .monospacedDigit()
             }
             .foregroundStyle(active ? palette.onAccent : palette.textPrimary)
@@ -289,7 +289,7 @@ struct FocusView: View {
         VStack(spacing: 14) {
             HStack {
                 Text(runtime.localizedPresetTitle(preset))
-                    .font(.system(size: 13, weight: .semibold))
+                    .scaledFont(13, weight: .semibold)
                     .foregroundStyle(palette.textPrimary)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 6)
@@ -320,7 +320,7 @@ struct FocusView: View {
 
             if !session.task.isEmpty {
                 Text(session.task)
-                    .font(.system(size: 16, weight: .semibold))
+                    .scaledFont(16, weight: .semibold)
                     .foregroundStyle(palette.textPrimary)
                     .lineLimit(2)
                     .multilineTextAlignment(.center)
@@ -332,7 +332,7 @@ struct FocusView: View {
                         .fill(palette.accent)
                         .frame(width: 7, height: 7)
                     Text(I18n.t(lang, "focus_live_activity_on"))
-                        .font(.system(size: 12, weight: .medium))
+                        .scaledFont(12, weight: .medium)
                         .foregroundStyle(palette.textSecondary)
                 }
             }
@@ -361,11 +361,11 @@ struct FocusView: View {
                     Image(systemName: onBreak ? "play.fill" : "cup.and.saucer.fill")
                         .font(.system(size: 14, weight: .semibold))
                     Text(I18n.t(lang, onBreak ? "focus_end_break" : "focus_break_5m"))
-                        .font(.system(size: 14, weight: .semibold))
+                        .scaledFont(14, weight: .semibold)
                 }
                 .foregroundStyle(palette.textPrimary)
                 .frame(maxWidth: .infinity)
-                .frame(height: 52)
+                .frame(minHeight: 52)
                 .background(Capsule().fill(palette.surfaceElevated))
                 .overlay(Capsule().strokeBorder(palette.border, lineWidth: 1))
             }
@@ -378,11 +378,11 @@ struct FocusView: View {
                     Image(systemName: "stop.fill")
                         .font(.system(size: 14, weight: .semibold))
                     Text(I18n.t(lang, "focus_stop"))
-                        .font(.system(size: 14, weight: .semibold))
+                        .scaledFont(14, weight: .semibold)
                 }
                 .foregroundStyle(palette.onDanger)
                 .frame(maxWidth: .infinity)
-                .frame(height: 52)
+                .frame(minHeight: 52)
                 .background(Capsule().fill(palette.danger))
             }
             .buttonStyle(.plain)
@@ -399,7 +399,7 @@ struct FocusView: View {
                 Image(systemName: "shield.lefthalf.filled")
                     .font(.system(size: 12, weight: .semibold))
                 Text(I18n.t(lang, "focus_shield_on"))
-                    .font(.system(size: 12, weight: .semibold))
+                    .scaledFont(12, weight: .semibold)
             }
             .foregroundStyle(palette.accent)
             .padding(.horizontal, 10)
@@ -418,7 +418,7 @@ struct FocusView: View {
                     Image(systemName: "exclamationmark.shield")
                         .font(.system(size: 12, weight: .semibold))
                     Text(I18n.t(lang, status == .needsPermission ? "shield_off_setup" : "shield_off_pick_apps"))
-                        .font(.system(size: 12, weight: .semibold))
+                        .scaledFont(12, weight: .semibold)
                         .lineLimit(1)
                 }
                 .foregroundStyle(palette.warning)
@@ -447,13 +447,13 @@ struct FocusView: View {
             )
 
             Text(I18n.t(lang, summary.reachedGoal ? "focus_done_title" : "focus_done_early"))
-                .font(.system(size: 24, weight: .bold))
+                .scaledFont(24, weight: .bold)
                 .foregroundStyle(palette.textPrimary)
 
             // What the pet says about the finished goal.
             if summary.reachedGoal, let notice = runtime.notice {
                 Text(notice.body)
-                    .font(.system(size: 14, weight: .medium))
+                    .scaledFont(14, weight: .medium)
                     .foregroundStyle(palette.textSecondary)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
@@ -474,10 +474,10 @@ struct FocusView: View {
                 runtime.resetCompletedSession()
             } label: {
                 Text(I18n.t(lang, "focus_new_session"))
-                    .font(.system(size: 16, weight: .semibold))
+                    .scaledFont(16, weight: .semibold)
                     .foregroundStyle(palette.onAccent)
                     .frame(maxWidth: .infinity)
-                    .frame(height: 52)
+                    .frame(minHeight: 52)
                     .background(Capsule().fill(palette.accent))
             }
             .buttonStyle(.plain)
@@ -522,14 +522,18 @@ private struct RunningClock: View {
                     size: 76
                 )
                 Text(FocusEngine.formatDurationMmSs(remaining))
-                    .font(.system(size: 40, weight: .bold))
+                    .scaledFont(40, weight: .bold)
                     .monospacedDigit()
                     .foregroundStyle(palette.textPrimary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
                 Text(I18n.t(lang, onBreak ? "focus_on_break" : "focus_remaining"))
-                    .font(.system(size: 12, weight: .medium))
+                    .scaledFont(12, weight: .medium)
                     .foregroundStyle(onBreak ? palette.warning : palette.textMuted)
             }
         }
+        // The ring has a fixed size, so the text inside grows only so far.
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         // One element for VoiceOver: "24:10 remaining, 3% complete".
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(FocusEngine.formatDurationMmSs(remaining)) \(I18n.t(lang, onBreak ? "focus_on_break" : "focus_remaining"))")
@@ -549,10 +553,10 @@ private struct PetSpeechBubble: View {
         VStack(spacing: 0) {
             VStack(spacing: 2) {
                 Text(notice.title)
-                    .font(.system(size: 13, weight: .bold))
+                    .scaledFont(13, weight: .bold)
                     .foregroundStyle(palette.textPrimary)
                 Text(notice.body)
-                    .font(.system(size: 12, weight: .medium))
+                    .scaledFont(12, weight: .medium)
                     .foregroundStyle(palette.textSecondary)
                     .lineLimit(2)
             }
@@ -596,14 +600,16 @@ private struct MomentumCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(label)
-                .font(.system(size: 11, weight: .medium))
+                .scaledFont(11, weight: .medium)
                 .foregroundStyle(palette.textMuted)
                 .lineLimit(1)
             Text(value)
-                .font(.system(size: 18, weight: .bold))
+                .scaledFont(18, weight: .bold)
                 .monospacedDigit()
                 .foregroundStyle(palette.textPrimary)
                 .lineLimit(1)
+                // Narrow tiles: a big number shrinks a little instead of becoming "55…".
+                .minimumScaleFactor(0.5)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 12)
@@ -643,7 +649,7 @@ private struct PresetBentoCard: View {
                 }
 
                 Text(title)
-                    .font(.system(size: 14, weight: .semibold))
+                    .scaledFont(14, weight: .semibold)
                     .foregroundStyle(palette.textPrimary)
                     .lineLimit(1)
 
@@ -652,7 +658,7 @@ private struct PresetBentoCard: View {
                     Image(systemName: preset.blockMode == .gentle ? "timer" : "shield.lefthalf.filled")
                         .font(.system(size: 10, weight: .semibold))
                     Text(I18n.t(lang, shieldNameKey(preset.blockMode)))
-                        .font(.system(size: 11, weight: .medium))
+                        .scaledFont(11, weight: .medium)
                         .lineLimit(1)
                 }
                 .foregroundStyle(palette.textSecondary)

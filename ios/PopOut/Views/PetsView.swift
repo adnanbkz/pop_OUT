@@ -42,7 +42,7 @@ struct PetsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 Text(I18n.t(lang, "nav_pets"))
-                    .font(.system(size: 26, weight: .bold))
+                    .scaledFont(26, weight: .bold)
                     .foregroundStyle(palette.textPrimary)
 
                 // Interactive 5-Mood Stage Card
@@ -58,7 +58,7 @@ struct PetsView: View {
                     }
 
                     Text("\(runtime.activePet.name) · \(I18n.t(lang, runtime.activePet.taglineKey))")
-                        .font(.system(size: 15, weight: .semibold))
+                        .scaledFont(15, weight: .semibold)
                         .foregroundStyle(palette.textPrimary)
 
                     ScrollView(.horizontal, showsIndicators: false) {
@@ -70,7 +70,7 @@ struct PetsView: View {
                                     previewMood = entry.0
                                 } label: {
                                     Text(I18n.t(lang, entry.1))
-                                        .font(.system(size: 12, weight: .semibold))
+                                        .scaledFont(12, weight: .semibold)
                                         .foregroundStyle(active ? palette.onAccent : palette.textSecondary)
                                         .padding(.horizontal, 12)
                                         .frame(minHeight: 34)
@@ -97,7 +97,7 @@ struct PetsView: View {
                                 selectedStyle = entry.0
                             } label: {
                                 Text(I18n.t(lang, entry.1))
-                                    .font(.system(size: 13, weight: .semibold))
+                                    .scaledFont(13, weight: .semibold)
                                     .foregroundStyle(active ? palette.onAccent : palette.textPrimary)
                                     .padding(.horizontal, 14)
                                     .frame(minHeight: 38)
@@ -130,11 +130,11 @@ struct PetsView: View {
                                         animated: selected
                                     )
                                     Text(pet.name)
-                                        .font(.system(size: 15, weight: .semibold))
+                                        .scaledFont(15, weight: .semibold)
                                         .foregroundStyle(palette.textPrimary)
                                         .lineLimit(1)
                                     Text(I18n.t(lang, pet.taglineKey))
-                                        .font(.system(size: 11, weight: .medium))
+                                        .scaledFont(11, weight: .medium)
                                         .foregroundStyle(palette.textMuted)
                                         .lineLimit(1)
                                 }
@@ -193,7 +193,7 @@ struct PetsView: View {
                         set: { val in runtime.updateSettings { $0.liveActivityEnabled = val } }
                     )) {
                         Text(I18n.t(lang, "pets_island_title"))
-                            .font(.system(size: 15, weight: .medium))
+                            .scaledFont(15, weight: .medium)
                             .foregroundStyle(palette.textPrimary)
                     }
                     .tint(palette.accent)
@@ -205,7 +205,7 @@ struct PetsView: View {
                         set: { val in runtime.updateSettings { $0.floatingPetEnabled = val } }
                     )) {
                         Text(I18n.t(lang, "pets_floating_title"))
-                            .font(.system(size: 15, weight: .medium))
+                            .scaledFont(15, weight: .medium)
                             .foregroundStyle(palette.textPrimary)
                     }
                     .tint(palette.accent)
@@ -221,12 +221,12 @@ struct PetsView: View {
                             Image(systemName: "photo.badge.plus")
                                 .font(.system(size: 15, weight: .semibold))
                             Text(I18n.t(lang, "pets_import"))
-                                .font(.system(size: 13, weight: .semibold))
+                                .scaledFont(13, weight: .semibold)
                                 .lineLimit(1)
                         }
                         .foregroundStyle(palette.textPrimary)
                         .frame(maxWidth: .infinity)
-                        .frame(height: 48)
+                        .frame(minHeight: 48)
                         .background(Capsule().fill(palette.surfaceElevated))
                         .overlay(Capsule().strokeBorder(palette.border, lineWidth: 1))
                     }
@@ -251,12 +251,12 @@ struct PetsView: View {
                             Image(systemName: copiedPrompt ? "checkmark" : "doc.on.doc")
                                 .font(.system(size: 14, weight: .semibold))
                             Text(I18n.t(lang, copiedPrompt ? "pets_copied" : "pets_copy_prompt"))
-                                .font(.system(size: 13, weight: .semibold))
+                                .scaledFont(13, weight: .semibold)
                                 .lineLimit(1)
                         }
                         .foregroundStyle(palette.textPrimary)
                         .frame(maxWidth: .infinity)
-                        .frame(height: 48)
+                        .frame(minHeight: 48)
                         .background(Capsule().fill(palette.surfaceElevated))
                         .overlay(Capsule().strokeBorder(palette.border, lineWidth: 1))
                     }
