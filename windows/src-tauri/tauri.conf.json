@@ -68,7 +68,8 @@
           "Arabic",
           "French"
         ],
-        "displayLanguageSelector": true
+        "displayLanguageSelector": true,
+        "installerHooks": "nsis/hooks.nsh"
       }
     }
   }

@@ -4,14 +4,19 @@
 // 1. Defense-in-depth validation in Rust: unconditionally refuses localhost, private LAN subnets
 //    (10/8, 172.16/12, 192.168/16, fc00::/7), link-local, multicast, overly broad masks (< /8 IPv4,
 //    < /32 IPv6), and critical Windows core processes (explorer.exe, taskmgr.exe, svchost.exe, etc.).
-// 2. Marker-fenced hosts edits: only inserts/removes lines between exact pop_OUT START/END markers,
-//    and stores a clean backup (hosts.pop_out.backup) in %APPDATA% before the first edit.
+// 2. Marker-fenced hosts edits on raw bytes: only lines between exact pop_OUT START/END markers are
+//    added or removed, every other byte is kept as is (any encoding). A hosts file that can't be
+//    read, or is UTF-16, is never written. The new file is written next to the old one and swapped
+//    in, with a copy of the previous version kept as `hosts.pop_out.bak` until the block is removed.
 // 3. Exact Firewall rule isolation: creates only named outbound rules prefixed `pop_OUT_Shield_IPs_`
 //    using discrete `netsh` argv arrays (zero shell interpolation, zero `name=all` deletion).
-// 4. Single-UAC self-elevation: runs `pop_out.exe --apply-shield` / `--clear-shield` via native
-//    Win32 `ShellExecuteExW("runas")` (no temp .bat/.ps1 scripts) and waits for exit status.
-// 5. Crash-safe recovery: records active OS rules in `shield_receipt.json` inside %APPDATA% so
-//    reboots or crashes are detected immediately on next launch for 1-click restoration.
+// 4. Self-elevation: runs its own `.exe --apply-shield` / `--clear-shield` via native Win32
+//    `ShellExecuteExW("runas")` (no temp .bat/.ps1 scripts) and waits for exit status. The app
+//    calls this from a worker thread, so the windows keep responding during the UAC prompt.
+// 5. Crash-safe recovery: `shield_receipt.json` in %APPDATA% lists everything that may be active,
+//    written before the firewall is touched. After a crash or restart the app removes the block
+//    the next time it opens, `pop-out-windows.exe --clear-shield` removes it without opening
+//    the app, and the uninstaller runs the same cleanup.
 
 use crate::platform::now_millis;
 use serde::{Deserialize, Serialize};
@@ -19,16 +24,30 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 
 pub const HOSTS_START_MARKER: &str = "# >>> pop_OUT Focus Shield START (auto-cleaned)";
 pub const HOSTS_END_MARKER: &str = "# <<< pop_OUT Focus Shield END";
 pub const FIREWALL_RULE_PREFIX: &str = "pop_OUT_Shield_IPs_";
 const RECEIPT_FILE: &str = "shield_receipt.json";
+/// Copy of the hosts file before our last change, kept next to it (only admins can write there).
+pub const HOSTS_BACKUP_NAME: &str = "hosts.pop_out.bak";
+const HOSTS_TEMP_NAME: &str = "hosts.pop_out.tmp";
+/// Unused since the backup moved next to the hosts file; deleted when found.
+#[cfg_attr(not(windows), allow(dead_code))]
+const OLD_APPDATA_BACKUP: &str = "hosts.pop_out.backup";
 #[cfg(windows)]
 const PENDING_PLAN_FILE: &str = "shield_pending_plan.json";
+/// Tauri's app data folder name (%APPDATA%\<identifier>), for the command-line cleanup.
 #[cfg(windows)]
-const HOSTS_BACKUP_FILE: &str = "hosts.pop_out.backup";
+const APP_IDENTIFIER: &str = "io.github.adnanbkz.popout";
 const IPS_PER_FIREWALL_RULE: usize = 40;
+/// Fixed rule names swept when the receipt was lost (more rules than this means > 400 IPs).
+const SWEEP_RULE_SLOTS: usize = 10;
+
+/// One OS shield change at a time: a Stop during a pending Start, or Quit during a Restore,
+/// waits for the first one instead of racing on the hosts file.
+static SHIELD_OP: Mutex<()> = Mutex::new(());
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
@@ -43,7 +62,7 @@ pub struct ShieldPlan {
     pub expires_at_ms: u64,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct ShieldStatus {
     pub os_active: bool,
@@ -65,13 +84,18 @@ pub struct ShieldApplyResult {
     pub status: ShieldStatus,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 struct ShieldReceipt {
+    #[serde(default)]
     domains: Vec<String>,
+    #[serde(default)]
     ips: Vec<String>,
-    #[allow(dead_code)]
+    /// Every firewall rule that may exist: written before rules are added, so a crash halfway
+    /// through still leaves a full list to remove.
+    #[serde(default)]
     rule_names: Vec<String>,
+    #[serde(default)]
     expires_at_ms: u64,
 }
 
@@ -227,6 +251,7 @@ pub fn validate_ip_or_cidr(raw: &str) -> Option<String> {
 }
 
 /// Sanitize and deduplicate a ShieldPlan into guaranteed-safe domains & IPs.
+#[cfg_attr(not(windows), allow(dead_code))]
 pub fn sanitize_plan(plan: &ShieldPlan) -> (Vec<String>, Vec<String>) {
     let domains: BTreeSet<String> = plan
         .domains
@@ -241,64 +266,197 @@ pub fn sanitize_plan(plan: &ShieldPlan) -> (Vec<String>, Vec<String>) {
     (domains.into_iter().collect(), ips.into_iter().collect())
 }
 
-/// Remove any pop_OUT fenced block from Windows hosts content without touching user lines.
-pub fn strip_hosts_block(existing: &str) -> String {
-    let line_ending = if existing.contains("\r\n") {
-        "\r\n"
-    } else {
-        "\n"
-    };
-    let mut kept: Vec<&str> = Vec::new();
-    let mut inside = false;
-    for raw_line in existing.lines() {
-        let trimmed = raw_line.trim();
-        if trimmed == HOSTS_START_MARKER {
-            inside = true;
-            continue;
+// ==================== HOSTS FILE (raw bytes) ====================
+//
+// The hosts file is edited as bytes, not text: it may be saved in the user's ANSI code page
+// (accented comments in Spanish or French), and reading it as UTF-8 would fail. Our markers and
+// lines are plain ASCII, so they can be found and added without decoding anything else.
+
+/// Lines of `bytes`, each still ending with its own "\n" or "\r\n".
+fn split_lines(bytes: &[u8]) -> Vec<&[u8]> {
+    bytes.split_inclusive(|b| *b == b'\n').collect()
+}
+
+fn is_marker(line: &[u8], marker: &str) -> bool {
+    line.trim_ascii() == marker.as_bytes()
+}
+
+fn is_blank(line: &[u8]) -> bool {
+    line.trim_ascii().is_empty()
+}
+
+/// Line index ranges (inclusive) of complete pop_OUT blocks: a START line, then an END line.
+/// A START with no END after it is left alone, together with everything after it: those
+/// lines may be the user's, and guessing would risk deleting them.
+fn block_spans(lines: &[&[u8]]) -> Vec<(usize, usize)> {
+    let mut spans = Vec::new();
+    let mut i = 0;
+    while i < lines.len() {
+        if is_marker(lines[i], HOSTS_START_MARKER) {
+            match lines[i + 1..]
+                .iter()
+                .position(|l| is_marker(l, HOSTS_END_MARKER))
+            {
+                Some(offset) => {
+                    let end = i + 1 + offset;
+                    spans.push((i, end));
+                    i = end + 1;
+                    continue;
+                }
+                None => break,
+            }
         }
-        if trimmed == HOSTS_END_MARKER {
-            inside = false;
-            continue;
-        }
-        if !inside {
-            kept.push(raw_line);
-        }
+        i += 1;
     }
-    while kept.last().is_some_and(|l| l.trim().is_empty()) {
-        kept.pop();
+    spans
+}
+
+/// True when the hosts content holds a complete pop_OUT block.
+pub fn has_hosts_block(existing: &[u8]) -> bool {
+    !block_spans(&split_lines(existing)).is_empty()
+}
+
+/// Remove every complete pop_OUT block (and the blank line we put before it). All other bytes,
+/// in any encoding, stay exactly as they were.
+pub fn strip_hosts_block(existing: &[u8]) -> Vec<u8> {
+    let lines = split_lines(existing);
+    let spans = block_spans(&lines);
+    if spans.is_empty() {
+        return existing.to_vec();
     }
-    if kept.is_empty() {
-        String::new()
+    let mut kept: Vec<&[u8]> = Vec::with_capacity(lines.len());
+    let mut next = 0;
+    for (start, end) in spans {
+        let mut from = start;
+        // rewrite_hosts_content adds one blank line before the block; take it away again.
+        if from > next && is_blank(lines[from - 1]) {
+            from -= 1;
+        }
+        kept.extend_from_slice(&lines[next..from]);
+        next = end + 1;
+    }
+    kept.extend_from_slice(&lines[next..]);
+    kept.concat()
+}
+
+/// The file's own line ending; Windows' CRLF for an empty file or a CRLF file.
+fn line_ending_for(bytes: &[u8]) -> &'static [u8] {
+    let has_lf = bytes.contains(&b'\n');
+    let has_crlf = bytes.windows(2).any(|w| w == b"\r\n");
+    if has_lf && !has_crlf {
+        b"\n"
     } else {
-        format!("{}{}", kept.join(line_ending), line_ending)
+        b"\r\n"
     }
 }
 
-/// Rewrite Windows hosts content placing validated blocked domains strictly inside fenced markers.
-pub fn rewrite_hosts_content(existing: &str, domains: &[String]) -> String {
-    let clean = strip_hosts_block(existing);
+/// UTF-16 can't take our ASCII lines without being damaged (and Windows can't read a UTF-16
+/// hosts file anyway), so pop_OUT refuses to edit one.
+fn check_hosts_encoding(bytes: &[u8]) -> Result<(), String> {
+    if bytes.starts_with(&[0xFF, 0xFE]) || bytes.starts_with(&[0xFE, 0xFF]) || bytes.contains(&0) {
+        return Err(
+            "the hosts file is saved as UTF-16, which pop_OUT does not edit; it was left untouched"
+                .to_string(),
+        );
+    }
+    Ok(())
+}
+
+/// Windows hosts content with the validated domains inside one fenced pop_OUT block at the end.
+/// An empty `domains` list just removes the block.
+pub fn rewrite_hosts_content(existing: &[u8], domains: &[String]) -> Result<Vec<u8>, String> {
+    check_hosts_encoding(existing)?;
+    let mut out = strip_hosts_block(existing);
     if domains.is_empty() {
-        return clean;
+        return Ok(out);
     }
-    let line_ending = if existing.contains("\r\n") || cfg!(windows) {
-        "\r\n"
-    } else {
-        "\n"
+    let le = line_ending_for(existing);
+    if !out.is_empty() {
+        if !out.ends_with(b"\n") {
+            out.extend_from_slice(le);
+        }
+        out.extend_from_slice(le);
+    }
+    let mut push_line = |line: &str| {
+        out.extend_from_slice(line.as_bytes());
+        out.extend_from_slice(le);
     };
-
-    let mut block: Vec<String> = Vec::with_capacity(domains.len() * 2 + 2);
-    block.push(HOSTS_START_MARKER.to_string());
+    push_line(HOSTS_START_MARKER);
     for d in domains {
-        block.push(format!("0.0.0.0 {d}"));
-        block.push(format!(":: {d}"));
+        push_line(&format!("0.0.0.0 {d}"));
+        push_line(&format!(":: {d}"));
     }
-    block.push(HOSTS_END_MARKER.to_string());
+    push_line(HOSTS_END_MARKER);
+    Ok(out)
+}
 
-    if clean.is_empty() {
-        format!("{}{}", block.join(line_ending), line_ending)
-    } else {
-        format!("{clean}{line_ending}{}{line_ending}", block.join(line_ending))
+/// Replace `path` with `updated` without ever leaving it half-written: save a copy of the old
+/// content, write the new content to a temporary file in the same folder, then swap it in.
+/// If what landed on disk is not what we wrote, the old content is put back.
+pub fn replace_file_safely(
+    path: &Path,
+    original: &[u8],
+    updated: &[u8],
+    backup: &Path,
+) -> Result<(), String> {
+    let dir = path
+        .parent()
+        .ok_or_else(|| "the hosts file has no folder".to_string())?;
+    fs::write(backup, original).map_err(|e| {
+        format!("could not save a copy of the hosts file ({e}); it was left untouched")
+    })?;
+    let tmp = dir.join(HOSTS_TEMP_NAME);
+    if let Err(e) = fs::write(&tmp, updated) {
+        let _ = fs::remove_file(&tmp);
+        return Err(format!(
+            "could not write the new hosts file ({e}); it was left untouched"
+        ));
     }
+    if let Err(e) = fs::rename(&tmp, path) {
+        let _ = fs::remove_file(&tmp);
+        return Err(format!(
+            "could not replace the hosts file ({e}); it was left untouched"
+        ));
+    }
+    match fs::read(path) {
+        Ok(now) if now == updated => Ok(()),
+        _ => {
+            let _ = fs::write(path, original);
+            Err(
+                "the hosts file did not save correctly, so the previous version was put back"
+                    .to_string(),
+            )
+        }
+    }
+}
+
+fn backup_path_for(hosts: &Path) -> PathBuf {
+    hosts.with_file_name(HOSTS_BACKUP_NAME)
+}
+
+/// Put the domains block into the hosts file. Refuses (and writes nothing) when the file can't
+/// be read: an unreadable file must never be replaced by one holding only our block.
+pub fn update_hosts_file(path: &Path, domains: &[String]) -> Result<(), String> {
+    let existing = fs::read(path)
+        .map_err(|e| format!("could not read the hosts file ({e}); it was left untouched"))?;
+    let updated = rewrite_hosts_content(&existing, domains)?;
+    if updated == existing {
+        return Ok(());
+    }
+    replace_file_safely(path, &existing, &updated, &backup_path_for(path))
+}
+
+/// Take our block out of the hosts file, then delete the backup copy (it is no longer needed).
+pub fn clean_hosts_file(path: &Path) -> Result<(), String> {
+    let backup = backup_path_for(path);
+    let existing = fs::read(path)
+        .map_err(|e| format!("could not read the hosts file ({e}); it was left untouched"))?;
+    if has_hosts_block(&existing) {
+        let cleaned = strip_hosts_block(&existing);
+        replace_file_safely(path, &existing, &cleaned, &backup)?;
+    }
+    let _ = fs::remove_file(&backup);
+    Ok(())
 }
 
 /// Partition validated IPs into deterministic, locale-independent Windows Firewall rule chunks.
@@ -318,6 +476,73 @@ fn read_receipt(data_dir: &Path) -> Option<ShieldReceipt> {
     serde_json::from_str(&raw).ok()
 }
 
+/// Write the receipt through a temporary file, so it is never half-written.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn write_receipt(data_dir: &Path, receipt: &ShieldReceipt) -> Result<(), String> {
+    fs::create_dir_all(data_dir).map_err(|e| format!("create_dir_all failed: {e}"))?;
+    let json = serde_json::to_string_pretty(receipt)
+        .map_err(|e| format!("serialize receipt failed: {e}"))?;
+    let tmp = data_dir.join("shield_receipt.json.tmp");
+    fs::write(&tmp, json.as_bytes()).map_err(|e| format!("write receipt failed: {e}"))?;
+    fs::rename(&tmp, receipt_path(data_dir)).map_err(|e| format!("rename receipt failed: {e}"))
+}
+
+/// What is really still blocked, from the receipt and the hosts file as it is now (`None` when
+/// it can't be read). Returns the status and whether the receipt is out of date (nothing it
+/// lists is left), in which case it can simply be deleted, with no admin rights needed.
+fn live_status(
+    receipt: Option<&ShieldReceipt>,
+    hosts: Option<&[u8]>,
+    now: u64,
+    is_elevated: bool,
+) -> (ShieldStatus, bool) {
+    let inactive = ShieldStatus {
+        is_elevated,
+        ..ShieldStatus::default()
+    };
+    match receipt {
+        Some(r) => {
+            // An unreadable hosts file proves nothing: trust the receipt.
+            let hosts_block = hosts.is_none_or(has_hosts_block);
+            let domains_live = !r.domains.is_empty() && hosts_block;
+            let rules_live = !r.rule_names.is_empty();
+            if !domains_live && !rules_live {
+                return (inactive, true);
+            }
+            let status = ShieldStatus {
+                os_active: true,
+                domains_count: if domains_live { r.domains.len() } else { 0 },
+                ips_count: if rules_live { r.ips.len() } else { 0 },
+                domains: if domains_live {
+                    r.domains.clone()
+                } else {
+                    Vec::new()
+                },
+                ips: if rules_live {
+                    r.ips.clone()
+                } else {
+                    Vec::new()
+                },
+                expires_at_ms: Some(r.expires_at_ms),
+                stale_recovery: r.expires_at_ms > 0 && now > r.expires_at_ms,
+                is_elevated,
+            };
+            (status, false)
+        }
+        // A block in the hosts file with no receipt: left by a session whose receipt was lost.
+        None if hosts.is_some_and(has_hosts_block) => (
+            ShieldStatus {
+                os_active: true,
+                stale_recovery: true,
+                is_elevated,
+                ..ShieldStatus::default()
+            },
+            false,
+        ),
+        None => (inactive, false),
+    }
+}
+
 #[cfg(windows)]
 fn hosts_file_path() -> PathBuf {
     let root = std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".to_string());
@@ -328,12 +553,42 @@ fn hosts_file_path() -> PathBuf {
         .join("hosts")
 }
 
+fn read_hosts_now() -> Option<Vec<u8>> {
+    #[cfg(windows)]
+    {
+        fs::read(hosts_file_path()).ok()
+    }
+    #[cfg(not(windows))]
+    {
+        None
+    }
+}
+
+/// True when this process runs with full admin rights (its token is elevated).
 #[cfg(windows)]
 pub fn is_elevated() -> bool {
-    fs::OpenOptions::new()
-        .append(true)
-        .open(hosts_file_path())
-        .is_ok()
+    use windows_sys::Win32::Foundation::{CloseHandle, HANDLE};
+    use windows_sys::Win32::Security::{
+        GetTokenInformation, TokenElevation, TOKEN_ELEVATION, TOKEN_QUERY,
+    };
+    use windows_sys::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
+    unsafe {
+        let mut token: HANDLE = std::ptr::null_mut();
+        if OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut token) == 0 {
+            return false;
+        }
+        let mut elevation = TOKEN_ELEVATION { TokenIsElevated: 0 };
+        let mut len: u32 = 0;
+        let ok = GetTokenInformation(
+            token,
+            TokenElevation,
+            (&mut elevation as *mut TOKEN_ELEVATION).cast(),
+            std::mem::size_of::<TOKEN_ELEVATION>() as u32,
+            &mut len,
+        );
+        CloseHandle(token);
+        ok != 0 && elevation.TokenIsElevated != 0
+    }
 }
 
 #[cfg(not(windows))]
@@ -341,45 +596,53 @@ pub fn is_elevated() -> bool {
     false
 }
 
-/// Inspect local receipt (and Windows hosts markers) to report live Focus Shield state.
+/// Live Focus Shield state, from the receipt checked against the hosts file. A receipt that
+/// lists nothing still active is deleted here, so the app doesn't ask for admin rights to
+/// remove a block that is already gone.
 pub fn get_shield_status(data_dir: &Path) -> ShieldStatus {
-    let now = now_millis();
-    let elevated = is_elevated();
-    if let Some(receipt) = read_receipt(data_dir) {
-        let stale = receipt.expires_at_ms > 0 && now > receipt.expires_at_ms;
-        return ShieldStatus {
-            os_active: !receipt.domains.is_empty() || !receipt.ips.is_empty(),
-            domains_count: receipt.domains.len(),
-            ips_count: receipt.ips.len(),
-            domains: receipt.domains,
-            ips: receipt.ips,
-            expires_at_ms: Some(receipt.expires_at_ms),
-            stale_recovery: stale,
-            is_elevated: elevated,
-        };
+    let receipt = read_receipt(data_dir);
+    let hosts = read_hosts_now();
+    let (status, receipt_is_stale) = live_status(
+        receipt.as_ref(),
+        hosts.as_deref(),
+        now_millis(),
+        is_elevated(),
+    );
+    if receipt_is_stale {
+        let _ = fs::remove_file(receipt_path(data_dir));
     }
+    status
+}
 
-    #[cfg(windows)]
-    if fs::read_to_string(hosts_file_path())
-        .map(|content| content.contains(HOSTS_START_MARKER))
-        .unwrap_or(false)
-    {
-        return ShieldStatus {
-            os_active: true,
-            domains_count: 0,
-            ips_count: 0,
-            domains: Vec::new(),
-            ips: Vec::new(),
-            expires_at_ms: None,
-            stale_recovery: true,
-            is_elevated: elevated,
-        };
+/// Firewall rule names to delete when removing the block: the receipt's list, or (receipt lost)
+/// every fixed slot pop_OUT could have used.
+fn rules_to_remove(receipt: Option<&ShieldReceipt>) -> Vec<String> {
+    match receipt {
+        Some(r) => r
+            .rule_names
+            .iter()
+            .filter(|n| n.starts_with(FIREWALL_RULE_PREFIX))
+            .cloned()
+            .collect(),
+        None => (0..SWEEP_RULE_SLOTS)
+            .map(|idx| format!("{FIREWALL_RULE_PREFIX}{idx}"))
+            .collect(),
     }
+}
 
-    ShieldStatus {
-        is_elevated: elevated,
-        ..ShieldStatus::default()
+/// Firewall rule names to delete before adding the new ones: the previous session's rules and
+/// the names about to be reused (netsh happily adds a second rule with the same name).
+fn rules_to_replace(previous: Option<&ShieldReceipt>, planned: &[String]) -> Vec<String> {
+    let mut names: BTreeSet<String> = planned.iter().cloned().collect();
+    if let Some(r) = previous {
+        names.extend(
+            r.rule_names
+                .iter()
+                .filter(|n| n.starts_with(FIREWALL_RULE_PREFIX))
+                .cloned(),
+        );
     }
+    names.into_iter().collect()
 }
 
 #[cfg(windows)]
@@ -420,50 +683,38 @@ mod win_impl {
             .status();
     }
 
-    fn delete_firewall_rules(rule_names: &[String]) {
-        let mut names: BTreeSet<String> = rule_names
-            .iter()
-            .filter(|n| n.starts_with(FIREWALL_RULE_PREFIX))
-            .cloned()
-            .collect();
-        // Also sweep deterministic slots 0..9 in case receipt was ever lost.
-        for idx in 0..10 {
-            names.insert(format!("{FIREWALL_RULE_PREFIX}{idx}"));
-        }
+    fn delete_firewall_rules(names: &[String]) {
         for name in names {
             let name_arg = format!("name={name}");
             let _ = run_netsh(&["advfirewall", "firewall", "delete", "rule", &name_arg]);
         }
     }
 
+    /// The elevated part of "turn the network block on". Order matters for safety:
+    /// 1. hosts first (refuses, changing nothing, if the file can't be read or is UTF-16);
+    /// 2. the receipt, listing every rule that may exist from here on;
+    /// 3. the firewall; 4. the final receipt with exactly what was created.
     pub fn apply_in_process(data_dir: &Path, plan: &ShieldPlan) -> Result<(), String> {
         let (domains, ips) = sanitize_plan(plan);
-        let hosts_path = hosts_file_path();
+        let _ = fs::remove_file(data_dir.join(OLD_APPDATA_BACKUP));
+        let previous = read_receipt(data_dir);
 
-        fs::create_dir_all(data_dir).map_err(|e| format!("create_dir_all failed: {e}"))?;
-        let existing_hosts = fs::read_to_string(&hosts_path).unwrap_or_default();
-
-        // Save a one-time clean hosts backup in %APPDATA% before our first edit.
-        let backup_path = data_dir.join(HOSTS_BACKUP_FILE);
-        if !backup_path.exists() {
-            let clean_backup = strip_hosts_block(&existing_hosts);
-            let _ = fs::write(&backup_path, clean_backup);
-        }
-
-        // 1. Update hosts file inside pop_OUT markers.
-        let updated_hosts = rewrite_hosts_content(&existing_hosts, &domains);
-        if updated_hosts != existing_hosts {
-            fs::write(&hosts_path, updated_hosts.as_bytes())
-                .map_err(|e| format!("failed to update Windows hosts file: {e}"))?;
-        }
-
-        // 2. Replace only pop_OUT_Shield_IPs_* outbound Windows Defender Firewall rules.
-        let prev_rules = read_receipt(data_dir)
-            .map(|r| r.rule_names)
-            .unwrap_or_default();
-        delete_firewall_rules(&prev_rules);
+        update_hosts_file(&hosts_file_path(), &domains)?;
 
         let chunks = chunk_firewall_rules(&ips);
+        let planned: Vec<String> = chunks.iter().map(|(name, _)| name.clone()).collect();
+        let replaced = rules_to_replace(previous.as_ref(), &planned);
+        write_receipt(
+            data_dir,
+            &ShieldReceipt {
+                domains: domains.clone(),
+                ips: ips.clone(),
+                rule_names: replaced.clone(),
+                expires_at_ms: plan.expires_at_ms,
+            },
+        )?;
+
+        delete_firewall_rules(&replaced);
         let mut created_rules: Vec<String> = Vec::with_capacity(chunks.len());
         for (rule_name, remote_ips) in chunks {
             let name_arg = format!("name={rule_name}");
@@ -487,55 +738,60 @@ mod win_impl {
             created_rules.push(rule_name);
         }
 
-        // 3. Flush Windows DNS cache so blocked domains take effect immediately.
+        // Make blocked domains take effect now instead of after the DNS cache expires.
         flush_dns();
 
-        // 4. Write crash-recovery receipt atomically.
         if domains.is_empty() && created_rules.is_empty() {
             let _ = fs::remove_file(receipt_path(data_dir));
-        } else {
-            let receipt = ShieldReceipt {
+            return Ok(());
+        }
+        write_receipt(
+            data_dir,
+            &ShieldReceipt {
                 domains,
                 ips,
                 rule_names: created_rules,
                 expires_at_ms: plan.expires_at_ms,
-            };
-            let json = serde_json::to_string_pretty(&receipt)
-                .map_err(|e| format!("serialize receipt failed: {e}"))?;
-            let tmp = data_dir.join("shield_receipt.json.tmp");
-            fs::write(&tmp, json.as_bytes()).map_err(|e| format!("write receipt failed: {e}"))?;
-            let dest = receipt_path(data_dir);
-            if dest.exists() {
-                let _ = fs::remove_file(&dest);
-            }
-            fs::rename(&tmp, &dest).map_err(|e| format!("rename receipt failed: {e}"))?;
-        }
-
-        Ok(())
+            },
+        )
     }
 
+    /// The elevated part of "turn the network block off". The firewall is cleaned even if the
+    /// hosts file can't be; the receipt is kept in that case, so the app still shows the block
+    /// as active and the user can try again.
     pub fn clear_in_process(data_dir: &Path) -> Result<(), String> {
-        let hosts_path = hosts_file_path();
-        if let Ok(existing) = fs::read_to_string(&hosts_path) {
-            let cleaned = strip_hosts_block(&existing);
-            if cleaned != existing {
-                fs::write(&hosts_path, cleaned.as_bytes())
-                    .map_err(|e| format!("failed to clean Windows hosts file: {e}"))?;
+        let _ = fs::remove_file(data_dir.join(OLD_APPDATA_BACKUP));
+        let receipt = read_receipt(data_dir);
+        let hosts = clean_hosts_file(&hosts_file_path());
+        delete_firewall_rules(&rules_to_remove(receipt.as_ref()));
+        flush_dns();
+        match hosts {
+            Ok(()) => {
+                let _ = fs::remove_file(receipt_path(data_dir));
+                Ok(())
+            }
+            Err(e) => {
+                if let Some(r) = receipt {
+                    // The firewall rules are gone; only the hosts entries are left.
+                    let _ = write_receipt(
+                        data_dir,
+                        &ShieldReceipt {
+                            rule_names: Vec::new(),
+                            ips: Vec::new(),
+                            ..r
+                        },
+                    );
+                }
+                Err(e)
             }
         }
-
-        let prev_rules = read_receipt(data_dir)
-            .map(|r| r.rule_names)
-            .unwrap_or_default();
-        delete_firewall_rules(&prev_rules);
-        flush_dns();
-        let _ = fs::remove_file(receipt_path(data_dir));
-        Ok(())
     }
 
-    /// Invoke our own compiled pop_OUT binary with Windows UAC (`runas`), hidden window.
+    /// Run our own binary with admin rights (Windows asks through UAC) and wait for it.
+    /// Called from a worker thread: the wait covers the UAC prompt and the netsh runs.
     fn run_elevated_self(params: &str) -> Result<(), (bool, String)> {
-        let exe = std::env::current_exe().map_err(|e| (false, format!("current_exe failed: {e}")))?;
+        let exe =
+            std::env::current_exe().map_err(|e| (false, format!("current_exe failed: {e}")))?;
         let verb_w = to_wide_null("runas");
         let file_w = to_wide_null(&exe.to_string_lossy());
         let params_w = to_wide_null(params);
@@ -575,15 +831,23 @@ mod win_impl {
         Ok(())
     }
 
+    fn finish(data_dir: &Path, res: Result<(), (bool, String)>, done: &str) -> ShieldApplyResult {
+        let (ok, cancelled, message) = match res {
+            Ok(()) => (true, false, done.to_string()),
+            Err((cancelled, msg)) => (false, cancelled, msg),
+        };
+        ShieldApplyResult {
+            ok,
+            cancelled,
+            message,
+            status: get_shield_status(data_dir),
+        }
+    }
+
     pub fn apply_os_shield(data_dir: &Path, plan: ShieldPlan) -> ShieldApplyResult {
         let (domains, ips) = sanitize_plan(&plan);
         if domains.is_empty() && ips.is_empty() {
-            return ShieldApplyResult {
-                ok: true,
-                cancelled: false,
-                message: "No domains or IPs to block".to_string(),
-                status: get_shield_status(data_dir),
-            };
+            return finish(data_dir, Ok(()), "No domains or IPs to block");
         }
 
         let clean_plan = ShieldPlan {
@@ -594,115 +858,55 @@ mod win_impl {
         };
 
         if is_elevated() {
-            return match apply_in_process(data_dir, &clean_plan) {
-                Ok(()) => ShieldApplyResult {
-                    ok: true,
-                    cancelled: false,
-                    message: "OS shield applied".to_string(),
-                    status: get_shield_status(data_dir),
-                },
-                Err(err) => ShieldApplyResult {
-                    ok: false,
-                    cancelled: false,
-                    message: err,
-                    status: get_shield_status(data_dir),
-                },
-            };
+            let res = apply_in_process(data_dir, &clean_plan).map_err(|e| (false, e));
+            return finish(data_dir, res, "OS shield applied");
         }
 
         let _ = fs::create_dir_all(data_dir);
         let plan_path = data_dir.join(PENDING_PLAN_FILE);
-        let json = match serde_json::to_string(&clean_plan) {
-            Ok(j) => j,
-            Err(e) => {
-                return ShieldApplyResult {
-                    ok: false,
-                    cancelled: false,
-                    message: format!("serialize plan failed: {e}"),
-                    status: get_shield_status(data_dir),
-                };
-            }
-        };
-        if let Err(e) = fs::write(&plan_path, json.as_bytes()) {
-            return ShieldApplyResult {
-                ok: false,
-                cancelled: false,
-                message: format!("write pending plan failed: {e}"),
-                status: get_shield_status(data_dir),
-            };
-        }
-
-        let params = format!(
-            "--apply-shield {} {}",
-            quote_arg(&data_dir.to_string_lossy()),
-            quote_arg(&plan_path.to_string_lossy())
-        );
-        let res = run_elevated_self(&params);
+        let res = serde_json::to_string(&clean_plan)
+            .map_err(|e| (false, format!("serialize plan failed: {e}")))
+            .and_then(|json| {
+                fs::write(&plan_path, json.as_bytes())
+                    .map_err(|e| (false, format!("write pending plan failed: {e}")))
+            })
+            .and_then(|()| {
+                run_elevated_self(&format!(
+                    "--apply-shield {} {}",
+                    quote_arg(&data_dir.to_string_lossy()),
+                    quote_arg(&plan_path.to_string_lossy())
+                ))
+            });
         let _ = fs::remove_file(&plan_path);
-
-        match res {
-            Ok(()) => ShieldApplyResult {
-                ok: true,
-                cancelled: false,
-                message: "OS shield applied".to_string(),
-                status: get_shield_status(data_dir),
-            },
-            Err((cancelled, msg)) => ShieldApplyResult {
-                ok: false,
-                cancelled,
-                message: msg,
-                status: get_shield_status(data_dir),
-            },
-        }
+        finish(data_dir, res, "OS shield applied")
     }
 
-    pub fn clear_os_shield(data_dir: &Path) -> ShieldApplyResult {
-        let current = get_shield_status(data_dir);
-        if !current.os_active {
-            return ShieldApplyResult {
-                ok: true,
-                cancelled: false,
-                message: "Already clean".to_string(),
-                status: current,
-            };
+    /// Remove the block. `force` skips the "already clean" shortcut, for the command line:
+    /// it then also sweeps firewall rules a lost receipt could have left behind.
+    pub fn clear_os_shield(data_dir: &Path, force: bool) -> ShieldApplyResult {
+        if !force && !get_shield_status(data_dir).os_active {
+            return finish(data_dir, Ok(()), "Already clean");
         }
+        let res = if is_elevated() {
+            clear_in_process(data_dir).map_err(|e| (false, e))
+        } else {
+            run_elevated_self(&format!(
+                "--clear-shield {}",
+                quote_arg(&data_dir.to_string_lossy())
+            ))
+        };
+        finish(data_dir, res, "OS shield cleared")
+    }
 
-        if is_elevated() {
-            return match clear_in_process(data_dir) {
-                Ok(()) => ShieldApplyResult {
-                    ok: true,
-                    cancelled: false,
-                    message: "OS shield cleared".to_string(),
-                    status: get_shield_status(data_dir),
-                },
-                Err(err) => ShieldApplyResult {
-                    ok: false,
-                    cancelled: false,
-                    message: err,
-                    status: get_shield_status(data_dir),
-                },
-            };
-        }
-
-        let params = format!("--clear-shield {}", quote_arg(&data_dir.to_string_lossy()));
-        match run_elevated_self(&params) {
-            Ok(()) => ShieldApplyResult {
-                ok: true,
-                cancelled: false,
-                message: "OS shield cleared".to_string(),
-                status: get_shield_status(data_dir),
-            },
-            Err((cancelled, msg)) => ShieldApplyResult {
-                ok: false,
-                cancelled,
-                message: msg,
-                status: get_shield_status(data_dir),
-            },
-        }
+    /// %APPDATA%\io.github.adnanbkz.popout, the folder Tauri gives the app.
+    pub fn default_data_dir() -> Option<PathBuf> {
+        std::env::var_os("APPDATA").map(|dir| PathBuf::from(dir).join(APP_IDENTIFIER))
     }
 }
 
+/// Turn the network block on. Blocks while UAC is shown and netsh runs: call it off the UI thread.
 pub fn apply_os_shield(data_dir: &Path, plan: ShieldPlan) -> ShieldApplyResult {
+    let _one_at_a_time = SHIELD_OP.lock().unwrap_or_else(|e| e.into_inner());
     #[cfg(windows)]
     {
         win_impl::apply_os_shield(data_dir, plan)
@@ -719,10 +923,12 @@ pub fn apply_os_shield(data_dir: &Path, plan: ShieldPlan) -> ShieldApplyResult {
     }
 }
 
+/// Turn the network block off. Blocks while UAC is shown and netsh runs: call it off the UI thread.
 pub fn clear_os_shield(data_dir: &Path) -> ShieldApplyResult {
+    let _one_at_a_time = SHIELD_OP.lock().unwrap_or_else(|e| e.into_inner());
     #[cfg(windows)]
     {
-        win_impl::clear_os_shield(data_dir)
+        win_impl::clear_os_shield(data_dir, false)
     }
     #[cfg(not(windows))]
     {
@@ -736,52 +942,87 @@ pub fn clear_os_shield(data_dir: &Path) -> ShieldApplyResult {
     }
 }
 
-/// Handle elevated CLI subcommands (`--apply-shield`, `--clear-shield`) before launching GUI.
-/// Returns `Some(exit_code)` when invoked as an elevated helper; `None` for normal GUI launch.
+/// What the command line asked for, before the GUI starts.
+#[derive(Debug, PartialEq, Eq)]
+#[cfg_attr(not(windows), allow(dead_code))]
+enum CliCommand {
+    /// Elevated helper started by the app: `--apply-shield <data dir> <plan file>`.
+    Apply(PathBuf, PathBuf),
+    /// Elevated helper started by the app: `--clear-shield <data dir>`.
+    ClearElevated(PathBuf),
+    /// Run by hand to remove the block without opening the app: `--clear-shield`.
+    Restore,
+    /// Run by the uninstaller: remove the block, only if one is still active.
+    UninstallCleanup,
+    /// A helper call with missing arguments: exit instead of opening the app (possibly as admin).
+    Invalid,
+}
+
+fn parse_cli(args: &[String]) -> Option<CliCommand> {
+    match args.get(1).map(String::as_str)? {
+        "--apply-shield" => Some(match (args.get(2), args.get(3)) {
+            (Some(dir), Some(plan)) => CliCommand::Apply(PathBuf::from(dir), PathBuf::from(plan)),
+            _ => CliCommand::Invalid,
+        }),
+        "--clear-shield" => Some(match args.get(2) {
+            Some(dir) => CliCommand::ClearElevated(PathBuf::from(dir)),
+            None => CliCommand::Restore,
+        }),
+        "--uninstall-cleanup" => Some(CliCommand::UninstallCleanup),
+        _ => None,
+    }
+}
+
+/// Handle the shield command-line modes before launching the GUI.
+/// Returns `Some(exit_code)` when one ran; `None` for a normal launch.
+///
+/// Exit codes: 0 done (or nothing to do), 1 UAC declined, 2 bad arguments or plan file, 4 apply failed,
+/// 5 removal failed, 6 no app data folder.
 pub fn maybe_handle_cli_shield_args() -> Option<i32> {
     let args: Vec<String> = std::env::args().collect();
-    if args.len() < 3 {
-        return None;
+    let command = parse_cli(&args)?;
+    #[cfg(windows)]
+    {
+        let code = match command {
+            CliCommand::Invalid => 2,
+            CliCommand::Apply(data_dir, plan_path) => {
+                let plan: Option<ShieldPlan> = fs::read_to_string(&plan_path)
+                    .ok()
+                    .and_then(|raw| serde_json::from_str(&raw).ok());
+                match plan {
+                    None => 2,
+                    Some(plan) => match win_impl::apply_in_process(&data_dir, &plan) {
+                        Ok(()) => 0,
+                        Err(_) => 4,
+                    },
+                }
+            }
+            CliCommand::ClearElevated(data_dir) => match win_impl::clear_in_process(&data_dir) {
+                Ok(()) => 0,
+                Err(_) => 5,
+            },
+            CliCommand::Restore | CliCommand::UninstallCleanup => {
+                let Some(data_dir) = win_impl::default_data_dir() else {
+                    return Some(6);
+                };
+                // The uninstaller only asks for admin rights when a block is really left.
+                let force = command == CliCommand::Restore;
+                let res = win_impl::clear_os_shield(&data_dir, force);
+                if res.ok {
+                    0
+                } else if res.cancelled {
+                    1
+                } else {
+                    5
+                }
+            }
+        };
+        Some(code)
     }
-    match args[1].as_str() {
-        "--apply-shield" if args.len() >= 4 => {
-            #[cfg(windows)]
-            {
-                let data_dir = PathBuf::from(&args[2]);
-                let plan_path = PathBuf::from(&args[3]);
-                let plan_raw = match fs::read_to_string(&plan_path) {
-                    Ok(s) => s,
-                    Err(_) => return Some(2),
-                };
-                let plan: ShieldPlan = match serde_json::from_str(&plan_raw) {
-                    Ok(p) => p,
-                    Err(_) => return Some(3),
-                };
-                match win_impl::apply_in_process(&data_dir, &plan) {
-                    Ok(()) => Some(0),
-                    Err(_) => Some(4),
-                }
-            }
-            #[cfg(not(windows))]
-            {
-                Some(0)
-            }
-        }
-        "--clear-shield" => {
-            #[cfg(windows)]
-            {
-                let data_dir = PathBuf::from(&args[2]);
-                match win_impl::clear_in_process(&data_dir) {
-                    Ok(()) => Some(0),
-                    Err(_) => Some(5),
-                }
-            }
-            #[cfg(not(windows))]
-            {
-                Some(0)
-            }
-        }
-        _ => None,
+    #[cfg(not(windows))]
+    {
+        let _ = command;
+        Some(0)
     }
 }
 
@@ -850,27 +1091,6 @@ mod tests {
     }
 
     #[test]
-    fn hosts_rewriter_preserves_user_lines_and_strips_cleanly() {
-        let orig = "# Windows default hosts\r\n127.0.0.1 my-local-dev.test\r\n";
-        let domains = vec!["youtube.com".to_string(), "www.youtube.com".to_string()];
-
-        let blocked = rewrite_hosts_content(orig, &domains);
-        assert!(blocked.contains("127.0.0.1 my-local-dev.test"));
-        assert!(blocked.contains(HOSTS_START_MARKER));
-        assert!(blocked.contains("0.0.0.0 youtube.com"));
-        assert!(blocked.contains(":: www.youtube.com"));
-        assert!(blocked.contains(HOSTS_END_MARKER));
-
-        // Applying twice never duplicates markers
-        let blocked_again = rewrite_hosts_content(&blocked, &domains);
-        assert_eq!(blocked_again.matches(HOSTS_START_MARKER).count(), 1);
-
-        // Stripping restores exact user lines
-        let restored = strip_hosts_block(&blocked_again);
-        assert_eq!(restored, orig);
-    }
-
-    #[test]
     fn chunks_firewall_rules_with_deterministic_prefix() {
         let ips: Vec<String> = (1..=45).map(|i| format!("198.51.100.{i}")).collect();
         let rules = chunk_firewall_rules(&ips);
@@ -879,5 +1099,249 @@ mod tests {
         assert_eq!(rules[1].0, "pop_OUT_Shield_IPs_1");
         assert_eq!(rules[0].1.split(',').count(), 40);
         assert_eq!(rules[1].1.split(',').count(), 5);
+    }
+
+    /// A fresh, empty folder for one test (removed again by the test).
+    fn temp_dir(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "popout-shield-{name}-{}-{}",
+            std::process::id(),
+            now_millis()
+        ));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn yt() -> Vec<String> {
+        vec!["youtube.com".to_string(), "www.youtube.com".to_string()]
+    }
+
+    #[test]
+    fn hosts_rewriter_preserves_user_lines_and_strips_cleanly() {
+        let orig: &[u8] = b"# Windows default hosts\r\n127.0.0.1 my-local-dev.test\r\n";
+
+        let blocked = rewrite_hosts_content(orig, &yt()).unwrap();
+        let text = String::from_utf8(blocked.clone()).unwrap();
+        assert!(text.starts_with("# Windows default hosts\r\n127.0.0.1 my-local-dev.test\r\n"));
+        assert!(text.contains(HOSTS_START_MARKER));
+        assert!(text.contains("0.0.0.0 youtube.com\r\n"));
+        assert!(text.contains(":: www.youtube.com\r\n"));
+        assert!(text.contains(HOSTS_END_MARKER));
+
+        // Applying twice never duplicates markers
+        let blocked_again = rewrite_hosts_content(&blocked, &yt()).unwrap();
+        assert_eq!(blocked_again, blocked);
+
+        // Stripping restores the exact original bytes
+        assert_eq!(strip_hosts_block(&blocked_again), orig);
+        assert_eq!(rewrite_hosts_content(&blocked, &[]).unwrap(), orig);
+    }
+
+    #[test]
+    fn hosts_rewriter_keeps_bytes_that_are_not_utf8() {
+        // Windows-1252 "Configuración" (0xF3), as Notepad saves it in an ANSI code page.
+        let orig: &[u8] = b"# Configuraci\xf3n de red\r\n10.0.0.5 intranet\r\n";
+        let blocked = rewrite_hosts_content(orig, &yt()).unwrap();
+        assert!(blocked.starts_with(orig));
+        assert!(has_hosts_block(&blocked));
+        assert_eq!(strip_hosts_block(&blocked), orig);
+    }
+
+    #[test]
+    fn hosts_rewriter_refuses_utf16_files() {
+        let utf16: Vec<u8> = [0xFF, 0xFE]
+            .into_iter()
+            .chain("127.0.0.1 x".encode_utf16().flat_map(u16::to_le_bytes))
+            .collect();
+        assert!(rewrite_hosts_content(&utf16, &yt()).is_err());
+        let no_bom: Vec<u8> = "127.0.0.1 x"
+            .encode_utf16()
+            .flat_map(u16::to_le_bytes)
+            .collect();
+        assert!(rewrite_hosts_content(&no_bom, &yt()).is_err());
+        // Nothing of ours can be in such a file, so removing is a no-op.
+        assert_eq!(strip_hosts_block(&utf16), utf16);
+    }
+
+    #[test]
+    fn strip_keeps_every_line_after_a_start_marker_without_end() {
+        let damaged = format!("a\n{HOSTS_START_MARKER}\nb\nc\n");
+        assert!(!has_hosts_block(damaged.as_bytes()));
+        assert_eq!(strip_hosts_block(damaged.as_bytes()), damaged.as_bytes());
+    }
+
+    #[test]
+    fn strip_removes_a_block_in_the_middle_and_keeps_lines_after_it() {
+        let file = format!(
+            "a\r\n\r\n{HOSTS_START_MARKER}\r\n0.0.0.0 x.com\r\n{HOSTS_END_MARKER}\r\nb\r\n"
+        );
+        assert_eq!(strip_hosts_block(file.as_bytes()), b"a\r\nb\r\n");
+    }
+
+    #[test]
+    fn lf_files_stay_lf_and_empty_files_get_crlf() {
+        let blocked = rewrite_hosts_content(b"a\n", &yt()).unwrap();
+        assert!(!blocked.windows(2).any(|w| w == b"\r\n"));
+        assert_eq!(strip_hosts_block(&blocked), b"a\n");
+
+        let fresh = rewrite_hosts_content(b"", &yt()).unwrap();
+        assert!(fresh.starts_with(format!("{HOSTS_START_MARKER}\r\n").as_bytes()));
+        assert_eq!(strip_hosts_block(&fresh), b"");
+    }
+
+    #[test]
+    fn update_refuses_when_the_hosts_file_cannot_be_read() {
+        let dir = temp_dir("unreadable");
+        let missing = dir.join("hosts");
+        assert!(update_hosts_file(&missing, &yt()).is_err());
+        assert!(
+            !missing.exists(),
+            "must never create a hosts file holding only our block"
+        );
+        assert!(!dir.join(HOSTS_BACKUP_NAME).exists());
+
+        // A folder where the file should be can't be read either.
+        fs::create_dir_all(&missing).unwrap();
+        assert!(update_hosts_file(&missing, &yt()).is_err());
+        assert!(missing.is_dir());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn update_and_clean_round_trip_on_disk_with_a_backup() {
+        let dir = temp_dir("roundtrip");
+        let hosts = dir.join("hosts");
+        let orig: &[u8] = b"# Configuraci\xf3n\r\n10.0.0.5 intranet\r\n";
+        fs::write(&hosts, orig).unwrap();
+
+        update_hosts_file(&hosts, &yt()).unwrap();
+        let blocked = fs::read(&hosts).unwrap();
+        assert!(has_hosts_block(&blocked));
+        assert!(blocked.starts_with(orig));
+        assert_eq!(fs::read(dir.join(HOSTS_BACKUP_NAME)).unwrap(), orig);
+        assert!(!dir.join(HOSTS_TEMP_NAME).exists());
+
+        clean_hosts_file(&hosts).unwrap();
+        assert_eq!(fs::read(&hosts).unwrap(), orig);
+        assert!(
+            !dir.join(HOSTS_BACKUP_NAME).exists(),
+            "backup is removed with the block"
+        );
+
+        // Cleaning an unreadable file is an error, never a write.
+        assert!(clean_hosts_file(&dir.join("nope")).is_err());
+        assert!(!dir.join("nope").exists());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    fn receipt(domains: &[&str], rules: &[&str], expires_at_ms: u64) -> ShieldReceipt {
+        ShieldReceipt {
+            domains: domains.iter().map(|s| s.to_string()).collect(),
+            ips: if rules.is_empty() {
+                Vec::new()
+            } else {
+                vec!["198.51.100.14".to_string()]
+            },
+            rule_names: rules.iter().map(|s| s.to_string()).collect(),
+            expires_at_ms,
+        }
+    }
+
+    #[test]
+    fn status_reflects_what_is_really_still_blocked() {
+        let with_block = rewrite_hosts_content(b"a\r\n", &yt()).unwrap();
+        let without: &[u8] = b"a\r\n";
+        let domains_only = receipt(&["youtube.com"], &[], 0);
+        let rules = receipt(&["youtube.com"], &["pop_OUT_Shield_IPs_0"], 0);
+
+        // Hosts block still there: active.
+        let (s, stale) = live_status(Some(&domains_only), Some(&with_block), 10, false);
+        assert!(s.os_active && !stale);
+        assert_eq!(s.domains_count, 1);
+
+        // Hosts block already gone (removed by hand): nothing to do, receipt is stale.
+        let (s, stale) = live_status(Some(&domains_only), Some(without), 10, false);
+        assert!(!s.os_active && stale);
+
+        // Hosts unreadable: trust the receipt.
+        let (s, stale) = live_status(Some(&domains_only), None, 10, false);
+        assert!(s.os_active && !stale);
+
+        // Firewall rules can't be checked without admin rights: they count as active.
+        let (s, stale) = live_status(Some(&rules), Some(without), 10, false);
+        assert!(s.os_active && !stale);
+        assert_eq!((s.domains_count, s.ips_count), (0, 1));
+
+        // A block with no receipt (receipt lost) is reported for recovery.
+        let (s, stale) = live_status(None, Some(&with_block), 10, true);
+        assert!(s.os_active && s.stale_recovery && s.is_elevated && !stale);
+
+        let (s, stale) = live_status(None, Some(without), 10, false);
+        assert_eq!(s, ShieldStatus::default());
+        assert!(!stale);
+
+        // Past its expiry: still active, flagged for the app.
+        let expired = receipt(&["youtube.com"], &[], 5);
+        let (s, _) = live_status(Some(&expired), Some(&with_block), 10, false);
+        assert!(s.os_active && s.stale_recovery);
+    }
+
+    #[test]
+    fn firewall_cleanup_uses_the_receipt_and_sweeps_only_without_one() {
+        // A domain-only block touches no firewall rules at all.
+        assert!(rules_to_remove(Some(&receipt(&["youtube.com"], &[], 0))).is_empty());
+        assert!(rules_to_replace(None, &[]).is_empty());
+
+        let one = receipt(&[], &["pop_OUT_Shield_IPs_0", "someone_elses_rule"], 0);
+        assert_eq!(rules_to_remove(Some(&one)), vec!["pop_OUT_Shield_IPs_0"]);
+
+        // Lost receipt: sweep every slot pop_OUT could have used.
+        let swept = rules_to_remove(None);
+        assert_eq!(swept.len(), SWEEP_RULE_SLOTS);
+        assert!(swept.iter().all(|n| n.starts_with(FIREWALL_RULE_PREFIX)));
+
+        // New rules replace the old ones and any same-named leftovers.
+        let prev = receipt(&[], &["pop_OUT_Shield_IPs_0", "pop_OUT_Shield_IPs_1"], 0);
+        assert_eq!(
+            rules_to_replace(Some(&prev), &["pop_OUT_Shield_IPs_0".to_string()]),
+            vec!["pop_OUT_Shield_IPs_0", "pop_OUT_Shield_IPs_1"]
+        );
+    }
+
+    #[test]
+    fn parses_shield_command_lines() {
+        let args = |list: &[&str]| -> Vec<String> { list.iter().map(|s| s.to_string()).collect() };
+        assert_eq!(parse_cli(&args(&["pop_OUT.exe"])), None);
+        assert_eq!(parse_cli(&args(&["pop_OUT.exe", "--minimized"])), None);
+        assert_eq!(
+            parse_cli(&args(&["pop_OUT.exe", "--clear-shield"])),
+            Some(CliCommand::Restore)
+        );
+        assert_eq!(
+            parse_cli(&args(&["pop_OUT.exe", "--clear-shield", "C:\\data"])),
+            Some(CliCommand::ClearElevated(PathBuf::from("C:\\data")))
+        );
+        assert_eq!(
+            parse_cli(&args(&[
+                "pop_OUT.exe",
+                "--apply-shield",
+                "C:\\data",
+                "C:\\plan.json"
+            ])),
+            Some(CliCommand::Apply(
+                PathBuf::from("C:\\data"),
+                PathBuf::from("C:\\plan.json")
+            ))
+        );
+        // A helper call with a missing argument exits instead of opening the app as admin.
+        assert_eq!(
+            parse_cli(&args(&["pop_OUT.exe", "--apply-shield", "C:\\data"])),
+            Some(CliCommand::Invalid)
+        );
+        assert_eq!(
+            parse_cli(&args(&["pop_OUT.exe", "--uninstall-cleanup"])),
+            Some(CliCommand::UninstallCleanup)
+        );
     }
 }

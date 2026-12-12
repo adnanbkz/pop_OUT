@@ -26,6 +26,29 @@ Built with **Tauri 2 + native Win32 APIs (`windows-sys`)**, `pop_OUT for Windows
 
 ---
 
+## Network Block (Strict mode): what it changes and how to undo it
+
+In **Strict** mode, `pop_OUT` also blocks your preset's distracting sites for the whole PC while a session runs. Windows asks for admin rights (UAC) when the session starts and again when it ends.
+
+What it changes, and nothing else:
+- **Hosts file** (`C:\Windows\System32\drivers\etc\hosts`): one block of lines between `# >>> pop_OUT Focus Shield START (auto-cleaned)` and `# <<< pop_OUT Focus Shield END`. Everything else in the file is kept byte for byte. If the file can't be read (or is saved as UTF-16), `pop_OUT` leaves it alone and tells you. A copy of the previous version is kept next to it as `hosts.pop_out.bak` while the block is on.
+- **Windows Defender Firewall**: outbound block rules named `pop_OUT_Shield_IPs_0`, `pop_OUT_Shield_IPs_1`, … (only when a preset lists IP addresses).
+- A note of what is active, `shield_receipt.json`, in `%APPDATA%\io.github.adnanbkz.popout`.
+
+It is removed when the session ends, when you switch away from Strict mode, with **Restore all blocks** (Presets or Settings) or **Restore blocked sites & IPs** (tray menu), and when you quit from the tray. After a crash, a forced shutdown or a restart, `pop_OUT` removes it the next time it opens (unless it picks that same session back up; then the block stays until the session ends). Uninstalling with the setup `.exe` removes it too (the `.msi` uninstaller does not, so open the app or use the command below first).
+
+**Without opening the app**, run this in a terminal (Windows asks for admin rights once):
+
+```powershell
+& "$env:LOCALAPPDATA\pop_OUT\pop-out-windows.exe" --clear-shield
+```
+
+(Use the path of your portable `.exe` instead if you didn't install it.)
+
+**By hand**, as a last resort: open Notepad as administrator, open the hosts file above, delete the lines from the `START` marker to the `END` marker, and save. Then, in an administrator terminal, remove any firewall rules: `netsh advfirewall firewall delete rule name=pop_OUT_Shield_IPs_0` (and `_1`, `_2`, … if they exist), and run `ipconfig /flushdns`.
+
+---
+
 ## Download & Install on Windows 10 / 11
 
 Download the installer from the [latest release](https://github.com/adnanbkz/pop_OUT/releases/latest). The packages aren't code-signed yet, so Windows SmartScreen may warn you: choose **More info → Run anyway**.
@@ -82,11 +105,13 @@ windows/
 │   │   ├── main.rs         # Tauri commands, compact window sizing, close-to-tray
 │   │   ├── platform/
 │   │   │   ├── mod.rs      # Cross-platform ActiveWindowInfo / RunningAppInfo API
+│   │   │   ├── shield.rs   # Network Block: hosts + firewall changes, receipt, --clear-shield
 │   │   │   └── win32.rs    # SetWinEventHook, GetLastInputInfo, EnumWindows, HKCU Run
 │   │   ├── overlay.rs      # Work-area corner positioning above the Windows taskbar
 │   │   ├── tray.rs         # System tray icon, live tooltip, localized menu
 │   │   └── storage.rs      # Atomic local JSON persistence in %APPDATA%
 │   ├── capabilities/       # Tauri v2 strict local-only capability
+│   ├── nsis/hooks.nsh      # Uninstaller removes a leftover Network Block
 │   └── tauri.conf.json     # Main + overlay windows, strict CSP, NSIS/MSI bundle
 └── tests/                  # 15 unit tests (matcher, 5-lang i18n/brain, engine, pets)
 ```
