@@ -10,6 +10,8 @@ pub struct FocusSnapshot {
     backend: Option<&'static str>,
     active: Option<String>,
     last_external: Option<String>,
+    /// Every app with an open window, for the picker. Sorted, each app once, pop_OUT left out.
+    open_apps: Vec<String>,
     /// No keyboard or mouse input for the "away" delay.
     idle: bool,
     /// The screen is locked or covered by the screensaver.
@@ -33,8 +35,13 @@ pub enum Presence {
 
 impl FocusSnapshot {
     /// Applies one detector reading. Returns false when nothing changed, so no event is sent.
-    fn apply(&mut self, backend: Option<&'static str>, active: Option<String>) -> bool {
-        if self.backend == backend && self.active == active {
+    fn apply(
+        &mut self,
+        backend: Option<&'static str>,
+        active: Option<String>,
+        open_apps: Vec<String>,
+    ) -> bool {
+        if self.backend == backend && self.active == active && self.open_apps == open_apps {
             return false;
         }
         // Remember the last real app so the picker can still offer it after you switch back.
@@ -45,6 +52,7 @@ impl FocusSnapshot {
         self.backend = backend;
         self.available = backend.is_some();
         self.active = active;
+        self.open_apps = open_apps;
         true
     }
 
@@ -165,6 +173,21 @@ fn clean_app_id(raw: &str, own: &OwnIds) -> Option<String> {
     }
 }
 
+/// The picker's list of open apps: cleaned like the active app, each app once (X11 and Wayland
+/// can report one app in different cases), sorted alphabetically.
+fn open_app_list(ids: impl IntoIterator<Item = String>, own: &OwnIds) -> Vec<String> {
+    let mut apps: Vec<String> = Vec::new();
+    for id in ids {
+        if let Some(id) = clean_app_id(&id, own) {
+            if !apps.iter().any(|seen| seen.eq_ignore_ascii_case(&id)) {
+                apps.push(id);
+            }
+        }
+    }
+    apps.sort_by_key(|id| id.to_lowercase());
+    apps
+}
+
 /// WM_CLASS holds two NUL-terminated strings: the instance name, then the application class.
 /// pop_OUT uses the class because it stays the same across windows of one app.
 fn parse_wm_class(value: &[u8]) -> Option<String> {
@@ -190,8 +213,13 @@ fn update(app: &AppHandle, change: impl FnOnce(&mut FocusSnapshot) -> bool) {
 }
 
 #[cfg(target_os = "linux")]
-fn publish(app: &AppHandle, backend: Option<&'static str>, active: Option<String>) {
-    update(app, |snapshot| snapshot.apply(backend, active));
+fn publish(
+    app: &AppHandle,
+    backend: Option<&'static str>,
+    active: Option<String>,
+    open_apps: Vec<String>,
+) {
+    update(app, |snapshot| snapshot.apply(backend, active, open_apps));
 }
 
 #[cfg(target_os = "linux")]
@@ -223,7 +251,7 @@ pub fn start(app: AppHandle) {
                 x11::watch(&app, &own)
             };
             // The display connection is gone: fall back to a manual timer that never looks idle.
-            publish(&app, None, None);
+            publish(&app, None, None, Vec::new());
             set_presence(&app, Presence::IdleDetector(false));
         });
     }
@@ -291,17 +319,17 @@ mod tests {
     #[test]
     fn identical_readings_do_not_send_an_event() {
         let mut snapshot = FocusSnapshot::default();
-        assert!(snapshot.apply(Some("wayland"), Some("editor".into())));
+        assert!(snapshot.apply(Some("wayland"), Some("editor".into()), Vec::new()));
         assert_eq!(snapshot.revision, 1);
-        assert!(!snapshot.apply(Some("wayland"), Some("editor".into())));
+        assert!(!snapshot.apply(Some("wayland"), Some("editor".into()), Vec::new()));
         assert_eq!(snapshot.revision, 1);
     }
 
     #[test]
     fn last_external_survives_switching_back_to_pop_out() {
         let mut snapshot = FocusSnapshot::default();
-        snapshot.apply(Some("x11"), Some("Code".into()));
-        snapshot.apply(Some("x11"), None);
+        snapshot.apply(Some("x11"), Some("Code".into()), Vec::new());
+        snapshot.apply(Some("x11"), None, Vec::new());
         assert!(snapshot.available);
         assert_eq!(snapshot.active, None);
         assert_eq!(snapshot.last_external.as_deref(), Some("Code"));
@@ -310,10 +338,31 @@ mod tests {
     #[test]
     fn losing_the_detector_marks_detection_unavailable() {
         let mut snapshot = FocusSnapshot::default();
-        snapshot.apply(Some("wayland"), Some("editor".into()));
-        assert!(snapshot.apply(None, None));
+        snapshot.apply(Some("wayland"), Some("editor".into()), Vec::new());
+        assert!(snapshot.apply(None, None, Vec::new()));
         assert!(!snapshot.available);
         assert_eq!(snapshot.backend, None);
+    }
+
+    #[test]
+    fn opening_or_closing_an_app_sends_one_event() {
+        let mut snapshot = FocusSnapshot::default();
+        let open = || vec!["editor".to_owned(), "foot".to_owned()];
+        assert!(snapshot.apply(Some("wayland"), Some("editor".into()), open()));
+        assert_eq!(snapshot.open_apps, open());
+        assert!(!snapshot.apply(Some("wayland"), Some("editor".into()), open()));
+        assert!(snapshot.apply(Some("wayland"), Some("editor".into()), vec!["editor".into()]));
+        assert_eq!(snapshot.revision, 2);
+    }
+
+    #[test]
+    fn open_apps_are_listed_once_sorted_and_without_pop_out() {
+        let ids = [
+            "foot", "Firefox", "pop-out-desktop", "firefox", " code ", "", "Pop-out-desktop",
+        ];
+        let apps = open_app_list(ids.map(String::from), &own());
+        assert_eq!(apps, ["code", "Firefox", "foot"]);
+        assert!(open_app_list(Vec::new(), &own()).is_empty());
     }
 
     #[test]

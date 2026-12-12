@@ -1,4 +1,6 @@
-use super::{clean_app_id, on_away_setting, publish, set_presence, OwnIds, Presence};
+use super::{
+    clean_app_id, on_away_setting, open_app_list, publish, set_presence, OwnIds, Presence,
+};
 use std::{
     collections::HashMap,
     error::Error,
@@ -115,6 +117,14 @@ impl<K: Eq + Hash> Toplevels<K> {
             .max_by_key(|(order, _)| *order)?
             .1;
         clean_app_id(window.app_id.as_deref()?, own)
+    }
+
+    /// The apps that have at least one window, for the picker.
+    fn open_apps(&self, own: &OwnIds) -> Vec<String> {
+        open_app_list(
+            self.windows.values().filter_map(|window| window.app_id.clone()),
+            own,
+        )
     }
 }
 
@@ -281,7 +291,11 @@ pub fn watch(app: &AppHandle, own: &OwnIds) -> Result<(), Box<dyn Error>> {
     loop {
         let backend = (!monitor.finished).then_some("wayland");
         let active = backend.and_then(|_| monitor.toplevels.active_app(own));
-        publish(app, backend, active);
+        let open_apps = match backend {
+            Some(_) => monitor.toplevels.open_apps(own),
+            None => Vec::new(),
+        };
+        publish(app, backend, active, open_apps);
         for idle in monitor.idle_events.drain(..) {
             set_presence(app, Presence::Idle(idle));
         }
@@ -404,6 +418,22 @@ mod tests {
         assert!(!format!("{:?}", toplevels.windows).contains("Secret"));
         assert!(toplevels.event(&1, handle::Event::Closed));
         assert_eq!(toplevels.active_app(&own()), None);
+    }
+
+    #[test]
+    fn open_apps_list_every_window_once_even_in_the_background() {
+        let mut toplevels = Toplevels::default();
+        open(&mut toplevels, 1, "foot", false);
+        open(&mut toplevels, 2, "org.mozilla.firefox", true);
+        open(&mut toplevels, 3, "foot", false);
+        open(&mut toplevels, 4, "pop-out-desktop", false);
+        // A window whose app ID hasn't arrived yet is left out until "done" brings one.
+        toplevels.added(5);
+        assert_eq!(toplevels.open_apps(&own()), ["foot", "org.mozilla.firefox"]);
+        toplevels.closed(&1);
+        assert_eq!(toplevels.open_apps(&own()), ["foot", "org.mozilla.firefox"]);
+        toplevels.closed(&3);
+        assert_eq!(toplevels.open_apps(&own()), ["org.mozilla.firefox"]);
     }
 
     #[test]

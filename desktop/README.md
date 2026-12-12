@@ -4,7 +4,7 @@ pop_OUT runs a focus timer in a Tauri 2 window. It works offline and comes in Sp
 
 ## Focus with Pip
 
-1. Pick a preset under **Work apps**: **Work**, **Study** or **Project**. Each preset has its own list of work apps; **Rename** and **New preset** let you make your own. To fill the list, open a work app, switch back to pop_OUT, and select **Add** next to its name. Repeat for each work app.
+1. Pick a preset under **Work apps**: **Work**, **Study** or **Project**. Each preset has its own list of work apps; **Rename** and **New preset** let you make your own. To fill the list, select your work apps under **Open now**, which shows every app with an open window. For an app that isn't open yet, open it, switch back to pop_OUT and select **Add** next to its name.
 2. Enter a task and duration and start the session. Switch to an app in your list to start counting.
 3. Switch to a different app. The timer stops, and Pip sends a desktop notification that names your task after the selected delay (10, 30 or 60 seconds; 30 by default). If you stay away, Pip reminds you again every 2 minutes (or every 5, or never). Return to a work app and the reminder disappears; the timer continues from where you left off.
 4. When the time is up, pop_OUT sends a notification and shows how the session went: minutes focused, how often you drifted and your longest streak. The ready screen shows today's focus total.
@@ -25,7 +25,7 @@ The language, duration, reminder settings, presets and their work-app lists, the
 
 Away detection uses the compositor's idle notifications on Wayland (Sway, KDE Plasma, Hyprland and others) and the X server's idle-time alarms on X11. Screen locks come from systemd-logind and from the screensaver of GNOME, KDE, Xfce, Cinnamon and MATE. Desktops without these keep working; the timer just doesn't pause on its own.
 
-The detector processes local events. It does not subscribe to screenshots or record window titles, URLs, or text. The Wayland protocol also sends window titles; pop_OUT drops them without reading or storing them. [Wayland protocol](https://github.com/swaywm/wlr-protocols/blob/master/unstable/wlr-foreign-toplevel-management-unstable-v1.xml) · [X11 protocol](https://specifications.freedesktop.org/wm/latest-single/)
+The detector processes local events. It does not subscribe to screenshots or record window titles, URLs, or text. For **Open now** it reads the app ID (Wayland) or application class (X11) of each open window; that list is only shown, never saved. The Wayland protocol also sends window titles; pop_OUT drops them without reading or storing them. [Wayland protocol](https://github.com/swaywm/wlr-protocols/blob/master/unstable/wlr-foreign-toplevel-management-unstable-v1.xml) · [X11 protocol](https://specifications.freedesktop.org/wm/latest-single/)
 
 Notifications go straight to your desktop's notification service over the local D-Bus session bus. Linux notification settings can silence them. Pip also shows the reminder in the app while you are distracted.
 

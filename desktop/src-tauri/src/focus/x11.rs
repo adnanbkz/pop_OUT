@@ -1,5 +1,6 @@
 use super::{
-    clean_app_id, on_away_setting, parse_wm_class, publish, set_presence, OwnIds, Presence,
+    clean_app_id, on_away_setting, open_app_list, parse_wm_class, publish, set_presence, OwnIds,
+    Presence,
 };
 use std::{env, error::Error, sync::Arc};
 use tauri::AppHandle;
@@ -18,6 +19,7 @@ use x11rb::{
 x11rb::atom_manager! {
     Atoms: AtomsCookie {
         _NET_ACTIVE_WINDOW,
+        _NET_CLIENT_LIST,
         _NET_SUPPORTED,
         _NET_WM_PID,
     }
@@ -53,6 +55,29 @@ fn active_class(conn: &RustConnection, root: u32, atoms: &Atoms, own: &OwnIds) -
         .reply()
         .ok()?;
     clean_app_id(&parse_wm_class(&class.value)?, own)
+}
+
+/// The class of every window the window manager lists, for the picker. All requests go out
+/// before the first reply is read, so this takes one round trip however many windows are open.
+fn open_classes(conn: &RustConnection, root: u32, atoms: &Atoms, own: &OwnIds) -> Vec<String> {
+    let windows: Vec<u32> = conn
+        .get_property(false, root, atoms._NET_CLIENT_LIST, AtomEnum::WINDOW, 0, 4096)
+        .ok()
+        .and_then(|cookie| cookie.reply().ok())
+        .and_then(|reply| reply.value32().map(Iterator::collect))
+        .unwrap_or_default();
+    let cookies: Vec<_> = windows
+        .into_iter()
+        .filter_map(|window| {
+            conn.get_property(false, window, AtomEnum::WM_CLASS, AtomEnum::STRING, 0, 64)
+                .ok()
+        })
+        .collect();
+    let classes = cookies
+        .into_iter()
+        .filter_map(|cookie| cookie.reply().ok())
+        .filter_map(|reply| parse_wm_class(&reply.value));
+    open_app_list(classes, own)
 }
 
 fn to_int64(value: i64) -> Int64 {
@@ -167,32 +192,44 @@ pub fn watch(app: &AppHandle, own: &OwnIds) -> Result<(), Box<dyn Error>> {
         });
     }
 
-    let update = || -> Result<(), Box<dyn Error>> {
-        let supported = conn
-            .get_property(false, root, atoms._NET_SUPPORTED, AtomEnum::ATOM, 0, 1024)?
-            .reply()?;
-        let available = supported
-            .value32()
-            .is_some_and(|mut values| values.any(|atom: Atom| atom == atoms._NET_ACTIVE_WINDOW));
-        publish(
-            app,
-            available.then_some("x11"),
-            if available {
-                active_class(&conn, root, &atoms, own)
-            } else {
-                None
-            },
-        );
-        Ok(())
-    };
+    // The open-app list only changes when windows open or close, so switching apps reuses it.
+    let mut open_apps = Vec::new();
+    let update =
+        |open_apps: &mut Vec<String>, windows_changed: bool| -> Result<(), Box<dyn Error>> {
+            let supported = conn
+                .get_property(false, root, atoms._NET_SUPPORTED, AtomEnum::ATOM, 0, 1024)?
+                .reply()?;
+            let available = supported.value32().is_some_and(|mut values| {
+                values.any(|atom: Atom| atom == atoms._NET_ACTIVE_WINDOW)
+            });
+            if !available {
+                open_apps.clear();
+            } else if windows_changed {
+                *open_apps = open_classes(&conn, root, &atoms, own);
+            }
+            publish(
+                app,
+                available.then_some("x11"),
+                if available {
+                    active_class(&conn, root, &atoms, own)
+                } else {
+                    None
+                },
+                open_apps.clone(),
+            );
+            Ok(())
+        };
 
-    update()?;
+    update(&mut open_apps, true)?;
     loop {
         match conn.wait_for_event()? {
+            Event::PropertyNotify(event) if event.atom == atoms._NET_ACTIVE_WINDOW => {
+                update(&mut open_apps, false)?
+            }
             Event::PropertyNotify(event)
-                if event.atom == atoms._NET_ACTIVE_WINDOW || event.atom == atoms._NET_SUPPORTED =>
+                if event.atom == atoms._NET_CLIENT_LIST || event.atom == atoms._NET_SUPPORTED =>
             {
-                update()?
+                update(&mut open_apps, true)?
             }
             Event::SyncAlarmNotify(event) => {
                 if let Some(alarms) = alarms {

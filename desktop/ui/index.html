@@ -42,7 +42,9 @@
           <button id="delete-preset" type="button" class="secondary" data-copy="deletePreset">Borrar perfil</button>
         </div>
         <p id="picker-hint"></p>
-        <ul id="allowed-apps" aria-label="Aplicaciones de trabajo"></ul>
+        <ul id="allowed-apps" class="app-chips" aria-label="Aplicaciones de trabajo"></ul>
+        <p id="open-label" class="picker-label" data-copy="openApps" hidden>Abiertas ahora</p>
+        <ul id="open-apps" class="app-chips" aria-labelledby="open-label"></ul>
         <button id="add-app" type="button" class="secondary" hidden></button>
       </fieldset>
       <details id="more-settings" hidden>

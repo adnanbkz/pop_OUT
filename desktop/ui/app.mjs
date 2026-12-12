@@ -31,6 +31,8 @@ const activeApp = byId('active-app');
 const picker = byId('app-picker');
 const appList = byId('allowed-apps');
 const addApp = byId('add-app');
+const openLabel = byId('open-label');
+const openList = byId('open-apps');
 const presetRow = byId('preset-row');
 const presetSelect = byId('preset');
 const renamePreset = byId('rename-preset');
@@ -72,7 +74,7 @@ let nudgeNotification = null;
 let windowTitle = 'pop_OUT';
 let savedState = '';
 let snapshot = {
-  revision: -1, available: false, backend: null, active: null, lastExternal: null,
+  revision: -1, available: false, backend: null, active: null, lastExternal: null, openApps: [],
   idle: false, locked: false, idleAvailable: false,
 };
 let allowed = new Set();
@@ -129,6 +131,36 @@ function editPresetName(editing) {
   }
 }
 
+function addSelected(id) {
+  selectedApps.set(id.toLowerCase(), id);
+  saveApps();
+  updatePicker();
+  render();
+}
+
+/** Every open app not yet in the list, as one-click "+ app" buttons. */
+function updateOpenApps(labels) {
+  const offered = (snapshot.openApps ?? []).filter((id) => !selectedApps.has(id.toLowerCase()));
+  openLabel.hidden = offered.length === 0;
+  openList.replaceChildren(...offered.map((id, index) => {
+    const item = document.createElement('li');
+    const add = document.createElement('button');
+    add.type = 'button';
+    add.className = 'secondary';
+    add.textContent = '+ ' + id;
+    add.setAttribute('aria-label', labels.add + ' ' + id);
+    add.addEventListener('click', () => {
+      addSelected(id);
+      // Stay in this list, so several apps can be added in a row from the keyboard.
+      const next = openList.children[Math.min(index, openList.children.length - 1)];
+      (next?.firstElementChild ?? appList.lastElementChild?.firstElementChild ?? task).focus();
+    });
+    item.append(add);
+    return item;
+  }));
+  return offered;
+}
+
 function updatePicker() {
   const labels = copy[locale];
   const candidate = snapshot.lastExternal;
@@ -138,7 +170,10 @@ function updatePicker() {
   moreSettings.hidden = nudgeFields.hidden && awayField.hidden;
   byId('picker-hint').textContent = labels.picker;
   appList.setAttribute('aria-label', labels.apps);
-  addApp.hidden = !candidate || selectedApps.has(candidate.toLowerCase());
+  const offered = updateOpenApps(labels);
+  // The last app you used, in case it has closed since; an open one is already offered above.
+  addApp.hidden = !candidate || selectedApps.has(candidate.toLowerCase())
+    || offered.some((id) => id.toLowerCase() === candidate.toLowerCase());
   if (candidate) addApp.textContent = labels.add + ' ' + candidate;
 
   appList.replaceChildren();
@@ -164,7 +199,8 @@ function updatePicker() {
 function applySnapshot(next) {
   if (next.revision <= snapshot.revision) return;
   const pickerChanged = next.available !== snapshot.available || next.lastExternal !== snapshot.lastExternal
-    || next.backend !== snapshot.backend || next.idleAvailable !== snapshot.idleAvailable;
+    || next.backend !== snapshot.backend || next.idleAvailable !== snapshot.idleAvailable
+    || String(next.openApps) !== String(snapshot.openApps);
   if (next.backend && savedBackend !== next.backend) {
     savedBackend = next.backend;
     loadApps();
@@ -212,10 +248,7 @@ presetName.addEventListener('keydown', (event) => {
 addApp.addEventListener('click', () => {
   const candidate = snapshot.lastExternal;
   if (!candidate) return;
-  selectedApps.set(candidate.toLowerCase(), candidate);
-  saveApps();
-  updatePicker();
-  render();
+  addSelected(candidate);
   appList.lastElementChild.firstElementChild.focus();
 });
 
