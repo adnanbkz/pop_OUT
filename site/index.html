@@ -3,30 +3,29 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>pop_OUT — Living Focus Pet</title>
-  <meta name="description" content="pop_OUT — 100% offline, open-source focus pet for Windows, Android, iOS, Linux, and your browser." />
+  <title>pop_OUT — A living focus pet, now on your screen</title>
+  <meta name="description" content="pop_OUT is a 100% offline, open-source living focus pet for Windows, Android, iOS, Linux, and your browser." />
   <link rel="icon" type="image/png" href="assets/icon.png" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <!-- Fixed Neo-Brutalist Navbar -->
+  <!-- Frosted Sticky Header (Alcove-style zero harsh border) -->
   <header class="navbar" id="navbar">
     <div class="container nav-inner">
       <a href="#top" class="nav-brand" aria-label="pop_OUT Home">
-        <img src="assets/icon.png" alt="" class="nav-brand-icon" width="32" height="32" />
+        <span class="brand-squircle">
+          <img src="assets/icon.png" alt="" width="24" height="24" />
+        </span>
         <span class="nav-brand-name">pop_OUT</span>
+        <span class="version-pill">v0.2</span>
       </a>
 
-      <nav class="nav-links" id="navLinks" aria-label="Primary navigation">
-        <a href="#pets" class="nav-link" data-i18n="navPets">Pets</a>
-        <a href="#download" class="nav-link" data-i18n="navDownload">Download</a>
-        <a href="https://github.com/adnanbkz/pop_OUT" target="_blank" rel="noopener noreferrer" class="nav-link nav-github">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>
-          <span>GitHub</span>
-        </a>
-      </nav>
-
       <div class="nav-right">
+        <nav class="nav-links" id="navLinks" aria-label="Primary navigation">
+          <a href="#pets" class="nav-link" data-i18n="navPets">Pets</a>
+          <a href="https://github.com/adnanbkz/pop_OUT" target="_blank" rel="noopener noreferrer" class="nav-link">GitHub</a>
+        </nav>
+
         <div class="lang-switcher" role="group" aria-label="Language">
           <button type="button" class="lang-btn active" data-lang="en">EN</button>
           <button type="button" class="lang-btn" data-lang="es">ES</button>
@@ -34,312 +33,456 @@
           <button type="button" class="lang-btn" data-lang="ar">ع</button>
           <button type="button" class="lang-btn" data-lang="fr">FR</button>
         </div>
-        <button type="button" class="nav-hamburger" id="navHamburger" aria-label="Toggle menu" aria-expanded="false">
-          <span></span><span></span><span></span>
-        </button>
+
+        <a href="#download" class="nav-cta" data-i18n="navDownload">Download</a>
       </div>
     </div>
   </header>
 
   <main id="top">
-    <!-- ==================== 1. FRAMED CHECKERBOARD HERO ==================== -->
-    <section class="hero brutal-frame">
-      <div class="container hero-grid">
-        <div class="hero-copy">
-          <div class="hero-kicker-row">
-            <span class="kicker-tag" data-i18n="heroBadge">OPEN SOURCE · 100% OFFLINE</span>
-          </div>
-          <h1 class="hero-title" id="heroTitle">
-            Pop out of <span class="hl">autopilot</span>
-          </h1>
-          <p class="hero-description" data-i18n="heroDesc">
-            Your living focus pet on every screen.
-          </p>
+    <!-- ==================== 1. EDITORIAL HERO + LIVE INTERACTIVE DESKTOP ==================== -->
+    <section class="hero">
+      <div class="container hero-inner">
+        <h1 class="hero-title" id="heroTitle">
+          A living focus pet.<br />Now on your <span class="marker">screen</span>
+        </h1>
 
-          <div class="hero-actions">
-            <a href="#download" class="btn btn-primary ripple-btn">
-              <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3v10m0 0-4-4m4 4 4-4M4 16h12"/></svg>
-              <span data-i18n="heroCtaDownload">Download</span>
-            </a>
-            <button type="button" class="btn btn-secondary ripple-btn" id="heroTryBtn">
-              <svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M6 4.5a1 1 0 0 1 1.5-.86l8 4.86a1 1 0 0 1 0 1.72l-8 4.86A1 1 0 0 1 6 14.22V4.5Z"/></svg>
-              <span data-i18n="heroCtaTry">Try distraction</span>
-            </button>
-          </div>
-
-          <div class="hero-stats">
-            <div class="stat-item">
-              <span class="stat-number">~9 MB</span>
-              <span class="stat-label" data-i18n="statSizeLabel">Rust</span>
-            </div>
-            <div class="stat-item">
-              <span class="stat-number">~0%</span>
-              <span class="stat-label" data-i18n="statCpuLabel">Idle CPU</span>
-            </div>
-            <div class="stat-item">
-              <span class="stat-number">100%</span>
-              <span class="stat-label" data-i18n="statLocalLabel">Offline</span>
-            </div>
-          </div>
+        <div class="hero-actions">
+          <a href="#download" class="pill-btn pill-primary">
+            <svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3v10m0 0-3.8-3.8M10 13l3.8-3.8M4 16h12"/></svg>
+            <span data-i18n="heroCtaDownload">Download Free</span>
+          </a>
+          <a href="https://github.com/adnanbkz/pop_OUT" target="_blank" rel="noopener noreferrer" class="pill-btn pill-sand">
+            <span data-i18n="heroCtaOpen">100% Offline</span>
+            <span class="mini-dark-tag">MIT</span>
+          </a>
         </div>
 
-        <!-- Right: Live Animated Companion Stage -->
-        <div class="hero-stage">
-          <div class="pet-stage-arena">
-            <div class="hearts-layer" id="heroHearts" aria-hidden="true"></div>
-            <button type="button" class="hero-pet-btn" id="heroPetBtn" aria-label="Pat pet">
-              <span class="pet-sprite hero-sprite" id="heroSprite" data-pet="pip" data-mood="idle"></span>
-            </button>
-            <div class="speech-bubble" id="heroBubble" role="status" aria-live="polite">
-              <span class="speech-arrow" aria-hidden="true"></span>
-              <p id="heroBubbleText">Locked in! Tap to pat.</p>
+        <!-- LIVE INTERACTIVE DESKTOP SIMULATOR -->
+        <div class="desktop-wrap">
+          <div class="desktop-stage" id="desktopStage" data-wallpaper="twilight" dir="ltr">
+            <!-- Layered Atmospheric Vector Wallpaper (100% offline, 4K crisp) -->
+            <svg class="desktop-wallpaper" viewBox="0 0 1200 680" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+              <defs>
+                <linearGradient id="wpSky" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" class="wp-stop-1" />
+                  <stop offset="52%" class="wp-stop-2" />
+                  <stop offset="100%" class="wp-stop-3" />
+                </linearGradient>
+                <radialGradient id="wpGlow" cx="62%" cy="76%" r="58%">
+                  <stop offset="0%" class="wp-glow-1" />
+                  <stop offset="100%" class="wp-glow-2" />
+                </radialGradient>
+              </defs>
+              <rect width="1200" height="680" fill="url(#wpSky)" />
+              <rect width="1200" height="680" fill="url(#wpGlow)" />
+              <path class="wp-hill-1" d="M0 410 C190 300 350 385 570 330 C770 280 960 355 1200 280 L1200 680 L0 680 Z" />
+              <path class="wp-hill-2" d="M0 485 C230 390 420 465 670 405 C910 348 1060 430 1200 385 L1200 680 L0 680 Z" />
+              <path class="wp-hill-3" d="M0 565 C280 485 540 555 830 495 C1010 460 1110 515 1200 490 L1200 680 L0 680 Z" />
+            </svg>
+
+            <!-- Top Translucent Menu Bar + Morphing Dynamic Island -->
+            <div class="os-menubar">
+              <div class="menubar-pill focus-status-pill" id="focusStatusPill" data-state="focus">
+                <span class="status-dot" aria-hidden="true"></span>
+                <span class="timer-readout" id="simTimer">24:58</span>
+                <span class="status-word" id="simStatusLabel" data-i18n="simFocusing">Focus</span>
+              </div>
+
+              <div class="dynamic-island" id="dynamicIsland" role="status" aria-live="polite">
+                <span class="island-dot" id="islandDot" aria-hidden="true"></span>
+                <span class="island-text" id="islandText">pop_OUT</span>
+              </div>
+
+              <div class="menubar-right">
+                <button type="button" class="menubar-pill shield-toggle-btn" id="shieldToggleBtn" aria-pressed="false">
+                  <svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2.5 16.5 5v4.5c0 3.9-2.7 6.8-6.5 8-3.8-1.2-6.5-4.1-6.5-8V5L10 2.5Z"/></svg>
+                  <span id="shieldToggleLabel" data-i18n="shieldOff">Shield: Off</span>
+                </button>
+                <button type="button" class="menubar-pill wallpaper-btn" id="wallpaperBtn" title="Switch wallpaper" aria-label="Switch wallpaper">
+                  <span class="wp-swatch" aria-hidden="true"></span>
+                </button>
+                <span class="menubar-clock" id="simClock">13:14</span>
+              </div>
+            </div>
+
+            <!-- Confetti burst layer for celebration -->
+            <div class="confetti-layer" id="confettiLayer" aria-hidden="true"></div>
+
+            <!-- Simulated App Window -->
+            <div class="os-window" id="simWindow" data-app="code">
+              <div class="win-titlebar">
+                <div class="traffic-lights" aria-hidden="true">
+                  <span class="tl red"></span>
+                  <span class="tl yellow"></span>
+                  <span class="tl green"></span>
+                </div>
+                <span class="win-title" id="simWinTitle">focus_engine.rs — VS Code</span>
+                <span class="win-tag" id="simWinTag" data-i18n="tagAllowed">Focus</span>
+              </div>
+
+              <!-- App Screen 1: VS Code -->
+              <div class="win-body app-view active" data-app-view="code">
+                <div class="code-line"><span class="ln">01</span><span class="kw">pub fn</span> <span class="fn">on_window_focus</span>(app: &amp;<span class="ty">str</span>) -&gt; <span class="ty">Mood</span> {</div>
+                <div class="code-line"><span class="ln">02</span>  <span class="kw">if</span> is_distraction(app) {</div>
+                <div class="code-line"><span class="ln">03</span>    timer.<span class="fn">pause</span>();</div>
+                <div class="code-line"><span class="ln">04</span>    <span class="kw">return</span> <span class="ty">Mood</span>::<span class="str">Alert</span>;</div>
+                <div class="code-line"><span class="ln">05</span>  }</div>
+                <div class="code-line"><span class="ln">06</span>  <span class="ty">Mood</span>::<span class="str">Flow</span> <span class="cm">// ~0% idle CPU</span></div>
+                <div class="code-line"><span class="ln">07</span>}</div>
+              </div>
+
+              <!-- App Screen 2: Figma -->
+              <div class="win-body app-view" data-app-view="figma">
+                <div class="figma-canvas">
+                  <div class="figma-card">
+                    <span class="figma-badge">Frame 01</span>
+                    <div class="figma-shapes">
+                      <span class="fg-orb"></span>
+                      <div class="fg-bars">
+                        <span class="fg-bar long"></span>
+                        <span class="fg-bar short"></span>
+                      </div>
+                    </div>
+                  </div>
+                  <span class="figma-cursor">✦ Pip</span>
+                </div>
+              </div>
+
+              <!-- App Screen 3: YouTube (Distraction!) -->
+              <div class="win-body app-view" data-app-view="youtube">
+                <div class="yt-player">
+                  <div class="yt-thumb">
+                    <span class="yt-play-btn" aria-hidden="true">▶</span>
+                    <span class="yt-duration">10:00:00</span>
+                  </div>
+                  <div class="yt-meta">
+                    <strong data-i18n="ytVideoTitle">10 Hours of Cats Knocking Over Cups</strong>
+                    <span>4.8M views · Autoplay</span>
+                  </div>
+                  <div class="yt-bar"><span class="yt-progress"></span></div>
+                </div>
+              </div>
+
+              <!-- App Screen 4: Discord (Distraction!) -->
+              <div class="win-body app-view" data-app-view="discord">
+                <div class="dc-chat">
+                  <div class="dc-msg">
+                    <span class="dc-avatar av1">A</span>
+                    <div><strong>alex</strong> <span class="dc-ping">@everyone</span> <span data-i18n="dcMsg1">check this meme real quick 😂</span></div>
+                  </div>
+                  <div class="dc-msg">
+                    <span class="dc-avatar av2">M</span>
+                    <div><strong>milo</strong> <span data-i18n="dcMsg2">hopping on ranked in 5 min?</span></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Living Draggable Floating Pet inside the Desktop -->
+            <div class="desktop-pet" id="desktopPet" data-pos="rest">
+              <div class="pet-nudge-bubble" id="petBubble" hidden>
+                <p id="petBubbleText">Hey! YouTube?</p>
+                <div class="bubble-actions" id="petBubbleActions" hidden>
+                  <button type="button" class="bubble-act primary" id="bubbleBackBtn" data-i18n="btnBack">Back</button>
+                  <button type="button" class="bubble-act" id="bubbleShieldBtn" data-i18n="btnShield">Shield</button>
+                </div>
+              </div>
+
+              <div class="pet-hearts" id="petHearts" aria-hidden="true"></div>
+
+              <button type="button" class="desktop-pet-btn" id="desktopPetBtn" aria-label="Pat or drag pet">
+                <span class="pet-sprite stage-sprite" id="desktopPetSprite" data-pet="pip" data-mood="idle"></span>
+              </button>
+
+              <span class="pet-ground-shadow" aria-hidden="true"></span>
+              <span class="pet-mini-pill" id="petMiniPill">Pip</span>
+            </div>
+
+            <!-- Frosted Bottom App Dock -->
+            <div class="os-dock" role="toolbar" aria-label="Desktop apps">
+              <button type="button" class="dock-item active" data-dock-app="code" title="VS Code">
+                <span class="dock-icon icon-code">
+                  <svg viewBox="0 0 24 24" width="26" height="26" fill="none" aria-hidden="true"><path d="M17.5 3.5 9.2 11.4 5.3 8.4 3.5 9.7v4.6l1.8 1.3 3.9-3 8.3 7.9 3-1.5V5l-3-1.5Zm0 4.5v8l-4.6-4 4.6-4Z" fill="#fff"/></svg>
+                </span>
+                <span class="dock-dot" aria-hidden="true"></span>
+              </button>
+
+              <button type="button" class="dock-item" data-dock-app="figma" title="Figma">
+                <span class="dock-icon icon-figma">
+                  <svg viewBox="0 0 24 24" width="24" height="24" fill="none" aria-hidden="true"><path d="M9 3h3v6H9a3 3 0 0 1 0-6Z" fill="#F24E1E"/><path d="M12 3h3a3 3 0 0 1 0 6h-3V3Z" fill="#FF7262"/><path d="M12 9h3a3 3 0 1 1 0 6h-3V9Z" fill="#1ABCFE"/><path d="M9 9h3v6H9a3 3 0 0 1 0-6Z" fill="#A259FF"/><path d="M9 15h3v3a3 3 0 1 1-3-3Z" fill="#0ACF83"/></svg>
+                </span>
+                <span class="dock-dot" aria-hidden="true"></span>
+              </button>
+
+              <button type="button" class="dock-item" data-dock-app="youtube" title="YouTube">
+                <span class="dock-icon icon-youtube">
+                  <svg viewBox="0 0 24 24" width="26" height="26" fill="none" aria-hidden="true"><rect x="2" y="5.5" width="20" height="13" rx="4" fill="#fff"/><path d="m10 9.2 5.2 2.8L10 14.8V9.2Z" fill="#EF4444"/></svg>
+                </span>
+                <span class="dock-badge" id="ytBadge">1</span>
+                <span class="dock-dot" aria-hidden="true"></span>
+              </button>
+
+              <button type="button" class="dock-item" data-dock-app="discord" title="Discord">
+                <span class="dock-icon icon-discord">
+                  <svg viewBox="0 0 24 24" width="24" height="24" fill="#fff" aria-hidden="true"><path d="M19.3 5.8a15.3 15.3 0 0 0-3.8-1.2l-.5 1a14 14 0 0 0-6 0l-.5-1a15.3 15.3 0 0 0-3.8 1.2C2.3 9.4 1.6 13 2 16.5a15.5 15.5 0 0 0 4.7 2.4l1-1.6a10 10 0 0 1-1.6-.8l.4-.3a11 11 0 0 0 11 0l.4.3c-.5.3-1 .6-1.6.8l1 1.6a15.5 15.5 0 0 0 4.7-2.4c.5-4-.8-7.5-2.7-10.7ZM8.8 14.3c-.9 0-1.6-.8-1.6-1.8s.7-1.8 1.6-1.8 1.6.8 1.6 1.8-.7 1.8-1.6 1.8Zm6.4 0c-.9 0-1.6-.8-1.6-1.8s.7-1.8 1.6-1.8 1.6.8 1.6 1.8-.7 1.8-1.6 1.8Z"/></svg>
+                </span>
+                <span class="dock-badge" id="dcBadge">3</span>
+                <span class="dock-dot" aria-hidden="true"></span>
+              </button>
+
+              <span class="dock-divider" aria-hidden="true"></span>
+
+              <button type="button" class="dock-item" id="dockCelebrateBtn" title="Complete focus goal">
+                <span class="dock-icon icon-goal">
+                  <svg viewBox="0 0 24 24" width="22" height="22" fill="#fff" aria-hidden="true"><path d="m12 2.5 2.7 5.7 6.3.9-4.5 4.4 1.1 6.2L12 16.7l-5.6 3 1.1-6.2L3 9.1l6.3-.9L12 2.5Z"/></svg>
+                </span>
+              </button>
             </div>
           </div>
 
-          <div class="stage-controls">
-            <div class="control-row" role="group" aria-label="Choose companion">
-              <button type="button" class="brutal-chip active" data-hero-pet="pip">Pip</button>
-              <button type="button" class="brutal-chip" data-hero-pet="boba">Boba</button>
-              <button type="button" class="brutal-chip" data-hero-pet="bitty">Bitty</button>
-              <button type="button" class="brutal-chip" data-hero-pet="byte">Byte</button>
-              <button type="button" class="brutal-chip" data-hero-pet="kuma">Kuma</button>
-              <button type="button" class="brutal-chip" data-hero-pet="axo">Axo</button>
-            </div>
-            <div class="control-row" role="group" aria-label="Test pet reaction">
-              <button type="button" class="brutal-chip mood-chip active" data-demo-scene="focus" data-i18n="demoFocus">Focus</button>
-              <button type="button" class="brutal-chip mood-chip" data-demo-scene="youtube" data-i18n="demoYoutube">YouTube!</button>
-              <button type="button" class="brutal-chip mood-chip" data-demo-scene="shield" data-i18n="demoShield">Shield!</button>
-              <button type="button" class="brutal-chip mood-chip" data-demo-scene="done" data-i18n="demoGoal">Goal!</button>
-            </div>
-          </div>
+          <p class="interactive-hint" data-i18n="psstHint">▸ Psst… click YouTube, toggle Shield, or drag the pet!</p>
         </div>
       </div>
     </section>
 
-    <!-- ==================== 2. LIVE COMPANIONS SHOWCASE ==================== -->
-    <section id="pets" class="pets-showcase brutal-frame">
+    <!-- ==================== 2. OPEN BORDERLESS 10-PET PLAYGROUND ==================== -->
+    <section id="pets" class="pets-section">
       <div class="container">
-        <div class="pets-head">
-          <h2 class="section-title" data-i18n="petsTitle">10 Pets · 3 Styles</h2>
-          <div class="pets-controls-stack">
-            <div class="mood-bar" role="group" aria-label="Companion art style">
-              <button type="button" class="brutal-chip active" data-showcase-style="all" data-i18n="styleAll">All (10)</button>
-              <button type="button" class="brutal-chip" data-showcase-style="cozy" data-i18n="styleCozy">Cozy</button>
-              <button type="button" class="brutal-chip" data-showcase-style="pixel" data-i18n="stylePixel">Pixel 16-bit</button>
-              <button type="button" class="brutal-chip" data-showcase-style="studio" data-i18n="styleStudio">Studio 2D</button>
+        <div class="section-head">
+          <h2 class="section-title" data-i18n="petsTitle">10 pets. 3 styles.</h2>
+          <div class="segmented-controls">
+            <div class="seg-group" role="group" aria-label="Art style">
+              <button type="button" class="seg-btn active" data-showcase-style="all" data-i18n="styleAll">All</button>
+              <button type="button" class="seg-btn" data-showcase-style="cozy" data-i18n="styleCozy">Cozy</button>
+              <button type="button" class="seg-btn" data-showcase-style="pixel" data-i18n="stylePixel">Pixel 16-bit</button>
+              <button type="button" class="seg-btn" data-showcase-style="studio" data-i18n="styleStudio">Studio 2D</button>
             </div>
-            <div class="mood-bar" role="group" aria-label="Preview mood">
-              <button type="button" class="brutal-chip mood-chip active" data-showcase-mood="idle" data-i18n="moodIdle">Idle</button>
-              <button type="button" class="brutal-chip mood-chip" data-showcase-mood="happy" data-i18n="moodHappy">Happy</button>
-              <button type="button" class="brutal-chip mood-chip" data-showcase-mood="alert" data-i18n="moodAlert">Alert</button>
-              <button type="button" class="brutal-chip mood-chip" data-showcase-mood="annoyed" data-i18n="moodAnnoyed">Annoyed</button>
-              <button type="button" class="brutal-chip mood-chip" data-showcase-mood="celebrate" data-i18n="moodCelebrate">Celebrate</button>
+            <div class="seg-group mood-seg" role="group" aria-label="Mood">
+              <button type="button" class="seg-btn active" data-showcase-mood="idle" data-i18n="moodIdle">Idle</button>
+              <button type="button" class="seg-btn" data-showcase-mood="happy" data-i18n="moodHappy">Happy</button>
+              <button type="button" class="seg-btn" data-showcase-mood="alert" data-i18n="moodAlert">Alert</button>
+              <button type="button" class="seg-btn" data-showcase-mood="annoyed" data-i18n="moodAnnoyed">Grumpy</button>
+              <button type="button" class="seg-btn" data-showcase-mood="celebrate" data-i18n="moodCelebrate">Party</button>
             </div>
           </div>
         </div>
 
-        <div class="pets-grid">
-          <button type="button" class="pet-showcase-card reveal selected" data-style="cozy" data-pick-pet="pip">
-            <span class="pet-sprite showcase-sprite" data-pet="pip" data-mood="idle"></span>
-            <h3>Pip</h3>
-            <span class="pet-tag" data-i18n="petPipTag">SPROUT</span>
+        <div class="pets-shelf">
+          <button type="button" class="pet-pedestal selected" data-style="cozy" data-pick-pet="pip">
+            <span class="pet-sprite shelf-sprite" data-pet="pip" data-mood="idle"></span>
+            <span class="pedestal-shadow" aria-hidden="true"></span>
+            <strong>Pip</strong>
+            <span class="pet-sub" data-i18n="petPipTag">Sprout</span>
           </button>
-          <button type="button" class="pet-showcase-card reveal" data-style="cozy" data-pick-pet="miso">
-            <span class="pet-sprite showcase-sprite" data-pet="miso" data-mood="idle"></span>
-            <h3>Miso</h3>
-            <span class="pet-tag" data-i18n="petMisoTag">CAT</span>
+
+          <button type="button" class="pet-pedestal" data-style="cozy" data-pick-pet="miso">
+            <span class="pet-sprite shelf-sprite" data-pet="miso" data-mood="idle"></span>
+            <span class="pedestal-shadow" aria-hidden="true"></span>
+            <strong>Miso</strong>
+            <span class="pet-sub" data-i18n="petMisoTag">Cat</span>
           </button>
-          <button type="button" class="pet-showcase-card reveal" data-style="cozy" data-pick-pet="ollie">
-            <span class="pet-sprite showcase-sprite" data-pet="ollie" data-mood="idle"></span>
-            <h3>Ollie</h3>
-            <span class="pet-tag" data-i18n="petOllieTag">OWL</span>
+
+          <button type="button" class="pet-pedestal" data-style="cozy" data-pick-pet="ollie">
+            <span class="pet-sprite shelf-sprite" data-pet="ollie" data-mood="idle"></span>
+            <span class="pedestal-shadow" aria-hidden="true"></span>
+            <strong>Ollie</strong>
+            <span class="pet-sub" data-i18n="petOllieTag">Owl</span>
           </button>
-          <button type="button" class="pet-showcase-card reveal" data-style="cozy" data-pick-pet="boba">
-            <span class="pet-sprite showcase-sprite" data-pet="boba" data-mood="idle"></span>
-            <h3>Boba</h3>
-            <span class="pet-tag" data-i18n="petBobaTag">CAPYBARA</span>
+
+          <button type="button" class="pet-pedestal" data-style="cozy" data-pick-pet="boba">
+            <span class="pet-sprite shelf-sprite" data-pet="boba" data-mood="idle"></span>
+            <span class="pedestal-shadow" aria-hidden="true"></span>
+            <strong>Boba</strong>
+            <span class="pet-sub" data-i18n="petBobaTag">Capybara</span>
           </button>
-          <button type="button" class="pet-showcase-card reveal" data-style="cozy" data-pick-pet="kero">
-            <span class="pet-sprite showcase-sprite" data-pet="kero" data-mood="idle"></span>
-            <h3>Kero</h3>
-            <span class="pet-tag" data-i18n="petKeroTag">FROG</span>
+
+          <button type="button" class="pet-pedestal" data-style="cozy" data-pick-pet="kero">
+            <span class="pet-sprite shelf-sprite" data-pet="kero" data-mood="idle"></span>
+            <span class="pedestal-shadow" aria-hidden="true"></span>
+            <strong>Kero</strong>
+            <span class="pet-sub" data-i18n="petKeroTag">Frog</span>
           </button>
-          <button type="button" class="pet-showcase-card reveal" data-style="pixel" data-pick-pet="bitty">
-            <span class="pet-sprite showcase-sprite" data-pet="bitty" data-mood="idle"></span>
-            <h3>Bitty</h3>
-            <span class="pet-tag" data-i18n="petBittyTag">SHIBA</span>
+
+          <button type="button" class="pet-pedestal" data-style="pixel" data-pick-pet="bitty">
+            <span class="pet-sprite shelf-sprite" data-pet="bitty" data-mood="idle"></span>
+            <span class="pedestal-shadow" aria-hidden="true"></span>
+            <strong>Bitty</strong>
+            <span class="pet-sub" data-i18n="petBittyTag">16-bit Shiba</span>
           </button>
-          <button type="button" class="pet-showcase-card reveal" data-style="pixel" data-pick-pet="byte">
-            <span class="pet-sprite showcase-sprite" data-pet="byte" data-mood="idle"></span>
-            <h3>Byte</h3>
-            <span class="pet-tag" data-i18n="petByteTag">ROBOT</span>
+
+          <button type="button" class="pet-pedestal" data-style="pixel" data-pick-pet="byte">
+            <span class="pet-sprite shelf-sprite" data-pet="byte" data-mood="idle"></span>
+            <span class="pedestal-shadow" aria-hidden="true"></span>
+            <strong>Byte</strong>
+            <span class="pet-sub" data-i18n="petByteTag">16-bit Robot</span>
           </button>
-          <button type="button" class="pet-showcase-card reveal" data-style="pixel" data-pick-pet="nori">
-            <span class="pet-sprite showcase-sprite" data-pet="nori" data-mood="idle"></span>
-            <h3>Nori</h3>
-            <span class="pet-tag" data-i18n="petNoriTag">BLACK CAT</span>
+
+          <button type="button" class="pet-pedestal" data-style="pixel" data-pick-pet="nori">
+            <span class="pet-sprite shelf-sprite" data-pet="nori" data-mood="idle"></span>
+            <span class="pedestal-shadow" aria-hidden="true"></span>
+            <strong>Nori</strong>
+            <span class="pet-sub" data-i18n="petNoriTag">16-bit Cat</span>
           </button>
-          <button type="button" class="pet-showcase-card reveal" data-style="studio" data-pick-pet="kuma">
-            <span class="pet-sprite showcase-sprite" data-pet="kuma" data-mood="idle"></span>
-            <h3>Kuma</h3>
-            <span class="pet-tag" data-i18n="petKumaTag">RED PANDA</span>
+
+          <button type="button" class="pet-pedestal" data-style="studio" data-pick-pet="kuma">
+            <span class="pet-sprite shelf-sprite" data-pet="kuma" data-mood="idle"></span>
+            <span class="pedestal-shadow" aria-hidden="true"></span>
+            <strong>Kuma</strong>
+            <span class="pet-sub" data-i18n="petKumaTag">Red Panda</span>
           </button>
-          <button type="button" class="pet-showcase-card reveal" data-style="studio" data-pick-pet="axo">
-            <span class="pet-sprite showcase-sprite" data-pet="axo" data-mood="idle"></span>
-            <h3>Axo</h3>
-            <span class="pet-tag" data-i18n="petAxoTag">AXOLOTL</span>
+
+          <button type="button" class="pet-pedestal" data-style="studio" data-pick-pet="axo">
+            <span class="pet-sprite shelf-sprite" data-pet="axo" data-mood="idle"></span>
+            <span class="pedestal-shadow" aria-hidden="true"></span>
+            <strong>Axo</strong>
+            <span class="pet-sub" data-i18n="petAxoTag">Axolotl</span>
           </button>
-          <a href="https://github.com/adnanbkz/pop_OUT/blob/main/docs/PET_FORMAT.md" target="_blank" rel="noopener noreferrer" class="pet-showcase-card custom-pet-card reveal" data-style="all">
-            <span class="custom-plus" aria-hidden="true">+</span>
-            <h3 data-i18n="petCustomTitle">Your Pet</h3>
-            <span class="pet-tag" data-i18n="petCustomTag">4×5 PNG</span>
+        </div>
+
+        <div class="custom-pet-row">
+          <a href="https://github.com/adnanbkz/pop_OUT/blob/main/docs/PET_FORMAT.md" target="_blank" rel="noopener noreferrer" class="custom-pet-pill">
+            <span aria-hidden="true">+</span>
+            <span data-i18n="petCustomCta">Import any 4×5 PNG sprite</span>
           </a>
         </div>
       </div>
     </section>
 
-    <!-- ==================== 3. VISUAL ICON HIGHLIGHTS (ZERO PROSE) ==================== -->
-    <section id="features" class="features-strip brutal-frame" aria-label="Highlights">
+    <!-- ==================== 3. ALCOVE-STYLE BORDERLESS 4×2 ICON CLUSTER ==================== -->
+    <section class="highlights-section" aria-label="Highlights">
       <div class="container">
-        <div class="highlights-grid">
-          <div class="highlight-tile reveal">
-            <div class="feature-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9 10h.01M15 10h.01M9.5 15a3.5 3.5 0 0 0 5 0"/></svg>
-            </div>
-            <span data-i18n="feat1Title">Floating Pet</span>
+        <div class="alcove-grid">
+          <div class="alcove-item">
+            <svg viewBox="0 0 36 36" width="38" height="38" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="18" r="12.5"/><circle cx="13.8" cy="15.5" r="1.2" fill="currentColor" stroke="none"/><circle cx="22.2" cy="15.5" r="1.2" fill="currentColor" stroke="none"/><path d="M14 21.5a4.5 4.5 0 0 0 8 0"/></svg>
+            <span data-i18n="feat1">Floating<br />desktop pet</span>
           </div>
 
-          <div class="highlight-tile reveal">
-            <div class="feature-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5 19.5 5.5v5.5c0 4.8-3.2 8.4-7.5 10-4.3-1.6-7.5-5.2-7.5-10V5.5L12 2.5Z"/><path d="m8.8 12.2 2.2 2.2 4.3-4.5"/></svg>
-            </div>
-            <span data-i18n="feat3Title">Focus Shield</span>
+          <div class="alcove-item">
+            <svg viewBox="0 0 36 36" width="38" height="38" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 4.5 29.5 9v8.5c0 7.2-4.8 12.6-11.5 14.8C11.3 30.1 6.5 24.7 6.5 17.5V9L18 4.5Z"/><path d="m13.5 18.2 3.2 3.2 6.2-6.5"/></svg>
+            <span data-i18n="feat2">Instant<br />Focus Shield</span>
           </div>
 
-          <div class="highlight-tile reveal">
-            <div class="feature-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8Z"/></svg>
-            </div>
-            <span data-i18n="feat2Title">~0% CPU Rust</span>
+          <div class="alcove-item">
+            <svg viewBox="0 0 36 36" width="38" height="38" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="11" width="24" height="14" rx="7"/><circle cx="13.5" cy="18" r="3" fill="currentColor" stroke="none"/><path d="M20 18h5"/></svg>
+            <span data-i18n="feat3">Dynamic<br />Island iOS</span>
           </div>
 
-          <div class="highlight-tile reveal">
-            <div class="feature-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
-            </div>
-            <span data-i18n="feat4Title">70 App Icons</span>
+          <div class="alcove-item">
+            <svg viewBox="0 0 36 36" width="38" height="38" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9.5" y="4.5" width="17" height="27" rx="4"/><path d="M15.5 27.5h5"/></svg>
+            <span data-i18n="feat4">Android<br />pet overlay</span>
           </div>
 
-          <div class="highlight-tile reveal">
-            <div class="feature-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.6 5.4 6 .8-4.3 4.2 1 6-5.3-2.8-5.3 2.8 1-6-4.3-4.2 6-.8L12 3Z"/></svg>
-            </div>
-            <span data-i18n="feat5Title">Custom Sprites</span>
+          <div class="alcove-item">
+            <svg viewBox="0 0 36 36" width="38" height="38" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="10.5" height="10.5" rx="3"/><rect x="20" y="5.5" width="10.5" height="10.5" rx="3"/><rect x="5.5" y="20" width="10.5" height="10.5" rx="3"/><rect x="20" y="20" width="10.5" height="10.5" rx="3"/></svg>
+            <span data-i18n="feat5">70 real<br />app icons</span>
           </div>
 
-          <div class="highlight-tile reveal">
-            <div class="feature-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="1"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
-            </div>
-            <span data-i18n="feat6Title">100% Offline</span>
+          <div class="alcove-item">
+            <svg viewBox="0 0 36 36" width="38" height="38" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18 5 3.6 7.4 8.2 1.2-5.9 5.8 1.4 8.1L18 23.6l-7.3 3.9 1.4-8.1-5.9-5.8 8.2-1.2L18 5Z"/></svg>
+            <span data-i18n="feat6">Custom<br />2D sprites</span>
+          </div>
+
+          <div class="alcove-item">
+            <svg viewBox="0 0 36 36" width="38" height="38" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="16" width="22" height="14.5" rx="4"/><path d="M12.5 16v-4.5a5.5 5.5 0 0 1 11 0V16"/></svg>
+            <span data-i18n="feat7">100% offline<br />zero tracking</span>
+          </div>
+
+          <div class="alcove-item circled-item">
+            <svg viewBox="0 0 36 36" width="38" height="38" fill="currentColor" aria-hidden="true"><path d="M20.2 3.8 8.6 19.6h8.2l-1.5 12.6 12.1-16.2h-8.3l1.1-12.2Z"/></svg>
+            <span class="circled-label" id="feat8Label">
+              <span data-i18n="feat8Top">Blazing fast</span><br />
+              <span class="hand-circle">
+                <span data-i18n="feat8Bot">~0% idle CPU</span>
+                <svg class="hand-loop" viewBox="0 0 180 50" preserveAspectRatio="none" fill="none" aria-hidden="true"><path d="M12 31C4 17 28 5 90 5c62 0 85 11 82 23-3 13-44 17-92 16-46-1-73-8-68-19" stroke="#9B6AF5" stroke-width="2.6" vector-effect="non-scaling-stroke" stroke-linecap="round"/></svg>
+              </span>
+            </span>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- ==================== 4. DARK SLATE GLASS DOWNLOAD HUB ==================== -->
+    <!-- ==================== 4. SCULPTED FLOATING DOWNLOAD CAPSULE ==================== -->
     <section id="download" class="download-section">
       <div class="container">
-        <h2 class="section-title light" data-i18n="dlTitle">Download</h2>
-
-        <div class="download-grid">
-          <!-- Windows -->
-          <div class="download-card reveal">
-            <div class="dl-os-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="44" height="44" fill="currentColor"><path d="M2 3.7 10.6 2.5v8.8H2V3.7Zm9.8-1.4L22 1v10.3H11.8V2.3ZM2 12.6h8.6v8.8L2 20.2v-7.6Zm9.8 0H22V23l-10.2-1.4v-9Z"/></svg>
-            </div>
-            <h3>Windows</h3>
-            <span class="dl-pill">EXE · ~9 MB</span>
-            <a href="https://github.com/adnanbkz/pop_OUT/actions/workflows/windows-desktop.yml" target="_blank" rel="noopener noreferrer" class="btn btn-amber ripple-btn" data-i18n="dlGet">Get</a>
+        <div class="download-capsule">
+          <div class="capsule-head">
+            <h2 data-i18n="dlTitle">Download pop_OUT</h2>
+            <span class="capsule-badge" data-i18n="dlBadge">Free · Open Source · MIT</span>
           </div>
 
-          <!-- Android -->
-          <div class="download-card reveal">
-            <div class="dl-os-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="44" height="44" fill="currentColor"><path d="M17.6 9.48 19.44 6.3a.63.63 0 0 0-.23-.86.63.63 0 0 0-.86.23l-1.87 3.23A11.43 11.43 0 0 0 12 8a11.43 11.43 0 0 0-4.48.9L5.65 5.67a.63.63 0 0 0-.86-.23.63.63 0 0 0-.23.86L6.4 9.48A10.78 10.78 0 0 0 1 18h22a10.78 10.78 0 0 0-5.4-8.52ZM7 15.25a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5Zm10 0a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5Z"/></svg>
-            </div>
-            <h3>Android</h3>
-            <span class="dl-pill">APK · Compose</span>
-            <a href="https://github.com/adnanbkz/pop_OUT/actions/workflows/android-app.yml" target="_blank" rel="noopener noreferrer" class="btn btn-amber ripple-btn" data-i18n="dlGet">Get</a>
+          <div class="platform-row">
+            <a href="https://github.com/adnanbkz/pop_OUT/actions/workflows/windows-desktop.yml" target="_blank" rel="noopener noreferrer" class="platform-tile">
+              <span class="plat-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="30" height="30" fill="currentColor"><path d="M2 3.7 10.6 2.5v8.8H2V3.7Zm9.8-1.4L22 1v10.3H11.8V2.3ZM2 12.6h8.6v8.8L2 20.2v-7.6Zm9.8 0H22V23l-10.2-1.4v-9Z"/></svg>
+              </span>
+              <strong>Windows</strong>
+              <span class="plat-meta">EXE · ~9 MB</span>
+            </a>
+
+            <a href="https://github.com/adnanbkz/pop_OUT/actions/workflows/android-app.yml" target="_blank" rel="noopener noreferrer" class="platform-tile">
+              <span class="plat-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="30" height="30" fill="currentColor"><path d="M17.6 9.48 19.44 6.3a.63.63 0 0 0-.23-.86.63.63 0 0 0-.86.23l-1.87 3.23A11.43 11.43 0 0 0 12 8a11.43 11.43 0 0 0-4.48.9L5.65 5.67a.63.63 0 0 0-.86-.23.63.63 0 0 0-.23.86L6.4 9.48A10.78 10.78 0 0 0 1 18h22a10.78 10.78 0 0 0-5.4-8.52ZM7 15.25a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5Zm10 0a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5Z"/></svg>
+              </span>
+              <strong>Android</strong>
+              <span class="plat-meta">APK · Compose</span>
+            </a>
+
+            <a href="https://github.com/adnanbkz/pop_OUT/actions/workflows/ios-app.yml" target="_blank" rel="noopener noreferrer" class="platform-tile">
+              <span class="plat-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="30" height="30" fill="currentColor"><path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11Z"/></svg>
+              </span>
+              <strong>iOS</strong>
+              <span class="plat-meta">SwiftUI · Live</span>
+            </a>
+
+            <a href="https://github.com/adnanbkz/pop_OUT/tree/main/desktop" target="_blank" rel="noopener noreferrer" class="platform-tile">
+              <span class="plat-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m7.5 9.5 3 2.5-3 2.5M12.5 14.5h4"/></svg>
+              </span>
+              <strong>Linux</strong>
+              <span class="plat-meta">DEB · ~2.6 MB</span>
+            </a>
+
+            <a href="https://github.com/adnanbkz/pop_OUT/tree/main/extension" target="_blank" rel="noopener noreferrer" class="platform-tile">
+              <span class="plat-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3.5 12h17M12 3a13 13 0 0 1 0 18M12 3a13 13 0 0 0 0 18"/></svg>
+              </span>
+              <strong data-i18n="dlBrowser">Browser</strong>
+              <span class="plat-meta">MV3 · &lt;50 KB</span>
+            </a>
           </div>
 
-          <!-- iOS -->
-          <div class="download-card reveal">
-            <div class="dl-os-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="44" height="44" fill="currentColor"><path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11Z"/></svg>
-            </div>
-            <h3>iOS</h3>
-            <span class="dl-pill">SwiftUI · Live</span>
-            <a href="https://github.com/adnanbkz/pop_OUT/actions/workflows/ios-app.yml" target="_blank" rel="noopener noreferrer" class="btn btn-amber ripple-btn" data-i18n="dlGet">Get</a>
+          <div class="capsule-links">
+            <a href="../demo/index.html" data-i18n="linkDemo">3D Demo</a>
+            <span aria-hidden="true">·</span>
+            <a href="https://github.com/adnanbkz/pop_OUT/blob/main/docs/HOW_IT_WORKS.md" target="_blank" rel="noopener noreferrer" data-i18n="linkDocs">How it works</a>
+            <span aria-hidden="true">·</span>
+            <a href="https://github.com/adnanbkz/pop_OUT/blob/main/docs/PET_FORMAT.md" target="_blank" rel="noopener noreferrer" data-i18n="linkSpec">Pet Spec</a>
+            <span aria-hidden="true">·</span>
+            <a href="https://github.com/adnanbkz/pop_OUT" target="_blank" rel="noopener noreferrer">GitHub</a>
           </div>
-
-          <!-- Linux -->
-          <div class="download-card reveal">
-            <div class="dl-os-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7.5 9.5 3 2.5-3 2.5M12.5 14.5h4"/></svg>
-            </div>
-            <h3>Linux</h3>
-            <span class="dl-pill">DEB · ~2.6 MB</span>
-            <a href="https://github.com/adnanbkz/pop_OUT/tree/main/desktop" target="_blank" rel="noopener noreferrer" class="btn btn-amber ripple-btn" data-i18n="dlGet">Get</a>
-          </div>
-
-          <!-- Browser -->
-          <div class="download-card reveal">
-            <div class="dl-os-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3.5 12h17M12 3a13 13 0 0 1 0 18M12 3a13 13 0 0 0 0 18"/></svg>
-            </div>
-            <h3 data-i18n="dlExtHeading">Browser</h3>
-            <span class="dl-pill">MV3 · &lt;50 KB</span>
-            <a href="https://github.com/adnanbkz/pop_OUT/tree/main/extension" target="_blank" rel="noopener noreferrer" class="btn btn-amber ripple-btn" data-i18n="dlGet">Get</a>
-          </div>
-        </div>
-
-        <div class="quick-links-bar reveal">
-          <a href="../demo/index.html" class="quick-pill" data-i18n="linkDemo">3D Demo</a>
-          <a href="https://github.com/adnanbkz/pop_OUT/blob/main/docs/HOW_IT_WORKS.md" target="_blank" rel="noopener noreferrer" class="quick-pill" data-i18n="linkDocs">Docs</a>
-          <a href="https://github.com/adnanbkz/pop_OUT/blob/main/docs/PET_FORMAT.md" target="_blank" rel="noopener noreferrer" class="quick-pill" data-i18n="linkSpec">Pet Format</a>
-          <a href="https://github.com/adnanbkz/pop_OUT" target="_blank" rel="noopener noreferrer" class="quick-pill">GitHub</a>
         </div>
       </div>
     </section>
   </main>
 
-  <!-- ==================== COMPACT 1-ROW FOOTER ==================== -->
+  <!-- Whisper-quiet borderless footer -->
   <footer class="footer">
     <div class="container footer-bar">
       <div class="footer-left">
-        <img src="assets/icon.png" alt="" width="24" height="24" />
+        <img src="assets/icon.png" alt="" width="20" height="20" />
         <strong>pop_OUT</strong>
-        <span class="footer-sep" aria-hidden="true">·</span>
-        <span class="footer-meta" data-i18n="footerMeta">MIT · 100% Offline</span>
+        <span aria-hidden="true">·</span>
+        <span data-i18n="footerMeta">MIT · 100% Offline</span>
       </div>
       <div class="footer-links">
         <a href="https://github.com/adnanbkz/pop_OUT" target="_blank" rel="noopener noreferrer">GitHub</a>
-        <a href="https://github.com/adnanbkz/pop_OUT/blob/main/docs/HOW_IT_WORKS.md" target="_blank" rel="noopener noreferrer" data-i18n="linkDocs">Docs</a>
         <a href="https://github.com/adnanbkz/pop_OUT/issues" target="_blank" rel="noopener noreferrer">Issues</a>
         <a href="../demo/index.html" data-i18n="linkDemo">3D Demo</a>
       </div>
     </div>
   </footer>
-
-  <!-- Live Interactive Draggable Corner Pet -->
-  <div class="floating-pet-dock" id="floatingPetDock" aria-label="Interactive desktop pet">
-    <div class="floating-bubble" id="floatingBubble" hidden></div>
-    <button type="button" class="floating-pet-btn" id="floatingPetBtn" title="Drag me anywhere or click to pat!">
-      <span class="pet-sprite corner-sprite" id="cornerSprite" data-pet="pip" data-mood="idle"></span>
-    </button>
-    <button type="button" class="floating-close-btn" id="floatingCloseBtn" aria-label="Hide floating pet">×</button>
-  </div>
 
   <script type="module" src="app.js"></script>
 </body>

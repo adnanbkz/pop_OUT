@@ -1,302 +1,367 @@
-// pop_OUT Marketing Site — zero-dependency interactive companion, 5-language i18n,
-// scroll reveals, button ripples, and live draggable corner pet.
+// pop_OUT — Tactile Editorial Site + Live Playable Desktop Simulator
+// Zero external dependencies, 100% offline, 5 languages (EN, ES, ZH, AR RTL, FR).
 
 const I18N = {
   en: {
     dir: 'ltr',
     navPets: 'Pets',
     navDownload: 'Download',
-    heroBadge: 'OPEN SOURCE · 100% OFFLINE',
-    heroTitleHtml: 'Pop out of <span class="hl">autopilot</span>',
-    heroDesc: 'Your living focus pet on every screen.',
-    heroCtaDownload: 'Download',
-    heroCtaTry: 'Try distraction',
-    statSizeLabel: 'Rust',
-    statCpuLabel: 'Idle CPU',
-    statLocalLabel: 'Offline',
-    demoFocus: 'Focus',
-    demoYoutube: 'YouTube!',
-    demoShield: 'Shield!',
-    demoGoal: 'Goal!',
-    scene_focus: 'Locked in! Tap to pat.',
-    scene_youtube: 'Hey! Back to work?',
-    scene_shield: 'Shield on! Distraction hidden.',
-    scene_done: '25m real focus! Nice!',
-    scene_pat: 'Purrr! ♥',
-    petsTitle: '10 Pets · 3 Styles',
-    moodIdle: 'Idle',
-    moodHappy: 'Happy',
-    moodAlert: 'Alert',
-    moodAnnoyed: 'Annoyed',
-    moodCelebrate: 'Celebrate',
-    styleAll: 'All (10)',
+    heroTitleHtml: 'A living focus pet.<br />Now on your <span class="marker">screen</span>',
+    heroCtaDownload: 'Download Free',
+    heroCtaOpen: '100% Offline',
+    simFocusing: 'Focus',
+    simPaused: 'Paused',
+    shieldOff: 'Shield: Off',
+    shieldOn: 'Shield: On',
+    tagAllowed: 'Focus',
+    tagBlocked: 'Distraction',
+    ytVideoTitle: '10 Hours of Cats Knocking Over Cups',
+    dcMsg1: 'check this meme real quick 😂',
+    dcMsg2: 'hopping on ranked in 5 min?',
+    btnBack: 'Back to work',
+    btnShield: 'Shield it',
+    psstHint: '▸ Psst… click YouTube, toggle Shield, or drag the pet!',
+    nudgeYoutube: 'Hey! YouTube? Back to work?',
+    nudgeDiscord: 'Discord can wait — stay in flow!',
+    nudgeShielded: 'Shielded! Distraction hidden.',
+    nudgePat: 'Purrr! ♥',
+    nudgeGoal: '25 min real focus! Nice!',
+    islandShielded: 'Shielded · Distraction hidden',
+    islandGoal: '25:00 · Focus goal reached!',
+    islandPaused: 'Timer paused · Distraction',
+    petsTitle: '10 pets. 3 styles.',
+    styleAll: 'All',
     styleCozy: 'Cozy',
     stylePixel: 'Pixel 16-bit',
     styleStudio: 'Studio 2D',
-    petPipTag: 'SPROUT',
-    petMisoTag: 'CAT',
-    petOllieTag: 'OWL',
-    petBobaTag: 'CAPYBARA',
-    petKeroTag: 'FROG',
-    petBittyTag: 'SHIBA',
-    petByteTag: 'ROBOT',
-    petNoriTag: 'BLACK CAT',
-    petKumaTag: 'RED PANDA',
-    petAxoTag: 'AXOLOTL',
-    petCustomTitle: 'Your Pet',
-    petCustomTag: '4×5 PNG',
-    feat1Title: 'Floating Pet',
-    feat2Title: '~0% CPU Rust',
-    feat3Title: 'Focus Shield',
-    feat4Title: '70 App Icons',
-    feat5Title: 'Custom Sprites',
-    feat6Title: '100% Offline',
-    dlTitle: 'Download',
-    dlExtHeading: 'Browser',
-    dlGet: 'Get',
+    moodIdle: 'Idle',
+    moodHappy: 'Happy',
+    moodAlert: 'Alert',
+    moodAnnoyed: 'Grumpy',
+    moodCelebrate: 'Party',
+    petPipTag: 'Sprout',
+    petMisoTag: 'Cat',
+    petOllieTag: 'Owl',
+    petBobaTag: 'Capybara',
+    petKeroTag: 'Frog',
+    petBittyTag: '16-bit Shiba',
+    petByteTag: '16-bit Robot',
+    petNoriTag: '16-bit Cat',
+    petKumaTag: 'Red Panda',
+    petAxoTag: 'Axolotl',
+    petCustomCta: 'Import any 4×5 PNG sprite',
+    feat1: 'Floating<br />desktop pet',
+    feat2: 'Instant<br />Focus Shield',
+    feat3: 'Dynamic<br />Island iOS',
+    feat4: 'Android<br />pet overlay',
+    feat5: '70 real<br />app icons',
+    feat6: 'Custom<br />2D sprites',
+    feat7: '100% offline<br />zero tracking',
+    feat8Top: 'Blazing fast',
+    feat8Bot: '~0% idle CPU',
+    dlTitle: 'Download pop_OUT',
+    dlBadge: 'Free · Open Source · MIT',
+    dlBrowser: 'Browser',
     linkDemo: '3D Demo',
-    linkDocs: 'Docs',
-    linkSpec: 'Pet Format',
+    linkDocs: 'How it works',
+    linkSpec: 'Pet Spec',
     footerMeta: 'MIT · 100% Offline',
-    cornerPat: 'Drag me! ♥',
   },
   es: {
     dir: 'ltr',
     navPets: 'Mascotas',
     navDownload: 'Descargar',
-    heroBadge: 'OPEN SOURCE · 100% OFFLINE',
-    heroTitleHtml: 'Sal del <span class="hl">piloto automático</span>',
-    heroDesc: 'Tu mascota de foco en cada pantalla.',
-    heroCtaDownload: 'Descargar',
-    heroCtaTry: 'Probar aviso',
-    statSizeLabel: 'Rust',
-    statCpuLabel: 'CPU',
-    statLocalLabel: 'Offline',
-    demoFocus: 'Foco',
-    demoYoutube: '¡YouTube!',
-    demoShield: '¡Escudo!',
-    demoGoal: '¡Meta!',
-    scene_focus: '¡En foco! Tócame.',
-    scene_youtube: '¡Ey! ¿Volvemos al foco?',
-    scene_shield: '¡Escudo activo!',
-    scene_done: '¡25 min de foco real!',
-    scene_pat: '¡Gracias! ♥',
-    petsTitle: '10 Mascotas · 3 Estilos',
+    heroTitleHtml: 'Tu mascota de foco.<br />Viva en tu <span class="marker">pantalla</span>',
+    heroCtaDownload: 'Descargar gratis',
+    heroCtaOpen: '100% Offline',
+    simFocusing: 'Foco',
+    simPaused: 'En pausa',
+    shieldOff: 'Escudo: Off',
+    shieldOn: 'Escudo: On',
+    tagAllowed: 'Foco',
+    tagBlocked: 'Distracción',
+    ytVideoTitle: '10 horas de gatos tirando tazas',
+    dcMsg1: 'mira este meme rápido 😂',
+    dcMsg2: '¿echamos una partida en 5 min?',
+    btnBack: 'Volver al foco',
+    btnShield: 'Activar escudo',
+    psstHint: '▸ Psst… ¡haz clic en YouTube, activa el Escudo o arrastra la mascota!',
+    nudgeYoutube: '¡Ey! ¿YouTube? ¿Volvemos?',
+    nudgeDiscord: 'Discord puede esperar — ¡sigue en flujo!',
+    nudgeShielded: '¡Bloqueado! De vuelta al foco.',
+    nudgePat: '¡Gracias! ♥',
+    nudgeGoal: '¡25 min de foco real!',
+    islandShielded: 'Escudo · Distracción apartada',
+    islandGoal: '25:00 · ¡Meta cumplida!',
+    islandPaused: 'Reloj en pausa · Distracción',
+    petsTitle: '10 mascotas. 3 estilos.',
+    styleAll: 'Todas',
+    styleCozy: 'Cozy',
+    stylePixel: 'Pixel 16-bit',
+    styleStudio: 'Studio 2D',
     moodIdle: 'Reposo',
     moodHappy: 'Feliz',
     moodAlert: 'Alerta',
     moodAnnoyed: 'Serio',
-    moodCelebrate: 'Celebrar',
-    styleAll: 'Todas (10)',
-    styleCozy: 'Cozy',
-    stylePixel: 'Pixel 16-bit',
-    styleStudio: 'Studio 2D',
-    petPipTag: 'BROTE',
-    petMisoTag: 'GATO',
-    petOllieTag: 'BÚHO',
-    petBobaTag: 'CAPIBARA',
-    petKeroTag: 'RANA',
-    petBittyTag: 'SHIBA',
-    petByteTag: 'ROBOT',
-    petNoriTag: 'GATO',
-    petKumaTag: 'PANDA ROJO',
-    petAxoTag: 'AJOLOTE',
-    petCustomTitle: 'Tu Mascota',
-    petCustomTag: 'PNG 4×5',
-    feat1Title: 'Mascota libre',
-    feat2Title: 'Rust ~0% CPU',
-    feat3Title: 'Escudo de foco',
-    feat4Title: '70 iconos reales',
-    feat5Title: 'Sprites propios',
-    feat6Title: '100% Offline',
-    dlTitle: 'Descargar',
-    dlExtHeading: 'Navegador',
-    dlGet: 'Descargar',
+    moodCelebrate: 'Fiesta',
+    petPipTag: 'Brote',
+    petMisoTag: 'Gato',
+    petOllieTag: 'Búho',
+    petBobaTag: 'Capibara',
+    petKeroTag: 'Rana',
+    petBittyTag: 'Shiba 16-bit',
+    petByteTag: 'Robot 16-bit',
+    petNoriTag: 'Gato 16-bit',
+    petKumaTag: 'Panda rojo',
+    petAxoTag: 'Ajolote',
+    petCustomCta: 'Importa cualquier sprite PNG 4×5',
+    feat1: 'Mascota libre<br />en pantalla',
+    feat2: 'Escudo de foco<br />al instante',
+    feat3: 'Dynamic Island<br />en iOS',
+    feat4: 'Overlay nativo<br />en Android',
+    feat5: '70 iconos<br />reales offline',
+    feat6: 'Sprites 2D<br />propios',
+    feat7: '100% offline<br />cero rastreo',
+    feat8Top: 'Ultraligera',
+    feat8Bot: '~0% CPU reposo',
+    dlTitle: 'Descarga pop_OUT',
+    dlBadge: 'Gratis · Open Source · MIT',
+    dlBrowser: 'Navegador',
     linkDemo: 'Demo 3D',
-    linkDocs: 'Docs',
+    linkDocs: 'Cómo funciona',
     linkSpec: 'Formato Pet',
     footerMeta: 'MIT · 100% Offline',
-    cornerPat: '¡Arrástrame! ♥',
   },
   zh: {
     dir: 'ltr',
     navPets: '宠物',
     navDownload: '下载',
-    heroBadge: '开源免费 · 100% 离线',
-    heroTitleHtml: '跳出<span class="hl">自动驾驶</span>',
-    heroDesc: '陪伴全平台的桌面与手机专注宠物。',
+    heroTitleHtml: '活在屏幕上的<br /><span class="marker">专注宠物</span>',
     heroCtaDownload: '免费下载',
-    heroCtaTry: '测试提醒',
-    statSizeLabel: 'Rust',
-    statCpuLabel: '待机 CPU',
-    statLocalLabel: '纯离线',
-    demoFocus: '专注',
-    demoYoutube: 'YouTube!',
-    demoShield: '护盾!',
-    demoGoal: '达成!',
-    scene_focus: '专注中！点我摸摸头。',
-    scene_youtube: '嘿！回到任务吧？',
-    scene_shield: '护盾已开启！',
-    scene_done: '25 分钟真实专注！',
-    scene_pat: '谢谢摸头！♥',
-    petsTitle: '10 只宠物 · 3 种画风',
+    heroCtaOpen: '100% 离线',
+    simFocusing: '专注中',
+    simPaused: '已暂停',
+    shieldOff: '护盾: 关',
+    shieldOn: '护盾: 开',
+    tagAllowed: '专注',
+    tagBlocked: '分心',
+    ytVideoTitle: '10 小时猫咪推杯子合集',
+    dcMsg1: '快来看这个梗图 😂',
+    dcMsg2: '5 分钟后开黑吗？',
+    btnBack: '回到专注',
+    btnShield: '开启护盾',
+    psstHint: '▸ 试试点一下 YouTube、切换护盾，或拖动桌面宠物！',
+    nudgeYoutube: '嘿！看 YouTube？回正轨吧？',
+    nudgeDiscord: 'Discord 等会再看，保持心流！',
+    nudgeShielded: '已拦截！已回到专注窗口。',
+    nudgePat: '谢谢摸头！♥',
+    nudgeGoal: '25 分钟真实专注达成！',
+    islandShielded: '专注护盾 · 已收起分心窗口',
+    islandGoal: '25:00 · 专注目标达成！',
+    islandPaused: '计时暂停 · 检测到分心',
+    petsTitle: '10 只宠物，3 种画风。',
+    styleAll: '全部',
+    styleCozy: '萌趣',
+    stylePixel: '16-bit 像素',
+    styleStudio: '绘本 2D',
     moodIdle: '待机',
     moodHappy: '开心',
     moodAlert: '提醒',
-    moodAnnoyed: '催促',
+    moodAnnoyed: '严肃',
     moodCelebrate: '庆祝',
-    styleAll: '全部 (10)',
-    styleCozy: '萌趣矢量',
-    stylePixel: '16-bit 像素',
-    styleStudio: '绘本 2D',
     petPipTag: '小芽',
     petMisoTag: '小猫',
     petOllieTag: '猫头鹰',
     petBobaTag: '水豚',
     petKeroTag: '青蛙',
-    petBittyTag: '柴犬',
-    petByteTag: '机器人',
-    petNoriTag: '黑猫',
+    petBittyTag: '16-bit 柴犬',
+    petByteTag: '16-bit 机器人',
+    petNoriTag: '16-bit 黑猫',
     petKumaTag: '小熊猫',
     petAxoTag: '六角恐龙',
-    petCustomTitle: '你的宠物',
-    petCustomTag: '4×5 PNG',
-    feat1Title: '桌面宠物',
-    feat2Title: '~0% CPU 内核',
-    feat3Title: '专注护盾',
-    feat4Title: '70 官方图标',
-    feat5Title: '自定义精灵',
-    feat6Title: '100% 离线',
+    petCustomCta: '导入任意 4×5 PNG 精灵图',
+    feat1: '自由拖动<br />桌面宠物',
+    feat2: '瞬间拦截<br />专注护盾',
+    feat3: 'iOS 灵动岛<br />实时活动',
+    feat4: 'Android<br />悬浮宠物',
+    feat5: '70 个真实<br />应用图标',
+    feat6: '自定义<br />2D 角色',
+    feat7: '100% 离线<br />零追踪',
+    feat8Top: '极速轻量',
+    feat8Bot: '~0% 静默 CPU',
     dlTitle: '下载 pop_OUT',
-    dlExtHeading: '浏览器',
-    dlGet: '获取',
+    dlBadge: '免费 · 开源 · MIT',
+    dlBrowser: '浏览器',
     linkDemo: '3D 演示',
-    linkDocs: '文档',
+    linkDocs: '工作原理',
     linkSpec: '精灵规范',
     footerMeta: 'MIT · 100% 离线',
-    cornerPat: '拖动我吧！♥',
   },
   ar: {
     dir: 'rtl',
     navPets: 'المرافقون',
     navDownload: 'تنزيل',
-    heroBadge: 'مفتوح المصدر · 100% أوفلاين',
-    heroTitleHtml: 'اخرج من <span class="hl">الطيار الآلي</span>',
-    heroDesc: 'مرافق تركيز حيّ على كل شاشاتك.',
-    heroCtaDownload: 'تنزيل',
-    heroCtaTry: 'جرّب التنبيه',
-    statSizeLabel: 'Rust',
-    statCpuLabel: 'المعالج',
-    statLocalLabel: 'أوفلاين',
-    demoFocus: 'تركيز',
-    demoYoutube: 'يوتيوب!',
-    demoShield: 'الدرع!',
-    demoGoal: 'الهدف!',
-    scene_focus: 'في التركيز! انقر للمسح.',
-    scene_youtube: 'مهلاً! نعود للعمل؟',
-    scene_shield: 'الدرع نشط!',
-    scene_done: '25 دقيقة تركيز حقيقي!',
-    scene_pat: 'شكراً! ♥',
-    petsTitle: '10 مرافقين · 3 أنماط',
+    heroTitleHtml: 'مرافق تركيز حيّ.<br />الآن على <span class="marker">شاشتك</span>',
+    heroCtaDownload: 'تنزيل مجاني',
+    heroCtaOpen: '100% أوفلاين',
+    simFocusing: 'تركيز',
+    simPaused: 'متوقف',
+    shieldOff: 'الدرع: مغلق',
+    shieldOn: 'الدرع: نشط',
+    tagAllowed: 'تركيز',
+    tagBlocked: 'تشتيت',
+    ytVideoTitle: '10 ساعات من القطط تُسقط الأكواب',
+    dcMsg1: 'شاهد هذا الميم بسرعة 😂',
+    dcMsg2: 'نلعب مباراة بعد 5 دقائق؟',
+    btnBack: 'العودة للعمل',
+    btnShield: 'تفعيل الدرع',
+    psstHint: '▸ جرّب النقر على YouTube أو تشغيل الدرع أو سحب المرافق!',
+    nudgeYoutube: 'مهلاً! يوتيوب؟ نعود للعمل؟',
+    nudgeDiscord: 'Discord ينتظر — حافظ على تركيزك!',
+    nudgeShielded: 'تم الحجب! عدت إلى مسارك.',
+    nudgePat: 'شكراً! ♥',
+    nudgeGoal: '25 دقيقة من التركيز الحقيقي!',
+    islandShielded: 'الدرع نشط · تم إخفاء التشتيت',
+    islandGoal: '25:00 · تحقق هدف التركيز!',
+    islandPaused: 'المؤقّت متوقف · تشتيت',
+    petsTitle: '10 مرافقين. 3 أنماط.',
+    styleAll: 'الكل',
+    styleCozy: 'لطيف',
+    stylePixel: 'بكسل 16-bit',
+    styleStudio: 'ستوديو 2D',
     moodIdle: 'هادئ',
     moodHappy: 'سعيد',
     moodAlert: 'منتبه',
     moodAnnoyed: 'حازم',
     moodCelebrate: 'احتفال',
-    styleAll: 'الكل (10)',
-    styleCozy: 'لطيف',
-    stylePixel: 'بكسل 16-bit',
-    styleStudio: 'ستوديو 2D',
     petPipTag: 'برعم',
     petMisoTag: 'قط',
     petOllieTag: 'بومة',
     petBobaTag: 'كابيبارا',
     petKeroTag: 'ضفدع',
-    petBittyTag: 'شيبا',
-    petByteTag: 'روبوت',
-    petNoriTag: 'قط أسود',
+    petBittyTag: 'شيبا 16-bit',
+    petByteTag: 'روبوت 16-bit',
+    petNoriTag: 'قط 16-bit',
     petKumaTag: 'باندا أحمر',
     petAxoTag: 'أكسولوتل',
-    petCustomTitle: 'مرافقك',
-    petCustomTag: 'PNG 4×5',
-    feat1Title: 'مرافق عائم',
-    feat2Title: 'Rust ~0% معالج',
-    feat3Title: 'درع التركيز',
-    feat4Title: '70 شعاراً',
-    feat5Title: 'شخصيتك الخاصة',
-    feat6Title: '100% أوفلاين',
+    petCustomCta: 'استورد أي صورة PNG 4×5',
+    feat1: 'مرافق عائم<br />على شاشتك',
+    feat2: 'درع تركيز<br />فوري وآمن',
+    feat3: 'الجزيرة التفاعلية<br />لـ iOS',
+    feat4: 'مرافق عائم<br />لـ Android',
+    feat5: '70 شعاراً<br />حقيقياً مدمجاً',
+    feat6: 'شخصيات 2D<br />مخصّصة',
+    feat7: '100% أوفلاين<br />صفر تتبع',
+    feat8Top: 'خفيف وسريع',
+    feat8Bot: '~0% معالج',
     dlTitle: 'نزّل pop_OUT',
-    dlExtHeading: 'المتصفح',
-    dlGet: 'تنزيل',
+    dlBadge: 'مجاني · مفتوح المصدر · MIT',
+    dlBrowser: 'المتصفح',
     linkDemo: 'العرض 3D',
-    linkDocs: 'التوثيق',
+    linkDocs: 'كيف يعمل',
     linkSpec: 'تنسيق الصور',
     footerMeta: 'MIT · 100% أوفلاين',
-    cornerPat: 'اسحبني! ♥',
   },
   fr: {
     dir: 'ltr',
     navPets: 'Compagnons',
     navDownload: 'Télécharger',
-    heroBadge: 'OPEN SOURCE · 100% HORS LIGNE',
-    heroTitleHtml: 'Sors du <span class="hl">pilote auto</span>',
-    heroDesc: 'Ton compagnon de focus sur chaque écran.',
+    heroTitleHtml: 'Un compagnon de focus.<br />Vivant sur ton <span class="marker">écran</span>',
     heroCtaDownload: 'Télécharger',
-    heroCtaTry: 'Tester',
-    statSizeLabel: 'Rust',
-    statCpuLabel: 'CPU',
-    statLocalLabel: 'Hors ligne',
-    demoFocus: 'Focus',
-    demoYoutube: 'YouTube !',
-    demoShield: 'Bouclier !',
-    demoGoal: 'Bravo !',
-    scene_focus: 'En focus ! Clique-moi.',
-    scene_youtube: 'Hé ! On retourne bosser ?',
-    scene_shield: 'Bouclier actif !',
-    scene_done: '25 min de vrai focus !',
-    scene_pat: 'Ronron ! ♥',
-    petsTitle: '10 Compagnons · 3 Styles',
+    heroCtaOpen: '100% Hors ligne',
+    simFocusing: 'Focus',
+    simPaused: 'En pause',
+    shieldOff: 'Bouclier: Off',
+    shieldOn: 'Bouclier: On',
+    tagAllowed: 'Focus',
+    tagBlocked: 'Distraction',
+    ytVideoTitle: '10 heures de chats qui renversent des tasses',
+    dcMsg1: 'regarde ce mème vite 😂',
+    dcMsg2: 'on lance une game dans 5 min ?',
+    btnBack: 'Retour au focus',
+    btnShield: 'Activer bouclier',
+    psstHint: '▸ Psst… clique sur YouTube, active le Bouclier ou déplace le compagnon !',
+    nudgeYoutube: 'Hé ! YouTube ? On y retourne ?',
+    nudgeDiscord: 'Discord peut attendre — reste dans le flow !',
+    nudgeShielded: 'Bloqué ! De retour au travail.',
+    nudgePat: 'Ronron ! ♥',
+    nudgeGoal: '25 min de vrai focus ! Bravo !',
+    islandShielded: 'Bouclier · Distraction écartée',
+    islandGoal: '25:00 · Objectif atteint !',
+    islandPaused: 'Chrono en pause · Distraction',
+    petsTitle: '10 compagnons. 3 styles.',
+    styleAll: 'Tous',
+    styleCozy: 'Cozy',
+    stylePixel: 'Pixel 16-bit',
+    styleStudio: 'Studio 2D',
     moodIdle: 'Repos',
     moodHappy: 'Content',
     moodAlert: 'Alerte',
     moodAnnoyed: 'Ferme',
     moodCelebrate: 'Fête',
-    styleAll: 'Tous (10)',
-    styleCozy: 'Cozy',
-    stylePixel: 'Pixel 16-bit',
-    styleStudio: 'Studio 2D',
-    petPipTag: 'POUSSE',
-    petMisoTag: 'CHAT',
-    petOllieTag: 'HIBOU',
-    petBobaTag: 'CAPYBARA',
-    petKeroTag: 'GRENOUILLE',
-    petBittyTag: 'SHIBA',
-    petByteTag: 'ROBOT',
-    petNoriTag: 'CHAT NOIR',
-    petKumaTag: 'PANDA ROUX',
-    petAxoTag: 'AXOLOTL',
-    petCustomTitle: 'Ton Compagnon',
-    petCustomTag: 'PNG 4×5',
-    feat1Title: 'Compagnon libre',
-    feat2Title: 'Rust ~0% CPU',
-    feat3Title: 'Bouclier Focus',
-    feat4Title: '70 vrais logos',
-    feat5Title: 'Sprites perso',
-    feat6Title: '100% Hors ligne',
-    dlTitle: 'Télécharger',
-    dlExtHeading: 'Navigateur',
-    dlGet: 'Obtenir',
+    petPipTag: 'Pousse',
+    petMisoTag: 'Chat',
+    petOllieTag: 'Hibou',
+    petBobaTag: 'Capybara',
+    petKeroTag: 'Grenouille',
+    petBittyTag: 'Shiba 16-bit',
+    petByteTag: 'Robot 16-bit',
+    petNoriTag: 'Chat 16-bit',
+    petKumaTag: 'Panda roux',
+    petAxoTag: 'Axolotl',
+    petCustomCta: 'Importe n’importe quel sprite PNG 4×5',
+    feat1: 'Compagnon libre<br />sur ton écran',
+    feat2: 'Bouclier Focus<br />instantané',
+    feat3: 'Dynamic Island<br />sur iOS',
+    feat4: 'Overlay natif<br />sur Android',
+    feat5: '70 vrais logos<br />hors ligne',
+    feat6: 'Sprites 2D<br />personnalisés',
+    feat7: '100% hors ligne<br />zéro suivi',
+    feat8Top: 'Ultra rapide',
+    feat8Bot: '~0% CPU veille',
+    dlTitle: 'Télécharger pop_OUT',
+    dlBadge: 'Gratuit · Open Source · MIT',
+    dlBrowser: 'Navigateur',
     linkDemo: 'Démo 3D',
-    linkDocs: 'Docs',
+    linkDocs: 'Fonctionnement',
     linkSpec: 'Format Pet',
     footerMeta: 'MIT · 100% Hors ligne',
-    cornerPat: 'Déplace-moi ! ♥',
   },
 };
 
+const PET_NAMES = {
+  pip: 'Pip',
+  miso: 'Miso',
+  ollie: 'Ollie',
+  boba: 'Boba',
+  kero: 'Kero',
+  bitty: 'Bitty',
+  byte: 'Byte',
+  nori: 'Nori',
+  kuma: 'Kuma',
+  axo: 'Axo',
+};
+
+const APPS = {
+  code: { title: 'focus_engine.rs — VS Code', distracted: false },
+  figma: { title: 'Hero.fig — Figma', distracted: false },
+  youtube: { title: 'YouTube — Browser', distracted: true },
+  discord: { title: '#general — Discord', distracted: true },
+};
+
+const WALLPAPERS = ['twilight', 'sunset', 'forest'];
+
 let currentLang = detectLang();
-let currentScene = 'focus';
 let currentPet = 'pip';
+let currentApp = 'code';
+let lastFocusApp = 'code';
+let shieldEnabled = false;
+let remainingSec = 24 * 60 + 58;
+let wpIdx = 0;
+let userDraggedPet = false;
+let bubbleTimer;
+let islandTimer;
+let shieldTimer;
 
 function detectLang() {
   const nav = (navigator.language || 'en').toLowerCase();
@@ -319,7 +384,12 @@ function applyLanguage(lang) {
 
   document.querySelectorAll('[data-i18n]').forEach((el) => {
     const key = el.getAttribute('data-i18n');
-    if (key && dict[key]) el.textContent = dict[key];
+    if (!key || !dict[key]) return;
+    if (dict[key].includes('<br')) {
+      el.innerHTML = dict[key];
+    } else {
+      el.textContent = dict[key];
+    }
   });
 
   const heroTitle = document.getElementById('heroTitle');
@@ -329,82 +399,335 @@ function applyLanguage(lang) {
     btn.classList.toggle('active', btn.dataset.lang === currentLang);
   });
 
-  setHeroScene(currentScene);
+  syncSimulatorLabels();
 }
 
-// ==================== HERO INTERACTIVE COMPANION ====================
+// ==================== LIVE INTERACTIVE DESKTOP SIMULATOR ====================
 
-const SCENE_MOODS = {
-  focus: 'idle',
-  youtube: 'alert',
-  shield: 'annoyed',
-  done: 'celebrate',
-};
-
-function setHeroScene(scene) {
-  currentScene = SCENE_MOODS[scene] ? scene : 'focus';
-  const sprite = document.getElementById('heroSprite');
-  const text = document.getElementById('heroBubbleText');
-  if (sprite) sprite.dataset.mood = SCENE_MOODS[currentScene];
-  if (text) text.textContent = tr(`scene_${currentScene}`);
-
-  document.querySelectorAll('[data-demo-scene]').forEach((btn) => {
-    btn.classList.toggle('active', btn.dataset.demoScene === currentScene);
-  });
+function formatTimer(sec) {
+  const m = String(Math.floor(sec / 60)).padStart(2, '0');
+  const s = String(sec % 60).padStart(2, '0');
+  return `${m}:${s}`;
 }
 
-function setHeroPet(petId) {
-  currentPet = petId;
-  const heroSprite = document.getElementById('heroSprite');
-  const cornerSprite = document.getElementById('cornerSprite');
-  if (heroSprite) heroSprite.dataset.pet = petId;
-  if (cornerSprite) cornerSprite.dataset.pet = petId;
-
-  document.querySelectorAll('[data-hero-pet]').forEach((btn) => {
-    btn.classList.toggle('active', btn.dataset.heroPet === petId);
-  });
-
-  document.querySelectorAll('[data-pick-pet]').forEach((card) => {
-    card.classList.toggle('selected', card.dataset.pickPet === petId);
-  });
+function updateClock() {
+  const clock = document.getElementById('simClock');
+  if (!clock) return;
+  const now = new Date();
+  const h = String(now.getHours()).padStart(2, '0');
+  const m = String(now.getMinutes()).padStart(2, '0');
+  clock.textContent = `${h}:${m}`;
 }
 
-function spawnHearts(container) {
+function pulseIsland(text, tone = 'focus', ms = 2600) {
+  const island = document.getElementById('dynamicIsland');
+  const label = document.getElementById('islandText');
+  if (!island || !label) return;
+  clearTimeout(islandTimer);
+  island.dataset.tone = tone;
+  label.textContent = text;
+  island.classList.add('expanded');
+  islandTimer = window.setTimeout(() => {
+    island.classList.remove('expanded');
+    island.dataset.tone = 'focus';
+    label.textContent = 'pop_OUT';
+  }, ms);
+}
+
+function showPetBubble(text, { actions = false, duration = 2600 } = {}) {
+  const bubble = document.getElementById('petBubble');
+  const p = document.getElementById('petBubbleText');
+  const acts = document.getElementById('petBubbleActions');
+  if (!bubble || !p || !acts) return;
+  clearTimeout(bubbleTimer);
+  p.textContent = text;
+  acts.hidden = !actions;
+  bubble.hidden = false;
+  if (duration > 0) {
+    bubbleTimer = window.setTimeout(() => {
+      bubble.hidden = true;
+    }, duration);
+  }
+}
+
+function hidePetBubble() {
+  const bubble = document.getElementById('petBubble');
+  if (bubble) bubble.hidden = true;
+}
+
+function positionPet(mode) {
+  if (userDraggedPet) return;
+  const pet = document.getElementById('desktopPet');
+  const stage = document.getElementById('desktopStage');
+  if (!pet || !stage) return;
+  const w = stage.clientWidth;
+  if (w <= 720) {
+    pet.style.left = '';
+    pet.style.top = '';
+    return;
+  }
+  if (mode === 'nudge') {
+    pet.style.left = `${Math.min(w - 190, 560)}px`;
+    pet.style.top = '138px';
+  } else {
+    pet.style.left = `${Math.min(w - 190, 650)}px`;
+    pet.style.top = '172px';
+  }
+}
+
+function clampPetOnResize() {
+  const pet = document.getElementById('desktopPet');
+  const stage = document.getElementById('desktopStage');
+  if (!pet || !stage) return;
+  const w = stage.clientWidth;
+  if (w <= 720) {
+    userDraggedPet = false;
+    pet.style.left = '';
+    pet.style.top = '';
+    return;
+  }
+  if (!userDraggedPet) {
+    positionPet(APPS[currentApp].distracted ? 'nudge' : 'rest');
+    return;
+  }
+  const curLeft = parseFloat(pet.style.left) || 650;
+  const curTop = parseFloat(pet.style.top) || 172;
+  const maxX = Math.max(12, w - pet.offsetWidth - 12);
+  const maxY = Math.max(54, stage.clientHeight - pet.offsetHeight - 86);
+  pet.style.left = `${Math.max(12, Math.min(maxX, curLeft))}px`;
+  pet.style.top = `${Math.max(54, Math.min(maxY, curTop))}px`;
+}
+
+function syncSimulatorLabels() {
+  const distracted = APPS[currentApp].distracted;
+  const statusPill = document.getElementById('focusStatusPill');
+  const statusLabel = document.getElementById('simStatusLabel');
+  const winTag = document.getElementById('simWinTag');
+  const shieldBtn = document.getElementById('shieldToggleBtn');
+  const shieldLabel = document.getElementById('shieldToggleLabel');
+
+  if (statusPill) statusPill.dataset.state = distracted ? 'paused' : 'focus';
+  if (statusLabel) statusLabel.textContent = tr(distracted ? 'simPaused' : 'simFocusing');
+  if (winTag) winTag.textContent = tr(distracted ? 'tagBlocked' : 'tagAllowed');
+  if (shieldBtn) shieldBtn.setAttribute('aria-pressed', String(shieldEnabled));
+  if (shieldLabel) shieldLabel.textContent = tr(shieldEnabled ? 'shieldOn' : 'shieldOff');
+}
+
+function openSimApp(appId) {
+  if (!APPS[appId]) return;
+  clearTimeout(shieldTimer);
+  currentApp = appId;
+  const info = APPS[appId];
+  if (!info.distracted) lastFocusApp = appId;
+
+  const win = document.getElementById('simWindow');
+  const title = document.getElementById('simWinTitle');
+  const sprite = document.getElementById('desktopPetSprite');
+
+  if (win) {
+    win.classList.remove('minimizing', 'pop-in');
+    void win.offsetWidth;
+    win.dataset.app = appId;
+    win.classList.add('pop-in');
+  }
+  if (title) title.textContent = info.title;
+
+  document.querySelectorAll('[data-app-view]').forEach((v) => {
+    v.classList.toggle('active', v.dataset.appView === appId);
+  });
+  document.querySelectorAll('[data-dock-app]').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.dockApp === appId);
+  });
+
+  if (appId === 'youtube') {
+    const b = document.getElementById('ytBadge');
+    if (b) b.hidden = true;
+  }
+  if (appId === 'discord') {
+    const b = document.getElementById('dcBadge');
+    if (b) b.hidden = true;
+  }
+
+  syncSimulatorLabels();
+
+  if (info.distracted) {
+    positionPet('nudge');
+    if (shieldEnabled) {
+      if (sprite) sprite.dataset.mood = 'annoyed';
+      pulseIsland(tr('islandShielded'), 'shield', 2800);
+      showPetBubble(tr('nudgeShielded'), { actions: false, duration: 2400 });
+      shieldTimer = window.setTimeout(() => {
+        if (win) win.classList.add('minimizing');
+        window.setTimeout(() => {
+          openSimApp(lastFocusApp);
+          if (sprite) sprite.dataset.mood = 'happy';
+          spawnHearts();
+          window.setTimeout(() => {
+            if (sprite && !APPS[currentApp].distracted) sprite.dataset.mood = 'idle';
+          }, 1400);
+        }, 380);
+      }, 650);
+    } else {
+      if (sprite) sprite.dataset.mood = appId === 'youtube' ? 'alert' : 'annoyed';
+      pulseIsland(tr('islandPaused'), 'alert', 2400);
+      showPetBubble(tr(appId === 'youtube' ? 'nudgeYoutube' : 'nudgeDiscord'), {
+        actions: true,
+        duration: 0,
+      });
+    }
+  } else {
+    positionPet('rest');
+    hidePetBubble();
+    if (sprite) sprite.dataset.mood = 'idle';
+  }
+}
+
+function toggleShield(forceValue) {
+  shieldEnabled = typeof forceValue === 'boolean' ? forceValue : !shieldEnabled;
+  syncSimulatorLabels();
+  if (shieldEnabled && APPS[currentApp].distracted) {
+    openSimApp(currentApp); // immediately enforce shield!
+  }
+}
+
+function spawnHearts() {
+  const container = document.getElementById('petHearts');
   if (!container) return;
   for (let i = 0; i < 4; i += 1) {
     const h = document.createElement('span');
     h.className = 'heart-pop';
     h.textContent = '♥';
-    h.style.setProperty('--dx', `${(Math.random() - 0.5) * 90}px`);
-    h.style.animationDelay = `${i * 70}ms`;
+    h.style.setProperty('--dx', `${(Math.random() - 0.5) * 80}px`);
+    h.style.animationDelay = `${i * 75}ms`;
     container.appendChild(h);
     window.setTimeout(() => h.remove(), 1000);
   }
 }
 
-function patHeroPet() {
-  const btn = document.getElementById('heroPetBtn');
-  const sprite = document.getElementById('heroSprite');
-  const text = document.getElementById('heroBubbleText');
+function spawnConfetti() {
+  const layer = document.getElementById('confettiLayer');
+  if (!layer) return;
+  const colors = ['#ffa7b9', '#fbbf24', '#34d399', '#a78bfa', '#60a5fa', '#ffffff'];
+  for (let i = 0; i < 28; i += 1) {
+    const bit = document.createElement('span');
+    bit.className = 'confetti-bit';
+    bit.style.left = `${30 + Math.random() * 45}%`;
+    bit.style.top = `${14 + Math.random() * 14}%`;
+    bit.style.background = colors[i % colors.length];
+    bit.style.setProperty('--tx', `${(Math.random() - 0.5) * 320}px`);
+    bit.style.setProperty('--ty', `${160 + Math.random() * 200}px`);
+    bit.style.setProperty('--rot', `${(Math.random() - 0.5) * 720}deg`);
+    bit.style.animationDelay = `${Math.random() * 180}ms`;
+    layer.appendChild(bit);
+    window.setTimeout(() => bit.remove(), 1500);
+  }
+}
+
+function patDesktopPet() {
+  const btn = document.getElementById('desktopPetBtn');
+  const sprite = document.getElementById('desktopPetSprite');
   if (!btn || !sprite) return;
   btn.classList.remove('patting');
   void btn.offsetWidth;
   btn.classList.add('patting');
   sprite.dataset.mood = 'happy';
-  if (text) text.textContent = tr('scene_pat');
-  spawnHearts(document.getElementById('heroHearts'));
+  spawnHearts();
+  showPetBubble(tr('nudgePat'), { actions: false, duration: 1500 });
   window.setTimeout(() => {
     btn.classList.remove('patting');
     if (sprite.dataset.mood === 'happy') {
-      sprite.dataset.mood = SCENE_MOODS[currentScene];
+      sprite.dataset.mood = APPS[currentApp].distracted ? 'alert' : 'idle';
     }
-  }, 1600);
+  }, 1500);
 }
 
-// ==================== COMPANION SHOWCASE MOODS ====================
+function triggerCelebrate() {
+  if (APPS[currentApp].distracted) openSimApp(lastFocusApp);
+  const sprite = document.getElementById('desktopPetSprite');
+  if (sprite) sprite.dataset.mood = 'celebrate';
+  spawnConfetti();
+  pulseIsland(tr('islandGoal'), 'focus', 3000);
+  showPetBubble(tr('nudgeGoal'), { actions: false, duration: 2800 });
+  window.setTimeout(() => {
+    if (sprite && sprite.dataset.mood === 'celebrate') sprite.dataset.mood = 'idle';
+  }, 2800);
+}
+
+function selectPet(petId, { pat = false } = {}) {
+  if (!PET_NAMES[petId]) return;
+  currentPet = petId;
+  const sprite = document.getElementById('desktopPetSprite');
+  const pill = document.getElementById('petMiniPill');
+  if (sprite) sprite.dataset.pet = petId;
+  if (pill) pill.textContent = PET_NAMES[petId];
+
+  document.querySelectorAll('[data-pick-pet]').forEach((card) => {
+    card.classList.toggle('selected', card.dataset.pickPet === petId);
+  });
+
+  if (pat) patDesktopPet();
+}
+
+function initDesktopPetDrag() {
+  const stage = document.getElementById('desktopStage');
+  const pet = document.getElementById('desktopPet');
+  const btn = document.getElementById('desktopPetBtn');
+  if (!stage || !pet || !btn) return;
+
+  let dragging = false;
+  let moved = false;
+  let startX = 0;
+  let startY = 0;
+  let origLeft = 0;
+  let origTop = 0;
+
+  btn.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    dragging = true;
+    moved = false;
+    const stageRect = stage.getBoundingClientRect();
+    const petRect = pet.getBoundingClientRect();
+    origLeft = petRect.left - stageRect.left;
+    origTop = petRect.top - stageRect.top;
+    startX = e.clientX;
+    startY = e.clientY;
+    pet.classList.add('dragging');
+    btn.setPointerCapture(e.pointerId);
+  });
+
+  btn.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    const dx = e.clientX - startX;
+    const dy = e.clientY - startY;
+    if (Math.hypot(dx, dy) > 5) moved = true;
+    if (!moved) return;
+
+    userDraggedPet = true;
+    const maxX = Math.max(12, stage.clientWidth - pet.offsetWidth - 12);
+    const maxY = Math.max(54, stage.clientHeight - pet.offsetHeight - 86);
+    const nextLeft = Math.max(12, Math.min(maxX, origLeft + dx));
+    const nextTop = Math.max(54, Math.min(maxY, origTop + dy));
+    pet.style.left = `${nextLeft}px`;
+    pet.style.top = `${nextTop}px`;
+  });
+
+  btn.addEventListener('pointerup', (e) => {
+    if (!dragging) return;
+    dragging = false;
+    pet.classList.remove('dragging');
+    try {
+      btn.releasePointerCapture(e.pointerId);
+    } catch {
+      // ignore
+    }
+    if (!moved) patDesktopPet();
+  });
+}
+
+// ==================== PET SHELF FILTERS ====================
 
 function setShowcaseMood(mood) {
-  document.querySelectorAll('.showcase-sprite').forEach((el) => {
+  document.querySelectorAll('.shelf-sprite').forEach((el) => {
     el.dataset.mood = mood;
   });
   document.querySelectorAll('[data-showcase-mood]').forEach((btn) => {
@@ -416,185 +739,64 @@ function setShowcaseStyle(style) {
   document.querySelectorAll('[data-showcase-style]').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.showcaseStyle === style);
   });
-  document.querySelectorAll('.pet-showcase-card').forEach((card) => {
+  document.querySelectorAll('.pet-pedestal').forEach((card) => {
     const cardStyle = card.dataset.style || 'all';
-    const show = style === 'all' || cardStyle === 'all' || cardStyle === style;
-    card.hidden = !show;
+    card.hidden = style !== 'all' && cardStyle !== style;
   });
 }
 
-// ==================== LIVE DRAGGABLE CORNER PET ====================
+// ==================== INIT ====================
 
-function initDraggableCornerPet() {
-  const dock = document.getElementById('floatingPetDock');
-  const btn = document.getElementById('floatingPetBtn');
-  const sprite = document.getElementById('cornerSprite');
-  const bubble = document.getElementById('floatingBubble');
-  const closeBtn = document.getElementById('floatingCloseBtn');
-  if (!dock || !btn || !sprite || !bubble || !closeBtn) return;
+function init() {
+  applyLanguage(currentLang);
+  updateClock();
+  window.setInterval(updateClock, 30000);
 
-  let dragging = false;
-  let moved = false;
-  let startX = 0;
-  let startY = 0;
-  let origLeft = 0;
-  let origTop = 0;
-  let bubbleTimer;
+  // Live focus timer (ticks only while on a Focus app!)
+  const timerEl = document.getElementById('simTimer');
+  window.setInterval(() => {
+    if (APPS[currentApp].distracted) return;
+    remainingSec = remainingSec > 0 ? remainingSec - 1 : 25 * 60;
+    if (timerEl) timerEl.textContent = formatTimer(remainingSec);
+  }, 1000);
 
-  btn.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0) return;
-    dragging = true;
-    moved = false;
-    const rect = dock.getBoundingClientRect();
-    origLeft = rect.left;
-    origTop = rect.top;
-    startX = e.clientX;
-    startY = e.clientY;
-    btn.setPointerCapture(e.pointerId);
-  });
-
-  btn.addEventListener('pointermove', (e) => {
-    if (!dragging) return;
-    const dx = e.clientX - startX;
-    const dy = e.clientY - startY;
-    if (Math.hypot(dx, dy) > 5) moved = true;
-    if (!moved) return;
-
-    const maxX = Math.max(8, window.innerWidth - dock.offsetWidth - 8);
-    const maxY = Math.max(80, window.innerHeight - dock.offsetHeight - 8);
-    const nextLeft = Math.max(8, Math.min(maxX, origLeft + dx));
-    const nextTop = Math.max(80, Math.min(maxY, origTop + dy));
-    dock.style.left = `${nextLeft}px`;
-    dock.style.top = `${nextTop}px`;
-    dock.style.right = 'auto';
-    dock.style.bottom = 'auto';
-  });
-
-  btn.addEventListener('pointerup', (e) => {
-    if (!dragging) return;
-    dragging = false;
-    try {
-      btn.releasePointerCapture(e.pointerId);
-    } catch {
-      // ignore
-    }
-    if (!moved) {
-      sprite.dataset.mood = 'happy';
-      bubble.textContent = tr('cornerPat');
-      bubble.hidden = false;
-      clearTimeout(bubbleTimer);
-      bubbleTimer = window.setTimeout(() => {
-        bubble.hidden = true;
-        sprite.dataset.mood = 'idle';
-      }, 2400);
-    }
-  });
-
-  closeBtn.addEventListener('click', () => {
-    dock.hidden = true;
-  });
-}
-
-// ==================== BUTTON RIPPLE, NAV & SCROLL REVEAL ====================
-
-function initInteractions() {
   // Language switcher
   document.querySelectorAll('.lang-btn').forEach((btn) => {
     btn.addEventListener('click', () => applyLanguage(btn.dataset.lang));
   });
 
-  // Hero interactive controls
-  document.getElementById('heroPetBtn')?.addEventListener('click', patHeroPet);
-  document.getElementById('heroTryBtn')?.addEventListener('click', () => {
-    setHeroScene(currentScene === 'youtube' ? 'shield' : 'youtube');
+  // Dock apps
+  document.querySelectorAll('[data-dock-app]').forEach((btn) => {
+    btn.addEventListener('click', () => openSimApp(btn.dataset.dockApp));
   });
 
-  document.querySelectorAll('[data-hero-pet]').forEach((btn) => {
-    btn.addEventListener('click', () => setHeroPet(btn.dataset.heroPet));
+  document.getElementById('shieldToggleBtn')?.addEventListener('click', () => toggleShield());
+  document.getElementById('dockCelebrateBtn')?.addEventListener('click', triggerCelebrate);
+
+  document.getElementById('wallpaperBtn')?.addEventListener('click', () => {
+    wpIdx = (wpIdx + 1) % WALLPAPERS.length;
+    const stage = document.getElementById('desktopStage');
+    if (stage) stage.dataset.wallpaper = WALLPAPERS[wpIdx];
   });
 
-  document.querySelectorAll('[data-demo-scene]').forEach((btn) => {
-    btn.addEventListener('click', () => setHeroScene(btn.dataset.demoScene));
-  });
+  document.getElementById('bubbleBackBtn')?.addEventListener('click', () => openSimApp(lastFocusApp));
+  document.getElementById('bubbleShieldBtn')?.addEventListener('click', () => toggleShield(true));
 
-  document.querySelectorAll('[data-showcase-mood]').forEach((btn) => {
-    btn.addEventListener('click', () => setShowcaseMood(btn.dataset.showcaseMood));
-  });
-
+  // Pet shelf
   document.querySelectorAll('[data-showcase-style]').forEach((btn) => {
     btn.addEventListener('click', () => setShowcaseStyle(btn.dataset.showcaseStyle));
   });
-
+  document.querySelectorAll('[data-showcase-mood]').forEach((btn) => {
+    btn.addEventListener('click', () => setShowcaseMood(btn.dataset.showcaseMood));
+  });
   document.querySelectorAll('[data-pick-pet]').forEach((card) => {
     card.addEventListener('click', () => {
-      setHeroPet(card.dataset.pickPet);
-      patHeroPet();
+      selectPet(card.dataset.pickPet, { pat: true });
     });
   });
 
-  // Mobile hamburger
-  const burger = document.getElementById('navHamburger');
-  const navLinks = document.getElementById('navLinks');
-  burger?.addEventListener('click', () => {
-    const open = navLinks.classList.toggle('open');
-    burger.setAttribute('aria-expanded', String(open));
-  });
-  navLinks?.querySelectorAll('a').forEach((link) => {
-    link.addEventListener('click', () => {
-      navLinks.classList.remove('open');
-      burger?.setAttribute('aria-expanded', 'false');
-    });
-  });
-
-  // Retro ripple effect on brutalist CTA buttons
-  document.querySelectorAll('.ripple-btn').forEach((btn) => {
-    btn.addEventListener('click', (e) => {
-      const rect = btn.getBoundingClientRect();
-      const dot = document.createElement('span');
-      dot.className = 'ripple-dot';
-      const size = Math.max(rect.width, rect.height) * 0.5;
-      dot.style.width = `${size}px`;
-      dot.style.height = `${size}px`;
-      dot.style.left = `${e.clientX - rect.left - size / 2}px`;
-      dot.style.top = `${e.clientY - rect.top - size / 2}px`;
-      btn.appendChild(dot);
-      window.setTimeout(() => dot.remove(), 600);
-    });
-  });
-
-  // Scroll-triggered reveal animations
-  const revealObs = new IntersectionObserver(
-    (entries) => {
-      for (const entry of entries) {
-        if (entry.isIntersecting) {
-          entry.target.classList.add('is-visible');
-          revealObs.unobserve(entry.target);
-        }
-      }
-    },
-    { threshold: 0.01, rootMargin: '0px 0px 80px 0px' },
-  );
-  document.querySelectorAll('.reveal').forEach((el) => revealObs.observe(el));
-
-  // Highlight active navbar link on scroll (clears when back in Hero)
-  const heroSec = document.querySelector('.hero');
-  const sections = [heroSec, document.getElementById('pets'), document.getElementById('download')].filter(Boolean);
-  const navObs = new IntersectionObserver(
-    (entries) => {
-      for (const entry of entries) {
-        if (entry.isIntersecting) {
-          const id = entry.target.id || '';
-          document.querySelectorAll('.nav-link').forEach((a) => {
-            a.classList.toggle('active', Boolean(id) && a.getAttribute('href') === `#${id}`);
-          });
-        }
-      }
-    },
-    { rootMargin: '-35% 0px -55% 0px' },
-  );
-  sections.forEach((sec) => navObs.observe(sec));
+  initDesktopPetDrag();
+  window.addEventListener('resize', clampPetOnResize);
 }
 
-applyLanguage(currentLang);
-initInteractions();
-initDraggableCornerPet();
+init();
