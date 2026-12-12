@@ -312,6 +312,10 @@ fn main() {
                 } else if window.label() == "overlay" {
                     api.prevent_close();
                     let _ = window.hide();
+                    // Hidden outside apply_layout: the next layout must show it again in full.
+                    if let Ok(mut st) = window.state::<Mutex<OverlayState>>().lock() {
+                        st.applied = None;
+                    }
                 }
             }
             WindowEvent::Moved(pos) if window.label() == "overlay" => {

@@ -297,8 +297,20 @@ export async function setOverlayExpanded(expanded: boolean): Promise<{ side: 'le
   return { side: 'left', vertical: 'bottom' };
 }
 
+/** What the pet window can ask the main window to do. 'ready': its page loaded, send it the pet. */
+export type OverlayAction =
+  | 'dismiss'
+  | 'break5'
+  | 'allow-once'
+  | 'open-main'
+  | 'toggle-pause'
+  | 'reset-pos'
+  | 'hide-pet'
+  | 'motivate-now'
+  | 'ready';
+
 export async function sendOverlayAction(
-  action: 'dismiss' | 'break5' | 'allow-once' | 'open-main' | 'toggle-pause' | 'reset-pos' | 'hide-pet' | 'motivate-now',
+  action: OverlayAction,
   target?: string | null,
 ): Promise<void> {
   if (isTauriEnv()) {
@@ -446,13 +458,13 @@ export async function onTrayCommand(
 
 export async function onOverlayAction(
   cb: (ev: {
-    action: 'dismiss' | 'break5' | 'allow-once' | 'open-main' | 'toggle-pause' | 'reset-pos' | 'hide-pet' | 'motivate-now';
+    action: OverlayAction;
     target: string | null;
   }) => void,
 ): Promise<UnlistenFn> {
   if (!isTauriEnv()) return () => {};
   return listen<{
-    action: 'dismiss' | 'break5' | 'allow-once' | 'open-main' | 'toggle-pause' | 'reset-pos' | 'hide-pet' | 'motivate-now';
+    action: OverlayAction;
     target: string | null;
   }>('overlay-action', (e) => cb(e.payload));
 }

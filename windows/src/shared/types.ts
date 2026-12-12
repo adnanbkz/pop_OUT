@@ -212,9 +212,19 @@ export interface StoredPet {
   style?: PetArtStyle;
 }
 
+/** Time left on the running session, as the desktop pet shows it (see petsync.ts). */
+export interface PetTimer {
+  /** Time left when the snapshot was made (or for good, while the clock is frozen). */
+  leftMs: number;
+  /** While focus time is counted: when the goal is reached if focus goes on. Null = frozen. */
+  endsAt: number | null;
+}
+
 export interface DesktopPetState {
   visible: boolean;
-  pet: StoredPet;
+  petId: string;
+  /** The pet and its image: sent only when it changed, since an imported image can be ~1 MB. */
+  pet?: StoredPet;
   mood: Mood;
   lang: Lang;
   theme: Exclude<Theme, 'auto'>;
@@ -222,7 +232,7 @@ export interface DesktopPetState {
   petSize: PetSize;
   petPosition: PetPosition | null;
   status: Status | 'ready';
-  timerText: string;
+  timer: PetTimer | null;
   hasSession: boolean;
   isPaused: boolean;
   soundEnabled: boolean;

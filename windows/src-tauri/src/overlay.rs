@@ -109,6 +109,20 @@ pub fn should_show_overlay(always_visible: bool, gate: BubbleGate, force_show: b
     force_show || always_visible || gate.open || gate.walking
 }
 
+/// Where apply_layout last put the overlay window, and whether it showed it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AppliedLayout {
+    pub placement: WindowPlacement,
+    pub shown: bool,
+}
+
+/// Window calls (size, position, show, always-on-top) are only needed when the result differs
+/// from what was last applied. Anything else that moves the window (a walk, a drag, a monitor
+/// change, a new bubble) clears `prev` first, so the next layout is applied in full.
+pub fn needs_window_update(prev: Option<AppliedLayout>, next: AppliedLayout) -> bool {
+    prev != Some(next)
+}
+
 pub struct OverlayState {
     pub always_visible: bool,
     pub expanded: bool,
@@ -122,6 +136,8 @@ pub struct OverlayState {
     pub suppress_until: Option<Instant>,
     pub walk_gen: Arc<AtomicU64>,
     pub bubble: BubbleGate,
+    /// What apply_layout last did to the window; None after anything else moved it.
+    pub applied: Option<AppliedLayout>,
 }
 
 impl Default for OverlayState {
@@ -139,6 +155,7 @@ impl Default for OverlayState {
             suppress_until: None,
             walk_gen: Arc::new(AtomicU64::new(0)),
             bubble: BubbleGate::default(),
+            applied: None,
         }
     }
 }
@@ -424,7 +441,7 @@ fn apply_layout(
     let margin = (20.0 * scale).round() as i32;
     let screens = screens(&win);
 
-    let (placement, should_show, rescued) = {
+    let (placement, should_show, rescued, changed) = {
         let mut st = state_lock
             .lock()
             .map_err(|_| "overlay state poisoned".to_string())?;
@@ -451,16 +468,30 @@ fn apply_layout(
         let p = compute_window_rect(work_area, anchor, compact_px, expanded_px, expanded);
         st.side = p.side;
         st.vertical = p.vertical;
-        st.suppress_until = Some(Instant::now() + Duration::from_millis(200));
-        (
-            p,
-            should_show_overlay(st.always_visible, st.bubble, force_show),
-            rescued,
-        )
+        let show = should_show_overlay(st.always_visible, st.bubble, force_show);
+        let next = AppliedLayout {
+            placement: p,
+            shown: show,
+        };
+        let changed = needs_window_update(st.applied, next);
+        if changed {
+            st.applied = Some(next);
+            // Ignore the Moved event our own set_position is about to cause.
+            st.suppress_until = Some(Instant::now() + Duration::from_millis(200));
+        }
+        (p, show, rescued, changed)
     };
     if let Some(pos) = rescued {
         // Saved like a drag, so the next launch starts on screen.
         let _ = app.emit_to("main", "pet-moved", pos);
+    }
+    let layout = ExpandedLayout {
+        side: placement.side,
+        vertical: placement.vertical,
+    };
+    if !changed {
+        // Same size, place and visibility as last time: nothing to tell Windows.
+        return Ok(layout);
     }
 
     let _ = win.set_shadow(false);
@@ -480,10 +511,7 @@ fn apply_layout(
         let _ = win.hide();
     }
 
-    Ok(ExpandedLayout {
-        side: placement.side,
-        vertical: placement.vertical,
-    })
+    Ok(layout)
 }
 
 pub fn sync_desktop_pet(
@@ -584,6 +612,8 @@ fn show_in_place(
                 st.anchor = Some(pos);
             }
         }
+        // A new bubble always re-applies the window, which also puts it back on top.
+        st.applied = None;
         st.bubble.begin_show(false)
     };
     let layout = apply_layout(app, state_lock, true, true)?;
@@ -665,6 +695,7 @@ pub fn show_overlay_bubble(
         st.anchor = Some(start_anchor);
         st.away_from_home = true;
         st.expanded = false;
+        st.applied = None;
         st.suppress_until = Some(Instant::now() + Duration::from_millis(900));
         let next_gen = st.walk_gen.fetch_add(1, Ordering::SeqCst) + 1;
         let show_id = st.bubble.begin_show(true);
@@ -724,6 +755,7 @@ pub fn show_overlay_bubble(
             }
             st.anchor = Some(target_anchor);
             st.bubble.walking = false;
+            st.applied = None;
         }
         let _ = app_handle.emit_to(
             "overlay",
@@ -801,6 +833,7 @@ pub fn dismiss_bubble(
                 let next_gen = st.walk_gen.fetch_add(1, Ordering::SeqCst) + 1;
                 st.suppress_until = Some(Instant::now() + Duration::from_millis(850));
                 st.bubble.walking = true;
+                st.applied = None;
                 Some((cur, home, Arc::clone(&st.walk_gen), next_gen))
             } else {
                 st.away_from_home = false;
@@ -853,6 +886,7 @@ pub fn dismiss_bubble(
                 st.anchor = Some(home);
                 st.away_from_home = false;
                 st.bubble.walking = false;
+                st.applied = None;
                 st.suppress_until = Some(Instant::now() + Duration::from_millis(200));
                 // Read now, not when the walk began: the user may have toggled the pet meanwhile.
                 should_show_overlay(st.always_visible, st.bubble, false)
@@ -887,6 +921,7 @@ pub fn hide_overlay_window(
         st.away_from_home = false;
         st.bubble.open = false;
         st.bubble.walking = false;
+        st.applied = None;
     }
     if let Some(win) = app.get_webview_window("overlay") {
         win.hide().map_err(|e| format!("hide overlay failed: {e}"))?;
@@ -898,7 +933,11 @@ pub fn hide_overlay_window(
 /// one. A walk in progress is left alone (it ends by re-laying out anyway).
 pub fn relayout_after_display_change(app: &AppHandle, state_lock: &Mutex<OverlayState>) {
     let expanded = match state_lock.lock() {
-        Ok(st) if !st.bubble.walking => st.expanded,
+        Ok(mut st) if !st.bubble.walking => {
+            // Windows may have moved or rescaled the window itself.
+            st.applied = None;
+            st.expanded
+        }
         _ => return,
     };
     let _ = apply_layout(app, state_lock, expanded, false);
@@ -921,6 +960,7 @@ pub fn reset_pet_position(
         st.home_anchor = None;
         st.away_from_home = false;
         st.bubble.walking = false;
+        st.applied = None;
         st.expanded
     };
     let _ = apply_layout(app, state_lock, expanded, false)?;
@@ -962,6 +1002,7 @@ pub fn handle_overlay_moved(
         // A drag cancels any walk: the user just picked the pet's new home.
         st.walk_gen.fetch_add(1, Ordering::SeqCst);
         st.bubble.walking = false;
+        st.applied = None;
         st.anchor = Some(anchor);
         st.home_anchor = Some(anchor);
         st.away_from_home = false;
@@ -1143,6 +1184,45 @@ mod tests {
         );
         gate.walking = true;
         assert!(!gate.accept_dismiss(None, true), "already walking home");
+    }
+
+    #[test]
+    fn an_unchanged_layout_makes_no_window_calls() {
+        let placement = WindowPlacement {
+            x: 1800,
+            y: 900,
+            width: 104,
+            height: 118,
+            side: BubbleSide::Left,
+            vertical: VerticalAnchor::Bottom,
+        };
+        let shown = AppliedLayout {
+            placement,
+            shown: true,
+        };
+        assert!(needs_window_update(None, shown), "first layout is applied");
+        assert!(
+            !needs_window_update(Some(shown), shown),
+            "the same layout again (a timer or mood sync) touches nothing"
+        );
+        assert!(needs_window_update(
+            Some(shown),
+            AppliedLayout {
+                shown: false,
+                ..shown
+            }
+        ));
+        assert!(needs_window_update(
+            Some(shown),
+            AppliedLayout {
+                placement: WindowPlacement {
+                    width: 416,
+                    height: 184,
+                    ..placement
+                },
+                shown: true,
+            }
+        ));
     }
 
     #[test]

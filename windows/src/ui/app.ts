@@ -80,6 +80,7 @@ import {
   spriteStyle,
   validateManifest,
 } from '../shared/pets.ts';
+import { createPetSyncer, fmtClock, petTimer, timerLeftMs } from '../shared/petsync.ts';
 import { buildShieldPlan, validateIpOrCidr } from '../shared/shield.ts';
 import { playChime, setAmbientSound, stopAmbient } from '../shared/sound.ts';
 import type {
@@ -166,16 +167,6 @@ function resolvedTheme(): Exclude<Theme, 'auto'> {
 
 function applyTheme(): void {
   document.documentElement.dataset.theme = resolvedTheme();
-}
-
-function fmtClock(ms: number): string {
-  const total = Math.max(0, Math.floor(ms / 1000));
-  const h = Math.floor(total / 3600);
-  const m = Math.floor((total % 3600) / 60);
-  const s = total % 60;
-  const mm = String(m).padStart(2, '0');
-  const ss = String(s).padStart(2, '0');
-  return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
 }
 
 function fmtMinutes(min: number): string {
@@ -310,18 +301,11 @@ function renderAmbientPills(): void {
 
 // ==================== FLOATING DRAGGABLE DESKTOP PET ====================
 
-function buildDesktopPetState(now: number): DesktopPetState {
-  const pet = currentPet();
+function buildDesktopPetState(now: number, pet: StoredPet): DesktopPetState {
   const hasSession = Boolean(session && !session.done);
-  let timerText = '';
-  if (session) {
-    const live = liveFocusedMs(session, now, state.settings.idleMinutes);
-    const goal = session.goalMin * 60_000;
-    timerText = session.done ? '✓' : fmtClock(Math.max(0, goal - live));
-  }
   return {
     visible: state.settings.desktopPetEnabled,
-    pet,
+    petId: pet.manifest.id,
     mood: moodForSession(session),
     lang: state.settings.lang,
     theme: resolvedTheme(),
@@ -329,35 +313,20 @@ function buildDesktopPetState(now: number): DesktopPetState {
     petSize: state.settings.petSize,
     petPosition: state.settings.petPosition,
     status: session ? (session.done ? 'focus' : session.status) : 'ready',
-    timerText,
+    timer: petTimer(session, now, state.settings.idleMinutes),
     hasSession,
     isPaused: session?.status === 'paused',
     soundEnabled: state.settings.soundEnabled,
   };
 }
 
-let lastPetSyncHash = '';
+/** Sends the pet a snapshot only when something it shows changed (it counts its timer itself). */
+const petSyncer = createPetSyncer((petState) => void syncDesktopPet(petState));
+
 function pushDesktopPetSync(force = false): void {
   const pet = currentPet();
   if (!pet) return;
-  const petState = buildDesktopPetState(Date.now());
-  const hash = JSON.stringify([
-    petState.visible,
-    petState.pet.manifest.id,
-    petState.mood,
-    petState.lang,
-    petState.theme,
-    petState.corner,
-    petState.petSize,
-    petState.status,
-    petState.timerText,
-    petState.hasSession,
-    petState.isPaused,
-    petState.soundEnabled,
-  ]);
-  if (!force && hash === lastPetSyncHash) return;
-  lastPetSyncHash = hash;
-  void syncDesktopPet(petState);
+  petSyncer.push(buildDesktopPetState(Date.now(), pet), pet, force);
 }
 
 async function setDesktopPetEnabled(enabled: boolean): Promise<void> {
@@ -517,6 +486,23 @@ let previewQuickMenuOpen = false;
 let previewPatMoodUntil = 0;
 let previewPetDragging = false;
 let previewPetState: DesktopPetState | null = null;
+/** The preview pet's image arrives only when it changes, like in the real pet window. */
+let previewPet: StoredPet | null = null;
+let previewTimerTick: number | undefined;
+
+/** Count the preview pet's timer down by itself, like overlay.ts does, only while it runs. */
+function syncPreviewTimerTick(): void {
+  const counting = Boolean(previewPetState?.hasSession && previewPetState.timer?.endsAt);
+  if (counting && previewTimerTick === undefined) {
+    previewTimerTick = window.setInterval(() => {
+      const el = document.querySelector<HTMLElement>('.preview-pet-timer .time');
+      if (el && previewPetState?.timer) el.textContent = fmtClock(timerLeftMs(previewPetState.timer, Date.now()));
+    }, 1000);
+  } else if (!counting && previewTimerTick !== undefined) {
+    clearInterval(previewTimerTick);
+    previewTimerTick = undefined;
+  }
+}
 
 function previewPetPixels(sz: PetSize): number {
   return sz === 'sm' ? 68 : sz === 'lg' ? 116 : 92;
@@ -556,8 +542,9 @@ function renderPreviewDesktopPet(glide = false): void {
   if (isTauriEnv()) return;
   const mount = $('previewOverlayMount');
   const st = previewPetState;
+  const pet = previewPet;
   const shouldShow = Boolean(st?.visible || previewBubblePayload || previewWalking);
-  if (!st || !shouldShow) {
+  if (!st || !pet || !shouldShow) {
     mount.replaceChildren();
     return;
   }
@@ -695,18 +682,19 @@ function renderPreviewDesktopPet(glide = false): void {
       : Date.now() < previewPatMoodUntil
         ? 'happy'
         : st.mood;
-  sprite.setAttribute('style', spriteStyle(st.pet.manifest, st.pet.sheetUrl, activeMood, px));
+  sprite.setAttribute('style', spriteStyle(pet.manifest, pet.sheetUrl, activeMood, px));
   actor.append(sprite);
   col.append(hearts, actor);
 
-  if (st.hasSession && st.timerText) {
+  if (st.hasSession && st.timer) {
     const pill = document.createElement('div');
     pill.className = 'preview-pet-timer';
     const dot = document.createElement('span');
     dot.className = 'dot';
     dot.dataset.status = st.status;
     const tm = document.createElement('span');
-    tm.textContent = st.timerText;
+    tm.className = 'time';
+    tm.textContent = fmtClock(timerLeftMs(st.timer, Date.now()));
     pill.append(dot, tm);
     col.append(pill);
   }
@@ -2858,7 +2846,9 @@ function bindEvents(): void {
 
   window.addEventListener('popout:preview-pet-sync', (ev) => {
     previewPetState = (ev as CustomEvent<DesktopPetState>).detail;
+    if (previewPetState.pet) previewPet = previewPetState.pet;
     renderPreviewDesktopPet();
+    syncPreviewTimerTick();
   });
 
   window.addEventListener('popout:preview-overlay', (ev) => {
@@ -3003,6 +2993,11 @@ async function init(): Promise<void> {
       if (ev.action === 'reset-pos') void handleResetPetPosition();
       if (ev.action === 'hide-pet') void setDesktopPetEnabled(false);
       if (ev.action === 'motivate-now') void triggerMotivationalBubble();
+      // The pet page (re)loaded and has nothing yet: send it everything, image included.
+      if (ev.action === 'ready') {
+        petSyncer.reset();
+        pushDesktopPetSync(true);
+      }
     });
     await onPetMoved((pos) => {
       state.settings.petPosition = pos;

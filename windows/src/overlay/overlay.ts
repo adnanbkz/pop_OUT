@@ -14,9 +14,10 @@ import {
   setOverlayExpanded,
 } from '../shared/bridge.ts';
 import { applyDirection, t } from '../shared/i18n.ts';
+import { fmtClock, timerLeftMs } from '../shared/petsync.ts';
 import { spriteStyle } from '../shared/pets.ts';
 import { playChime } from '../shared/sound.ts';
-import type { DesktopPetState, Mood, OverlayPayload, PetSize } from '../shared/types.ts';
+import type { DesktopPetState, Mood, OverlayPayload, PetSize, StoredPet } from '../shared/types.ts';
 
 interface PositionedOverlayPayload extends OverlayPayload {
   bubbleSide?: 'left' | 'right';
@@ -54,6 +55,10 @@ const petPillDot = document.getElementById('petPillDot') as HTMLElement;
 const petPillTime = document.getElementById('petPillTime') as HTMLElement;
 
 let petState: PositionedPetState | null = null;
+/** The pet and its image; the main window sends it only when it changes. */
+let pet: StoredPet | null = null;
+/** Counts the timer pill down once a second, only while focus time is running. */
+let countdownTimer: number | undefined;
 let bubbleOpen = false;
 let menuOpen = false;
 let patMoodUntil = 0;
@@ -71,13 +76,37 @@ function pixelSize(sz: PetSize): number {
 }
 
 function drawSprite(mood: Mood): void {
-  if (!petState) return;
+  if (!petState || !pet) return;
   const px = pixelSize(petState.petSize);
-  const key = `${petState.pet.manifest.id}:${mood}:${px}`;
+  const key = `${pet.manifest.id}:${pet.sheetUrl.length}:${mood}:${px}`;
   petGlow.dataset.mood = mood;
   if (key === lastSpriteKey) return;
   lastSpriteKey = key;
-  petSprite.setAttribute('style', spriteStyle(petState.pet.manifest, petState.pet.sheetUrl, mood, px));
+  petSprite.setAttribute('style', spriteStyle(pet.manifest, pet.sheetUrl, mood, px));
+}
+
+function renderTimerPill(): void {
+  const timer = petState?.timer;
+  if (petState?.hasSession && timer) {
+    petPill.hidden = false;
+    petPillDot.dataset.status = petState.status;
+    petPillTime.textContent = fmtClock(timerLeftMs(timer, Date.now()));
+  } else {
+    petPill.hidden = true;
+  }
+}
+
+/** Run the 1 s countdown only while the pet is on screen and focus time is being counted. */
+function syncCountdown(): void {
+  const counting = Boolean(
+    petState?.hasSession && petState.timer?.endsAt && (petState.visible || bubbleOpen),
+  );
+  if (counting && countdownTimer === undefined) {
+    countdownTimer = window.setInterval(renderTimerPill, 1000);
+  } else if (!counting && countdownTimer !== undefined) {
+    clearInterval(countdownTimer);
+    countdownTimer = undefined;
+  }
 }
 
 function effectiveIdleMood(): Mood {
@@ -94,6 +123,7 @@ function setLayoutAttrs(side?: 'left' | 'right', vertical?: 'bottom' | 'top'): v
 
 function applyPetSync(next: PositionedPetState): void {
   petState = next;
+  if (next.pet) pet = next.pet;
   applyDirection(next.lang);
   document.documentElement.dataset.theme = next.theme;
   setLayoutAttrs(next.bubbleSide, next.vertical);
@@ -106,13 +136,8 @@ function applyPetSync(next: PositionedPetState): void {
   qmReset.textContent = t(next.lang, 'petMenuReset');
   qmHide.textContent = t(next.lang, 'petMenuHide');
 
-  if (next.hasSession && next.timerText) {
-    petPill.hidden = false;
-    petPillDot.dataset.status = next.status;
-    petPillTime.textContent = next.timerText;
-  } else {
-    petPill.hidden = true;
-  }
+  renderTimerPill();
+  syncCountdown();
 
   if (!bubbleOpen) {
     drawSprite(effectiveIdleMood());
@@ -144,6 +169,7 @@ function hideBubbleLocally(): void {
   bubble.classList.remove('leaving');
   setLayoutAttrs();
   drawSprite(effectiveIdleMood());
+  syncCountdown();
 }
 
 async function closeQuickMenu(): Promise<void> {
@@ -174,10 +200,11 @@ function showBubble(payload: PositionedOverlayPayload): void {
   menuOpen = false;
   quickMenu.hidden = true;
 
+  pet = payload.pet;
   if (!petState) {
     petState = {
       visible: true,
-      pet: payload.pet,
+      petId: payload.pet.manifest.id,
       mood: payload.mood,
       lang: payload.lang,
       theme: payload.theme,
@@ -185,13 +212,13 @@ function showBubble(payload: PositionedOverlayPayload): void {
       petSize: payload.petSize,
       petPosition: null,
       status: 'ready',
-      timerText: '',
+      timer: null,
       hasSession: false,
       isPaused: false,
       soundEnabled: payload.soundEnabled,
     };
   } else {
-    petState.pet = payload.pet;
+    petState.petId = payload.pet.manifest.id;
     petState.lang = payload.lang;
     petState.theme = payload.theme;
     petState.petSize = payload.petSize;
@@ -234,6 +261,7 @@ function showBubble(payload: PositionedOverlayPayload): void {
     bubbleActions.append(allowBtn);
   }
 
+  syncCountdown();
   const chimeKind =
     payload.mood === 'celebrate' ? 'done' : payload.mood === 'happy' ? 'back' : 'nudge';
   playChime(chimeKind, payload.soundEnabled);
@@ -389,6 +417,8 @@ async function init(): Promise<void> {
         if (!bubbleOpen) drawSprite(effectiveIdleMood());
       }
     });
+    // Listening now: ask the main window for the pet (it may have sent it before this page loaded).
+    void sendOverlayAction('ready');
   }
 }
 
