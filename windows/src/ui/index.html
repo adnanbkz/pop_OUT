@@ -29,7 +29,7 @@
         <span class="tb-pet-dot" aria-hidden="true"></span>
         <span data-i18n="desktopPetPill">Desktop Pet</span>
       </button>
-      <button type="button" class="tb-lang" id="quickLangBtn" aria-label="Language"></button>
+      <button type="button" class="tb-lang" id="quickLangBtn" aria-label="Language" data-i18n-aria="languageLabel"></button>
       <button type="button" class="tb-btn" id="compactBtn" aria-label="Compact mode" title="Compact mode">
         <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
           <rect x="2" y="4" width="12" height="8" rx="4" />
@@ -63,7 +63,7 @@
       <span class="compact-sub" id="compactSub">pop_OUT</span>
     </div>
     <div class="compact-controls">
-      <button type="button" class="icon-pill" id="compactPauseBtn" aria-label="Pause">
+      <button type="button" class="icon-pill" id="compactPauseBtn" aria-label="Pause" data-i18n-aria="pause">
         <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor"><rect x="4" y="3" width="3" height="10" rx="1"/><rect x="9" y="3" width="3" height="10" rx="1"/></svg>
       </button>
       <button type="button" class="icon-pill" id="expandBtn" aria-label="Expand">
@@ -76,7 +76,7 @@
 
   <!-- Spatial Desktop App Shell: Translucent Mica Sidebar + Atmospheric Stage -->
   <div class="app-shell" id="appShell">
-    <aside class="sidebar" aria-label="Main navigation">
+    <aside class="sidebar" aria-label="Main navigation" data-i18n-aria="ariaMainNav">
       <nav class="nav-list">
         <button type="button" class="nav-tab active" data-tab="focus">
           <span class="nav-icon">
@@ -231,7 +231,7 @@
                   <button type="button" class="dur-chip" data-min="60">60m</button>
                   <button type="button" class="dur-chip" data-min="90">90m</button>
                   <label class="dur-custom">
-                    <input id="goalInput" type="number" min="1" max="600" value="25" aria-label="Minutes" />
+                    <input id="goalInput" type="number" min="1" max="600" value="25" aria-label="Minutes" data-i18n-aria="ariaGoalMinutes" />
                     <span data-i18n="minutesShort">min</span>
                   </label>
                 </div>
@@ -416,7 +416,7 @@
           <div class="glass-card profile-header-card">
             <div class="profile-header-top">
               <div class="emoji-picker-wrap">
-                <button type="button" class="profile-emoji-btn" id="activePresetEmojiBtn" aria-label="Choose icon">🚀</button>
+                <button type="button" class="profile-emoji-btn" id="activePresetEmojiBtn" aria-label="Choose icon" data-i18n-aria="ariaChooseIcon">🚀</button>
                 <div class="emoji-popover" id="emojiPopover" hidden></div>
               </div>
               <div class="profile-title-col">
@@ -439,7 +439,7 @@
                 <h3 data-i18n="sectionAppsTitle">Allowed Windows apps</h3>
                 <span class="count-pill" id="appsCountPill">0</span>
               </div>
-              <button type="button" class="plus-fab" id="openAddAppsBtn" aria-label="Add app">
+              <button type="button" class="plus-fab" id="openAddAppsBtn" aria-label="Add app" data-i18n-aria="ariaAddApp">
                 <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M8 3v10M3 8h10"/></svg>
                 <span data-i18n="addItemLabel">Add</span>
               </button>
@@ -455,7 +455,7 @@
                 <h3 data-i18n="sectionSitesTitle">Allowed websites & tabs</h3>
                 <span class="count-pill" id="sitesCountPill">0</span>
               </div>
-              <button type="button" class="plus-fab" id="openAddSitesBtn" aria-label="Add site">
+              <button type="button" class="plus-fab" id="openAddSitesBtn" aria-label="Add site" data-i18n-aria="ariaAddSite">
                 <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M8 3v10M3 8h10"/></svg>
                 <span data-i18n="addItemLabel">Add</span>
               </button>
@@ -472,7 +472,7 @@
                 </span>
                 <h3 data-i18n="shieldCardTitle">Focus Shield</h3>
                 <span class="shield-live-pill" id="shieldLivePill"></span>
-                <span class="shield-safe-badge" id="shieldSafetyTip" tabindex="0" aria-label="Safety info">
+                <span class="shield-safe-badge" id="shieldSafetyTip" tabindex="0" aria-label="Safety info" data-i18n-aria="ariaSafetyInfo">
                   <svg viewBox="0 0 18 18" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="8" width="10" height="7.5" rx="2"/><path d="M6.5 8V5.8a2.5 2.5 0 0 1 5 0V8"/></svg>
                 </span>
               </div>
@@ -519,7 +519,7 @@
                 <h3 data-i18n="sectionBlockedTitle">Always distracting</h3>
                 <span class="count-pill bad" id="blockedCountPill">0</span>
               </div>
-              <button type="button" class="plus-fab bad" id="openAddBlockedBtn" aria-label="Add distraction">
+              <button type="button" class="plus-fab bad" id="openAddBlockedBtn" aria-label="Add distraction" data-i18n-aria="ariaAddDistraction">
                 <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M8 3v10M3 8h10"/></svg>
                 <span data-i18n="addItemLabel">Add</span>
               </button>
@@ -535,7 +535,7 @@
                 <h3 data-i18n="sectionIpsTitle">Blocked IPs & CIDR ranges (Firewall)</h3>
                 <span class="count-pill ips" id="ipsCountPill">0</span>
               </div>
-              <button type="button" class="plus-fab ips" id="openAddIpBtn" aria-label="Add IP">
+              <button type="button" class="plus-fab ips" id="openAddIpBtn" aria-label="Add IP" data-i18n-aria="addIpLabel">
                 <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M8 3v10M3 8h10"/></svg>
                 <span data-i18n="addIpLabel">Add IP</span>
               </button>
@@ -694,7 +694,7 @@
           </label>
           <form class="mot-phrase-form" id="motPhraseForm">
             <input id="motPhraseInput" type="text" maxlength="110" autocomplete="off" data-i18n-placeholder="motCustomPlaceholder" />
-            <button type="submit" class="plus-fab" aria-label="Add phrase">
+            <button type="submit" class="plus-fab" aria-label="Add phrase" data-i18n-aria="ariaAddPhrase">
               <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M8 3v10M3 8h10"/></svg>
               <span data-i18n="addItemLabel">Add</span>
             </button>
@@ -781,7 +781,7 @@
             <span class="modal-sub" id="addModalProfileBadge"></span>
           </div>
         </div>
-        <button type="button" class="modal-close-btn" id="closeAddModalBtn" aria-label="Close">×</button>
+        <button type="button" class="modal-close-btn" id="closeAddModalBtn" aria-label="Close" data-i18n-aria="closeWindow">×</button>
       </div>
 
       <div class="modal-search-wrap">
@@ -826,7 +826,7 @@
     <form class="modal-sheet sm" id="newPresetForm">
       <div class="modal-head">
         <h3 id="newPresetTitle" data-i18n="modalNewPresetTitle">Create new focus profile</h3>
-        <button type="button" class="modal-close-btn" id="closeNewPresetBtn" aria-label="Close">×</button>
+        <button type="button" class="modal-close-btn" id="closeNewPresetBtn" aria-label="Close" data-i18n-aria="closeWindow">×</button>
       </div>
       <div class="new-preset-body">
         <span class="field-label" data-i18n="modalNewPresetEmoji">Choose an icon</span>
@@ -854,7 +854,7 @@
             <span class="modal-sub" id="addIpProfileBadge"></span>
           </div>
         </div>
-        <button type="button" class="modal-close-btn" id="closeAddIpModalBtn" aria-label="Close">×</button>
+        <button type="button" class="modal-close-btn" id="closeAddIpModalBtn" aria-label="Close" data-i18n-aria="closeWindow">×</button>
       </div>
       <div class="new-preset-body">
         <p class="view-sub" data-i18n="modalAddIpDesc"></p>

@@ -60,7 +60,7 @@ import {
   scrubLegacyDistractions,
   secondsUntilNudge,
 } from '../shared/engine.ts';
-import { applyDirection, LANGUAGES, t, type Key } from '../shared/i18n.ts';
+import { applyDirection, fmtMinutes as fmtMinutesIn, LANGUAGES, t, type Key } from '../shared/i18n.ts';
 import {
   defaultPresets,
   normalizeEntry,
@@ -69,6 +69,7 @@ import {
   OTHER_SITE_KEY,
 } from '../shared/match.ts';
 import {
+  importErrorText,
   buildPrompt,
   loadBuiltinPets,
   manifestFor,
@@ -170,10 +171,7 @@ function applyTheme(): void {
 }
 
 function fmtMinutes(min: number): string {
-  if (min < 60) return `${min}${t(state.settings.lang, 'minutesShort')}`;
-  const h = Math.floor(min / 60);
-  const m = min % 60;
-  return m > 0 ? `${h}h ${m}m` : `${h}h`;
+  return fmtMinutesIn(state.settings.lang, min);
 }
 
 function moodForSession(s: Session | null): Mood {
@@ -258,6 +256,10 @@ function applyTranslations(): void {
   document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('[data-i18n-placeholder]').forEach((el) => {
     const key = el.dataset.i18nPlaceholder as Key;
     el.placeholder = t(lang, key);
+  });
+  // Buttons that show only an icon still need a name screen readers can say.
+  document.querySelectorAll<HTMLElement>('[data-i18n-aria]').forEach((el) => {
+    el.setAttribute('aria-label', t(lang, el.dataset.i18nAria as Key));
   });
 
   const info = LANGUAGES.find((l) => l.code === lang) ?? LANGUAGES[0];
@@ -1198,18 +1200,7 @@ async function handleEndSession(force = false): Promise<void> {
 }
 
 async function handleTestPop(): Promise<void> {
-  const lang = state.settings.lang;
-  const task =
-    session?.task ||
-    (lang === 'es'
-      ? 'tu proyecto'
-      : lang === 'zh'
-        ? '你的核心任务'
-        : lang === 'ar'
-          ? 'مهمتك الحالية'
-          : lang === 'fr'
-            ? 'ton projet'
-            : 'your project');
+  const task = session?.task || t(state.settings.lang, 'testPopTask');
   await triggerOverlayEvent({ kind: 'test', target: 'YouTube', task });
 }
 
@@ -1284,7 +1275,8 @@ function renderPresetPills(): void {
     } else {
       const sub = document.createElement('span');
       sub.className = 'psub';
-      sub.textContent = `${p.apps.length} apps`;
+      // Shown only for a preset with nothing in it yet.
+      sub.textContent = t(state.settings.lang, 'presetPillEmpty');
       textCol.append(nm, sub);
     }
     btn.append(badge, textCol);
@@ -1459,7 +1451,9 @@ function renderCompactBar(now: number, pet: StoredPet | undefined): void {
       ? `${session.task} · ${session.currentTarget}`
       : session.task;
     $('compactPauseBtn').hidden = session.done;
-    $('compactPauseBtn').title = session.status === 'paused' ? t(lang, 'resume') : t(lang, 'pause');
+    const pauseLabel = session.status === 'paused' ? t(lang, 'resume') : t(lang, 'pause');
+    $('compactPauseBtn').title = pauseLabel;
+    $('compactPauseBtn').setAttribute('aria-label', pauseLabel);
   }
 }
 
@@ -1706,9 +1700,10 @@ function renderIpsList(preset: Preset): void {
     label.textContent = ipRaw;
     const sub = document.createElement('span');
     sub.className = 'visual-item-sub';
+    const firewall = t(state.settings.lang, 'firewallLabel');
     sub.textContent = check.ok
-      ? `${check.family === 'v6' ? 'IPv6' : 'IPv4'}${check.isCidr ? ' CIDR' : ''} · Windows Firewall`
-      : 'Windows Firewall';
+      ? `${check.family === 'v6' ? 'IPv6' : 'IPv4'}${check.isCidr ? ' CIDR' : ''} · ${firewall}`
+      : firewall;
     info.append(label, sub);
 
     const rm = document.createElement('button');
@@ -2659,7 +2654,7 @@ function bindEvents(): void {
   $<HTMLInputElement>('activePresetNameInput').onchange = async (e) => {
     const p = activeEditorPreset();
     if (!p) return;
-    p.name = (e.target as HTMLInputElement).value.trim() || 'Preset';
+    p.name = (e.target as HTMLInputElement).value.trim() || t(state.settings.lang, 'untitledPreset');
     renderPresetsView();
     await autoSavePresets();
   };
@@ -2797,7 +2792,9 @@ function bindEvents(): void {
       const sheetFile = $<HTMLInputElement>('petSheetInput').files?.[0];
       const jsonFile = $<HTMLInputElement>('petJsonInput').files?.[0];
       if (!sheetFile) throw new Error(t(state.settings.lang, 'importMissingImage'));
-      const baseName = sheetFile.name.replace(/\.[a-z0-9]+$/i, '').replace(/[-_]+/g, ' ').trim() || 'My Pet';
+      const baseName =
+        sheetFile.name.replace(/\.[a-z0-9]+$/i, '').replace(/[-_]+/g, ' ').trim() ||
+        t(state.settings.lang, 'customPetName');
       const manifest = validateManifest(jsonFile ? JSON.parse(await jsonFile.text()) : manifestFor(baseName));
       manifest.id = safeCustomPetId(manifest.id);
       const sheetUrl = await normalizeSheet(sheetFile, manifest);
@@ -2812,7 +2809,7 @@ function bindEvents(): void {
       renderPetsView();
       renderFocusView();
     } catch (err) {
-      out.textContent = `⚠ ${err instanceof Error ? err.message : String(err)}`;
+      out.textContent = `⚠ ${importErrorText(state.settings.lang, err)}`;
     }
   };
 
