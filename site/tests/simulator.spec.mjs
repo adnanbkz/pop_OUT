@@ -46,3 +46,23 @@ test('after a nudge the pet walks back to where the visitor dragged it (SIT-17)'
   await page.click('#bubbleBackBtn');
   await expect.poll(() => pet.evaluate((el) => ({ left: el.style.left, top: el.style.top }))).toEqual(dragged);
 });
+
+test('a speech bubble stays centred over the pet while it pops in', async ({ page }) => {
+  await page.goto(SITE);
+  await page.click('[data-dock-app="youtube"]');
+  await expect(page.locator('#petBubble')).toBeVisible();
+  // Replay the pop-in and freeze it halfway, then compare centres.
+  const offset = await page.evaluate(() => {
+    const bubble = document.getElementById('petBubble');
+    const anim = bubble.getAnimations()[0] || null;
+    bubble.style.animation = 'none';
+    void bubble.offsetWidth;
+    bubble.style.animation = '';
+    for (const a of bubble.getAnimations()) { a.pause(); a.currentTime = 90; }
+    const b = bubble.getBoundingClientRect();
+    const p = document.getElementById('desktopPetBtn').getBoundingClientRect();
+    return { delta: Math.abs((b.left + b.width / 2) - (p.left + p.width / 2)), animated: bubble.getAnimations().length > 0 || anim !== null };
+  });
+  expect(offset.animated).toBe(true);
+  expect(offset.delta).toBeLessThan(12);
+});
