@@ -235,7 +235,7 @@ export interface OverlayPayload {
   corner: OverlayCorner;
   petSize: PetSize;
   offerBreak: boolean;
-  /** When set, shows an "Allow once" action for this target. */
+  /** When set, shows an "Allow this session" action for this target (it stays allowed until the session ends). */
   allowTarget: string | null;
   /** Auto-hide bubble after this many seconds (0 = stay until dismissed). */
   autoHide: number;

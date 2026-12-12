@@ -107,3 +107,15 @@ test('distraction nudges always auto-hide eventually, as a last resort', () => {
     }
   }
 });
+
+test("the overlay and radar 'allow' buttons say the same thing, and it says 'session'", () => {
+  // Both buttons call allowTargetInSession, which allows the target until the session ends.
+  for (const lang of ['en', 'zh', 'es', 'ar', 'fr'] as Lang[]) {
+    assert.equal(DICT[lang].allowOnce, DICT[lang].radarAllowOnce, `${lang} labels differ`);
+  }
+  assert.match(DICT.en.allowOnce, /session/i);
+  assert.match(DICT.es.allowOnce, /sesión/);
+  assert.match(DICT.fr.allowOnce, /session/);
+  assert.match(DICT.ar.allowOnce, /الجلسة/);
+  assert.match(DICT.zh.allowOnce, /会话/);
+});

@@ -198,7 +198,7 @@ const en = {
   // Overlay actions
   ok: 'Got it',
   backToWork: "I'm back on it",
-  allowOnce: 'Allow once',
+  allowOnce: 'Allow this session',
 
   // Tray labels
   trayOpen: 'Open pop_OUT',
@@ -329,7 +329,7 @@ const zh: Record<Key, string> = {
   testPopNow: '召唤伙伴',
   radarActive: '当前活动窗口',
   radarPopIn: '伙伴将在 {sec} 秒后弹出',
-  radarAllowOnce: '本次允许',
+  radarAllowOnce: '本次会话允许',
   radarNone: '正在监听 Windows 窗口变化…',
 
   doneTitle: '目标达成！',
@@ -458,7 +458,7 @@ const zh: Record<Key, string> = {
 
   ok: '知道了',
   backToWork: '马上回到正轨',
-  allowOnce: '本次允许',
+  allowOnce: '本次会话允许',
 
   trayOpen: '打开 pop_OUT',
   trayPause: '暂停专注',
@@ -715,7 +715,7 @@ const es: Record<Key, string> = {
 
   ok: 'Entendido',
   backToWork: 'Vuelvo a lo mío',
-  allowOnce: 'Permitir esta vez',
+  allowOnce: 'Permitir en esta sesión',
 
   trayOpen: 'Abrir pop_OUT',
   trayPause: 'Pausar sesión',
@@ -972,7 +972,7 @@ const ar: Record<Key, string> = {
 
   ok: 'حسناً',
   backToWork: 'عُدت إلى مهمتي',
-  allowOnce: 'السماح هذه المرة',
+  allowOnce: 'السماح لهذه الجلسة',
 
   trayOpen: 'فتح pop_OUT',
   trayPause: 'إيقاف الجلسة مؤقتاً',
@@ -1229,7 +1229,7 @@ const fr: Record<Key, string> = {
 
   ok: 'Compris',
   backToWork: 'J’y retourne',
-  allowOnce: 'Autoriser une fois',
+  allowOnce: 'Autoriser pour cette session',
 
   trayOpen: 'Ouvrir pop_OUT',
   trayPause: 'Mettre en pause',
