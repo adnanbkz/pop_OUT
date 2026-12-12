@@ -228,3 +228,64 @@ test('checkpoint before sleep keeps the minutes up to that moment, resume skips 
   s = evaluateTick(s, settings, win('Code.exe', 'VS Code', 0), t0 + 3 * 3_600_000 + 10_000).session;
   assert.equal(s.focusedMs, 3 * 60_000 + 10_000);
 });
+
+test("'back' survives a neutral hop (Alt-Tab switcher, taskbar), a break and idle", () => {
+  const settings = { ...defaultSettings('en'), graceSeconds: 20 };
+  const t0 = 1_700_000_000_000;
+  const nudged = () => {
+    let s = createSession('project', 'Ship it', 50, t0);
+    s = evaluateTick(s, settings, win('Code.exe', 'main.rs - Visual Studio Code'), t0).session;
+    s = evaluateTick(s, settings, win('Discord.exe', '#general - Discord'), t0 + 1_000).session;
+    const out = evaluateTick(s, settings, win('Discord.exe', '#general - Discord'), t0 + 30_000);
+    assert.equal(out.events[0]?.kind, 'distracted');
+    return out.session;
+  };
+
+  // Alt-Tab: Discord -> task switcher (neutral) -> VS Code
+  let out = evaluateTick(nudged(), settings, win('explorer.exe', 'Task Switching'), t0 + 31_000);
+  assert.equal(out.session.status, 'neutral');
+  assert.deepEqual(out.events, []);
+  out = evaluateTick(out.session, settings, win('Code.exe', 'main.rs - Visual Studio Code'), t0 + 32_000);
+  assert.equal(out.session.status, 'focus');
+  assert.deepEqual(
+    out.events.map((e) => e.kind),
+    ['back'],
+  );
+  assert.equal(out.session.pendingBack, false);
+
+  // Taskbar click (explorer with an empty title) then VS Code
+  out = evaluateTick(nudged(), settings, win('explorer.exe', ''), t0 + 31_000);
+  out = evaluateTick(out.session, settings, win('Code.exe', 'main.rs - Visual Studio Code'), t0 + 32_000);
+  assert.deepEqual(
+    out.events.map((e) => e.kind),
+    ['back'],
+  );
+
+  // A break taken from the nudge, then back to work
+  let s = pauseSession(nudged(), 5, t0 + 31_000);
+  s = resumeSession(s, t0 + 60_000);
+  out = evaluateTick(s, settings, win('Code.exe', 'main.rs - Visual Studio Code'), t0 + 61_000);
+  assert.deepEqual(
+    out.events.map((e) => e.kind),
+    ['back'],
+  );
+
+  // Walked away (idle), then came back to work
+  out = evaluateTick(nudged(), settings, win('Discord.exe', '#general - Discord', 400), t0 + 400_000);
+  assert.equal(out.session.status, 'idle');
+  out = evaluateTick(out.session, settings, win('Code.exe', 'main.rs - Visual Studio Code', 0), t0 + 401_000);
+  assert.deepEqual(
+    out.events.map((e) => e.kind),
+    ['back'],
+  );
+});
+
+test('no welcome back when the user left a distraction before any nudge', () => {
+  const settings = { ...defaultSettings('en'), graceSeconds: 20 };
+  const t0 = 1_700_000_000_000;
+  let s = createSession('project', 'Ship it', 50, t0);
+  s = evaluateTick(s, settings, win('Discord.exe', '#general - Discord'), t0).session;
+  s = evaluateTick(s, settings, win('explorer.exe', 'Task Switching'), t0 + 5_000).session;
+  const out = evaluateTick(s, settings, win('Code.exe', 'main.rs - Visual Studio Code'), t0 + 6_000);
+  assert.deepEqual(out.events, []);
+});

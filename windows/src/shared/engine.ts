@@ -86,7 +86,13 @@ export function pauseSession(
     pausedUntil: minutes ? now + minutes * 60_000 : Number.MAX_SAFE_INTEGER,
     streakNudges: 0,
     lastNudgeAt: null,
+    pendingBack: wasNudged(session),
   };
+}
+
+/** True when the pet nudged during the current distraction (or a hop out of one). */
+export function wasNudged(session: Session): boolean {
+  return (session.status === 'distracted' && session.streakNudges > 0) || session.pendingBack === true;
 }
 
 export function resumeSession(session: Session, now: number): Session {
@@ -242,20 +248,28 @@ export function evaluateTick(
   const goalMs = s.goalMin * 60_000;
 
   if (nextStatus !== prevStatus || targetChanged) {
+    // Remember a nudge across hops. Alt-Tab, the taskbar or a break pass through a neutral,
+    // idle or paused status on the way back to work; without this the 'back' event (which also
+    // closes the nudge bubble) was lost and the pet stayed in the middle of the screen.
+    const nudged = wasNudged(s);
     s = { ...s, since: now };
     if (nextStatus === 'distracted') {
       const counts = { ...s.distractions };
       counts[nextTarget] = (counts[nextTarget] ?? 0) + 1;
       s.distractions = counts;
+      s.pendingBack = nudged;
       s.streakNudges = 0;
       s.lastNudgeAt = null;
     } else {
-      if (nextStatus === 'focus' && prevStatus === 'distracted' && s.streakNudges > 0) {
+      if (nextStatus === 'focus' && nudged) {
         events.push({
           kind: 'back',
           task: s.task,
           leftMin: Math.max(1, Math.ceil((goalMs - s.focusedMs) / 60_000)),
         });
+        s.pendingBack = false;
+      } else {
+        s.pendingBack = nudged;
       }
       s.streakNudges = 0;
       s.lastNudgeAt = null;

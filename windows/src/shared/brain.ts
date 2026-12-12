@@ -278,6 +278,13 @@ function fill(template: string, vars: Record<string, string | number>): string {
   return template.replace(/\{(\w+)\}/g, (_, k) => String(vars[k] ?? ''));
 }
 
+/**
+ * Nudges normally close when the user returns to work (the app sees the switch). This long
+ * auto-hide is only a last resort, so a missed event can't leave the pet in the middle of the
+ * screen forever.
+ */
+export const NUDGE_AUTO_HIDE_SEC = 90;
+
 export function react(event: BrainEvent, lang: Lang, rand: () => number = Math.random): Reaction {
   const p = phrases[lang] ?? phrases.en;
   switch (event.kind) {
@@ -288,7 +295,7 @@ export function react(event: BrainEvent, lang: Lang, rand: () => number = Math.r
           mood: 'alert',
           offerBreak: true,
           allowTarget: event.target,
-          autoHide: 0,
+          autoHide: NUDGE_AUTO_HIDE_SEC,
         };
       }
       if (event.visits >= 3 && event.streakNudges === 0) {
@@ -297,7 +304,7 @@ export function react(event: BrainEvent, lang: Lang, rand: () => number = Math.r
           mood: 'annoyed',
           offerBreak: true,
           allowTarget: event.target,
-          autoHide: 0,
+          autoHide: NUDGE_AUTO_HIDE_SEC,
         };
       }
       if (event.streakNudges === 0) {
@@ -306,7 +313,7 @@ export function react(event: BrainEvent, lang: Lang, rand: () => number = Math.r
           mood: 'alert',
           offerBreak: true,
           allowTarget: event.target,
-          autoHide: 0,
+          autoHide: NUDGE_AUTO_HIDE_SEC,
         };
       }
       return {
@@ -314,7 +321,7 @@ export function react(event: BrainEvent, lang: Lang, rand: () => number = Math.r
         mood: 'annoyed',
         offerBreak: true,
         allowTarget: event.target,
-        autoHide: 0,
+        autoHide: NUDGE_AUTO_HIDE_SEC,
       };
     }
     case 'blocked':

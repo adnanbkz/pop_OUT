@@ -140,17 +140,22 @@ export async function syncDesktopPet(petState: DesktopPetState): Promise<void> {
   window.dispatchEvent(new CustomEvent<DesktopPetState>('popout:preview-pet-sync', { detail: petState }));
 }
 
-export async function showPetOverlay(payload: OverlayPayload): Promise<void> {
+/** Shows a bubble and returns its id (pass it to dismissPetBubble to close only that bubble). */
+export async function showPetOverlay(payload: OverlayPayload): Promise<number | null> {
   if (isTauriEnv()) {
-    await invoke('show_overlay', { payload });
-    return;
+    return invoke<number>('show_overlay', { payload });
   }
   window.dispatchEvent(new CustomEvent<OverlayPayload>('popout:preview-overlay', { detail: payload }));
+  return null;
 }
 
-export async function dismissPetBubble(): Promise<void> {
+/**
+ * Closes the bubble with this id; an older id is ignored, so a late auto-hide can't cancel a
+ * newer bubble. Without an id it closes whatever bubble is open.
+ */
+export async function dismissPetBubble(showId?: number | null): Promise<void> {
   if (isTauriEnv()) {
-    await invoke('dismiss_overlay_bubble').catch(() => {});
+    await invoke('dismiss_overlay_bubble', { showId: showId ?? null }).catch(() => {});
     return;
   }
   window.dispatchEvent(new CustomEvent('popout:preview-bubble-dismiss'));

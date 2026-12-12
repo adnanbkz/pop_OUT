@@ -71,7 +71,7 @@ fn show_overlay(
     app: AppHandle,
     overlay_state: State<'_, Mutex<OverlayState>>,
     payload: Value,
-) -> Result<(), String> {
+) -> Result<u64, String> {
     overlay::show_overlay_bubble(&app, &overlay_state, payload)
 }
 
@@ -79,8 +79,9 @@ fn show_overlay(
 fn dismiss_overlay_bubble(
     app: AppHandle,
     overlay_state: State<'_, Mutex<OverlayState>>,
+    show_id: Option<u64>,
 ) -> Result<(), String> {
-    overlay::dismiss_bubble(&app, &overlay_state)
+    overlay::dismiss_bubble(&app, &overlay_state, show_id)
 }
 
 #[tauri::command]

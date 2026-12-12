@@ -66,6 +66,49 @@ pub struct WindowPlacement {
     pub vertical: VerticalAnchor,
 }
 
+/// What the speech bubble is doing right now. Kept apart from the window code so it can be
+/// unit tested.
+/// - `show_id` numbers each bubble, so a late auto-hide from an older bubble can't cancel a
+///   newer one (for example a nudge whose pet is still walking in).
+/// - `open` / `walking` keep the overlay window visible while a bubble or walk is on screen,
+///   even when the always-on desktop pet is switched off.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct BubbleGate {
+    pub show_id: u64,
+    pub open: bool,
+    pub walking: bool,
+}
+
+impl BubbleGate {
+    /// Start a new bubble (optionally preceded by a walk) and return its id.
+    pub fn begin_show(&mut self, walking: bool) -> u64 {
+        self.show_id += 1;
+        self.open = true;
+        self.walking = walking;
+        self.show_id
+    }
+
+    /// Decide whether a dismiss request should act. `Some(id)` comes from the overlay and only
+    /// closes the bubble it showed; `None` comes from the main window and closes whatever is
+    /// open, or brings home a pet left away from its spot.
+    pub fn accept_dismiss(&mut self, id: Option<u64>, away_from_home: bool) -> bool {
+        if let Some(id) = id {
+            if id != self.show_id || !self.open {
+                return false;
+            }
+        } else if !self.open && !(away_from_home && !self.walking) {
+            return false;
+        }
+        self.open = false;
+        true
+    }
+}
+
+/// The overlay window is shown while the desktop pet is on, or while a bubble or walk needs it.
+pub fn should_show_overlay(always_visible: bool, gate: BubbleGate, force_show: bool) -> bool {
+    force_show || always_visible || gate.open || gate.walking
+}
+
 pub struct OverlayState {
     pub always_visible: bool,
     pub expanded: bool,
@@ -78,6 +121,7 @@ pub struct OverlayState {
     pub vertical: VerticalAnchor,
     pub suppress_until: Option<Instant>,
     pub walk_gen: Arc<AtomicU64>,
+    pub bubble: BubbleGate,
 }
 
 impl Default for OverlayState {
@@ -94,6 +138,7 @@ impl Default for OverlayState {
             vertical: VerticalAnchor::Bottom,
             suppress_until: None,
             walk_gen: Arc::new(AtomicU64::new(0)),
+            bubble: BubbleGate::default(),
         }
     }
 }
@@ -334,7 +379,7 @@ fn apply_layout(
         st.side = p.side;
         st.vertical = p.vertical;
         st.suppress_until = Some(Instant::now() + Duration::from_millis(200));
-        (p, force_show || st.always_visible)
+        (p, should_show_overlay(st.always_visible, st.bubble, force_show))
     };
 
     let _ = win.set_shadow(false);
@@ -418,11 +463,62 @@ pub fn sync_desktop_pet(
     Ok(())
 }
 
+/// Top-left of the overlay window right now. During a walk the window is compact, so this is
+/// where the pet actually is (the stored anchor only updates when a walk ends).
+fn live_compact_pos(win: &tauri::WebviewWindow) -> Option<PetPosition> {
+    win.outer_position()
+        .ok()
+        .map(|p| PetPosition { x: p.x, y: p.y })
+}
+
+fn insert_layout(payload: &mut Value, layout: ExpandedLayout, show_id: u64) {
+    if let Some(obj) = payload.as_object_mut() {
+        obj.insert(
+            "bubbleSide".into(),
+            serde_json::to_value(layout.side).unwrap_or(Value::String("left".into())),
+        );
+        obj.insert(
+            "vertical".into(),
+            serde_json::to_value(layout.vertical).unwrap_or(Value::String("bottom".into())),
+        );
+        obj.insert("showId".into(), Value::from(show_id));
+    }
+}
+
+/// Show a bubble now, where the pet is. If a walk was running, stop it there first so the
+/// walk thread can't keep moving an expanded window.
+fn show_in_place(
+    app: &AppHandle,
+    state_lock: &Mutex<OverlayState>,
+    win: &tauri::WebviewWindow,
+    mut payload: Value,
+) -> Result<u64, String> {
+    let show_id = {
+        let mut st = state_lock
+            .lock()
+            .map_err(|_| "overlay state poisoned".to_string())?;
+        if st.bubble.walking {
+            st.walk_gen.fetch_add(1, Ordering::SeqCst);
+            if let Some(pos) = live_compact_pos(win) {
+                st.anchor = Some(pos);
+            }
+        }
+        st.bubble.begin_show(false)
+    };
+    let layout = apply_layout(app, state_lock, true, true)?;
+    insert_layout(&mut payload, layout, show_id);
+    app.emit_to("overlay", "pop-show", payload)
+        .map_err(|e| format!("emit pop-show failed: {e}"))?;
+    Ok(show_id)
+}
+
+/// Show a speech bubble and return its id (the overlay passes it back when it closes the
+/// bubble, so a stale close can be told apart from a current one).
 pub fn show_overlay_bubble(
     app: &AppHandle,
     state_lock: &Mutex<OverlayState>,
     mut payload: Value,
-) -> Result<(), String> {
+) -> Result<u64, String> {
     let walk_in = payload
         .get("walkIn")
         .and_then(|v| v.as_bool())
@@ -444,63 +540,51 @@ pub fn show_overlay_bubble(
     let margin = (20.0 * scale).round() as i32;
 
     if !walk_in {
-        let layout = apply_layout(app, state_lock, true, true)?;
-        if let Some(obj) = payload.as_object_mut() {
-            obj.insert(
-                "bubbleSide".into(),
-                serde_json::to_value(layout.side).unwrap_or(Value::String("left".into())),
-            );
-            obj.insert(
-                "vertical".into(),
-                serde_json::to_value(layout.vertical).unwrap_or(Value::String("bottom".into())),
-            );
-        }
-        app.emit_to("overlay", "pop-show", payload)
-            .map_err(|e| format!("emit pop-show failed: {e}"))?;
-        return Ok(());
+        return show_in_place(app, state_lock, &win, payload);
     }
 
     // Compute smooth walk path from resting corner/edge into the center spotlight.
-    let (start_anchor, target_anchor, compact_px, walk_gen, my_gen) = {
-        let mut st = state_lock
+    let (start_anchor, target_anchor, compact_px) = {
+        let st = state_lock
             .lock()
             .map_err(|_| "overlay state poisoned".to_string())?;
         let compact_px = scaled_size(compact_logical_size(&st.pet_size), scale);
-        let cur = st
-            .anchor
-            .unwrap_or_else(|| compute_default_anchor(work_area, compact_px, margin, &st.corner));
-        if !st.away_from_home {
-            st.home_anchor = Some(cur);
+        let cur = if st.bubble.walking {
+            live_compact_pos(&win)
+        } else {
+            st.anchor
         }
-        let home = st.home_anchor.unwrap_or(cur);
-        let target = compute_walk_target(work_area, home, compact_px);
-        st.anchor = Some(cur);
-        st.away_from_home = true;
-        st.expanded = false;
-        st.suppress_until = Some(Instant::now() + Duration::from_millis(900));
-        let next_gen = st.walk_gen.fetch_add(1, Ordering::SeqCst) + 1;
-        (cur, target, compact_px, Arc::clone(&st.walk_gen), next_gen)
+        .unwrap_or_else(|| compute_default_anchor(work_area, compact_px, margin, &st.corner));
+        let home = if st.away_from_home {
+            st.home_anchor.unwrap_or(cur)
+        } else {
+            cur
+        };
+        (cur, compute_walk_target(work_area, home, compact_px), compact_px)
     };
 
     let distance = (target_anchor.x - start_anchor.x)
         .abs()
         .max((target_anchor.y - start_anchor.y).abs());
     if distance < 24 {
-        let layout = apply_layout(app, state_lock, true, true)?;
-        if let Some(obj) = payload.as_object_mut() {
-            obj.insert(
-                "bubbleSide".into(),
-                serde_json::to_value(layout.side).unwrap_or(Value::String("left".into())),
-            );
-            obj.insert(
-                "vertical".into(),
-                serde_json::to_value(layout.vertical).unwrap_or(Value::String("bottom".into())),
-            );
-        }
-        app.emit_to("overlay", "pop-show", payload)
-            .map_err(|e| format!("emit pop-show failed: {e}"))?;
-        return Ok(());
+        return show_in_place(app, state_lock, &win, payload);
     }
+
+    let (walk_gen, my_gen, show_id) = {
+        let mut st = state_lock
+            .lock()
+            .map_err(|_| "overlay state poisoned".to_string())?;
+        if !st.away_from_home {
+            st.home_anchor = Some(start_anchor);
+        }
+        st.anchor = Some(start_anchor);
+        st.away_from_home = true;
+        st.expanded = false;
+        st.suppress_until = Some(Instant::now() + Duration::from_millis(900));
+        let next_gen = st.walk_gen.fetch_add(1, Ordering::SeqCst) + 1;
+        let show_id = st.bubble.begin_show(true);
+        (Arc::clone(&st.walk_gen), next_gen, show_id)
+    };
 
     let _ = win.set_shadow(false);
     let _ = win.set_always_on_top(true);
@@ -544,13 +628,17 @@ pub fn show_overlay_bubble(
             std::thread::sleep(Duration::from_millis(16));
         }
 
-        if walk_gen.load(Ordering::SeqCst) != my_gen {
-            return;
-        }
-
         let state_ref = app_handle.state::<Mutex<OverlayState>>();
-        if let Ok(mut st) = state_ref.lock() {
+        {
+            let Ok(mut st) = state_ref.lock() else {
+                return;
+            };
+            // Checked under the lock: a dismiss or a newer bubble may have taken over the pet.
+            if walk_gen.load(Ordering::SeqCst) != my_gen {
+                return;
+            }
             st.anchor = Some(target_anchor);
+            st.bubble.walking = false;
         }
         let _ = app_handle.emit_to(
             "overlay",
@@ -561,21 +649,12 @@ pub fn show_overlay_bubble(
             },
         );
         if let Ok(layout) = apply_layout(&app_handle, &state_ref, true, true) {
-            if let Some(obj) = payload.as_object_mut() {
-                obj.insert(
-                    "bubbleSide".into(),
-                    serde_json::to_value(layout.side).unwrap_or(Value::String("left".into())),
-                );
-                obj.insert(
-                    "vertical".into(),
-                    serde_json::to_value(layout.vertical).unwrap_or(Value::String("bottom".into())),
-                );
-            }
+            insert_layout(&mut payload, layout, show_id);
             let _ = app_handle.emit_to("overlay", "pop-show", payload);
         }
     });
 
-    Ok(())
+    Ok(show_id)
 }
 
 pub fn set_expanded(
@@ -586,11 +665,42 @@ pub fn set_expanded(
     apply_layout(app, state_lock, expanded, false)
 }
 
-pub fn dismiss_bubble(app: &AppHandle, state_lock: &Mutex<OverlayState>) -> Result<(), String> {
-    let should_walk_back = state_lock
-        .lock()
-        .map(|st| st.away_from_home && st.home_anchor.is_some())
-        .unwrap_or(false);
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct BubbleClosedEvent {
+    show_id: u64,
+}
+
+/// Close the speech bubble and walk the pet home if it is away. `show_id` is the id the
+/// overlay got with pop-show; stale ids (an older bubble's auto-hide) are ignored. The main
+/// window passes `None` to close whatever is open (for example a nudge left behind when the
+/// user went back to work through Alt-Tab).
+pub fn dismiss_bubble(
+    app: &AppHandle,
+    state_lock: &Mutex<OverlayState>,
+    show_id: Option<u64>,
+) -> Result<(), String> {
+    let win = app.get_webview_window("overlay");
+    let (closed_id, should_walk_back) = {
+        let mut st = state_lock
+            .lock()
+            .map_err(|_| "overlay state poisoned".to_string())?;
+        let away = st.away_from_home;
+        if !st.bubble.accept_dismiss(show_id, away) {
+            return Ok(());
+        }
+        if st.bubble.walking {
+            // Dismissed while still walking in: stop that walk where the pet is now.
+            st.walk_gen.fetch_add(1, Ordering::SeqCst);
+            st.bubble.walking = false;
+            if let Some(pos) = win.as_ref().and_then(live_compact_pos) {
+                st.anchor = Some(pos);
+            }
+        }
+        (st.bubble.show_id, away && st.home_anchor.is_some())
+    };
+    // Tell the overlay page too, in case the close came from the main window.
+    let _ = app.emit_to("overlay", "bubble-closed", BubbleClosedEvent { show_id: closed_id });
     let _ = apply_layout(app, state_lock, false, should_walk_back)?;
 
     let walk_back = {
@@ -600,9 +710,9 @@ pub fn dismiss_bubble(app: &AppHandle, state_lock: &Mutex<OverlayState>) -> Resu
         if st.away_from_home {
             if let (Some(cur), Some(home)) = (st.anchor, st.home_anchor) {
                 let next_gen = st.walk_gen.fetch_add(1, Ordering::SeqCst) + 1;
-                let keep_visible = st.always_visible;
                 st.suppress_until = Some(Instant::now() + Duration::from_millis(850));
-                Some((cur, home, Arc::clone(&st.walk_gen), next_gen, keep_visible))
+                st.bubble.walking = true;
+                Some((cur, home, Arc::clone(&st.walk_gen), next_gen))
             } else {
                 st.away_from_home = false;
                 None
@@ -612,7 +722,7 @@ pub fn dismiss_bubble(app: &AppHandle, state_lock: &Mutex<OverlayState>) -> Resu
         }
     };
 
-    if let Some((cur, home, walk_gen, my_gen, keep_visible)) = walk_back {
+    if let Some((cur, home, walk_gen, my_gen)) = walk_back {
         let facing = if home.x < cur.x {
             "left".to_string()
         } else {
@@ -643,15 +753,21 @@ pub fn dismiss_bubble(app: &AppHandle, state_lock: &Mutex<OverlayState>) -> Resu
                 std::thread::sleep(Duration::from_millis(16));
             }
 
-            if walk_gen.load(Ordering::SeqCst) != my_gen {
-                return;
-            }
             let state_ref = app_handle.state::<Mutex<OverlayState>>();
-            if let Ok(mut st) = state_ref.lock() {
+            let keep_visible = {
+                let Ok(mut st) = state_ref.lock() else {
+                    return;
+                };
+                if walk_gen.load(Ordering::SeqCst) != my_gen {
+                    return;
+                }
                 st.anchor = Some(home);
                 st.away_from_home = false;
+                st.bubble.walking = false;
                 st.suppress_until = Some(Instant::now() + Duration::from_millis(200));
-            }
+                // Read now, not when the walk began: the user may have toggled the pet meanwhile.
+                should_show_overlay(st.always_visible, st.bubble, false)
+            };
             let _ = app_handle.emit_to(
                 "overlay",
                 "pet-walk-state",
@@ -680,6 +796,8 @@ pub fn hide_overlay_window(
         st.expanded = false;
         st.always_visible = false;
         st.away_from_home = false;
+        st.bubble.open = false;
+        st.bubble.walking = false;
     }
     if let Some(win) = app.get_webview_window("overlay") {
         win.hide().map_err(|e| format!("hide overlay failed: {e}"))?;
@@ -703,6 +821,7 @@ pub fn reset_pet_position(
         st.anchor = None;
         st.home_anchor = None;
         st.away_from_home = false;
+        st.bubble.walking = false;
         st.expanded
     };
     let _ = apply_layout(app, state_lock, expanded, false)?;
@@ -741,7 +860,9 @@ pub fn handle_overlay_moved(
             st.side,
             st.vertical,
         );
+        // A drag cancels any walk: the user just picked the pet's new home.
         st.walk_gen.fetch_add(1, Ordering::SeqCst);
+        st.bubble.walking = false;
         st.anchor = Some(anchor);
         st.home_anchor = Some(anchor);
         st.away_from_home = false;
@@ -804,6 +925,50 @@ mod tests {
         let p = compute_window_rect(wa, top_anchor, (104, 118), (416, 184), true);
         assert_eq!(p.vertical, VerticalAnchor::Top);
         assert_eq!(p.y, 12);
+    }
+
+    #[test]
+    fn bubble_keeps_overlay_visible_when_desktop_pet_is_off() {
+        let mut gate = BubbleGate::default();
+        assert!(!should_show_overlay(false, gate, false));
+        gate.begin_show(false);
+        assert!(should_show_overlay(false, gate, false), "open bubble must stay visible");
+        assert!(gate.accept_dismiss(Some(gate.show_id), false));
+        assert!(!should_show_overlay(false, gate, false), "hidden again once dismissed");
+
+        let walking = BubbleGate {
+            show_id: 3,
+            open: false,
+            walking: true,
+        };
+        assert!(should_show_overlay(false, walking, false), "visible during the walk home");
+        assert!(should_show_overlay(true, BubbleGate::default(), false));
+        assert!(should_show_overlay(false, BubbleGate::default(), true));
+    }
+
+    #[test]
+    fn stale_auto_hide_cannot_cancel_a_newer_walking_nudge() {
+        let mut gate = BubbleGate::default();
+        let old = gate.begin_show(false); // milestone bubble, 5 s auto-hide armed in the overlay
+        let nudge = gate.begin_show(true); // nudge starts walking in before that timer fires
+        assert_ne!(old, nudge);
+        let before = gate;
+        assert!(!gate.accept_dismiss(Some(old), true), "old timer must be ignored");
+        assert_eq!(gate, before, "ignored dismiss leaves the walk untouched");
+        assert!(gate.open && gate.walking);
+
+        // The current bubble's own close, or a close from the main window, still works.
+        assert!(gate.accept_dismiss(Some(nudge), true));
+        assert!(!gate.accept_dismiss(Some(nudge), true), "second close is a no-op");
+    }
+
+    #[test]
+    fn main_window_dismiss_brings_a_stray_pet_home_but_ignores_a_settled_one() {
+        let mut gate = BubbleGate::default();
+        assert!(!gate.accept_dismiss(None, false), "nothing open, pet at home");
+        assert!(gate.accept_dismiss(None, true), "nothing open but pet left away");
+        gate.walking = true;
+        assert!(!gate.accept_dismiss(None, true), "already walking home");
     }
 
     #[test]

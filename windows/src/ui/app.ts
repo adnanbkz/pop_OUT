@@ -13,6 +13,7 @@ import {
   applyOsShield,
   clearOsShield,
   closeOrHideWindow,
+  dismissPetBubble,
   enforceWindowShield,
   getActiveWindow,
   getShieldStatus,
@@ -358,6 +359,21 @@ function renderDesktopPetControls(): void {
   }
 }
 
+/** The distraction nudge still on screen, if any (id null in browser preview mode). */
+let openNudge: { id: number | null } | null = null;
+
+/**
+ * Close a nudge the user has already acted on (went back to work through Alt-Tab or the
+ * taskbar, paused, or ended the session). Nudges don't auto-close quickly, so without this the
+ * pet could stay in the middle of the screen. Rust ignores the id if that bubble is gone.
+ */
+function closeOpenNudge(): void {
+  if (!openNudge) return;
+  const { id } = openNudge;
+  openNudge = null;
+  void dismissPetBubble(id);
+}
+
 async function triggerOverlayEvent(event: BrainEvent): Promise<void> {
   const pet = currentPet();
   if (!pet) return;
@@ -392,7 +408,9 @@ async function triggerOverlayEvent(event: BrainEvent): Promise<void> {
     walkIn,
     kind,
   };
-  await showPetOverlay(payload);
+  const showId = await showPetOverlay(payload);
+  // Any new bubble replaces the previous one; only a distraction nudge needs closing later.
+  openNudge = event.kind === 'distracted' ? { id: showId } : null;
   if (!isTauriEnv()) {
     const chime =
       event.kind === 'done'
@@ -879,6 +897,7 @@ async function runEvaluationStep(fromOsEvent: boolean, checkIdle = false): Promi
   for (const ev of out.events) {
     await triggerOverlayEvent(ev);
   }
+  if (session.status !== 'distracted' && out.events.length === 0) closeOpenNudge();
 
   if (out.justCompleted) {
     stopSessionTickLoop();
@@ -967,6 +986,7 @@ function handleTogglePause(): void {
   } else {
     session = pauseSession(session, null, now, state.settings.idleMinutes);
     stopAmbient();
+    closeOpenNudge();
   }
   scheduleNextSessionDeadline();
   renderFocusView();
@@ -978,6 +998,7 @@ function handleBreak5(): void {
   const now = Date.now();
   session = pauseSession(session, 5, now, state.settings.idleMinutes);
   stopAmbient();
+  closeOpenNudge();
   scheduleNextSessionDeadline();
   renderFocusView();
   syncTray(now, true);
@@ -1010,6 +1031,7 @@ async function handleEndSession(force = false): Promise<void> {
   $('stopBtn').textContent = t(state.settings.lang, 'stop');
 
   stopAmbient();
+  closeOpenNudge();
   if (shieldStatus.osActive) {
     const cleared = await clearOsShield();
     shieldStatus = cleared.status;

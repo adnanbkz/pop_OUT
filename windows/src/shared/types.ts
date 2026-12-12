@@ -165,6 +165,9 @@ export interface Session {
   /** If set, break/pause ends at this timestamp (ms). Number.MAX_SAFE_INTEGER for indefinite pause. */
   pausedUntil: number | null;
   done: boolean;
+  /** True after a nudge when the user left the distraction through a neutral, idle or paused stop
+   *  (Alt-Tab, taskbar, a break): the next return to work still gets its "welcome back". */
+  pendingBack?: boolean;
   /** Focused ms per local day (YYYY-MM-DD), so a session that crosses midnight is filed under both days. */
   focusByDay?: Record<string, number>;
 }
@@ -220,6 +223,8 @@ export interface DesktopPetState {
 }
 
 export interface OverlayPayload {
+  /** Set by the Rust side on pop-show: the id to send back when this bubble closes. */
+  showId?: number;
   text: string;
   mood: Mood;
   pet: StoredPet;

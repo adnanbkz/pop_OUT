@@ -92,3 +92,18 @@ test('motivational bubbles support all 5 languages, custom user phrases, and sma
   assert.equal(custom.text, 'Ship it today!');
   assert.equal(custom.mood, 'happy');
 });
+
+test('distraction nudges always auto-hide eventually, as a last resort', () => {
+  for (const lang of ['en', 'zh', 'es', 'ar', 'fr'] as Lang[]) {
+    for (const ev of [
+      { kind: 'distracted', target: 'YouTube', task: 'x', streakNudges: 0, visits: 1, focusedMin: 1 },
+      { kind: 'distracted', target: 'YouTube', task: 'x', streakNudges: 2, visits: 1, focusedMin: 1 },
+      { kind: 'distracted', target: 'YouTube', task: 'x', streakNudges: 0, visits: 4, focusedMin: 1 },
+      { kind: 'distracted', target: 'YouTube', task: 'x', streakNudges: 0, visits: 1, focusedMin: 55 },
+    ] as BrainEvent[]) {
+      const r = react(ev, lang);
+      assert.ok(r.autoHide >= 60, `${lang} nudge should stay readable for a while`);
+      assert.ok(r.autoHide <= 120, `${lang} nudge must not stay forever`);
+    }
+  }
+});

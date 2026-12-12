@@ -60,6 +60,8 @@ let patMoodUntil = 0;
 let hideTimer: number | undefined;
 let patResetTimer: number | undefined;
 let currentShowId = 0;
+/** Rust's id for the bubble on screen; sent back on close so stale closes are ignored. */
+let shownBubbleId: number | null = null;
 let lastSpriteKey = '';
 
 function pixelSize(sz: PetSize): number {
@@ -120,6 +122,7 @@ function applyPetSync(next: PositionedPetState): void {
 function closeBubble(action: 'dismiss' | 'break5' | 'allow-once' = 'dismiss', target?: string | null): void {
   clearTimeout(hideTimer);
   const myId = currentShowId;
+  const rustId = shownBubbleId;
   if (action !== 'dismiss') {
     void sendOverlayAction(action, target);
   }
@@ -127,13 +130,20 @@ function closeBubble(action: 'dismiss' | 'break5' | 'allow-once' = 'dismiss', ta
   bubble.classList.add('leaving');
   window.setTimeout(() => {
     if (myId !== currentShowId) return;
-    bubbleOpen = false;
-    bubble.hidden = true;
-    bubble.classList.remove('leaving');
-    setLayoutAttrs();
-    drawSprite(effectiveIdleMood());
-    void dismissPetBubble();
+    hideBubbleLocally();
+    // Rust ignores this if a newer bubble (e.g. a nudge walking in) has taken over meanwhile.
+    void dismissPetBubble(rustId);
   }, 180);
+}
+
+/** Hide the bubble on this page only (Rust already knows, or will be told separately). */
+function hideBubbleLocally(): void {
+  clearTimeout(hideTimer);
+  bubbleOpen = false;
+  bubble.hidden = true;
+  bubble.classList.remove('leaving');
+  setLayoutAttrs();
+  drawSprite(effectiveIdleMood());
 }
 
 async function closeQuickMenu(): Promise<void> {
@@ -159,6 +169,7 @@ async function openQuickMenu(): Promise<void> {
 
 function showBubble(payload: PositionedOverlayPayload): void {
   currentShowId += 1;
+  shownBubbleId = typeof payload.showId === 'number' ? payload.showId : null;
   clearTimeout(hideTimer);
   menuOpen = false;
   quickMenu.hidden = true;
@@ -354,8 +365,21 @@ async function init(): Promise<void> {
     await listen<PositionedOverlayPayload>('pop-show', (event) => {
       showBubble(event.payload);
     });
+    await listen<{ showId: number }>('bubble-closed', (event) => {
+      // Closed from the main window (e.g. the user went back to work via Alt-Tab).
+      if (bubbleOpen && event.payload.showId === shownBubbleId) {
+        currentShowId += 1;
+        hideBubbleLocally();
+      }
+    });
     await listen<WalkStateEvent>('pet-walk-state', (event) => {
       const { walking, facing } = event.payload;
+      if (walking && bubbleOpen) {
+        // A walk shrinks the window to the pet, so an older bubble can't stay on screen.
+        // Drop it here (and its auto-hide timer) without asking Rust to close the new one.
+        currentShowId += 1;
+        hideBubbleLocally();
+      }
       petStage.classList.toggle('walking', walking);
       if (walking && (facing === 'left' || facing === 'right')) {
         petStage.dataset.facing = facing;
