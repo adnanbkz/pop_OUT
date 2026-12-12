@@ -33,6 +33,8 @@ function copyStatic(dir, manifest) {
   cpSync('src/popup/popup.css', `${dir}/popup/popup.css`);
   cpSync('src/options/options.html', `${dir}/options/options.html`);
   cpSync('src/options/options.css', `${dir}/options/options.css`);
+  // The browser and the stores read the name and description from here (en / es).
+  cpSync('src/_locales', `${dir}/_locales`, { recursive: true });
   cpSync('icons', `${dir}/icons`, { recursive: true });
   cpSync('pets', `${dir}/pets`, { recursive: true });
   writeFileSync(`${dir}/manifest.json`, JSON.stringify(manifest, null, 2));

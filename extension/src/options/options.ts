@@ -1,8 +1,18 @@
 // Settings page: language, presets, pets, AI prompt, pet import.
-import { applyI18n, t } from '../shared/i18n';
+import { applyI18n, presetLabel, t, tf } from '../shared/i18n';
 import { incognitoTipKey } from '../shared/incognito';
 import { isBrokenPattern, normalizePattern } from '../shared/match';
-import { buildPrompt, manifestFor, normalizeSheet, slug, spriteKeyframes, spriteStyle, validateManifest } from '../shared/pets';
+import {
+  buildPrompt,
+  importErrorText,
+  manifestFor,
+  normalizeSheet,
+  PetImportError,
+  slug,
+  spriteKeyframes,
+  spriteStyle,
+  validateManifest,
+} from '../shared/pets';
 import { addCustomPet, getPets, getSettings, removeCustomPet, saveSettings } from '../shared/storage';
 import type { Command, Preset, Settings } from '../shared/types';
 
@@ -54,7 +64,7 @@ function bindGeneral(): void {
 function presetCard(p: Preset): HTMLElement {
   const lang = settings.lang;
   const emoji = el('input', { className: 'emoji', value: p.emoji, maxLength: 4 });
-  const name = el('input', { value: p.name, maxLength: 30 });
+  const name = el('input', { value: presetLabel(p, lang), maxLength: 30 });
   const sites = el('textarea', { rows: 4, value: p.sites.join('\n') });
   const broken = el('p', { className: 'warn', hidden: true });
   const outside = el('input', { type: 'checkbox', checked: p.countOutsideBrowser });
@@ -73,7 +83,7 @@ function presetCard(p: Preset): HTMLElement {
   const check = () => {
     const bad = splitSites(sites.value).filter(isBrokenPattern);
     broken.hidden = bad.length === 0;
-    broken.textContent = t(lang, 'brokenPatterns').replace('{list}', bad.join(', '));
+    broken.textContent = tf(lang, 'brokenPatterns', { list: bad.join(', ') });
   };
   sites.oninput = check;
   check();
@@ -94,7 +104,7 @@ function readPresets(): Preset[] {
     const [emoji, name] = card.querySelectorAll<HTMLInputElement>('.top input');
     const sites = splitSites(card.querySelector('textarea')!.value).map(normalizePattern).filter(Boolean);
     const outside = card.querySelector<HTMLInputElement>('input[type=checkbox]')!.checked;
-    const label = name.value.trim() || 'Preset';
+    const label = name.value.trim() || t(settings.lang, 'presetFallback');
     return { id: card.dataset.id || slug(label) + '-' + Date.now().toString(36), name: label, emoji: emoji.value || '⭐', sites, countOutsideBrowser: outside };
   });
 }
@@ -170,7 +180,7 @@ function bindPets(): void {
     try {
       const jsonFile = $<HTMLInputElement>('petJson').files?.[0];
       const sheetFile = $<HTMLInputElement>('petSheet').files?.[0];
-      if (!sheetFile) throw new Error(settings.lang === 'es' ? 'Falta la imagen.' : 'Pick the sprite image.');
+      if (!sheetFile) throw new PetImportError('pickSheet');
       // pet.json is optional: many image AIs can only give you the picture.
       const manifest = validateManifest(
         jsonFile ? JSON.parse(await jsonFile.text()) : defaultManifestFromName(sheetFile.name),
@@ -180,7 +190,7 @@ function bindPets(): void {
       out.textContent = t(settings.lang, 'importOk');
       await renderPets();
     } catch (e) {
-      out.textContent = '⚠️ ' + (e instanceof Error ? e.message : String(e));
+      out.textContent = '⚠️ ' + importErrorText(e, settings.lang);
     }
   };
 }

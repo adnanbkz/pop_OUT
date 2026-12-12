@@ -1,7 +1,8 @@
 // Pet format helpers: the AI prompt, validation on import, and the CSS that
 // animates a sprite sheet. Animation is pure CSS (steps()), so the browser
 // does it on its own with zero JavaScript per frame.
-import type { Mood, PetManifest } from './types';
+import { t, tf, type Key } from './i18n';
+import type { Lang, Mood, PetManifest } from './types';
 
 export const MOODS: Mood[] = ['idle', 'happy', 'alert', 'annoyed', 'celebrate'];
 export const FRAME = 256;
@@ -76,16 +77,40 @@ If you can output files, also give me this file named pet.json next to the image
 ${JSON.stringify(manifestFor(name), null, 2)}`;
 }
 
+/** A problem with an imported pet, explained by a text key so Settings can show it in the user's language. */
+export class PetImportError extends Error {
+  readonly key: Key;
+  readonly vars: Record<string, string | number>;
+  constructor(key: Key, vars: Record<string, string | number> = {}) {
+    super(key);
+    this.key = key;
+    this.vars = vars;
+  }
+}
+
+/** What to tell the user when an import fails: always in their language, never a raw browser error. */
+export function importErrorText(e: unknown, lang: Lang): string {
+  if (e instanceof PetImportError) return tf(lang, e.key, e.vars);
+  if (e instanceof SyntaxError) return t(lang, 'badPetJson'); // pet.json isn't valid JSON
+  const detail = e instanceof Error ? e.message : String(e);
+  // Chrome: "Resource::kQuotaBytes quota exceeded"; Firefox: "QuotaExceededError".
+  if (/quota/i.test(detail) || (e instanceof Error && e.name === 'QuotaExceededError')) return t(lang, 'storageFull');
+  // Anything else is unexpected: keep the detail, it helps a bug report.
+  return `${t(lang, 'importFailed')} (${detail})`;
+}
+
 /** Load an image file and check it fits the grid; returns a normalized PNG data URL. */
 export async function normalizeSheet(file: Blob, manifest: PetManifest): Promise<string> {
-  const bitmap = await createImageBitmap(file);
+  const bitmap = await createImageBitmap(file).catch(() => {
+    throw new PetImportError('badImage');
+  });
   const rows = Math.max(...Object.values(manifest.rows)) + 1;
   const wantW = manifest.frameWidth * manifest.frames;
   const wantH = manifest.frameHeight * rows;
   const ratio = bitmap.width / bitmap.height;
   const wantRatio = wantW / wantH;
   if (Math.abs(ratio - wantRatio) / wantRatio > 0.05) {
-    throw new Error(`Image is ${bitmap.width}×${bitmap.height}, expected a ${wantW}×${wantH} grid (${manifest.frames} columns × ${rows} rows).`);
+    throw new PetImportError('badSheetSize', { w: bitmap.width, h: bitmap.height, wantW, wantH, cols: manifest.frames, rows });
   }
   // Rescale to the exact size so frames line up, and cap the stored size.
   const canvas = new OffscreenCanvas(wantW, wantH);
@@ -111,7 +136,7 @@ export function validateManifest(raw: unknown): PetManifest {
     m.fps > 0 &&
     m.rows &&
     MOODS.every((mood) => Number.isInteger(m.rows[mood]));
-  if (!ok) throw new Error('pet.json is missing fields. Use the one from the "Generate prompt" section.');
+  if (!ok) throw new PetImportError('badPetJson');
   return { ...m, format: 1, id: slug(m.id), fps: safeFps(m.fps) };
 }
 

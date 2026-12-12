@@ -129,6 +129,24 @@ test('the popup falls back to the first preset when the last one was deleted', a
   await popup.close();
 });
 
+// EXT-13: the built-in presets used to read "Work / Study / Project" in the Spanish popup.
+test('the Spanish popup names the built-in presets in Spanish', async () => {
+  await probe.evaluate(async () => {
+    const { settings } = await chrome.storage.local.get('settings');
+    await chrome.storage.local.set({ settings: { ...settings, lang: 'es' } });
+  });
+  const popup = await open(`chrome-extension://${extId}/popup/popup.html`);
+  await popup.waitForSelector('#setup:not([hidden])');
+  const names = await popup.$$eval('#preset option', (options) => options.map((o) => o.textContent));
+  assert.deepEqual(names, ['💼 Trabajo', '📚 Estudio', '🚀 Proyecto']);
+  assert.equal(await popup.textContent('#startBtn'), 'Empezar');
+  await popup.close();
+  await probe.evaluate(async () => {
+    const { settings } = await chrome.storage.local.get('settings');
+    await chrome.storage.local.set({ settings: { ...settings, lang: 'en' } });
+  });
+});
+
 test('a session: focus, nudge, welcome back, pause, resume, goal on time, stop', async () => {
   const work = await open(GITHUB);
   const fun = await open(YOUTUBE);

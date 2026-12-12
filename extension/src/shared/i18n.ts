@@ -1,6 +1,6 @@
 // UI text in English and Spanish. We use our own dictionary instead of
 // chrome.i18n so the user can pick the language inside the app.
-import type { Lang } from './types';
+import type { Lang, Preset } from './types';
 
 const en = {
   appName: 'pop_OUT',
@@ -65,6 +65,16 @@ const en = {
   incognitoFirefox:
     "pop_OUT can't see private windows, so browsing there isn't checked. To include them: Add-ons → pop_OUT → Run in Private Windows → Allow.",
   hideTip: 'Hide',
+  preset_work: 'Work',
+  preset_study: 'Study',
+  preset_project: 'Project',
+  presetFallback: 'My preset',
+  pickSheet: 'Pick the sprite image.',
+  badSheetSize: 'The image is {w}×{h}, but it should be a {wantW}×{wantH} grid ({cols} columns × {rows} rows).',
+  badImage: "This image couldn't be opened. Use a PNG or WebP file.",
+  badPetJson: "This pet.json can't be used: it is damaged or missing fields. Use the one the AI made from the prompt above.",
+  storageFull: "There's no room left for another pet. Remove one you don't use and try again.",
+  importFailed: "Couldn't add the pet.",
 } as const;
 
 export type Key = keyof typeof en;
@@ -132,12 +142,39 @@ const es: Record<Key, string> = {
   incognitoFirefox:
     'pop_OUT no ve las ventanas privadas, así que lo que hagas ahí no se comprueba. Para incluirlas: Complementos → pop_OUT → Ejecutar en ventanas privadas → Permitir.',
   hideTip: 'Ocultar',
+  preset_work: 'Trabajo',
+  preset_study: 'Estudio',
+  preset_project: 'Proyecto',
+  presetFallback: 'Mi preset',
+  pickSheet: 'Falta la imagen de sprites.',
+  badSheetSize: 'La imagen mide {w}×{h}, pero debe ser una cuadrícula de {wantW}×{wantH} ({cols} columnas × {rows} filas).',
+  badImage: 'No se pudo abrir la imagen. Usa un archivo PNG o WebP.',
+  badPetJson: 'Este pet.json no sirve: está dañado o le faltan campos. Usa el que hizo la IA con el prompt de arriba.',
+  storageFull: 'No queda espacio para otra mascota. Quita una que no uses y vuelve a intentarlo.',
+  importFailed: 'No se pudo añadir la mascota.',
 };
 
 const dict: Record<Lang, Record<Key, string>> = { en, es };
 
 export function t(lang: Lang, key: Key): string {
   return dict[lang][key] ?? en[key];
+}
+
+/** t() with {placeholders} filled in, e.g. tf('en', 'brokenPatterns', { list: 'a, b' }). */
+export function tf(lang: Lang, key: Key, vars: Record<string, string | number>): string {
+  return t(lang, key).replace(/\{(\w+)\}/g, (all, name: string) => (name in vars ? String(vars[name]) : all));
+}
+
+/**
+ * The name to show for a preset. The built-in ones are stored with their default name;
+ * while it's unchanged (in any language) it's shown in the current language, so a
+ * Spanish UI says "Trabajo" instead of "Work". A preset the user renamed keeps its name.
+ */
+export function presetLabel(p: Pick<Preset, 'id' | 'name'>, lang: Lang): string {
+  const key = `preset_${p.id}`;
+  if (!(key in en)) return p.name;
+  const builtin = key as Key;
+  return Object.values(dict).some((d) => d[builtin] === p.name) ? t(lang, builtin) : p.name;
 }
 
 export function detectLang(): Lang {

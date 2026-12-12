@@ -2,7 +2,10 @@
 // overlay redraw every millisecond. fps is now clamped to 1..MAX_FPS.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MAX_FPS, manifestFor, safeFps, spriteStyle, validateManifest } from '../src/shared/pets.ts';
+import { loadSource } from './helpers/load-source.ts';
+
+const { MAX_FPS, PetImportError, importErrorText, manifestFor, safeFps, spriteStyle, validateManifest } =
+  await loadSource<typeof import('../src/shared/pets.ts')>('src/shared/pets.ts');
 
 test('safeFps clamps to 1..MAX_FPS and keeps normal values', () => {
   assert.equal(safeFps(6), 6);
@@ -19,4 +22,25 @@ test('imported pet.json with fps 1000 is stored capped', () => {
 test('CSS animation of an old unclamped pet still uses the cap', () => {
   const css = spriteStyle({ ...manifestFor('Old'), fps: 1000 }, 'x.png', 'idle', 96);
   assert.match(css, new RegExp(`animation:pop-sprite ${4 / MAX_FPS}s`));
+});
+
+// EXT-13: import problems are explained in the user's language, never as raw browser errors.
+test('import errors are shown in Spanish', () => {
+  const size = new PetImportError('badSheetSize', { w: 500, h: 500, wantW: 1024, wantH: 1280, cols: 4, rows: 5 });
+  assert.equal(
+    importErrorText(size, 'es'),
+    'La imagen mide 500×500, pero debe ser una cuadrícula de 1024×1280 (4 columnas × 5 filas).',
+  );
+  assert.throws(() => validateManifest({ name: 'x' }), (e: unknown) => {
+    assert.match(importErrorText(e, 'es'), /pet\.json no sirve/);
+    return true;
+  });
+  assert.match(importErrorText(new SyntaxError('Unexpected token'), 'es'), /pet\.json no sirve/);
+});
+
+test('a full storage gets a friendly message instead of "kQuotaBytes"', () => {
+  const text = importErrorText(new Error('Resource::kQuotaBytes quota exceeded'), 'en');
+  assert.doesNotMatch(text, /kQuota/);
+  assert.match(text, /no room left/);
+  assert.match(importErrorText(new Error('QuotaExceededError: storage.local'), 'es'), /No queda espacio/);
 });

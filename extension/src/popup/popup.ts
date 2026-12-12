@@ -1,7 +1,7 @@
 // Toolbar popup: start a session, or see how the current one is going.
 // The 1-second refresh only runs while the popup is open.
 import { creditableMs } from '../shared/engine';
-import { applyI18n, t, type Key } from '../shared/i18n';
+import { applyI18n, presetLabel, t, type Key } from '../shared/i18n';
 import { incognitoTipKey } from '../shared/incognito';
 import { spriteKeyframes, spriteStyle } from '../shared/pets';
 import { getPet, getSession, getSettings } from '../shared/storage';
@@ -94,7 +94,7 @@ async function init(): Promise<void> {
   document.head.append(style);
 
   const select = $<HTMLSelectElement>('preset');
-  for (const p of settings.presets) select.add(new Option(`${p.emoji} ${p.name}`, p.id));
+  for (const p of settings.presets) select.add(new Option(`${p.emoji} ${presetLabel(p, settings.lang)}`, p.id));
   const { lastPreset, lastGoal, incognitoTipHidden } = await chrome.storage.local.get(['lastPreset', 'lastGoal', 'incognitoTipHidden']);
   // The last preset may have been deleted in Settings: pick the first one instead of an empty field.
   select.value = settings.presets.some((p) => p.id === lastPreset) ? lastPreset : (settings.presets[0]?.id ?? '');

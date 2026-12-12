@@ -3,7 +3,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { customPetId, slug } from '../src/shared/pets.ts';
+import { loadSource } from './helpers/load-source.ts';
+
+const { customPetId, slug } = await loadSource<typeof import('../src/shared/pets.ts')>('src/shared/pets.ts');
 
 const builtinIds = ['pip', 'miso', 'ollie'].map(
   (dir) => JSON.parse(readFileSync(new URL(`../pets/${dir}/pet.json`, import.meta.url), 'utf8')).id as string,
