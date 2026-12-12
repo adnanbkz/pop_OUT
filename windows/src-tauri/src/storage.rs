@@ -145,10 +145,8 @@ mod tests {
     use super::*;
 
     fn temp_dir(tag: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!(
-            "pop_out_storage_{tag}_{}",
-            std::process::id()
-        ));
+        let dir =
+            std::env::temp_dir().join(format!("pop_out_storage_{tag}_{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         dir
     }
@@ -188,8 +186,15 @@ mod tests {
         let kept_aside = fs::read_dir(&dir)
             .expect("list")
             .filter_map(|e| e.ok())
-            .any(|e| e.file_name().to_string_lossy().starts_with("state.corrupt-"));
-        assert!(kept_aside, "damaged file must be moved aside, not overwritten");
+            .any(|e| {
+                e.file_name()
+                    .to_string_lossy()
+                    .starts_with("state.corrupt-")
+            });
+        assert!(
+            kept_aside,
+            "damaged file must be moved aside, not overwritten"
+        );
 
         // The next save must not rotate garbage into the backup.
         fs::write(state_path(&dir), "{not json").expect("corrupt");

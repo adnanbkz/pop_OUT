@@ -320,6 +320,69 @@ pub fn anchor_from_window_pos(
     PetPosition { x, y }
 }
 
+/// A saved pet position can end up on no screen at all: a laptop undocked, a monitor unplugged or
+/// rearranged. If the pet's center is on no monitor, move it into the nearest work area and
+/// return that work area too. `screens` is (monitor bounds, work area) per monitor.
+pub fn rescue_anchor(
+    anchor: PetPosition,
+    (cw, ch): (u32, u32),
+    screens: &[(Rect, Rect)],
+) -> Option<(PetPosition, Rect)> {
+    let cx = anchor.x as i64 + cw as i64 / 2;
+    let cy = anchor.y as i64 + ch as i64 / 2;
+    let contains = |r: &Rect| {
+        cx >= r.x as i64
+            && cx < r.x as i64 + r.width as i64
+            && cy >= r.y as i64
+            && cy < r.y as i64 + r.height as i64
+    };
+    if screens.is_empty() || screens.iter().any(|(bounds, _)| contains(bounds)) {
+        return None;
+    }
+    // Squared distance from the pet's center to each work area.
+    let dist = |r: &Rect| {
+        let dx = (r.x as i64 - cx)
+            .max(cx - (r.x as i64 + r.width as i64))
+            .max(0);
+        let dy = (r.y as i64 - cy)
+            .max(cy - (r.y as i64 + r.height as i64))
+            .max(0);
+        dx * dx + dy * dy
+    };
+    let (_, wa) = screens.iter().min_by_key(|(_, wa)| dist(wa))?;
+    let wa_right = wa.x + wa.width as i32;
+    let wa_bottom = wa.y + wa.height as i32;
+    let pos = PetPosition {
+        x: anchor.x.clamp(wa.x, (wa_right - cw as i32).max(wa.x)),
+        y: anchor.y.clamp(wa.y, (wa_bottom - ch as i32).max(wa.y)),
+    };
+    Some((pos, *wa))
+}
+
+fn rect_of(pos: PhysicalPosition<i32>, size: PhysicalSize<u32>) -> Rect {
+    Rect {
+        x: pos.x,
+        y: pos.y,
+        width: size.width,
+        height: size.height,
+    }
+}
+
+/// (bounds, work area) of every connected monitor.
+fn screens(win: &tauri::WebviewWindow) -> Vec<(Rect, Rect)> {
+    win.available_monitors()
+        .unwrap_or_default()
+        .iter()
+        .map(|m| {
+            let wa = m.work_area();
+            (
+                rect_of(*m.position(), *m.size()),
+                rect_of(wa.position, wa.size),
+            )
+        })
+        .collect()
+}
+
 fn current_work_area(win: &tauri::WebviewWindow) -> (Rect, f64) {
     let mon = win
         .current_monitor()
@@ -357,18 +420,28 @@ fn apply_layout(
         .get_webview_window("overlay")
         .ok_or_else(|| "overlay window not found".to_string())?;
 
-    let (work_area, scale) = current_work_area(&win);
+    let (mut work_area, scale) = current_work_area(&win);
     let margin = (20.0 * scale).round() as i32;
+    let screens = screens(&win);
 
-    let (placement, should_show) = {
+    let (placement, should_show, rescued) = {
         let mut st = state_lock
             .lock()
             .map_err(|_| "overlay state poisoned".to_string())?;
         let compact_px = scaled_size(compact_logical_size(&st.pet_size), scale);
         let expanded_px = scaled_size(expanded_logical_size(&st.pet_size), scale);
-        let anchor = st
+        let mut anchor = st
             .anchor
             .unwrap_or_else(|| compute_default_anchor(work_area, compact_px, margin, &st.corner));
+        let mut rescued = None;
+        if let Some((pos, wa)) = rescue_anchor(anchor, compact_px, &screens) {
+            // Its old home is off-screen too, so the rescued spot becomes home.
+            anchor = pos;
+            work_area = wa;
+            st.home_anchor = Some(pos);
+            st.away_from_home = false;
+            rescued = Some(pos);
+        }
         st.anchor = Some(anchor);
         if st.home_anchor.is_none() {
             st.home_anchor = Some(anchor);
@@ -379,8 +452,16 @@ fn apply_layout(
         st.side = p.side;
         st.vertical = p.vertical;
         st.suppress_until = Some(Instant::now() + Duration::from_millis(200));
-        (p, should_show_overlay(st.always_visible, st.bubble, force_show))
+        (
+            p,
+            should_show_overlay(st.always_visible, st.bubble, force_show),
+            rescued,
+        )
     };
+    if let Some(pos) = rescued {
+        // Saved like a drag, so the next launch starts on screen.
+        let _ = app.emit_to("main", "pet-moved", pos);
+    }
 
     let _ = win.set_shadow(false);
     let _ = win.set_always_on_top(true);
@@ -560,7 +641,11 @@ pub fn show_overlay_bubble(
         } else {
             cur
         };
-        (cur, compute_walk_target(work_area, home, compact_px), compact_px)
+        (
+            cur,
+            compute_walk_target(work_area, home, compact_px),
+            compact_px,
+        )
     };
 
     let distance = (target_anchor.x - start_anchor.x)
@@ -700,7 +785,11 @@ pub fn dismiss_bubble(
         (st.bubble.show_id, away && st.home_anchor.is_some())
     };
     // Tell the overlay page too, in case the close came from the main window.
-    let _ = app.emit_to("overlay", "bubble-closed", BubbleClosedEvent { show_id: closed_id });
+    let _ = app.emit_to(
+        "overlay",
+        "bubble-closed",
+        BubbleClosedEvent { show_id: closed_id },
+    );
     let _ = apply_layout(app, state_lock, false, should_walk_back)?;
 
     let walk_back = {
@@ -803,6 +892,16 @@ pub fn hide_overlay_window(
         win.hide().map_err(|e| format!("hide overlay failed: {e}"))?;
     }
     Ok(())
+}
+
+/// Monitors were added, removed or rearranged: put the pet back on a screen if it was left off
+/// one. A walk in progress is left alone (it ends by re-laying out anyway).
+pub fn relayout_after_display_change(app: &AppHandle, state_lock: &Mutex<OverlayState>) {
+    let expanded = match state_lock.lock() {
+        Ok(st) if !st.bubble.walking => st.expanded,
+        _ => return,
+    };
+    let _ = apply_layout(app, state_lock, expanded, false);
 }
 
 pub fn reset_pet_position(
@@ -914,6 +1013,60 @@ mod tests {
     }
 
     #[test]
+    fn a_pet_left_on_an_unplugged_monitor_comes_back_on_screen() {
+        let laptop = Rect {
+            x: 0,
+            y: 0,
+            width: 1920,
+            height: 1080,
+        };
+        let laptop_wa = Rect {
+            height: 1032,
+            ..laptop
+        };
+        let compact = (120, 140);
+        let screens = [(laptop, laptop_wa)];
+
+        // Saved on the external monitor that is gone now.
+        let (pos, wa) =
+            rescue_anchor(PetPosition { x: 5000, y: 5000 }, compact, &screens).expect("rescued");
+        assert_eq!(wa, laptop_wa);
+        assert_eq!(pos, PetPosition { x: 1800, y: 892 });
+
+        // Left of the main screen (a monitor that used to be on the left).
+        let (pos, _) =
+            rescue_anchor(PetPosition { x: -1500, y: 300 }, compact, &screens).expect("rescued");
+        assert_eq!(pos, PetPosition { x: 0, y: 300 });
+
+        // On screen, or half over an edge by choice: left where the user put it.
+        assert_eq!(
+            rescue_anchor(PetPosition { x: 1700, y: 800 }, compact, &screens),
+            None
+        );
+        assert_eq!(
+            rescue_anchor(PetPosition { x: 1850, y: 800 }, compact, &screens),
+            None
+        );
+        // A second monitor on the right keeps a pet there.
+        let right = Rect {
+            x: 1920,
+            y: 0,
+            width: 2560,
+            height: 1440,
+        };
+        let two = [(laptop, laptop_wa), (right, right)];
+        assert_eq!(
+            rescue_anchor(PetPosition { x: 3000, y: 700 }, compact, &two),
+            None
+        );
+        // No monitor info at all: don't guess.
+        assert_eq!(
+            rescue_anchor(PetPosition { x: 5000, y: 5000 }, compact, &[]),
+            None
+        );
+    }
+
+    #[test]
     fn flips_vertical_alignment_when_pet_is_dragged_near_top_edge() {
         let wa = Rect {
             x: 0,
@@ -932,16 +1085,25 @@ mod tests {
         let mut gate = BubbleGate::default();
         assert!(!should_show_overlay(false, gate, false));
         gate.begin_show(false);
-        assert!(should_show_overlay(false, gate, false), "open bubble must stay visible");
+        assert!(
+            should_show_overlay(false, gate, false),
+            "open bubble must stay visible"
+        );
         assert!(gate.accept_dismiss(Some(gate.show_id), false));
-        assert!(!should_show_overlay(false, gate, false), "hidden again once dismissed");
+        assert!(
+            !should_show_overlay(false, gate, false),
+            "hidden again once dismissed"
+        );
 
         let walking = BubbleGate {
             show_id: 3,
             open: false,
             walking: true,
         };
-        assert!(should_show_overlay(false, walking, false), "visible during the walk home");
+        assert!(
+            should_show_overlay(false, walking, false),
+            "visible during the walk home"
+        );
         assert!(should_show_overlay(true, BubbleGate::default(), false));
         assert!(should_show_overlay(false, BubbleGate::default(), true));
     }
@@ -953,20 +1115,32 @@ mod tests {
         let nudge = gate.begin_show(true); // nudge starts walking in before that timer fires
         assert_ne!(old, nudge);
         let before = gate;
-        assert!(!gate.accept_dismiss(Some(old), true), "old timer must be ignored");
+        assert!(
+            !gate.accept_dismiss(Some(old), true),
+            "old timer must be ignored"
+        );
         assert_eq!(gate, before, "ignored dismiss leaves the walk untouched");
         assert!(gate.open && gate.walking);
 
         // The current bubble's own close, or a close from the main window, still works.
         assert!(gate.accept_dismiss(Some(nudge), true));
-        assert!(!gate.accept_dismiss(Some(nudge), true), "second close is a no-op");
+        assert!(
+            !gate.accept_dismiss(Some(nudge), true),
+            "second close is a no-op"
+        );
     }
 
     #[test]
     fn main_window_dismiss_brings_a_stray_pet_home_but_ignores_a_settled_one() {
         let mut gate = BubbleGate::default();
-        assert!(!gate.accept_dismiss(None, false), "nothing open, pet at home");
-        assert!(gate.accept_dismiss(None, true), "nothing open but pet left away");
+        assert!(
+            !gate.accept_dismiss(None, false),
+            "nothing open, pet at home"
+        );
+        assert!(
+            gate.accept_dismiss(None, true),
+            "nothing open but pet left away"
+        );
         gate.walking = true;
         assert!(!gate.accept_dismiss(None, true), "already walking home");
     }
@@ -985,14 +1159,16 @@ mod tests {
 
         assert!(target.x < corner.x, "should walk left from right corner toward center");
         assert!(target.x >= wa.x + 16 && target.x <= wa.width as i32 - compact.0 as i32);
-        assert!(target.y < corner.y, "should walk up from bottom corner into mid focal band");
+        assert!(
+            target.y < corner.y,
+            "should walk up from bottom corner into mid focal band"
+        );
 
         let pts = interpolate_walk_points(corner, target, 20);
         assert_eq!(pts.len(), 20);
         assert_eq!(*pts.last().unwrap(), target);
         // Ease-out cubic covers > 50% of distance by halfway point
-        let mid_progress =
-            f64::from(corner.x - pts[9].x) / f64::from(corner.x - target.x);
+        let mid_progress = f64::from(corner.x - pts[9].x) / f64::from(corner.x - target.x);
         assert!(mid_progress > 0.75);
     }
 }

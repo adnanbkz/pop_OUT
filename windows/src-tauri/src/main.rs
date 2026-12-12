@@ -278,6 +278,15 @@ fn main() {
                     let _ = handle.emit_to("main", "user-returned", ());
                 }
                 SystemEvent::EndSession => lifecycle::save_before_shutdown(&handle),
+                SystemEvent::DisplayChanged => {
+                    let handle = handle.clone();
+                    // Off this thread, and a moment later, so Windows has finished moving things.
+                    std::thread::spawn(move || {
+                        std::thread::sleep(std::time::Duration::from_millis(500));
+                        let state = handle.state::<Mutex<OverlayState>>();
+                        overlay::relayout_after_display_change(&handle, &state);
+                    });
+                }
             });
 
             Ok(())

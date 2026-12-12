@@ -133,6 +133,8 @@ pub enum SystemEvent {
     UserReturned,
     /// Windows is shutting down or signing out. The handler may block briefly to save.
     EndSession,
+    /// Monitors were added, removed, rearranged or changed resolution.
+    DisplayChanged,
 }
 
 pub fn start_system_monitor<F>(on_event: F)

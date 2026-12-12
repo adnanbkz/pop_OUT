@@ -40,11 +40,7 @@ pub fn ui_saved(gate: &ExitGate) {
 
 /// Quit the app after the UI has saved (or after SAVE_TIMEOUT). Safe to call twice.
 pub fn request_graceful_exit<R: Runtime>(app: &AppHandle<R>) {
-    if app
-        .state::<ExitGate>()
-        .exiting
-        .swap(true, Ordering::SeqCst)
-    {
+    if app.state::<ExitGate>().exiting.swap(true, Ordering::SeqCst) {
         return;
     }
     // Feels instant to the user while the save finishes in the background.
