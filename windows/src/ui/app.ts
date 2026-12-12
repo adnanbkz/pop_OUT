@@ -79,6 +79,7 @@ import {
   spriteStyle,
   validateManifest,
 } from '../shared/pets.ts';
+import { debounce } from '../shared/debounce.ts';
 import { Evaluator, type EvaluationResult } from '../shared/evaluation.ts';
 import { prefersReducedMotion, shouldWalkIn } from '../shared/motion.ts';
 import { mayShowScheduledMotivation, wantsMotivationTimer } from '../shared/motivation.ts';
@@ -191,6 +192,13 @@ function setPetEl(el: HTMLElement, pet: StoredPet, mood: Mood, size: number): vo
 async function persist(): Promise<void> {
   await savePersistedState(state);
 }
+
+/**
+ * Dragging the pet reports a new position for every step of the mouse. Saving state.json (with
+ * any imported pet images in it) for each one meant dozens of full rewrites per drag; now it's
+ * saved once, half a second after the pet stops moving.
+ */
+const persistPetPosition = debounce(persist, 500);
 
 /**
  * Save the running session to its own small file, so a crash, reboot or update can resume it.
@@ -2911,6 +2919,7 @@ function bindEvents(): void {
 
   // Browser preview (and a WebView reload): bank up to now and save; localStorage is synchronous.
   window.addEventListener('pagehide', () => {
+    void persistPetPosition.flush();
     if (!session || session.done) return;
     session = checkpointSession(session, state.settings, Date.now());
     void saveActiveSession(session);
@@ -3010,7 +3019,7 @@ async function init(): Promise<void> {
     });
     await onPetMoved((pos) => {
       state.settings.petPosition = pos;
-      void persist();
+      persistPetPosition();
     });
     await onPowerSuspend((at) => {
       if (!session || session.done) return;
@@ -3028,6 +3037,7 @@ async function init(): Promise<void> {
     });
     await onAppExiting(async () => {
       // Quitting: bank the minutes up to now so the next launch resumes (or banks) them.
+      await persistPetPosition.flush();
       if (session && !session.done) {
         session = checkpointSession(session, state.settings, Date.now());
         await saveActiveSession(session);
