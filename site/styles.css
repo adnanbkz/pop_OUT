@@ -5,6 +5,11 @@
  */
 
 :root {
+  color-scheme: light dark;
+  /* Fixed cream and charcoal: for things that look the same in both themes (the simulated
+   * desktop's bubble, the download capsule). Everything else uses the theme colours below. */
+  --paper: #fff4e8;
+  --char: #1f1b18;
   --bg: #fff4e8;
   --bg-glass: rgba(255, 244, 232, 0.76);
   --surface: #f4e4d3;
@@ -14,12 +19,41 @@
   --ink-muted: #6f6459;
   --ink-subtle: #726457; /* 4.6:1 or better on every light background (WCAG AA for small text) */
   --marker: #ffa7b9;
+  --marker-hl: var(--marker); /* highlight behind the hero's key word */
+  --hairline: rgba(31, 27, 24, 0.2);
+  --hairline-strong: rgba(31, 27, 24, 0.24);
+  --hover-wash: rgba(255, 250, 244, 0.72);
+  --soft-shadow: rgba(31, 27, 24, 0.12);
+  --brand-tile: #1f1b18;
+  --capsule: #1e1a17;
   --loop: #9b6af5;
   --emerald: #22c55e;
   --amber: #f59e0b;
   --rose: #ef4444;
   --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif;
   --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+}
+
+/* Dark theme, following the system setting. Same layout and accents; every text colour keeps
+ * at least 4.5:1 contrast on every dark background (checked in site/tests/a11y.spec.mjs). */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #17130f;
+    --bg-glass: rgba(23, 19, 15, 0.76);
+    --surface: #241e19;
+    --surface-hover: #2e2620;
+    --surface-elevated: #2a231d;
+    --ink: #f6ede4;
+    --ink-muted: #c8b9aa;
+    --ink-subtle: #a89888;
+    --marker-hl: #8f3d5b;
+    --hairline: rgba(246, 237, 228, 0.22);
+    --hairline-strong: rgba(246, 237, 228, 0.28);
+    --hover-wash: rgba(255, 244, 232, 0.06);
+    --soft-shadow: rgba(0, 0, 0, 0.4);
+    --brand-tile: #2a231d;
+    --capsule: #2a241f;
+  }
 }
 
 *,
@@ -237,7 +271,7 @@ section[id] {
   width: 34px;
   height: 34px;
   border-radius: 10px;
-  background: #1f1b18;
+  background: var(--brand-tile);
   display: grid;
   place-items: center;
   box-shadow: 0 3px 10px rgba(31, 27, 24, 0.16);
@@ -361,7 +395,7 @@ section[id] {
   right: -2px;
   bottom: 0.04em;
   height: 0.44em;
-  background: var(--marker);
+  background: var(--marker-hl);
   border-radius: 5px;
   z-index: -1;
 }
@@ -401,7 +435,7 @@ section[id] {
   display: none;
   padding: 2px 8px;
   border-radius: 7px;
-  box-shadow: inset 0 0 0 1.5px rgba(31, 27, 24, 0.2);
+  box-shadow: inset 0 0 0 1.5px var(--hairline);
   font-size: 0.74rem;
 }
 
@@ -790,7 +824,7 @@ section[id] {
   padding: 16px;
   border-radius: 14px;
   background: rgba(255, 244, 232, 0.95);
-  color: var(--ink);
+  color: var(--char);
   box-shadow: 0 12px 26px rgba(0, 0, 0, 0.28);
 }
 
@@ -829,7 +863,7 @@ section[id] {
   background: rgba(31, 27, 24, 0.16);
 }
 
-.fg-bar.long { width: 100%; background: var(--ink); }
+.fg-bar.long { width: 100%; background: var(--char); }
 .fg-bar.short { width: 65%; }
 
 .figma-cursor {
@@ -1109,7 +1143,7 @@ section[id] {
   padding: 11px 14px;
   border-radius: 18px;
   background: rgba(255, 252, 248, 0.98);
-  color: var(--ink);
+  color: var(--char);
   box-shadow: 0 16px 34px rgba(0, 0, 0, 0.36);
   text-align: center;
   animation: bubble-pop 0.28s cubic-bezier(0.22, 1.3, 0.36, 1);
@@ -1192,8 +1226,8 @@ section[id] {
   border: 0;
   padding: 5px 10px;
   border-radius: 9px;
-  background: var(--surface);
-  color: var(--ink);
+  background: #f4e4d3;
+  color: var(--char);
   font-size: 0.72rem;
   font-weight: 700;
   cursor: pointer;
@@ -1201,8 +1235,8 @@ section[id] {
 }
 
 .bubble-act.primary {
-  background: var(--ink);
-  color: var(--bg);
+  background: var(--char);
+  color: var(--paper);
 }
 
 .bubble-act:hover {
@@ -1418,7 +1452,7 @@ section[id] {
 }
 
 .pet-pedestal:hover {
-  background: rgba(255, 250, 244, 0.72);
+  background: var(--hover-wash);
   transform: translateY(-5px);
 }
 
@@ -1437,7 +1471,7 @@ section[id] {
   margin-top: -6px;
   margin-bottom: 10px;
   border-radius: 50%;
-  background: rgba(31, 27, 24, 0.12);
+  background: var(--soft-shadow);
   filter: blur(4px);
 }
 
@@ -1471,7 +1505,7 @@ section[id] {
   padding: 9px 16px;
   border-radius: 999px;
   background: transparent;
-  border: 1.5px dashed rgba(31, 27, 24, 0.24);
+  border: 1.5px dashed var(--hairline-strong);
   color: var(--ink-muted);
   font-size: 0.84rem;
   font-weight: 600;
@@ -1481,7 +1515,7 @@ section[id] {
 .custom-pet-pill:hover {
   border-color: var(--ink);
   color: var(--ink);
-  background: rgba(255, 250, 244, 0.6);
+  background: var(--hover-wash);
 }
 
 /* ==================== 3. ALCOVE-STYLE BORDERLESS 4×2 ICON CLUSTER ==================== */
@@ -1545,7 +1579,7 @@ section[id] {
 
 .where[data-where='soon'] > span {
   background: transparent;
-  box-shadow: inset 0 0 0 1.5px rgba(31, 27, 24, 0.18);
+  box-shadow: inset 0 0 0 1.5px var(--hairline);
 }
 
 /* Alcove signature hand-drawn organic lavender pen circle */
@@ -1573,8 +1607,8 @@ section[id] {
 }
 
 .download-capsule {
-  background: #1e1a17;
-  color: var(--bg);
+  background: var(--capsule);
+  color: var(--paper);
   border-radius: 32px;
   padding: 48px 36px 36px;
   box-shadow: 0 32px 68px -24px rgba(31, 27, 24, 0.42);
@@ -1621,7 +1655,7 @@ section[id] {
   border-radius: 20px;
   background: rgba(255, 244, 232, 0.06);
   border: 1px solid rgba(255, 244, 232, 0.1);
-  color: var(--bg);
+  color: var(--paper);
   transition: transform 0.2s cubic-bezier(0.22, 1.35, 0.36, 1), background 0.18s, border-color 0.18s;
 }
 
@@ -1673,7 +1707,7 @@ section[id] {
 }
 
 .capsule-links a:hover {
-  color: var(--bg);
+  color: var(--paper);
 }
 
 /* ==================== WHISPER-QUIET FOOTER ==================== */

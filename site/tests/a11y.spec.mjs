@@ -2,7 +2,8 @@
 import { test, expect } from '@playwright/test';
 import { SITE, contrastRatio } from './helpers.mjs';
 
-test('small grey text meets WCAG AA contrast (4.5:1) on every light background (SIT-10)', async ({ page }) => {
+// Reads the theme's backgrounds and the colour of every kind of small text.
+async function themeColours(page) {
   await page.goto(SITE);
   await page.locator('#pets').scrollIntoViewIfNeeded();
   const colours = await page.evaluate(() => {
@@ -18,12 +19,52 @@ test('small grey text meets WCAG AA contrast (4.5:1) on every light background (
         '.hero-sub': colour('.hero-sub'),
         '.hero-trust': colour('.hero-trust'),
         '.where chip': colour('.where[data-where="win"] > span'),
+        body: colour('body'),
       },
     };
   });
+  return colours;
+}
+
+test('small grey text meets WCAG AA contrast (4.5:1) on every light background (SIT-10)', async ({ page }) => {
+  const colours = await themeColours(page);
+  expect(colours.backgrounds[0]).toBe('#fff4e8');
   for (const [sel, fg] of Object.entries(colours.text)) {
     for (const bg of colours.backgrounds) expect(contrastRatio(fg, bg), `${sel} ${fg} on ${bg}`).toBeGreaterThanOrEqual(4.5);
   }
+});
+
+test.describe('dark system setting (SIT-U8)', () => {
+  test.use({ colorScheme: 'dark' });
+
+  test('the site turns dark and every text keeps 4.5:1 contrast', async ({ page }) => {
+    const colours = await themeColours(page);
+    expect(colours.backgrounds[0]).toBe('#17130f');
+    for (const [sel, fg] of Object.entries(colours.text)) {
+      for (const bg of colours.backgrounds) expect(contrastRatio(fg, bg), `${sel} ${fg} on ${bg}`).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  test('the light pieces (speech bubble, download capsule) keep readable text', async ({ page }) => {
+    await page.goto(SITE);
+    await page.click('[data-dock-app="youtube"]');
+    await expect(page.locator('#bubbleBackBtn')).toBeVisible();
+    const c = await page.evaluate(() => {
+      const css = (sel, prop) => getComputedStyle(document.querySelector(sel))[prop];
+      return {
+        bubble: [css('#petBubbleText', 'color'), css('#petBubble', 'backgroundColor')],
+        back: [css('#bubbleBackBtn', 'color'), css('#bubbleBackBtn', 'backgroundColor')],
+        shield: [css('#bubbleShieldBtn', 'color'), css('#bubbleShieldBtn', 'backgroundColor')],
+        capsule: [css('.capsule-head h2', 'color'), css('.download-capsule', 'backgroundColor')],
+        page: css('body', 'backgroundColor'),
+      };
+    });
+    for (const [name, [fg, bg]] of Object.entries({ bubble: c.bubble, back: c.back, shield: c.shield, capsule: c.capsule })) {
+      expect(contrastRatio(fg, bg), name).toBeGreaterThanOrEqual(4.5);
+    }
+    // The capsule stays a distinct panel on the dark page.
+    expect(c.capsule[1]).not.toBe(c.page);
+  });
 });
 
 test.describe('Arabic', () => {
