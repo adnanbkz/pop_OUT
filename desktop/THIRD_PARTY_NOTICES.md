@@ -1,7 +1,7 @@
 # Third-party notices: pop_OUT for Linux
 
 pop_OUT is free software under the MIT License. Its own license is installed next to this file
-as `copyright`. The source code is at
+(`copyright` in the .deb, `LICENSE` in the .rpm and the AppImage). The source code is at
 https://github.com/adnanbkz/pop_OUT.
 
 ## Rust libraries compiled into the program
@@ -34,15 +34,19 @@ text at https://www.mozilla.org/MPL/2.0/.
 
 ## Tauri GStreamer plugin
 
-The .deb also installs `libgsttauriasset.so`, a GStreamer plugin that the Tauri bundler
+The .deb and .rpm also install `libgsttauriasset.so`, a GStreamer plugin that the Tauri bundler
 adds to every Tauri app for playing media files. It is only active in apps that turn on Tauri's
 asset protocol, and pop_OUT doesn't. It is by the Tauri Programme within The Commons
 Conservancy, under the MIT License: https://github.com/tauri-apps/tauri-gstreamer-plugin.
 
 ## System libraries
 
-The .deb uses the GTK 3, WebKitGTK 4.1, GLib, libsoup and D-Bus libraries installed by your
-distribution, under their own licenses (mostly LGPL-2.1-or-later).
+The .deb and .rpm packages use the GTK 3, WebKitGTK 4.1, GLib, libsoup and D-Bus libraries
+installed by your distribution, under their own licenses (mostly LGPL-2.1-or-later).
+
+The AppImage bundles copies of those libraries from Ubuntu 22.04 so it runs on other
+distributions. They are unmodified; their licenses and source code are available from Ubuntu
+(https://packages.ubuntu.com) and from each project.
 
 ## Pip
 

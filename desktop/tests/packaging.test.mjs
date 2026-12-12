@@ -7,6 +7,10 @@ const config = JSON.parse(readFileSync(new URL('tauri.conf.json', tauriDir), 'ut
 const bundle = config.bundle;
 const fromTauri = (path) => new URL(path, tauriDir);
 
+test('Linux gets a .deb, an .rpm and an AppImage', () => {
+  assert.deepEqual([...bundle.targets].sort(), ['appimage', 'deb', 'rpm']);
+});
+
 test('package metadata names the project, not a piece of the identifier', () => {
   // Without a publisher, Tauri writes "Maintainer: github" (from io.github.…) into the .deb.
   assert.equal(bundle.publisher, 'pop_OUT contributors');
@@ -18,10 +22,14 @@ test('package metadata names the project, not a piece of the identifier', () => 
   assert.ok(bundle.shortDescription.length < 80);
 });
 
-test('the package carries the license and the third-party notices', () => {
-  const { deb } = bundle.linux;
+test('every package carries the license and the third-party notices', () => {
+  const { deb, rpm, appimage } = bundle.linux;
   assert.equal(deb.files['/usr/share/doc/pop-out/copyright'], '../../LICENSE');
-  assert.equal(deb.files['/usr/share/doc/pop-out/THIRD_PARTY_NOTICES.md'], '../THIRD_PARTY_NOTICES.md');
+  assert.equal(rpm.files['/usr/share/licenses/pop-out/LICENSE'], '../../LICENSE');
+  assert.equal(appimage.files['/usr/share/doc/pop-out/LICENSE'], '../../LICENSE');
+  for (const files of [deb.files, rpm.files, appimage.files]) {
+    assert.equal(files['/usr/share/doc/pop-out/THIRD_PARTY_NOTICES.md'], '../THIRD_PARTY_NOTICES.md');
+  }
   assert.ok(existsSync(fromTauri('../THIRD_PARTY_NOTICES.md')));
 });
 
@@ -36,6 +44,7 @@ test('the license file the packages copy exists in a full checkout', (t) => {
 
 test('the launcher entry is translated and lets docks match the window', () => {
   const template = readFileSync(fromTauri(bundle.linux.deb.desktopTemplate), 'utf8');
+  assert.equal(bundle.linux.rpm.desktopTemplate, bundle.linux.deb.desktopTemplate);
   for (const line of ['Exec={{exec}}{{exec_arg}}', 'Icon={{icon}}', 'Name={{name}}', 'StartupWMClass={{exec}}']) {
     assert.ok(template.includes(line + '\n'), line);
   }
@@ -54,4 +63,19 @@ test('icons have the square sizes the icon theme expects', () => {
     assert.ok(standard.includes(width), `${path} is ${width}px`);
   }
   assert.ok(bundle.icon.some((path) => readFileSync(fromTauri(path)).readUInt32BE(16) >= 256));
+});
+
+test('the release workflow publishes every Linux package', (t) => {
+  const workflow = fromTauri('../../.github/workflows/release.yml');
+  if (!existsSync(workflow)) {
+    t.skip('not a full checkout');
+    return;
+  }
+  const text = readFileSync(workflow, 'utf8');
+  for (const kind of ['deb/*.deb', 'rpm/*.rpm', 'appimage/*.AppImage']) {
+    assert.ok(text.includes('desktop/src-tauri/target/release/bundle/' + kind), kind);
+  }
+  for (const name of ["'*.deb'", "'*.rpm'", "'*.AppImage'"]) {
+    assert.ok(text.includes('-name ' + name), name);
+  }
 });

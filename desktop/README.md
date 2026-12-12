@@ -29,9 +29,19 @@ The detector processes local events. It does not subscribe to screenshots or rec
 
 Notifications go straight to your desktop's notification service over the local D-Bus session bus. Linux notification settings can silence them. Pip also shows the reminder in the app while you are distracted.
 
-## Build a Debian package
+## Install
 
-Use a Debian 12 or Ubuntu system with WebKitGTK 4.1, Rust and Node.js. Install the [Tauri Linux prerequisites](https://v2.tauri.app/start/prerequisites/) on the build machine.
+Each release has three Linux packages, for 64-bit PCs (`amd64`/`x86_64`) and ARM (`arm64`/`aarch64`):
+
+- **Debian, Ubuntu, Linux Mint, Pop!_OS:** `pop_OUT_…_amd64.deb`. Install it with `sudo apt install ./pop_OUT_…_amd64.deb`.
+- **Fedora, openSUSE, RHEL:** `pop_OUT-…-1.x86_64.rpm`. Install it with `sudo dnf install ./pop_OUT-…-1.x86_64.rpm` (or `sudo zypper install` on openSUSE).
+- **Other distributions:** `pop_OUT_…_amd64.AppImage` runs without installing. Make it executable with `chmod +x pop_OUT_…_amd64.AppImage`, then open it. It is larger because it carries its own copy of GTK and WebKitGTK.
+
+Then open **pop_OUT** from your app launcher. pop_OUT never checks for updates on its own (it makes no network requests), so download a new release to update. The packages install the MIT license and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) under `/usr/share/doc/pop-out/` (the .rpm puts the license in `/usr/share/licenses/pop-out/`).
+
+## Build the packages
+
+Use a Debian 12 or Ubuntu 22.04 (or newer) system with WebKitGTK 4.1, Rust and Node.js. Install the [Tauri Linux prerequisites](https://v2.tauri.app/start/prerequisites/) on the build machine.
 
 From this directory:
 
@@ -42,6 +52,6 @@ npm test
 npm run build
 ```
 
-`npm test` checks the interface logic; `cargo test` checks the focus, idle and notification code.
+`npm test` checks the interface logic and the package settings; `cargo test` checks the focus, idle and notification code.
 
-The build produces a `.deb` in `src-tauri/target/release/bundle/deb/`. Install it with `sudo apt install ./path/to/package.deb` and open **pop_OUT** from the app launcher. Use a package built for your CPU architecture.
+The build writes a `.deb`, an `.rpm` and an AppImage to `src-tauri/target/release/bundle/` (`deb/`, `rpm/` and `appimage/`). Each package works on the CPU architecture it was built on. Building the AppImage downloads Tauri's packaging tools from GitHub; the app itself never goes online.
