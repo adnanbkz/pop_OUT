@@ -305,7 +305,8 @@ chrome.runtime.onStartup.addListener(() => {
 chrome.runtime.onInstalled.addListener((details) => {
   void getSettings().then(syncIdleInterval);
   if (details.reason === 'install') void chrome.runtime.openOptionsPage();
-  else void enqueue(updatedNow);
+  // A browser update ("chrome_update") comes with a restart, which onStartup handles.
+  if (details.reason === 'update') void enqueue(updatedNow);
 });
 
 chrome.storage.onChanged.addListener((changes, area) => {

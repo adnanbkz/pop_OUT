@@ -259,6 +259,18 @@ test('a distracting tab restored at startup gets a fresh grace period', async ()
   assert.equal(fake.alarm('nudge'), fake.now + 30_000);
 });
 
+test('a browser update is left to the restart, which does not count the closed time', async () => {
+  const fake = await bootBackground();
+  await start(fake);
+  fake.alarms.clear();
+  fake.now += 60 * MIN; // closed for the update
+  fake.chrome.runtime.onInstalled.fire({ reason: 'chrome_update' });
+  fake.chrome.runtime.onStartup.fire();
+  await fake.settle();
+  assert.equal(fake.session.focusedMs, 0);
+  assert.equal(fake.session.status, 'focus');
+});
+
 test('an update re-arms the alarms of a running session', async () => {
   const fake = await bootBackground({ url: YOUTUBE });
   await start(fake);
