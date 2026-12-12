@@ -3,7 +3,6 @@ package io.github.adnanbkz.popout.service
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -32,6 +31,8 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import io.github.adnanbkz.popout.core.I18n
 import io.github.adnanbkz.popout.core.SpriteCadence
+import io.github.adnanbkz.popout.data.SpriteSheets
+import io.github.adnanbkz.popout.data.SpriteSource
 import io.github.adnanbkz.popout.model.Lang
 import io.github.adnanbkz.popout.model.Mood
 import io.github.adnanbkz.popout.model.OverlayMessage
@@ -42,6 +43,10 @@ import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 /**
  * Native draggable WindowManager floating desktop-pet overlay.
@@ -61,6 +66,8 @@ class FloatingPetOverlay(
 ) {
     private val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
     private val mainHandler = Handler(Looper.getMainLooper())
+    // Sprite sheets are decoded here, never on the main thread.
+    private val decodeScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private var rootContainer: FrameLayout? = null
     private var petColumn: LinearLayout? = null
@@ -74,6 +81,8 @@ class FloatingPetOverlay(
 
     private var currentLang: Lang = Lang.EN
     private var currentPetId: String = ""
+    private var requestedPetId: String = ""
+    private var loadingPetId: String = ""
     private var currentPetName: String = ""
     private var currentTimerText: String? = null
     private var patActionId: Int = View.NO_ID
@@ -222,6 +231,7 @@ class FloatingPetOverlay(
             layoutParams = null
             // The next show() builds a brand-new sprite view with no bitmap, so forget which pet was loaded.
             currentPetId = ""
+            loadingPetId = ""
             currentTimerText = null
             patActionId = View.NO_ID
         }
@@ -424,10 +434,31 @@ class FloatingPetOverlay(
 
     private fun updatePetAndSize(pet: PetDescriptor, customSpriteFile: File?, size: PetSize) {
         val sView = spriteView ?: return
-        if (SpriteSlot.needsBitmap(currentPetId, pet.id, sView.hasBitmap)) {
-            currentPetId = pet.id
-            val bmp = loadSpriteBitmap(pet, customSpriteFile)
-            sView.setBitmap(bmp, pixelated = pet.pixelated)
+        requestedPetId = pet.id
+        if (SpriteSlot.needsBitmap(currentPetId, pet.id, sView.hasBitmap) && loadingPetId != pet.id) {
+            val source = SpriteSource.of(pet, customSpriteFile) ?: SpriteSource.DEFAULT
+            // Decoded once for the largest pet size, so resizing the pet never decodes again.
+            val framePx = dp(PetSize.L.dp)
+            val cached = SpriteSheets.cached(source, framePx)
+            if (cached != null) {
+                currentPetId = pet.id
+                sView.setBitmap(cached, pixelated = pet.pixelated)
+            } else {
+                loadingPetId = pet.id
+                val appContext = context.applicationContext
+                decodeScope.launch {
+                    val bmp = SpriteSheets.load(appContext, source, framePx)
+                        ?: SpriteSheets.load(appContext, SpriteSource.DEFAULT, framePx)
+                    mainHandler.post {
+                        if (loadingPetId == pet.id) loadingPetId = ""
+                        // Skip if the overlay was closed or the pet changed while decoding.
+                        if (spriteView === sView && requestedPetId == pet.id) {
+                            currentPetId = pet.id
+                            sView.setBitmap(bmp, pixelated = pet.pixelated)
+                        }
+                    }
+                }
+            }
         }
         val petPx = dp(size.dp)
         val lp = sView.layoutParams
@@ -488,20 +519,6 @@ class FloatingPetOverlay(
         try {
             windowManager.updateViewLayout(container, wlp)
         } catch (_: Exception) {
-        }
-    }
-
-    private fun loadSpriteBitmap(pet: PetDescriptor, customFile: File?): Bitmap? {
-        return try {
-            if (pet.isBuiltIn && pet.assetPath != null) {
-                context.assets.open(pet.assetPath).use { BitmapFactory.decodeStream(it) }
-            } else if (customFile != null && customFile.exists()) {
-                BitmapFactory.decodeFile(customFile.absolutePath)
-            } else {
-                context.assets.open("pets/pip/sprites.png").use { BitmapFactory.decodeStream(it) }
-            }
-        } catch (_: Exception) {
-            null
         }
     }
 

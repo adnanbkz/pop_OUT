@@ -1,7 +1,6 @@
 package io.github.adnanbkz.popout.ui.components
 
 import android.content.Context
-import android.graphics.BitmapFactory
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -26,6 +25,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -43,6 +43,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -59,6 +60,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import io.github.adnanbkz.popout.core.AppCatalog
 import io.github.adnanbkz.popout.core.SpriteCadence
+import io.github.adnanbkz.popout.data.SpriteSheets
+import io.github.adnanbkz.popout.data.SpriteSource
 import io.github.adnanbkz.popout.model.Mood
 import io.github.adnanbkz.popout.model.PetDescriptor
 import io.github.adnanbkz.popout.service.AppRuntime
@@ -66,11 +69,13 @@ import io.github.adnanbkz.popout.service.PermissionsHelper
 import io.github.adnanbkz.popout.ui.theme.LocalPopOutPalette
 import io.github.adnanbkz.popout.ui.theme.LocalReducedMotion
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
+import kotlinx.coroutines.withContext
 
 /**
  * Android's animator duration scale (0 = animations off). Read again whenever the app comes back
@@ -94,22 +99,26 @@ fun readAnimatorScale(context: Context): Float =
         1f
     )
 
+/**
+ * The pet's sprite sheet, decoded off the main thread just big enough for [displaySize] and shared
+ * with every other view of the same pet (see [SpriteSheets]). Null until it is ready.
+ */
 @Composable
-fun rememberPetSpriteSheet(pet: PetDescriptor): ImageBitmap? {
-    val context = LocalContext.current
-    return remember(pet.id, pet.assetPath, pet.customFileName) {
-        try {
-            val bmp = if (pet.isBuiltIn && pet.assetPath != null) {
-                context.assets.open(pet.assetPath).use { BitmapFactory.decodeStream(it) }
-            } else {
-                val f = AppRuntime.customSpriteFile(pet)
-                if (f != null && f.exists()) BitmapFactory.decodeFile(f.absolutePath) else null
-            }
-            bmp?.asImageBitmap()
-        } catch (_: Exception) {
-            null
-        }
+fun rememberPetSpriteSheet(pet: PetDescriptor, displaySize: Dp): ImageBitmap? {
+    val context = LocalContext.current.applicationContext
+    val framePx = with(LocalDensity.current) { displaySize.roundToPx() }
+    val source = remember(pet.id, pet.assetPath, pet.customFileName) {
+        SpriteSource.of(pet, AppRuntime.customSpriteFile(pet))
     }
+    val bitmap by produceState(initialValue = source?.let { SpriteSheets.cached(it, framePx) }, source, framePx) {
+        if (source == null) {
+            value = null
+            return@produceState
+        }
+        value = SpriteSheets.cached(source, framePx)
+            ?: withContext(Dispatchers.IO) { SpriteSheets.load(context, source, framePx) }
+    }
+    return remember(bitmap) { bitmap?.asImageBitmap() }
 }
 
 /**
@@ -129,7 +138,7 @@ fun PetSpriteView(
     /** The action a screen reader announces for a tap ("Pat"). */
     patLabel: String? = null
 ) {
-    val sheet = rememberPetSpriteSheet(pet)
+    val sheet = rememberPetSpriteSheet(pet, size)
     val palette = LocalPopOutPalette.current
     var frameCol by remember(pet.id) { mutableIntStateOf(0) }
     val bounceAnim = remember { Animatable(0f) }
