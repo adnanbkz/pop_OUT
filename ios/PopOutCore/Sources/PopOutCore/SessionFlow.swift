@@ -619,6 +619,9 @@ private struct Flow {
         let preset = state.presets.contains(where: { $0.id == presetId }) ? presetId : state.activePresetId
         session = FocusEngine.startSession(task: task, presetId: preset, durationMin: durationMin, nowMs: now)
         state.activePresetId = preset
+        // Offered again next time, so a returning user starts with one tap.
+        state.settings.lastDurationMin = FocusDuration.clamped(durationMin)
+        needsSave = true
         commands.append(.clearNotice)
         commands.append(.removeDeliveredAlerts)
         resync(freshLiveActivity: true)

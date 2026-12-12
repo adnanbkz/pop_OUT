@@ -38,3 +38,22 @@ final class PermissionTests: XCTestCase {
         XCTAssertTrue(again.onboardingDone)
     }
 }
+
+final class FocusDurationTests: XCTestCase {
+    func testLengthsStayInRangeOnFiveMinuteSteps() {
+        XCTAssertEqual(FocusDuration.clamped(1), 5)
+        XCTAssertEqual(FocusDuration.clamped(500), 180)
+        XCTAssertEqual(FocusDuration.clamped(52), 50)
+        XCTAssertEqual(FocusDuration.clamped(25), 25)
+        XCTAssertEqual(FocusDuration.customOptions.first, 5)
+        XCTAssertEqual(FocusDuration.customOptions.last, 180)
+        XCTAssertEqual(FocusDuration.customOptions.count, 36)
+    }
+
+    func testOlderSettingsStartAt25AndOddValuesAreFixed() throws {
+        let old = try JSONDecoder().decode(Settings.self, from: Data(#"{"lang":"fr"}"#.utf8))
+        XCTAssertEqual(old.lastDurationMin, 25)
+        let odd = try JSONDecoder().decode(Settings.self, from: Data(#"{"lastDurationMin":999}"#.utf8))
+        XCTAssertEqual(odd.lastDurationMin, 180)
+    }
+}

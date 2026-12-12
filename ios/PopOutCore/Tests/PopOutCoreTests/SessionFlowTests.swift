@@ -455,6 +455,16 @@ final class SessionFlowTests: XCTestCase {
         XCTAssertEqual(h.killAndRelaunch(atMs: t0 + 6 * minute).session.active, false)
     }
 
+    // MARK: - IOS-UP-03: the last length is offered again
+
+    func testStartingRemembersTheLengthAndSavesIt() {
+        var h = Harness()
+        h.send(.start(task: "", durationMin: 50, presetId: "work"), atMs: t0)
+        XCTAssertEqual(h.state.settings.lastDurationMin, 50)
+        XCTAssertEqual(h.phone.saved?.settings.lastDurationMin, 50)
+        XCTAssertEqual(h.phone.saved?.activePresetId, "work", "the profile is remembered too")
+    }
+
     // MARK: - IOS-18: Insights count sessions ended early too
 
     func testAStoppedSessionCountsAsASessionWithoutReachingItsGoal() {

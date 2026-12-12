@@ -166,4 +166,27 @@ final class PopOutUITests: XCTestCase {
         dismissDialog()
         XCTAssertFalse(app.staticTexts["Reset statistics?"].waitForExistence(timeout: 2))
     }
+
+    // MARK: - IOS-UP-03: any length, remembered for next time
+
+    func testACustomLengthIsRememberedAfterARelaunch() {
+        launch()
+        let custom = button("Custom")
+        XCTAssertTrue(custom.waitForExistence(timeout: 15))
+        XCTAssertTrue(button("25 min").isSelected, "a first launch offers 25 minutes")
+        custom.tap()
+        let wheel = app.pickerWheels.firstMatch
+        XCTAssertTrue(wheel.waitForExistence(timeout: 15))
+        wheel.adjust(toPickerWheelValue: "50 min")
+        app.buttons["Done"].tap()
+        XCTAssertTrue(button("50 min").waitForExistence(timeout: 15))
+        XCTAssertTrue(button("50 min").isSelected)
+
+        startFocus()
+        button("End Session").tap()
+        app.terminate()
+        launch(fresh: false)
+        XCTAssertTrue(button("50 min").waitForExistence(timeout: 15))
+        XCTAssertTrue(button("50 min").isSelected)
+    }
 }

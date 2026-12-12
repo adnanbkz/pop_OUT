@@ -12,11 +12,17 @@ struct FocusView: View {
     @State private var taskInput: String = ""
     /// Bumped once when the pet's message expires, so the bubble hides even if nothing else redraws.
     @State private var noticeExpiryTick = 0
-    @State private var selectedMinutes: Int = 25
+    /// Starts at the length of the last session.
+    @State private var selectedMinutes: Int
+    @State private var showCustomDuration = false
     @State private var patCount: Int = 0
     @State private var greetingText: String?
 
-    private let durations = [15, 25, 45, 60, 90]
+    init(runtime: AppRuntime, showPermissionsSheet: Binding<Bool>) {
+        self.runtime = runtime
+        _showPermissionsSheet = showPermissionsSheet
+        _selectedMinutes = State(initialValue: runtime.settings.lastDurationMin)
+    }
 
     private var capabilitiesReady: Bool { runtime.isSetupReady }
 
@@ -193,27 +199,32 @@ struct FocusView: View {
             }
         }
 
-        // Duration Selector Pills
+        // Duration Selector Pills, plus "Custom" for any length from 5 to 180 minutes
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                ForEach(durations, id: \.self) { mins in
-                    let active = selectedMinutes == mins
-                    Button {
-                        runtime.triggerSelectionHaptic()
+                ForEach(FocusDuration.presets, id: \.self) { mins in
+                    durationPill(
+                        text: "\(mins) \(I18n.t(lang, "focus_minutes"))",
+                        active: selectedMinutes == mins
+                    ) {
                         selectedMinutes = mins
-                    } label: {
-                        Text("\(mins) \(I18n.t(lang, "focus_minutes"))")
-                            .font(.system(size: 13, weight: .semibold))
-                            .monospacedDigit()
-                            .foregroundStyle(active ? palette.onAccent : palette.textPrimary)
-                            .padding(.horizontal, 16)
-                            .frame(height: 38)
-                            .background(Capsule().fill(active ? palette.accent : palette.surface))
-                            .overlay(Capsule().strokeBorder(active ? palette.accent : palette.border, lineWidth: 1))
                     }
-                    .buttonStyle(.plain)
+                }
+                // Shows the chosen length once it isn't one of the quick picks.
+                let isCustom = !FocusDuration.isPreset(selectedMinutes)
+                durationPill(
+                    text: isCustom ? "\(selectedMinutes) \(I18n.t(lang, "focus_minutes"))" : I18n.t(lang, "focus_custom"),
+                    active: isCustom,
+                    symbol: "slider.horizontal.3"
+                ) {
+                    showCustomDuration = true
                 }
             }
+        }
+        .sheet(isPresented: $showCustomDuration) {
+            CustomDurationSheet(minutes: $selectedMinutes)
+                .presentationDetents([.medium])
+                .presentationDragIndicator(.visible)
         }
 
         // Primary Full-Width Pill CTA (locked single theme accent, >= 52pt, visible above TabBar!)
@@ -232,6 +243,30 @@ struct FocusView: View {
             .background(Capsule().fill(palette.accent))
         }
         .buttonStyle(.plain)
+    }
+
+    private func durationPill(text: String, active: Bool, symbol: String? = nil, action: @escaping () -> Void) -> some View {
+        Button {
+            runtime.triggerSelectionHaptic()
+            action()
+        } label: {
+            HStack(spacing: 5) {
+                if let symbol {
+                    Image(systemName: symbol)
+                        .font(.system(size: 11, weight: .semibold))
+                }
+                Text(text)
+                    .font(.system(size: 13, weight: .semibold))
+                    .monospacedDigit()
+            }
+            .foregroundStyle(active ? palette.onAccent : palette.textPrimary)
+            .padding(.horizontal, 16)
+            .frame(minHeight: 38)
+            .background(Capsule().fill(active ? palette.accent : palette.surface))
+            .overlay(Capsule().strokeBorder(active ? palette.accent : palette.border, lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(active ? .isSelected : [])
     }
 
     // MARK: - Active Running Chronometer State
@@ -634,5 +669,38 @@ func shieldNameKey(_ mode: BlockMode) -> String {
     case .gentle: return "shield_gentle"
     case .softApp: return "shield_soft_app"
     case .strictShield: return "shield_strict"
+    }
+}
+
+/// A wheel of lengths from 5 to 180 minutes, in 5-minute steps.
+private struct CustomDurationSheet: View {
+    @Binding var minutes: Int
+
+    @Environment(\.palette) private var palette
+    @Environment(\.appLang) private var lang
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            Picker(I18n.t(lang, "focus_custom_title"), selection: Binding(
+                get: { FocusDuration.clamped(minutes) },
+                set: { minutes = $0 }
+            )) {
+                ForEach(FocusDuration.customOptions, id: \.self) { m in
+                    Text("\(m) \(I18n.t(lang, "focus_minutes"))").tag(m)
+                }
+            }
+            .pickerStyle(.wheel)
+            .padding(.horizontal, 20)
+            .background(palette.surface.ignoresSafeArea())
+            .navigationTitle(I18n.t(lang, "focus_custom_title"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(I18n.t(lang, "done")) { dismiss() }
+                        .foregroundStyle(palette.accent)
+                }
+            }
+        }
     }
 }

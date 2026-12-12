@@ -215,6 +215,8 @@ public struct Settings: Codable, Equatable, Sendable {
     public var lastSystemLang: Lang?
     /// The welcome sheet (what pop_OUT does on iPhone, and its permissions) was seen and closed.
     public var onboardingDone: Bool
+    /// The length of the last session started, offered again next time.
+    public var lastDurationMin: Int
 
     public init(
         lang: Lang = .en,
@@ -228,7 +230,8 @@ public struct Settings: Codable, Equatable, Sendable {
         floatingPetSize: PetSize = .medium,
         hapticsEnabled: Bool = true,
         lastSystemLang: Lang? = nil,
-        onboardingDone: Bool = false
+        onboardingDone: Bool = false,
+        lastDurationMin: Int = FocusDuration.defaultMinutes
     ) {
         self.lang = lang
         self.theme = theme
@@ -242,6 +245,7 @@ public struct Settings: Codable, Equatable, Sendable {
         self.hapticsEnabled = hapticsEnabled
         self.lastSystemLang = lastSystemLang
         self.onboardingDone = onboardingDone
+        self.lastDurationMin = lastDurationMin
     }
 
     /// Settings for a first launch: the app starts in the iPhone's language.
@@ -280,6 +284,7 @@ public struct Settings: Codable, Equatable, Sendable {
         // Missing in older files: people updating see the welcome once, with the honest
         // description of what iOS lets pop_OUT do.
         onboardingDone = c.lenient(.onboardingDone, d.onboardingDone)
+        lastDurationMin = FocusDuration.clamped(c.lenient(.lastDurationMin, d.lastDurationMin))
     }
 }
 

@@ -146,7 +146,9 @@ public enum I18n {
         "settings_reset_stats": "Reset statistics",
         "settings_reset_stats_title": "Reset statistics?",
         "settings_reset_stats_message": "Your focus time, streak and sessions on this iPhone are erased. This can't be undone.",
-        "settings_reset_confirm": "Reset"
+        "settings_reset_confirm": "Reset",
+        "focus_custom": "Custom",
+        "focus_custom_title": "Focus length"
     ]
 
     private static let es: [String: String] = [
@@ -294,7 +296,9 @@ public enum I18n {
         "settings_reset_stats": "Restablecer estadísticas",
         "settings_reset_stats_title": "¿Restablecer estadísticas?",
         "settings_reset_stats_message": "Se borran tu tiempo de foco, tu racha y tus sesiones en este iPhone. No se puede deshacer.",
-        "settings_reset_confirm": "Restablecer"
+        "settings_reset_confirm": "Restablecer",
+        "focus_custom": "Otro",
+        "focus_custom_title": "Duración del foco"
     ]
 
     private static let zh: [String: String] = [
@@ -442,7 +446,9 @@ public enum I18n {
         "settings_reset_stats": "重置统计数据",
         "settings_reset_stats_title": "要重置统计数据吗？",
         "settings_reset_stats_message": "这台 iPhone 上的专注时长、连续天数和专注记录将被清除，且无法撤销。",
-        "settings_reset_confirm": "重置"
+        "settings_reset_confirm": "重置",
+        "focus_custom": "自定义",
+        "focus_custom_title": "专注时长"
     ]
 
     private static let ar: [String: String] = [
@@ -590,7 +596,9 @@ public enum I18n {
         "settings_reset_stats": "إعادة تعيين الإحصاءات",
         "settings_reset_stats_title": "إعادة تعيين الإحصاءات؟",
         "settings_reset_stats_message": "سيُمحى وقت تركيزك وسلسلة أيامك وجلساتك على هذا الـ iPhone. لا يمكن التراجع عن ذلك.",
-        "settings_reset_confirm": "إعادة تعيين"
+        "settings_reset_confirm": "إعادة تعيين",
+        "focus_custom": "مخصص",
+        "focus_custom_title": "مدة التركيز"
     ]
 
     private static let fr: [String: String] = [
@@ -738,7 +746,9 @@ public enum I18n {
         "settings_reset_stats": "Réinitialiser les statistiques",
         "settings_reset_stats_title": "Réinitialiser les statistiques ?",
         "settings_reset_stats_message": "Votre temps de concentration, votre série et vos sessions sur cet iPhone sont effacés. Action irréversible.",
-        "settings_reset_confirm": "Réinitialiser"
+        "settings_reset_confirm": "Réinitialiser",
+        "focus_custom": "Autre",
+        "focus_custom_title": "Durée de concentration"
     ]
 
     private static let tables: [Lang: [String: String]] = [
