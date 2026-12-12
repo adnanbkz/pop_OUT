@@ -1,6 +1,7 @@
 package io.github.adnanbkz.popout
 
 import android.Manifest
+import android.content.Intent
 import android.net.VpnService
 import android.os.Build
 import android.os.Bundle
@@ -30,6 +31,9 @@ class MainActivity : ComponentActivity() {
             vpnPrepared = false
         )
     )
+
+    // The blocked app App Shield just sent the user back from, for the "back to focus" card.
+    private var shieldReturnApp by mutableStateOf<String?>(null)
 
     private val notifPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -63,6 +67,7 @@ class MainActivity : ComponentActivity() {
         // If the app was killed mid-session, pick the session back up.
         AppRuntime.resumeRestoredSession(this, startService = true)
         refreshPermissions()
+        readShieldReturn(intent)
 
         setContent {
             var lastDark by remember { mutableStateOf<Boolean?>(null) }
@@ -74,6 +79,8 @@ class MainActivity : ComponentActivity() {
                 onRequestNotificationPermission = { requestNotifications() },
                 onRequestVpnPermission = { requestVpnConsent() },
                 onPickCustomSprite = { spritePickerLauncher.launch("image/*") },
+                shieldReturnApp = shieldReturnApp,
+                onShieldReturnSeen = { shieldReturnApp = null },
                 onThemeDarkChanged = { isDark ->
                     if (lastDark != isDark) {
                         lastDark = isDark
@@ -102,6 +109,20 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    // pop_OUT is single-task, so App Shield's launch arrives here when the app is already open.
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        readShieldReturn(intent)
+    }
+
+    private fun readShieldReturn(intent: Intent?) {
+        if (intent?.getBooleanExtra(FocusSessionService.EXTRA_FROM_SHIELD, false) != true) return
+        shieldReturnApp = intent.getStringExtra(FocusSessionService.EXTRA_SHIELD_APP).orEmpty()
+        // Read once: a later rotation or recreation must not show the card again.
+        intent.removeExtra(FocusSessionService.EXTRA_FROM_SHIELD)
     }
 
     override fun onStart() {

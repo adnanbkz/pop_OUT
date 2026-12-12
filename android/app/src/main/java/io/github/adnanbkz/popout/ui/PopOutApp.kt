@@ -80,7 +80,9 @@ fun PopOutApp(
     onRequestNotificationPermission: () -> Unit,
     onRequestVpnPermission: () -> Unit,
     onPickCustomSprite: () -> Unit,
-    onThemeDarkChanged: (Boolean) -> Unit
+    onThemeDarkChanged: (Boolean) -> Unit,
+    shieldReturnApp: String? = null,
+    onShieldReturnSeen: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val persisted by AppRuntime.state.collectAsState()
@@ -142,6 +144,11 @@ fun PopOutApp(
             } else {
                 AppRuntime.testFloatingPet(context)
             }
+        }
+
+        // App Shield sent the user back: show the explanation on the Focus tab.
+        LaunchedEffect(shieldReturnApp) {
+            if (shieldReturnApp != null) currentTab = NavTab.FOCUS
         }
 
         // Back from another tab returns to Focus first (works with Android's predictive back);
@@ -217,13 +224,17 @@ fun PopOutApp(
                         onEndBreak = AppRuntime::endBreak,
                         onTestFloatingPet = ::handleTestFloatingPet,
                         onOpenPermissions = { showPermissionsSheet = true },
-                        onOpenUsageAccess = requestUsage
+                        onOpenUsageAccess = requestUsage,
+                        shieldReturnApp = shieldReturnApp,
+                        onShieldReturnSeen = onShieldReturnSeen
                     )
 
                     NavTab.PRESETS -> PresetsScreen(
                         state = persisted,
                         activePreset = activePreset,
                         canDeleteActive = PresetRules.canDelete(persisted, activePreset.id, session),
+                        canDrawOverlays = permissions.overlay,
+                        onRequestOverlay = requestOverlay,
                         onSelectPreset = AppRuntime::setActivePreset,
                         onUpdatePreset = AppRuntime::updatePreset,
                         onCreatePreset = { name, iconKey, accentHex ->

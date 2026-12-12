@@ -20,6 +20,8 @@ import io.github.adnanbkz.popout.MainActivity
 import io.github.adnanbkz.popout.R
 import io.github.adnanbkz.popout.core.FocusEngine
 import io.github.adnanbkz.popout.core.I18n
+import io.github.adnanbkz.popout.core.NudgeRouting
+import io.github.adnanbkz.popout.core.ServiceAction
 import io.github.adnanbkz.popout.core.TickEffect
 import io.github.adnanbkz.popout.model.OverlayMessage
 import kotlinx.coroutines.Job
@@ -214,17 +216,21 @@ class FocusSessionService : LifecycleService() {
 
     /** The parts of a tick that need a Service: notifications and bringing pop_OUT to the front. */
     private fun handleServiceEffects(effects: List<TickEffect>) {
-        val settings = AppRuntime.state.value.settings
+        if (effects.isEmpty()) return
+        val petEnabled = AppRuntime.state.value.settings.floatingPetEnabled
+        val canDrawOverlays = PermissionsHelper.hasOverlayPermission(this)
         for (effect in effects) {
-            when (effect) {
-                is TickEffect.ShowOverlay -> {
-                    if (!settings.floatingPetEnabled || !PermissionsHelper.hasOverlayPermission(this)) {
-                        postNudgeNotification(effect.message)
-                    }
+            val actions = NudgeRouting.actionsFor(effect, petEnabled, canDrawOverlays)
+            val shieldApp = (effect as? TickEffect.EnforceAppShield)?.appLabel
+            if (ServiceAction.BRING_TO_FRONT in actions) bringPopOutToFront(shieldApp)
+            if (ServiceAction.NOTIFY in actions) {
+                val message = when (effect) {
+                    is TickEffect.ShowOverlay -> effect.message
+                    is TickEffect.EnforceAppShield -> effect.message
+                    is TickEffect.SessionCompleted -> effect.message
+                    else -> null
                 }
-                is TickEffect.EnforceAppShield -> bringPopOutToFront()
-                is TickEffect.SessionCompleted -> postNudgeNotification(effect.message)
-                else -> Unit
+                message?.let { postNudgeNotification(it, shieldApp) }
             }
         }
     }
@@ -241,21 +247,28 @@ class FocusSessionService : LifecycleService() {
         nm.notify(NOTIF_ID_SESSION, buildSessionNotification())
     }
 
-    private fun bringPopOutToFront() {
-        val intent = Intent(this, MainActivity::class.java).apply {
+    /** Only called with overlay permission, which is what lets Android allow this launch. */
+    private fun bringPopOutToFront(shieldApp: String?) {
+        try {
+            startActivity(shieldIntent(shieldApp))
+        } catch (_: Exception) {
+            // Some phones still refuse; the pet's bubble on top of the blocked app remains.
+        }
+    }
+
+    /** Opens pop_OUT; with [shieldApp] it also shows which blocked app the user was sent back from. */
+    private fun shieldIntent(shieldApp: String?): Intent =
+        Intent(this, MainActivity::class.java).apply {
             addFlags(
                 Intent.FLAG_ACTIVITY_NEW_TASK or
                     Intent.FLAG_ACTIVITY_SINGLE_TOP or
                     Intent.FLAG_ACTIVITY_REORDER_TO_FRONT
             )
-            putExtra(EXTRA_FROM_SHIELD, true)
+            if (shieldApp != null) {
+                putExtra(EXTRA_FROM_SHIELD, true)
+                putExtra(EXTRA_SHIELD_APP, shieldApp)
+            }
         }
-        try {
-            startActivity(intent)
-        } catch (_: Exception) {
-            // On background launch restrictions, rely on overlay + high-visibility nudge
-        }
-    }
 
     private fun stopSchedulerAndService() {
         schedulerJob?.cancel()
@@ -304,20 +317,26 @@ class FocusSessionService : LifecycleService() {
             .build()
     }
 
-    private fun postNudgeNotification(msg: OverlayMessage) {
+    /** [shieldApp] is set for App Shield: tapping then opens pop_OUT's "back to focus" card. */
+    private fun postNudgeNotification(msg: OverlayMessage, shieldApp: String? = null) {
         if (!PermissionsHelper.hasNotificationPermission(this)) return
         val openIntent = PendingIntent.getActivity(
             this,
             2,
-            Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            shieldIntent(shieldApp),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
         val notif = NotificationCompat.Builder(this, CHANNEL_NUDGE)
             .setSmallIcon(R.drawable.ic_stat_pet)
             .setContentTitle(msg.title)
             .setContentText(msg.body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(msg.body))
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            // App Shield re-checks every few seconds while the blocked app stays open: update the
+            // notice quietly instead of buzzing each time.
+            .setOnlyAlertOnce(shieldApp != null)
             .setContentIntent(openIntent)
             .build()
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -350,6 +369,7 @@ class FocusSessionService : LifecycleService() {
         const val ACTION_STOP = "io.github.adnanbkz.popout.session.STOP"
         const val ACTION_WAKE = "io.github.adnanbkz.popout.session.WAKE"
         const val EXTRA_FROM_SHIELD = "extra_from_shield"
+        const val EXTRA_SHIELD_APP = "extra_shield_app"
 
         private const val CHANNEL_SESSION = "popout_focus_session"
         private const val CHANNEL_NUDGE = "popout_companion_nudge"

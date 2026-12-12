@@ -182,7 +182,10 @@ object I18n {
         "perm_usage_hint" to "Counts time only on your allowed apps.",
         "perm_overlay_hint" to "Lets your pet pop out over other apps.",
         "perm_notif_hint" to "Shows the timer, and nudges you when the pet can't.",
-        "perm_vpn_hint" to "Only for Full Shield: takes blocked apps offline."
+        "perm_vpn_hint" to "Only for Full Shield: takes blocked apps offline.",
+        "shield_return_title" to "Back to focus",
+        "shield_return_body" to "{app} is blocked in this profile, so pop_OUT brought you back.",
+        "shield_needs_overlay" to "App Shield needs “Display over other apps” to bring you back. Without it you only get a notification."
     )
 
     private val es: Map<String, String> = mapOf(
@@ -355,7 +358,10 @@ object I18n {
         "perm_usage_hint" to "Cuenta solo el tiempo en tus apps permitidas.",
         "perm_overlay_hint" to "Deja que tu mascota aparezca sobre otras apps.",
         "perm_notif_hint" to "Muestra el temporizador y te avisa cuando la mascota no puede.",
-        "perm_vpn_hint" to "Solo para el Escudo Total: deja sin conexión las apps bloqueadas."
+        "perm_vpn_hint" to "Solo para el Escudo Total: deja sin conexión las apps bloqueadas.",
+        "shield_return_title" to "De vuelta al foco",
+        "shield_return_body" to "{app} está bloqueada en este perfil, así que pop_OUT te trajo de vuelta.",
+        "shield_needs_overlay" to "El Escudo Apps necesita «Mostrar sobre otras apps» para traerte de vuelta. Sin ese permiso solo recibes una notificación."
     )
 
     private val zh: Map<String, String> = mapOf(
@@ -528,7 +534,10 @@ object I18n {
         "perm_usage_hint" to "只统计你在专注应用上的时间。",
         "perm_overlay_hint" to "让宠物在其他应用上方跳出来。",
         "perm_notif_hint" to "显示计时，并在宠物无法出现时提醒你。",
-        "perm_vpn_hint" to "仅用于全面护盾：让拦截的应用断网。"
+        "perm_vpn_hint" to "仅用于全面护盾：让拦截的应用断网。",
+        "shield_return_title" to "回到专注",
+        "shield_return_body" to "{app} 在此配置中被拦截，所以 pop_OUT 把你带回来了。",
+        "shield_needs_overlay" to "应用护盾需要“显示在其他应用上层”权限才能把你带回来。没有它，你只会收到一条通知。"
     )
 
     private val ar: Map<String, String> = mapOf(
@@ -701,7 +710,10 @@ object I18n {
         "perm_usage_hint" to "يحتسب الوقت على تطبيقاتك المسموح بها فقط.",
         "perm_overlay_hint" to "يتيح لرفيقك الظهور فوق التطبيقات الأخرى.",
         "perm_notif_hint" to "يعرض المؤقّت، وينبّهك حين لا يستطيع الرفيق الظهور.",
-        "perm_vpn_hint" to "للدرع الشامل فقط: يقطع اتصال التطبيقات المحظورة."
+        "perm_vpn_hint" to "للدرع الشامل فقط: يقطع اتصال التطبيقات المحظورة.",
+        "shield_return_title" to "عودة إلى التركيز",
+        "shield_return_body" to "{app} محظور في هذا الملف الشخصي، لذلك أعادك pop_OUT.",
+        "shield_needs_overlay" to "يحتاج درع التطبيقات إلى إذن «الظهور فوق التطبيقات الأخرى» ليعيدك. من دونه ستصلك إشعارات فقط."
     )
 
     private val fr: Map<String, String> = mapOf(
@@ -874,7 +886,10 @@ object I18n {
         "perm_usage_hint" to "Ne compte que le temps sur vos apps autorisées.",
         "perm_overlay_hint" to "Permet à votre pet d'apparaître par-dessus les autres apps.",
         "perm_notif_hint" to "Affiche le minuteur et vous relance quand le pet ne peut pas.",
-        "perm_vpn_hint" to "Pour le Bouclier Total seulement : coupe le réseau des apps bloquées."
+        "perm_vpn_hint" to "Pour le Bouclier Total seulement : coupe le réseau des apps bloquées.",
+        "shield_return_title" to "Retour au focus",
+        "shield_return_body" to "{app} est bloquée dans ce profil, alors pop_OUT vous a ramené ici.",
+        "shield_needs_overlay" to "Le Bouclier Apps a besoin de « Superposition aux autres apps » pour vous ramener. Sans elle, vous ne recevez qu'une notification."
     )
 
     private val tables: Map<Lang, Map<String, String>> = mapOf(

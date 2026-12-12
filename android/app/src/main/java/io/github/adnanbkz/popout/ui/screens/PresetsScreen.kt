@@ -99,6 +99,8 @@ fun PresetsScreen(
     state: PersistedState,
     activePreset: Preset,
     canDeleteActive: Boolean,
+    canDrawOverlays: Boolean,
+    onRequestOverlay: () -> Unit,
     onSelectPreset: (String) -> Unit,
     onUpdatePreset: (String, (Preset) -> Preset) -> Unit,
     onCreatePreset: (name: String, iconKey: String, accentHex: Long) -> Unit,
@@ -274,6 +276,8 @@ fun PresetsScreen(
                             haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         }
                         onUpdatePreset(activePreset.id) { it.copy(blockMode = BlockMode.SOFT_APP) }
+                        // App Shield can't bring the user back without this permission.
+                        if (!canDrawOverlays) onRequestOverlay()
                     },
                     modifier = Modifier.weight(1f)
                 )
@@ -292,6 +296,38 @@ fun PresetsScreen(
                     },
                     modifier = Modifier.weight(1f)
                 )
+            }
+        }
+
+        // Without overlay permission App Shield falls back to a notification; say so, with the fix.
+        if (activePreset.blockMode != BlockMode.GENTLE && !canDrawOverlays) {
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = palette.warning.copy(alpha = 0.12f),
+                border = BorderStroke(1.dp, palette.warning.copy(alpha = 0.45f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.padding(start = 14.dp, top = 10.dp, bottom = 10.dp, end = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.WarningAmber,
+                        contentDescription = null,
+                        tint = palette.warning,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Text(
+                        text = tr("shield_needs_overlay"),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.textPrimary,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(onClick = onRequestOverlay) {
+                        Text(text = tr("perm_grant"), color = palette.accent)
+                    }
+                }
             }
         }
 

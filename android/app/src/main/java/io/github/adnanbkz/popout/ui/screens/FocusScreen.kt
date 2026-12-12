@@ -41,6 +41,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -107,7 +108,9 @@ fun FocusScreen(
     onEndBreak: () -> Unit,
     onTestFloatingPet: () -> Unit,
     onOpenPermissions: () -> Unit,
-    onOpenUsageAccess: () -> Unit
+    onOpenUsageAccess: () -> Unit,
+    shieldReturnApp: String? = null,
+    onShieldReturnSeen: () -> Unit = {}
 ) {
     val palette = LocalPopOutPalette.current
     val lang = LocalLang.current
@@ -181,6 +184,9 @@ fun FocusScreen(
 
         when {
             session.active -> {
+                if (shieldReturnApp != null) {
+                    ShieldReturnCard(appLabel = shieldReturnApp, onDismiss = onShieldReturnSeen)
+                }
                 RunningFocusContent(
                     session = session,
                     activePet = activePet,
@@ -1014,5 +1020,47 @@ private fun shieldStatusText(status: ShieldRuntimeStatus): String? {
         ShieldMode.APPS -> tr("shield_status_apps").replace("{n}", status.blockedAppsCount.toString())
         ShieldMode.IPS -> tr("shield_status_ips").replace("{n}", status.blockedIpsCount.toString())
         ShieldMode.OFF -> null
+    }
+}
+
+/** Shown when App Shield brought the user back, so the jump to pop_OUT never feels random. */
+@Composable
+private fun ShieldReturnCard(appLabel: String, onDismiss: () -> Unit) {
+    val palette = LocalPopOutPalette.current
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = palette.surface,
+        border = BorderStroke(1.dp, palette.danger.copy(alpha = 0.5f)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 14.dp, top = 12.dp, bottom = 12.dp, end = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Security,
+                contentDescription = null,
+                tint = palette.danger,
+                modifier = Modifier.size(22.dp)
+            )
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = tr("shield_return_title"),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = palette.textPrimary
+                )
+                Text(
+                    text = tr("shield_return_body").replace("{app}", appLabel.ifBlank { tr("focus_cat_blocked") }),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.textSecondary
+                )
+            }
+            TextButton(onClick = onDismiss) {
+                Text(text = tr("overlay_got_it"), color = palette.accent)
+            }
+        }
     }
 }
