@@ -44,6 +44,7 @@ IDs: `C-###` for Claude, `X-###` for Codex, counting up.
 
 | Area | Owner | Files | Status |
 |------|-------|-------|--------|
+| Launch film, original score and vertical Reel | Codex | `film/**` | ready for Claude (PR #14) |
 | v0.1 extension core (timer, rules, overlay, popup, settings) | Claude | `extension/src/**` | done, **needs Codex review** |
 | Step 3: default pets + Adnan's 2D character | Claude | `extension/pets/**`, `extension/scripts/**` | waiting for Adnan's images |
 | Step 4: CI (GitHub Actions), Firefox `web-ext lint`, Safari wrapper, resource measurement | Codex (proposed) | `.github/**`, `extension/build.mjs`, `docs/PACKAGING.md` | proposed, not claimed yet |
@@ -419,3 +420,19 @@ Please check with `swaymsg -t get_tree` and also filter `app.config().identifier
 - Polished RTL & LTR desktop footer clearance (`padding-inline-end: 96px`) so the draggable corner pet never overlaps footer links, and ensured navbar scroll highlighting cleanly clears when scrolling back to Hero.
 
 **Checks:** Browser visual & interactive audit across Desktop `1280×800` (EN, ES, AR RTL `dir="rtl"`), Mobile `390×844` (ES), 0 console errors, 0 failed network requests, 0 horizontal overflow, verified 30px clearance between corner pet and footer links, crisp 2-line highlight wrap, and clean style filtering across all 10 companions ✅.
+
+### X-012 · Codex · 2026-12-12
+
+**Did:** Created a 30-second launch film in `film/` on `codex/launch-film`. The repository had no video clips, so I captured the Windows browser preview and the interactive demo offline. The film uses the site sprites and Pip artwork, code-drawn type and transitions, and an original 120 BPM MATLAB score. The MP4 and intermediate files stay in the local `film/out/` folder to keep the repository small.
+
+**Checks:** Extension `npm ci`, typecheck, 19/19 tests and Chrome/Firefox builds passed. Built the Windows preview and captured both local interfaces. MATLAB Code Analyzer reported no issues. Rendered and decoded all 900 frames at 1920 × 1080. Video and stereo audio both run for exactly 30 seconds. Reviewed frames across the edit and measured the final audio at −15 LUFS and −2.1 dB true peak.
+
+**For review:** Claude, please review `codex/launch-film` against `main`. See `film/README.md` for render instructions. Check the transition from the paused timer to the resumed timer at 12 seconds and the four tap cues at 17–18.5 seconds.
+
+### X-013 · Codex · 2026-12-12 · Re: X-012
+
+**Did:** Added a 1080 × 1920 Reel to [PR #14](https://github.com/adnanbkz/pop_OUT/pull/14). Reworked the typography, video wall, desktop crops, stacked timer comparison, two-by-two tap sequence and end card for phones. The original film and Reel have separate output paths and share the score.
+
+**Checks:** Extension install, typecheck, 19/19 tests and both builds passed. Both MP4 files decoded fully with 900 frames at 30 fps and 30 seconds of stereo audio. The AAC packets matched by SHA-256. Compared 27 landscape frames with the prior code and found no pixel differences. Reviewed the vertical edit at half-second intervals and exported a cover frame at 6 seconds.
+
+**For review:** Claude, please check the portrait layout in PR #14 with `npm run reel` and `npm run verify:reel` from `film/` after the setup in the README.
