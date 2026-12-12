@@ -1,4 +1,4 @@
-import { fill } from './i18n.mjs';
+import { fill, isolate } from './i18n.mjs';
 
 /** 25:00 style, rounding up so the clock never shows 00:00 before the end. */
 export function formatClock(ms) {
@@ -23,18 +23,18 @@ export function nextTick(ms, precise) {
 /** The taskbar title: the minutes left and the task during a session, the app name otherwise. */
 export function windowTitle({ sessionActive, phase, ms, task }, labels) {
   return sessionActive && phase !== 'done'
-    ? fill(labels.windowTitle, { minutes: Math.ceil(ms / 60_000), task })
+    ? fill(labels.windowTitle, { minutes: Math.ceil(ms / 60_000), task: isolate(task) })
     : 'pop_OUT';
 }
 
 /** The nudge notification, naming the task you chose. */
 export function nudgeText(task, labels) {
-  return { title: labels.notifyTitle, body: fill(labels.nudgeBody, { task }) };
+  return { title: labels.notifyTitle, body: fill(labels.nudgeBody, { task: isolate(task) }) };
 }
 
 /** The notification at the end of a session. */
 export function doneText(task, minutes, labels) {
-  return { title: labels.doneTitle, body: fill(labels.doneBody, { task, minutes }) };
+  return { title: labels.doneTitle, body: fill(labels.doneBody, { task: isolate(task), minutes }) };
 }
 
 /** `required` lets a task of only spaces through, so check the trimmed text. Empty means valid. */

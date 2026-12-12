@@ -31,7 +31,8 @@ test('an unwatched countdown wakes once a minute, on the minute', () => {
   assert.ok(nextTick(0, false) >= 1);
 });
 
-const task = 'Write report';
+// U+2068 and U+2069 keep the task in its own direction run (see isolate in i18n.mjs).
+const task = '\u2068Write report\u2069';
 
 test('the taskbar title shows the minutes left during a session', () => {
   const running = { sessionActive: true, phase: 'running', ms: 23 * 60_000 + 1, task: 'Write report' };
@@ -42,11 +43,12 @@ test('the taskbar title shows the minutes left during a session', () => {
   assert.equal(windowTitle({ ...running, sessionActive: false }, copy.en), 'pop_OUT');
 });
 
-test('notifications name the task in every language', () => {
+test('notifications name the task in every language, in its own direction run', () => {
   assert.deepEqual(nudgeText('Write report', copy.en), {
     title: 'Pip · pop_OUT', body: `Ready to get back to “${task}”?`,
   });
   assert.equal(nudgeText('Write report', copy.ar).body, `هل نعود إلى «${task}»؟`);
+  assert.equal(nudgeText('اكتب التقرير', copy.en).body, 'Ready to get back to “\u2068اكتب التقرير\u2069”?');
   assert.deepEqual(doneText('Write report', 25, copy.zh), { title: '时间到！', body: `${task} · 专注 25 分钟` });
   assert.equal(doneText('Write report', 25, copy.fr).body, `${task} · 25\u00a0min de focus`);
   for (const labels of Object.values(copy)) {

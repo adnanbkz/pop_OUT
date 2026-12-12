@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import {
-  copy, fill, isLanguage, languages, pageLanguage, systemLanguage,
+  copy, fill, isLanguage, isolate, languages, pageLanguage, systemLanguage,
 } from '../ui/i18n.mjs';
 
 const placeholders = (text) => [...text.matchAll(/\{(\w+)\}/g)].map((match) => match[1]).sort();
@@ -65,4 +65,8 @@ test('Arabic turns the page right to left; the others stay left to right', () =>
 test('fill replaces known placeholders and leaves unknown ones visible', () => {
   assert.equal(fill('{minutes} min · {task}', { minutes: 24, task: 'Write report' }), '24 min · Write report');
   assert.equal(fill('{missing}', {}), '{missing}');
+});
+
+test('isolate wraps text in invisible direction marks', () => {
+  assert.equal(isolate('Write report'), '\u2068Write report\u2069');
 });

@@ -205,6 +205,15 @@ export function pageLanguage(code) {
   return { lang: language.tag, dir: language.rtl ? 'rtl' : 'ltr' };
 }
 
+/**
+ * Keeps text typed by the user, such as a task name, in its own direction run. Without it an
+ * English task inside Arabic text (or an Arabic one inside English) drags the numbers and
+ * punctuation next to it to the wrong side.
+ */
+export function isolate(text) {
+  return '\u2068' + text + '\u2069';
+}
+
 /** Fills {name} placeholders. Unknown names stay visible so a missing value is easy to spot. */
 export function fill(template, values) {
   return template.replace(/\{(\w+)\}/g, (match, name) => (name in values ? String(values[name]) : match));
