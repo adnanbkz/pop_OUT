@@ -1,7 +1,7 @@
 // Thin wrapper around chrome.storage.local (on-device only, never synced).
 import { detectLang, isLang } from './i18n';
 import { customPetId } from './pets';
-import type { Totals } from './stats';
+import { recentTotals, type Totals } from './stats';
 import type { PetManifest, PetStyle, Preset, Session, Settings, StoredPet } from './types';
 
 export const DEFAULT_PRESETS: Preset[] = [
@@ -69,6 +69,18 @@ export async function getTotals(): Promise<Totals> {
 export async function saveTotals(totals: Totals | null): Promise<void> {
   if (totals) await chrome.storage.local.set({ totals });
   else await chrome.storage.local.remove('totals');
+}
+
+/**
+ * Drop days older than 14 from the totals and return the rest. Writes only when a day goes, so
+ * opening the popup costs no write on most days. A failed write leaves them for the next check.
+ */
+export async function dropOldTotals(now: number): Promise<Totals> {
+  const totals = await getTotals();
+  const kept = recentTotals(totals, now);
+  const left = Object.keys(kept).length;
+  if (left < Object.keys(totals).length) await saveTotals(left ? kept : null).catch(() => undefined);
+  return kept;
 }
 
 /**

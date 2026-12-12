@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadSource } from './helpers/load-source.ts';
 
-const { addSession, dayKey, duration, KEEP_DAYS, lastDays, worthCounting } =
+const { addSession, dayKey, duration, KEEP_DAYS, lastDays, recentTotals, worthCounting } =
   await loadSource<typeof import('../src/shared/stats.ts')>('src/shared/stats.ts');
 const { newSession } = await loadSource<typeof import('../src/shared/engine.ts')>('src/shared/engine.ts');
 const { defaultSettings } = await loadSource<typeof import('../src/shared/storage.ts')>('src/shared/storage.ts');
@@ -33,6 +33,13 @@ test(`days older than ${KEEP_DAYS} are dropped when a session is added, and junk
     NOW,
   );
   assert.deepEqual(Object.keys(totals).sort(), ['2026-11-29', '2026-12-12'], '13 days back is kept, 14 is not');
+});
+
+test('the recent days can be kept on their own, without a session ending', () => {
+  const day = { focusedMs: MIN, sessions: 1, goals: 0, nudges: 0, comebacks: 0 };
+  const totals = { '2026-11-28': day, '2026-11-29': day, '2026-12-12': day };
+  assert.deepEqual(Object.keys(recentTotals(totals, NOW)), ['2026-11-29', '2026-12-12']);
+  assert.deepEqual(recentTotals(undefined, NOW), {});
 });
 
 test('the stored totals hold numbers and dates only', () => {

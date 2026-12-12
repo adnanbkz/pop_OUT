@@ -737,6 +737,28 @@ test('a storage too full for the totals never blocks the goal or Stop', async ()
   assert.equal(fake.session, undefined);
 });
 
+// EXT-U4 (round 2): "kept 14 days" must hold even when no session ends for a while.
+test('days older than 14 are dropped when the browser starts or pop_OUT updates', async () => {
+  const { dayKey } = await loadSource<typeof import('../src/shared/stats.ts')>('src/shared/stats.ts');
+  const day = { focusedMs: MIN, sessions: 1, goals: 0, nudges: 0, comebacks: 0 };
+  const fake = await bootBackground();
+  const recent = dayKey(fake.now - 3 * 24 * 60 * MIN);
+  fake.store.totals = { [dayKey(fake.now - 20 * 24 * 60 * MIN)]: day, [recent]: day };
+  fake.chrome.runtime.onStartup.fire();
+  await fake.settle();
+  assert.deepEqual(fake.store.totals, { [recent]: day });
+
+  const writes = fake.log.writes;
+  fake.chrome.runtime.onStartup.fire();
+  await fake.settle();
+  assert.equal(fake.log.writes, writes, 'nothing to drop, nothing written');
+
+  fake.now += 12 * 24 * 60 * MIN; // the recent day is now 15 days old
+  fake.chrome.runtime.onInstalled.fire({ reason: 'update', previousVersion: '0.2.0' });
+  await fake.settle();
+  assert.equal(fake.store.totals, undefined, 'no day left: the key is gone');
+});
+
 // ---------- EXT-U7: Chinese, Arabic and French ----------
 
 test('an Arabic nudge comes with its buttons already in Arabic', async () => {

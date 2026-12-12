@@ -138,7 +138,8 @@ const en = {
   statNudges: 'Nudges',
   statComebacks: 'Comebacks',
   weekTitle: 'Last 7 days: {time}',
-  totalsHelp: 'For the chart in the popup, pop_OUT keeps daily totals for 14 days: focus time, sessions and nudges. Never site names.',
+  totalsHelp:
+    'For the chart in the popup, pop_OUT keeps daily totals of the last 14 days: focus time, sessions, goals reached, nudges and comebacks. Never site names or tasks.',
   clearTotals: 'Delete daily totals',
   totalsCleared: 'Deleted',
   addToPreset: 'Add {site} to {preset}',
@@ -258,7 +259,7 @@ const zh: Record<Key, string> = {
   statNudges: '提醒次数',
   statComebacks: '回归次数',
   weekTitle: '近 7 天：{time}',
-  totalsHelp: '为了弹窗里的图表，pop_OUT 会保存 14 天的每日总计：专注时长、专注次数和提醒次数。绝不保存网站名称。',
+  totalsHelp: '为了弹窗里的图表，pop_OUT 会保存最近 14 天的每日总计：专注时长、专注次数、达成目标次数、提醒次数和回归次数。绝不保存网站名称或任务。',
   clearTotals: '删除每日总计',
   totalsCleared: '已删除',
   addToPreset: '把 {site} 加入{preset}',
@@ -375,7 +376,8 @@ const es: Record<Key, string> = {
   statNudges: 'Avisos',
   statComebacks: 'Regresos',
   weekTitle: 'Últimos 7 días: {time}',
-  totalsHelp: 'Para la gráfica del popup, pop_OUT guarda totales diarios durante 14 días: tiempo de foco, sesiones y avisos. Nunca nombres de webs.',
+  totalsHelp:
+    'Para la gráfica del popup, pop_OUT guarda totales diarios de los últimos 14 días: tiempo de foco, sesiones, objetivos cumplidos, avisos y regresos. Nunca nombres de webs ni tareas.',
   clearTotals: 'Borrar totales diarios',
   totalsCleared: 'Borrado',
   addToPreset: 'Añadir {site} a {preset}',
@@ -494,7 +496,8 @@ const ar: Record<Key, string> = {
   statNudges: 'التنبيهات',
   statComebacks: 'مرات العودة',
   weekTitle: 'آخر 7 أيام: {time}',
-  totalsHelp: 'لعرض الرسم البياني في النافذة المنبثقة، يحتفظ pop_OUT بالمجاميع اليومية لمدة 14 يوماً: وقت التركيز والجلسات والتنبيهات. ولا يحتفظ أبداً بأسماء المواقع.',
+  totalsHelp:
+    'لعرض الرسم البياني في النافذة المنبثقة، يحتفظ pop_OUT بالمجاميع اليومية لآخر 14 يوماً: وقت التركيز والجلسات والأهداف المحققة والتنبيهات ومرات العودة. ولا يحتفظ أبداً بأسماء المواقع أو المهام.',
   clearTotals: 'حذف المجاميع اليومية',
   totalsCleared: 'تم الحذف',
   addToPreset: 'أضف {site} إلى {preset}',
@@ -625,7 +628,8 @@ const fr: Record<Key, string> = /* @__PURE__ */ frenchDict({
   statNudges: 'Rappels',
   statComebacks: 'Retours',
   weekTitle: '7 derniers jours : {time}',
-  totalsHelp: 'Pour le graphique du pop-up, pop_OUT garde les totaux quotidiens pendant 14 jours : temps de focus, sessions et rappels. Jamais le nom des sites.',
+  totalsHelp:
+    'Pour le graphique du pop-up, pop_OUT garde les totaux quotidiens des 14 derniers jours : temps de focus, sessions, objectifs atteints, rappels et retours. Jamais le nom des sites ni les tâches.',
   clearTotals: 'Supprimer les totaux quotidiens',
   totalsCleared: 'Supprimé',
   addToPreset: 'Ajouter {site} à {preset}',

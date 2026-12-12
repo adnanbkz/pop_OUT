@@ -1,6 +1,8 @@
 // Daily totals for the popup's "last 7 days" bars: a few numbers per day, kept 14 days.
 // Never a site name, a task or a time of day: only how much you focused, and how often the pet
 // had to step in. Written once when a session ends (goal reached or stopped), never while it runs.
+// Older days are dropped then, and also when the browser starts and when the popup opens, so they
+// don't stay just because no session ended for a while.
 import { tf } from './i18n';
 import type { Lang, Session } from './types';
 
@@ -38,14 +40,20 @@ export function worthCounting(session: Session): boolean {
   return session.done || session.focusedMs > 0 || session.totalNudges > 0;
 }
 
-/** Add an ended session to today's totals, and drop days older than KEEP_DAYS. */
-export function addSession(totals: Totals | undefined, session: Session, now: number): Totals {
-  const today = dayKey(now);
+/** Only the last KEEP_DAYS days (today included), and nothing that isn't a date. */
+export function recentTotals(totals: Totals | undefined, now: number): Totals {
   const oldest = dayKey(daysBefore(now, KEEP_DAYS - 1));
   const out: Totals = {};
   for (const [day, value] of Object.entries(totals ?? {})) {
     if (/^\d{4}-\d{2}-\d{2}$/.test(day) && day >= oldest) out[day] = value;
   }
+  return out;
+}
+
+/** Add an ended session to today's totals, and drop days older than KEEP_DAYS. */
+export function addSession(totals: Totals | undefined, session: Session, now: number): Totals {
+  const today = dayKey(now);
+  const out = recentTotals(totals, now);
   const day = out[today] ?? { focusedMs: 0, sessions: 0, goals: 0, nudges: 0, comebacks: 0 };
   out[today] = {
     focusedMs: day.focusedMs + Math.max(0, Math.round(session.focusedMs)),

@@ -449,6 +449,17 @@ test('the Spanish popup names the built-in presets in Spanish', async () => {
   });
 });
 
+// EXT-U4 (round 2): Settings says totals are kept 14 days; opening the popup makes sure of it.
+test('opening the popup drops daily totals older than 14 days', async () => {
+  const day = { focusedMs: 60_000, sessions: 1, goals: 1, nudges: 0, comebacks: 0 };
+  await probe.evaluate((day) => chrome.storage.local.set({ totals: { '2020-01-01': day } }), day);
+  const popup = await open(`chrome-extension://${extId}/popup/popup.html`);
+  await popup.waitForSelector('#setup:not([hidden])');
+  await waitFor('the old day gone', () => probe.evaluate(async () => (await chrome.storage.local.get('totals')).totals), (v) => v === undefined);
+  assert.equal(await popup.isVisible('#week'), false, 'no bars for a day long gone');
+  await popup.close();
+});
+
 /** Draw a nudge in the active tab right away, as the background would after the grace period. */
 async function nudgeNow(extra: Record<string, unknown>): Promise<void> {
   await ctx.serviceWorkers()[0].evaluate(async (more) => {

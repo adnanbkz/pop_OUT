@@ -27,7 +27,7 @@ import { t, tf } from './shared/i18n';
 import { hostOf, isBrokenPattern, normalizePattern } from './shared/match';
 import { bytesToBase64 } from './shared/pets';
 import { addSession, worthCounting } from './shared/stats';
-import { getPet, getSession, getSettings, getTotals, saveSession, saveSettings, saveTotals } from './shared/storage';
+import { dropOldTotals, getPet, getSession, getSettings, getTotals, saveSession, saveSettings, saveTotals } from './shared/storage';
 import type { Command, PopMessage, Session, Settings, Status, StoredPet, TabMessage } from './shared/types';
 
 /** The once-a-minute alarm of older versions. Cleared on update. */
@@ -416,6 +416,7 @@ async function togglePause(): Promise<void> {
 
 /** Browser restarted: the time it was closed isn't focus, and old alarms may be gone. */
 async function startupNow(): Promise<void> {
+  await dropOldTotals(Date.now()); // "kept 14 days" must hold even if no session ended since
   // A finished session was only kept to show "Goal reached!". After a restart it has
   // served its purpose, so it's deleted instead of staying in storage indefinitely.
   if ((await getSession())?.done) {
@@ -447,6 +448,7 @@ async function updatedNow(): Promise<void> {
   // Someone updating already uses pop_OUT: the welcome card in Settings is for new installs only.
   const { welcomed } = await chrome.storage.local.get('welcomed');
   if (!welcomed) await chrome.storage.local.set({ welcomed: true });
+  await dropOldTotals(Date.now());
   // Older versions kept the visited sites in a finished session: wipe them now.
   const stored = await getSession();
   if (stored?.done && (stored.currentHost || Object.keys(stored.distractions ?? {}).length)) {

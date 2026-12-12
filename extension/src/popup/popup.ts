@@ -6,7 +6,7 @@ import { incognitoTipKey } from '../shared/incognito';
 import { spriteKeyframes, spriteStyle } from '../shared/pets';
 import { clock, statusReason } from '../shared/reason';
 import { dayKey, duration, lastDays, type Totals } from '../shared/stats';
-import { getPet, getSession, getSettings, getTotals } from '../shared/storage';
+import { dropOldTotals, getPet, getSession, getSettings } from '../shared/storage';
 import type { Command, Mood, Session, Settings, Status } from '../shared/types';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -160,7 +160,7 @@ async function readTabUrl(): Promise<void> {
 async function init(): Promise<void> {
   settings = await getSettings();
   session = await getSession();
-  totals = await getTotals();
+  totals = await dropOldTotals(Date.now());
   await readTabUrl();
   applyI18n(document, settings.lang);
 
