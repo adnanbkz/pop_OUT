@@ -23,9 +23,10 @@ object ForegroundTracker {
             val out = ArrayList<ForegroundChange>()
             while (events.hasNextEvent()) {
                 events.getNextEvent(ev)
+                // MOVE_TO_FOREGROUND has the same value as ACTIVITY_RESUMED (its API 29 name), so
+                // this one check works on every Android version the app supports.
                 @Suppress("DEPRECATION")
-                val toFront = ev.eventType == UsageEvents.Event.ACTIVITY_RESUMED ||
-                    ev.eventType == UsageEvents.Event.MOVE_TO_FOREGROUND
+                val toFront = ev.eventType == UsageEvents.Event.MOVE_TO_FOREGROUND
                 val pkg = ev.packageName
                 if (toFront && !pkg.isNullOrBlank() && out.lastOrNull()?.pkg != pkg) {
                     out += ForegroundChange(pkg, ev.timeStamp)

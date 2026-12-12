@@ -15,6 +15,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import io.github.adnanbkz.popout.service.AppRuntime
+import io.github.adnanbkz.popout.service.FocusSessionService
 import io.github.adnanbkz.popout.service.PermissionSnapshot
 import io.github.adnanbkz.popout.service.PermissionsHelper
 import io.github.adnanbkz.popout.ui.PopOutApp
@@ -101,6 +102,13 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        // Coming back to pop_OUT (for example after granting Usage Access): check right away
+        // instead of waiting for the next scheduled check, so the screen is current.
+        if (AppRuntime.session.value.active) FocusSessionService.nudgeWake(this)
     }
 
     override fun onResume() {

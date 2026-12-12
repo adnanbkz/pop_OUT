@@ -61,10 +61,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import io.github.adnanbkz.popout.core.CompanionBrain
 import io.github.adnanbkz.popout.core.FocusEngine
 import io.github.adnanbkz.popout.core.InsightsSummary
 import io.github.adnanbkz.popout.core.SessionHonesty
+import io.github.adnanbkz.popout.core.SpriteCadence
 import io.github.adnanbkz.popout.model.AppCategory
 import io.github.adnanbkz.popout.model.BlockMode
 import io.github.adnanbkz.popout.model.FocusSession
@@ -583,10 +587,17 @@ private fun RunningFocusContent(
     // UI-only display clock while FocusScreen is onscreen (zero OS/UsageStats/disk calls).
     // It uses the same monotonic clock as the engine, so the display and the banked time agree.
     var nowElapsed by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
-    LaunchedEffect(session.active, session.lastTickElapsedMs) {
-        while (session.active) {
-            nowElapsed = SystemClock.elapsedRealtime()
-            delay(1_000L)
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(session.active, session.lastTickElapsedMs, session.focusCarryMs, lifecycleOwner) {
+        if (!session.active) return@LaunchedEffect
+        // Ticks only while pop_OUT is on screen, and exactly when the shown second changes.
+        val secondAnchor = session.lastTickElapsedMs - session.focusCarryMs
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                val now = SystemClock.elapsedRealtime()
+                nowElapsed = now
+                delay(SpriteCadence.msToNextSecond(now, secondAnchor))
+            }
         }
     }
     val onBreak = session.isOnBreak(nowElapsed)

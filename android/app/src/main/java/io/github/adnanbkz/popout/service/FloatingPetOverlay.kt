@@ -15,6 +15,7 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.os.SystemClock
 import android.util.TypedValue
 import android.view.Gravity
@@ -24,6 +25,7 @@ import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.TextView
 import io.github.adnanbkz.popout.core.I18n
+import io.github.adnanbkz.popout.core.SpriteCadence
 import io.github.adnanbkz.popout.model.Lang
 import io.github.adnanbkz.popout.model.Mood
 import io.github.adnanbkz.popout.model.OverlayMessage
@@ -37,7 +39,8 @@ import kotlin.math.sin
 
 /**
  * Native draggable WindowManager floating desktop-pet overlay.
- * Renders the 4x5 pixel sprite sheet directly on a lightweight View Canvas (capped at ~10 FPS)
+ * Renders the 4x5 pixel sprite sheet directly on a lightweight View Canvas (at most ~10 FPS,
+ * resting between idle cycles and paused while the screen is off)
  * with smooth drag, tap-to-pat bounce + rising vector hearts, double-tap to open pop_OUT,
  * live timer pill, and an auto-dismissing speech bubble with quick actions.
  */
@@ -442,7 +445,6 @@ class FloatingPetOverlay(
         private var sheet: Bitmap? = null
         private var mood: Mood = Mood.IDLE
         private var frameCol: Int = 0
-        private var animating = false
         private var patStartMs = 0L
 
         private val srcRect = Rect()
@@ -459,19 +461,35 @@ class FloatingPetOverlay(
 
         val hasBitmap: Boolean get() = sheet != null
 
-        private val ticker = object : Runnable {
-            override fun run() {
-                if (!animating) return
-                frameCol = (frameCol + 1) % 4
-                invalidate()
-                val intervalMs = when (mood) {
-                    Mood.CELEBRATE -> 105L // ~9.5 FPS
-                    Mood.ALERT, Mood.ANNOYED -> 130L
-                    Mood.HAPPY -> 120L
-                    Mood.IDLE -> 160L // ~6.2 FPS for ultra-low battery
-                }
-                postDelayed(this, intervalMs)
-            }
+        // The overlay wants motion; it actually animates only while attached and the screen is on.
+        private var wantAnimating = false
+        private var screenOn = true
+        private var running = false
+        private val reducedMotion = android.provider.Settings.Global.getFloat(
+            context.contentResolver,
+            android.provider.Settings.Global.ANIMATOR_DURATION_SCALE,
+            1f
+        ) == 0f
+
+        private val ticker = Runnable {
+            if (!running) return@Runnable
+            frameCol = (frameCol + 1) % 4
+            invalidate()
+            scheduleNextFrame()
+        }
+
+        private fun scheduleNextFrame() {
+            // Idle pets rest between cycles; with animations off they hold one frame.
+            val wait = SpriteCadence.delayAfterFrame(mood, frameCol, reducedMotion) ?: return
+            postDelayed(ticker, wait)
+        }
+
+        private fun updateRunning() {
+            val shouldRun = wantAnimating && screenOn && isAttachedToWindow
+            if (shouldRun == running) return
+            running = shouldRun
+            removeCallbacks(ticker)
+            if (running) scheduleNextFrame()
         }
 
         fun setBitmap(bmp: Bitmap?, pixelated: Boolean = false) {
@@ -485,6 +503,11 @@ class FloatingPetOverlay(
             if (mood != newMood) {
                 mood = newMood
                 invalidate()
+                // Leave an idle rest right away when the pet has something to say.
+                if (running) {
+                    removeCallbacks(ticker)
+                    scheduleNextFrame()
+                }
             }
         }
 
@@ -494,15 +517,31 @@ class FloatingPetOverlay(
         }
 
         fun startAnimating() {
-            if (animating) return
-            animating = true
-            removeCallbacks(ticker)
-            post(ticker)
+            wantAnimating = true
+            updateRunning()
         }
 
         fun stopAnimating() {
-            animating = false
-            removeCallbacks(ticker)
+            wantAnimating = false
+            updateRunning()
+        }
+
+        override fun onAttachedToWindow() {
+            super.onAttachedToWindow()
+            screenOn = context.getSystemService(PowerManager::class.java)?.isInteractive ?: true
+            updateRunning()
+        }
+
+        override fun onDetachedFromWindow() {
+            super.onDetachedFromWindow()
+            updateRunning()
+        }
+
+        // Nobody can see the pet with the screen off, so it stops waking the CPU.
+        override fun onScreenStateChanged(screenState: Int) {
+            super.onScreenStateChanged(screenState)
+            screenOn = screenState == SCREEN_STATE_ON
+            updateRunning()
         }
 
         override fun onDraw(canvas: Canvas) {

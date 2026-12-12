@@ -87,26 +87,32 @@ class FocusSessionService : LifecycleService() {
                 return START_NOT_STICKY
             }
             ACTION_WAKE -> {
-                if (AppRuntime.session.value.active && isScreenInteractive()) {
-                    armDeadlineScheduler()
-                }
-                return START_STICKY
-            }
-            else -> {
-                // A new session, or Android restarting us (null intent) after killing the app.
-                startForegroundCompat(buildSessionNotification())
-                AppRuntime.resumeRestoredSession(this, startService = false)
-                watchSession()
+                // "Check now" (back in the app, break ended). Never keeps a service alive for nothing.
                 if (!AppRuntime.session.value.active) {
                     stopSchedulerAndService()
                     return START_NOT_STICKY
                 }
-                if (isScreenInteractive()) {
-                    armDeadlineScheduler()
-                }
+                if (!watchingSession) return beginSession()
+                if (isScreenInteractive()) armDeadlineScheduler()
                 return START_STICKY
             }
+            // A new session, or Android restarting us (null intent) after killing the app.
+            else -> return beginSession()
         }
+    }
+
+    private fun beginSession(): Int {
+        startForegroundCompat(buildSessionNotification())
+        AppRuntime.resumeRestoredSession(this, startService = false)
+        watchSession()
+        if (!AppRuntime.session.value.active) {
+            stopSchedulerAndService()
+            return START_NOT_STICKY
+        }
+        if (isScreenInteractive()) {
+            armDeadlineScheduler()
+        }
+        return START_STICKY
     }
 
     override fun onDestroy() {

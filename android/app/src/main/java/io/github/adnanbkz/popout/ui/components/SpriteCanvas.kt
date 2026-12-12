@@ -47,7 +47,11 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import io.github.adnanbkz.popout.core.AppCatalog
+import io.github.adnanbkz.popout.core.SpriteCadence
 import io.github.adnanbkz.popout.model.Mood
 import io.github.adnanbkz.popout.model.PetDescriptor
 import io.github.adnanbkz.popout.service.AppRuntime
@@ -58,6 +62,19 @@ import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
+
+/** True when the user turned animations off in Android's settings (read once per composition). */
+@Composable
+fun rememberReducedMotion(): Boolean {
+    val context = LocalContext.current
+    return remember {
+        android.provider.Settings.Global.getFloat(
+            context.contentResolver,
+            android.provider.Settings.Global.ANIMATOR_DURATION_SCALE,
+            1f
+        ) == 0f
+    }
+}
 
 @Composable
 fun rememberPetSpriteSheet(pet: PetDescriptor): ImageBitmap? {
@@ -97,16 +114,17 @@ fun PetSpriteView(
     val heartProgress = remember { Animatable(1f) }
     val scope = rememberCoroutineScope()
 
-    LaunchedEffect(mood, pet.id) {
-        while (true) {
-            val frameDelay = when (mood) {
-                Mood.CELEBRATE -> 105L
-                Mood.HAPPY -> 125L
-                Mood.ALERT, Mood.ANNOYED -> 135L
-                Mood.IDLE -> 165L
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val reducedMotion = rememberReducedMotion()
+    LaunchedEffect(mood, pet.id, lifecycleOwner, reducedMotion) {
+        // Animate only while the app is on screen: in the background this loop used to keep
+        // waking the phone several times a second.
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                val wait = SpriteCadence.delayAfterFrame(mood, frameCol, reducedMotion) ?: break
+                delay(wait)
+                frameCol = (frameCol + 1) % 4
             }
-            delay(frameDelay)
-            frameCol = (frameCol + 1) % 4
         }
     }
 
