@@ -142,8 +142,11 @@ test('Settings welcomes you on first run, until you dismiss it', async () => {
   let opt = await open(`chrome-extension://${extId}/options/options.html`);
   await opt.waitForSelector('#welcome:not([hidden])');
   assert.match((await opt.textContent('#welcome')) ?? '', /Pin pop_OUT to the toolbar/);
-  await opt.click('#welcomeDone');
+  await opt.focus('#welcomeDone'); // with the keyboard
+  await opt.keyboard.press('Enter');
   assert.equal(await opt.isVisible('#welcome'), false);
+  // EXT-U1 (round 2): the keyboard moves on to the settings instead of falling back to the page.
+  assert.equal(await opt.evaluate(() => document.activeElement?.id), 'generalTitle');
   await opt.close();
   opt = await open(`chrome-extension://${extId}/options/options.html`);
   await opt.waitForSelector('.preset');
@@ -491,11 +494,14 @@ test('off track: the bubble allows the site for this session, the popup adds one
   await waitFor('distracted on strict.example', state, (v) => v.session?.status === 'distracted');
   await waitFor('the popup button', () => popup.textContent('#addSite'), (text) => text === 'Add strict.example to Project');
   assert.equal(await popup.textContent('#reason'), "strict.example isn't in Project", 'EXT-U5: the reason under the status');
-  await popup.click('#addSite');
+  await popup.focus('#addSite'); // with the keyboard
+  await popup.keyboard.press('Enter');
   s = await waitFor('focus on the added site', state, (v) => v.session?.status === 'focus');
   assert.ok(s.settings.presets.find((p: { id: string }) => p.id === 'project').sites.includes('strict.example'));
   assert.deepEqual(s.session.allowed, ['youtube.com'], 'saved in the preset, not as a session extra');
   await waitFor('the button to go', () => popup.isVisible('#addSite'), (shown) => !shown);
+  // EXT-U1 (round 2): the button hid itself, but the keyboard stays in the popup.
+  assert.equal(await popup.evaluate(() => document.activeElement?.id), 'pauseBtn');
 
   await probe.evaluate(() => chrome.runtime.sendMessage({ type: 'stop' }));
   await probe.evaluate((settings) => chrome.storage.local.set({ settings }), initial.settings);
@@ -640,6 +646,8 @@ test('a session: focus, nudge, welcome back, pause, resume, goal on time, stop',
   await popup.bringToFront();
   // EXT-U4: the done screen sums the session up, and the week's bars include it.
   await popup.waitForSelector('#done:not([hidden])');
+  // The pause button had the focus (clicked above): it moves to "New session", not to the page.
+  assert.equal(await popup.evaluate(() => document.activeElement?.id), 'newBtn');
   assert.deepEqual(
     await popup.$$eval('.summary dd', (dds) => dds.map((d) => d.textContent)),
     ['1 min', '1', '1'],

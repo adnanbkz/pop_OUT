@@ -79,6 +79,8 @@ async function bindWelcome(): Promise<void> {
   $('welcomeTest').onclick = testPop;
   $('welcomeDone').onclick = async () => {
     card.hidden = true;
+    // The card took its button with it: move the keyboard to the start of the settings, not the page.
+    $('generalTitle').focus();
     await chrome.storage.local.set({ welcomed: true });
   };
 }

@@ -50,8 +50,13 @@ function render(): void {
   } else if (!showSetup) {
     setup.hidden = true;
   }
-  $('running').hidden = !session || session.done;
+  // Reaching the goal hides the timer's buttons. If one had the keyboard, hand it to "New session"
+  // instead of letting it fall back to the page, where a keyboard user would have to start over.
+  const running = $('running');
+  const timerHadFocus = !running.hidden && running.contains(document.activeElement);
+  running.hidden = !session || session.done;
   $('done').hidden = !session?.done;
+  if (timerHadFocus && session?.done) $('newBtn').focus();
 
   const status = $('status');
   const reason = $('reason');
@@ -96,6 +101,8 @@ function render(): void {
   // Off track on a site the preset forgot: one click adds it, instead of a trip to Settings.
   const site = session.status === 'distracted' ? session.currentHost : '';
   const addSite = $('addSite');
+  // Once the site is added the button hides itself: keep the keyboard on the next button.
+  if (!site && !addSite.hidden && document.activeElement === addSite) $('pauseBtn').focus();
   addSite.hidden = !site;
   if (site) {
     const preset = settings.presets.find((p) => p.id === session?.presetId);
