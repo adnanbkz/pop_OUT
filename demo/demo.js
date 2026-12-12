@@ -41,7 +41,7 @@ const text = {
     detail3: 'Si te quedas allí más de 30 segundos, Pip aparece con un recordatorio. Puedes ajustar esa espera.',
     sourceTitle: 'Pip cabe en tu navegador.',
     sourceIntro: 'Código abierto y ajustes guardados en tu dispositivo.',
-    install: 'Instalar desde el código',
+    download: 'Descargar pop_OUT',
     footer: 'Código abierto · Licencia MIT',
   },
   en: {
@@ -84,7 +84,7 @@ const text = {
     detail3: 'Stay there for 30 seconds and Pip appears with a nudge. You can adjust the wait.',
     sourceTitle: 'Pip lives in your browser.',
     sourceIntro: 'Open source, with settings stored on your device.',
-    install: 'Install from source',
+    download: 'Download pop_OUT',
     footer: 'Open source · MIT license',
   },
 };
