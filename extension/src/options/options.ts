@@ -207,18 +207,30 @@ const STYLE_LABELS: Record<PetStyle, Key> = { cozy: 'petStyleCozy', pixel: 'petS
 /** The style chip picked above the pets. Not saved: it's only a way to browse. */
 let petFilter: PetStyle | 'all' = 'all';
 
+/**
+ * Drawn once per language. A click only moves aria-pressed and draws the pets again: drawing
+ * the chips again would remove the one just pressed, and the keyboard would land on the page.
+ */
 function styleChips(): void {
   const lang = settings.lang;
   const chips = (['all', 'cozy', 'pixel', 'studio'] as const).map((id) => {
     const chip = el('button', { type: 'button', textContent: t(lang, id === 'all' ? 'petStyleAll' : STYLE_LABELS[id]) });
-    chip.setAttribute('aria-pressed', String(petFilter === id));
+    chip.dataset.style = id;
     chip.onclick = () => {
       petFilter = id;
+      pressChip();
       void renderPets();
     };
     return chip;
   });
   $('petStyles').replaceChildren(...chips);
+  pressChip();
+}
+
+function pressChip(): void {
+  $('petStyles')
+    .querySelectorAll<HTMLButtonElement>('button')
+    .forEach((chip) => chip.setAttribute('aria-pressed', String(chip.dataset.style === petFilter)));
 }
 
 /** Your own pets have no style, so they show under every chip, like in the other apps. */
@@ -226,19 +238,25 @@ const shownWith = (pet: StoredPet) => petFilter === 'all' || !pet.builtin || pet
 
 async function renderPets(): Promise<void> {
   const lang = settings.lang;
-  styleChips();
   const pets = await getPets();
   const cards = pets.filter(shownWith).map((pet) => {
     const active = pet.manifest.id === settings.petId;
     const sprite = el('div');
     sprite.setAttribute('style', spriteStyle(pet.manifest, pet.sheetUrl, active ? 'happy' : 'idle', 96));
-    const use = el('button', { className: active ? 'primary' : '', textContent: active ? t(lang, 'inUse') : t(lang, 'use'), disabled: active });
+    const use = el('button', { className: active ? 'primary' : '', textContent: active ? t(lang, 'inUse') : t(lang, 'use') });
     // Screen readers hear "Use Kuma" instead of a row of identical "Use" buttons.
     use.setAttribute('aria-label', `${use.textContent} ${pet.manifest.name}`);
+    use.dataset.pet = pet.manifest.id;
+    // aria-disabled, not disabled: the button stays focusable, so the keyboard can stay on it
+    // when it turns into "In use" (the whole list is drawn again).
+    if (active) use.setAttribute('aria-disabled', 'true');
     use.onclick = async () => {
+      if (active) return;
+      const hadFocus = document.activeElement === use;
       settings.petId = pet.manifest.id;
       await saveSettings(settings);
       await renderPets();
+      if (hadFocus) $('pets').querySelector<HTMLElement>(`button[data-pet="${CSS.escape(pet.manifest.id)}"]`)?.focus();
     };
     const style = t(lang, pet.style ? STYLE_LABELS[pet.style] : 'petStyleCustom');
     const card = el(
@@ -253,12 +271,15 @@ async function renderPets(): Promise<void> {
       const del = el('button', { className: 'danger', textContent: t(lang, 'remove') });
       del.setAttribute('aria-label', `${del.textContent} ${pet.manifest.name}`);
       del.onclick = async () => {
+        const hadFocus = document.activeElement === del;
         await removeCustomPet(pet.manifest.id);
         if (settings.petId === pet.manifest.id) {
           settings.petId = 'pip';
           await saveSettings(settings);
         }
         await renderPets();
+        // The card is gone with its button: go back to the top of the list, the style chips.
+        if (hadFocus) $('petStyles').querySelector<HTMLElement>('[aria-pressed="true"]')?.focus();
       };
       card.append(del);
     }
@@ -312,6 +333,7 @@ function defaultManifestFromName(fileName: string) {
 function renderAll(): void {
   applyI18n(document, settings.lang);
   renderPresets();
+  styleChips();
   void renderPets();
   updatePrompt();
   void showIncognitoTip();

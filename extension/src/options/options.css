@@ -34,6 +34,8 @@ button { font: inherit; border: 1px solid var(--line); background: transparent; 
   border-radius: 999px; padding: 7px 14px; cursor: pointer; }
 button.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
 button.danger { color: var(--bad); }
+/* "In use": focusable for the keyboard, but nothing to click. */
+button[aria-disabled="true"] { cursor: default; }
 .buttons { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .preset { border: 1px solid var(--line); border-radius: 10px; padding: 12px; margin-bottom: 10px; }
 .preset .top { display: flex; gap: 8px; }

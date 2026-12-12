@@ -337,8 +337,12 @@ test('an imported 1024×1280 sheet is stored as a small WebP with 192 px cells',
   assert.equal(stored.oldList, undefined);
 
   // Clean up through the page, which also checks Remove deletes the picture.
-  await opt.locator('.petCard', { hasText: 'Blobby' }).locator('button.danger').click();
+  await opt.locator('.petCard', { hasText: 'Blobby' }).locator('button.danger').focus(); // with the keyboard
+  await opt.keyboard.press('Enter');
   await waitFor('the removal', () => probe.evaluate(() => chrome.storage.local.getBytesInUse('pet:blobby')), (n) => n === 0);
+  // EXT-U3 (round 2): the card left with its button; the keyboard goes to the top of the list.
+  const focused = () => opt.evaluate(() => (document.activeElement === document.body ? 'the page' : document.activeElement?.textContent));
+  await waitFor('the focus back on the style chip', focused, (v) => v === 'All');
   await opt.close();
 });
 
@@ -428,6 +432,48 @@ test('Settings shows all ten pets, filtered by style, pixel art kept sharp', asy
   assert.deepEqual(rendering, ['pixelated', 'pixelated', 'pixelated']);
   await opt.getByRole('button', { name: 'Studio 2D' }).click();
   await waitFor('the studio pets', names, (v) => v.join() === 'Kuma,Axo');
+  await opt.close();
+});
+
+// EXT-U3 (round 2): a style chip or a "Use" button drew the list again with itself in it, so the
+// button pressed was gone and the keyboard fell back to the page: the next Tab started over.
+test('the keyboard stays on the style chip or pet button it pressed', async () => {
+  const opt = await open(`chrome-extension://${extId}/options/options.html`);
+  await opt.waitForSelector('.petCard');
+  const names = () => opt.$$eval('.petCard .name', (els) => els.map((e) => e.textContent).join());
+  const focused = () =>
+    opt.evaluate(() => {
+      const el = document.activeElement as HTMLElement;
+      return el === document.body ? 'the page' : (el.getAttribute('aria-label') ?? el.textContent);
+    });
+
+  await opt.getByRole('button', { name: 'Cozy' }).focus();
+  await opt.keyboard.press('Enter');
+  await waitFor('the cozy pets', names, (v) => v === 'Pip,Miso,Ollie,Boba,Kero');
+  assert.equal(await focused(), 'Cozy');
+  await opt.keyboard.press('Tab');
+  await opt.keyboard.press('Space');
+  await waitFor('the pixel pets', names, (v) => v === 'Bitty,Byte,Nori');
+  assert.equal(await focused(), 'Pixel 16-bit');
+  assert.deepEqual(
+    await opt.$$eval('#petStyles button', (els) => els.map((e) => e.getAttribute('aria-pressed'))),
+    ['false', 'false', 'true', 'false'],
+  );
+  await opt.keyboard.press('Tab'); // Studio 2D
+  await opt.keyboard.press('Tab'); // the first pet
+  assert.equal(await focused(), 'Use Bitty', 'Tab goes on from the chip, not from the top');
+
+  // The button turns into "In use" and keeps the focus: still a button, but it does nothing.
+  await opt.keyboard.press('Enter');
+  await waitFor('Bitty in use', focused, (v) => v === 'In use Bitty');
+  assert.equal(await opt.getAttribute('.petCard.active button', 'aria-disabled'), 'true');
+  await opt.keyboard.press('Enter');
+  assert.equal(await focused(), 'In use Bitty');
+
+  // Back to Pip for the tests that follow.
+  await opt.getByRole('button', { name: 'All' }).click();
+  await opt.getByRole('button', { name: 'Use Pip' }).click();
+  await waitFor('Pip in use', () => state(), (v) => v.settings?.petId === 'pip');
   await opt.close();
 });
 
