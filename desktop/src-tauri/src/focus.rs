@@ -315,4 +315,53 @@ mod tests {
         assert!(!snapshot.available);
         assert_eq!(snapshot.backend, None);
     }
+
+    #[test]
+    fn going_idle_and_coming_back_each_send_one_event() {
+        let mut snapshot = FocusSnapshot::default();
+        assert!(snapshot.apply_presence(Presence::IdleDetector(true)));
+        assert!(snapshot.idle_available);
+        assert!(snapshot.apply_presence(Presence::Idle(true)));
+        assert!(snapshot.idle);
+        let revision = snapshot.revision;
+        assert!(!snapshot.apply_presence(Presence::Idle(true)));
+        assert_eq!(snapshot.revision, revision);
+        assert!(snapshot.apply_presence(Presence::Idle(false)));
+        assert!(!snapshot.idle);
+    }
+
+    #[test]
+    fn idle_needs_a_running_detector() {
+        let mut snapshot = FocusSnapshot::default();
+        // A reading without a detector is ignored.
+        assert!(!snapshot.apply_presence(Presence::Idle(true)));
+        assert!(!snapshot.idle);
+        snapshot.apply_presence(Presence::IdleDetector(true));
+        snapshot.apply_presence(Presence::Idle(true));
+        // Losing the detector clears idle, so a session can't stay paused forever.
+        assert!(snapshot.apply_presence(Presence::IdleDetector(false)));
+        assert!(!snapshot.idle);
+        assert!(!snapshot.idle_available);
+    }
+
+    #[test]
+    fn the_screen_is_locked_while_any_source_says_so() {
+        let mut snapshot = FocusSnapshot::default();
+        assert!(snapshot.apply_presence(Presence::SessionLocked(true)));
+        assert!(snapshot.locked);
+        // The screensaver starts too: still locked, nothing new for the UI.
+        assert!(!snapshot.apply_presence(Presence::ScreenSaver(true)));
+        // logind unlocks first; the screensaver still covers the screen.
+        assert!(!snapshot.apply_presence(Presence::SessionLocked(false)));
+        assert!(snapshot.locked);
+        assert!(snapshot.apply_presence(Presence::ScreenSaver(false)));
+        assert!(!snapshot.locked);
+    }
+
+    #[test]
+    fn the_away_delay_stays_between_one_minute_and_an_hour() {
+        assert_eq!(away_timeout_ms(5), 300_000);
+        assert_eq!(away_timeout_ms(0), 60_000);
+        assert_eq!(away_timeout_ms(10_000), 3_600_000);
+    }
 }

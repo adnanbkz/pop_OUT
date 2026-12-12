@@ -25,7 +25,7 @@ use wayland_protocols_wlr::foreign_toplevel::v1::client::{
     zwlr_foreign_toplevel_manager_v1::{self as manager, ZwlrForeignToplevelManagerV1},
 };
 
-#[derive(Default)]
+#[derive(Debug, Default)]
 struct Toplevel {
     app_id: Option<String>,
     pending_app_id: Option<String>,
@@ -88,6 +88,23 @@ impl<K: Eq + Hash> Toplevels<K> {
 
     fn closed(&mut self, key: &K) {
         self.windows.remove(key);
+    }
+
+    /// Applies one event about a window. Returns true when the window is gone.
+    fn event(&mut self, key: &K, event: handle::Event) -> bool {
+        match event {
+            handle::Event::AppId { app_id } => self.app_id(key, app_id),
+            handle::Event::State { state } => self.state(key, is_activated(&state)),
+            handle::Event::Done => self.done(key),
+            handle::Event::Closed => {
+                self.closed(key);
+                return true;
+            }
+            // The protocol also sends every window's title. pop_OUT drops it here, unread and
+            // unstored, together with the output and parent events it does not need.
+            _ => {}
+        }
+        false
     }
 
     fn active_app(&self, own: &OwnIds) -> Option<String> {
@@ -162,18 +179,8 @@ impl Dispatch<ZwlrForeignToplevelHandleV1, ()> for Monitor {
         _: &Connection,
         _: &QueueHandle<Self>,
     ) {
-        let key = proxy.id();
-        match event {
-            handle::Event::AppId { app_id } => monitor.toplevels.app_id(&key, app_id),
-            handle::Event::State { state } => monitor.toplevels.state(&key, is_activated(&state)),
-            handle::Event::Done => monitor.toplevels.done(&key),
-            handle::Event::Closed => {
-                monitor.toplevels.closed(&key);
-                proxy.destroy();
-            }
-            // The protocol also sends every window's title. pop_OUT drops it here, unread and
-            // unstored, together with the output and parent events it does not need.
-            _ => {}
+        if monitor.toplevels.event(&proxy.id(), event) {
+            proxy.destroy();
         }
     }
 }
@@ -379,6 +386,23 @@ mod tests {
         toplevels.done(&1);
         assert_eq!(toplevels.active_app(&own()), None);
         open(&mut toplevels, 2, "bad\u{7}id", true);
+        assert_eq!(toplevels.active_app(&own()), None);
+    }
+
+    #[test]
+    fn window_titles_are_dropped_unread() {
+        let mut toplevels = Toplevels::default();
+        toplevels.added(1);
+        let activated = state(&[handle::State::Activated as u32]);
+        let title = "Secret plan.txt".to_owned();
+        toplevels.event(&1, handle::Event::AppId { app_id: "editor".into() });
+        toplevels.event(&1, handle::Event::Title { title });
+        toplevels.event(&1, handle::Event::State { state: activated });
+        toplevels.event(&1, handle::Event::Done);
+        assert_eq!(toplevels.active_app(&own()), Some("editor".into()));
+        // Nothing kept about the window mentions its title.
+        assert!(!format!("{:?}", toplevels.windows).contains("Secret"));
+        assert!(toplevels.event(&1, handle::Event::Closed));
         assert_eq!(toplevels.active_app(&own()), None);
     }
 
