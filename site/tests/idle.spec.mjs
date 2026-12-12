@@ -47,3 +47,56 @@ test.describe('reduced motion', () => {
     expect(counts).toEqual(['1']);
   });
 });
+
+const timerText = (page) => page.textContent('#simTimer');
+// Counts how many timer callbacks run, to prove nothing ticks in the background.
+const countTimers = () => {
+  window.__timerFires = 0;
+  for (const name of ['setTimeout', 'setInterval']) {
+    const original = window[name];
+    window[name] = (fn, ...rest) => original((...a) => { window.__timerFires += 1; return typeof fn === 'function' ? fn(...a) : undefined; }, ...rest);
+  }
+};
+
+test.describe('simulator timers (SIT-U6)', () => {
+  test('do not start until the simulator is scrolled into view', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 260 });
+    await page.goto(SITE);
+    const start = await timerText(page);
+    await page.waitForTimeout(2300);
+    expect(await timerText(page)).toBe(start);
+    await page.locator('#desktopStage').scrollIntoViewIfNeeded();
+    await expect.poll(() => timerText(page), { timeout: 4000 }).not.toBe(start);
+  });
+
+  test('stop off screen, with no timer callbacks at all, and resume on return', async ({ page }) => {
+    await page.addInitScript(countTimers);
+    await page.goto(SITE);
+    const first = await timerText(page);
+    await expect.poll(() => timerText(page), { timeout: 4000 }).not.toBe(first);
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    // Let one-off timers that were already pending (bubble hide, etc.) finish first.
+    await page.waitForTimeout(4500);
+    const parked = await timerText(page);
+    await page.evaluate(() => { window.__timerFires = 0; });
+    await page.waitForTimeout(3000);
+    expect(await page.evaluate(() => window.__timerFires)).toBe(0);
+    expect(await timerText(page)).toBe(parked);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expect.poll(() => timerText(page), { timeout: 4000 }).not.toBe(parked);
+  });
+
+  test('stop while the tab is hidden', async ({ page }) => {
+    await page.goto(SITE);
+    const setHidden = (hidden) => page.evaluate((h) => {
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => h });
+      document.dispatchEvent(new Event('visibilitychange'));
+    }, hidden);
+    await setHidden(true);
+    const parked = await timerText(page);
+    await page.waitForTimeout(2300);
+    expect(await timerText(page)).toBe(parked);
+    await setHidden(false);
+    await expect.poll(() => timerText(page), { timeout: 4000 }).not.toBe(parked);
+  });
+});

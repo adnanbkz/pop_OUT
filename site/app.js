@@ -447,6 +447,10 @@ let shieldTimer;
 let walkTimer;
 let dustInterval;
 let motivateTimer;
+let tickInterval;
+let clockTimer;
+let simTimersOn = false;
+let simStartedOnce = false;
 
 function detectLang() {
   const nav = (navigator.language || 'en').toLowerCase();
@@ -502,6 +506,58 @@ function updateClock() {
   const h = String(now.getHours()).padStart(2, '0');
   const m = String(now.getMinutes()).padStart(2, '0');
   clock.textContent = `${h}:${m}`;
+}
+
+// Wakes once when the minute changes, instead of checking every 30 s.
+function scheduleClock() {
+  clearTimeout(clockTimer);
+  updateClock();
+  clockTimer = window.setTimeout(scheduleClock, 60000 - (Date.now() % 60000) + 50);
+}
+
+// The menu-bar countdown only moves while a focus app is open, like the real timer.
+function tickFocusTimer() {
+  if (APPS[currentApp].distracted) return;
+  remainingSec = remainingSec > 0 ? remainingSec - 1 : 25 * 60;
+  const timerEl = document.getElementById('simTimer');
+  if (timerEl) timerEl.textContent = formatTimer(remainingSec);
+}
+
+// The simulator's repeating timers (countdown, clock, quotes) run only while it is on screen and
+// the tab is visible. They start the first time the visitor scrolls to it or touches it.
+function startSimTimers() {
+  if (simTimersOn || document.hidden) return;
+  simTimersOn = true;
+  scheduleClock();
+  tickInterval = window.setInterval(tickFocusTimer, 1000);
+  if (!APPS[currentApp].distracted) scheduleNextMotivation(simStartedOnce ? 9000 : 2400);
+  simStartedOnce = true;
+}
+
+function stopSimTimers() {
+  if (!simTimersOn) return;
+  simTimersOn = false;
+  clearInterval(tickInterval);
+  clearTimeout(clockTimer);
+  clearTimeout(motivateTimer);
+}
+
+function initSimTimers() {
+  const stage = document.getElementById('desktopStage');
+  let onScreen = false;
+  const sync = () => (onScreen && !document.hidden ? startSimTimers() : stopSimTimers());
+  watchOnScreen(stage, (visible) => {
+    onScreen = visible;
+    sync();
+  });
+  document.addEventListener('visibilitychange', sync);
+  // Touching or tabbing into the simulator wakes it even before the observer reports.
+  const wake = () => {
+    onScreen = true;
+    sync();
+  };
+  stage?.addEventListener('pointerdown', wake);
+  stage?.addEventListener('focusin', wake);
 }
 
 function pulseIsland(text, tone = 'focus', ms = 2600) {
@@ -679,7 +735,8 @@ function sayMotivationalQuote() {
 
 function scheduleNextMotivation(delayMs = 11000) {
   clearTimeout(motivateTimer);
-  if (!motivateEnabled) return;
+  // No quotes while the simulator is off screen or the tab is hidden (see startSimTimers).
+  if (!motivateEnabled || !simTimersOn) return;
   motivateTimer = window.setTimeout(() => {
     sayMotivationalQuote();
     scheduleNextMotivation(12000);
@@ -991,15 +1048,6 @@ function pauseSpritesOffscreen() {
 function init() {
   applyLanguage(currentLang);
   updateClock();
-  window.setInterval(updateClock, 30000);
-
-  // Live focus timer (ticks only while on a Focus app!)
-  const timerEl = document.getElementById('simTimer');
-  window.setInterval(() => {
-    if (APPS[currentApp].distracted) return;
-    remainingSec = remainingSec > 0 ? remainingSec - 1 : 25 * 60;
-    if (timerEl) timerEl.textContent = formatTimer(remainingSec);
-  }, 1000);
 
   // Language switcher
   document.querySelectorAll('.lang-btn').forEach((btn) => {
@@ -1051,7 +1099,7 @@ function init() {
   lazyLoadShelf();
   pauseSpritesOffscreen();
   positionPet('rest');
-  scheduleNextMotivation(2400);
+  initSimTimers();
   window.addEventListener('resize', clampPetOnResize);
 }
 
