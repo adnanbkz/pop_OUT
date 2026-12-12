@@ -1,11 +1,13 @@
-import { copy, fill } from './i18n.mjs';
+import { copy, fill, languages, pageLanguage, systemLanguage } from './i18n.mjs';
 import {
   addToToday, dayKey, readSession, readSettings, readToday, writeSession, writeSettings,
 } from './settings.mjs';
 import { appPhase, distraction, footerNote, mood, nudged, sessionEffects } from './focus.mjs';
 import { createSession, pause, remaining, restoreSession, resume, status } from './timer.mjs';
 import { newStats, summaryText, trackStats, wholeMinutes } from './stats.mjs';
-import { clockText, nextTick, taskError, windowTitle as titleFor } from './display.mjs';
+import {
+  clockText, doneText, nextTick, nudgeText, taskError, windowTitle as titleFor,
+} from './display.mjs';
 import { maxPresets, newPreset, presetLabel, renamedTo, withoutPreset } from './presets.mjs';
 import { appName, sortByName, unknownIds } from './apps.mjs';
 
@@ -58,7 +60,9 @@ grace.value = String(settings.grace);
 repeat.value = String(settings.repeat);
 away.value = String(settings.away);
 
-let locale = settings.language ?? (navigator.language.startsWith('es') ? 'es' : 'en');
+// The system's languages, best first. A saved choice wins; none means follow the system.
+const systemLanguages = () => navigator.languages?.length ? navigator.languages : [navigator.language];
+let locale = settings.language ?? systemLanguage(systemLanguages());
 let session = null;
 let taskName = '';
 let durationMs = 0;
@@ -316,8 +320,7 @@ function setMood(next) {
 }
 
 function sendNudge() {
-  const labels = copy[locale];
-  const text = { title: labels.notifyTitle, body: fill(labels.nudgeBody, { task: taskName }) };
+  const text = nudgeText(taskName, copy[locale]);
   // A repeat replaces the earlier notification instead of stacking a new one.
   const earlier = nudgeNotification ?? Promise.resolve(0);
   nudgeNotification = earlier
@@ -342,17 +345,13 @@ function endNudge() {
 }
 
 function finish() {
-  const labels = copy[locale];
   // The countdown only moves while you focus, so reaching zero means all of it was focus.
   finished = { focusedMs: durationMs, drifts: stats.drifts, longestMs: stats.longestMs };
   addToToday(dayKey(new Date()), durationMs);
   writeSession(null);
   savedState = '';
-  invoke('notify', {
-    title: labels.doneTitle,
-    body: fill(labels.doneBody, { task: taskName, minutes: wholeMinutes(durationMs) }),
-    replaces: 0,
-  }).catch(() => {});
+  invoke('notify', { ...doneText(taskName, wholeMinutes(durationMs), copy[locale]), replaces: 0 })
+    .catch(() => {});
   requestAttention(true);
 }
 
@@ -463,15 +462,31 @@ function updateTaskValidity() {
   if (task.validity.valid) task.removeAttribute('aria-invalid');
 }
 
+/** "System language" first, then each language in its own name and script. */
+function updateLanguages(labels) {
+  const system = new Option(labels.systemLanguage, '');
+  const options = languages.map(({ code, name, tag }) => {
+    const option = new Option(name, code);
+    // Read each name in its own language, so a screen reader says "Français" the French way.
+    option.lang = tag;
+    return option;
+  });
+  language.replaceChildren(system, ...options);
+  language.value = settings.language ?? '';
+  language.setAttribute('aria-label', labels.languageLabel);
+}
+
 function translate() {
   const labels = copy[locale];
-  document.documentElement.lang = locale;
+  const page = pageLanguage(locale);
+  document.documentElement.lang = page.lang;
+  // Arabic reads right to left; the layout mirrors with it.
+  document.documentElement.dir = page.dir;
   for (const element of document.querySelectorAll('[data-copy]')) {
     element.textContent = labels[element.dataset.copy];
   }
   task.placeholder = labels.placeholder;
-  language.textContent = labels.language;
-  language.setAttribute('aria-label', labels.switchLabel);
+  updateLanguages(labels);
   updateTaskValidity();
   updatePresets();
   updatePicker();
@@ -527,10 +542,16 @@ reset.addEventListener('click', () => {
   task.focus();
 });
 
-language.addEventListener('click', () => {
-  locale = locale === 'es' ? 'en' : 'es';
-  settings.language = locale;
+language.addEventListener('change', () => {
+  settings.language = language.value || null;
   writeSettings(settings);
+  locale = settings.language ?? systemLanguage(systemLanguages());
+  translate();
+});
+// Following the system: switch along if its language changes while pop_OUT is open.
+window.addEventListener('languagechange', () => {
+  if (settings.language) return;
+  locale = systemLanguage(systemLanguages());
   translate();
 });
 

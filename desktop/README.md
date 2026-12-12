@@ -1,6 +1,6 @@
 # pop_OUT for Linux
 
-pop_OUT runs a focus timer in a Tauri 2 window. It works offline and comes in Spanish and English.
+pop_OUT runs a focus timer in a Tauri 2 window. It works offline and comes in English, Simplified Chinese, Spanish, Arabic and French, like the Windows app. It follows your system language until you pick one from the menu at the top; Arabic lays the window out right to left.
 
 ## Focus with Pip
 

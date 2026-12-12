@@ -1,3 +1,4 @@
+import { isLanguage } from './i18n.mjs';
 import { cleanPresetName, defaultPresets, maxPresets } from './presets.mjs';
 
 const key = 'pop-out.desktop.settings';
@@ -65,7 +66,8 @@ export function readSettings(storage) {
   const minutes = saved?.minutes;
   const presets = readPresets(saved);
   return {
-    language: ['es', 'en'].includes(saved?.language) ? saved.language : null,
+    // null follows the system language.
+    language: isLanguage(saved?.language) ? saved.language : null,
     minutes: Number.isInteger(minutes) && minutes >= 1 && minutes <= 180 ? minutes : 25,
     grace: [10, 30, 60].includes(saved?.grace) ? saved.grace : 30,
     repeat: repeatChoices.includes(saved?.repeat) ? saved.repeat : 120,

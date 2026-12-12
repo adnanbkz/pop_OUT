@@ -27,11 +27,14 @@ export function wholeMinutes(ms) {
   return Math.round(ms / 60_000);
 }
 
+// Plural forms by name. A language only lists the forms it needs; the rest use driftsOther.
+const pluralKeys = { one: 'driftsOne', two: 'driftsTwo', few: 'driftsFew', many: 'driftsMany' };
+
 export function summaryText({ focusedMs, drifts, longestMs }, labels, locale) {
   const rule = new Intl.PluralRules(locale).select(drifts);
   const driftText = drifts === 0
     ? labels.driftsZero
-    : fill(rule === 'one' ? labels.driftsOne : labels.driftsOther, { count: drifts });
+    : fill(labels[pluralKeys[rule]] ?? labels.driftsOther, { count: drifts });
   return fill(labels.summary, {
     minutes: wholeMinutes(focusedMs),
     drifts: driftText,

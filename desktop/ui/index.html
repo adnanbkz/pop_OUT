@@ -12,11 +12,11 @@
     <header>
       <span class="brand">pop<span>_</span>OUT</span>
       <span id="today" class="today" hidden></span>
-      <button id="language" type="button" class="secondary" aria-label="Switch to English">English</button>
+      <select id="language" aria-label="Idioma"></select>
     </header>
     <section class="clock" aria-labelledby="heading">
       <div id="pip" class="pip" data-mood="idle" aria-hidden="true"></div>
-      <h1 id="heading">Tu sesión de enfoque</h1>
+      <h1 id="heading" dir="auto">Tu sesión de enfoque</h1>
       <strong id="remaining" aria-live="off">25:00</strong>
       <p id="status" role="status">Ponle nombre a tu próxima tarea.</p>
       <p id="summary" class="note" hidden></p>
@@ -24,7 +24,7 @@
     </section>
     <form id="setup">
       <label for="task" data-copy="task">Tarea</label>
-      <input id="task" type="text" required maxlength="100" placeholder="¿En qué vas a trabajar?">
+      <input id="task" type="text" required maxlength="100" dir="auto" placeholder="¿En qué vas a trabajar?">
       <label for="minutes" data-copy="minutes">Duración en minutos</label>
       <input id="minutes" type="number" min="1" max="180" required value="25">
       <fieldset id="app-picker" hidden>
@@ -37,7 +37,7 @@
         </div>
         <div id="preset-editor" class="preset-row" hidden>
           <label for="preset-name" data-copy="presetName">Nombre del perfil</label>
-          <input id="preset-name" type="text" maxlength="40" autocomplete="off">
+          <input id="preset-name" type="text" maxlength="40" autocomplete="off" dir="auto">
           <button id="save-preset" type="button" class="secondary" data-copy="savePreset">Guardar</button>
           <button id="delete-preset" type="button" class="secondary" data-copy="deletePreset">Borrar perfil</button>
         </div>

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
-import { copy } from '../ui/i18n.mjs';
+import { copy, languages } from '../ui/i18n.mjs';
 import { defaultPresets, presetLabel } from '../ui/presets.mjs';
 
 // The README is the Linux app's promise to its users; these checks keep it in step with the code.
@@ -23,4 +23,9 @@ test('the README covers every package the build makes', () => {
   const { bundle } = JSON.parse(readFileSync(new URL('../src-tauri/tauri.conf.json', import.meta.url), 'utf8'));
   const names = { deb: '.deb', rpm: '.rpm', appimage: 'AppImage' };
   for (const target of bundle.targets) assert.ok(readme.includes(names[target]), target);
+});
+
+test('the README names every language the app speaks', () => {
+  const names = { en: 'English', zh: 'Simplified Chinese', es: 'Spanish', ar: 'Arabic', fr: 'French' };
+  for (const { code } of languages) assert.ok(names[code] && readme.includes(names[code]), code);
 });

@@ -27,6 +27,16 @@ export function windowTitle({ sessionActive, phase, ms, task }, labels) {
     : 'pop_OUT';
 }
 
+/** The nudge notification, naming the task you chose. */
+export function nudgeText(task, labels) {
+  return { title: labels.notifyTitle, body: fill(labels.nudgeBody, { task }) };
+}
+
+/** The notification at the end of a session. */
+export function doneText(task, minutes, labels) {
+  return { title: labels.doneTitle, body: fill(labels.doneBody, { task, minutes }) };
+}
+
 /** `required` lets a task of only spaces through, so check the trimmed text. Empty means valid. */
 export function taskError(value, labels) {
   return value.trim() ? '' : labels.taskRequired;

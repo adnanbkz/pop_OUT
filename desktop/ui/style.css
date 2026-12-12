@@ -15,6 +15,13 @@ header { display: flex; justify-content: space-between; align-items: center; gap
 .brand { font-size: 1.25rem; font-weight: 800; letter-spacing: -.05em; }
 .brand span, #remaining { color: var(--mint); }
 .today { margin-inline: auto; color: var(--muted); font-size: .82rem; text-align: center; }
+#language { width: auto; max-width: 11rem; min-height: 36px; padding: 6px 8px; font-size: .85rem; background: #253630; }
+#language:hover { border-color: var(--mint); }
+/* A narrow window puts today's total on a row of its own, so the language menu keeps its full name. */
+@media (max-width: 400px) {
+  header { flex-wrap: wrap; row-gap: 4px; }
+  .today { order: 1; flex-basis: 100%; }
+}
 .clock { text-align: center; padding: 23px 10px 19px; }
 /* Pip's sprite sheet: 4 frames across, one mood per row (idle, happy, alert, annoyed, celebrate). */
 .pip { width: 90px; height: 90px; margin-inline: auto; background: url(pip-sprites.png) 0 0 / 400% 500% no-repeat; filter: drop-shadow(0 9px 16px #0a16169e); }

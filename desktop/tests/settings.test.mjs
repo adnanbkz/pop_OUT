@@ -82,6 +82,15 @@ test('missing or malformed saved settings use safe defaults', () => {
   assert.equal(readSettings({ getItem() { throw new Error('unavailable'); } }).presets.length, 3);
 });
 
+test('a chosen language is kept; no choice follows the system', () => {
+  for (const language of ['en', 'zh', 'es', 'ar', 'fr']) {
+    assert.equal(readSettings({ getItem: () => JSON.stringify({ language }) }).language, language);
+  }
+  assert.equal(readSettings({ getItem: () => JSON.stringify({ language: null }) }).language, null);
+  assert.equal(readSettings({ getItem: () => JSON.stringify({ language: 'de' }) }).language, null);
+  assert.equal(readSettings({ getItem: () => JSON.stringify({ language: 'toString' }) }).language, null);
+});
+
 test('repeat reminders can be turned off', () => {
   assert.equal(readSettings({ getItem: () => JSON.stringify({ repeat: 0 }) }).repeat, 0);
 });
