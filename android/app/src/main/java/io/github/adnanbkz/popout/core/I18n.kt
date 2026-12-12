@@ -152,7 +152,11 @@ object I18n {
         "cancel" to "Cancel",
         "save" to "Save",
         "done" to "Done",
-        "sec_short" to "s"
+        "sec_short" to "s",
+        "shield_status_apps" to "Full Shield · apps offline: {n}",
+        "shield_status_ips" to "Full Shield · IP ranges blocked: {n}",
+        "shield_ips_ignored" to "This profile blocks apps, so Full Shield takes those apps offline and doesn't use this IP list. IP blocking only applies to profiles without blocked apps.",
+        "presets_ips_need_full_shield" to "Blocked IPs only work in Full Shield."
     )
 
     private val es: Map<String, String> = mapOf(
@@ -295,7 +299,11 @@ object I18n {
         "cancel" to "Cancelar",
         "save" to "Guardar",
         "done" to "Listo",
-        "sec_short" to "s"
+        "sec_short" to "s",
+        "shield_status_apps" to "Escudo Total · apps sin conexión: {n}",
+        "shield_status_ips" to "Escudo Total · rangos IP bloqueados: {n}",
+        "shield_ips_ignored" to "Este perfil bloquea apps, así que el Escudo Total deja esas apps sin conexión y no usa esta lista de IP. El bloqueo por IP solo se aplica a perfiles sin apps bloqueadas.",
+        "presets_ips_need_full_shield" to "Las IP bloqueadas solo funcionan con el Escudo Total."
     )
 
     private val zh: Map<String, String> = mapOf(
@@ -438,7 +446,11 @@ object I18n {
         "cancel" to "取消",
         "save" to "保存",
         "done" to "完成",
-        "sec_short" to "秒"
+        "sec_short" to "秒",
+        "shield_status_apps" to "全面护盾 · 已断网应用：{n}",
+        "shield_status_ips" to "全面护盾 · 已拦截 IP 段：{n}",
+        "shield_ips_ignored" to "此配置拦截了应用，所以全面护盾会让这些应用断网，不使用这份 IP 列表。IP 拦截只适用于没有拦截应用的配置。",
+        "presets_ips_need_full_shield" to "拦截 IP 只在全面护盾模式下生效。"
     )
 
     private val ar: Map<String, String> = mapOf(
@@ -581,7 +593,11 @@ object I18n {
         "cancel" to "إلغاء",
         "save" to "حفظ",
         "done" to "تم",
-        "sec_short" to "ث"
+        "sec_short" to "ث",
+        "shield_status_apps" to "الدرع الشامل · تطبيقات بلا اتصال: {n}",
+        "shield_status_ips" to "الدرع الشامل · نطاقات IP محظورة: {n}",
+        "shield_ips_ignored" to "هذا الملف الشخصي يحظر تطبيقات، لذلك يقطع الدرع الشامل اتصال هذه التطبيقات ولا يستخدم قائمة عناوين IP هذه. حظر عناوين IP يعمل فقط في الملفات الشخصية التي لا تحظر تطبيقات.",
+        "presets_ips_need_full_shield" to "حظر عناوين IP يعمل فقط مع الدرع الشامل."
     )
 
     private val fr: Map<String, String> = mapOf(
@@ -724,7 +740,11 @@ object I18n {
         "cancel" to "Annuler",
         "save" to "Enregistrer",
         "done" to "Terminé",
-        "sec_short" to "s"
+        "sec_short" to "s",
+        "shield_status_apps" to "Bouclier Total · apps hors ligne : {n}",
+        "shield_status_ips" to "Bouclier Total · plages IP bloquées : {n}",
+        "shield_ips_ignored" to "Ce profil bloque des apps : le Bouclier Total coupe ces apps du réseau et n'utilise pas cette liste d'IP. Le blocage par IP ne s'applique qu'aux profils sans apps bloquées.",
+        "presets_ips_need_full_shield" to "Les IP bloquées ne fonctionnent qu'avec le Bouclier Total."
     )
 
     private val tables: Map<Lang, Map<String, String>> = mapOf(

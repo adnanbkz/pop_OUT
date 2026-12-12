@@ -1,5 +1,7 @@
 package io.github.adnanbkz.popout.model
 
+import io.github.adnanbkz.popout.core.ShieldMode
+
 enum class Lang(val code: String, val nativeName: String, val isRtl: Boolean) {
     EN("en", "English", false),
     ZH("zh", "中文", false),
@@ -193,12 +195,17 @@ data class OverlayMessage(
     val createdAtMs: Long = 0L
 )
 
+/**
+ * What Full Shield is doing right now, for the status line. Counts only: no record of which
+ * addresses were contacted is kept.
+ */
 data class ShieldRuntimeStatus(
     val vpnActive: Boolean = false,
-    val blockedDomainsCount: Int = 0,
+    val mode: ShieldMode = ShieldMode.OFF,
+    val blockedAppsCount: Int = 0,
     val blockedIpsCount: Int = 0,
-    val blockedHits: Int = 0,
-    val lastBlockedTarget: String? = null
+    /** IPs in the profile that aren't used because the profile also blocks apps. */
+    val ignoredIpsCount: Int = 0
 )
 
 data class ValidatedIpRoute(

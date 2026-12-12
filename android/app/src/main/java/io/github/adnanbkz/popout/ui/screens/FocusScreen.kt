@@ -68,6 +68,7 @@ import io.github.adnanbkz.popout.core.CompanionBrain
 import io.github.adnanbkz.popout.core.FocusEngine
 import io.github.adnanbkz.popout.core.InsightsSummary
 import io.github.adnanbkz.popout.core.SessionHonesty
+import io.github.adnanbkz.popout.core.ShieldMode
 import io.github.adnanbkz.popout.core.SpriteCadence
 import io.github.adnanbkz.popout.model.AppCategory
 import io.github.adnanbkz.popout.model.BlockMode
@@ -734,6 +735,22 @@ private fun RunningFocusContent(
                     overflow = TextOverflow.Ellipsis
                 )
             }
+
+            // What Full Shield is really doing, including a profile IP list it doesn't use.
+            shieldStatusText(shieldStatus)?.let { line ->
+                Text(
+                    text = line,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = palette.textSecondary
+                )
+            }
+            if (shieldStatus.vpnActive && shieldStatus.ignoredIpsCount > 0) {
+                Text(
+                    text = tr("shield_ips_ignored"),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.textMuted
+                )
+            }
         }
     }
 
@@ -977,4 +994,14 @@ fun localizedPresetName(preset: Preset): String = when (preset.id) {
     "study" -> tr("preset_study")
     "writing" -> tr("preset_writing")
     else -> preset.name
+}
+
+@Composable
+private fun shieldStatusText(status: ShieldRuntimeStatus): String? {
+    if (!status.vpnActive) return null
+    return when (status.mode) {
+        ShieldMode.APPS -> tr("shield_status_apps").replace("{n}", status.blockedAppsCount.toString())
+        ShieldMode.IPS -> tr("shield_status_ips").replace("{n}", status.blockedIpsCount.toString())
+        ShieldMode.OFF -> null
+    }
 }

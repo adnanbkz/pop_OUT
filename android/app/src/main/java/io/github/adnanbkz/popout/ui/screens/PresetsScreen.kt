@@ -72,6 +72,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.adnanbkz.popout.core.AppCatalog
 import io.github.adnanbkz.popout.core.I18n
+import io.github.adnanbkz.popout.core.ShieldPlanner
 import io.github.adnanbkz.popout.core.ShieldValidator
 import io.github.adnanbkz.popout.model.BlockMode
 import io.github.adnanbkz.popout.model.InstalledAppInfo
@@ -327,13 +328,21 @@ fun PresetsScreen(
             }
         )
 
-        // Blocked Public IPs / CIDR Chips Section (zero-INTERNET local VPN blackhole)
+        // Blocked Public IPs / CIDR Chips Section (zero-INTERNET local VPN blackhole).
+        // Say plainly when the list does nothing, instead of letting the user assume it works.
+        val ipNote = when {
+            activePreset.blockIps.isEmpty() -> null
+            activePreset.blockMode != BlockMode.STRICT_SHIELD -> tr("presets_ips_need_full_shield")
+            ShieldPlanner.ipsIgnored(activePreset) -> tr("shield_ips_ignored")
+            else -> null
+        }
         TokenChipSection(
             title = tr("presets_block_ips"),
             icon = Icons.Rounded.Dns,
             tint = palette.danger,
             items = activePreset.blockIps,
             emptyHint = tr("presets_empty_ips"),
+            note = ipNote,
             onAdd = { showIpDialog = true },
             onRemove = { ip ->
                 onUpdatePreset(activePreset.id) { it.copy(blockIps = it.blockIps - ip) }
@@ -851,6 +860,7 @@ private fun TokenChipSection(
     tint: Color,
     items: List<String>,
     emptyHint: String,
+    note: String? = null,
     onAdd: () -> Unit,
     onRemove: (String) -> Unit
 ) {
@@ -906,6 +916,25 @@ private fun TokenChipSection(
                             modifier = Modifier.size(18.dp)
                         )
                     }
+                }
+            }
+
+            if (note != null) {
+                Row(
+                    verticalAlignment = Alignment.Top,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Info,
+                        contentDescription = null,
+                        tint = palette.warning,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        text = note,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.textSecondary
+                    )
                 }
             }
 
