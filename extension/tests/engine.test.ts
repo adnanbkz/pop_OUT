@@ -1,0 +1,163 @@
+// Unit tests for the timer rules in src/shared/engine.ts: plain functions, a number for a clock.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { loadSource } from './helpers/load-source.ts';
+
+type Engine = typeof import('../src/shared/engine.ts');
+const { creditableMs, decideStatus, newSession, nextCheckAt, nudgeStep, rulesFor, step, alarmPlan, FOREVER } =
+  await loadSource<Engine>('src/shared/engine.ts');
+const { defaultSettings } = await loadSource<typeof import('../src/shared/storage.ts')>('src/shared/storage.ts');
+
+const MIN = 60_000;
+const T0 = 1_700_000_000_000;
+const settings = defaultSettings();
+const project = settings.presets.find((p) => p.id === 'project')!;
+const onGithub = { url: 'https://github.com/x', windowFocused: true, idle: false };
+const onYoutube = { url: 'https://youtube.com/', windowFocused: true, idle: false };
+const onNewTab = { url: 'chrome://newtab/', windowFocused: true, idle: false };
+
+function focusedSession(goalMin = 25) {
+  return step(newSession({ task: 'Essay', goalMin }, project, T0), settings, onGithub, T0).session;
+}
+
+test('a new session starts focused on an allowed site, with a check due', () => {
+  const s = focusedSession();
+  assert.equal(s.status, 'focus');
+  assert.equal(s.checkAt, T0 + MIN, 'next minute of the badge');
+  assert.equal(s.nudgeAt, null);
+  assert.deepEqual(s.preset, { sites: project.sites, countOutsideBrowser: true });
+});
+
+test('time between checks is credited exactly', () => {
+  const s = focusedSession();
+  assert.equal(creditableMs(s, T0 + 45_000), 45_000);
+  assert.equal(step(s, settings, onGithub, T0 + 45_000).session.focusedMs, 45_000);
+});
+
+test('a gap far past the due check is a sleep: only the time until the check counts', () => {
+  const s = focusedSession(); // check due at T0 + 1 min
+  assert.equal(creditableMs(s, T0 + 80_000), 80_000, 'a late alarm on a busy machine still counts');
+  assert.equal(creditableMs(s, T0 + 3 * 60 * MIN), MIN, 'three hours asleep do not');
+});
+
+test('a short check gets the browser minimum before it is called a sleep', () => {
+  const s = { ...focusedSession(), checkAt: T0 + 5_000 };
+  assert.equal(creditableMs(s, T0 + 30_000), 30_000);
+  assert.equal(creditableMs(s, T0 + 10 * MIN), 5_000);
+});
+
+test('sessions saved without checkAt (older versions) are capped too', () => {
+  const s = { ...focusedSession(), checkAt: undefined };
+  assert.equal(creditableMs(s, T0 + 5 * 60 * MIN), MIN);
+});
+
+test('nothing is credited outside focus', () => {
+  const s = step(focusedSession(), settings, onYoutube, T0).session;
+  assert.equal(creditableMs(s, T0 + 10 * MIN), 0);
+});
+
+test('checks land on the badge minute, the milestones and the goal', () => {
+  const s = { ...focusedSession(20), focusedMs: 4.5 * MIN, lastTick: T0 };
+  assert.equal(nextCheckAt(s, T0), T0 + 30_000, 'the 25 % milestone at 5 min');
+  assert.equal(nextCheckAt({ ...s, focusedMs: 5 * MIN }, T0), T0 + MIN, 'then the next minute');
+  assert.equal(nextCheckAt({ ...s, focusedMs: 19 * MIN + 10_000 }, T0), T0 + 50_000, 'straight to the goal in the last minute');
+  assert.equal(nextCheckAt({ ...s, status: 'distracted' }, T0), null, 'no check unless focused');
+  assert.equal(nextCheckAt({ ...s, done: true }, T0), null);
+});
+
+test('the goal completes exactly when the check rings', () => {
+  let s = focusedSession(1);
+  s = step(s, settings, onGithub, s.checkAt!).session;
+  assert.equal(s.done, true);
+  assert.equal(s.focusedMs, MIN);
+  assert.deepEqual(alarmPlan(s), { check: null, nudge: null, 'break-end': null });
+});
+
+test('the first distraction arms one nudge after the grace period', () => {
+  const s = step(focusedSession(), settings, onYoutube, T0 + 1_000).session;
+  assert.equal(s.status, 'distracted');
+  assert.equal(s.nudgeAt, T0 + 31_000);
+  assert.equal(s.checkAt, null);
+  assert.deepEqual(s.distractions, { 'youtube.com': 1 });
+});
+
+test('a grace setting under 30 s still waits 30 s (browsers ring no sooner)', () => {
+  const quick = { ...settings, graceSeconds: 5 };
+  const s = step(focusedSession(), quick, onYoutube, T0).session;
+  assert.equal(s.nudgeAt, T0 + 30_000);
+});
+
+test('another distracting site or a new tab keeps the pending nudge', () => {
+  let s = step(focusedSession(), settings, onYoutube, T0).session;
+  s = step(s, settings, { ...onYoutube, url: 'https://reddit.com/' }, T0 + 10_000).session;
+  assert.equal(s.nudgeAt, T0 + 30_000);
+  s = step(s, settings, onNewTab, T0 + 15_000).session;
+  assert.equal(s.status, 'neutral');
+  assert.equal(s.nudgeAt, T0 + 30_000);
+  s = step(s, settings, onYoutube, T0 + 20_000).session;
+  assert.equal(s.nudgeAt, T0 + 30_000);
+  assert.deepEqual(s.distractions, { 'youtube.com': 2, 'reddit.com': 1 });
+});
+
+test('the nudge only fires when due and while still distracted', () => {
+  let s = step(focusedSession(), settings, onYoutube, T0).session;
+  assert.equal(nudgeStep(s, T0 + 10_000).pop, null, 'too early');
+  const first = nudgeStep(s, T0 + 30_000);
+  assert.equal(first.pop?.kind, 'distracted');
+  assert.equal(first.session.streakNudges, 1);
+  assert.equal(first.session.nudgeAt, T0 + 30_000 + 2 * MIN, 'again in 2 minutes');
+
+  s = step(first.session, settings, onNewTab, T0 + 40_000).session;
+  const none = nudgeStep(s, T0 + 30_000 + 2 * MIN);
+  assert.equal(none.pop, null);
+  assert.equal(none.session.nudgeAt, null);
+  assert.equal(none.session.streakNudges, 1, 'kept, so coming back still gets a welcome');
+});
+
+test('coming back after a nudge says welcome back and ends the streak', () => {
+  let s = step(focusedSession(), settings, onYoutube, T0).session;
+  s = nudgeStep(s, T0 + 30_000).session;
+  const back = step(s, settings, onGithub, T0 + 40_000);
+  assert.deepEqual(back.pops.map((p) => p.kind), ['back']);
+  assert.equal(back.session.streakNudges, 0);
+  assert.equal(back.session.nudgeAt, null);
+});
+
+test('pausing banks focus first and stops all checks', () => {
+  const s = focusedSession();
+  const paused = step({ ...s, pausedUntil: FOREVER }, settings, onGithub, T0 + 20_000).session;
+  assert.equal(paused.status, 'paused');
+  assert.equal(paused.focusedMs, 20_000);
+  assert.deepEqual(alarmPlan(paused), { check: null, nudge: null, 'break-end': null });
+  const brk = step({ ...s, pausedUntil: T0 + 5 * MIN }, settings, onGithub, T0).session;
+  assert.equal(alarmPlan(brk)['break-end'], T0 + 5 * MIN);
+});
+
+test('a step that changes nothing leaves the session identical', () => {
+  const paused = step({ ...focusedSession(), pausedUntil: FOREVER }, settings, onGithub, T0).session;
+  const later = step(paused, settings, onYoutube, T0 + 60 * MIN).session;
+  assert.deepEqual(later, paused);
+});
+
+test('a deleted preset falls back to the copy taken at start', () => {
+  const s = focusedSession();
+  const without = { ...settings, presets: settings.presets.filter((p) => p.id !== 'project') };
+  assert.deepEqual(rulesFor(s, without), s.preset);
+  assert.equal(decideStatus(s, rulesFor(s, without), onGithub, T0), 'focus');
+  assert.equal(decideStatus({ ...s, preset: undefined }, rulesFor({ ...s, preset: undefined }, without), onGithub, T0), 'neutral');
+});
+
+test('local files: neutral unless their folder is allowed', () => {
+  const s = focusedSession();
+  const pdf = { url: 'file:///Users/me/Study/ch3.pdf', windowFocused: true, idle: false };
+  assert.equal(decideStatus(s, { sites: ['github.com'], countOutsideBrowser: false }, pdf, T0), 'neutral');
+  assert.equal(decideStatus(s, { sites: ['file:///Users/me/Study'], countOutsideBrowser: false }, pdf, T0), 'focus');
+});
+
+test('the browser in the background counts only if the preset says so', () => {
+  const s = focusedSession();
+  const away = { ...onYoutube, windowFocused: false };
+  assert.equal(decideStatus(s, { sites: [], countOutsideBrowser: true }, away, T0), 'focus');
+  assert.equal(decideStatus(s, { sites: [], countOutsideBrowser: false }, away, T0), 'neutral');
+  assert.equal(decideStatus(s, { sites: [], countOutsideBrowser: true }, { ...away, idle: true }, T0), 'idle');
+});

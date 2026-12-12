@@ -1,49 +1,62 @@
 // Background script: the only always-available part of pop_OUT.
 //
-// It does NOT run a loop. The browser wakes it up on events
-// (tab switched, URL changed, window focus changed, idle state changed,
-// or a once-a-minute alarm), it updates the timer, and it goes back to sleep.
-// That is why it costs ~0% CPU.
+// It does NOT run a loop. The browser wakes it up on events (tab switched,
+// URL changed, window focus changed, idle state changed, settings saved) or on
+// one of three one-shot alarms, set only when something is due:
+//   - "check": while you're focused, the next minute / milestone / goal,
+//   - "nudge": while you're on a distracting site, when the pet should pop out,
+//   - "break-end": when a timed break ends.
+// It updates the session and goes back to sleep. That is why it costs ~0% CPU.
+// The rules themselves live in shared/engine.ts.
 import { react, type Event } from './shared/brain';
-import { hostOf, isNeutralUrl, matchesAny } from './shared/match';
+import { alarmPlan, newSession, nudgeStep, step, type AlarmPlan, type Context, FOREVER } from './shared/engine';
+import { hostOf } from './shared/match';
 import { getPet, getSession, getSettings, saveSession } from './shared/storage';
 import type { Command, PopMessage, Session, Settings, Status } from './shared/types';
 
-const TICK = 'tick';
-const NUDGE = 'nudge';
-const BREAK_END = 'break-end';
+/** The once-a-minute alarm of older versions. Cleared on update. */
+const LEGACY_TICK = 'tick';
+
+// Some browsers lack these APIs: Safari has no idle or notifications, Firefox for Android
+// has no windows. Read them once and treat them as optional, so a missing one only turns
+// off its feature instead of stopping the whole background at load.
+const idleApi = chrome.idle as typeof chrome.idle | undefined;
+const notifyApi = chrome.notifications as typeof chrome.notifications | undefined;
+const windowsApi = chrome.windows as typeof chrome.windows | undefined;
 
 // ---------- what is the user looking at right now? ----------
 
-interface Context {
-  url: string;
+interface TabContext extends Context {
   tabId: number | undefined;
-  windowFocused: boolean;
-  idle: boolean;
 }
 
-async function readContext(settings: Settings): Promise<Context> {
+const idleSeconds = (settings: Settings) => Math.max(15, Math.round(settings.idleMinutes * 60));
+
+async function readContext(settings: Settings): Promise<TabContext> {
   const [win, idleState] = await Promise.all([
-    chrome.windows.getLastFocused({ populate: false }).catch(() => undefined),
-    chrome.idle.queryState(Math.max(15, settings.idleMinutes * 60)),
+    windowsApi?.getLastFocused({ populate: false }).catch(() => undefined),
+    idleApi?.queryState(idleSeconds(settings)).catch(() => 'active' as const),
   ]);
   const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
   return {
     url: tab?.url ?? '',
     tabId: tab?.id,
-    windowFocused: !!win?.focused,
-    idle: idleState !== 'active',
+    // Without a windows API we can't tell, so assume the browser is in front.
+    windowFocused: windowsApi ? !!win?.focused : true,
+    idle: (idleState ?? 'active') !== 'active',
   };
 }
 
-function decideStatus(session: Session, settings: Settings, ctx: Context, now: number): Status {
-  if (session.pausedUntil !== null && session.pausedUntil > now) return 'paused';
-  if (ctx.idle) return 'idle';
-  const preset = settings.presets.find((p) => p.id === session.presetId);
-  if (!preset) return 'neutral';
-  if (!ctx.windowFocused) return preset.countOutsideBrowser ? 'focus' : 'neutral';
-  if (isNeutralUrl(ctx.url)) return 'neutral';
-  return matchesAny(ctx.url, preset.sites) ? 'focus' : 'distracted';
+/**
+ * Tell the browser when to report "idle", so the idle event arrives exactly when the
+ * user's setting says (the default is 60 s, which didn't match the setting).
+ */
+function syncIdleInterval(settings: Settings): void {
+  try {
+    idleApi?.setDetectionInterval?.(idleSeconds(settings));
+  } catch {
+    // Not supported here: queryState still uses the right threshold on each check.
+  }
 }
 
 // ---------- the core: called on every event ----------
@@ -64,93 +77,65 @@ function enqueue<T>(work: () => Promise<T>): Promise<T> {
 }
 
 function evaluate(): Promise<void> {
-  return enqueue(evaluateNow);
+  return enqueue(() => evaluateNow());
 }
 
-async function evaluateNow(): Promise<void> {
-  const session = await getSession();
-  if (!session || session.done) return;
+interface EvalOptions {
+  /** Change the session before the rules run (pause, resume, startup). */
+  change?: (session: Session, now: number) => void;
+  /** The nudge alarm rang: pop out if it's time. */
+  nudge?: boolean;
+  /** An alarm that just rang. It no longer exists, so set it again if it's still needed. */
+  rang?: keyof AlarmPlan;
+  /** Set every alarm again, e.g. after a restart or an update that may have lost them. */
+  resetAlarms?: boolean;
+}
+
+async function evaluateNow(opts: EvalOptions = {}): Promise<void> {
+  const stored = await getSession();
+  if (!stored || stored.done) return;
   const settings = await getSettings();
   const now = Date.now();
 
-  // 1. Bank the time since the last update if we were focused.
-  if (session.status === 'focus') session.focusedMs += Math.max(0, now - session.lastTick);
-  session.lastTick = now;
-
-  if (session.pausedUntil !== null && session.pausedUntil <= now) session.pausedUntil = null;
-
-  // 2. Work out the new status.
+  const start = structuredClone(stored);
+  opts.change?.(start, now);
   const ctx = await readContext(settings);
-  const status = decideStatus(session, settings, ctx, now);
-  const host = hostOf(ctx.url);
-  const prev = session.status;
-  const goalMs = session.goalMin * 60_000;
-
-  if (status !== prev || (status === 'distracted' && host !== session.currentHost)) {
-    session.since = now;
-    if (status === 'distracted') {
-      session.distractions[host] = (session.distractions[host] ?? 0) + 1;
-      session.streakNudges = 0;
-      await chrome.alarms.create(NUDGE, { delayInMinutes: Math.max(0.5, settings.graceSeconds / 60), periodInMinutes: 2 });
-    } else {
-      await chrome.alarms.clear(NUDGE);
-      if (status === 'focus' && prev === 'distracted' && session.streakNudges > 0) {
-        await pop(settings, ctx.tabId, {
-          kind: 'back',
-          task: session.task,
-          leftMin: Math.ceil((goalMs - session.focusedMs) / 60_000),
-        });
-      }
-      session.streakNudges = 0;
-    }
-  }
-  session.status = status;
-  session.currentHost = host;
-
-  // 3. Milestones and goal.
-  if (session.focusedMs >= goalMs) {
-    session.done = true;
-    session.focusedMs = goalMs;
-    await chrome.alarms.clear(NUDGE);
-    await chrome.alarms.clear(TICK);
-    await pop(settings, ctx.tabId, { kind: 'done', task: session.task, goalMin: session.goalMin });
-  } else {
-    const milestone = Math.floor((session.focusedMs / goalMs) * 4); // 0..3
-    if (milestone > session.lastMilestone && status === 'focus') {
-      session.lastMilestone = milestone;
-      await pop(settings, ctx.tabId, {
-        kind: 'milestone',
-        percent: milestone * 25,
-        leftMin: Math.ceil((goalMs - session.focusedMs) / 60_000),
-        task: session.task,
-      });
-    }
+  let { session, pops } = step(start, settings, ctx, now);
+  if (opts.nudge) {
+    const nudged = nudgeStep(session, now);
+    session = nudged.session;
+    if (nudged.pop) pops.push(nudged.pop);
   }
 
-  await saveSession(session);
-  await updateBadge(session);
+  let before: AlarmPlan | null = null;
+  if (!opts.resetAlarms) {
+    before = alarmPlan(stored);
+    if (opts.rang) before[opts.rang] = null;
+  }
+  await syncAlarms(before, session);
+  // Nothing changed (say, a tab switch while paused): don't write or redraw anything.
+  if (JSON.stringify(session) !== JSON.stringify(stored)) {
+    await saveSession(session);
+    await updateBadge(session);
+  }
+  for (const event of pops) await pop(settings, ctx.tabId, event);
 }
 
-async function nudgeNow(): Promise<void> {
-  await evaluateNow();
-  const session = await getSession();
-  if (!session || session.done || session.status !== 'distracted') {
-    await chrome.alarms.clear(NUDGE);
-    return;
-  }
-  const settings = await getSettings();
-  const ctx = await readContext(settings);
-  await pop(settings, ctx.tabId, {
-    kind: 'distracted',
-    site: session.currentHost,
-    task: session.task,
-    streakNudges: session.streakNudges,
-    visits: session.distractions[session.currentHost] ?? 1,
-    focusedMin: Math.floor(session.focusedMs / 60_000),
-  });
-  session.streakNudges += 1;
-  session.totalNudges += 1;
-  await saveSession(session);
+/**
+ * Make the browser's alarms match what the session needs. Only alarms whose time
+ * changed are touched; `before` = null sets all of them again.
+ */
+async function syncAlarms(before: AlarmPlan | null, session: Session | null): Promise<void> {
+  const want = alarmPlan(session);
+  const names = Object.keys(want) as (keyof AlarmPlan)[];
+  await Promise.all(
+    names.map(async (name) => {
+      const when = want[name];
+      if (before && before[name] === when) return;
+      if (when === null) await chrome.alarms.clear(name);
+      else await chrome.alarms.create(name, { when });
+    }),
+  );
 }
 
 // ---------- showing the pet ----------
@@ -170,10 +155,10 @@ async function pop(settings: Settings, tabId: number | undefined, event: Event):
 
 async function draw(tabId: number | undefined, msg: PopMessage, text: string): Promise<void> {
   const shown = tabId !== undefined && (await showInTab(tabId, msg));
-  if (!shown) {
+  if (!shown && notifyApi) {
     // Can't draw on this page (new tab, browser settings, store pages…):
-    // fall back to a system notification.
-    chrome.notifications.create({
+    // fall back to a system notification, where the browser has them.
+    notifyApi.create({
       type: 'basic',
       iconUrl: chrome.runtime.getURL('icons/icon-128.png'),
       title: 'pop_OUT',
@@ -196,11 +181,6 @@ async function showInTab(tabId: number, msg: PopMessage): Promise<boolean> {
 // ---------- toolbar badge ----------
 
 async function updateBadge(session: Session | null): Promise<void> {
-  if (!session) {
-    await chrome.action.setBadgeText({ text: '' });
-    return;
-  }
-  const left = Math.max(0, Math.ceil((session.goalMin * 60_000 - session.focusedMs) / 60_000));
   const colors: Record<Status, string> = {
     focus: '#16a34a',
     distracted: '#dc2626',
@@ -208,62 +188,57 @@ async function updateBadge(session: Session | null): Promise<void> {
     idle: '#6b7280',
     paused: '#ca8a04',
   };
-  await chrome.action.setBadgeText({ text: session.done ? '✓' : String(left) });
-  await chrome.action.setBadgeBackgroundColor({ color: session.done ? '#16a34a' : colors[session.status] });
+  let text = '';
+  let color = colors.neutral;
+  if (session) {
+    const left = Math.max(0, Math.ceil((session.goalMin * 60_000 - session.focusedMs) / 60_000));
+    text = session.done ? '✓' : String(left);
+    color = session.done ? colors.focus : colors[session.status];
+  }
+  // Firefox for Android has no badge: the timer still works without it.
+  try {
+    await chrome.action.setBadgeText({ text });
+    if (session) await chrome.action.setBadgeBackgroundColor({ color });
+  } catch {
+    // No badge on this browser.
+  }
 }
 
 // ---------- commands from the popup / overlay ----------
 
 async function handleNow(cmd: Command): Promise<void> {
-  const now = Date.now();
   switch (cmd.type) {
     case 'start': {
-      const session: Session = {
-        presetId: cmd.presetId,
-        task: cmd.task.trim() || '…',
-        goalMin: Math.max(1, Math.min(600, Math.round(cmd.goalMin))),
-        focusedMs: 0,
-        status: 'neutral',
-        since: now,
-        lastTick: now,
-        startedAt: now,
-        currentHost: '',
-        distractions: {},
-        streakNudges: 0,
-        totalNudges: 0,
-        lastMilestone: 0,
-        pausedUntil: null,
-        done: false,
-      };
-      await saveSession(session);
-      await chrome.alarms.create(TICK, { periodInMinutes: 1 });
-      await evaluateNow();
+      const settings = await getSettings();
+      const preset = settings.presets.find((p) => p.id === cmd.presetId);
+      // A preset deleted in Settings while the popup was open: say so instead of
+      // starting a session that could never count anything.
+      if (!preset) throw new Error('unknown-preset');
+      await saveSession(newSession(cmd, preset, Date.now()));
+      syncIdleInterval(settings);
+      await evaluateNow({ resetAlarms: true });
       break;
     }
     case 'stop':
-      await Promise.all([chrome.alarms.clear(TICK), chrome.alarms.clear(NUDGE), chrome.alarms.clear(BREAK_END)]);
+      await syncAlarms(null, null);
       await saveSession(null);
       await updateBadge(null);
       break;
-    case 'pause': {
-      await evaluateNow(); // bank time first
-      const s = await getSession();
-      if (!s) return;
-      s.pausedUntil = cmd.minutes ? now + cmd.minutes * 60_000 : Number.MAX_SAFE_INTEGER;
-      await saveSession(s);
-      if (cmd.minutes) await chrome.alarms.create(BREAK_END, { delayInMinutes: cmd.minutes });
-      await evaluateNow();
+    case 'pause':
+      // The rules bank the focus time up to now first, then see the pause.
+      await evaluateNow({
+        change: (s, now) => {
+          s.pausedUntil = cmd.minutes ? now + cmd.minutes * 60_000 : FOREVER;
+        },
+      });
       break;
-    }
-    case 'resume': {
-      const s = await getSession();
-      if (!s) return;
-      s.pausedUntil = null;
-      await saveSession(s);
-      await chrome.alarms.clear(BREAK_END);
-      await evaluateNow();
+    case 'resume':
+      await evaluateNow({
+        change: (s) => {
+          s.pausedUntil = null;
+        },
+      });
       break;
-    }
     case 'test-pop': {
       const settings = await getSettings();
       const ctx = await readContext(settings);
@@ -281,7 +256,32 @@ async function handleNow(cmd: Command): Promise<void> {
   }
 }
 
+/** Browser restarted: the time it was closed isn't focus, and old alarms may be gone. */
+async function startupNow(): Promise<void> {
+  await evaluateNow({
+    resetAlarms: true,
+    change: (s, now) => {
+      s.lastTick = now;
+      // Start from a clean slate, so a distracting site restored with the tabs
+      // gets a fresh grace period instead of an instant nudge.
+      s.status = 'neutral';
+      s.nudgeAt = null;
+      s.streakNudges = 0;
+      s.checkAt = null;
+    },
+  });
+  await updateBadge(await getSession()); // the badge isn't kept across restarts
+}
+
+/** Extension updated (or reloaded): alarms may be gone, but the session keeps running. */
+async function updatedNow(): Promise<void> {
+  await chrome.alarms.clear(LEGACY_TICK);
+  await evaluateNow({ resetAlarms: true });
+  await updateBadge(await getSession()); // reloading resets the badge
+}
+
 // ---------- wiring: every listener is registered at top level ----------
+// The essential ones come first, so they exist even if an optional API below is missing.
 
 chrome.runtime.onMessage.addListener((cmd: Command, _sender, reply) => {
   // The test pop-up only reads settings and draws, so it doesn't need to wait in the session queue.
@@ -290,32 +290,33 @@ chrome.runtime.onMessage.addListener((cmd: Command, _sender, reply) => {
   return true; // async reply
 });
 
+chrome.alarms.onAlarm.addListener(({ name }) => {
+  if (name === LEGACY_TICK) void chrome.alarms.clear(LEGACY_TICK);
+  if (!(name in alarmPlan(null))) return;
+  const rang = name as keyof AlarmPlan;
+  void enqueue(() => evaluateNow({ rang, nudge: rang === 'nudge' }));
+});
+
+chrome.runtime.onStartup.addListener(() => {
+  void getSettings().then(syncIdleInterval);
+  void enqueue(startupNow);
+});
+
+chrome.runtime.onInstalled.addListener((details) => {
+  void getSettings().then(syncIdleInterval);
+  if (details.reason === 'install') void chrome.runtime.openOptionsPage();
+  else void enqueue(updatedNow);
+});
+
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== 'local' || !changes.settings) return;
+  void getSettings().then(syncIdleInterval);
+  void evaluate(); // a preset edit can change what counts right now
+});
+
 chrome.tabs.onActivated.addListener(() => void evaluate());
 chrome.tabs.onUpdated.addListener((_id, info, tab) => {
   if (tab.active && info.url) void evaluate();
 });
-chrome.windows.onFocusChanged.addListener(() => void evaluate());
-chrome.idle.onStateChanged.addListener(() => void evaluate());
-
-chrome.alarms.onAlarm.addListener((alarm) => {
-  if (alarm.name === TICK || alarm.name === BREAK_END) void evaluate();
-  if (alarm.name === NUDGE) void enqueue(nudgeNow);
-});
-
-chrome.runtime.onStartup.addListener(() => void enqueue(startupNow));
-
-async function startupNow(): Promise<void> {
-  // Browser restarted: don't count the time it was closed.
-  const s = await getSession();
-  if (s && !s.done) {
-    s.lastTick = Date.now();
-    s.status = 'neutral';
-    await saveSession(s);
-    await chrome.alarms.create(TICK, { periodInMinutes: 1 });
-  }
-  await updateBadge(s);
-}
-
-chrome.runtime.onInstalled.addListener(async (details) => {
-  if (details.reason === 'install') await chrome.runtime.openOptionsPage();
-});
+windowsApi?.onFocusChanged.addListener(() => void evaluate());
+idleApi?.onStateChanged.addListener(() => void evaluate());

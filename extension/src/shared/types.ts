@@ -16,6 +16,9 @@ export interface Preset {
   countOutsideBrowser: boolean;
 }
 
+/** The part of a preset that decides what counts as focus. */
+export type PresetRules = Pick<Preset, 'sites' | 'countOutsideBrowser'>;
+
 export interface Settings {
   lang: Lang;
   petId: string;
@@ -57,6 +60,16 @@ export interface Session {
   /** If set, the break ends at this time (ms). */
   pausedUntil: number | null;
   done: boolean;
+  /**
+   * Copy of the preset's rules, refreshed while the preset exists. If the preset is
+   * deleted mid-session, the session keeps using this copy instead of getting stuck.
+   * Optional because sessions saved by older versions don't have it.
+   */
+  preset?: PresetRules;
+  /** When the pet is due to pop out (ms). Set while distracted, kept through a new tab. */
+  nudgeAt?: number | null;
+  /** When the timer is next checked (ms): the next minute, milestone or goal. Set only while focused. */
+  checkAt?: number | null;
 }
 
 export type Mood = 'idle' | 'happy' | 'alert' | 'annoyed' | 'celebrate';

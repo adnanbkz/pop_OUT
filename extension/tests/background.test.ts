@@ -1,0 +1,298 @@
+// Whole sessions replayed against the real background script, with a fake clock.
+// Each test is a bug the review reproduced (EXT-xx), so reverting a fix makes it fail.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { bootBackground } from './helpers/fake-browser.ts';
+import { loadSource } from './helpers/load-source.ts';
+
+const { defaultSettings } = await loadSource<typeof import('../src/shared/storage.ts')>('src/shared/storage.ts');
+
+const MIN = 60_000;
+const GITHUB = 'https://github.com/adnanbkz/pop_OUT';
+const YOUTUBE = 'https://www.youtube.com/watch?v=1';
+
+const start = (fake: Awaited<ReturnType<typeof bootBackground>>, goalMin = 25, presetId = 'project') =>
+  fake.send({ type: 'start', presetId, task: 'Essay', goalMin });
+
+// ---------- EXT-01: browsers without some APIs ----------
+
+for (const missing of [['idle', 'notifications'], ['windows'], ['idle', 'notifications', 'windows']] as const) {
+  test(`the background works without ${missing.join(' + ')}`, async () => {
+    const fake = await bootBackground({ missing: [...missing] });
+    assert.equal(fake.chrome.alarms.onAlarm.count(), 1, 'alarm listener registered');
+    assert.equal(fake.chrome.runtime.onStartup.count(), 1, 'startup listener registered');
+
+    assert.deepEqual(await start(fake), { ok: true });
+    assert.equal(fake.session.status, 'focus');
+
+    await fake.goTo(YOUTUBE);
+    assert.equal(fake.session.status, 'distracted');
+    assert.ok(fake.alarm('nudge'), 'nudge armed');
+
+    // A page the pet can't be drawn on, and no notifications to fall back on: no crash.
+    fake.chrome.scripting.executeScript = async () => {
+      throw new Error('cannot access this page');
+    };
+    await fake.advance(30_000);
+    assert.equal(fake.session.totalNudges, 1);
+  });
+}
+
+// ---------- EXT-02: sleep is not focus ----------
+
+test('a 3 h sleep on an allowed site banks at most 90 s', async () => {
+  const fake = await bootBackground();
+  await start(fake, 120);
+  assert.equal(fake.session.status, 'focus');
+  await fake.advance(10_000);
+
+  const rung = await fake.sleep(3 * 60 * MIN); // the missed alarm rings on wake
+  assert.deepEqual(rung, ['check']);
+  assert.ok(fake.session.focusedMs <= 90_000, `focusedMs=${fake.session.focusedMs}`);
+  assert.equal(fake.session.done, false);
+  assert.notEqual(fake.badge, '✓');
+  assert.equal(fake.log.injected.length, 0, 'no "You did it!" for sleeping');
+});
+
+test('waking up into a tab switch (before the alarm) is capped too', async () => {
+  const fake = await bootBackground();
+  await start(fake, 120);
+  fake.now += 3 * 60 * MIN; // asleep, then the first thing seen is a tab switch
+  await fake.goTo('https://stackoverflow.com/q/1');
+  assert.ok(fake.session.focusedMs <= 90_000, `focusedMs=${fake.session.focusedMs}`);
+  assert.equal(fake.session.done, false);
+});
+
+test('a long stretch of real focus still counts in full', async () => {
+  const fake = await bootBackground();
+  await start(fake, 120);
+  await fake.advance(45 * MIN);
+  assert.equal(fake.session.focusedMs, 45 * MIN);
+  assert.equal(fake.badge, '75');
+});
+
+// ---------- EXT-03: one grace period per distraction streak ----------
+
+test('hopping between distracting sites keeps one grace period', async () => {
+  const fake = await bootBackground({ url: YOUTUBE });
+  await start(fake);
+  for (const url of ['https://reddit.com/r/all', YOUTUBE, 'https://x.com/home', YOUTUBE]) {
+    await fake.advance(5_000);
+    await fake.goTo(url);
+  }
+  assert.equal(fake.log.alarmsCreated.filter((a) => a.name === 'nudge').length, 1, 'the nudge alarm was set once');
+  assert.deepEqual(fake.session.distractions, { 'youtube.com': 3, 'reddit.com': 1, 'x.com': 1 });
+
+  await fake.advance(10_000); // 30 s after the first distracting site
+  assert.equal(fake.session.totalNudges, 1);
+  assert.equal(fake.log.injected.length, 1);
+});
+
+test('passing through a new tab does not restart the grace period', async () => {
+  const fake = await bootBackground({ url: YOUTUBE });
+  await start(fake);
+  const due = fake.alarm('nudge');
+  await fake.advance(10_000);
+  await fake.goTo('chrome://newtab/');
+  await fake.advance(5_000);
+  await fake.goTo('https://reddit.com/');
+  assert.equal(fake.alarm('nudge'), due, 'same alarm, same time');
+  await fake.advance(15_000);
+  assert.equal(fake.session.totalNudges, 1);
+});
+
+test('staying distracted escalates, and coming back says welcome back', async () => {
+  const fake = await bootBackground({ url: YOUTUBE });
+  await start(fake);
+  await fake.advance(30_000);
+  assert.equal(fake.log.injected.at(-1)?.mood, 'alert', 'first nudge is gentle');
+  await fake.goTo('https://reddit.com/'); // another site: same streak
+  await fake.advance(2 * MIN);
+  assert.equal(fake.session.totalNudges, 2);
+  assert.equal(fake.log.injected.at(-1)?.mood, 'annoyed', 'second nudge is firm');
+
+  await fake.goTo(GITHUB);
+  assert.equal(fake.session.status, 'focus');
+  assert.equal(fake.log.injected.at(-1)?.mood, 'happy', 'welcome back');
+  assert.equal(fake.alarm('nudge'), undefined);
+});
+
+test('leaving for a new tab past the grace period gives no nudge', async () => {
+  const fake = await bootBackground({ url: YOUTUBE });
+  await start(fake);
+  await fake.goTo('chrome://newtab/');
+  await fake.advance(MIN);
+  assert.equal(fake.session.totalNudges, 0);
+  assert.equal(fake.alarm('nudge'), undefined);
+});
+
+// ---------- EXT-04: missing or deleted presets ----------
+
+test('starting with a preset that no longer exists is refused', async () => {
+  const fake = await bootBackground();
+  const reply = await start(fake, 25, 'deleted-preset');
+  assert.equal(reply.ok, false);
+  assert.equal(fake.session, undefined);
+  assert.equal(fake.alarms.size, 0);
+});
+
+test('deleting the running preset keeps the session working', async () => {
+  const fake = await bootBackground();
+  await start(fake);
+  const settings = defaultSettings();
+  settings.presets = settings.presets.filter((p) => p.id !== 'project');
+  await fake.saveSettings(settings);
+  await fake.goTo('https://stackoverflow.com/q/1');
+  assert.equal(fake.session.status, 'focus');
+  await fake.goTo(YOUTUBE);
+  assert.equal(fake.session.status, 'distracted');
+});
+
+test('adding the current site to the preset counts it right away', async () => {
+  const fake = await bootBackground({ url: YOUTUBE });
+  await start(fake);
+  assert.equal(fake.session.status, 'distracted');
+  const settings = defaultSettings();
+  settings.presets.find((p) => p.id === 'project')!.sites.push('youtube.com');
+  await fake.saveSettings(settings);
+  assert.equal(fake.session.status, 'focus');
+  assert.equal(fake.alarm('nudge'), undefined);
+});
+
+// ---------- EXT-10: exact one-shot alarms, nothing while paused ----------
+
+test('the goal is reached when it is due, not at the next minute', async () => {
+  const fake = await bootBackground();
+  const t0 = fake.now;
+  await start(fake, 1);
+  await fake.advance(20_000);
+  await fake.goTo(YOUTUBE);
+  await fake.advance(30_000);
+  await fake.goTo(GITHUB); // 20 s banked, 40 s to go: the goal is at t0 + 90 s
+  await fake.advance(39_000);
+  assert.equal(fake.session.done, false);
+  await fake.advance(1_000);
+  assert.equal(fake.session.done, true);
+  assert.equal(fake.now - t0, 90_000);
+  assert.equal(fake.badge, '✓');
+  assert.equal(fake.alarms.size, 0, 'nothing left scheduled');
+});
+
+test('an 8 h pause wakes nothing and writes nothing', async () => {
+  const fake = await bootBackground();
+  await start(fake);
+  await fake.send({ type: 'pause', minutes: null });
+  assert.equal(fake.session.status, 'paused');
+  assert.equal(fake.alarms.size, 0, 'no alarm while paused');
+  const writes = fake.log.writes;
+  await fake.advance(8 * 60 * MIN);
+  await fake.goTo(YOUTUBE); // browsing while paused changes nothing either
+  await fake.goTo(GITHUB);
+  assert.equal(fake.log.writes, writes);
+
+  await fake.send({ type: 'resume' });
+  assert.equal(fake.session.status, 'focus');
+  assert.equal(fake.session.focusedMs, 0, 'the pause was not counted');
+});
+
+test('a 5-minute break ends by itself', async () => {
+  const fake = await bootBackground();
+  await start(fake);
+  await fake.send({ type: 'pause', minutes: 5 });
+  assert.equal(fake.alarm('break-end'), fake.now + 5 * MIN);
+  await fake.advance(5 * MIN);
+  assert.equal(fake.session.status, 'focus');
+  assert.equal(fake.session.pausedUntil, null);
+});
+
+test('milestones pop at 25 % steps while focused', async () => {
+  const fake = await bootBackground();
+  await start(fake, 20);
+  await fake.advance(5 * MIN);
+  assert.match(fake.log.injected.at(-1)?.text ?? '', /25%/);
+  await fake.advance(5 * MIN);
+  assert.match(fake.log.injected.at(-1)?.text ?? '', /50%/);
+});
+
+test('the idle threshold follows the setting', async () => {
+  const fake = await bootBackground();
+  fake.chrome.runtime.onInstalled.fire({ reason: 'install' });
+  await fake.settle();
+  assert.deepEqual(fake.log.idleIntervals, [300]);
+  const settings = defaultSettings();
+  settings.idleMinutes = 2;
+  await fake.saveSettings(settings);
+  assert.equal(fake.log.idleIntervals.at(-1), 120);
+
+  await start(fake);
+  await fake.setIdle('idle');
+  assert.equal(fake.session.status, 'idle');
+  assert.equal(fake.alarms.size, 0, 'nothing ticks while away');
+  await fake.setIdle('active');
+  assert.equal(fake.session.status, 'focus');
+});
+
+// ---------- EXT-11: restart and update ----------
+
+test('after a browser restart the status is checked again', async () => {
+  const fake = await bootBackground();
+  await start(fake);
+  await fake.advance(MIN);
+  fake.alarms.clear();
+  fake.now += 60 * MIN; // browser closed for an hour
+  fake.chrome.runtime.onStartup.fire();
+  await fake.settle();
+  assert.equal(fake.session.status, 'focus');
+  assert.equal(fake.session.focusedMs, MIN, 'the closed hour is not counted');
+  assert.equal(fake.badge, '24');
+  assert.ok(fake.alarm('check'), 'the check alarm is back');
+});
+
+test('a distracting tab restored at startup gets a fresh grace period', async () => {
+  const fake = await bootBackground({ url: YOUTUBE });
+  await start(fake);
+  fake.alarms.clear();
+  fake.now += 60 * MIN;
+  fake.chrome.runtime.onStartup.fire();
+  await fake.settle();
+  assert.equal(fake.session.status, 'distracted');
+  assert.equal(fake.alarm('nudge'), fake.now + 30_000);
+});
+
+test('an update re-arms the alarms of a running session', async () => {
+  const fake = await bootBackground({ url: YOUTUBE });
+  await start(fake);
+  const due = fake.alarm('nudge');
+  fake.alarms.clear(); // updates can drop alarms
+  fake.alarms.set('tick', { name: 'tick', scheduledTime: fake.now + MIN }); // from an older version
+  fake.chrome.runtime.onInstalled.fire({ reason: 'update', previousVersion: '0.2.0' });
+  await fake.settle();
+  assert.equal(fake.alarm('nudge'), due);
+  assert.equal(fake.alarm('tick'), undefined, 'the old once-a-minute alarm is gone');
+  assert.equal(fake.badge, '25');
+
+  await fake.goTo(GITHUB);
+  fake.alarms.clear();
+  fake.chrome.runtime.onInstalled.fire({ reason: 'update', previousVersion: '0.2.0' });
+  await fake.settle();
+  assert.ok(fake.alarm('check'));
+});
+
+// ---------- EXT-16: local files ----------
+
+test('a local PDF is neutral, not a distraction with no name', async () => {
+  const fake = await bootBackground({ url: 'file:///Users/me/Downloads/chapter3.pdf' });
+  await start(fake, 25, 'study');
+  assert.equal(fake.session.status, 'neutral');
+  assert.equal(fake.alarm('nudge'), undefined);
+  assert.deepEqual(fake.session.distractions, {});
+});
+
+test('a local folder in the preset counts as focus', async () => {
+  const fake = await bootBackground({ url: 'file:///Users/me/Study/chapter3.pdf' });
+  const settings = defaultSettings();
+  settings.presets.find((p) => p.id === 'study')!.sites.push('file:///Users/me/Study');
+  await fake.saveSettings(settings);
+  await start(fake, 25, 'study');
+  assert.equal(fake.session.status, 'focus');
+});
