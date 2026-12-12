@@ -49,7 +49,6 @@ import {
   checkpointSession,
   computeInsights,
   createSession,
-  evaluateTick,
   focusScorePercent,
   liveFocusedMs,
   mergeSessionIntoHistory,
@@ -59,7 +58,6 @@ import {
   resumeSession,
   scrubLegacyDistractions,
   secondsUntilNudge,
-  skipUnobservedTime,
 } from '../shared/engine.ts';
 import { applyDirection, LANGUAGES, t, type Key } from '../shared/i18n.ts';
 import {
@@ -80,6 +78,7 @@ import {
   spriteStyle,
   validateManifest,
 } from '../shared/pets.ts';
+import { Evaluator, type EvaluationResult } from '../shared/evaluation.ts';
 import { createPetSyncer, fmtClock, petTimer, timerLeftMs } from '../shared/petsync.ts';
 import { buildShieldPlan, validateIpOrCidr } from '../shared/shield.ts';
 import { playChime, setAmbientSound, stopAmbient } from '../shared/sound.ts';
@@ -133,8 +132,6 @@ let shieldStatus: ShieldStatus = {
   staleRecovery: false,
   isElevated: false,
 };
-let lastShieldInterceptAt = 0;
-let lastShieldInterceptKey = '';
 let shieldNoticeMsg = '';
 let shieldNoticeTimer: number | undefined;
 /** Set while Windows is asked to add or remove the network block (UAC prompt, then netsh). */
@@ -144,8 +141,6 @@ let shieldQueue: Promise<unknown> = Promise.resolve();
 /** One-off notice shown above the views until the user dismisses it. */
 let appNotice: { key: Key; vars?: Record<string, string | number> } | null = null;
 let lastSessionSaveAt = 0;
-/** Set when Windows says the PC is going to sleep; the first evaluation after waking skips that time. */
-let asleepSince: number | null = null;
 /** Whether the one-shot "mouse moved" watch is armed (only while the session is idle). */
 let watchingReturn = false;
 /** Between event-driven checkpoints (status changes, nudges, pauses) save at most once a minute. */
@@ -908,64 +903,51 @@ function stopSessionTickLoop(): void {
   syncReturnWatch();
 }
 
-async function runEvaluationStep(fromOsEvent: boolean, checkIdle = false): Promise<void> {
-  if (!session) return;
-  const now = Date.now();
-  if (asleepSince !== null) {
-    // First look after a wake (whichever event comes first): the sleep was not watched.
-    asleepSince = null;
-    session = skipUnobservedTime(session, now);
-  }
-  const before = session;
-
-  if (!isTauriEnv()) {
-    latestWindow = buildSimulatedWindow();
-  } else if (!fromOsEvent && (checkIdle || !latestWindow)) {
-    // Only query OS on exact idle deadline or initial snapshot — zero periodic polling.
-    latestWindow = await getActiveWindow().catch(() => latestWindow);
-  }
-
-  const out = evaluateTick(session, state.settings, latestWindow, now);
-  session = out.session;
-
-  if (out.recordAllowed) {
-    lastShieldInterceptKey = '';
-    void recordAllowedWindow();
-  }
-
-  if (out.shieldIntercept) {
-    const key = `${out.shieldIntercept.processName.toLowerCase()}|${out.shieldIntercept.target.toLowerCase()}`;
-    if (key !== lastShieldInterceptKey || now - lastShieldInterceptAt > 2500) {
-      lastShieldInterceptKey = key;
-      lastShieldInterceptAt = now;
-      const shouldClose = !out.shieldIntercept.isBrowser && state.settings.shieldCloseApps;
-      const enforced = await enforceWindowShield(out.shieldIntercept.processName, shouldClose);
-      if (enforced && session) {
-        session = { ...session, shieldBlocks: (session.shieldBlocks ?? 0) + 1 };
-        await triggerOverlayEvent({
-          kind: 'blocked',
-          target: out.shieldIntercept.target,
-          task: session.task,
-        });
-      }
+/**
+ * Session checks run one at a time through the evaluator (see evaluation.ts); this is where they
+ * meet Windows (the active window, the Instant Shield) and the pet.
+ */
+const evaluator = new Evaluator({
+  now: () => Date.now(),
+  getSession: () => session,
+  setSession: (next) => {
+    session = next;
+  },
+  settings: () => state.settings,
+  readWindow: async (fromOsEvent, checkIdle) => {
+    if (!isTauriEnv()) {
+      latestWindow = buildSimulatedWindow();
+    } else if (!fromOsEvent && (checkIdle || !latestWindow)) {
+      // Only query OS on exact idle deadline or initial snapshot — zero periodic polling.
+      latestWindow = await getActiveWindow().catch(() => latestWindow);
     }
-  }
+    return latestWindow;
+  },
+  recordAllowed: () => void recordAllowedWindow(),
+  enforceShield: (intercept, closeApp) => enforceWindowShield(intercept.processName, closeApp),
+  showEvent: (event) => triggerOverlayEvent(event),
+  closeNudge: closeOpenNudge,
+});
 
-  for (const ev of out.events) {
-    await triggerOverlayEvent(ev);
-  }
-  if (session.status !== 'distracted' && out.events.length === 0) closeOpenNudge();
+function runEvaluationStep(fromOsEvent: boolean, checkIdle = false): Promise<void> {
+  return evaluator.run(fromOsEvent, checkIdle, afterEvaluation).then(() => undefined);
+}
 
+/** What the app does with a finished check: bank a completed session, save, plan the next check. */
+async function afterEvaluation({ before, out, now, alive }: EvaluationResult): Promise<void> {
   if (out.justCompleted) {
-    stopSessionTickLoop();
-    stopAmbient();
+    if (alive) {
+      stopSessionTickLoop();
+      stopAmbient();
+    }
+    // Banked even if the user already pressed "New session": the goal was reached.
     // Bank first: removing the network block can wait on a UAC prompt.
-    await bankIntoHistory(session, true, now);
+    await bankIntoHistory(out.session, true, now);
     renderInsights();
     renderShieldControls();
     renderPresetDeleteState();
-    if (shieldStatus.osActive) void removeOsShield('sessionEnd');
-  } else {
+    if (shieldStatus.osActive && !shieldBelongsToSession()) void removeOsShield('sessionEnd');
+  } else if (alive && session) {
     syncReturnWatch();
     // Switching between two work apps changes nothing worth a write; the minute throttle covers it.
     saveSessionCheckpoint(
@@ -979,7 +961,7 @@ async function runEvaluationStep(fromOsEvent: boolean, checkIdle = false): Promi
       startVisualClockLoop();
     }
   }
-
+  if (!alive) return;
   renderFocusView();
   syncTray(now);
 }
@@ -1020,8 +1002,7 @@ async function startNewSession(task: string, presetId: string, goalMin: number):
     state.settings.presets.find((p) => p.id === presetId),
   );
   stopConfirmUntil = 0;
-  lastShieldInterceptKey = '';
-  lastShieldInterceptAt = 0;
+  evaluator.resetForNewSession();
 
   if (state.settings.blockMode === 'strict') {
     const preset = state.settings.presets.find((p) => p.id === presetId);
@@ -3007,7 +2988,7 @@ async function init(): Promise<void> {
       if (!session || session.done) return;
       // Keep the minutes up to the moment the PC went to sleep, and save them.
       session = checkpointSession(session, state.settings, at);
-      asleepSince = at;
+      evaluator.markAsleep(at);
       saveSessionCheckpoint(true);
     });
     await onPowerResume(() => {

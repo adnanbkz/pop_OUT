@@ -1,0 +1,179 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import type { BrainEvent } from '../src/shared/brain.ts';
+import { createSession, defaultSettings } from '../src/shared/engine.ts';
+import { createSerialQueue, Evaluator, type EvaluationHost } from '../src/shared/evaluation.ts';
+import type { ActiveWindow, Session } from '../src/shared/types.ts';
+
+const t0 = 1_700_000_000_000;
+
+function win(processName: string, windowTitle: string): ActiveWindow {
+  return { processName, windowTitle, exePath: '', isSelf: false, idleSeconds: 0, timestamp: t0 };
+}
+const code = win('Code.exe', 'main.rs - Visual Studio Code');
+const youtube = win('chrome.exe', 'lofi beats - YouTube - Google Chrome');
+
+/** Let queued promise jobs run until `cond` holds (the check is then waiting on Windows). */
+async function until(cond: () => boolean): Promise<void> {
+  for (let i = 0; i < 50 && !cond(); i++) await Promise.resolve();
+  assert.ok(cond(), 'condition never became true');
+}
+
+function deferred<T>() {
+  let resolve!: (v: T) => void;
+  const promise = new Promise<T>((r) => (resolve = r));
+  return { promise, resolve };
+}
+
+/** A fake app: the session lives here, Windows answers from `window`, bubbles are recorded. */
+function fakeHost(start: Session | null) {
+  const h = {
+    clock: t0,
+    session: start,
+    window: code as ActiveWindow | null,
+    settings: { ...defaultSettings('en'), graceSeconds: 5 },
+    shown: [] as BrainEvent[],
+    enforced: 0,
+    reads: 0,
+    closes: 0,
+    /** When set, readWindow waits for this before answering. */
+    gate: null as Promise<void> | null,
+    onShow: null as ((ev: BrainEvent) => void) | null,
+  };
+  const host: EvaluationHost = {
+    now: () => h.clock,
+    getSession: () => h.session,
+    setSession: (s) => {
+      h.session = s;
+    },
+    settings: () => h.settings,
+    readWindow: async () => {
+      h.reads += 1;
+      if (h.gate) await h.gate;
+      return h.window;
+    },
+    recordAllowed: () => {},
+    enforceShield: async () => {
+      h.enforced += 1;
+      return true;
+    },
+    showEvent: async (ev) => {
+      h.shown.push(ev);
+      h.onShow?.(ev);
+    },
+    closeNudge: () => {
+      h.closes += 1;
+    },
+  };
+  return { h, host };
+}
+
+test('ending the session while Windows is answering: no crash and no bubble', async () => {
+  const { h, host } = fakeHost(createSession('project', 'Report', 25, t0));
+  const ev = new Evaluator(host);
+  const wait = deferred<void>();
+  h.gate = wait.promise;
+  h.window = youtube;
+  h.clock = t0 + 60_000;
+  const pending = ev.run(false, true);
+  await until(() => h.reads === 1);
+  h.session = null; // Stop pressed while the check waits on Windows
+  wait.resolve();
+  assert.equal(await pending, null);
+  assert.equal(h.shown.length, 0);
+  assert.equal(h.session, null);
+});
+
+test('a new session started meanwhile is not touched by the old check', async () => {
+  const { h, host } = fakeHost(createSession('project', 'Old', 25, t0));
+  const ev = new Evaluator(host);
+  const wait = deferred<void>();
+  h.gate = wait.promise;
+  const pending = ev.run(false, true);
+  await until(() => h.reads === 1);
+  const fresh = createSession('project', 'New', 25, t0 + 5_000);
+  h.session = fresh;
+  wait.resolve();
+  assert.equal(await pending, null);
+  assert.equal(h.session, fresh, 'the new session object is left alone');
+});
+
+test('checks run one at a time, and a burst of window events needs one more check', async () => {
+  const { h, host } = fakeHost(createSession('project', 'Report', 25, t0));
+  const ev = new Evaluator(host);
+  const wait = deferred<void>();
+  h.gate = wait.promise;
+  const first = ev.run(false, true);
+  const burst = [ev.run(true, false), ev.run(true, false), ev.run(true, false)];
+  await Promise.resolve();
+  assert.equal(h.reads, 1, 'the burst waits for the running check');
+  h.gate = null;
+  wait.resolve();
+  await Promise.all([first, ...burst]);
+  assert.equal(h.reads, 2, 'three queued window events were folded into one check');
+  assert.equal(burst[0], burst[2]);
+});
+
+test('Stop pressed while a bubble opens: the rest of that check is not shown', async () => {
+  const { h, host } = fakeHost(createSession('project', 'Report', 25, t0));
+  const ev = new Evaluator(host);
+  h.window = youtube;
+  await ev.run(true, false); // off track: the Instant Shield tucks YouTube away
+  assert.deepEqual(h.shown.map((e) => e.kind), ['blocked']);
+  // Still there after the grace period: this check has a "blocked" bubble and a nudge to show.
+  h.clock = t0 + 6_000;
+  h.onShow = () => {
+    h.session = null; // the user presses Stop right as the first bubble shows
+  };
+  const r = await ev.run(true, false);
+  assert.ok(r);
+  assert.ok(r.out.events.some((e) => e.kind === 'distracted'), 'a nudge was due');
+  assert.deepEqual(h.shown.map((e) => e.kind), ['blocked', 'blocked'], 'the nudge was not shown after Stop');
+  assert.equal(r.alive, false);
+});
+
+test('the Instant Shield minimizes the same blocked window once, then again after a pause', async () => {
+  const { h, host } = fakeHost(createSession('project', 'Report', 25, t0));
+  const ev = new Evaluator(host);
+  h.window = youtube;
+  await ev.run(true, false);
+  h.clock += 1_000;
+  await ev.run(true, false);
+  assert.equal(h.enforced, 1, 'Windows sent two events for the same window');
+  assert.equal(h.session?.shieldBlocks, 1);
+  assert.equal(h.shown.filter((e) => e.kind === 'blocked').length, 1);
+  h.clock += 3_000;
+  await ev.run(true, false);
+  assert.equal(h.enforced, 2, 'opened again later: blocked again');
+  ev.resetForNewSession();
+  await ev.run(true, false);
+  assert.equal(h.enforced, 3);
+});
+
+test('after a wake the sleep is skipped, even when a window event is the first check', async () => {
+  const { h, host } = fakeHost(createSession('project', 'Report', 600, t0));
+  const ev = new Evaluator(host);
+  await ev.run(true, false);
+  assert.equal(h.session?.status, 'focus');
+  h.clock = t0 + 60_000;
+  ev.markAsleep(h.clock);
+  h.clock = t0 + 3 * 60_000; // two minutes asleep (short enough to look like real time)
+  await ev.run(true, false);
+  assert.equal(h.session?.focusedMs, 0, 'the sleep did not count');
+});
+
+test('a failed job does not block the queue', async () => {
+  const enqueue = createSerialQueue();
+  const order: string[] = [];
+  const a = enqueue(async () => {
+    order.push('a');
+    throw new Error('boom');
+  });
+  const b = enqueue(async () => {
+    order.push('b');
+    return 2;
+  });
+  await assert.rejects(a);
+  assert.equal(await b, 2);
+  assert.deepEqual(order, ['a', 'b']);
+});
