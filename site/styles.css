@@ -1265,6 +1265,7 @@ a:focus-visible {
   font-weight: 800;
   letter-spacing: -0.04em;
   color: var(--ink);
+  text-wrap: balance;
 }
 
 .segmented-controls {
@@ -1372,6 +1373,10 @@ a:focus-visible {
   margin-top: 2px;
 }
 
+.pet-where {
+  margin-top: 7px;
+}
+
 .custom-pet-row {
   display: flex;
   justify-content: center;
@@ -1426,6 +1431,40 @@ a:focus-visible {
   font-weight: 700;
   line-height: 1.25;
   letter-spacing: -0.025em;
+}
+
+/* Which apps have a feature or a pet today: one small chip per platform,
+ * so the copy never promises something a download doesn't have. Chips wrap cleanly and follow RTL. */
+.where {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+}
+
+.where > span {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink-muted);
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.alcove-item .where {
+  margin-top: -4px;
+}
+
+.where[data-where='all'] > span {
+  background: var(--ink);
+  color: var(--bg);
+}
+
+.where[data-where='soon'] > span {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px rgba(31, 27, 24, 0.18);
 }
 
 /* Alcove signature hand-drawn organic lavender pen circle */
