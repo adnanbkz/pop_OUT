@@ -131,7 +131,12 @@ async function evaluateNow(opts: EvalOptions = {}): Promise<void> {
 /** A session ended (goal reached, or stopped before): add it to today's totals, once. */
 async function recordTotals(session: Session, now: number): Promise<void> {
   if (!worthCounting(session)) return;
-  await saveTotals(addSession(await getTotals(), session, now));
+  try {
+    await saveTotals(addSession(await getTotals(), session, now));
+  } catch {
+    // Storage full (imported pets can fill it): the bars miss a day, but the goal and Stop must
+    // still work, so this never stops the session from being saved.
+  }
 }
 
 /**

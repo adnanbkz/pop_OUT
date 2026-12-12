@@ -617,3 +617,21 @@ test('starting and stopping straight away leaves no totals', async () => {
   await fake.send({ type: 'stop' });
   assert.equal(fake.store.totals, undefined);
 });
+
+test('a storage too full for the totals never blocks the goal or Stop', async () => {
+  const fake = await bootBackground();
+  const set = fake.chrome.storage.local.set;
+  fake.chrome.storage.local.set = async (obj: Record<string, unknown>) => {
+    if ('totals' in obj) throw new Error('QuotaExceededError');
+    return set(obj);
+  };
+  await start(fake, 1);
+  await fake.advance(MIN);
+  assert.equal(fake.session.done, true);
+  assert.equal(fake.badge, '✓');
+  await fake.send({ type: 'stop' });
+  await start(fake);
+  await fake.advance(MIN);
+  assert.deepEqual(await fake.send({ type: 'stop' }), { ok: true });
+  assert.equal(fake.session, undefined);
+});

@@ -5,7 +5,7 @@ import { applyI18n, presetLabel, t, tf, type Key } from '../shared/i18n';
 import { incognitoTipKey } from '../shared/incognito';
 import { spriteKeyframes, spriteStyle } from '../shared/pets';
 import { clock, statusReason } from '../shared/reason';
-import { duration, lastDays, type Totals } from '../shared/stats';
+import { dayKey, duration, lastDays, type Totals } from '../shared/stats';
 import { getPet, getSession, getSettings, getTotals } from '../shared/storage';
 import type { Command, Mood, Session, Settings, Status } from '../shared/types';
 
@@ -115,7 +115,7 @@ function drawWeek(): void {
   week.hidden = (!!session && !session.done) || total === 0;
   if (week.hidden) return;
   // The popup redraws every second: rebuild the bars only when something in them changed.
-  const key = `${lang}|${days.map((d) => d.focusedMs).join()}`;
+  const key = `${lang}|${dayKey(Date.now())}|${days.map((d) => d.focusedMs).join()}`;
   if (key === drawnWeek) return;
   drawnWeek = key;
   const most = Math.max(...days.map((d) => d.focusedMs));
