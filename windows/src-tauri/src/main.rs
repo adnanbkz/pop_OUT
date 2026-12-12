@@ -240,6 +240,12 @@ fn main() {
     }
 
     tauri::Builder::default()
+        // Registered first: launching pop_OUT again (Start menu, autostart plus a manual start)
+        // hands over to the running copy, which comes to the front, and the new process exits.
+        // Two copies would each have a tray icon, hooks and pet, and overwrite each other's state.
+        .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
+            tray::show_main_window(app);
+        }))
         .manage(AppPrefs {
             minimize_to_tray: AtomicBool::new(true),
         })
