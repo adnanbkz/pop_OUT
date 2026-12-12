@@ -38,6 +38,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.adnanbkz.popout.core.FocusEngine
+import io.github.adnanbkz.popout.core.PresetRules
 import io.github.adnanbkz.popout.core.SessionHonesty
 import io.github.adnanbkz.popout.model.BlockMode
 import io.github.adnanbkz.popout.service.AppRuntime
@@ -99,6 +100,10 @@ fun PopOutApp(
         }
         val activePreset = remember(persisted.activePresetId, persisted.presets) {
             AppRuntime.activePreset(persisted)
+        }
+        // The running card shows the profile the session enforces, not the one selected for next time.
+        val sessionPreset = remember(persisted.presets, persisted.activePresetId, session.presetId) {
+            PresetRules.sessionPreset(persisted, session)
         }
         val insights = remember(persisted.stats) {
             FocusEngine.computeInsights(persisted.stats)
@@ -171,6 +176,7 @@ fun PopOutApp(
                         session = session,
                         activePet = activePet,
                         activePreset = activePreset,
+                        sessionPreset = sessionPreset,
                         insights = insights,
                         permissions = permissions,
                         shieldStatus = shieldStatus,
@@ -196,6 +202,7 @@ fun PopOutApp(
                     NavTab.PRESETS -> PresetsScreen(
                         state = persisted,
                         activePreset = activePreset,
+                        canDeleteActive = PresetRules.canDelete(persisted, activePreset.id, session),
                         onSelectPreset = AppRuntime::setActivePreset,
                         onUpdatePreset = AppRuntime::updatePreset,
                         onCreatePreset = { name, iconKey, accentHex ->

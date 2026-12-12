@@ -42,7 +42,7 @@ class MainActivity : ComponentActivity() {
         refreshPermissions()
         val session = AppRuntime.session.value
         if (session.active && PermissionsHelper.isVpnPrepared(this)) {
-            AppRuntime.syncVpnForPreset(this, AppRuntime.activePreset())
+            AppRuntime.syncVpnForPreset(this, AppRuntime.sessionPreset())
         }
     }
 

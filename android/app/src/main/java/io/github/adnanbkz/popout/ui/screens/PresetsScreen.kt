@@ -93,6 +93,7 @@ private enum class AppListTarget { ALLOW, DISTRACT, BLOCK }
 fun PresetsScreen(
     state: PersistedState,
     activePreset: Preset,
+    canDeleteActive: Boolean,
     onSelectPreset: (String) -> Unit,
     onUpdatePreset: (String, (Preset) -> Preset) -> Unit,
     onCreatePreset: (name: String, iconKey: String, accentHex: Long) -> Unit,
@@ -142,7 +143,8 @@ fun PresetsScreen(
                 style = MaterialTheme.typography.headlineMedium,
                 color = palette.textPrimary
             )
-            if (state.presets.size > 1 && activePreset.id.startsWith("custom_")) {
+            // The profile a running session uses can't be deleted (it would change the rules mid-session).
+            if (canDeleteActive && activePreset.id.startsWith("custom_")) {
                 IconButton(onClick = { onDeletePreset(activePreset.id) }) {
                     Icon(
                         imageVector = Icons.Rounded.DeleteOutline,

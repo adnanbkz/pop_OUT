@@ -9,6 +9,7 @@ import io.github.adnanbkz.popout.core.AppCatalog
 import io.github.adnanbkz.popout.core.CompanionBrain
 import io.github.adnanbkz.popout.core.FocusEngine
 import io.github.adnanbkz.popout.core.ForegroundChange
+import io.github.adnanbkz.popout.core.PresetRules
 import io.github.adnanbkz.popout.core.ShieldValidator
 import io.github.adnanbkz.popout.core.TickEffect
 import io.github.adnanbkz.popout.core.TickResult
@@ -137,7 +138,7 @@ object AppRuntime {
 
     /** The profile the running session enforces (not necessarily the one selected in the UI). */
     fun sessionPreset(st: PersistedState = _state.value, s: FocusSession = _session.value): Preset =
-        st.presets.firstOrNull { it.id == s.presetId } ?: activePreset(st)
+        PresetRules.sessionPreset(st, s)
 
     fun customSpriteFile(pet: PetDescriptor): File? {
         val fileName = pet.customFileName ?: return null
@@ -218,13 +219,9 @@ object AppRuntime {
         return preset
     }
 
+    /** Deletes a profile, except the one the running session uses (see PresetRules). */
     fun deletePreset(presetId: String) {
-        updatePersisted(flushNow = true) { st ->
-            if (st.presets.size <= 1) return@updatePersisted st
-            val remaining = st.presets.filterNot { it.id == presetId }
-            val nextActive = if (st.activePresetId == presetId) remaining.first().id else st.activePresetId
-            st.copy(presets = remaining, activePresetId = nextActive)
-        }
+        updatePersisted(flushNow = true) { st -> PresetRules.delete(st, presetId, _session.value) }
     }
 
     fun importCustomPet(uri: Uri, name: String): PetDescriptor? {

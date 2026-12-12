@@ -89,6 +89,7 @@ fun FocusScreen(
     session: FocusSession,
     activePet: PetDescriptor,
     activePreset: Preset,
+    sessionPreset: Preset,
     insights: InsightsSummary,
     permissions: PermissionSnapshot,
     shieldStatus: ShieldRuntimeStatus,
@@ -178,7 +179,7 @@ fun FocusScreen(
                 RunningFocusContent(
                     session = session,
                     activePet = activePet,
-                    activePreset = activePreset,
+                    preset = sessionPreset,
                     shieldStatus = shieldStatus,
                     overlayMessage = overlayMessage,
                     hapticsEnabled = state.settings.hapticsEnabled,
@@ -566,7 +567,7 @@ private fun PresetBentoTile(
 private fun RunningFocusContent(
     session: FocusSession,
     activePet: PetDescriptor,
-    activePreset: Preset,
+    preset: Preset,
     shieldStatus: ShieldRuntimeStatus,
     overlayMessage: OverlayMessage?,
     hapticsEnabled: Boolean,
@@ -629,7 +630,7 @@ private fun RunningFocusContent(
             ) {
                 Surface(shape = CircleShape, color = palette.surfaceElevated) {
                     Text(
-                        text = localizedPresetName(activePreset),
+                        text = localizedPresetName(preset),
                         style = MaterialTheme.typography.labelLarge,
                         color = palette.textPrimary,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
@@ -639,7 +640,7 @@ private fun RunningFocusContent(
                 // Only claim protection that really works; without Usage Access say it's a plain timer.
                 val shieldOn = SessionHonesty.shieldOn(
                     session = session,
-                    blockMode = activePreset.blockMode,
+                    blockMode = preset.blockMode,
                     canDrawOverlays = canDrawOverlays,
                     vpnActive = shieldStatus.vpnActive
                 )
