@@ -4,7 +4,8 @@
   "type": "module",
   "description": "Local browser checks for the pop_OUT website and demo. Not deployed.",
   "scripts": {
-    "test": "playwright test"
+    "test": "playwright test",
+    "test:static": "playwright test static.spec.mjs"
   },
   "devDependencies": {
     "@playwright/test": "1.65.2"

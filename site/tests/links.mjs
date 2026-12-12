@@ -69,3 +69,18 @@ export function checkLinks(root) {
   }
   return { broken, external: [...external].sort() };
 }
+
+// Anything in a page, stylesheet or script that would make the browser fetch from another host:
+// scripts, stylesheets, fonts, images, frames, preloads, CSS url()/@import, fetch/XHR/beacons/sockets.
+// Plain <a href> links and <meta content> text (link previews) are not loads and are allowed.
+const LOADS = [
+  [/<(?:script|img|iframe|audio|video|source|embed|track)\b[^>]*\ssrc\s*=\s*["']?(?:https?:)?\/\//i, 'src from another host'],
+  [/<link\b(?=[^>]*\srel\s*=\s*["']?(?:stylesheet|preload|prefetch|preconnect|dns-prefetch|modulepreload|icon|apple-touch-icon|manifest))[^>]*\shref\s*=\s*["']?(?:https?:)?\/\//i, '<link> loading from another host'],
+  [/url\(\s*["']?(?:https?:)?\/\//i, 'CSS url() from another host'],
+  [/@import\s+(?:url\()?\s*["']?(?:https?:)?\/\//i, 'CSS @import from another host'],
+  [/\b(?:fetch|sendBeacon)\s*\(|\bXMLHttpRequest\b|\bnew\s+(?:WebSocket|EventSource)\b/, 'network call in a script'],
+];
+
+export function externalLoads(text) {
+  return LOADS.filter(([re]) => re.test(text)).map(([, why]) => why);
+}

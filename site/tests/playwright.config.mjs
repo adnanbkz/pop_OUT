@@ -11,7 +11,8 @@ export default defineConfig({
   workers: process.env.CI ? 2 : 4,
   retries: process.env.CI ? 1 : 0,
   timeout: 60_000,
-  reporter: 'list',
+  // On GitHub, failures are also shown as notes on the changed lines of the pull request.
+  reporter: process.env.CI ? [['list'], ['github']] : 'list',
   // Keep traces and screenshots out of the repository when they are written.
   outputDir: process.env.SITE_TEST_OUTPUT || 'test-results',
   use: {
