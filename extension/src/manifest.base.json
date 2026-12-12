@@ -14,6 +14,13 @@
   "permissions": ["storage", "tabs", "alarms", "idle", "scripting", "notifications"],
   "host_permissions": ["<all_urls>"],
   "commands": {
+    "_execute_action": {
+      "suggested_key": { "default": "Alt+Shift+O" }
+    },
+    "toggle-pause": {
+      "suggested_key": { "default": "Alt+Shift+K" },
+      "description": "__MSG_togglePauseCommand__"
+    },
     "focus-pet": {
       "suggested_key": { "default": "Alt+Shift+P" },
       "description": "__MSG_focusPetCommand__"

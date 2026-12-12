@@ -151,6 +151,18 @@ test('Settings welcomes you on first run, until you dismiss it', async () => {
   await opt.close();
 });
 
+// EXT-U6: shortcuts to open pop_OUT and to pause, listed with the keys the browser really uses.
+test('Settings lists the keyboard shortcuts and where to change them', async () => {
+  const opt = await open(`chrome-extension://${extId}/options/options.html`);
+  await opt.waitForSelector('#shortcuts:not([hidden])');
+  const names = await opt.$$eval('#shortcutList dt', (dts) => dts.map((d) => d.textContent));
+  assert.deepEqual(names, ['Open pop_OUT', 'Pause or resume the timer', "Move to your pet's buttons when it pops out"]);
+  const keys = await opt.$$eval('#shortcutList dd', (dds) => dds.map((d) => d.querySelector('kbd')?.textContent ?? ''));
+  assert.ok(keys.every((k) => /O|K|P/.test(k)), `every shortcut is set: ${JSON.stringify(keys)}`);
+  assert.equal(await opt.isVisible('#changeShortcuts'), true);
+  await opt.close();
+});
+
 // EXT-19: typed preset edits used to vanish when the language changed or the tab was closed.
 test('preset edits save themselves and survive a language switch and closing the tab', async () => {
   const initial = await state();

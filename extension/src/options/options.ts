@@ -1,5 +1,5 @@
 // Settings page: language, presets, pets, AI prompt, pet import.
-import { applyI18n, presetLabel, t, tf } from '../shared/i18n';
+import { applyI18n, presetLabel, t, tf, type Key } from '../shared/i18n';
 import { incognitoTipKey } from '../shared/incognito';
 import { isBrokenPattern, normalizePattern } from '../shared/match';
 import {
@@ -274,17 +274,35 @@ function renderAll(): void {
   void renderPets();
   updatePrompt();
   void showIncognitoTip();
-  void showKeyboardHelp();
+  void showShortcuts();
 }
 
-/** The real shortcut (people can change it in the browser), or how to get one. */
-async function showKeyboardHelp(): Promise<void> {
-  const help = $('keyboardHelp');
+const SHORTCUTS: [command: string, label: Key][] = [
+  ['_execute_action', 'shortcutOpen'],
+  ['toggle-pause', 'shortcutPause'],
+  ['focus-pet', 'shortcutPet'],
+];
+
+/** The real shortcuts (people can change them in the browser), and where to change them. */
+async function showShortcuts(): Promise<void> {
+  const lang = settings.lang;
+  const box = $('shortcuts');
   const commands = await chrome.commands?.getAll?.().catch(() => undefined);
-  help.hidden = !commands;
+  box.hidden = !commands;
   if (!commands) return; // this browser has no extension shortcuts
-  const key = commands.find((c) => c.name === 'focus-pet')?.shortcut;
-  help.textContent = key ? tf(settings.lang, 'keyboardHelp', { key }) : t(settings.lang, 'keyboardHelpNoKey');
+  $('shortcutList').replaceChildren(
+    ...SHORTCUTS.flatMap(([name, label]) => {
+      const key = commands.find((c) => c.name === name)?.shortcut;
+      return [el('dt', { textContent: t(lang, label) }), el('dd', {}, key ? el('kbd', { textContent: key }) : t(lang, 'shortcutNone'))];
+    }),
+  );
+  // Chrome, Edge and Firefox 137+ can open their shortcut page; older Firefox only has it in a menu.
+  const openFirefox = (chrome.commands as { openShortcutSettings?: () => Promise<void> }).openShortcutSettings;
+  const firefox = chrome.runtime.getURL('').startsWith('moz-extension:');
+  const change = $<HTMLButtonElement>('changeShortcuts');
+  change.hidden = firefox && !openFirefox;
+  $('shortcutsHint').hidden = !change.hidden;
+  change.onclick = () => void (openFirefox ? openFirefox() : chrome.tabs.create({ url: 'chrome://extensions/shortcuts' }));
 }
 
 async function showIncognitoTip(): Promise<void> {

@@ -6,5 +6,9 @@
   "focusPetCommand": {
     "message": "Move to your pet's buttons when it pops out",
     "description": "Keyboard shortcut description, shown in the browser's extension shortcuts page."
+  },
+  "togglePauseCommand": {
+    "message": "Pause or resume the focus timer",
+    "description": "Keyboard shortcut description, shown in the browser's extension shortcuts page."
   }
 }

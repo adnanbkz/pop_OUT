@@ -342,6 +342,15 @@ async function handleNow(cmd: Command, sender: chrome.runtime.MessageSender = {}
   }
 }
 
+/** The pause shortcut: pause a running session, or resume a paused one. With no session, nothing to do. */
+async function togglePause(): Promise<void> {
+  const s = await getSession();
+  if (!s || s.done) return;
+  // Read from the break's end, not the status: a break that just ended may not be checked yet.
+  const paused = s.pausedUntil !== null && s.pausedUntil > Date.now();
+  await handleNow(paused ? { type: 'resume' } : { type: 'pause', minutes: null });
+}
+
 /** Browser restarted: the time it was closed isn't focus, and old alarms may be gone. */
 async function startupNow(): Promise<void> {
   // A finished session was only kept to show "Goal reached!". After a restart it has
@@ -418,8 +427,13 @@ chrome.tabs.onUpdated.addListener((_id, info, tab) => {
   if (tab.active && info.url) void evaluate();
 });
 windowsApi?.onFocusChanged.addListener(() => void evaluate());
-// The keyboard shortcut that moves to the pet's buttons (see focusBubble in overlay.ts).
+// Keyboard shortcuts. Opening the popup (_execute_action) is handled by the browser itself.
 commandsApi?.onCommand.addListener((command) => {
+  if (command === 'toggle-pause') {
+    void enqueue(togglePause);
+    return;
+  }
+  // Move to the pet's buttons (see focusBubble in overlay.ts).
   if (command !== 'focus-pet') return;
   void chrome.tabs.query({ active: true, lastFocusedWindow: true }).then(async ([tab]) => {
     if (tab?.id === undefined) return;

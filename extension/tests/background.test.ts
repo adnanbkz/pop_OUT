@@ -541,3 +541,41 @@ test('a finished session forgets the work tab', async () => {
   assert.equal(fake.session.done, true);
   assert.equal(fake.session.workTab, null);
 });
+
+// ---------- EXT-U6: a keyboard shortcut pauses and resumes ----------
+
+test('the pause shortcut pauses a running session and resumes it', async () => {
+  const fake = await bootBackground();
+  await start(fake);
+  fake.chrome.commands.onCommand.fire('toggle-pause');
+  await fake.settle();
+  assert.equal(fake.session.status, 'paused');
+  assert.equal(fake.alarms.size, 0);
+  fake.chrome.commands.onCommand.fire('toggle-pause');
+  await fake.settle();
+  assert.equal(fake.session.status, 'focus');
+  assert.equal(fake.session.pausedUntil, null);
+});
+
+test('the pause shortcut ends a 5-minute break early', async () => {
+  const fake = await bootBackground();
+  await start(fake);
+  await fake.send({ type: 'pause', minutes: 5 });
+  fake.chrome.commands.onCommand.fire('toggle-pause');
+  await fake.settle();
+  assert.equal(fake.session.status, 'focus');
+  assert.equal(fake.alarm('break-end'), undefined);
+});
+
+test('the pause shortcut does nothing without a session, or after the goal', async () => {
+  const fake = await bootBackground();
+  fake.chrome.commands.onCommand.fire('toggle-pause');
+  await fake.settle();
+  assert.equal(fake.session, undefined);
+  await start(fake, 1);
+  await fake.advance(MIN);
+  fake.chrome.commands.onCommand.fire('toggle-pause');
+  await fake.settle();
+  assert.equal(fake.session.done, true);
+  assert.equal(fake.session.status, 'focus');
+});

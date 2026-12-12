@@ -54,6 +54,13 @@ test('every build ships the en and es descriptions the manifest points to', (con
     assert.ok(wanted.includes('extDescription'));
     assert.ok(wanted.includes('focusPetCommand'), 'the shortcut has a translated description');
     assert.equal(manifest.commands['focus-pet'].suggested_key.default, 'Alt+Shift+P');
+    // EXT-U6: open the popup and pause from the keyboard, each on its own key.
+    assert.equal(manifest.commands._execute_action.suggested_key.default, 'Alt+Shift+O');
+    assert.equal(manifest.commands['toggle-pause'].suggested_key.default, 'Alt+Shift+K');
+    assert.ok(wanted.includes('togglePauseCommand'));
+    const keys = Object.values(manifest.commands).map((c: any) => c.suggested_key?.default).filter(Boolean);
+    assert.equal(new Set(keys).size, keys.length, 'no two shortcuts share a key');
+    assert.ok(keys.length <= 4, 'browsers accept at most 4 suggested shortcuts');
     for (const locale of ['en', 'es']) {
       const file = join(dir, '_locales', locale, 'messages.json');
       assert.ok(existsSync(file), `${target}: ${locale} messages`);
