@@ -14,6 +14,9 @@ use std::path::{Path, PathBuf};
 
 const STATE_FILE: &str = "state.json";
 const BACKUP_FILE: &str = "state.json.bak";
+/// The running focus session lives in its own small file, so its frequent checkpoints never
+/// rewrite state.json (which can hold large custom pet images).
+const SESSION_FILE: &str = "session.json";
 
 /// What load_state hands to the UI. `recovery` tells it to show a notice:
 /// "restoredBackup" (state.json was damaged, the last good copy was loaded) or
@@ -111,6 +114,32 @@ pub fn write_state_atomic(dir: &Path, json: &str) -> Result<(), String> {
     write_file_atomic(dir, STATE_FILE, json)
 }
 
+/// The saved running session, if there is a readable one. A damaged checkpoint is deleted:
+/// there is nothing to resume from it, and history in state.json is unaffected.
+pub fn read_session(dir: &Path) -> Option<String> {
+    let path = dir.join(SESSION_FILE);
+    match fs::read_to_string(&path) {
+        Ok(text) if is_valid_state(&text) => Some(text),
+        Ok(_) => {
+            let _ = fs::remove_file(&path);
+            None
+        }
+        Err(_) => None,
+    }
+}
+
+/// Save the running session (`Some`) or clear it when the session ends (`None`).
+pub fn write_session(dir: &Path, json: Option<&str>) -> Result<(), String> {
+    match json {
+        Some(json) => write_file_atomic(dir, SESSION_FILE, json),
+        None => match fs::remove_file(dir.join(SESSION_FILE)) {
+            Ok(()) => Ok(()),
+            Err(e) if e.kind() == ErrorKind::NotFound => Ok(()),
+            Err(e) => Err(format!("remove session failed: {e}")),
+        },
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -187,6 +216,25 @@ mod tests {
         let loaded = read_state(&dir);
         assert_eq!(loaded.json, None);
         assert_eq!(loaded.recovery.as_deref(), Some("reset"));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn session_checkpoint_roundtrips_clears_and_drops_damage() {
+        let dir = temp_dir("session");
+        assert_eq!(read_session(&dir), None);
+        write_session(&dir, Some(r#"{"task":"x","focusedMs":60000}"#)).expect("save");
+        assert_eq!(
+            read_session(&dir).as_deref(),
+            Some(r#"{"task":"x","focusedMs":60000}"#)
+        );
+        write_session(&dir, None).expect("clear");
+        assert_eq!(read_session(&dir), None);
+        write_session(&dir, None).expect("clearing twice is fine");
+
+        fs::write(dir.join(SESSION_FILE), "{\"task\":").expect("damage");
+        assert_eq!(read_session(&dir), None);
+        assert!(!dir.join(SESSION_FILE).exists());
         let _ = fs::remove_dir_all(&dir);
     }
 

@@ -439,6 +439,63 @@ export function skipUnobservedTime(session: Session, now: number): Session {
   return { ...session, lastTick: now };
 }
 
+/**
+ * How long after the last save a session can still be picked up on the next launch (a crash,
+ * a reboot, an update, or quitting by mistake). After that it is banked into history instead,
+ * under the day it last ran.
+ */
+export const RESUME_WINDOW_MS = 60 * 60_000;
+
+export interface RestoredSession {
+  /** Session to continue, or null. */
+  session: Session | null;
+  /** Session that ran too long ago to continue: merge it into history and drop it. */
+  bank: Session | null;
+}
+
+function looksLikeSession(value: unknown): value is Session {
+  if (!value || typeof value !== 'object') return false;
+  const s = value as Partial<Session>;
+  return (
+    typeof s.presetId === 'string' &&
+    typeof s.task === 'string' &&
+    typeof s.goalMin === 'number' &&
+    typeof s.focusedMs === 'number' &&
+    typeof s.distractedMs === 'number' &&
+    typeof s.lastTick === 'number' &&
+    typeof s.startedAt === 'number' &&
+    typeof s.status === 'string' &&
+    Array.isArray(s.tempAllowed) &&
+    typeof s.distractions === 'object' &&
+    s.distractions !== null
+  );
+}
+
+/**
+ * Decide what to do with the session saved by the previous run. The time the app was closed
+ * was not watched, so it never counts: a resumed session starts counting again from `now`.
+ */
+export function restoreSession(saved: unknown, now: number, lastBankedStart?: number): RestoredSession {
+  if (!looksLikeSession(saved) || saved.done) return { session: null, bank: null };
+  // Already merged into history (the app stopped between saving history and clearing the file).
+  if (saved.startedAt === lastBankedStart) return { session: null, bank: null };
+  const gap = now - saved.lastTick;
+  if (gap > RESUME_WINDOW_MS || gap < -RESUME_WINDOW_MS) return { session: null, bank: saved };
+  return {
+    session: {
+      ...saved,
+      // Paused (or on a break) stays paused; anything else is re-checked against the window.
+      status: saved.status === 'paused' ? 'paused' : 'neutral',
+      since: now,
+      lastTick: now,
+      streakNudges: 0,
+      lastNudgeAt: null,
+      pendingBack: false,
+    },
+    bank: null,
+  };
+}
+
 export function focusScorePercent(session: Session): number {
   const total = session.focusedMs + session.distractedMs;
   if (total <= 0) return 100;

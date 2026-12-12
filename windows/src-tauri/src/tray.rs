@@ -91,12 +91,8 @@ pub fn init_tray<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
             "restore-shield" => {
                 let _ = app.emit_to("main", "tray-command", "restore-shield");
             }
-            "quit" => {
-                if let Ok(dir) = app.path().app_data_dir() {
-                    let _ = crate::platform::shield::clear_os_shield(&dir);
-                }
-                app.exit(0);
-            }
+            // Save the running session first (also clears the OS shield, as before).
+            "quit" => crate::lifecycle::request_graceful_exit(app),
             _ => {}
         })
         .on_tray_icon_event(|tray, event| {

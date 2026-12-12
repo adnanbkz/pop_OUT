@@ -1,6 +1,7 @@
 // Prevents an extra black console window on Windows release builds.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod lifecycle;
 mod overlay;
 mod platform;
 mod storage;
@@ -45,6 +46,29 @@ fn save_state(app: AppHandle, json: String) -> Result<(), String> {
         .app_data_dir()
         .map_err(|e| format!("app_data_dir failed: {e}"))?;
     storage::write_state_atomic(&dir, &json)
+}
+
+#[tauri::command]
+fn load_session(app: AppHandle) -> Result<Option<String>, String> {
+    let dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| format!("app_data_dir failed: {e}"))?;
+    Ok(storage::read_session(&dir))
+}
+
+#[tauri::command]
+fn save_session(app: AppHandle, json: Option<String>) -> Result<(), String> {
+    let dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| format!("app_data_dir failed: {e}"))?;
+    storage::write_session(&dir, json.as_deref())
+}
+
+#[tauri::command]
+fn exit_ready(gate: State<'_, lifecycle::ExitGate>) {
+    lifecycle::ui_saved(&gate);
 }
 
 #[tauri::command]
@@ -220,6 +244,7 @@ fn main() {
             minimize_to_tray: AtomicBool::new(true),
         })
         .manage(Mutex::new(OverlayState::default()))
+        .manage(lifecycle::ExitGate::default())
         .setup(|app| {
             tray::init_tray(app.handle())?;
 
@@ -235,14 +260,12 @@ fn main() {
             WindowEvent::CloseRequested { api, .. } => {
                 if window.label() == "main" {
                     let prefs = window.state::<AppPrefs>();
+                    api.prevent_close();
                     if prefs.minimize_to_tray.load(Ordering::Relaxed) {
-                        api.prevent_close();
                         let _ = window.hide();
                     } else {
-                        if let Ok(dir) = window.app_handle().path().app_data_dir() {
-                            let _ = platform::shield::clear_os_shield(&dir);
-                        }
-                        window.app_handle().exit(0);
+                        // Quit, but let the UI save the running session first.
+                        lifecycle::request_graceful_exit(window.app_handle());
                     }
                 } else if window.label() == "overlay" {
                     api.prevent_close();
@@ -258,6 +281,9 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             load_state,
             save_state,
+            load_session,
+            save_session,
+            exit_ready,
             get_active_window,
             list_running_apps,
             sync_desktop_pet,

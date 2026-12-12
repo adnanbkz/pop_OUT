@@ -15,19 +15,23 @@ import {
   closeOrHideWindow,
   dismissPetBubble,
   enforceWindowShield,
+  exitReady,
   getActiveWindow,
   getShieldStatus,
   getWindowsAutostart,
   hideToTray,
   isTauriEnv,
   listRunningApps,
+  loadActiveSession,
   loadPersistedState,
   onActiveWindowChanged,
+  onAppExiting,
   onOverlayAction,
   onPetMoved,
   onTrayCommand,
   recordAllowedWindow,
   resetDesktopPetPosition,
+  saveActiveSession,
   savePersistedState,
   setCompactWindowMode,
   setMinimizeToTrayPref,
@@ -38,6 +42,7 @@ import {
 } from '../shared/bridge.ts';
 import {
   allowTargetInSession,
+  checkpointSession,
   computeInsights,
   createSession,
   evaluateTick,
@@ -46,6 +51,7 @@ import {
   mergeSessionIntoHistory,
   nextDeadlineMs,
   pauseSession,
+  restoreSession,
   resumeSession,
   secondsUntilNudge,
 } from '../shared/engine.ts';
@@ -118,7 +124,10 @@ let lastShieldInterceptKey = '';
 let shieldNoticeMsg = '';
 let shieldNoticeTimer: number | undefined;
 /** One-off notice shown above the views until the user dismisses it. */
-let appNoticeKey: Key | null = null;
+let appNotice: { key: Key; vars?: Record<string, string | number> } | null = null;
+let lastSessionSaveAt = 0;
+/** Between event-driven checkpoints (status changes, nudges, pauses) save at most once a minute. */
+const SESSION_CHECKPOINT_MS = 60_000;
 
 function allPets(): StoredPet[] {
   return [...builtinPets, ...state.customPets];
@@ -171,6 +180,28 @@ function setPetEl(el: HTMLElement, pet: StoredPet, mood: Mood, size: number): vo
 
 async function persist(): Promise<void> {
   await savePersistedState(state);
+}
+
+/**
+ * Save the running session to its own small file, so a crash, reboot or update can resume it.
+ * `force` for real changes (status, nudge, pause); otherwise at most once a minute. Either way it
+ * only runs when the session is evaluated, which is already event-driven.
+ */
+function saveSessionCheckpoint(force: boolean): void {
+  const now = Date.now();
+  if (!force && now - lastSessionSaveAt < SESSION_CHECKPOINT_MS) return;
+  lastSessionSaveAt = now;
+  void saveActiveSession(session && !session.done ? session : null);
+}
+
+/** Add a finished (or abandoned) session to history and clear its checkpoint. */
+async function bankIntoHistory(s: Session, completed: boolean, at: number): Promise<void> {
+  state.history = mergeSessionIntoHistory(state.history, s, completed, at);
+  // Saved together with history, so a crash before the checkpoint is cleared can't count it twice.
+  state.lastBankedSessionStart = s.startedAt;
+  await persist();
+  lastSessionSaveAt = Date.now();
+  await saveActiveSession(null);
 }
 
 // ==================== HOROLOGICAL 60-TICK WATCH BEZEL ====================
@@ -862,6 +893,7 @@ function stopSessionTickLoop(): void {
 async function runEvaluationStep(fromOsEvent: boolean, checkIdle = false): Promise<void> {
   if (!session) return;
   const now = Date.now();
+  const before = session;
 
   if (!isTauriEnv()) {
     latestWindow = buildSimulatedWindow();
@@ -908,12 +940,17 @@ async function runEvaluationStep(fromOsEvent: boolean, checkIdle = false): Promi
       const cleared = await clearOsShield();
       shieldStatus = cleared.status;
     }
-    state.history = mergeSessionIntoHistory(state.history, session, true, now);
-    await persist();
+    await bankIntoHistory(session, true, now);
     renderInsights();
     renderShieldControls();
     renderPresetDeleteState();
   } else {
+    saveSessionCheckpoint(
+      out.events.length > 0 ||
+        before.status !== session.status ||
+        before.currentTarget !== session.currentTarget ||
+        before.tempAllowed.length !== session.tempAllowed.length,
+    );
     scheduleNextSessionDeadline();
     if (!document.hidden && visualClockTimer === undefined) {
       startVisualClockLoop();
@@ -981,6 +1018,7 @@ async function startNewSession(task: string, presetId: string, goalMin: number):
   renderPresetDeleteState();
   latestWindow = isTauriEnv() ? await getActiveWindow().catch(() => null) : buildSimulatedWindow();
   await runEvaluationStep(true);
+  saveSessionCheckpoint(true);
   startSessionTickLoop();
   syncTray(now, true);
 }
@@ -998,9 +1036,13 @@ function handleTogglePause(): void {
     stopAmbient();
     closeOpenNudge();
   }
+  saveSessionCheckpoint(true);
   scheduleNextSessionDeadline();
   renderFocusView();
   syncTray(now, true);
+  // Resuming from the tray or the pet's menu fires no window event, so check the window now
+  // instead of waiting in "neutral" for the next app switch.
+  if (session.status !== 'paused') void runEvaluationStep(false, true);
 }
 
 function handleBreak5(): void {
@@ -1009,6 +1051,7 @@ function handleBreak5(): void {
   session = pauseSession(session, 5, now, state.settings.idleMinutes);
   stopAmbient();
   closeOpenNudge();
+  saveSessionCheckpoint(true);
   scheduleNextSessionDeadline();
   renderFocusView();
   syncTray(now, true);
@@ -1047,8 +1090,7 @@ async function handleEndSession(force = false): Promise<void> {
     shieldStatus = cleared.status;
   }
   if (!session.done) {
-    state.history = mergeSessionIntoHistory(state.history, session, false, now);
-    await persist();
+    await bankIntoHistory(session, false, now);
     renderInsights();
   }
   stopSessionTickLoop();
@@ -2348,14 +2390,9 @@ async function toggleCompactMode(next: boolean): Promise<void> {
   renderFocusView();
 }
 
-function showAppNotice(key: Key): void {
-  appNoticeKey = key;
-  renderAppNotice();
-}
-
 function renderAppNotice(): void {
-  $('appNoticeBanner').hidden = appNoticeKey === null;
-  $('appNoticeText').textContent = appNoticeKey ? t(state.settings.lang, appNoticeKey) : '';
+  $('appNoticeBanner').hidden = appNotice === null;
+  $('appNoticeText').textContent = appNotice ? t(state.settings.lang, appNotice.key, appNotice.vars) : '';
 }
 
 function renderAll(): void {
@@ -2582,7 +2619,7 @@ function bindEvents(): void {
   });
 
   $('appNoticeOkBtn').onclick = () => {
-    appNoticeKey = null;
+    appNotice = null;
     renderAppNotice();
   };
   $('testOverlayBtn').onclick = () => void handleTestPop();
@@ -2790,6 +2827,13 @@ function bindEvents(): void {
     if (!isTauriEnv()) renderPreviewDesktopPet();
   });
 
+  // Browser preview (and a WebView reload): bank up to now and save; localStorage is synchronous.
+  window.addEventListener('pagehide', () => {
+    if (!session || session.done) return;
+    session = checkpointSession(session, state.settings, Date.now());
+    void saveActiveSession(session);
+  });
+
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
       stopVisualClockLoop();
@@ -2807,9 +2851,20 @@ async function init(): Promise<void> {
   const [loaded, pets] = await Promise.all([loadPersistedState(), loadBuiltinPets()]);
   state = loaded.state;
   builtinPets = pets;
-  if (loaded.recovery === 'restoredBackup') appNoticeKey = 'stateRestoredBackup';
-  if (loaded.recovery === 'reset') appNoticeKey = 'stateResetNotice';
+  if (loaded.recovery === 'restoredBackup') appNotice = { key: 'stateRestoredBackup' };
+  if (loaded.recovery === 'reset') appNotice = { key: 'stateResetNotice' };
   shieldStatus = await getShieldStatus();
+
+  // Pick up the session the previous run left behind (crash, reboot, update, quit).
+  const restored = restoreSession(await loadActiveSession(), Date.now(), state.lastBankedSessionStart);
+  if (restored.bank) {
+    const focusedMin = Math.floor(restored.bank.focusedMs / 60_000);
+    await bankIntoHistory(restored.bank, false, restored.bank.lastTick);
+    if (focusedMin >= 1 && !appNotice) appNotice = { key: 'sessionBankedNotice', vars: { min: focusedMin } };
+  } else if (restored.session) {
+    session = restored.session;
+    if (!appNotice) appNotice = { key: 'sessionRestoredNotice' };
+  }
 
   selectedPresetId = state.lastPresetId || state.settings.presets[0]?.id || '';
   $<HTMLInputElement>('goalInput').value = String(state.lastGoalMin || 25);
@@ -2845,6 +2900,14 @@ async function init(): Promise<void> {
       state.settings.petPosition = pos;
       void persist();
     });
+    await onAppExiting(async () => {
+      // Quitting: bank the minutes up to now so the next launch resumes (or banks) them.
+      if (session && !session.done) {
+        session = checkpointSession(session, state.settings, Date.now());
+        await saveActiveSession(session);
+      }
+      await exitReady();
+    });
   } else {
     $('previewChip').hidden = false;
   }
@@ -2853,6 +2916,17 @@ async function init(): Promise<void> {
   renderAll();
   scheduleMotivationTimer();
   syncTray(Date.now(), true);
+
+  if (session && !session.done) {
+    if (session.status !== 'paused' && state.settings.ambientSound !== 'off') {
+      setAmbientSound(state.settings.ambientSound, state.settings.ambientVolume);
+    }
+    renderPresetDeleteState();
+    latestWindow = isTauriEnv() ? await getActiveWindow().catch(() => null) : buildSimulatedWindow();
+    await runEvaluationStep(true);
+    startSessionTickLoop();
+    syncTray(Date.now(), true);
+  }
 }
 
 void init();

@@ -13,6 +13,7 @@ import {
   mergeSessionIntoHistory,
   nextDeadlineMs,
   pauseSession,
+  restoreSession,
   resumeSession,
   secondsUntilNudge,
   skipUnobservedTime,
@@ -309,4 +310,42 @@ test('deleting the running preset keeps the session working from its start-time 
   // The copy is independent: editing the live preset later doesn't mutate the snapshot.
   preset.apps.push('notepad.exe');
   assert.ok(!s.presetSnapshot?.apps.includes('notepad.exe'));
+});
+
+test('a saved session resumes after a restart without counting the downtime', () => {
+  const settings = defaultSettings('en');
+  const t0 = 1_700_000_000_000;
+  let s = createSession('project', 'Survive a crash', 25, t0);
+  s = evaluateTick(s, settings, win('Code.exe', 'VS Code'), t0).session;
+  s = evaluateTick(s, settings, win('Code.exe', 'VS Code'), t0 + 20_000).session;
+  const saved = JSON.parse(JSON.stringify(s)); // as read back from session.json
+
+  const restartAt = t0 + 20_000 + 3 * 60_000; // three minutes later
+  const r = restoreSession(saved, restartAt);
+  assert.equal(r.bank, null);
+  assert.ok(r.session);
+  assert.equal(r.session.focusedMs, 20_000);
+  assert.equal(r.session.lastTick, restartAt);
+  assert.equal(r.session.status, 'neutral');
+  assert.equal(liveFocusedMs(r.session, restartAt + 5_000), 20_000, 'nothing counts until re-checked');
+  const next = evaluateTick(r.session, settings, win('Code.exe', 'VS Code'), restartAt + 1_000).session;
+  assert.equal(next.status, 'focus');
+  assert.equal(next.focusedMs, 20_000);
+});
+
+test('restore keeps a pause paused, banks an old session, and ignores junk or already-banked ones', () => {
+  const t0 = 1_700_000_000_000;
+  const paused = pauseSession(createSession('project', 'Break', 25, t0), 5, t0 + 1_000);
+  assert.equal(restoreSession(paused, t0 + 60_000).session?.status, 'paused');
+
+  const old = { ...createSession('project', 'Yesterday', 25, t0), focusedMs: 10 * 60_000 };
+  const r = restoreSession(old, t0 + 10 * 3_600_000);
+  assert.equal(r.session, null);
+  assert.equal(r.bank?.task, 'Yesterday');
+
+  assert.deepEqual(restoreSession(old, t0 + 60_000, old.startedAt), { session: null, bank: null });
+  assert.deepEqual(restoreSession({ ...old, done: true }, t0 + 60_000), { session: null, bank: null });
+  assert.deepEqual(restoreSession(null, t0), { session: null, bank: null });
+  assert.deepEqual(restoreSession({ task: 'x' }, t0), { session: null, bank: null });
+  assert.deepEqual(restoreSession('garbage', t0), { session: null, bank: null });
 });

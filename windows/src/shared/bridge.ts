@@ -15,6 +15,7 @@ import type {
   PetPosition,
   PetSize,
   RunningApp,
+  Session,
   ShieldApplyResult,
   ShieldPlan,
   ShieldStatus,
@@ -134,6 +135,59 @@ export async function savePersistedState(state: PersistedState): Promise<void> {
   } catch {
     // Ignore quota errors in preview mode
   }
+}
+
+// ==================== RUNNING SESSION CHECKPOINT ====================
+
+const SESSION_STORAGE_KEY = 'pop_out_windows_preview_session_v1';
+
+/** The session saved by the previous run (unchecked JSON; see restoreSession), or null. */
+export async function loadActiveSession(): Promise<unknown> {
+  let raw: string | null = null;
+  if (isTauriEnv()) {
+    raw = await invoke<string | null>('load_session').catch(() => null);
+  } else {
+    try {
+      raw = localStorage.getItem(SESSION_STORAGE_KEY);
+    } catch {
+      raw = null;
+    }
+  }
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw) as unknown;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Save the running session to its own small file (null clears it). In the browser preview this
+ * is synchronous, so it also works from a pagehide handler.
+ */
+export async function saveActiveSession(session: Session | null): Promise<void> {
+  const json = session ? JSON.stringify(session) : null;
+  if (isTauriEnv()) {
+    await invoke('save_session', { json }).catch(() => {});
+    return;
+  }
+  try {
+    if (json) localStorage.setItem(SESSION_STORAGE_KEY, json);
+    else localStorage.removeItem(SESSION_STORAGE_KEY);
+  } catch {
+    // Ignore quota errors in preview mode
+  }
+}
+
+/** Rust is about to quit (tray Quit, window closed): save, then call exitReady(). */
+export async function onAppExiting(cb: () => void): Promise<UnlistenFn> {
+  if (!isTauriEnv()) return () => {};
+  return listen('app-exiting', () => cb());
+}
+
+export async function exitReady(): Promise<void> {
+  if (!isTauriEnv()) return;
+  await invoke('exit_ready').catch(() => {});
 }
 
 export async function getActiveWindow(): Promise<ActiveWindow> {

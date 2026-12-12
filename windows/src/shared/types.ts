@@ -253,4 +253,8 @@ export interface PersistedState {
   history: DailyStat[];
   lastPresetId: string;
   lastGoalMin: number;
+  /** startedAt of the last session merged into history. The running session is saved in its own
+   *  small file; if the app stops between saving history and clearing that file, this prevents
+   *  counting it twice on the next launch. */
+  lastBankedSessionStart?: number;
 }
