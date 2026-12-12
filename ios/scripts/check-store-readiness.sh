@@ -56,6 +56,16 @@ if [ "$(/usr/libexec/PlistBuddy -c "Print :com.apple.developer.family-controls" 
 else
   fail "PopOut.entitlements must enable family-controls and both app configurations must use it"
 fi
+# The monitor extension lifts shields when a session ends while the app is closed. It touches
+# Screen Time too, so it needs the same entitlement (and its own approval from Apple).
+MONITOR_ENTITLEMENTS="$IOS_DIR/PopOutMonitor/PopOutMonitor.entitlements"
+if [ -d "$APP/PlugIns/PopOutMonitor.appex" ] \
+    && [ "$(/usr/libexec/PlistBuddy -c "Print :com.apple.developer.family-controls" "$MONITOR_ENTITLEMENTS" 2>/dev/null)" = "true" ] \
+    && [ "$(grep -c 'CODE_SIGN_ENTITLEMENTS = PopOutMonitor/PopOutMonitor.entitlements;' "$PBXPROJ")" -eq 2 ]; then
+  pass "PopOutMonitor.appex is embedded and signed with Family Controls (Debug and Release)"
+else
+  fail "PopOutMonitor.appex must be embedded and both its configurations must use PopOutMonitor.entitlements"
+fi
 
 # The layout is phone-only and portrait. Declaring iPad without all four orientations fails
 # validation (ITMS-90474), so every bundle must say iPhone only.
@@ -96,7 +106,7 @@ fi
 
 # Versions come from the project's MARKETING_VERSION and CURRENT_PROJECT_VERSION only, so the
 # app and its widget always match (App Store Connect rejects an extension whose version differs).
-for plist in "$IOS_DIR/PopOut/Info.plist" "$IOS_DIR/PopOutWidgets/Info.plist"; do
+for plist in "$IOS_DIR/PopOut/Info.plist" "$IOS_DIR/PopOutWidgets/Info.plist" "$IOS_DIR/PopOutMonitor/Info.plist"; do
   # The plists must hold the literal text $(MARKETING_VERSION), so single quotes are intended.
   # shellcheck disable=SC2016
   if [ "$(plutil -extract CFBundleShortVersionString raw "$plist")" = '$(MARKETING_VERSION)' ] \
@@ -116,10 +126,12 @@ for bundle in "$APP" "$APP"/PlugIns/*.appex; do
     fail "$(basename "$bundle") is version '$short' ($build), expected $marketing with a numeric build"
   fi
 done
-if [ "$(plutil -extract CFBundleVersion raw "$APP/Info.plist")" != \
-     "$(plutil -extract CFBundleVersion raw "$APP"/PlugIns/PopOutWidgets.appex/Info.plist)" ]; then
-  fail "the widget's build number differs from the app's"
-fi
+app_build="$(plutil -extract CFBundleVersion raw "$APP/Info.plist")"
+for appex in "$APP"/PlugIns/*.appex; do
+  if [ "$(plutil -extract CFBundleVersion raw "$appex/Info.plist")" != "$app_build" ]; then
+    fail "$(basename "$appex")'s build number differs from the app's"
+  fi
+done
 
 # The app makes no network calls and uses no encryption of its own; saying so up front stops
 # App Store Connect asking the export-compliance question on every build.

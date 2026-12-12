@@ -201,6 +201,13 @@ final class SessionFlowTests: XCTestCase {
         XCTAssertNil(ShieldReleaseWindow.ending(at: t0, nowMs: t0))
     }
 
+    func testMonitorIgnoresTheEndOfAWindowTheAppHasReplaced() {
+        XCTAssertTrue(ShieldReleaseWindow.shouldLiftShields(currentWindowEndMs: nil, nowMs: t0))
+        XCTAssertTrue(ShieldReleaseWindow.shouldLiftShields(currentWindowEndMs: t0, nowMs: t0))
+        XCTAssertFalse(ShieldReleaseWindow.shouldLiftShields(currentWindowEndMs: t0 + 5 * minute, nowMs: t0),
+                       "a break moved the end later: keep the shields for the new window")
+    }
+
     func testNoReleaseIsScheduledWhenNothingIsShielded() {
         var h = Harness()
         h.authorized = false

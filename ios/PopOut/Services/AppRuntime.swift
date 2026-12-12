@@ -242,8 +242,10 @@ final class AppRuntime: ObservableObject {
             liveActivity.show(snapshot)
         case .endLiveActivity(let final):
             liveActivity.end(final: final)
-        case .scheduleShieldRelease, .cancelShieldRelease:
-            break
+        case .scheduleShieldRelease(let window):
+            ShieldReleaseScheduler.schedule(window)
+        case .cancelShieldRelease:
+            ShieldReleaseScheduler.cancel()
         case .showNotice(let newNotice):
             notice = newNotice
         case .clearNotice:

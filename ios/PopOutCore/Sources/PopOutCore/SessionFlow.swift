@@ -157,6 +157,15 @@ public enum ShieldStatus: String, Equatable, Sendable {
 public struct ShieldReleaseWindow: Equatable, Sendable {
     /// Screen Time refuses to watch windows shorter than 15 minutes.
     public static let minimumLengthMs: Int64 = 15 * 60_000
+    /// The name the app and the PopOutMonitor extension both use for the window.
+    public static let activityName = "io.github.adnanbkz.popout.session"
+
+    /// Asked by the monitor extension when a window ends. If the window Screen Time now holds
+    /// ends later, the app has moved the session's end (after a break) and the shields stay.
+    public static func shouldLiftShields(currentWindowEndMs: Int64?, nowMs: Int64) -> Bool {
+        guard let end = currentWindowEndMs else { return true }
+        return end - nowMs <= 60_000
+    }
 
     public let startMs: Int64
     public let endMs: Int64
