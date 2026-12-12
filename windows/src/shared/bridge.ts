@@ -5,6 +5,7 @@ import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { defaultSettings, sessionForDisk } from './engine.ts';
 import { t } from './i18n.ts';
+import { prefersReducedMotion } from './motion.ts';
 import type {
   ActiveWindow,
   DesktopPetState,
@@ -35,6 +36,8 @@ export function isTauriEnv(): boolean {
 
 export function defaultPersistedState(): PersistedState {
   const settings = defaultSettings();
+  // With Windows animations turned off, start with the walk across the screen off too.
+  if (prefersReducedMotion()) settings.walkOnDistraction = false;
   return {
     version: 1,
     settings,

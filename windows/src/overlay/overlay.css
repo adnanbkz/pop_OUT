@@ -485,8 +485,16 @@ html[dir="rtl"] .quick-menu {
   .bubble.leaving,
   .quick-menu,
   .pet-stage.patted,
+  .pet-stage.walking,
   .pet-sprite,
   .pet-heart {
     animation: none !important;
+  }
+
+  .pet-stage,
+  .pet-stage:hover,
+  .pet-stage.dragging {
+    transition: none;
+    transform: none;
   }
 }

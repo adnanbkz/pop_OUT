@@ -80,6 +80,7 @@ import {
   validateManifest,
 } from '../shared/pets.ts';
 import { Evaluator, type EvaluationResult } from '../shared/evaluation.ts';
+import { prefersReducedMotion, shouldWalkIn } from '../shared/motion.ts';
 import { mayShowScheduledMotivation, wantsMotivationTimer } from '../shared/motivation.ts';
 import { createPetSyncer, fmtClock, petTimer, timerLeftMs } from '../shared/petsync.ts';
 import { buildShieldPlan, validateIpOrCidr } from '../shared/shield.ts';
@@ -400,10 +401,7 @@ async function triggerOverlayEvent(event: BrainEvent): Promise<void> {
   // A milestone cheer can wait: never over a full-screen app, game or presentation.
   if (event.kind === 'milestone' && (await isUserBusy())) return;
   const reaction = react(event, state.settings.lang);
-  const walkIn = Boolean(
-    state.settings.walkOnDistraction &&
-      (event.kind === 'distracted' || event.kind === 'blocked' || event.kind === 'test'),
-  );
+  const walkIn = shouldWalkIn(event.kind, state.settings.walkOnDistraction, prefersReducedMotion());
   const kind: OverlayPayload['kind'] =
     event.kind === 'motivate'
       ? 'motivate'
