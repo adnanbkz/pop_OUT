@@ -503,3 +503,23 @@ private struct Flow {
         )
     }
 }
+
+/// What the Live Activity shows at a given moment. iOS redraws the activity when it goes stale
+/// (at the end of its countdown), so a session or break that ends while the app is not running
+/// still changes state instead of sitting at 0:00.
+public enum LiveActivityPhase: Equatable, Sendable {
+    case focus
+    case onBreak
+    /// The break ended while the app was away; the rest of the focus block counts down.
+    case breakOver
+    case done
+
+    public static func resolve(isDone: Bool, isOnBreak: Bool, isStale: Bool, now: Date, endDate: Date, focusEndDate: Date) -> LiveActivityPhase {
+        if isDone { return .done }
+        if isOnBreak {
+            if !isStale && now < endDate { return .onBreak }
+            return now < focusEndDate ? .breakOver : .done
+        }
+        return (isStale || now >= endDate) ? .done : .focus
+    }
+}

@@ -434,3 +434,33 @@ final class SessionFlowTests: XCTestCase {
         XCTAssertEqual(FocusEngine.projectedEndMs(session), t0 + 35 * minute)
     }
 }
+
+/// IOS-13: the Live Activity used to sit at 0:00 after a session ended in the background.
+final class LiveActivityPhaseTests: XCTestCase {
+    private let end = Date(timeIntervalSince1970: 1_000)
+    private let focusEnd = Date(timeIntervalSince1970: 2_000)
+
+    private func phase(done: Bool = false, onBreak: Bool = false, stale: Bool = false, at seconds: TimeInterval) -> LiveActivityPhase {
+        LiveActivityPhase.resolve(
+            isDone: done, isOnBreak: onBreak, isStale: stale,
+            now: Date(timeIntervalSince1970: seconds), endDate: end, focusEndDate: onBreak ? focusEnd : end
+        )
+    }
+
+    func testFocusCountdownTurnsIntoGoalReachedWhenStale() {
+        XCTAssertEqual(phase(at: 500), .focus)
+        XCTAssertEqual(phase(stale: true, at: 1_000), .done)
+        XCTAssertEqual(phase(at: 1_001), .done, "past the end even if iOS hasn't flagged it yet")
+    }
+
+    func testBreakThatRunsOutShowsTheRestOfTheFocusBlock() {
+        XCTAssertEqual(phase(onBreak: true, at: 500), .onBreak)
+        XCTAssertEqual(phase(onBreak: true, stale: true, at: 1_000), .breakOver)
+        XCTAssertEqual(phase(onBreak: true, stale: true, at: 2_000), .done)
+    }
+
+    func testFinalStateIsAlwaysDone() {
+        XCTAssertEqual(phase(done: true, at: 0), .done)
+        XCTAssertEqual(phase(done: true, onBreak: true, at: 0), .done)
+    }
+}

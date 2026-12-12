@@ -1,32 +1,25 @@
 import ActivityKit
+import PopOutCore
 import SwiftUI
 import WidgetKit
 
 private let focusGreen = Color(red: 0.133, green: 0.773, blue: 0.545)
 private let breakAmber = Color(red: 0.96, green: 0.65, blue: 0.14)
 
-/// What the activity shows. iOS redraws it when it goes stale (at the end of the countdown), so a
-/// session or break that ends while the app is in the background never sits at 0:00.
-private enum Phase {
-    case focus
-    case onBreak
-    case breakOver
-    case done
+/// The phase decision lives in PopOutCore (LiveActivityPhase), where swift test covers it.
+private typealias Phase = LiveActivityPhase
 
+extension LiveActivityPhase {
     init(_ context: ActivityViewContext<PopOutActivityAttributes>) {
         let state = context.state
-        let now = Date()
-        if state.isDone {
-            self = .done
-        } else if state.isOnBreak {
-            if !context.isStale && now < state.endDate {
-                self = .onBreak
-            } else {
-                self = now < state.focusEndDate ? .breakOver : .done
-            }
-        } else {
-            self = (context.isStale || now >= state.endDate) ? .done : .focus
-        }
+        self = LiveActivityPhase.resolve(
+            isDone: state.isDone,
+            isOnBreak: state.isOnBreak,
+            isStale: context.isStale,
+            now: Date(),
+            endDate: state.endDate,
+            focusEndDate: state.focusEndDate
+        )
     }
 
     var color: Color { self == .onBreak ? breakAmber : focusGreen }

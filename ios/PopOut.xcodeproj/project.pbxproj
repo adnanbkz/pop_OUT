@@ -31,6 +31,7 @@
 		5F21AC2ED84C371F7E7B020D /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 7B3866FF0EE37B5AC3FF9D67 /* PrivacyInfo.xcprivacy */; };
 		A2BD2E85538ABC838862EE2B /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = E489BA228A9F842625ABB28F /* InfoPlist.strings */; };
 		06872E55F750D8A7CF497FC3 /* PopOutCore in Frameworks */ = {isa = PBXBuildFile; productRef = 916E1B58C285BE87B633D511 /* PopOutCore */; };
+		3A7C51E2B9D04F6E8A1C2D41 /* PopOutCore in Frameworks */ = {isa = PBXBuildFile; productRef = 4B8D62F3CAE15A7F9B2D3E52 /* PopOutCore */; };
 		9CB22204A1774F57B3F2A66F /* PopOutWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = EB0A1B7B7CB787B80EFEB10C /* PopOutWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
@@ -106,6 +107,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				3A7C51E2B9D04F6E8A1C2D41 /* PopOutCore in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -208,6 +210,9 @@
 			dependencies = (
 			);
 			name = PopOutWidgets;
+			packageProductDependencies = (
+				4B8D62F3CAE15A7F9B2D3E52 /* PopOutCore */,
+			);
 			productName = PopOutWidgets;
 			productReference = EB0A1B7B7CB787B80EFEB10C /* PopOutWidgets.appex */;
 			productType = "com.apple.product-type.app-extension";
@@ -508,6 +513,11 @@
 
 /* Begin XCSwiftPackageProductDependency section */
 		916E1B58C285BE87B633D511 /* PopOutCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 5FB0247003DB67A19740D9BA /* XCLocalSwiftPackageReference "PopOutCore" */;
+			productName = PopOutCore;
+		};
+		4B8D62F3CAE15A7F9B2D3E52 /* PopOutCore */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = 5FB0247003DB67A19740D9BA /* XCLocalSwiftPackageReference "PopOutCore" */;
 			productName = PopOutCore;
