@@ -290,6 +290,20 @@ test('an update re-arms the alarms of a running session', async () => {
   assert.ok(fake.alarm('check'));
 });
 
+// EXT-U5 (round 2): the welcome card is for new installs, not for everyone who updates.
+test('an update skips the first-run welcome; an install keeps it', async () => {
+  const updated = await bootBackground();
+  updated.chrome.runtime.onInstalled.fire({ reason: 'update', previousVersion: '0.2.0' });
+  await updated.settle();
+  assert.equal(updated.store.welcomed, true);
+
+  const installed = await bootBackground();
+  installed.chrome.runtime.onInstalled.fire({ reason: 'install' });
+  await installed.settle();
+  assert.equal(installed.store.welcomed, undefined);
+  assert.equal(installed.log.optionsOpened, 1, 'Settings opens, with the card');
+});
+
 // ---------- EXT-16: local files ----------
 
 test('a local PDF is neutral, not a distraction with no name', async () => {

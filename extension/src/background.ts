@@ -444,6 +444,9 @@ async function startupNow(): Promise<void> {
 /** Extension updated (or reloaded): alarms may be gone, but the session keeps running. */
 async function updatedNow(): Promise<void> {
   await chrome.alarms.clear(LEGACY_TICK);
+  // Someone updating already uses pop_OUT: the welcome card in Settings is for new installs only.
+  const { welcomed } = await chrome.storage.local.get('welcomed');
+  if (!welcomed) await chrome.storage.local.set({ welcomed: true });
   // Older versions kept the visited sites in a finished session: wipe them now.
   const stored = await getSession();
   if (stored?.done && (stored.currentHost || Object.keys(stored.distractions ?? {}).length)) {
