@@ -1,6 +1,7 @@
 import ActivityKit
 import FamilyControls
 import Observation
+import UserNotifications
 import PopOutCore
 import UserNotifications
 import XCTest
@@ -257,5 +258,33 @@ final class AppRuntimeTests: XCTestCase {
         XCTAssertEqual(runtime.shieldStatus, .needsPermission)
         XCTAssertEqual(ShieldStatus.resolve(mode: .strictShield, authorized: true, selectedCount: 0), .active)
         runtime.stopFocusSession()
+    }
+
+    // MARK: - IOS-14: permissions in the app's words
+
+    func testNotificationStatusMapsToWhatTheButtonCanDo() {
+        XCTAssertEqual(NotificationManager.permission(from: .notDetermined), .notDetermined)
+        XCTAssertEqual(NotificationManager.permission(from: .denied), .denied)
+        XCTAssertEqual(NotificationManager.permission(from: .authorized), .granted)
+        XCTAssertEqual(NotificationManager.permission(from: .provisional), .granted)
+        // After a "no", iOS won't ask again: the row opens iOS Settings.
+        XCTAssertEqual(NotificationManager.permission(from: .denied).action(canAskAgain: false), .openSettings)
+    }
+
+    func testScreenTimeStatusMapsAndTheSimulatorSaysItCantHaveIt() {
+        XCTAssertEqual(ScreenTimeShieldManager.permission(from: .notDetermined), .notDetermined)
+        XCTAssertEqual(ScreenTimeShieldManager.permission(from: .denied), .denied)
+        XCTAssertEqual(ScreenTimeShieldManager.permission(from: .approved), .granted)
+        let runtime = launch()
+        XCTAssertEqual(runtime.screenTime.permission, .unavailable)
+        XCTAssertTrue(runtime.screenTime.requiresPhysicalDeviceProvisioning)
+    }
+
+    func testTheWelcomeIsRememberedWithTheAppsData() {
+        let runtime = launch()
+        XCTAssertFalse(runtime.settings.onboardingDone)
+        runtime.finishOnboarding()
+        let reloaded = AppRuntime(store: LocalStore(directory: directory))
+        XCTAssertTrue(reloaded.settings.onboardingDone)
     }
 }

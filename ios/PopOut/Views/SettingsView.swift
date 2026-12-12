@@ -103,26 +103,7 @@ struct SettingsView: View {
                         .font(.system(size: 16, weight: .semibold))
                         .foregroundStyle(palette.textPrimary)
 
-                    CapabilityRow(
-                        label: I18n.t(lang, "perm_screentime"),
-                        granted: runtime.screenTime.authorized,
-                        note: runtime.screenTime.requiresPhysicalDeviceProvisioning ? I18n.t(lang, "perm_sim_note") : nil,
-                        onGrant: { runtime.screenTime.requestAuthorization() }
-                    )
-
-                    CapabilityRow(
-                        label: I18n.t(lang, "perm_notif"),
-                        granted: runtime.notifications.authorized,
-                        note: nil,
-                        onGrant: { runtime.notifications.requestAuthorization() }
-                    )
-
-                    CapabilityRow(
-                        label: I18n.t(lang, "perm_live_activity"),
-                        granted: runtime.liveActivity.liveActivitySupported,
-                        note: nil,
-                        onGrant: { runtime.liveActivity.refreshAvailability() }
-                    )
+                    PermissionRows(runtime: runtime)
                 }
                 .padding(16)
                 .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(palette.surface))
@@ -187,44 +168,98 @@ struct SettingsView: View {
     }
 }
 
-struct CapabilityRow: View {
-    let label: String
-    let granted: Bool
-    let note: String?
-    let onGrant: () -> Void
+/// The iOS permissions pop_OUT uses, each with the one button that can change it.
+struct PermissionRows: View {
+    let runtime: AppRuntime
+    var includeLiveActivities = true
 
-    @Environment(\.palette) private var palette
     @Environment(\.appLang) private var lang
 
     var body: some View {
+        CapabilityRow(
+            label: I18n.t(lang, "perm_notif"),
+            state: runtime.notifications.permission,
+            onRequest: { runtime.notifications.requestAuthorization() }
+        )
+        CapabilityRow(
+            label: I18n.t(lang, "perm_screentime"),
+            state: runtime.screenTime.permission,
+            // iOS asks for Screen Time again after "Don't Allow"; notifications it asks once.
+            canAskAgain: true,
+            onRequest: { runtime.screenTime.requestAuthorization() }
+        )
+        if includeLiveActivities {
+            CapabilityRow(
+                label: I18n.t(lang, "perm_live_activity"),
+                // Live Activities have no question: they are on unless turned off in iOS Settings.
+                state: runtime.liveActivity.liveActivitySupported ? .granted : .denied,
+                onRequest: {}
+            )
+        }
+    }
+}
+
+struct CapabilityRow: View {
+    let label: String
+    let state: PermissionState
+    var canAskAgain = false
+    let onRequest: () -> Void
+
+    @Environment(\.palette) private var palette
+    @Environment(\.appLang) private var lang
+    @Environment(\.openURL) private var openURL
+
+    private var noteKey: String? {
+        switch state {
+        case .granted, .notDetermined: return nil
+        case .denied: return canAskAgain ? "perm_denied_note" : "perm_off_note"
+        case .unavailable: return "perm_sim_note"
+        }
+    }
+
+    var body: some View {
+        let action = state.action(canAskAgain: canAskAgain)
         HStack {
             VStack(alignment: .leading, spacing: 2) {
                 Text(label)
                     .font(.system(size: 14, weight: .medium))
                     .foregroundStyle(palette.textPrimary)
-                if let note, !granted {
-                    Text(note)
+                if let noteKey {
+                    Text(I18n.t(lang, noteKey))
                         .font(.system(size: 11, weight: .regular))
                         .foregroundStyle(palette.textMuted)
                 }
             }
             Spacer()
-            Button(action: onGrant) {
+            if state == .granted {
                 HStack(spacing: 5) {
-                    if granted {
-                        Image(systemName: "checkmark.circle.fill")
-                            .font(.system(size: 12, weight: .semibold))
-                    }
-                    Text(I18n.t(lang, granted ? "perm_granted" : "perm_grant"))
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: 12, weight: .semibold))
+                    Text(I18n.t(lang, "perm_granted"))
                         .font(.system(size: 12, weight: .semibold))
                 }
-                .foregroundStyle(granted ? palette.accent : palette.onAccent)
+                .foregroundStyle(palette.accent)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 7)
-                .background(Capsule().fill(granted ? palette.accentContainer : palette.accent))
+                .background(Capsule().fill(palette.accentContainer))
+            } else if action != .none {
+                Button {
+                    if action == .openSettings, let url = URL(string: UIApplication.openSettingsURLString) {
+                        openURL(url)
+                    } else {
+                        onRequest()
+                    }
+                } label: {
+                    Text(I18n.t(lang, action == .openSettings ? "perm_open_settings" : "perm_grant"))
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(palette.onAccent)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 7)
+                        .background(Capsule().fill(palette.accent))
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint(label)
             }
-            .buttonStyle(.plain)
-            .disabled(granted)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)

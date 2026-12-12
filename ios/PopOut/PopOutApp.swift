@@ -128,24 +128,7 @@ private struct RootContainerView: View {
         .sheet(isPresented: $showCapabilitiesSheet) {
             NavigationStack {
                 VStack(spacing: 12) {
-                    CapabilityRow(
-                        label: I18n.t(lang, "perm_screentime"),
-                        granted: runtime.screenTime.authorized,
-                        note: runtime.screenTime.requiresPhysicalDeviceProvisioning ? I18n.t(lang, "perm_sim_note") : nil,
-                        onGrant: { runtime.screenTime.requestAuthorization() }
-                    )
-                    CapabilityRow(
-                        label: I18n.t(lang, "perm_notif"),
-                        granted: runtime.notifications.authorized,
-                        note: nil,
-                        onGrant: { runtime.notifications.requestAuthorization() }
-                    )
-                    CapabilityRow(
-                        label: I18n.t(lang, "perm_live_activity"),
-                        granted: runtime.liveActivity.liveActivitySupported,
-                        note: nil,
-                        onGrant: { runtime.liveActivity.refreshAvailability() }
-                    )
+                    PermissionRows(runtime: runtime)
                     Spacer()
                 }
                 .padding(20)
@@ -163,8 +146,20 @@ private struct RootContainerView: View {
             .environment(\.appLang, lang)
             .environment(\.layoutDirection, lang.isRtl ? .rightToLeft : .leftToRight)
             .preferredColorScheme(preferredScheme)
-            .presentationDetents([.height(340)])
+            .presentationDetents([.medium, .large])
             .presentationDragIndicator(.visible)
+        }
+        // Once, on the first launch (and once after updating): what pop_OUT can do on iPhone.
+        .sheet(isPresented: Binding(
+            get: { !runtime.settings.onboardingDone },
+            set: { if !$0 { runtime.finishOnboarding() } }
+        )) {
+            OnboardingView(runtime: runtime)
+                .environment(\.palette, palette)
+                .environment(\.appLang, lang)
+                .environment(\.layoutDirection, lang.isRtl ? .rightToLeft : .leftToRight)
+                .preferredColorScheme(preferredScheme)
+                .presentationDragIndicator(.visible)
         }
     }
 }

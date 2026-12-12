@@ -20,11 +20,13 @@ import ManagedSettings
 @MainActor
 @Observable
 final class ScreenTimeShieldManager {
-    private(set) var authorized: Bool = false {
-        didSet { if authorized != oldValue { onAuthorizationChange?() } }
+    private(set) var permission: PermissionState = .notDetermined {
+        didSet { if (permission == .granted) != (oldValue == .granted) { onAuthorizationChange?() } }
     }
+    var authorized: Bool { permission == .granted }
+    /// Only the Simulator (or a build without Screen Time) can't have it at all.
+    var requiresPhysicalDeviceProvisioning: Bool { permission == .unavailable }
     private(set) var shieldActive: Bool = false
-    private(set) var requiresPhysicalDeviceProvisioning: Bool = false
 
     #if canImport(FamilyControls) && canImport(ManagedSettings)
     private(set) var picks = ProfileShieldPicks<FamilyActivitySelection>()
@@ -45,38 +47,42 @@ final class ScreenTimeShieldManager {
 
     func refreshStatus() {
         #if targetEnvironment(simulator)
-        authorized = false
-        requiresPhysicalDeviceProvisioning = true
+        permission = .unavailable
         #elseif canImport(FamilyControls) && canImport(ManagedSettings)
-        authorized = (AuthorizationCenter.shared.authorizationStatus == .approved)
-        requiresPhysicalDeviceProvisioning = false
+        permission = Self.permission(from: AuthorizationCenter.shared.authorizationStatus)
         #else
-        authorized = false
-        requiresPhysicalDeviceProvisioning = true
+        permission = .unavailable
         #endif
     }
 
     func requestAuthorization() {
         #if targetEnvironment(simulator)
-        requiresPhysicalDeviceProvisioning = true
-        authorized = false
+        permission = .unavailable
         #elseif canImport(FamilyControls) && canImport(ManagedSettings)
         Task {
             do {
                 try await AuthorizationCenter.shared.requestAuthorization(for: .individual)
-                await MainActor.run {
-                    self.authorized = (AuthorizationCenter.shared.authorizationStatus == .approved)
-                    self.requiresPhysicalDeviceProvisioning = false
-                }
+                await MainActor.run { self.refreshStatus() }
             } catch {
-                await MainActor.run {
-                    self.authorized = false
-                    self.requiresPhysicalDeviceProvisioning = true
-                }
+                // "Don't Allow" (or any other failure) on a real iPhone is a "no", not a missing
+                // device: the button stays, so the user can ask again later.
+                await MainActor.run { self.permission = .denied }
             }
         }
         #endif
     }
+
+    #if canImport(FamilyControls) && canImport(ManagedSettings)
+    /// Screen Time's status in the app's words.
+    nonisolated static func permission(from status: AuthorizationStatus) -> PermissionState {
+        switch status {
+        case .notDetermined: return .notDetermined
+        case .denied: return .denied
+        case .approved: return .granted
+        @unknown default: return .denied
+        }
+    }
+    #endif
 
     /// How many apps, categories and sites a profile has picked of one kind.
     func count(presetId: String, kind: ShieldPickKind) -> Int {

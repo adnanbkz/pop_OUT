@@ -18,9 +18,7 @@ struct FocusView: View {
 
     private let durations = [15, 25, 45, 60, 90]
 
-    private var capabilitiesReady: Bool {
-        runtime.notifications.authorized && (runtime.screenTime.authorized || runtime.liveActivity.liveActivitySupported)
-    }
+    private var capabilitiesReady: Bool { runtime.isSetupReady }
 
     var body: some View {
         ScrollView {

@@ -213,6 +213,8 @@ public struct Settings: Codable, Equatable, Sendable {
     public var hapticsEnabled: Bool
     /// The iPhone's language at the last launch. Lets the app notice when the user changes it.
     public var lastSystemLang: Lang?
+    /// The welcome sheet (what pop_OUT does on iPhone, and its permissions) was seen and closed.
+    public var onboardingDone: Bool
 
     public init(
         lang: Lang = .en,
@@ -225,7 +227,8 @@ public struct Settings: Codable, Equatable, Sendable {
         floatingPetEnabled: Bool = true,
         floatingPetSize: PetSize = .medium,
         hapticsEnabled: Bool = true,
-        lastSystemLang: Lang? = nil
+        lastSystemLang: Lang? = nil,
+        onboardingDone: Bool = false
     ) {
         self.lang = lang
         self.theme = theme
@@ -238,6 +241,7 @@ public struct Settings: Codable, Equatable, Sendable {
         self.floatingPetSize = floatingPetSize
         self.hapticsEnabled = hapticsEnabled
         self.lastSystemLang = lastSystemLang
+        self.onboardingDone = onboardingDone
     }
 
     /// Settings for a first launch: the app starts in the iPhone's language.
@@ -273,6 +277,9 @@ public struct Settings: Codable, Equatable, Sendable {
         floatingPetSize = c.lenient(.floatingPetSize, d.floatingPetSize)
         hapticsEnabled = c.lenient(.hapticsEnabled, d.hapticsEnabled)
         lastSystemLang = c.lenient(.lastSystemLang, nil)
+        // Missing in older files: people updating see the welcome once, with the honest
+        // description of what iOS lets pop_OUT do.
+        onboardingDone = c.lenient(.onboardingDone, d.onboardingDone)
     }
 }
 

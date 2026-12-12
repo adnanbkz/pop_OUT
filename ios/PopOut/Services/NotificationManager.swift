@@ -6,9 +6,10 @@ import UserNotifications
 @MainActor
 @Observable
 final class NotificationManager {
-    private(set) var authorized: Bool = false {
-        didSet { if authorized != oldValue { onAuthorizationChange?() } }
+    private(set) var permission: PermissionState = .notDetermined {
+        didSet { if (permission == .granted) != (oldValue == .granted) { onAuthorizationChange?() } }
     }
+    var authorized: Bool { permission == .granted }
 
     /// Called when the permission changes, so a running session can schedule its alerts.
     @ObservationIgnored var onAuthorizationChange: (() -> Void)?
@@ -16,10 +17,21 @@ final class NotificationManager {
 
     func refreshStatus() {
         center.getNotificationSettings { [weak self] settings in
-            let ok = settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional
+            let state = Self.permission(from: settings.authorizationStatus)
             Task { @MainActor in
-                self?.authorized = ok
+                self?.permission = state
             }
+        }
+    }
+
+    /// iOS's notification status in the app's words. Provisional and ephemeral alerts still
+    /// reach the user, so they count as granted.
+    nonisolated static func permission(from status: UNAuthorizationStatus) -> PermissionState {
+        switch status {
+        case .notDetermined: return .notDetermined
+        case .denied: return .denied
+        case .authorized, .provisional, .ephemeral: return .granted
+        @unknown default: return .denied
         }
     }
 
@@ -43,10 +55,12 @@ final class NotificationManager {
         return UNNotificationCategory(identifier: SessionAlert.nextStepCategory, actions: [rest, again], intentIdentifiers: [], options: [])
     }
 
+    /// Shows iOS's question the first time. After a "no" iOS doesn't ask again, so the
+    /// Settings rows offer "Open Settings" instead.
     func requestAuthorization() {
-        center.requestAuthorization(options: [.alert, .sound, .badge]) { [weak self] granted, _ in
+        center.requestAuthorization(options: [.alert, .sound, .badge]) { [weak self] _, _ in
             Task { @MainActor in
-                self?.authorized = granted
+                self?.refreshStatus()
             }
         }
     }

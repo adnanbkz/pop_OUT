@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		21F59D56863A199A82669D74 /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB66832E6F6C6A731A0F5662 /* OnboardingView.swift */; };
 		63C32A08A88139B26B2DE539 /* PopOutUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 39B40A83E6320300360039B5 /* PopOutUITests.swift */; };
 		20E45B07CDD28153CA20922F /* PopOutApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 25A5A741668A5ECCF36B53A4 /* PopOutApp.swift */; };
 		A0FC6F450EC16B119DB2C8C6 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D60DDEEF20B19BD20EA575F /* Theme.swift */; };
@@ -89,6 +90,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		BB66832E6F6C6A731A0F5662 /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PopOut/Views/OnboardingView.swift"; sourceTree = "<group>"; };
 		39B40A83E6320300360039B5 /* PopOutUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PopOutUITests/PopOutUITests.swift"; sourceTree = "<group>"; };
 		D8F6B2C3D4E5F6A718293001 /* PopOutUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = PopOutUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		8F69C61A45E28A99C09C28F6 /* PopOut.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = PopOut.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -211,6 +213,7 @@
 		FDBDEEC77EA1DB023A30F615 /* PopOut */ = {
 			isa = PBXGroup;
 			children = (
+				BB66832E6F6C6A731A0F5662,
 				25A5A741668A5ECCF36B53A4,
 				0D60DDEEF20B19BD20EA575F,
 				4BE1A6D7251DEE9FD9C8D62C,
@@ -481,6 +484,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				21F59D56863A199A82669D74 /* OnboardingView.swift in Sources */,
 				20E45B07CDD28153CA20922F /* PopOutApp.swift in Sources */,
 				A0FC6F450EC16B119DB2C8C6 /* Theme.swift in Sources */,
 				7C4F404FB302E33403C0778A /* SpriteCanvas.swift in Sources */,

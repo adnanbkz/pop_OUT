@@ -3,6 +3,7 @@ import XCTest
 /// Drives the real app on a simulator to check what the screens show. Every launch uses its own
 /// throwaway data (see AppDelegate.launchStore), so tests never touch the app's real data.
 final class PopOutUITests: XCTestCase {
+    // Generous waits: the first test after a build can run on a busy Simulator.
     private var app: XCUIApplication!
 
     override func setUp() {
@@ -15,9 +16,15 @@ final class PopOutUITests: XCTestCase {
     }
 
     /// `fresh` starts like a first install; otherwise the data of the previous launch stays.
-    private func launch(fresh: Bool = true, _ extra: [String] = []) {
+    /// A fresh launch closes the welcome sheet unless the test wants to look at it.
+    private func launch(fresh: Bool = true, keepWelcome: Bool = false, _ extra: [String] = []) {
         app.launchArguments = ["-popout-data", "uitests", "-popout-lang", "en"] + (fresh ? ["-popout-fresh"] : []) + extra
         app.launch()
+        if fresh && !keepWelcome {
+            let start = app.buttons["Get started"]
+            XCTAssertTrue(start.waitForExistence(timeout: 10), "a first launch shows the welcome")
+            start.tap()
+        }
     }
 
     /// A button whose label contains `text` (a symbol next to the text may add a word).
@@ -28,13 +35,13 @@ final class PopOutUITests: XCTestCase {
     /// Taps "Start Focus" and answers iOS's notification question if it shows up.
     private func startFocus() {
         let start = button("Start Focus")
-        XCTAssertTrue(start.waitForExistence(timeout: 5))
+        XCTAssertTrue(start.waitForExistence(timeout: 15))
         start.tap()
         let alert = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
         if alert.waitForExistence(timeout: 3) {
             alert.buttons.element(boundBy: 0).tap()
         }
-        XCTAssertTrue(button("End Session").waitForExistence(timeout: 5))
+        XCTAssertTrue(button("End Session").waitForExistence(timeout: 15))
     }
 
     /// Closes a confirmation dialog without choosing. Newer iOS shows it as a popover with no
@@ -55,7 +62,7 @@ final class PopOutUITests: XCTestCase {
     func testSettingsHasNoNudgeOnlyTimings() {
         launch()
         openTab("Settings")
-        XCTAssertTrue(app.switches["Haptics"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.switches["Haptics"].waitForExistence(timeout: 15))
         XCTAssertFalse(app.staticTexts["Grace delay"].exists)
         XCTAssertFalse(app.staticTexts["Repeat nudge"].exists)
         XCTAssertFalse(app.staticTexts["Idle pause"].exists)
@@ -67,7 +74,7 @@ final class PopOutUITests: XCTestCase {
         launch()
         openTab("Profiles")
         let timerOnly = app.buttons["Timer only"]
-        XCTAssertTrue(timerOnly.waitForExistence(timeout: 5))
+        XCTAssertTrue(timerOnly.waitForExistence(timeout: 15))
         XCTAssertFalse(app.staticTexts["Allowed Apps"].exists)
         XCTAssertFalse(app.staticTexts["Blocked IPs / CIDR"].exists)
 
@@ -89,31 +96,48 @@ final class PopOutUITests: XCTestCase {
         openTab("Profiles")
         app.buttons["New Profile"].tap()
         let name = app.textFields.firstMatch
-        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        XCTAssertTrue(name.waitForExistence(timeout: 15))
         name.tap()
         name.typeText("Gym")
         app.buttons["Add"].tap()
 
         let trash = app.buttons["Delete profile"]
-        XCTAssertTrue(trash.waitForExistence(timeout: 5))
+        XCTAssertTrue(trash.waitForExistence(timeout: 15))
         trash.tap()
-        XCTAssertTrue(app.staticTexts["Delete Gym?"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Delete Gym?"].waitForExistence(timeout: 15))
         dismissDialog()
-        XCTAssertTrue(trash.waitForExistence(timeout: 5), "nothing is deleted without a yes")
+        XCTAssertTrue(trash.waitForExistence(timeout: 15), "nothing is deleted without a yes")
 
         // A session runs on Gym: its profile can't be deleted.
         openTab("Focus")
         startFocus()
         openTab("Profiles")
-        XCTAssertTrue(button("Gym").waitForExistence(timeout: 5))
+        XCTAssertTrue(button("Gym").waitForExistence(timeout: 15))
         XCTAssertFalse(app.buttons["Delete profile"].exists)
 
         openTab("Focus")
         button("End Session").tap()
         openTab("Profiles")
-        XCTAssertTrue(trash.waitForExistence(timeout: 5))
+        XCTAssertTrue(trash.waitForExistence(timeout: 15))
         trash.tap()
         app.buttons["Delete"].tap()
         XCTAssertFalse(button("Gym").waitForExistence(timeout: 2))
+    }
+
+    // MARK: - IOS-14: a welcome on the first launch only, honest about iOS
+
+    func testTheWelcomeShowsOnceAndExplainsWhatIOSAllows() {
+        launch(keepWelcome: true)
+        XCTAssertTrue(app.staticTexts["Welcome to pop_OUT"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["iOS doesn't let apps see which app you're using, so pop_OUT can't nudge you when you drift."].exists)
+        XCTAssertTrue(app.staticTexts["Notifications"].exists)
+        XCTAssertTrue(app.staticTexts["Needs a real iPhone"].exists, "Screen Time on the Simulator says so")
+        app.buttons["Get started"].tap()
+        XCTAssertFalse(app.staticTexts["Welcome to pop_OUT"].waitForExistence(timeout: 2))
+
+        app.terminate()
+        launch(fresh: false)
+        XCTAssertTrue(app.tabBars.buttons["Focus"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.staticTexts["Welcome to pop_OUT"].waitForExistence(timeout: 2), "only once")
     }
 }

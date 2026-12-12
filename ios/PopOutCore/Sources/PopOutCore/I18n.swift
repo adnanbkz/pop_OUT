@@ -122,7 +122,16 @@ public enum I18n {
         "presets_enable_screentime": "Enable Screen Time",
         "presets_delete_title": "Delete {name}?",
         "presets_delete_message": "This profile and its Screen Time picks will be removed from this iPhone.",
-        "a11y_delete_profile": "Delete profile"
+        "a11y_delete_profile": "Delete profile",
+        "perm_open_settings": "Open Settings",
+        "perm_denied_note": "Not allowed yet",
+        "perm_off_note": "Off in iOS Settings",
+        "onb_title": "Welcome to pop_OUT",
+        "onb_point_timer": "Focus with a timer and your pet. Everything stays on this iPhone.",
+        "onb_point_shield": "Screen Time can shield distracting apps while you focus.",
+        "onb_point_limit": "iOS doesn't let apps see which app you're using, so pop_OUT can't nudge you when you drift.",
+        "onb_point_alerts": "Notifications tell you when a session or break ends, even in another app.",
+        "onb_start": "Get started"
     ]
 
     private static let es: [String: String] = [
@@ -246,7 +255,16 @@ public enum I18n {
         "presets_enable_screentime": "Activar Tiempo de uso",
         "presets_delete_title": "¿Eliminar {name}?",
         "presets_delete_message": "Este perfil y sus apps elegidas en Tiempo de uso se borrarán de este iPhone.",
-        "a11y_delete_profile": "Eliminar perfil"
+        "a11y_delete_profile": "Eliminar perfil",
+        "perm_open_settings": "Abrir Ajustes",
+        "perm_denied_note": "Aún no permitido",
+        "perm_off_note": "Desactivado en Ajustes de iOS",
+        "onb_title": "Te damos la bienvenida a pop_OUT",
+        "onb_point_timer": "Concéntrate con un temporizador y tu mascota. Todo se queda en este iPhone.",
+        "onb_point_shield": "Tiempo de uso puede bloquear las apps que te distraen mientras te concentras.",
+        "onb_point_limit": "iOS no deja que las apps vean qué app usas, así que pop_OUT no puede avisarte cuando te distraes.",
+        "onb_point_alerts": "Las notificaciones te avisan cuando termina una sesión o un descanso, aunque estés en otra app.",
+        "onb_start": "Empezar"
     ]
 
     private static let zh: [String: String] = [
@@ -370,7 +388,16 @@ public enum I18n {
         "presets_enable_screentime": "开启屏幕使用时间",
         "presets_delete_title": "删除“{name}”？",
         "presets_delete_message": "此模式及其在“屏幕使用时间”中选择的应用将从这台 iPhone 上移除。",
-        "a11y_delete_profile": "删除模式"
+        "a11y_delete_profile": "删除模式",
+        "perm_open_settings": "打开设置",
+        "perm_denied_note": "尚未允许",
+        "perm_off_note": "已在 iOS 设置中关闭",
+        "onb_title": "欢迎使用 pop_OUT",
+        "onb_point_timer": "用计时器和宠物一起专注。所有数据都只保存在这台 iPhone 上。",
+        "onb_point_shield": "专注期间，“屏幕使用时间”可以屏蔽让你分心的应用。",
+        "onb_point_limit": "iOS 不允许应用查看你正在使用哪个应用，所以 pop_OUT 无法在你分心时提醒你。",
+        "onb_point_alerts": "即使你在使用其他应用，通知也会告诉你专注或休息何时结束。",
+        "onb_start": "开始使用"
     ]
 
     private static let ar: [String: String] = [
@@ -494,7 +521,16 @@ public enum I18n {
         "presets_enable_screentime": "تفعيل مدة استخدام الجهاز",
         "presets_delete_title": "حذف {name}؟",
         "presets_delete_message": "سيُحذف هذا الملف والتطبيقات التي اخترتها له في «مدة استخدام الجهاز» من هذا الـ iPhone.",
-        "a11y_delete_profile": "حذف الملف"
+        "a11y_delete_profile": "حذف الملف",
+        "perm_open_settings": "فتح الإعدادات",
+        "perm_denied_note": "لم يُسمح به بعد",
+        "perm_off_note": "متوقف في إعدادات iOS",
+        "onb_title": "مرحبًا بك في pop_OUT",
+        "onb_point_timer": "ركّز مع مؤقت ورفيقك. كل شيء يبقى على هذا الـ iPhone.",
+        "onb_point_shield": "يمكن لـ«مدة استخدام الجهاز» حجب التطبيقات المشتتة أثناء تركيزك.",
+        "onb_point_limit": "لا يسمح iOS للتطبيقات بمعرفة التطبيق الذي تستخدمه، لذلك لا يستطيع pop_OUT تنبيهك عندما تتشتت.",
+        "onb_point_alerts": "تخبرك الإشعارات عند انتهاء جلسة أو استراحة، حتى وأنت في تطبيق آخر.",
+        "onb_start": "ابدأ"
     ]
 
     private static let fr: [String: String] = [
@@ -618,7 +654,16 @@ public enum I18n {
         "presets_enable_screentime": "Activer Temps d'écran",
         "presets_delete_title": "Supprimer {name} ?",
         "presets_delete_message": "Ce profil et ses apps choisies dans Temps d'écran seront supprimés de cet iPhone.",
-        "a11y_delete_profile": "Supprimer le profil"
+        "a11y_delete_profile": "Supprimer le profil",
+        "perm_open_settings": "Ouvrir Réglages",
+        "perm_denied_note": "Pas encore autorisé",
+        "perm_off_note": "Désactivé dans les Réglages iOS",
+        "onb_title": "Bienvenue dans pop_OUT",
+        "onb_point_timer": "Concentrez-vous avec un minuteur et votre compagnon. Tout reste sur cet iPhone.",
+        "onb_point_shield": "Temps d'écran peut bloquer les apps qui vous distraient pendant la concentration.",
+        "onb_point_limit": "iOS ne laisse pas les apps voir quelle app vous utilisez : pop_OUT ne peut donc pas vous relancer quand vous décrochez.",
+        "onb_point_alerts": "Les notifications vous préviennent à la fin d'une session ou d'une pause, même dans une autre app.",
+        "onb_start": "Commencer"
     ]
 
     private static let tables: [Lang: [String: String]] = [

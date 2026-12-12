@@ -226,6 +226,19 @@ final class AppRuntime {
         }
     }
 
+    /// The header pill says "Ready" when the iPhone can do what the profile needs.
+    var isSetupReady: Bool {
+        SetupReadiness.isReady(
+            mode: sessionPreset.blockMode,
+            notifications: notifications.permission,
+            screenTime: screenTime.permission
+        )
+    }
+
+    func finishOnboarding() {
+        updateSettings { $0.onboardingDone = true }
+    }
+
     private func permissionsChanged() {
         if session.active { send(.refresh) }
     }
@@ -281,6 +294,11 @@ final class AppRuntime {
     }
 
     func startFocusSession(task: String, durationMin: Int) {
+        // The first Start asks for notifications; once allowed, the session's alerts are
+        // scheduled again (permissionsChanged), so this one ends with an alert too.
+        if SetupReadiness.asksForNotificationsAtStart(notifications.permission) {
+            notifications.requestAuthorization()
+        }
         send(.start(task: task, durationMin: durationMin, presetId: activePreset.id))
         triggerHaptic(.medium)
     }
@@ -448,6 +466,8 @@ final class AppRuntime {
         }
         if let tabRaw = valueAfter("-popout-tab"), let tab = AppTab(rawValue: tabRaw) {
             selectedTab = tab
+            // Screenshots of a tab skip the welcome sheet.
+            settings.onboardingDone = true
         }
         if let themeRaw = valueAfter("-popout-theme"), let theme = AppThemeMode(rawValue: themeRaw) {
             settings.theme = theme
