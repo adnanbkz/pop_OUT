@@ -1,6 +1,6 @@
 #!/bin/bash
 # Checks the things App Store Connect rejects on upload, so CI finds them first.
-# Usage: ios/scripts/check-store-readiness.sh path/to/PopOut.app
+# Usage: ios/scripts/check-store-readiness.sh path/to/Release-iphonesimulator/PopOut.app (a Release build)
 # Uses only tools that ship with macOS (plutil, PlistBuddy, sips). Exits 1 and lists every problem.
 set -uo pipefail
 
@@ -13,7 +13,7 @@ pass() { echo "ok:   $1"; }
 
 # App Store Connect refuses icons with an alpha channel (ITMS-90717).
 for icon in "$IOS_DIR"/PopOut/Assets.xcassets/AppIcon.appiconset/*.png; do
-  if sips -g hasAlpha "$icon" | grep -q "hasAlpha: no"; then
+  if sips -g hasAlpha "$icon" | grep "hasAlpha: no" >/dev/null; then
     pass "icon has no alpha: $(basename "$icon")"
   else
     fail "icon has an alpha channel: $icon"
@@ -84,6 +84,14 @@ if [ -n "$launch_color" ] && [ -d "$IOS_DIR/PopOut/Assets.xcassets/$launch_color
   pass "launch screen uses the $launch_color colour"
 else
   fail "UILaunchScreen.UIColorName must name a colour set in Assets.xcassets"
+fi
+
+# Screenshot launch arguments (-popout-demo-stats replaces real stats) must stay in Debug builds.
+executable="$(plutil -extract CFBundleExecutable raw "$APP/Info.plist" 2>/dev/null)"
+if LC_ALL=C grep -a -F -- "-popout-demo-stats" "$APP/$executable" >/dev/null; then
+  fail "screenshot launch arguments are compiled into $executable (expected only in Debug)"
+else
+  pass "no screenshot launch arguments in $executable"
 fi
 
 if [ "$problems" -gt 0 ]; then

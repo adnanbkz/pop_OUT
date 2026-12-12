@@ -33,7 +33,9 @@ final class AppRuntime: ObservableObject {
         notifications.refreshStatus()
         screenTime.refreshStatus()
         liveActivity.refreshAvailability()
+        #if DEBUG
         applyLaunchArgumentsIfPresent()
+        #endif
     }
 
     var allPets: [PetDescriptor] {
@@ -327,7 +329,9 @@ final class AppRuntime: ObservableObject {
         Int64(Date().timeIntervalSince1970 * 1000)
     }
 
-    /// Optional simulator/UI-test launch arguments (no effect during normal user launches).
+    #if DEBUG
+    /// Launch arguments for simulator screenshots (-popout-tab, -popout-demo-stats, ...).
+    /// Debug builds only: demo stats replace real ones, so this code must never ship.
     private func applyLaunchArgumentsIfPresent() {
         let args = ProcessInfo.processInfo.arguments
         func valueAfter(_ flag: String) -> String? {
@@ -375,4 +379,5 @@ final class AppRuntime: ObservableObject {
             startForegroundClock()
         }
     }
+    #endif
 }
