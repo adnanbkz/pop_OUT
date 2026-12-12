@@ -367,7 +367,7 @@ struct FocusView: View {
                     Text(I18n.t(lang, "focus_stop"))
                         .font(.system(size: 14, weight: .semibold))
                 }
-                .foregroundStyle(.white)
+                .foregroundStyle(palette.onDanger)
                 .frame(maxWidth: .infinity)
                 .frame(height: 52)
                 .background(Capsule().fill(palette.danger))
