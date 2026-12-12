@@ -18,13 +18,13 @@ Native **Kotlin + Jetpack Compose + Material 3** Android companion for `pop_OUT`
 
 ## Build & Test
 
-Requires **JDK 21** and **Android SDK 35** (`minSdk = 26`, `targetSdk = 35`):
+Requires **JDK 21** and **Android SDK 36** (`minSdk = 26`, `targetSdk = 36`). The Gradle wrapper downloads the right Gradle (8.14.3) the first time:
 
 ```bash
 cd android
-gradle testDebugUnitTest
-gradle lintDebug
-gradle assembleDebug
+./gradlew testDebugUnitTest
+./gradlew lintDebug
+./gradlew assembleDebug
 ```
 
 The installable APK is generated at `android/app/build/outputs/apk/debug/app-debug.apk`.

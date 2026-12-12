@@ -1,5 +1,6 @@
 package io.github.adnanbkz.popout.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -129,6 +130,10 @@ fun PopOutApp(
                 AppRuntime.testFloatingPet(context)
             }
         }
+
+        // Back from another tab returns to Focus first (works with Android's predictive back);
+        // from Focus it leaves the app as usual.
+        BackHandler(enabled = currentTab != NavTab.FOCUS) { currentTab = NavTab.FOCUS }
 
         Scaffold(
             containerColor = palette.bg,
