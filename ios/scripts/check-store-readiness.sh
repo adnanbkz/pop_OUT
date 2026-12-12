@@ -20,6 +20,33 @@ for icon in "$IOS_DIR"/PopOut/Assets.xcassets/AppIcon.appiconset/*.png; do
   fi
 done
 
+# Every bundle needs a privacy manifest; the app must give a reason for UserDefaults (ITMS-91053).
+for bundle in "$APP" "$APP"/PlugIns/*.appex; do
+  manifest="$bundle/PrivacyInfo.xcprivacy"
+  name="$(basename "$bundle")"
+  if [ ! -f "$manifest" ]; then
+    fail "no PrivacyInfo.xcprivacy in $name"
+  elif ! plutil -lint -s "$manifest"; then
+    fail "PrivacyInfo.xcprivacy in $name is not a valid plist"
+  elif [ "$(plutil -extract NSPrivacyTracking raw "$manifest")" != "false" ]; then
+    fail "$name: NSPrivacyTracking must be false"
+  else
+    pass "privacy manifest in $name"
+  fi
+done
+declares_defaults=no
+count="$(plutil -extract NSPrivacyAccessedAPITypes raw "$APP/PrivacyInfo.xcprivacy" 2>/dev/null || echo 0)"
+for ((i = 0; i < count; i++)); do
+  type="$(plutil -extract "NSPrivacyAccessedAPITypes.$i.NSPrivacyAccessedAPIType" raw "$APP/PrivacyInfo.xcprivacy")"
+  reason="$(plutil -extract "NSPrivacyAccessedAPITypes.$i.NSPrivacyAccessedAPITypeReasons.0" raw "$APP/PrivacyInfo.xcprivacy")"
+  [ "$type" = "NSPrivacyAccessedAPICategoryUserDefaults" ] && [ "$reason" = "CA92.1" ] && declares_defaults=yes
+done
+if [ "$declares_defaults" = yes ]; then
+  pass "app declares UserDefaults with reason CA92.1"
+else
+  fail "app privacy manifest does not declare UserDefaults with reason CA92.1"
+fi
+
 if [ "$problems" -gt 0 ]; then
   echo "$problems problem(s) found."
   exit 1

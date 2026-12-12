@@ -27,6 +27,8 @@
 		EFCAEC5485A85D213467E48C /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F0E0D8DBC09C3A05422655E4 /* Assets.xcassets */; };
 		FC0D4AE324C9E60F6B450B84 /* Pets in Resources */ = {isa = PBXBuildFile; fileRef = 971BD4FBEBD84213E15D59BC /* Pets */; };
 		4315F77652192B67484970ED /* Pets in Resources */ = {isa = PBXBuildFile; fileRef = F81F981D4B421451D63FE68C /* Pets */; };
+		87F574739B135D9A89B837D6 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = B23B2DC9CCAFE2C3C9F28CCD /* PrivacyInfo.xcprivacy */; };
+		5F21AC2ED84C371F7E7B020D /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 7B3866FF0EE37B5AC3FF9D67 /* PrivacyInfo.xcprivacy */; };
 		06872E55F750D8A7CF497FC3 /* PopOutCore in Frameworks */ = {isa = PBXBuildFile; productRef = 916E1B58C285BE87B633D511 /* PopOutCore */; };
 		9CB22204A1774F57B3F2A66F /* PopOutWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = EB0A1B7B7CB787B80EFEB10C /* PopOutWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
@@ -79,6 +81,8 @@
 		F81F981D4B421451D63FE68C /* Pets */ = {isa = PBXFileReference; lastKnownFileType = folder; path = "PopOutWidgets/Resources/Pets"; sourceTree = "<group>"; };
 		40EC02C1BC319B85F98C16C2 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "PopOut/Info.plist"; sourceTree = "<group>"; };
 		5788B021FE3971B022318575 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "PopOutWidgets/Info.plist"; sourceTree = "<group>"; };
+		B23B2DC9CCAFE2C3C9F28CCD /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = "PopOut/PrivacyInfo.xcprivacy"; sourceTree = "<group>"; };
+		7B3866FF0EE37B5AC3FF9D67 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = "PopOutWidgets/PrivacyInfo.xcprivacy"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -137,6 +141,7 @@
 				F0E0D8DBC09C3A05422655E4,
 				971BD4FBEBD84213E15D59BC,
 				40EC02C1BC319B85F98C16C2,
+				B23B2DC9CCAFE2C3C9F28CCD,
 			);
 			name = PopOut;
 			sourceTree = "<group>";
@@ -149,6 +154,7 @@
 				E2ADA282BCE75386F1612646,
 				F81F981D4B421451D63FE68C,
 				5788B021FE3971B022318575,
+				7B3866FF0EE37B5AC3FF9D67,
 			);
 			name = PopOutWidgets;
 			sourceTree = "<group>";
@@ -234,6 +240,7 @@
 			files = (
 				EFCAEC5485A85D213467E48C /* Assets.xcassets in Resources */,
 				FC0D4AE324C9E60F6B450B84 /* Pets in Resources */,
+				87F574739B135D9A89B837D6 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -242,6 +249,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				4315F77652192B67484970ED /* Pets in Resources */,
+				5F21AC2ED84C371F7E7B020D /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
