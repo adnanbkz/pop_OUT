@@ -113,7 +113,8 @@ export const MAX_SHEET_CHARS = 1_500_000;
 /**
  * Load an image file, check it fits the grid, and shrink it for storage: cells of at most
  * STORED_FRAME px, saved as WebP (a browser that can't write WebP gives PNG). A 1024×1280
- * PNG of about 1 MB becomes a few hundred KB. Returns the picture and the manifest to store.
+ * PNG of about 1 MB becomes a few hundred KB; pixel art, kept lossless, far less.
+ * Returns the picture and the manifest to store.
  */
 export async function normalizeSheet(file: Blob, manifest: PetManifest): Promise<{ manifest: PetManifest; sheetUrl: string }> {
   const bitmap = await createImageBitmap(file).catch(() => {
@@ -138,7 +139,9 @@ export async function normalizeSheet(file: Blob, manifest: PetManifest): Promise
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
   bitmap.close();
-  const blob = await canvas.convertToBlob({ type: 'image/webp', quality: 0.9 });
+  // Pixel art is saved lossless (Chrome writes lossless WebP at quality 1): lossy compression
+  // smears its hard edges and, on flat colours like these, even makes the file bigger.
+  const blob = await canvas.convertToBlob({ type: 'image/webp', quality: manifest.pixelated ? 1 : 0.9 });
   const sheetUrl = await new Promise<string>((resolve, reject) => {
     const r = new FileReader();
     r.onload = () => resolve(r.result as string);

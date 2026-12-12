@@ -64,3 +64,52 @@ test('an imported pet.json can ask for pixel art, but only with true', () => {
   assert.equal(validateManifest({ ...manifestFor('Px'), pixelated: 'yes' }).pixelated, undefined);
   assert.equal(validateManifest(manifestFor('Plain')).pixelated, undefined);
 });
+
+// EXT-U3: lossy WebP smeared the hard edges of imported pixel art (and made it bigger).
+test('imported pixel art is stored as lossless WebP with hard edges, other pets as lossy WebP', async () => {
+  const g = globalThis as any;
+  const saved = { createImageBitmap: g.createImageBitmap, OffscreenCanvas: g.OffscreenCanvas, FileReader: g.FileReader };
+  const encoded: { type: string; quality: number; smoothing: boolean }[] = [];
+  // Just enough of a browser to run normalizeSheet: it records how the sheet is drawn and saved.
+  g.createImageBitmap = async () => ({ width: 1024, height: 1280, close() {} });
+  g.OffscreenCanvas = class {
+    ctx = { imageSmoothingEnabled: true, imageSmoothingQuality: 'low', drawImage() {} };
+    width: number;
+    height: number;
+    constructor(width: number, height: number) {
+      this.width = width;
+      this.height = height;
+    }
+    getContext() {
+      return this.ctx;
+    }
+    async convertToBlob(opts: { type: string; quality: number }) {
+      encoded.push({ ...opts, smoothing: this.ctx.imageSmoothingEnabled });
+      return new Blob(['sheet'], { type: opts.type });
+    }
+  };
+  g.FileReader = class {
+    result: string | null = null;
+    onload: () => void = () => {};
+    onerror: () => void = () => {};
+    readAsDataURL(blob: Blob) {
+      void blob.arrayBuffer().then((b) => {
+        this.result = `data:${blob.type};base64,${Buffer.from(b).toString('base64')}`;
+        this.onload();
+      });
+    }
+  };
+  try {
+    const sheet = new Blob(['png']);
+    const pixel = await pets.normalizeSheet(sheet, validateManifest({ ...manifestFor('Bitty'), pixelated: true }));
+    const smooth = await pets.normalizeSheet(sheet, validateManifest(manifestFor('Kuma')));
+    assert.deepEqual(encoded, [
+      { type: 'image/webp', quality: 1, smoothing: false },
+      { type: 'image/webp', quality: 0.9, smoothing: true },
+    ]);
+    assert.equal(pixel.manifest.frameWidth, 192);
+    assert.match(smooth.sheetUrl, /^data:image\/webp;base64,/);
+  } finally {
+    Object.assign(g, saved);
+  }
+});

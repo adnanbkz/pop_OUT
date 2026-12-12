@@ -339,6 +339,69 @@ test('an imported 1024×1280 sheet is stored as a small WebP with 192 px cells',
   await opt.close();
 });
 
+// EXT-U3: imported pixel art was saved as lossy WebP, which smeared its hard edges.
+test('an imported pixel-art pet is stored lossless: every pixel as drawn', async () => {
+  const opt = await open(`chrome-extension://${extId}/options/options.html`);
+  await opt.waitForSelector('.petCard');
+  // Pixel art made on the spot: 16 px blocks of flat colour, with transparent gaps.
+  const png = await opt.evaluate(async () => {
+    const c = new OffscreenCanvas(1024, 1280);
+    const g = c.getContext('2d')!;
+    const palette = ['#1b1b3a', '#f2c14e', '#f78154', '#4d9078', '#b4436c', '#ffffff'];
+    for (let y = 0; y < 1280; y += 16) {
+      for (let x = 0; x < 1024; x += 16) {
+        const n = (x * 7 + y * 13 + ((x * y) >> 9)) % 9;
+        if (n >= palette.length) continue; // transparent
+        g.fillStyle = palette[n];
+        g.fillRect(x, y, 16, 16);
+      }
+    }
+    const bytes = new Uint8Array(await (await c.convertToBlob({ type: 'image/png' })).arrayBuffer());
+    let binary = '';
+    for (const b of bytes) binary += String.fromCharCode(b);
+    return btoa(binary);
+  });
+  const manifest = {
+    format: 1, id: 'pixie', name: 'Pixie', sheet: 'sprites.png', frameWidth: 256, frameHeight: 256, frames: 4, fps: 6,
+    rows: { idle: 0, happy: 1, alert: 2, annoyed: 3, celebrate: 4 }, pixelated: true,
+  };
+  await opt.setInputFiles('#petSheet', { name: 'sprites.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') });
+  await opt.setInputFiles('#petJson', { name: 'pet.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(manifest)) });
+  await opt.click('#importBtn');
+  await waitFor('the import', () => opt.textContent('#importMsg'), (text) => !!text);
+  assert.equal(await opt.textContent('#importMsg'), 'Pet added!');
+
+  const sheet = await probe.evaluate(async () => (await chrome.storage.local.get('pet:pixie'))['pet:pixie'] as string);
+  assert.match(sheet, /^data:image\/webp;base64,/);
+  // The stored picture against the same hard-edged shrink to 192 px cells, pixel by pixel.
+  const result = await opt.evaluate(async ({ png, sheet }) => {
+    const W = 768;
+    const H = 960;
+    const pixels = async (blob: Blob) => {
+      const c = new OffscreenCanvas(W, H);
+      const g = c.getContext('2d')!;
+      g.imageSmoothingEnabled = false;
+      g.drawImage(await createImageBitmap(blob), 0, 0, W, H);
+      return g.getImageData(0, 0, W, H).data;
+    };
+    const want = await pixels(await (await fetch(`data:image/png;base64,${png}`)).blob());
+    const stored = await (await fetch(sheet)).blob();
+    const got = await pixels(stored);
+    let off = 0;
+    for (let i = 0; i < want.length; i += 4) {
+      if (want[i + 3] === 0 && got[i + 3] === 0) continue; // empty either way
+      if ([0, 1, 2, 3].some((k) => want[i + k] !== got[i + k])) off++;
+    }
+    return { off, bytes: stored.size };
+  }, { png, sheet });
+  assert.equal(result.off, 0, 'no pixel changed');
+  assert.ok(result.bytes < 60_000, `small too: ${result.bytes} bytes`);
+
+  await opt.locator('.petCard', { hasText: 'Pixie' }).locator('button.danger').click();
+  await waitFor('the removal', () => probe.evaluate(() => chrome.storage.local.getBytesInUse('pet:pixie')), (n) => n === 0);
+  await opt.close();
+});
+
 // EXT-U3: ten companions in three styles, like the website and the other apps.
 test('Settings shows all ten pets, filtered by style, pixel art kept sharp', async () => {
   const opt = await open(`chrome-extension://${extId}/options/options.html`);
