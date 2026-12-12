@@ -35,6 +35,21 @@ test('the guard catches a remote font, a CDN script, a tracking pixel and a fetc
   expect(externalLoads('<link rel="canonical" href="https://adnanbkz.github.io/pop_OUT/">')).toEqual([]);
 });
 
+test('the site and the demo keep nothing but the language choice (SIT-12)', () => {
+  // The privacy policy promises exactly this: one "popout.lang" entry in the browser, nothing else.
+  for (const folder of FOLDERS) {
+    for (const file of listFiles(join(REPO_ROOT, folder), ['.html', '.js'])) {
+      const src = readFileSync(file, 'utf8');
+      const name = relative(REPO_ROOT, file);
+      expect(src, name).not.toMatch(/sessionStorage|document\.cookie|indexedDB|caches\.open|serviceWorker/);
+      const writes = [...src.matchAll(/localStorage\.setItem\(\s*([^,]+),/g)].map((m) => m[1].trim());
+      if (!writes.length) continue;
+      expect(writes, name).toEqual(['LANG_KEY']);
+      expect(src, name).toContain("const LANG_KEY = 'popout.lang';");
+    }
+  }
+});
+
 test('the site checks also run when an app changes its pets (SIT-16)', () => {
   // claims.spec and perf.spec read these folders, so a pet renamed or removed in an app must run them.
   const yml = readFileSync(join(REPO_ROOT, '.github/workflows/site-checks.yml'), 'utf8');
