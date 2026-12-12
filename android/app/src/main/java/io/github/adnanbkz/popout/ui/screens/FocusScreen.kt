@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -29,6 +30,7 @@ import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -62,6 +64,7 @@ import androidx.compose.ui.unit.sp
 import io.github.adnanbkz.popout.core.CompanionBrain
 import io.github.adnanbkz.popout.core.FocusEngine
 import io.github.adnanbkz.popout.core.InsightsSummary
+import io.github.adnanbkz.popout.core.SessionHonesty
 import io.github.adnanbkz.popout.model.AppCategory
 import io.github.adnanbkz.popout.model.BlockMode
 import io.github.adnanbkz.popout.model.FocusSession
@@ -97,7 +100,8 @@ fun FocusScreen(
     onStartBreak5m: () -> Unit,
     onEndBreak: () -> Unit,
     onTestFloatingPet: () -> Unit,
-    onOpenPermissions: () -> Unit
+    onOpenPermissions: () -> Unit,
+    onOpenUsageAccess: () -> Unit
 ) {
     val palette = LocalPopOutPalette.current
     val lang = LocalLang.current
@@ -179,6 +183,8 @@ fun FocusScreen(
                     overlayMessage = overlayMessage,
                     hapticsEnabled = state.settings.hapticsEnabled,
                     idlePauseSec = state.settings.idlePauseSec,
+                    canDrawOverlays = permissions.overlay,
+                    onOpenUsageAccess = onOpenUsageAccess,
                     onStop = {
                         if (state.settings.hapticsEnabled) {
                             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -565,6 +571,8 @@ private fun RunningFocusContent(
     overlayMessage: OverlayMessage?,
     hapticsEnabled: Boolean,
     idlePauseSec: Int,
+    canDrawOverlays: Boolean,
+    onOpenUsageAccess: () -> Unit,
     onStop: () -> Unit,
     onStartBreak5m: () -> Unit,
     onEndBreak: () -> Unit
@@ -628,7 +636,34 @@ private fun RunningFocusContent(
                     )
                 }
 
-                if (shieldStatus.vpnActive || activePreset.blockMode != BlockMode.GENTLE) {
+                // Only claim protection that really works; without Usage Access say it's a plain timer.
+                val shieldOn = SessionHonesty.shieldOn(
+                    session = session,
+                    blockMode = activePreset.blockMode,
+                    canDrawOverlays = canDrawOverlays,
+                    vpnActive = shieldStatus.vpnActive
+                )
+                if (!session.tracking && !shieldOn) {
+                    Surface(shape = CircleShape, color = palette.warning.copy(alpha = 0.16f)) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Timer,
+                                contentDescription = null,
+                                tint = palette.warning,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = tr("focus_timer_only"),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = palette.warning
+                            )
+                        }
+                    }
+                } else if (shieldOn) {
                     Surface(shape = CircleShape, color = palette.accentContainer) {
                         Row(
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
@@ -690,54 +725,58 @@ private fun RunningFocusContent(
         }
     }
 
-    // Live App Radar Card
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = palette.surface,
-        border = BorderStroke(1.dp, palette.border),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+    if (!session.tracking) {
+        TimerOnlyCard(onOpenUsageAccess = onOpenUsageAccess)
+    } else {
+        // Live App Radar Card
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = palette.surface,
+            border = BorderStroke(1.dp, palette.border),
+            modifier = Modifier.fillMaxWidth()
         ) {
-            val activePkg = session.currentPkg
-            if (!activePkg.isNullOrBlank()) {
-                AppIconBadge(packageName = activePkg, size = 38.dp)
-            }
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = tr("focus_radar_active"),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = palette.textMuted
-                )
-                Text(
-                    text = session.currentAppLabel ?: tr("focus_radar_self"),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = palette.textPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            val (catLabel, catColor) = when (session.currentCategory) {
-                AppCategory.ALLOW, AppCategory.SELF -> tr("focus_cat_allow") to palette.accent
-                AppCategory.DISTRACT -> tr("focus_cat_distract") to palette.warning
-                AppCategory.BLOCKED -> tr("focus_cat_blocked") to palette.danger
-                AppCategory.NEUTRAL -> tr("focus_cat_neutral") to palette.textSecondary
-            }
-            Surface(
-                shape = CircleShape,
-                color = catColor.copy(alpha = 0.16f)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text(
-                    text = catLabel,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = catColor,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                )
+                val activePkg = session.currentPkg
+                if (!activePkg.isNullOrBlank()) {
+                    AppIconBadge(packageName = activePkg, size = 38.dp)
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = tr("focus_radar_active"),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = palette.textMuted
+                    )
+                    Text(
+                        text = session.currentAppLabel ?: tr("focus_radar_self"),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = palette.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                val (catLabel, catColor) = when (session.currentCategory) {
+                    AppCategory.ALLOW, AppCategory.SELF -> tr("focus_cat_allow") to palette.accent
+                    AppCategory.DISTRACT -> tr("focus_cat_distract") to palette.warning
+                    AppCategory.BLOCKED -> tr("focus_cat_blocked") to palette.danger
+                    AppCategory.NEUTRAL -> tr("focus_cat_neutral") to palette.textSecondary
+                }
+                Surface(
+                    shape = CircleShape,
+                    color = catColor.copy(alpha = 0.16f)
+                ) {
+                    Text(
+                        text = catLabel,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = catColor,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                    )
+                }
             }
         }
     }
@@ -796,6 +835,54 @@ private fun RunningFocusContent(
     }
 }
 
+/** Shown instead of the app radar when pop_OUT can't see apps: says so plainly and offers the fix. */
+@Composable
+private fun TimerOnlyCard(onOpenUsageAccess: () -> Unit) {
+    val palette = LocalPopOutPalette.current
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = palette.surface,
+        border = BorderStroke(1.dp, palette.warning.copy(alpha = 0.45f)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Timer,
+                    contentDescription = null,
+                    tint = palette.warning,
+                    modifier = Modifier.size(18.dp)
+                )
+                Text(
+                    text = tr("focus_timer_only"),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = palette.textPrimary
+                )
+            }
+            Text(
+                text = tr("focus_timer_only_body"),
+                style = MaterialTheme.typography.bodyMedium,
+                color = palette.textSecondary
+            )
+            FilledTonalButton(
+                onClick = onOpenUsageAccess,
+                shape = CircleShape,
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) {
+                Text(text = tr("focus_enable_usage"), style = MaterialTheme.typography.labelLarge)
+            }
+        }
+    }
+}
+
 @Composable
 private fun CompletedFocusCard(
     session: FocusSession,
@@ -828,6 +915,17 @@ private fun CompletedFocusCard(
                 style = MaterialTheme.typography.headlineMedium,
                 color = palette.textPrimary
             )
+            if (sum.untrackedSec > 0) {
+                // Time counted without seeing apps is labelled, so the stats stay honest.
+                Surface(shape = CircleShape, color = palette.warning.copy(alpha = 0.16f)) {
+                    Text(
+                        text = tr("focus_timer_only"),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = palette.warning,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                    )
+                }
+            }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)

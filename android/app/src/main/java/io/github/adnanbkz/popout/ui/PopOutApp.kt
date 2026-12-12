@@ -12,6 +12,7 @@ import androidx.compose.material.icons.rounded.Pets
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -21,6 +22,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -36,6 +38,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.adnanbkz.popout.core.FocusEngine
+import io.github.adnanbkz.popout.core.SessionHonesty
+import io.github.adnanbkz.popout.model.BlockMode
 import io.github.adnanbkz.popout.service.AppRuntime
 import io.github.adnanbkz.popout.service.FocusShieldVpnService
 import io.github.adnanbkz.popout.service.PermissionSnapshot
@@ -77,6 +81,8 @@ fun PopOutApp(
 
     var currentTab by rememberSaveable { mutableStateOf(NavTab.FOCUS) }
     var showPermissionsSheet by remember { mutableStateOf(false) }
+    // Task and minutes waiting for the user's answer about Usage Access.
+    var pendingStart by remember { mutableStateOf<Pair<String, Int>?>(null) }
 
     PopOutTheme(
         themeMode = persisted.settings.theme,
@@ -96,6 +102,16 @@ fun PopOutApp(
         }
         val insights = remember(persisted.stats) {
             FocusEngine.computeInsights(persisted.stats)
+        }
+
+        fun startSessionNow(task: String, mins: Int) {
+            if (activePreset.blockMode == BlockMode.STRICT_SHIELD &&
+                (activePreset.blockApps.isNotEmpty() || activePreset.blockIps.isNotEmpty()) &&
+                !PermissionsHelper.isVpnPrepared(context)
+            ) {
+                onRequestVpnPermission()
+            }
+            AppRuntime.startFocusSession(context, task, mins)
         }
 
         fun handleTestFloatingPet() {
@@ -161,20 +177,20 @@ fun PopOutApp(
                         overlayMessage = overlayMsg,
                         onSelectPreset = AppRuntime::setActivePreset,
                         onStartSession = { task, mins ->
-                            if (activePreset.blockMode == io.github.adnanbkz.popout.model.BlockMode.STRICT_SHIELD &&
-                                (activePreset.blockApps.isNotEmpty() || activePreset.blockIps.isNotEmpty()) &&
-                                !PermissionsHelper.isVpnPrepared(context)
-                            ) {
-                                onRequestVpnPermission()
+                            // Never start a "focus" session that silently can't see apps: ask first.
+                            if (SessionHonesty.mustAskBeforeStart(PermissionsHelper.hasUsageStatsPermission(context))) {
+                                pendingStart = task to mins
+                            } else {
+                                startSessionNow(task, mins)
                             }
-                            AppRuntime.startFocusSession(context, task, mins)
                         },
                         onStopSession = { AppRuntime.stopFocusSession(context) },
                         onResetCompleted = AppRuntime::resetCompletedSession,
                         onStartBreak5m = AppRuntime::startBreak5m,
                         onEndBreak = AppRuntime::endBreak,
                         onTestFloatingPet = ::handleTestFloatingPet,
-                        onOpenPermissions = { showPermissionsSheet = true }
+                        onOpenPermissions = { showPermissionsSheet = true },
+                        onOpenUsageAccess = onRequestUsagePermission
                     )
 
                     NavTab.PRESETS -> PresetsScreen(
@@ -224,6 +240,43 @@ fun PopOutApp(
                     )
                 }
             }
+        }
+
+        pendingStart?.let { (task, mins) ->
+            AlertDialog(
+                onDismissRequest = { pendingStart = null },
+                containerColor = palette.surface,
+                title = {
+                    Text(
+                        text = tr("usage_gate_title"),
+                        style = MaterialTheme.typography.titleLarge,
+                        color = palette.textPrimary
+                    )
+                },
+                text = {
+                    Text(
+                        text = tr("usage_gate_body"),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = palette.textSecondary
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        pendingStart = null
+                        onRequestUsagePermission()
+                    }) {
+                        Text(tr("usage_gate_allow"), color = palette.accent)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = {
+                        pendingStart = null
+                        startSessionNow(task, mins)
+                    }) {
+                        Text(tr("usage_gate_timer_only"), color = palette.textSecondary)
+                    }
+                }
+            )
         }
 
         if (showPermissionsSheet) {

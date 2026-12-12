@@ -227,7 +227,7 @@ class FocusSessionService : LifecycleService() {
         val s = AppRuntime.session.value
         if (!s.active) return
         val remMin = ((s.durationSec - s.focusedSec).coerceAtLeast(0) + 59) / 60
-        val key = "$remMin|${FocusShieldVpnService.status.value.vpnActive}|${AppRuntime.state.value.settings.lang}"
+        val key = "$remMin|${s.tracking}|${FocusShieldVpnService.status.value.vpnActive}|${AppRuntime.state.value.settings.lang}"
         if (key == lastNotifKey) return
         lastNotifKey = key
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -283,10 +283,10 @@ class FocusSessionService : LifecycleService() {
             .setSmallIcon(R.drawable.ic_stat_pet)
             .setContentTitle("$taskTitle · $timeText")
             .setContentText(
-                if (FocusShieldVpnService.status.value.vpnActive) {
-                    I18n.t(lang, "focus_shield_on")
-                } else {
-                    I18n.t(lang, "focus_remaining")
+                when {
+                    FocusShieldVpnService.status.value.vpnActive -> I18n.t(lang, "focus_shield_on")
+                    !s.tracking -> I18n.t(lang, "focus_timer_only")
+                    else -> I18n.t(lang, "focus_remaining")
                 }
             )
             .setOngoing(true)
