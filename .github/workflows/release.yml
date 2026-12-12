@@ -1,0 +1,166 @@
+name: Release
+
+# Builds the downloadable apps and attaches them to a draft GitHub Release.
+#
+# - Push a tag like v0.3.0: everything is built and a DRAFT release is created.
+#   Read it on GitHub, then press "Publish release" yourself.
+# - Pull requests that touch this file or desktop/: the extension and Linux packages are
+#   built as a check (no release). This is also the only CI the Linux app has.
+# - Run it by hand (Actions → Release → Run workflow): everything is built, no release.
+
+on:
+  push:
+    tags: ['v*.*.*']
+  pull_request:
+    paths:
+      - '.github/workflows/release.yml'
+      - '.github/scripts/check-versions.mjs'
+      - '.github/release-notes.md'
+      - 'desktop/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  versions:
+    name: Versions match
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # On a tag, every app must carry the tag's version; otherwise they must agree with each other.
+      - run: node .github/scripts/check-versions.mjs ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}
+
+  extension:
+    name: Browser extension
+    needs: versions
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: extension
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: extension/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - run: node build.mjs --firefox-amo
+      - name: Zip the three packages
+        run: |
+          version=$(node -p "require('./package.json').version")
+          mkdir -p ../out
+          for target in chrome firefox firefox-amo; do
+            (cd "dist/$target" && zip -qrX "../../../out/pop_OUT_${version}_extension-${target}.zip" .)
+          done
+          ls -l ../out
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: extension
+          path: out/*.zip
+          if-no-files-found: error
+          retention-days: 7
+
+  linux:
+    name: Linux (${{ matrix.arch }})
+    needs: versions
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Ubuntu 22.04 keeps the .deb installable on older distributions (older glibc).
+          - arch: amd64
+            runner: ubuntu-22.04
+          - arch: arm64
+            runner: ubuntu-22.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - name: Install the Tauri build libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
+      - name: Make sure Rust is installed
+        run: |
+          if ! command -v cargo >/dev/null; then
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+            echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          fi
+      - run: npm ci
+      - run: npm test
+      - name: Build the .deb
+        run: npm run build
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-${{ matrix.arch }}
+          path: desktop/src-tauri/target/release/bundle/deb/*.deb
+          if-no-files-found: error
+          retention-days: 7
+
+  windows:
+    name: Windows
+    needs: versions
+    # Pull requests that change windows/ already run this in the Windows Desktop Build workflow.
+    if: github.event_name != 'pull_request'
+    uses: ./.github/workflows/windows-desktop.yml
+
+  publish:
+    name: Draft GitHub Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [extension, linux, windows]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: artifacts
+      - name: Collect the files and their checksums
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          mkdir release
+          find artifacts -type f \( -name '*.zip' -o -name '*.deb' -o -name '*.msi' -o -name '*-setup.exe' \) -exec cp {} release/ \;
+          portable=$(find artifacts -type f -name 'pop-out-windows.exe' | head -n 1)
+          if [ -n "$portable" ]; then cp "$portable" "release/pop_OUT_${version}_x64_portable.exe"; fi
+          (cd release && sha256sum -- * > SHA256SUMS.txt && cat SHA256SUMS.txt)
+          sed "s/{{VERSION}}/${version}/g" .github/release-notes.md > notes.md
+      - name: Create the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # Draft, not prerelease: "latest" download links skip prereleases, and the owner publishes by hand.
+        run: >
+          gh release create "$GITHUB_REF_NAME" release/*
+          --repo "$GITHUB_REPOSITORY"
+          --draft
+          --verify-tag
+          --title "pop_OUT $GITHUB_REF_NAME · public beta"
+          --notes-file notes.md

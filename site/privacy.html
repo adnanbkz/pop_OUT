@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>pop_OUT — Privacy policy · Política de privacidad</title>
+  <meta name="description" content="pop_OUT does not collect, send, sell or share any data. Everything stays on your device." />
+  <link rel="icon" type="image/png" href="assets/icon.png" />
+  <!-- Same text as docs/PRIVACY.md. When you change one, change the other. -->
+  <style>
+    :root {
+      --bg: #fff4e8;
+      --surface: #f4e4d3;
+      --ink: #1f1b18;
+      --ink-muted: #6f6459;
+      --marker: #ffa7b9;
+      --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.6 var(--font-sans); }
+    main { max-width: 760px; margin: 0 auto; padding: 32px 20px 80px; }
+    nav { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 32px; }
+    nav a { color: var(--ink); font-weight: 600; text-decoration: none; }
+    nav .brand { display: flex; align-items: center; gap: 8px; margin-inline-end: auto; }
+    nav .lang { padding: 4px 12px; border-radius: 999px; background: var(--surface); font-size: 0.9rem; }
+    h1 { font-size: clamp(1.9rem, 5vw, 2.6rem); letter-spacing: -0.03em; line-height: 1.15; margin: 0 0 8px; }
+    h2 { font-size: 1.25rem; letter-spacing: -0.01em; margin: 36px 0 8px; }
+    .updated { color: var(--ink-muted); margin: 0 0 24px; }
+    .lead { font-size: 1.1rem; }
+    .lead strong { background: linear-gradient(transparent 60%, var(--marker) 60%); }
+    a { color: inherit; }
+    ul { padding-inline-start: 22px; }
+    li { margin: 6px 0; }
+    .table-wrap { overflow-x: auto; }
+    table { border-collapse: collapse; width: 100%; font-size: 0.95rem; }
+    th, td { text-align: start; vertical-align: top; padding: 10px 12px; border-bottom: 1px solid var(--surface); }
+    th { background: var(--surface); }
+    code { font-size: 0.9em; background: var(--surface); padding: 1px 5px; border-radius: 6px; }
+    hr { border: 0; border-top: 2px solid var(--surface); margin: 64px 0; }
+    .soon { color: var(--ink-muted); font-weight: 400; }
+  </style>
+</head>
+<body>
+  <main>
+    <nav aria-label="Site">
+      <a class="brand" href="index.html"><img src="assets/icon.png" alt="" width="24" height="24" /> pop_OUT</a>
+      <a class="lang" href="#en" lang="en">English</a>
+      <a class="lang" href="#es" lang="es">Español</a>
+    </nav>
+
+    <article id="en" lang="en">
+      <h1>Privacy policy</h1>
+      <p class="updated">Last updated: 12 December 2026</p>
+      <p class="lead">pop_OUT is a free, open-source focus companion. <strong>It does not collect, send, sell or share any data.</strong> There is no account, server, analytics, advertising or tracking. Everything pop_OUT knows stays on your device, and you can delete it at any time.</p>
+      <p>This policy covers every pop_OUT app: the browser extension, the Windows and Linux apps, the Android and iOS apps, and this website. The source code is public, so you can check every statement here: <a href="https://github.com/adnanbkz/pop_OUT">github.com/adnanbkz/pop_OUT</a>.</p>
+
+      <h2>What pop_OUT reads, and what it saves</h2>
+      <p>pop_OUT needs to know whether you're on something that belongs to your task, so it reads a few things <strong>on your device only</strong>:</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>App</th><th>What it reads while a session runs</th><th>What it saves on your device</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Browser extension</strong> (Chrome, Edge, Brave, Firefox)</td><td>The address of the active tab, to compare it with your preset. Whether you're idle.</td><td>Your settings, presets, imported pets and the session in progress (task name, goal and time), in the browser's local extension storage. It doesn't keep a browsing history. Stopping a session deletes it.</td></tr>
+            <tr><td><strong>Windows</strong></td><td>The name of the active app and its window title, kept only in memory. The title tells it which site is open in a browser tab. Whether you're idle.</td><td>Settings, presets, pets and daily focus statistics: minutes, and how many times each app or site <em>on your lists</em> pulled you away. Stored in your user folder (<code>%APPDATA%</code>). Window titles are never saved.</td></tr>
+            <tr><td><strong>Linux</strong></td><td>The app ID or window class and process ID of the active window. Never window titles, URLs or text.</td><td>Settings and your app lists, stored by the app on your computer.</td></tr>
+            <tr><td><strong>Android</strong> <span class="soon">(coming soon)</span></td><td>Which app is in the foreground (Usage access), so it can pause the timer when you leave your work apps.</td><td>Settings, profiles, pets and daily focus statistics, in the app's private storage.</td></tr>
+            <tr><td><strong>iOS</strong> <span class="soon">(coming soon)</span></td><td>Nothing directly. With Screen Time, Apple gives pop_OUT anonymous tokens for the apps you choose, so it never learns which apps they are.</td><td>Settings, profiles, pets and daily focus statistics, in the app's private storage.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2>Permissions, and why</h2>
+      <ul>
+        <li><strong>Browser extension:</strong>
+          <ul>
+            <li><em>Tabs</em> and <em>site access</em>: to see the active tab's address and to draw your pet on the page.</li>
+            <li><em>Idle</em>: to pause when you step away.</li>
+            <li><em>Alarms</em>: to wake up once a minute instead of running all the time.</li>
+            <li><em>Notifications</em>: a fallback message when the pet can't be drawn on a page.</li>
+            <li><em>Storage</em>: to keep your settings on your device.</li>
+          </ul>
+        </li>
+        <li><strong>Windows, optional Focus Shield:</strong> with your administrator consent it adds temporary entries to the Windows <em>hosts</em> file and firewall to block the sites and addresses you chose. pop_OUT removes them when the session ends. Emergency Restore removes them at any time.</li>
+        <li><strong>Android:</strong>
+          <ul>
+            <li><em>Usage access</em>: to see which app is open.</li>
+            <li><em>Display over other apps</em>: to show the floating pet.</li>
+            <li><em>Notifications</em>: for the session notice.</li>
+            <li><em>VPN</em>, only for Full Shield: a VPN that stays on your phone. The app has no internet permission and sends no traffic anywhere; it only blocks the apps and addresses you chose.</li>
+          </ul>
+        </li>
+        <li><strong>iOS:</strong>
+          <ul>
+            <li><em>Screen Time</em>: to shield the apps you chose.</li>
+            <li><em>Notifications</em> and <em>Live Activities</em>: to show the timer.</li>
+          </ul>
+        </li>
+      </ul>
+
+      <h2>Things outside pop_OUT</h2>
+      <ul>
+        <li><strong>Downloads and website.</strong> This website and the downloads are hosted on GitHub, which may log technical data such as IP addresses (<a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement">GitHub's privacy statement</a>). The website itself loads no fonts, scripts or images from anywhere else.</li>
+        <li><strong>Stores.</strong> The Chrome Web Store, Firefox Add-ons, Google Play and the App Store have their own privacy policies.</li>
+        <li><strong>Windows installer.</strong> If your PC doesn't have Microsoft Edge WebView2, the installer downloads it from Microsoft. The app itself never goes online.</li>
+      </ul>
+
+      <h2>Deleting your data</h2>
+      <p>In the browser, on Android and on iOS, uninstalling pop_OUT deletes everything it saved. On Windows and Linux the settings folder can stay after uninstalling. To remove it, delete the <code>io.github.adnanbkz.popout</code> folders in <code>%APPDATA%</code> and <code>%LOCALAPPDATA%</code> on Windows, or in <code>~/.local/share</code> on Linux. The Windows app can also reset its statistics from the Insights screen.</p>
+
+      <h2>Children</h2>
+      <p>pop_OUT collects no personal data from anyone, including children.</p>
+
+      <h2>Changes and contact</h2>
+      <p>Any change to this policy is published on this page with a new date, and the full history is in the repository. Questions: <a href="https://github.com/adnanbkz/pop_OUT/issues">open an issue on GitHub</a>.</p>
+    </article>
+
+    <hr />
+
+    <article id="es" lang="es">
+      <h1>Política de privacidad</h1>
+      <p class="updated">Última actualización: 12 de diciembre de 2026</p>
+      <p class="lead">pop_OUT es un compañero de concentración gratuito y de código abierto. <strong>No recoge, envía, vende ni comparte ningún dato.</strong> No hay cuenta, servidor, analíticas, publicidad ni seguimiento. Todo lo que pop_OUT sabe se queda en tu dispositivo, y puedes borrarlo cuando quieras.</p>
+      <p>Esta política cubre todas las apps de pop_OUT: la extensión del navegador, las apps de Windows y Linux, las de Android e iOS, y esta web. El código es público, así que puedes comprobar cada afirmación: <a href="https://github.com/adnanbkz/pop_OUT">github.com/adnanbkz/pop_OUT</a>.</p>
+
+      <h2>Qué lee pop_OUT y qué guarda</h2>
+      <p>pop_OUT necesita saber si estás en algo que pertenece a tu tarea, así que lee algunas cosas <strong>solo en tu dispositivo</strong>:</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>App</th><th>Qué lee mientras hay una sesión</th><th>Qué guarda en tu dispositivo</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Extensión</strong> (Chrome, Edge, Brave, Firefox)</td><td>La dirección de la pestaña activa, para compararla con tu perfil. Si estás inactivo.</td><td>Tus ajustes, perfiles, mascotas importadas y la sesión en curso (tarea, objetivo y tiempo), en el almacenamiento local de la extensión. No guarda historial de navegación. Al parar la sesión, se borra.</td></tr>
+            <tr><td><strong>Windows</strong></td><td>El nombre de la app activa y el título de su ventana, solo en memoria. El título le dice qué web está abierta en una pestaña. Si estás inactivo.</td><td>Ajustes, perfiles, mascotas y estadísticas diarias: minutos, y cuántas veces cada app o web <em>de tus listas</em> te distrajo. Se guardan en tu carpeta de usuario (<code>%APPDATA%</code>). Los títulos de ventana nunca se guardan.</td></tr>
+            <tr><td><strong>Linux</strong></td><td>El ID de app o la clase de ventana y el ID de proceso de la ventana activa. Nunca títulos, direcciones ni texto.</td><td>Ajustes y tus listas de apps, guardados por la app en tu ordenador.</td></tr>
+            <tr><td><strong>Android</strong> <span class="soon">(próximamente)</span></td><td>Qué app está en primer plano (acceso de uso), para pausar el temporizador cuando sales de tus apps de trabajo.</td><td>Ajustes, perfiles, mascotas y estadísticas diarias, en el almacenamiento privado de la app.</td></tr>
+            <tr><td><strong>iOS</strong> <span class="soon">(próximamente)</span></td><td>Nada directamente. Con Tiempo de uso, Apple da a pop_OUT identificadores anónimos de las apps que eliges, así que nunca sabe cuáles son.</td><td>Ajustes, perfiles, mascotas y estadísticas diarias, en el almacenamiento privado de la app.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2>Permisos y para qué sirven</h2>
+      <ul>
+        <li><strong>Extensión:</strong>
+          <ul>
+            <li><em>Pestañas</em> y <em>acceso a sitios</em>: para ver la dirección de la pestaña activa y dibujar tu mascota en la página.</li>
+            <li><em>Inactividad</em>: para pausar cuando te alejas.</li>
+            <li><em>Alarmas</em>: para despertar una vez por minuto en vez de estar siempre en marcha.</li>
+            <li><em>Notificaciones</em>: un mensaje de respaldo cuando la mascota no se puede dibujar en una página.</li>
+            <li><em>Almacenamiento</em>: para guardar tus ajustes en tu dispositivo.</li>
+          </ul>
+        </li>
+        <li><strong>Windows, Escudo de foco opcional:</strong> con tu permiso de administrador añade entradas temporales al archivo <em>hosts</em> y al cortafuegos de Windows para bloquear las webs y direcciones que elegiste. pop_OUT las quita al terminar la sesión. La Restauración de emergencia las quita en cualquier momento.</li>
+        <li><strong>Android:</strong>
+          <ul>
+            <li><em>Acceso de uso</em>: para ver qué app está abierta.</li>
+            <li><em>Mostrar sobre otras apps</em>: para la mascota flotante.</li>
+            <li><em>Notificaciones</em>: para el aviso de sesión.</li>
+            <li><em>VPN</em>, solo para el Escudo completo: una VPN que se queda en tu teléfono. La app no tiene permiso de internet y no envía tráfico a ningún sitio; solo bloquea las apps y direcciones que elegiste.</li>
+          </ul>
+        </li>
+        <li><strong>iOS:</strong>
+          <ul>
+            <li><em>Tiempo de uso</em>: para bloquear las apps que elegiste.</li>
+            <li><em>Notificaciones</em> y <em>Actividades en directo</em>: para mostrar el temporizador.</li>
+          </ul>
+        </li>
+      </ul>
+
+      <h2>Cosas fuera de pop_OUT</h2>
+      <ul>
+        <li><strong>Descargas y web.</strong> Esta web y las descargas están alojadas en GitHub, que puede registrar datos técnicos como direcciones IP (<a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement">declaración de privacidad de GitHub</a>). La web no carga fuentes, scripts ni imágenes de ningún otro sitio.</li>
+        <li><strong>Tiendas.</strong> Chrome Web Store, Firefox Add-ons, Google Play y App Store tienen sus propias políticas.</li>
+        <li><strong>Instalador de Windows.</strong> Si tu PC no tiene Microsoft Edge WebView2, el instalador lo descarga de Microsoft. La app nunca se conecta a internet.</li>
+      </ul>
+
+      <h2>Borrar tus datos</h2>
+      <p>En el navegador, en Android y en iOS, al desinstalar pop_OUT se borra todo lo que guardó. En Windows y Linux la carpeta de ajustes puede quedarse tras desinstalar. Para quitarla, borra las carpetas <code>io.github.adnanbkz.popout</code> de <code>%APPDATA%</code> y <code>%LOCALAPPDATA%</code> en Windows, o de <code>~/.local/share</code> en Linux. La app de Windows también puede reiniciar sus estadísticas desde la pantalla Estadísticas.</p>
+
+      <h2>Menores</h2>
+      <p>pop_OUT no recoge datos personales de nadie, incluidos menores.</p>
+
+      <h2>Cambios y contacto</h2>
+      <p>Cualquier cambio en esta política se publica en esta página con una fecha nueva, y el historial completo está en el repositorio. Preguntas: <a href="https://github.com/adnanbkz/pop_OUT/issues">abre una issue en GitHub</a>.</p>
+    </article>
+  </main>
+</body>
+</html>

@@ -28,11 +28,12 @@ Built with **Tauri 2 + native Win32 APIs (`windows-sys`)**, `pop_OUT for Windows
 
 ## Download & Install on Windows 10 / 11
 
-GitHub Actions automatically builds signed-structure Windows packages on `windows-latest`:
+Download the installer from the [latest release](https://github.com/adnanbkz/pop_OUT/releases/latest). The packages aren't code-signed yet, so Windows SmartScreen may warn you: choose **More info → Run anyway**.
 
-1. Open the **Actions** tab → **Windows Desktop Build** → pick the latest green run.
-2. Download the artifact **`pop_OUT-windows-x64-installers`**.
-3. Run the **NSIS installer (`pop_OUT_0.2.0_x64-setup.exe`)** (installs for your current user — no admin prompt needed, includes language selector for EN/ZH/ES/AR/FR) or the **`.msi` installer**, or launch `pop-out-windows.exe` directly.
+1. Run the **NSIS installer (`pop_OUT_<version>_x64-setup.exe`)**. It installs for your current user, needs no admin prompt, and lets you pick EN/ZH/ES/AR/FR.
+2. Or use the **`.msi` installer**, or run `pop_OUT_<version>_x64_portable.exe` without installing.
+
+Every pull request that touches `windows/` also builds these packages in **Actions → Windows Desktop Build** (artifact `pop_OUT-windows-x64-installers`).
 
 *(Windows 10/11 already includes Microsoft Edge WebView2.)*
 

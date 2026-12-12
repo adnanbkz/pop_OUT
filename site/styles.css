@@ -1715,3 +1715,15 @@ a:focus-visible {
     scroll-behavior: auto !important;
   }
 }
+
+/* Platforms that aren't released yet: shown, but not clickable. */
+.platform-tile.is-soon {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.platform-tile.is-soon:hover {
+  transform: none;
+  background: rgba(255, 244, 232, 0.06);
+  border-color: rgba(255, 244, 232, 0.1);
+}

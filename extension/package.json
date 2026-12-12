@@ -1,6 +1,6 @@
 {
   "name": "pop-out-extension",
-  "version": "0.1.0",
+  "version": "0.3.0",
   "private": true,
   "description": "pop_OUT browser extension: a local-only focus timer with a pet that pulls you out of autopilot.",
   "license": "MIT",

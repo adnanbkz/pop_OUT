@@ -72,6 +72,8 @@ const I18N = {
     linkDocs: 'How it works',
     linkSpec: 'Pet Spec',
     footerMeta: 'MIT · 100% Offline',
+    dlSoon: 'Coming soon',
+    linkPrivacy: 'Privacy',
   },
   es: {
     dir: 'ltr',
@@ -143,6 +145,8 @@ const I18N = {
     linkDocs: 'Cómo funciona',
     linkSpec: 'Formato Pet',
     footerMeta: 'MIT · 100% Offline',
+    dlSoon: 'Próximamente',
+    linkPrivacy: 'Privacidad',
   },
   zh: {
     dir: 'ltr',
@@ -214,6 +218,8 @@ const I18N = {
     linkDocs: '工作原理',
     linkSpec: '精灵规范',
     footerMeta: 'MIT · 100% 离线',
+    dlSoon: '即将推出',
+    linkPrivacy: '隐私',
   },
   ar: {
     dir: 'rtl',
@@ -285,6 +291,8 @@ const I18N = {
     linkDocs: 'كيف يعمل',
     linkSpec: 'تنسيق الصور',
     footerMeta: 'MIT · 100% أوفلاين',
+    dlSoon: 'قريبًا',
+    linkPrivacy: 'الخصوصية',
   },
   fr: {
     dir: 'ltr',
@@ -356,6 +364,8 @@ const I18N = {
     linkDocs: 'Fonctionnement',
     linkSpec: 'Format Pet',
     footerMeta: 'MIT · 100% Hors ligne',
+    dlSoon: 'Bientôt',
+    linkPrivacy: 'Confidentialité',
   },
 };
 
