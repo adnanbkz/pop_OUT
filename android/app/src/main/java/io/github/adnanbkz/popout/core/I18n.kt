@@ -185,7 +185,24 @@ object I18n {
         "perm_vpn_hint" to "Only for Full Shield: takes blocked apps offline.",
         "shield_return_title" to "Back to focus",
         "shield_return_body" to "{app} is blocked in this profile, so pop_OUT brought you back.",
-        "shield_needs_overlay" to "App Shield needs “Display over other apps” to bring you back. Without it you only get a notification."
+        "shield_needs_overlay" to "App Shield needs “Display over other apps” to bring you back. Without it you only get a notification.",
+        "onb_skip" to "Skip",
+        "onb_next" to "Next",
+        "onb_start" to "Start focusing",
+        "onb_step" to "Step {n} of {total}",
+        "onb_intro_title" to "A focus timer with a pet that notices",
+        "onb_intro_1" to "Pick a task and a time, then start a session.",
+        "onb_intro_2" to "Only time on your profile's apps counts. Other apps pause the timer.",
+        "onb_intro_3" to "Open a distraction and your pet pops out to bring you back.",
+        "onb_intro_local" to "Everything stays on your phone. No account, no internet.",
+        "onb_perms_title" to "What pop_OUT needs, and why",
+        "onb_perms_sub" to "Each one is optional. Without Usage Access, sessions run as a plain timer (Timer-only mode), and you can turn it on later in Settings.",
+        "onb_perm_allow" to "Allow",
+        "onb_perms_vpn_note" to "Full Shield (a local VPN that takes blocked apps offline) is asked for only if you choose it in a profile.",
+        "onb_pick_title" to "Make it yours",
+        "onb_pick_pet" to "Your pet",
+        "onb_pick_profile" to "Your first profile",
+        "onb_pick_hint" to "A profile lists the apps that count as focus and the ones that are off-limits. You can edit it in Profiles."
     )
 
     private val es: Map<String, String> = mapOf(
@@ -361,7 +378,24 @@ object I18n {
         "perm_vpn_hint" to "Solo para el Escudo Total: deja sin conexión las apps bloqueadas.",
         "shield_return_title" to "De vuelta al foco",
         "shield_return_body" to "{app} está bloqueada en este perfil, así que pop_OUT te trajo de vuelta.",
-        "shield_needs_overlay" to "El Escudo Apps necesita «Mostrar sobre otras apps» para traerte de vuelta. Sin ese permiso solo recibes una notificación."
+        "shield_needs_overlay" to "El Escudo Apps necesita «Mostrar sobre otras apps» para traerte de vuelta. Sin ese permiso solo recibes una notificación.",
+        "onb_skip" to "Omitir",
+        "onb_next" to "Siguiente",
+        "onb_start" to "Empezar a enfocarme",
+        "onb_step" to "Paso {n} de {total}",
+        "onb_intro_title" to "Un temporizador de foco con una mascota que se da cuenta",
+        "onb_intro_1" to "Elige una tarea y un tiempo, y empieza una sesión.",
+        "onb_intro_2" to "Solo cuenta el tiempo en las apps de tu perfil. Las demás pausan el temporizador.",
+        "onb_intro_3" to "Abre una distracción y tu mascota aparece para traerte de vuelta.",
+        "onb_intro_local" to "Todo se queda en tu teléfono. Sin cuenta, sin internet.",
+        "onb_perms_title" to "Qué necesita pop_OUT y por qué",
+        "onb_perms_sub" to "Todos son opcionales. Sin Acceso a datos de uso, las sesiones funcionan como un temporizador simple (modo Solo temporizador), y puedes activarlo después en Ajustes.",
+        "onb_perm_allow" to "Permitir",
+        "onb_perms_vpn_note" to "El Escudo Total (una VPN local que deja sin conexión las apps bloqueadas) solo se pide si lo eliges en un perfil.",
+        "onb_pick_title" to "Hazlo tuyo",
+        "onb_pick_pet" to "Tu mascota",
+        "onb_pick_profile" to "Tu primer perfil",
+        "onb_pick_hint" to "Un perfil indica las apps que cuentan como foco y las que están prohibidas. Puedes editarlo en Perfiles."
     )
 
     private val zh: Map<String, String> = mapOf(
@@ -537,7 +571,24 @@ object I18n {
         "perm_vpn_hint" to "仅用于全面护盾：让拦截的应用断网。",
         "shield_return_title" to "回到专注",
         "shield_return_body" to "{app} 在此配置中被拦截，所以 pop_OUT 把你带回来了。",
-        "shield_needs_overlay" to "应用护盾需要“显示在其他应用上层”权限才能把你带回来。没有它，你只会收到一条通知。"
+        "shield_needs_overlay" to "应用护盾需要“显示在其他应用上层”权限才能把你带回来。没有它，你只会收到一条通知。",
+        "onb_skip" to "跳过",
+        "onb_next" to "下一步",
+        "onb_start" to "开始专注",
+        "onb_step" to "第 {n} 步，共 {total} 步",
+        "onb_intro_title" to "一个会留意你的宠物专注计时器",
+        "onb_intro_1" to "选择一个任务和时长，然后开始专注。",
+        "onb_intro_2" to "只有在配置内应用上的时间才计入。打开其他应用时计时会暂停。",
+        "onb_intro_3" to "一旦打开让你分心的应用，宠物就会跳出来把你拉回来。",
+        "onb_intro_local" to "一切都留在你的手机上。无需账号，不联网。",
+        "onb_perms_title" to "pop_OUT 需要什么，以及为什么",
+        "onb_perms_sub" to "每一项都是可选的。没有使用情况访问权限时，专注会以普通计时器方式运行（仅计时模式），之后可以在设置中开启。",
+        "onb_perm_allow" to "允许",
+        "onb_perms_vpn_note" to "全面护盾（一个让被拦截应用断网的本地 VPN）只会在你在配置中选择它时才会请求。",
+        "onb_pick_title" to "打造你的专属设置",
+        "onb_pick_pet" to "你的宠物",
+        "onb_pick_profile" to "你的第一个配置",
+        "onb_pick_hint" to "配置列出哪些应用计入专注、哪些应用禁止使用。你可以在“模式”中编辑。"
     )
 
     private val ar: Map<String, String> = mapOf(
@@ -713,7 +764,24 @@ object I18n {
         "perm_vpn_hint" to "للدرع الشامل فقط: يقطع اتصال التطبيقات المحظورة.",
         "shield_return_title" to "عودة إلى التركيز",
         "shield_return_body" to "{app} محظور في هذا الملف الشخصي، لذلك أعادك pop_OUT.",
-        "shield_needs_overlay" to "يحتاج درع التطبيقات إلى إذن «الظهور فوق التطبيقات الأخرى» ليعيدك. من دونه ستصلك إشعارات فقط."
+        "shield_needs_overlay" to "يحتاج درع التطبيقات إلى إذن «الظهور فوق التطبيقات الأخرى» ليعيدك. من دونه ستصلك إشعارات فقط.",
+        "onb_skip" to "تخطٍّ",
+        "onb_next" to "التالي",
+        "onb_start" to "ابدأ التركيز",
+        "onb_step" to "الخطوة {n} من {total}",
+        "onb_intro_title" to "مؤقّت تركيز برفيق ينتبه لك",
+        "onb_intro_1" to "اختر مهمة ومدة، ثم ابدأ الجلسة.",
+        "onb_intro_2" to "يُحتسب الوقت على تطبيقات ملفك الشخصي فقط. التطبيقات الأخرى توقف المؤقّت مؤقتًا.",
+        "onb_intro_3" to "افتح ما يشتّتك وسيظهر رفيقك ليعيدك.",
+        "onb_intro_local" to "كل شيء يبقى على هاتفك. بلا حساب، وبلا إنترنت.",
+        "onb_perms_title" to "ما يحتاجه pop_OUT ولماذا",
+        "onb_perms_sub" to "كلها اختيارية. من دون الوصول إلى بيانات الاستخدام تعمل الجلسات كمؤقّت بسيط (وضع المؤقّت فقط)، ويمكنك تفعيله لاحقًا من الإعدادات.",
+        "onb_perm_allow" to "سماح",
+        "onb_perms_vpn_note" to "لا يُطلب الدرع الشامل (VPN محلي يقطع اتصال التطبيقات المحظورة) إلا إذا اخترته في ملف شخصي.",
+        "onb_pick_title" to "اجعله خاصًا بك",
+        "onb_pick_pet" to "رفيقك",
+        "onb_pick_profile" to "ملفك الشخصي الأول",
+        "onb_pick_hint" to "يحدّد الملف الشخصي التطبيقات التي تُحتسب تركيزًا والتطبيقات الممنوعة. يمكنك تعديله من الملفات."
     )
 
     private val fr: Map<String, String> = mapOf(
@@ -889,7 +957,24 @@ object I18n {
         "perm_vpn_hint" to "Pour le Bouclier Total seulement : coupe le réseau des apps bloquées.",
         "shield_return_title" to "Retour au focus",
         "shield_return_body" to "{app} est bloquée dans ce profil, alors pop_OUT vous a ramené ici.",
-        "shield_needs_overlay" to "Le Bouclier Apps a besoin de « Superposition aux autres apps » pour vous ramener. Sans elle, vous ne recevez qu'une notification."
+        "shield_needs_overlay" to "Le Bouclier Apps a besoin de « Superposition aux autres apps » pour vous ramener. Sans elle, vous ne recevez qu'une notification.",
+        "onb_skip" to "Passer",
+        "onb_next" to "Suivant",
+        "onb_start" to "Commencer",
+        "onb_step" to "Étape {n} sur {total}",
+        "onb_intro_title" to "Un minuteur de focus avec un pet qui remarque",
+        "onb_intro_1" to "Choisissez une tâche et une durée, puis lancez une session.",
+        "onb_intro_2" to "Seul le temps sur les apps de votre profil compte. Les autres apps mettent le minuteur en pause.",
+        "onb_intro_3" to "Ouvrez une distraction et votre pet surgit pour vous ramener.",
+        "onb_intro_local" to "Tout reste sur votre téléphone. Sans compte, sans internet.",
+        "onb_perms_title" to "Ce dont pop_OUT a besoin, et pourquoi",
+        "onb_perms_sub" to "Chacune est facultative. Sans l'accès aux données d'utilisation, les sessions fonctionnent comme un simple minuteur (mode Minuteur seul), et vous pourrez l'activer plus tard dans Réglages.",
+        "onb_perm_allow" to "Autoriser",
+        "onb_perms_vpn_note" to "Le Bouclier Total (un VPN local qui coupe le réseau des apps bloquées) n'est demandé que si vous le choisissez dans un profil.",
+        "onb_pick_title" to "Personnalisez-le",
+        "onb_pick_pet" to "Votre pet",
+        "onb_pick_profile" to "Votre premier profil",
+        "onb_pick_hint" to "Un profil liste les apps qui comptent comme focus et celles qui sont interdites. Vous pouvez le modifier dans Profils."
     )
 
     private val tables: Map<Lang, Map<String, String>> = mapOf(

@@ -77,7 +77,8 @@ class I18nAndCodecTest {
                 floatingPetX = 110,
                 floatingPetY = 420,
                 floatingPetShowTimer = false,
-                hapticsEnabled = false
+                hapticsEnabled = false,
+                onboardingDone = true
             ),
             presets = AppCatalog.defaultPresets().mapIndexed { i, p ->
                 if (i == 0) p.copy(blockMode = BlockMode.STRICT_SHIELD, blockIps = listOf("203.0.113.10"), countOtherApps = true) else p
@@ -139,5 +140,19 @@ class I18nAndCodecTest {
         assertFalse(p.countOtherApps)
         // Saving again no longer writes the dead field.
         assertFalse(StateCodec.encode(state).contains("blockDomains"))
+    }
+
+    @Test
+    fun theFirstRunIntroShowsOnlyOnAFreshInstall() {
+        // Fresh install: nothing saved yet, so the intro shows.
+        assertFalse(StateCodec.defaultState().settings.onboardingDone)
+        // Upgrading from a version without the intro: that person already uses the app.
+        val upgraded = StateCodec.decode("""{"version":1,"settings":{"lang":"fr","petId":"pip"}}""")
+        assertTrue(upgraded.settings.onboardingDone)
+        // Both answers survive a save, so skipping or finishing sticks.
+        for (done in listOf(false, true)) {
+            val state = StateCodec.defaultState().let { it.copy(settings = it.settings.copy(onboardingDone = done)) }
+            assertEquals(done, StateCodec.decode(StateCodec.encode(state)).settings.onboardingDone)
+        }
     }
 }

@@ -57,6 +57,7 @@ import io.github.adnanbkz.popout.ui.screens.FocusScreen
 import io.github.adnanbkz.popout.ui.screens.InsightsScreen
 import io.github.adnanbkz.popout.ui.screens.PermissionActionRow
 import io.github.adnanbkz.popout.ui.screens.PetsScreen
+import io.github.adnanbkz.popout.ui.screens.OnboardingScreen
 import io.github.adnanbkz.popout.ui.screens.PresetsScreen
 import io.github.adnanbkz.popout.ui.screens.SettingsScreen
 import io.github.adnanbkz.popout.ui.theme.LocalPopOutPalette
@@ -144,6 +145,25 @@ fun PopOutApp(
             } else {
                 AppRuntime.testFloatingPet(context)
             }
+        }
+
+        // First run: the intro replaces the tabs until it is finished or skipped. Allow buttons
+        // there open Android's screens directly, because the full explanation is already shown.
+        if (!persisted.settings.onboardingDone) {
+            OnboardingScreen(
+                permissions = permissions,
+                pets = pets,
+                activePet = activePet,
+                presets = persisted.presets,
+                activePreset = activePreset,
+                onAllowUsage = onRequestUsagePermission,
+                onAllowOverlay = onRequestOverlayPermission,
+                onAllowNotifications = onRequestNotificationPermission,
+                onSelectPet = AppRuntime::setPet,
+                onSelectPreset = AppRuntime::setActivePreset,
+                onFinish = { AppRuntime.updateSettings { it.copy(onboardingDone = true) } }
+            )
+            return@PopOutTheme
         }
 
         // App Shield sent the user back: show the explanation on the Focus tab.

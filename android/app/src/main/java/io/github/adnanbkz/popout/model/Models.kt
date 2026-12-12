@@ -113,7 +113,9 @@ data class Settings(
     val floatingPetX: Int = 24,
     val floatingPetY: Int = 260,
     val floatingPetShowTimer: Boolean = true,
-    val hapticsEnabled: Boolean = true
+    val hapticsEnabled: Boolean = true,
+    /** False only on a fresh install, until the first-run intro is finished or skipped. */
+    val onboardingDone: Boolean = false
 )
 
 data class SessionSummary(
