@@ -762,6 +762,14 @@ object FocusEngine {
         )
     }
 
+    /**
+     * The floating pet's pill: whole minutes left, rounded up, like the notification. The service
+     * wakes exactly when this changes, so the pill is always right without ticking every second
+     * (a mm:ss pill only refreshed every 10-60 s looked frozen).
+     */
+    fun formatPillMinutes(remainingSec: Int, minSuffix: String): String =
+        "${(remainingSec.coerceAtLeast(0) + 59) / 60} $minSuffix"
+
     fun formatDurationMmSs(totalSec: Int): String {
         val clamped = max(0, totalSec)
         val m = clamped / 60

@@ -21,11 +21,11 @@ class OverlayLogicTest {
         assertTrue(SpriteSlot.needsBitmap(loadedPetId = "pip", requestedPetId = "miso", viewHasBitmap = true))
     }
 
-    // Screen 1080 x 2200 px; pet column 300 x 360 px; bubble 600 x 250 px; gap 15; top inset 60.
+    // Screen 1080 x 2200 px; pet column 300 x 360 px; bubble 600 x 250 px; gap 15; top inset 60; edge 20.
 
     @Test
     fun theBubbleGoesAboveThePetAndThePetDoesNotMove() {
-        val p = BubblePlacement.place(400, 1000, 300, 360, 600, 250, 15, 1080, 2200, 60)
+        val p = BubblePlacement.place(400, 1000, 300, 360, 600, 250, 15, 1080, 2200, 60, 20)
         assertTrue(p.bubbleAbove)
         // The pet keeps its exact screen position.
         assertEquals(400, p.windowX + p.petOffsetX)
@@ -37,7 +37,7 @@ class OverlayLogicTest {
 
     @Test
     fun nearTheTopTheBubbleGoesBelow() {
-        val p = BubblePlacement.place(400, 100, 300, 360, 600, 250, 15, 1080, 2200, 60)
+        val p = BubblePlacement.place(400, 100, 300, 360, 600, 250, 15, 1080, 2200, 60, 20)
         assertFalse(p.bubbleAbove)
         assertEquals(100, p.windowY + p.petOffsetY)
         assertEquals(100 + 360 + 15, p.windowY + p.bubbleOffsetY)
@@ -45,12 +45,12 @@ class OverlayLogicTest {
 
     @Test
     fun atTheScreenEdgeTheBubbleStaysOnScreenAndThePetStaysPut() {
-        val right = BubblePlacement.place(780, 1000, 300, 360, 600, 250, 15, 1080, 2200, 60)
-        assertEquals(1080 - 600, right.windowX + right.bubbleOffsetX)
+        val right = BubblePlacement.place(780, 1000, 300, 360, 600, 250, 15, 1080, 2200, 60, 20)
+        assertEquals(1080 - 600 - 20, right.windowX + right.bubbleOffsetX)
         assertEquals(780, right.windowX + right.petOffsetX)
 
-        val left = BubblePlacement.place(0, 1000, 300, 360, 600, 250, 15, 1080, 2200, 60)
-        assertEquals(0, left.windowX + left.bubbleOffsetX)
+        val left = BubblePlacement.place(0, 1000, 300, 360, 600, 250, 15, 1080, 2200, 60, 20)
+        assertEquals(20, left.windowX + left.bubbleOffsetX)
         assertEquals(0, left.windowX + left.petOffsetX)
         assertTrue(left.petOffsetX >= 0 && left.bubbleOffsetX >= 0)
     }

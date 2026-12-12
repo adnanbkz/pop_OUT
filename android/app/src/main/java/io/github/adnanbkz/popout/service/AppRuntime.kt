@@ -8,6 +8,7 @@ import io.github.adnanbkz.popout.MainActivity
 import io.github.adnanbkz.popout.core.AppCatalog
 import io.github.adnanbkz.popout.core.CompanionBrain
 import io.github.adnanbkz.popout.core.FocusEngine
+import io.github.adnanbkz.popout.core.I18n
 import io.github.adnanbkz.popout.core.ForegroundChange
 import io.github.adnanbkz.popout.core.PresetRules
 import io.github.adnanbkz.popout.core.ShieldValidator
@@ -616,8 +617,10 @@ object AppRuntime {
     private fun currentTimerPillText(): String? {
         val s = _session.value
         if (!s.active) return null
-        val rem = (s.durationSec - s.focusedSec).coerceAtLeast(0)
-        return FocusEngine.formatDurationMmSs(rem)
+        return FocusEngine.formatPillMinutes(
+            remainingSec = s.durationSec - s.focusedSec,
+            minSuffix = I18n.t(_state.value.settings.lang, "focus_minutes")
+        )
     }
 
     private fun hideOverlay() {

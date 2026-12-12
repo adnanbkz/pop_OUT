@@ -153,6 +153,18 @@ class FocusEngineTest {
         assertEquals(0, FocusEngine.computeInsights(stats, day1.plusDays(2)).streakDays)
     }
 
+    @Test
+    fun pillShowsWholeMinutesThatChangeExactlyWhenTheSchedulerWakes() {
+        assertEquals("25 min", FocusEngine.formatPillMinutes(1500, "min"))
+        assertEquals("25 min", FocusEngine.formatPillMinutes(1441, "min"))
+        assertEquals("24 min", FocusEngine.formatPillMinutes(1440, "min"))
+        assertEquals("1 min", FocusEngine.formatPillMinutes(1, "min"))
+        assertEquals("0 min", FocusEngine.formatPillMinutes(0, "min"))
+        // A timer-only session at 25:00 wakes after 60 s, right when the pill turns to 24.
+        val s = FocusEngine.startSession("Read", preset.id, durationMin = 25, now = at(0L), tracking = false)
+        assertEquals(60_000L, FocusEngine.nextWakeDelayMs(s, preset, settings, 0L))
+    }
+
     // --- Exact banking (AND-06) ---
 
     @Test

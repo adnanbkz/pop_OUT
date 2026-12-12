@@ -447,7 +447,8 @@ class FloatingPetOverlay(
                 gap = dp(6),
                 screenW = dm.widthPixels,
                 screenH = dm.heightPixels,
-                topInset = dp(24)
+                topInset = dp(24),
+                edge = dp(8)
             )
             colLp.leftMargin = place.petOffsetX
             colLp.topMargin = place.petOffsetY
@@ -702,7 +703,7 @@ internal object BubblePlacement {
     /**
      * Keeps the pet at ([petX], [petY]) on screen. The bubble goes above the pet when it fits,
      * otherwise below (or wherever there is more room); horizontally it is centred on the pet and
-     * kept inside the screen.
+     * kept at least [edge] px inside the screen.
      */
     fun place(
         petX: Int,
@@ -714,13 +715,14 @@ internal object BubblePlacement {
         gap: Int,
         screenW: Int,
         screenH: Int,
-        topInset: Int
+        topInset: Int,
+        edge: Int
     ): OverlayPlacement {
         val spaceAbove = petY - gap - topInset
         val spaceBelow = screenH - (petY + petH + gap)
         val above = bubbleH <= spaceAbove || (bubbleH > spaceBelow && spaceAbove >= spaceBelow)
         val bubbleY = if (above) petY - gap - bubbleH else petY + petH + gap
-        val bubbleX = (petX + petW / 2 - bubbleW / 2).coerceIn(0, max(0, screenW - bubbleW))
+        val bubbleX = (petX + petW / 2 - bubbleW / 2).coerceIn(edge, max(edge, screenW - bubbleW - edge))
         val windowX = min(petX, bubbleX)
         val windowY = min(petY, bubbleY)
         return OverlayPlacement(
