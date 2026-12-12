@@ -189,22 +189,29 @@ fn get_shield_status(app: AppHandle) -> Result<ShieldStatus, String> {
     Ok(platform::shield::get_shield_status(&dir))
 }
 
+// The two commands below wait for the UAC prompt and several netsh runs. Plain (sync) commands
+// run on the main thread, which would freeze both windows meanwhile, so these are async and do
+// the waiting on a worker thread.
 #[tauri::command]
-fn apply_os_shield(app: AppHandle, plan: ShieldPlan) -> Result<ShieldApplyResult, String> {
+async fn apply_os_shield(app: AppHandle, plan: ShieldPlan) -> Result<ShieldApplyResult, String> {
     let dir = app
         .path()
         .app_data_dir()
         .map_err(|e| format!("app_data_dir failed: {e}"))?;
-    Ok(platform::shield::apply_os_shield(&dir, plan))
+    tauri::async_runtime::spawn_blocking(move || platform::shield::apply_os_shield(&dir, plan))
+        .await
+        .map_err(|e| format!("shield task failed: {e}"))
 }
 
 #[tauri::command]
-fn clear_os_shield(app: AppHandle) -> Result<ShieldApplyResult, String> {
+async fn clear_os_shield(app: AppHandle) -> Result<ShieldApplyResult, String> {
     let dir = app
         .path()
         .app_data_dir()
         .map_err(|e| format!("app_data_dir failed: {e}"))?;
-    Ok(platform::shield::clear_os_shield(&dir))
+    tauri::async_runtime::spawn_blocking(move || platform::shield::clear_os_shield(&dir))
+        .await
+        .map_err(|e| format!("shield task failed: {e}"))
 }
 
 #[tauri::command]
