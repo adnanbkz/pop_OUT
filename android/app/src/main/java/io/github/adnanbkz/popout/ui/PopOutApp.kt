@@ -295,7 +295,8 @@ fun PopOutApp(
                         onRequestUsagePermission = requestUsage,
                         onRequestNotificationPermission = onRequestNotificationPermission,
                         onRequestVpnPermission = requestVpn,
-                        onEmergencyRestore = { AppRuntime.emergencyRestoreShield(context) }
+                        onEmergencyRestore = { AppRuntime.emergencyRestoreShield(context) },
+                        sessionActive = session.active
                     )
                 }
             }

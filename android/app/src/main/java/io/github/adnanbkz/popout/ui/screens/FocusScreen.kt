@@ -83,6 +83,7 @@ import io.github.adnanbkz.popout.model.ShieldRuntimeStatus
 import io.github.adnanbkz.popout.service.PermissionSnapshot
 import io.github.adnanbkz.popout.ui.components.AppIconBadge
 import io.github.adnanbkz.popout.ui.components.ChronometerRing
+import io.github.adnanbkz.popout.ui.components.HoldToConfirmButton
 import io.github.adnanbkz.popout.ui.components.PetSpriteView
 import io.github.adnanbkz.popout.ui.components.presetIconVector
 import io.github.adnanbkz.popout.ui.theme.LocalLang
@@ -197,12 +198,8 @@ fun FocusScreen(
                     idlePauseSec = state.settings.idlePauseSec,
                     canDrawOverlays = permissions.overlay,
                     onOpenUsageAccess = onOpenUsageAccess,
-                    onStop = {
-                        if (state.settings.hapticsEnabled) {
-                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                        }
-                        onStopSession()
-                    },
+                    // Hold-to-end gives its own haptic feedback.
+                    onStop = onStopSession,
                     onStartBreak5m = onStartBreak5m,
                     onEndBreak = onEndBreak
                 )
@@ -856,28 +853,19 @@ private fun RunningFocusContent(
             )
         }
 
-        Button(
-            onClick = onStop,
-            shape = CircleShape,
-            colors = ButtonDefaults.buttonColors(
-                containerColor = palette.danger,
-                contentColor = Color.White
-            ),
+        // Ending can't be undone (the session is recorded as it stands), so it needs a hold.
+        HoldToConfirmButton(
+            label = tr("focus_stop"),
+            hint = tr("focus_hold_to_end"),
+            icon = Icons.Rounded.Stop,
+            containerColor = palette.danger,
+            contentColor = Color.White,
+            hapticsEnabled = hapticsEnabled,
+            onConfirm = onStop,
             modifier = Modifier
                 .weight(1f)
                 .height(52.dp)
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.Stop,
-                contentDescription = null,
-                modifier = Modifier.size(18.dp)
-            )
-            Spacer(modifier = Modifier.width(6.dp))
-            Text(
-                text = tr("focus_stop"),
-                style = MaterialTheme.typography.labelLarge
-            )
-        }
+        )
     }
 }
 

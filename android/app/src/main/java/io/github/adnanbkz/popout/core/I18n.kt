@@ -202,7 +202,12 @@ object I18n {
         "onb_pick_title" to "Make it yours",
         "onb_pick_pet" to "Your pet",
         "onb_pick_profile" to "Your first profile",
-        "onb_pick_hint" to "A profile lists the apps that count as focus and the ones that are off-limits. You can edit it in Profiles."
+        "onb_pick_hint" to "A profile lists the apps that count as focus and the ones that are off-limits. You can edit it in Profiles.",
+        "focus_hold_to_end" to "Hold to end",
+        "presets_delete_confirm_title" to "Delete “{name}”?",
+        "presets_delete_confirm_body" to "Its app lists, IP list and shield level are removed. This can't be undone.",
+        "settings_restore_confirm_title" to "End the session and restore?",
+        "settings_restore_confirm_body" to "This turns Full Shield off and ends your focus session now. Use it if an app or your connection seems stuck."
     )
 
     private val es: Map<String, String> = mapOf(
@@ -395,7 +400,12 @@ object I18n {
         "onb_pick_title" to "Hazlo tuyo",
         "onb_pick_pet" to "Tu mascota",
         "onb_pick_profile" to "Tu primer perfil",
-        "onb_pick_hint" to "Un perfil indica las apps que cuentan como foco y las que están prohibidas. Puedes editarlo en Perfiles."
+        "onb_pick_hint" to "Un perfil indica las apps que cuentan como foco y las que están prohibidas. Puedes editarlo en Perfiles.",
+        "focus_hold_to_end" to "Mantén para terminar",
+        "presets_delete_confirm_title" to "¿Eliminar «{name}»?",
+        "presets_delete_confirm_body" to "Se eliminan sus listas de apps, su lista de IP y su nivel de escudo. No se puede deshacer.",
+        "settings_restore_confirm_title" to "¿Terminar la sesión y restaurar?",
+        "settings_restore_confirm_body" to "Esto apaga el Escudo Total y termina tu sesión de foco ahora. Úsalo si una app o tu conexión parecen bloqueadas."
     )
 
     private val zh: Map<String, String> = mapOf(
@@ -588,7 +598,12 @@ object I18n {
         "onb_pick_title" to "打造你的专属设置",
         "onb_pick_pet" to "你的宠物",
         "onb_pick_profile" to "你的第一个配置",
-        "onb_pick_hint" to "配置列出哪些应用计入专注、哪些应用禁止使用。你可以在“模式”中编辑。"
+        "onb_pick_hint" to "配置列出哪些应用计入专注、哪些应用禁止使用。你可以在“模式”中编辑。",
+        "focus_hold_to_end" to "长按结束",
+        "presets_delete_confirm_title" to "删除“{name}”？",
+        "presets_delete_confirm_body" to "它的应用列表、IP 列表和护盾级别都会被删除。此操作无法撤销。",
+        "settings_restore_confirm_title" to "结束专注并恢复？",
+        "settings_restore_confirm_body" to "这会关闭全面护盾并立即结束本次专注。当某个应用或网络连接似乎卡住时使用。"
     )
 
     private val ar: Map<String, String> = mapOf(
@@ -781,7 +796,12 @@ object I18n {
         "onb_pick_title" to "اجعله خاصًا بك",
         "onb_pick_pet" to "رفيقك",
         "onb_pick_profile" to "ملفك الشخصي الأول",
-        "onb_pick_hint" to "يحدّد الملف الشخصي التطبيقات التي تُحتسب تركيزًا والتطبيقات الممنوعة. يمكنك تعديله من الملفات."
+        "onb_pick_hint" to "يحدّد الملف الشخصي التطبيقات التي تُحتسب تركيزًا والتطبيقات الممنوعة. يمكنك تعديله من الملفات.",
+        "focus_hold_to_end" to "اضغط مطوّلًا للإنهاء",
+        "presets_delete_confirm_title" to "حذف «{name}»؟",
+        "presets_delete_confirm_body" to "ستُحذف قوائم التطبيقات وقائمة عناوين IP ومستوى الدرع الخاصة به. لا يمكن التراجع عن ذلك.",
+        "settings_restore_confirm_title" to "إنهاء الجلسة والاستعادة؟",
+        "settings_restore_confirm_body" to "سيؤدي هذا إلى إيقاف الدرع الشامل وإنهاء جلسة التركيز الآن. استخدمه إذا بدا أن تطبيقًا أو اتصالك عالق."
     )
 
     private val fr: Map<String, String> = mapOf(
@@ -974,7 +994,12 @@ object I18n {
         "onb_pick_title" to "Personnalisez-le",
         "onb_pick_pet" to "Votre pet",
         "onb_pick_profile" to "Votre premier profil",
-        "onb_pick_hint" to "Un profil liste les apps qui comptent comme focus et celles qui sont interdites. Vous pouvez le modifier dans Profils."
+        "onb_pick_hint" to "Un profil liste les apps qui comptent comme focus et celles qui sont interdites. Vous pouvez le modifier dans Profils.",
+        "focus_hold_to_end" to "Maintenez pour finir",
+        "presets_delete_confirm_title" to "Supprimer « {name} » ?",
+        "presets_delete_confirm_body" to "Ses listes d'apps, sa liste d'IP et son niveau de bouclier sont supprimés. C'est irréversible.",
+        "settings_restore_confirm_title" to "Terminer la session et rétablir ?",
+        "settings_restore_confirm_body" to "Cela coupe le Bouclier Total et termine votre session de focus maintenant. À utiliser si une app ou votre connexion semble bloquée."
     )
 
     private val tables: Map<Lang, Map<String, String>> = mapOf(

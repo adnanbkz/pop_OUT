@@ -117,6 +117,7 @@ fun PresetsScreen(
     var showIpDialog by remember { mutableStateOf(false) }
     var showSafetyDialog by remember { mutableStateOf(false) }
     var showNewProfileDialog by remember { mutableStateOf(false) }
+    var confirmDelete by remember { mutableStateOf(false) }
 
     var installedApps by remember { mutableStateOf<List<InstalledAppInfo>>(emptyList()) }
     LaunchedEffect(Unit) {
@@ -152,7 +153,7 @@ fun PresetsScreen(
             )
             // The profile a running session uses can't be deleted (it would change the rules mid-session).
             if (canDeleteActive && activePreset.id.startsWith("custom_")) {
-                IconButton(onClick = { onDeletePreset(activePreset.id) }) {
+                IconButton(onClick = { confirmDelete = true }) {
                     Icon(
                         imageVector = Icons.Rounded.DeleteOutline,
                         contentDescription = tr("presets_delete"),
@@ -160,6 +161,39 @@ fun PresetsScreen(
                     )
                 }
             }
+        }
+
+        if (confirmDelete) {
+            AlertDialog(
+                onDismissRequest = { confirmDelete = false },
+                containerColor = palette.surface,
+                title = {
+                    Text(
+                        text = tr("presets_delete_confirm_title").replace("{name}", localizedPresetName(activePreset)),
+                        color = palette.textPrimary
+                    )
+                },
+                text = {
+                    Text(
+                        text = tr("presets_delete_confirm_body"),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = palette.textSecondary
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        confirmDelete = false
+                        onDeletePreset(activePreset.id)
+                    }) {
+                        Text(tr("presets_delete"), color = palette.danger)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { confirmDelete = false }) {
+                        Text(tr("cancel"), color = palette.textSecondary)
+                    }
+                }
+            )
         }
 
         // Horizontal Profile Switcher Strip + "+" New Profile Pill

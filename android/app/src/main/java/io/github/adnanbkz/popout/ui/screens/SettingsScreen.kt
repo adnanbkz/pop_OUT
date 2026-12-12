@@ -39,6 +39,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.AlertDialog
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -57,6 +58,7 @@ import io.github.adnanbkz.popout.model.Lang
 import io.github.adnanbkz.popout.model.PersistedState
 import io.github.adnanbkz.popout.model.Settings
 import io.github.adnanbkz.popout.service.PermissionSnapshot
+import io.github.adnanbkz.popout.core.Confirmations
 import io.github.adnanbkz.popout.ui.theme.LocalPopOutPalette
 import io.github.adnanbkz.popout.ui.theme.paletteFor
 import io.github.adnanbkz.popout.ui.theme.tr
@@ -74,12 +76,14 @@ fun SettingsScreen(
     onRequestUsagePermission: () -> Unit,
     onRequestNotificationPermission: () -> Unit,
     onRequestVpnPermission: () -> Unit,
-    onEmergencyRestore: () -> Unit
+    onEmergencyRestore: () -> Unit,
+    sessionActive: Boolean = false
 ) {
     val palette = LocalPopOutPalette.current
     val context = LocalContext.current
     val scroll = rememberScrollState()
     var restoredBanner by remember { mutableStateOf(false) }
+    var confirmRestore by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -368,8 +372,12 @@ fun SettingsScreen(
         // Emergency Shield Restore
         OutlinedButton(
             onClick = {
-                onEmergencyRestore()
-                restoredBanner = true
+                if (Confirmations.restoreNeedsConfirm(sessionActive)) {
+                    confirmRestore = true
+                } else {
+                    onEmergencyRestore()
+                    restoredBanner = true
+                }
             },
             shape = CircleShape,
             border = BorderStroke(1.dp, palette.danger.copy(alpha = 0.65f)),
@@ -383,6 +391,35 @@ fun SettingsScreen(
             Text(
                 text = if (restoredBanner) tr("settings_restored") else tr("settings_emergency_restore"),
                 style = MaterialTheme.typography.labelLarge
+            )
+        }
+
+        if (confirmRestore) {
+            AlertDialog(
+                onDismissRequest = { confirmRestore = false },
+                containerColor = palette.surface,
+                title = { Text(tr("settings_restore_confirm_title"), color = palette.textPrimary) },
+                text = {
+                    Text(
+                        text = tr("settings_restore_confirm_body"),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = palette.textSecondary
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        confirmRestore = false
+                        onEmergencyRestore()
+                        restoredBanner = true
+                    }) {
+                        Text(tr("settings_emergency_restore"), color = palette.danger)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { confirmRestore = false }) {
+                        Text(tr("cancel"), color = palette.textSecondary)
+                    }
+                }
             )
         }
 
