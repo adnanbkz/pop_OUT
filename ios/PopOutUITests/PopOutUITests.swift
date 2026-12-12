@@ -189,4 +189,25 @@ final class PopOutUITests: XCTestCase {
         XCTAssertTrue(button("50 min").waitForExistence(timeout: 15))
         XCTAssertTrue(button("50 min").isSelected)
     }
+
+    // MARK: - IOS-22: VoiceOver can reach and tell apart every control
+
+    func testVoiceOverLabelsAndSelectedStates() {
+        launch()
+        let pat = app.buttons["Pat Pip"]
+        XCTAssertTrue(pat.waitForExistence(timeout: 15), "the pet is a button")
+        pat.tap()
+        XCTAssertTrue(button("Code").isSelected, "the chosen profile says so")
+        XCTAssertFalse(button("Work").isSelected)
+
+        openTab("Settings")
+        XCTAssertTrue(app.buttons["English"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["English"].isSelected)
+        XCTAssertFalse(app.buttons["Español"].isSelected)
+
+        openTab("Insights")
+        let bars = app.descendants(matching: .any).matching(NSPredicate(format: "value == %@", "0 minutes"))
+        XCTAssertTrue(bars.firstMatch.waitForExistence(timeout: 15), "each day's bar reads its minutes")
+        XCTAssertEqual(bars.count, 7)
+    }
 }

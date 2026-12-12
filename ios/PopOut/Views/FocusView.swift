@@ -530,6 +530,12 @@ private struct RunningClock: View {
                     .foregroundStyle(onBreak ? palette.warning : palette.textMuted)
             }
         }
+        // One element for VoiceOver: "24:10 remaining, 3% complete".
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(FocusEngine.formatDurationMmSs(remaining)) \(I18n.t(lang, onBreak ? "focus_on_break" : "focus_remaining"))")
+        .accessibilityValue(
+            I18n.t(lang, "a11y_percent_done").replacingOccurrences(of: "{p}", with: "\(Int((progress * 100).rounded(.down)))")
+        )
     }
 }
 
@@ -602,6 +608,8 @@ private struct MomentumCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 12)
         .padding(.vertical, 9)
+        // Read as one: "Today, 55min".
+        .accessibilityElement(children: .combine)
         .background(
             RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .fill(palette.surface)
@@ -661,6 +669,7 @@ private struct PresetBentoCard: View {
             )
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 

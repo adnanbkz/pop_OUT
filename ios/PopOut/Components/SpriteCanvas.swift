@@ -169,6 +169,7 @@ struct PetSpriteView: View {
     var onPat: (() -> Void)? = nil
 
     @Environment(\.palette) private var palette
+    @Environment(\.appLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.displayScale) private var displayScale
 
@@ -186,16 +187,28 @@ struct PetSpriteView: View {
     }
 
     var body: some View {
-        // The frame timer only runs for a moving pet. With Reduce Motion, or in a list, the pet
-        // shows its first frame and redraws only when something changes (a pat, a new mood).
-        if animated && !reduceMotion {
-            TimelineView(.periodic(from: .now, by: frameInterval)) { context in
-                let tick = Int(context.date.timeIntervalSinceReferenceDate / frameInterval)
-                stage(col: ((tick % 4) + 4) % 4)
+        Group {
+            // The frame timer only runs for a moving pet. With Reduce Motion, or in a list, the
+            // pet shows its first frame and redraws only when something changes (a pat, a mood).
+            if animated && !reduceMotion {
+                TimelineView(.periodic(from: .now, by: frameInterval)) { context in
+                    let tick = Int(context.date.timeIntervalSinceReferenceDate / frameInterval)
+                    stage(col: ((tick % 4) + 4) % 4)
+                }
+            } else {
+                stage(col: 0)
             }
-        } else {
-            stage(col: 0)
         }
+        .modifier(PatAccessibility(
+            label: onPat == nil ? nil : I18n.t(lang, "a11y_pat_pet").replacingOccurrences(of: "{name}", with: pet.name),
+            pat: pat
+        ))
+    }
+
+    private func pat() {
+        guard let onPat else { return }
+        triggerPatAnimation()
+        onPat()
     }
 
     /// The pet's picture for this frame: from the decoded frames when animated, else a small still.
@@ -247,11 +260,7 @@ struct PetSpriteView: View {
         .frame(width: size, height: size)
         .offset(dragOffset)
         .contentShape(Rectangle())
-        .onTapGesture {
-            guard let onPat else { return }
-            triggerPatAnimation()
-            onPat()
-        }
+        .onTapGesture { pat() }
         .gesture(
             DragGesture(minimumDistance: 6)
                 .onChanged { value in
@@ -285,6 +294,25 @@ struct PetSpriteView: View {
         heartProgress = 0.0
         withAnimation(.easeOut(duration: 0.68)) {
             heartProgress = 1.0
+        }
+    }
+}
+
+/// A pet that can be patted is a button for VoiceOver ("Pat Pip"); one that can't is hidden,
+/// since the text next to it already names it.
+private struct PatAccessibility: ViewModifier {
+    let label: String?
+    let pat: () -> Void
+
+    func body(content: Content) -> some View {
+        if let label {
+            content
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(label)
+                .accessibilityAddTraits(.isButton)
+                .accessibilityAction { pat() }
+        } else {
+            content.accessibilityHidden(true)
         }
     }
 }

@@ -73,10 +73,11 @@ struct PetsView: View {
                                         .font(.system(size: 12, weight: .semibold))
                                         .foregroundStyle(active ? palette.onAccent : palette.textSecondary)
                                         .padding(.horizontal, 12)
-                                        .frame(height: 34)
+                                        .frame(minHeight: 34)
                                         .background(Capsule().fill(active ? palette.accent : palette.surfaceElevated))
                                 }
                                 .buttonStyle(.plain)
+                                .accessibilityAddTraits(active ? .isSelected : [])
                             }
                         }
                     }
@@ -99,11 +100,12 @@ struct PetsView: View {
                                     .font(.system(size: 13, weight: .semibold))
                                     .foregroundStyle(active ? palette.onAccent : palette.textPrimary)
                                     .padding(.horizontal, 14)
-                                    .frame(height: 38)
+                                    .frame(minHeight: 38)
                                     .background(Capsule().fill(active ? palette.accent : palette.surface))
                                     .overlay(Capsule().strokeBorder(active ? palette.accent : palette.border, lineWidth: 1))
                             }
                             .buttonStyle(.plain)
+                            .accessibilityAddTraits(active ? .isSelected : [])
                         }
                     }
                 }
@@ -156,6 +158,7 @@ struct PetsView: View {
                             )
                         }
                         .buttonStyle(.plain)
+                        .accessibilityAddTraits(selected ? .isSelected : [])
                         // Imported pets can be deleted (long press, or a VoiceOver action).
                         .contextMenu {
                             if !pet.isBuiltIn {

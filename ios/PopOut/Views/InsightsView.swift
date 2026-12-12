@@ -65,6 +65,10 @@ struct InsightsView: View {
                                     .foregroundStyle(isToday ? palette.accent : palette.textMuted)
                             }
                             .frame(maxWidth: .infinity)
+                            // VoiceOver reads each day and its minutes, not just "Mo".
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel(Self.weekdayName(pt.dateKey, lang: lang) ?? pt.dayShort)
+                            .accessibilityValue(I18n.t(lang, "a11y_minutes").replacingOccurrences(of: "{n}", with: "\(pt.focusedSec / 60)"))
                         }
                     }
                     .frame(height: 164, alignment: .bottom)
@@ -110,6 +114,21 @@ struct InsightsView: View {
     }
 }
 
+extension InsightsView {
+    /// "Monday" for "2026-06-08", in the app's language.
+    static func weekdayName(_ dateKey: String, lang: Lang) -> String? {
+        let parser = DateFormatter()
+        parser.calendar = Calendar(identifier: .gregorian)
+        parser.locale = Locale(identifier: "en_US_POSIX")
+        parser.dateFormat = "yyyy-MM-dd"
+        guard let date = parser.date(from: dateKey) else { return nil }
+        let out = DateFormatter()
+        out.locale = Locale(identifier: lang.rawValue)
+        out.dateFormat = "EEEE"
+        return out.string(from: date)
+    }
+}
+
 private struct InsightKpiTile: View {
     let label: String
     let value: String
@@ -130,6 +149,7 @@ private struct InsightKpiTile: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(14)
+        .accessibilityElement(children: .combine)
         .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(palette.surface))
         .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(palette.border, lineWidth: 1))
     }

@@ -82,11 +82,12 @@ struct PresetsView: View {
                                         .foregroundStyle(selected ? palette.onAccent : palette.textPrimary)
                                 }
                                 .padding(.horizontal, 14)
-                                .frame(height: 44)
+                                .frame(minHeight: 44)
                                 .background(Capsule().fill(selected ? palette.accent : palette.surface))
                                 .overlay(Capsule().strokeBorder(selected ? palette.accent : palette.border, lineWidth: 1))
                             }
                             .buttonStyle(.plain)
+                            .accessibilityAddTraits(selected ? .isSelected : [])
                         }
 
                         Button {
@@ -133,9 +134,10 @@ struct PresetsView: View {
                             Image(systemName: "info.circle")
                                 .font(.system(size: 16, weight: .medium))
                                 .foregroundStyle(palette.textMuted)
-                                .frame(width: 36, height: 36)
+                                .frame(width: 44, height: 44)
                         }
                         .buttonStyle(.plain)
+                        .accessibilityLabel(I18n.t(lang, "shield_safety_title"))
                     }
 
                     HStack(spacing: 10) {
@@ -372,6 +374,7 @@ private struct NewProfileSheet: View {
                                 .overlay(Circle().strokeBorder(active ? palette.accent : palette.border, lineWidth: 1))
                         }
                         .buttonStyle(.plain)
+                        .accessibilityAddTraits(active ? .isSelected : [])
                     }
                 }
 

@@ -42,11 +42,12 @@ struct SettingsView: View {
                                     .font(.system(size: 13, weight: .semibold))
                                     .foregroundStyle(active ? palette.onAccent : palette.textPrimary)
                                     .frame(maxWidth: .infinity)
-                                    .frame(height: 40)
+                                    .frame(minHeight: 40)
                                     .background(Capsule().fill(active ? palette.accent : palette.surfaceElevated))
                                     .overlay(Capsule().strokeBorder(active ? palette.accent : palette.border, lineWidth: 1))
                             }
                             .buttonStyle(.plain)
+                            .accessibilityAddTraits(active ? .isSelected : [])
                         }
                     }
                 }
@@ -80,7 +81,7 @@ struct SettingsView: View {
                                 }
                                 .padding(.horizontal, 12)
                                 .frame(maxWidth: .infinity)
-                                .frame(height: 42)
+                                .frame(minHeight: 42)
                                 .background(
                                     RoundedRectangle(cornerRadius: 14, style: .continuous)
                                         .fill(active ? palette.accentContainer : palette.surfaceElevated)
@@ -91,6 +92,7 @@ struct SettingsView: View {
                                 )
                             }
                             .buttonStyle(.plain)
+                            .accessibilityAddTraits(active ? .isSelected : [])
                         }
                     }
                 }
