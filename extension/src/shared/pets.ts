@@ -15,13 +15,19 @@ export function safeFps(fps: number): number {
   return Number.isFinite(fps) ? Math.min(MAX_FPS, Math.max(1, fps)) : 6;
 }
 
+/**
+ * An id made from a name: "Café Mochi" → "cafe-mochi". Letters of every script are kept
+ * ("小狐", "قطة"): with only a-z, every pet named in Chinese or Arabic got the id "pet", and
+ * importing a second one replaced the first.
+ */
 export function slug(name: string): string {
   return (
     name
       .toLowerCase()
       .normalize('NFD')
-      .replace(/[̀-ͯ]/g, '')
-      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/[\u0300-\u036f]/g, '') // Latin accents: "é" → "e"
+      .normalize('NFC')
+      .replace(/[^\p{L}\p{M}\p{N}]+/gu, '-')
       .replace(/^-|-$/g, '') || 'pet'
   );
 }

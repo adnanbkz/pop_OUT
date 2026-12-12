@@ -61,3 +61,15 @@ test('customPetId only changes ids that clash', () => {
   assert.equal(customPetId('pip', builtinIds), 'pip-custom');
   assert.equal(customPetId('miso', builtinIds), 'miso');
 });
+
+// EXT-U7: with the app in Chinese or Arabic, pets get names in those scripts. slug() kept only
+// a-z and 0-9, so "小狐" and "小猫" were both "pet", and importing the second replaced the first.
+test('pets named in any script get their own id', () => {
+  assert.equal(slug('小狐'), '小狐');
+  assert.notEqual(slug('小猫'), slug('小狐'));
+  assert.equal(slug('قطة صغيرة'), 'قطة-صغيرة');
+  assert.equal(slug('Café Mochi'), 'cafe-mochi', 'Latin names as before');
+  assert.equal(slug('Kuma 2'), 'kuma-2');
+  assert.equal(slug('🦊 🦊'), 'pet', 'no letters at all');
+  assert.ok(!slug('pop_miso').includes('_'), 'still never an underscore, which built-in ids use');
+});
