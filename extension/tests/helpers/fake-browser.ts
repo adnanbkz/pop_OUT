@@ -1,0 +1,272 @@
+// A small fake of the browser APIs background.ts uses, with a clock the test controls.
+//
+// bootBackground() bundles the REAL src/background.ts with esbuild and runs it
+// against this fake, so tests exercise the same code the browser runs. Time only
+// moves when the test says so: advance() is time passing with the computer awake
+// (alarms ring on time), sleep() is the computer suspended (alarms ring late, on wake).
+import { build } from 'esbuild';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+type Listener = (...args: any[]) => unknown;
+
+export interface FakeEvent {
+  addListener(l: Listener): void;
+  fire(...args: any[]): unknown[];
+  count(): number;
+}
+
+function fakeEvent(): FakeEvent {
+  const listeners: Listener[] = [];
+  return {
+    addListener: (l) => void listeners.push(l),
+    fire: (...args) => listeners.map((l) => l(...args)),
+    count: () => listeners.length,
+  };
+}
+
+export type OptionalApi = 'idle' | 'notifications' | 'windows';
+
+export interface BootOptions {
+  /** Remove these APIs, like Safari (idle, notifications) or Firefox for Android (windows). */
+  missing?: OptionalApi[];
+  /** Chrome won't ring an alarm sooner than 30 s after it was set. 0 = like an unpacked extension. */
+  minAlarmDelayMs?: number;
+  /** Start with this tab open. */
+  url?: string;
+}
+
+interface Alarm {
+  name: string;
+  scheduledTime: number;
+}
+
+const extensionDir = fileURLToPath(new URL('../../', import.meta.url));
+let bundle: string | undefined;
+
+async function backgroundBundle(): Promise<string> {
+  bundle ??= (
+    await build({
+      entryPoints: [`${extensionDir}src/background.ts`],
+      bundle: true,
+      format: 'iife',
+      write: false,
+      logLevel: 'silent',
+    })
+  ).outputFiles[0].text;
+  return bundle;
+}
+
+export class FakeBrowser {
+  now = 1_700_000_000_000;
+  store: Record<string, unknown> = {};
+  alarms = new Map<string, Alarm>();
+  tab = { id: 1, url: 'https://github.com/adnanbkz/pop_OUT', active: true };
+  windowFocused = true;
+  idleState: 'active' | 'idle' | 'locked' = 'active';
+  badge = '';
+  minAlarmDelayMs = 30_000;
+  log = {
+    alarmsCreated: [] as { name: string; when: number; at: number }[],
+    alarmsCleared: [] as { name: string; at: number }[],
+    writes: 0,
+    injected: [] as { tabId: number; text: string; mood: string }[],
+    notified: [] as string[],
+    idleIntervals: [] as number[],
+    optionsOpened: 0,
+  };
+  /** While set, drawing on a page waits until release() is called, like a slow page. */
+  blockInjection = false;
+  injectionStarted: Promise<void>;
+  #releaseInjection: () => void = () => {};
+  #injectionStarted: () => void = () => {};
+  chrome: any;
+
+  constructor(opts: BootOptions = {}) {
+    if (opts.url) this.tab.url = opts.url;
+    if (opts.minAlarmDelayMs !== undefined) this.minAlarmDelayMs = opts.minAlarmDelayMs;
+    this.injectionStarted = new Promise<void>((r) => (this.#injectionStarted = r));
+    const self = this;
+    const storageChanged = fakeEvent();
+    this.chrome = {
+      storage: {
+        onChanged: storageChanged,
+        local: {
+          async get(keys: string | string[] | null) {
+            const out: Record<string, unknown> = {};
+            const wanted = keys === null ? Object.keys(self.store) : [keys].flat();
+            for (const k of wanted) if (k in self.store) out[k] = structuredClone(self.store[k]);
+            return out;
+          },
+          async set(obj: Record<string, unknown>) {
+            self.log.writes += 1;
+            const changes: Record<string, unknown> = {};
+            for (const [k, v] of Object.entries(obj)) {
+              changes[k] = { oldValue: self.store[k], newValue: structuredClone(v) };
+              self.store[k] = structuredClone(v);
+            }
+            storageChanged.fire(changes, 'local');
+          },
+          async remove(k: string) {
+            self.log.writes += 1;
+            const old = self.store[k];
+            delete self.store[k];
+            storageChanged.fire({ [k]: { oldValue: old } }, 'local');
+          },
+        },
+      },
+      alarms: {
+        async create(name: string, info: { when?: number; delayInMinutes?: number }) {
+          const asked = info.when ?? self.now + (info.delayInMinutes ?? 0) * 60_000;
+          const scheduledTime = Math.max(asked, self.now + self.minAlarmDelayMs);
+          self.alarms.set(name, { name, scheduledTime });
+          self.log.alarmsCreated.push({ name, when: asked, at: self.now });
+        },
+        async clear(name: string) {
+          self.log.alarmsCleared.push({ name, at: self.now });
+          return self.alarms.delete(name);
+        },
+        onAlarm: fakeEvent(),
+      },
+      tabs: {
+        query: async () => [{ ...self.tab }],
+        sendMessage: async (tabId: number, msg: { text: string; mood: string }) => {
+          self.log.injected.push({ tabId, text: msg.text, mood: msg.mood });
+        },
+        onActivated: fakeEvent(),
+        onUpdated: fakeEvent(),
+      },
+      windows: {
+        getLastFocused: async () => ({ focused: self.windowFocused }),
+        onFocusChanged: fakeEvent(),
+      },
+      idle: {
+        queryState: async () => self.idleState,
+        setDetectionInterval: (seconds: number) => void self.log.idleIntervals.push(seconds),
+        onStateChanged: fakeEvent(),
+      },
+      scripting: {
+        executeScript: () => {
+          self.#injectionStarted();
+          if (!self.blockInjection) return Promise.resolve();
+          return new Promise<void>((r) => (self.#releaseInjection = r));
+        },
+      },
+      notifications: {
+        create: (o: { message: string }) => void self.log.notified.push(o.message),
+      },
+      action: {
+        setBadgeText: async ({ text }: { text: string }) => {
+          self.badge = text;
+        },
+        setBadgeBackgroundColor: async () => {},
+      },
+      runtime: {
+        onMessage: fakeEvent(),
+        onStartup: fakeEvent(),
+        onInstalled: fakeEvent(),
+        getURL: (p: string) => `ext://${p}`,
+        openOptionsPage: async () => {
+          self.log.optionsOpened += 1;
+        },
+      },
+    };
+    for (const api of opts.missing ?? []) delete this.chrome[api];
+  }
+
+  get session(): any {
+    return this.store.session;
+  }
+
+  /** When an alarm will ring, or undefined if it isn't set. */
+  alarm(name: string): number | undefined {
+    return this.alarms.get(name)?.scheduledTime;
+  }
+
+  release(): void {
+    this.#releaseInjection();
+  }
+
+  /** Let the background finish everything it started (it only waits on promises). */
+  async settle(): Promise<void> {
+    for (let i = 0; i < 5; i++) await new Promise((r) => setImmediate(r));
+  }
+
+  /** Send a command like the popup does and wait for the reply. */
+  send(cmd: unknown): Promise<{ ok: boolean; error?: string }> {
+    return new Promise((resolve) => this.chrome.runtime.onMessage.fire(cmd, {}, resolve));
+  }
+
+  /** Switch the active tab to a URL. */
+  async goTo(url: string): Promise<void> {
+    this.tab.url = url;
+    this.chrome.tabs.onActivated.fire({ tabId: this.tab.id });
+    await this.settle();
+  }
+
+  async setWindowFocused(focused: boolean): Promise<void> {
+    this.windowFocused = focused;
+    this.chrome.windows?.onFocusChanged.fire(focused ? 1 : -1);
+    await this.settle();
+  }
+
+  async setIdle(state: 'active' | 'idle' | 'locked'): Promise<void> {
+    this.idleState = state;
+    this.chrome.idle?.onStateChanged.fire(state);
+    await this.settle();
+  }
+
+  async saveSettings(settings: unknown): Promise<void> {
+    await this.chrome.storage.local.set({ settings });
+    await this.settle();
+  }
+
+  /** Ring every alarm that is due by now, earliest first, the way the browser does. */
+  async ringDue(): Promise<string[]> {
+    const rung: string[] = [];
+    for (;;) {
+      const due = [...this.alarms.values()]
+        .filter((a) => a.scheduledTime <= this.now)
+        .sort((a, b) => a.scheduledTime - b.scheduledTime)[0];
+      if (!due) return rung;
+      this.alarms.delete(due.name);
+      rung.push(due.name);
+      this.chrome.alarms.onAlarm.fire({ name: due.name, scheduledTime: due.scheduledTime });
+      await this.settle();
+    }
+  }
+
+  /** Time passes with the computer awake: each alarm rings at its time. */
+  async advance(ms: number): Promise<void> {
+    const end = this.now + ms;
+    for (;;) {
+      const next = [...this.alarms.values()].filter((a) => a.scheduledTime <= end).sort((a, b) => a.scheduledTime - b.scheduledTime)[0];
+      if (!next) break;
+      this.now = Math.max(this.now, next.scheduledTime);
+      await this.ringDue();
+    }
+    this.now = end;
+    await this.settle();
+  }
+
+  /** The computer is suspended: nothing runs. On wake, missed alarms ring once, late. */
+  async sleep(ms: number): Promise<string[]> {
+    this.now += ms;
+    return this.ringDue();
+  }
+}
+
+/** Load a fresh copy of the real background script against a new fake browser. */
+export async function bootBackground(opts: BootOptions = {}): Promise<FakeBrowser> {
+  const code = await backgroundBundle();
+  const fake = new FakeBrowser(opts);
+  const g = globalThis as any;
+  g.chrome = fake.chrome;
+  g.navigator ??= { language: 'en' };
+  g.fetch = async (url: string) => ({
+    json: async () => JSON.parse(readFileSync(`${extensionDir}${url.replace('ext://', '')}`, 'utf8')),
+  });
+  Date.now = () => fake.now;
+  new Function(code)();
+  return fake;
+}
