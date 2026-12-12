@@ -390,6 +390,18 @@
               </div>
             </div>
 
+            <!-- How the session went, start to finish (timeline.ts): a thin bar and its legend. -->
+            <div class="done-recap" id="doneRecap" hidden>
+              <span class="done-recap-title" data-i18n="recapTitle">How the session went</span>
+              <div class="done-recap-bar" id="doneRecapBar" aria-hidden="true"></div>
+              <div class="done-recap-legend">
+                <span class="recap-key" data-kind="focus"><i aria-hidden="true"></i><span id="doneRecapFocus"></span></span>
+                <span class="recap-key" data-kind="drift"><i aria-hidden="true"></i><span id="doneRecapDrift"></span></span>
+                <span class="recap-key" data-kind="away"><i aria-hidden="true"></i><span id="doneRecapAway"></span></span>
+              </div>
+              <p class="done-recap-detour" id="doneRecapDetour" hidden></p>
+            </div>
+
             <button type="button" class="cta-primary" id="newSessionBtn" data-i18n="newSession"></button>
           </div>
         </div>

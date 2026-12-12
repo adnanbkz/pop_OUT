@@ -4371,3 +4371,74 @@ html[dir="rtl"] .preview-qmenu {
   margin: 0 0 2px;
   font-size: 12.5px;
 }
+
+/* Goal reached: how the session went (focus, off track, breaks and away), start to finish. */
+.done-recap {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin: -6px 0 18px;
+  text-align: start;
+}
+
+.done-recap-title {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.done-recap-bar {
+  display: flex;
+  height: 8px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--track);
+}
+
+.done-recap-bar span {
+  height: 100%;
+  min-width: 2px;
+}
+
+.done-recap-bar span[data-kind="focus"],
+.recap-key[data-kind="focus"] i {
+  background: var(--accent);
+}
+
+.done-recap-bar span[data-kind="drift"],
+.recap-key[data-kind="drift"] i {
+  background: var(--bad);
+}
+
+.done-recap-bar span[data-kind="away"],
+.recap-key[data-kind="away"] i {
+  background: var(--border-strong);
+}
+
+.done-recap-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fg-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.recap-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.recap-key i {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+}
+
+.done-recap-detour {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}

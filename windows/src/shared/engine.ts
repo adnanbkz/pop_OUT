@@ -11,6 +11,7 @@ import {
   OTHER_LEGACY_KEY,
 } from './match.ts';
 import { isProtectedProcess } from './shield.ts';
+import { addToTimeline, cleanTimeline } from './timeline.ts';
 import type { ActiveWindow, DailyStat, Lang, Preset, Session, Settings, Status } from './types.ts';
 
 export function defaultSettings(lang: Lang = detectLang()): Settings {
@@ -122,6 +123,11 @@ export function wasNudged(session: Session): boolean {
 export function resumeSession(session: Session, now: number): Session {
   return {
     ...session,
+    // Not banked as time (a pause never counts), but shown on the recap bar as a break.
+    timeline:
+      session.status === 'paused'
+        ? addToTimeline(session.timeline, 'paused', now - session.lastTick)
+        : session.timeline,
     pausedUntil: null,
     lastTick: now,
     status: 'neutral',
@@ -140,6 +146,9 @@ export function allowTargetInSession(session: Session, target: string): Session 
 }
 
 const DEFAULT_IDLE_MINUTES = 5;
+
+/** A break that ended longer ago than this (the PC slept through it) gets no "break's over". */
+const BREAK_OVER_FRESH_MS = 120_000;
 
 /**
  * Longest gap between two evaluations that can still be real, watched activity.
@@ -161,16 +170,25 @@ function bankTime(
   const delta = Math.max(0, rawDelta - Math.max(0, excludeInactiveMs));
   if (delta > maxObservedGapMs(idleMinutes)) {
     // Longer than anything we could have watched: the PC slept or the app was frozen.
-    // Skip the whole span rather than guess how much of it was work.
-    return { ...session, lastTick: now };
+    // Skip the whole span rather than guess how much of it was work. A pause is the exception
+    // for the recap bar: the user chose it, so however long it ran, it was a break.
+    const timeline = session.status === 'paused' ? addToTimeline(session.timeline, 'paused', rawDelta) : session.timeline;
+    return { ...session, lastTick: now, timeline };
   }
+  // The recap bar: this stretch in its status, then the part with no input as time away
+  // (all of it is the break while paused).
+  const timeline =
+    session.status === 'paused'
+      ? addToTimeline(session.timeline, 'paused', rawDelta)
+      : addToTimeline(addToTimeline(session.timeline, session.status, delta), 'idle', rawDelta - delta);
   if (session.status === 'focus') {
-    return { ...creditFocus(session, session.lastTick, delta), lastTick: now };
+    return { ...creditFocus(session, session.lastTick, delta), lastTick: now, timeline };
   }
   return {
     ...session,
     distractedMs: session.status === 'distracted' ? session.distractedMs + delta : session.distractedMs,
     lastTick: now,
+    timeline,
   };
 }
 
@@ -227,8 +245,10 @@ export function evaluateTick(
   let s = bankTime(prevSession, now, excludeInactiveMs, settings.idleMinutes);
   const events: BrainEvent[] = [];
 
-  // Auto-resume timed breaks (e.g. 5-minute break finished)
-  if (s.pausedUntil !== null && s.pausedUntil <= now) {
+  // Auto-resume timed breaks (e.g. 5-minute break finished). The check is scheduled for the
+  // moment it ends; one that ended long ago (the PC slept through it) gets no "break's over".
+  const breakEndedAt = s.pausedUntil !== null && s.pausedUntil <= now ? s.pausedUntil : null;
+  if (breakEndedAt !== null) {
     s.pausedUntil = null;
   }
 
@@ -322,6 +342,20 @@ export function evaluateTick(
   s.currentTarget = nextTarget;
   s.currentProcess = nextProc;
   s.currentTitle = nextTitle;
+
+  // A timed break just ran out and the user is at the PC: say so, unless "welcome back" already did.
+  if (
+    breakEndedAt !== null &&
+    now - breakEndedAt <= BREAK_OVER_FRESH_MS &&
+    nextStatus !== 'idle' &&
+    !events.some((e) => e.kind === 'back')
+  ) {
+    events.push({
+      kind: 'breakOver',
+      task: s.task,
+      leftMin: Math.max(1, Math.ceil((goalMs - s.focusedMs) / 60_000)),
+    });
+  }
 
   // Distraction nudge scheduling (grace period + repeat interval)
   if (s.status === 'distracted') {
@@ -530,6 +564,7 @@ export function restoreSession(saved: unknown, now: number, lastBankedStart?: nu
   return {
     session: {
       ...saved,
+      timeline: cleanTimeline(saved.timeline),
       // Paused (or on a break) stays paused; anything else is re-checked against the window.
       status: saved.status === 'paused' ? 'paused' : 'neutral',
       since: now,

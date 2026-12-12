@@ -43,6 +43,7 @@ test('brain produces valid mood and zero unreplaced placeholders across all 5 la
     { kind: 'distracted', target: 'YouTube', task: 'Build app', streakNudges: 0, visits: 4, focusedMin: 12 },
     { kind: 'distracted', target: 'Discord', task: 'Build app', streakNudges: 0, visits: 1, focusedMin: 55 },
     { kind: 'back', task: 'Build app', leftMin: 10 },
+    { kind: 'breakOver', task: 'Build app', leftMin: 10 },
     { kind: 'milestone', percent: 50, leftMin: 12, task: 'Build app' },
     { kind: 'done', task: 'Build app', goalMin: 25 },
     { kind: 'test', target: 'YouTube', task: 'Build app' },

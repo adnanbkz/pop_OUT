@@ -92,6 +92,7 @@ import { prefersReducedMotion, shouldWalkIn } from '../shared/motion.ts';
 import { mayShowScheduledMotivation, wantsMotivationTimer } from '../shared/motivation.ts';
 import { needsBusyCheck, planBubble, releaseHeld } from '../shared/quiet.ts';
 import { MAX_TRAY_RECENT, recentToStart, rememberTask, shortTask } from '../shared/recent.ts';
+import { recapOf, topDetour } from '../shared/timeline.ts';
 import { keepNudgeMirror, type NudgeMirror } from '../shared/nudge.ts';
 import { createPetSyncer, fmtClock, petTimer } from '../shared/petsync.ts';
 import { buildShieldPlan, validateIpOrCidr } from '../shared/shield.ts';
@@ -562,7 +563,9 @@ async function triggerOverlayEvent(event: BrainEvent, opts: BubbleOptions = {}):
           ? 'done'
           : event.kind === 'back'
             ? 'back'
-            : 'nudge';
+            : event.kind === 'breakOver'
+              ? 'breakOver'
+              : 'nudge';
 
   const payload: OverlayPayload = {
     text: reaction.text,
@@ -599,7 +602,7 @@ async function triggerOverlayEvent(event: BrainEvent, opts: BubbleOptions = {}):
         ? 'done'
         : event.kind === 'milestone'
           ? 'milestone'
-          : event.kind === 'back' || event.kind === 'motivate'
+          : event.kind === 'back' || event.kind === 'motivate' || event.kind === 'breakOver'
             ? 'back'
             : 'nudge';
     playChime(chime, state.settings.soundEnabled);
@@ -871,6 +874,32 @@ function syncTray(now: number, force = false): void {
     nudgeMirror !== null,
     session.done ? recent : [],
   );
+}
+
+let lastRecapKey = '';
+
+/** The thin "how it went" bar on the Goal reached screen; drawn once per finished session. */
+function renderDoneRecap(done: Session): void {
+  const lang = state.settings.lang;
+  const recap = recapOf(done.timeline);
+  const key = `${done.startedAt}:${lang}:${done.timeline?.length ?? 0}`;
+  $('doneRecap').hidden = !recap;
+  if (!recap || key === lastRecapKey) return;
+  lastRecapKey = key;
+  const total = recap.parts.reduce((sum, part) => sum + part.ms, 0);
+  const bars = recap.parts.map((part) => {
+    const el = document.createElement('span');
+    el.dataset.kind = part.kind;
+    el.style.width = `${(part.ms / total) * 100}%`;
+    return el;
+  });
+  $('doneRecapBar').replaceChildren(...bars);
+  $('doneRecapFocus').textContent = t(lang, 'recapFocus', { pct: recap.focusPct });
+  $('doneRecapDrift').textContent = t(lang, 'recapDrift', { pct: recap.driftPct });
+  $('doneRecapAway').textContent = t(lang, 'recapAway', { pct: recap.awayPct });
+  const detour = topDetour(done.distractions);
+  $('doneRecapDetour').hidden = !detour;
+  $('doneRecapDetour').textContent = detour ? t(lang, 'recapDetour', { name: detourLabel(lang, detour) }) : '';
 }
 
 /** Tray "Start “Report” · 25 min": the same task, preset and length as last time. */
@@ -1166,6 +1195,7 @@ function renderFocusView(): void {
     $('doneFocused').textContent = fmtMinutes(session.goalMin);
     $('doneScore').textContent = `${focusScorePercent(session)}%`;
     $('doneNudges').textContent = String(session.totalNudges);
+    renderDoneRecap(session);
     return;
   }
 

@@ -176,6 +176,8 @@ export interface Session {
   pendingBack?: boolean;
   /** Focused ms per local day (YYYY-MM-DD), so a session that crosses midnight is filed under both days. */
   focusByDay?: Record<string, number>;
+  /** How the session went, stretch by stretch: [status, ms] (no apps or titles; see timeline.ts). */
+  timeline?: Array<[Status, number]>;
 }
 
 export interface DailyStat {
@@ -259,7 +261,7 @@ export interface OverlayPayload {
   /** When true, pet walks smoothly across the monitor toward center before showing its message bubble. */
   walkIn?: boolean;
   /** Bubble category for visual tinting & behavior. */
-  kind?: 'nudge' | 'motivate' | 'milestone' | 'done' | 'back';
+  kind?: 'nudge' | 'motivate' | 'milestone' | 'done' | 'back' | 'breakOver';
 }
 
 export interface PersistedState {

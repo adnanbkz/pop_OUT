@@ -8,6 +8,7 @@ export type BrainEvent =
   | { kind: 'distracted'; target: string; task: string; streakNudges: number; visits: number; focusedMin: number }
   | { kind: 'blocked'; target: string; task: string }
   | { kind: 'back'; task: string; leftMin: number }
+  | { kind: 'breakOver'; task: string; leftMin: number }
   | { kind: 'milestone'; percent: number; leftMin: number; task: string }
   | { kind: 'done'; task: string; goalMin: number }
   | { kind: 'motivate'; customPhrases?: string[] }
@@ -21,7 +22,10 @@ export interface Reaction {
   autoHide: number;
 }
 
-type Pools = Record<'gentle' | 'firm' | 'repeat' | 'tired' | 'blocked' | 'back' | 'milestone' | 'done' | 'motivate' | 'test', string[]>;
+type Pools = Record<
+  'gentle' | 'firm' | 'repeat' | 'tired' | 'blocked' | 'back' | 'breakOver' | 'milestone' | 'done' | 'motivate' | 'test',
+  string[]
+>;
 
 const phrases: Record<Lang, Pools> = {
   en: {
@@ -51,6 +55,10 @@ const phrases: Record<Lang, Pools> = {
       'Welcome back! Focus timer rolling again.',
       'There you are. {leftMin} min left on "{task}".',
       'Nice catch — back in the zone on "{task}".',
+    ],
+    breakOver: [
+      'Break\'s over! Ready for "{task}"? {leftMin} min to go.',
+      'Recharged? Let\'s get back to "{task}".',
     ],
     milestone: [
       '{percent}% done! Only {leftMin} min left.',
@@ -100,6 +108,10 @@ const phrases: Record<Lang, Pools> = {
       '太棒了！“{task}”只剩 {leftMin} 分钟。',
       '稳住了，重新回到“{task}”的节奏！',
     ],
+    breakOver: [
+      '休息结束！准备好继续“{task}”了吗？还剩 {leftMin} 分钟。',
+      '充好电了吗？回到“{task}”吧。',
+    ],
     milestone: [
       '已完成 {percent}%！只剩 {leftMin} 分钟。',
       '势头超棒：“{task}”已经完成 {percent}%！',
@@ -146,6 +158,10 @@ const phrases: Record<Lang, Pools> = {
       '¡Bienvenido de vuelta! El reloj sigue sumando.',
       'Ahí estás. Quedan {leftMin} min de "{task}".',
       'Bien jugado, de vuelta a "{task}".',
+    ],
+    breakOver: [
+      '¡Se acabó el descanso! ¿Seguimos con "{task}"? Quedan {leftMin} min.',
+      '¿Con energía de nuevo? Volvamos a "{task}".',
     ],
     milestone: [
       '¡{percent}% hecho! Solo quedan {leftMin} min.',
@@ -195,6 +211,10 @@ const phrases: Record<Lang, Pools> = {
       'ممتاز! بقي {leftMin} دقيقة على "{task}".',
       'عودة رائعة إلى "{task}".',
     ],
+    breakOver: [
+      'انتهت الاستراحة! هل نكمل "{task}"؟ بقي {leftMin} دقيقة.',
+      'استعدت نشاطك؟ لنعد إلى "{task}".',
+    ],
     milestone: [
       'أنجزت {percent}%! بقي {leftMin} دقيقة فقط.',
       'تقدّم رائع: {percent}% من "{task}" اكتمل.',
@@ -241,6 +261,10 @@ const phrases: Record<Lang, Pools> = {
       'Bon retour ! Le chrono repart.',
       'Te voilà ! Plus que {leftMin} min sur « {task} ».',
       'Bien rattrapé, de retour sur « {task} ».',
+    ],
+    breakOver: [
+      'Fin de la pause ! On reprend « {task} » ? Encore {leftMin} min.',
+      'Batteries rechargées ? On repart sur « {task} ».',
     ],
     milestone: [
       '{percent}% accompli ! Plus que {leftMin} min.',
@@ -339,6 +363,8 @@ export function react(rawEvent: BrainEvent, lang: Lang, rand: () => number = Mat
       };
     case 'back':
       return { text: fill(pick(p.back, rand), event), mood: 'happy', offerBreak: false, allowTarget: null, autoHide: 4 };
+    case 'breakOver':
+      return { text: fill(pick(p.breakOver, rand), event), mood: 'happy', offerBreak: false, allowTarget: null, autoHide: 8 };
     case 'milestone':
       return { text: fill(pick(p.milestone, rand), event), mood: 'happy', offerBreak: false, allowTarget: null, autoHide: 5 };
     case 'done':
