@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name={{name}}
+GenericName=Focus timer
+GenericName[es]=Temporizador de enfoque
+Comment={{comment}}
+Comment[es]=Compañero de enfoque: el reloj solo avanza en tus aplicaciones de trabajo
+Keywords=focus;timer;pomodoro;productivity;distraction;concentration;
+Keywords[es]=enfoque;temporizador;pomodoro;productividad;distracción;concentración;
+Exec={{exec}}{{exec_arg}}
+Icon={{icon}}
+Terminal=false
+Categories={{categories}}
+StartupNotify=true
+StartupWMClass={{exec}}
