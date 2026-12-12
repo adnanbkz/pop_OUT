@@ -39,7 +39,7 @@ const phrases: Record<Lang, Pools> = {
       'This is the moment to pop out. Back to "{task}".',
     ],
     repeat: [
-      'That\'s {visits} times on {site} today. Notice the pattern?',
+      'That\'s {visits} times on {site} this session. Notice the pattern?',
       '{site} again ({visits}×). Your hand opens it on autopilot.',
     ],
     tired: [
@@ -72,7 +72,7 @@ const phrases: Record<Lang, Pools> = {
       'Este es el momento de salir del piloto automático. A "{task}".',
     ],
     repeat: [
-      'Llevas {visits} veces en {site} hoy. ¿Ves el patrón?',
+      'Llevas {visits} veces en {site} en esta sesión. ¿Ves el patrón?',
       '{site} otra vez ({visits}×). Tu mano lo abre en automático.',
     ],
     tired: [
@@ -104,26 +104,39 @@ function pick(pool: string[], rand: () => number): string {
   return choice;
 }
 
+/** Used when a page has no site name, so the pet never says "? That's not on the plan". */
+const unnamedSite: Record<Lang, string> = { en: 'this page', es: 'esta página' };
+
 function fill(template: string, vars: Record<string, string | number>): string {
   return template.replace(/\{(\w+)\}/g, (_, k) => String(vars[k] ?? ''));
+}
+
+/** Capitalize the first letter, after a leading "¿" in Spanish. */
+function capitalize(text: string): string {
+  return text.replace(/^(¿?)(\p{Ll})/u, (_, mark: string, letter: string) => mark + letter.toUpperCase());
 }
 
 export function react(event: Event, lang: Lang, rand: () => number = Math.random): Reaction {
   const p = phrases[lang];
   switch (event.kind) {
     case 'distracted': {
-      const vars = { ...event };
+      const named = event.site !== '';
+      const vars = { ...event, site: named ? event.site : unnamedSite[lang] };
+      const say = (pool: string[]) => {
+        const text = fill(pick(pool, rand), vars);
+        return named ? text : capitalize(text); // "this page? …" starts a sentence: "This page? …"
+      };
       // Long focus run: suggest a proper break instead of nagging.
       if (event.streakNudges === 0 && event.focusedMin >= 50 && event.visits === 1) {
-        return { text: fill(pick(p.tired, rand), vars), mood: 'alert', offerBreak: true, autoHide: 0 };
+        return { text: say(p.tired), mood: 'alert', offerBreak: true, autoHide: 0 };
       }
       if (event.visits >= 3 && event.streakNudges === 0) {
-        return { text: fill(pick(p.repeat, rand), vars), mood: 'annoyed', offerBreak: true, autoHide: 0 };
+        return { text: say(p.repeat), mood: 'annoyed', offerBreak: true, autoHide: 0 };
       }
       if (event.streakNudges === 0) {
-        return { text: fill(pick(p.gentle, rand), vars), mood: 'alert', offerBreak: true, autoHide: 0 };
+        return { text: say(p.gentle), mood: 'alert', offerBreak: true, autoHide: 0 };
       }
-      return { text: fill(pick(p.firm, rand), vars), mood: 'annoyed', offerBreak: true, autoHide: 0 };
+      return { text: say(p.firm), mood: 'annoyed', offerBreak: true, autoHide: 0 };
     }
     case 'back':
       return { text: fill(pick(p.back, rand), event), mood: 'happy', offerBreak: false, autoHide: 4 };
