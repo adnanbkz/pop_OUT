@@ -210,7 +210,15 @@ object I18n {
         "settings_restore_confirm_body" to "This turns Full Shield off and ends your focus session now. Use it if an app or your connection seems stuck.",
         "settings_lang_device" to "Device language",
         "settings_lang_device_hint" to "Following your phone: {lang}",
-        "a11y_day_focus" to "{day}: {time} of focus"
+        "a11y_day_focus" to "{day}: {time} of focus",
+        "a11y_pat_pet" to "Pat",
+        "a11y_open_app" to "Open pop_OUT",
+        "a11y_remove_item" to "Remove {app}",
+        "a11y_add_to_list" to "Add to {list}",
+        "a11y_icon_bolt" to "Lightning",
+        "a11y_size_s" to "Small",
+        "a11y_size_m" to "Medium",
+        "a11y_size_l" to "Large"
     )
 
     private val es: Map<String, String> = mapOf(
@@ -411,7 +419,15 @@ object I18n {
         "settings_restore_confirm_body" to "Esto apaga el Escudo Total y termina tu sesión de foco ahora. Úsalo si una app o tu conexión parecen bloqueadas.",
         "settings_lang_device" to "Idioma del dispositivo",
         "settings_lang_device_hint" to "Según tu teléfono: {lang}",
-        "a11y_day_focus" to "{day}: {time} de foco"
+        "a11y_day_focus" to "{day}: {time} de foco",
+        "a11y_pat_pet" to "Acariciar",
+        "a11y_open_app" to "Abrir pop_OUT",
+        "a11y_remove_item" to "Quitar {app}",
+        "a11y_add_to_list" to "Añadir a {list}",
+        "a11y_icon_bolt" to "Rayo",
+        "a11y_size_s" to "Pequeño",
+        "a11y_size_m" to "Mediano",
+        "a11y_size_l" to "Grande"
     )
 
     private val zh: Map<String, String> = mapOf(
@@ -612,7 +628,15 @@ object I18n {
         "settings_restore_confirm_body" to "这会关闭全面护盾并立即结束本次专注。当某个应用或网络连接似乎卡住时使用。",
         "settings_lang_device" to "跟随手机",
         "settings_lang_device_hint" to "当前跟随手机：{lang}",
-        "a11y_day_focus" to "{day}：专注 {time}"
+        "a11y_day_focus" to "{day}：专注 {time}",
+        "a11y_pat_pet" to "摸摸",
+        "a11y_open_app" to "打开 pop_OUT",
+        "a11y_remove_item" to "移除 {app}",
+        "a11y_add_to_list" to "添加到{list}",
+        "a11y_icon_bolt" to "闪电",
+        "a11y_size_s" to "小",
+        "a11y_size_m" to "中",
+        "a11y_size_l" to "大"
     )
 
     private val ar: Map<String, String> = mapOf(
@@ -813,7 +837,15 @@ object I18n {
         "settings_restore_confirm_body" to "سيؤدي هذا إلى إيقاف الدرع الشامل وإنهاء جلسة التركيز الآن. استخدمه إذا بدا أن تطبيقًا أو اتصالك عالق.",
         "settings_lang_device" to "لغة الجهاز",
         "settings_lang_device_hint" to "حسب لغة هاتفك: {lang}",
-        "a11y_day_focus" to "{day}: {time} من التركيز"
+        "a11y_day_focus" to "{day}: {time} من التركيز",
+        "a11y_pat_pet" to "ربّت عليه",
+        "a11y_open_app" to "فتح pop_OUT",
+        "a11y_remove_item" to "إزالة {app}",
+        "a11y_add_to_list" to "إضافة إلى {list}",
+        "a11y_icon_bolt" to "برق",
+        "a11y_size_s" to "صغير",
+        "a11y_size_m" to "متوسط",
+        "a11y_size_l" to "كبير"
     )
 
     private val fr: Map<String, String> = mapOf(
@@ -1014,7 +1046,15 @@ object I18n {
         "settings_restore_confirm_body" to "Cela coupe le Bouclier Total et termine votre session de focus maintenant. À utiliser si une app ou votre connexion semble bloquée.",
         "settings_lang_device" to "Langue de l'appareil",
         "settings_lang_device_hint" to "Suit votre téléphone : {lang}",
-        "a11y_day_focus" to "{day} : {time} de focus"
+        "a11y_day_focus" to "{day} : {time} de focus",
+        "a11y_pat_pet" to "Caresser",
+        "a11y_open_app" to "Ouvrir pop_OUT",
+        "a11y_remove_item" to "Retirer {app}",
+        "a11y_add_to_list" to "Ajouter à {list}",
+        "a11y_icon_bolt" to "Éclair",
+        "a11y_size_s" to "Petit",
+        "a11y_size_m" to "Moyen",
+        "a11y_size_l" to "Grand"
     )
 
     private val tables: Map<Lang, Map<String, String>> = mapOf(

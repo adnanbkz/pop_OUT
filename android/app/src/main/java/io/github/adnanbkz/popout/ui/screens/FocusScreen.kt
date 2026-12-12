@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -51,6 +53,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -148,7 +153,8 @@ fun FocusScreen(
                 Text(
                     text = tr("app_name"),
                     style = MaterialTheme.typography.headlineMedium,
-                    color = palette.textPrimary
+                    color = palette.textPrimary,
+                    modifier = Modifier.semantics { heading() }
                 )
             }
 
@@ -160,8 +166,9 @@ fun FocusScreen(
                     if (allCorePermsReady) palette.accent.copy(alpha = 0.4f) else palette.warning.copy(alpha = 0.55f)
                 ),
                 modifier = Modifier
+                    .heightIn(min = 48.dp)
                     .clip(CircleShape)
-                    .clickable { onOpenPermissions() }
+                    .clickable(onClickLabel = tr("settings_permissions"), role = Role.Button) { onOpenPermissions() }
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
@@ -249,8 +256,9 @@ fun FocusScreen(
                                 color = palette.surfaceElevated,
                                 border = BorderStroke(1.dp, palette.border),
                                 modifier = Modifier
+                                    .heightIn(min = 48.dp)
                                     .clip(CircleShape)
-                                    .clickable {
+                                    .clickable(role = Role.Button) {
                                         if (state.settings.hapticsEnabled) {
                                             haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         }
@@ -258,7 +266,7 @@ fun FocusScreen(
                                     }
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(5.dp)
                                 ) {
@@ -282,6 +290,8 @@ fun FocusScreen(
                             mood = Mood.IDLE,
                             size = 124.dp,
                             patTrigger = patCount,
+                            contentDescription = activePet.name,
+                            patLabel = tr("a11y_pat_pet"),
                             onPat = {
                                 if (state.settings.hapticsEnabled) {
                                     haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -357,7 +367,11 @@ fun FocusScreen(
 
                 // Visual Profile Bento Strip (2-col grid, mini real app icons, zero paragraphs)
                 val rows = remember(state.presets) { state.presets.chunked(2) }
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    // One choice among the profiles, announced as "1 of 4, selected".
+                    modifier = Modifier.selectableGroup()
+                ) {
                     rows.forEach { pair ->
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -386,7 +400,9 @@ fun FocusScreen(
                 // Duration Pill Selector
                 val durations = listOf(15, 25, 45, 60, 90)
                 LazyRow(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .selectableGroup(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     contentPadding = PaddingValues(vertical = 2.dp)
                 ) {
@@ -397,9 +413,9 @@ fun FocusScreen(
                             color = if (active) palette.accent else palette.surface,
                             border = BorderStroke(1.dp, if (active) palette.accent else palette.border),
                             modifier = Modifier
-                                .height(42.dp)
+                                .height(48.dp)
                                 .clip(CircleShape)
-                                .clickable {
+                                .selectable(selected = active, role = Role.RadioButton) {
                                     if (state.settings.hapticsEnabled) {
                                         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     }
@@ -515,7 +531,7 @@ private fun PresetBentoTile(
         ),
         modifier = modifier
             .clip(RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
     ) {
         Column(
             modifier = Modifier.padding(14.dp),

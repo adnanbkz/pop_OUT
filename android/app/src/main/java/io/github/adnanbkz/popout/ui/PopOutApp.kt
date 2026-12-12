@@ -188,9 +188,10 @@ fun PopOutApp(
                             selected = selected,
                             onClick = { currentTab = tab },
                             icon = {
+                                // The label below already names the tab; repeating it made TalkBack say it twice.
                                 Icon(
                                     imageVector = tab.icon,
-                                    contentDescription = tr(tab.labelKey)
+                                    contentDescription = null
                                 )
                             },
                             label = {

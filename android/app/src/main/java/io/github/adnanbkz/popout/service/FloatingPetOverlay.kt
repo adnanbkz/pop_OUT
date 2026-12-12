@@ -13,6 +13,7 @@ import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.InsetDrawable
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
@@ -22,9 +23,13 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
+import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.core.view.AccessibilityDelegateCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import io.github.adnanbkz.popout.core.I18n
 import io.github.adnanbkz.popout.core.SpriteCadence
 import io.github.adnanbkz.popout.model.Lang
@@ -69,6 +74,9 @@ class FloatingPetOverlay(
 
     private var currentLang: Lang = Lang.EN
     private var currentPetId: String = ""
+    private var currentPetName: String = ""
+    private var currentTimerText: String? = null
+    private var patActionId: Int = View.NO_ID
     // Where the pet (sprite + pill) sits on screen. The window moves around it to fit the bubble.
     private var petX: Int = 0
     private var petY: Int = 0
@@ -99,6 +107,7 @@ class FloatingPetOverlay(
         if (!PermissionsHelper.hasOverlayPermission(context)) return
 
         onMain {
+            currentPetName = pet.name
             if (!isAttached) {
                 createAndAttach(pet, customSpriteFile, size, x, y)
             } else {
@@ -106,6 +115,7 @@ class FloatingPetOverlay(
             }
             spriteView?.setMood(mood)
             updateTimer(showTimer, timerText)
+            refreshSpriteAccessibility()
         }
     }
 
@@ -120,6 +130,11 @@ class FloatingPetOverlay(
                 pill.visibility = View.GONE
             }
             if (wasVisible != (pill.visibility == View.VISIBLE)) layoutAroundPet()
+            val spoken = timerText?.takeIf { it.isNotBlank() }
+            if (spoken != currentTimerText) {
+                currentTimerText = spoken
+                refreshSpriteAccessibility()
+            }
         }
     }
 
@@ -141,17 +156,17 @@ class FloatingPetOverlay(
             actionsRow?.removeAllViews()
             if (msg.showActions) {
                 actionsRow?.visibility = View.VISIBLE
-                actionsRow?.addView(makeActionChip(I18n.t(lang, "overlay_got_it"), primary = true) {
+                actionsRow?.addView(OverlayViews.actionChip(context, I18n.t(lang, "overlay_got_it"), primary = true) {
                     hideBubble()
                     onGotIt()
                 })
                 if (!msg.pkg.isNullOrBlank()) {
-                    actionsRow?.addView(makeActionChip(I18n.t(lang, "overlay_allow_once"), primary = false) {
+                    actionsRow?.addView(OverlayViews.actionChip(context, I18n.t(lang, "overlay_allow_once"), primary = false) {
                         hideBubble()
                         onAllowOnce(msg.pkg)
                     })
                 }
-                actionsRow?.addView(makeActionChip(I18n.t(lang, "overlay_break_5m"), primary = false) {
+                actionsRow?.addView(OverlayViews.actionChip(context, I18n.t(lang, "overlay_break_5m"), primary = false) {
                     hideBubble()
                     onBreak5m()
                 })
@@ -205,6 +220,8 @@ class FloatingPetOverlay(
             layoutParams = null
             // The next show() builds a brand-new sprite view with no bitmap, so forget which pet was loaded.
             currentPetId = ""
+            currentTimerText = null
+            patActionId = View.NO_ID
         }
     }
 
@@ -236,6 +253,8 @@ class FloatingPetOverlay(
                 setStroke(dp(1), Color.parseColor("#3322C58B"))
             }
             elevation = dp(8).toFloat()
+            // Screen readers announce what the pet says when the bubble appears.
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
         val titleTv = TextView(context).apply {
             setTextColor(Color.parseColor("#F8FAFC"))
@@ -252,7 +271,7 @@ class FloatingPetOverlay(
         val actionsRow = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.START
-            setPadding(0, dp(8), 0, 0)
+            setPadding(0, dp(4), 0, 0)
             visibility = View.GONE
         }
         bubble.addView(titleTv)
@@ -484,26 +503,21 @@ class FloatingPetOverlay(
         }
     }
 
-    private fun makeActionChip(label: String, primary: Boolean, onClick: () -> Unit): TextView {
-        return TextView(context).apply {
-            text = label
-            setTextColor(if (primary) Color.parseColor("#06130E") else Color.parseColor("#E2E8F0"))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
-            typeface = Typeface.DEFAULT_BOLD
-            setPadding(dp(9), dp(5), dp(9), dp(5))
-            background = GradientDrawable().apply {
-                setColor(if (primary) Color.parseColor("#22C58B") else Color.parseColor("#243040"))
-                cornerRadius = dp(99).toFloat()
+    /** Screen readers hear the pet's name and time left; a double-tap opens pop_OUT, like on screen. */
+    private fun refreshSpriteAccessibility() {
+        val view = spriteView ?: return
+        patActionId = OverlayViews.describePet(
+            view = view,
+            petName = currentPetName,
+            timerText = currentTimerText,
+            lang = currentLang,
+            previousPatActionId = patActionId,
+            onOpen = onDoubleTap,
+            onPat = {
+                view.triggerPat()
+                onPat()
             }
-            val lp = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply {
-                marginEnd = dp(5)
-            }
-            layoutParams = lp
-            setOnClickListener { onClick() }
-        }
+        )
     }
 
     private fun dp(value: Int): Int =
@@ -517,7 +531,7 @@ class FloatingPetOverlay(
      * Ultra-lightweight Canvas view animating the 4x5 sprite sheet at <= 10 FPS
      * with soft ground shadow, pat-bounce, and crisp vector hearts.
      */
-    private class OverlaySpriteView(context: Context) : View(context) {
+    internal class OverlaySpriteView(context: Context) : View(context) {
         private var sheet: Bitmap? = null
         private var mood: Mood = Mood.IDLE
         private var frameCol: Int = 0
@@ -745,4 +759,84 @@ internal object SpriteSlot {
      */
     fun needsBitmap(loadedPetId: String, requestedPetId: String, viewHasBitmap: Boolean): Boolean =
         !viewHasBitmap || loadedPetId != requestedPetId
+}
+
+/**
+ * Small pieces of the overlay built as plain Views, kept apart so their accessibility can be
+ * tested (Robolectric) without putting a window on screen.
+ */
+internal object OverlayViews {
+    private const val MIN_TOUCH_DP = 48
+
+    /**
+     * A bubble action ("Got it", "Allow once"). The pill looks ~32dp tall, but the view is 48dp:
+     * the background is inset top and bottom, so the touch target meets Android's minimum.
+     */
+    fun actionChip(context: Context, label: String, primary: Boolean, onClick: () -> Unit): TextView {
+        val dm = context.resources.displayMetrics
+        fun dp(v: Int) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v.toFloat(), dm).toInt()
+        val inset = dp(8)
+        return TextView(context).apply {
+            text = label
+            setTextColor(if (primary) Color.parseColor("#06130E") else Color.parseColor("#E2E8F0"))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            maxLines = 1
+            minHeight = dp(MIN_TOUCH_DP)
+            minimumHeight = dp(MIN_TOUCH_DP)
+            setPadding(dp(11), inset, dp(11), inset)
+            background = InsetDrawable(
+                GradientDrawable().apply {
+                    setColor(if (primary) Color.parseColor("#22C58B") else Color.parseColor("#243040"))
+                    cornerRadius = dp(99).toFloat()
+                },
+                0, inset, 0, inset
+            )
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { marginEnd = dp(5) }
+            setOnClickListener { onClick() }
+            // Announced as a button, not as plain text.
+            ViewCompat.setAccessibilityDelegate(this, object : AccessibilityDelegateCompat() {
+                override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfoCompat) {
+                    super.onInitializeAccessibilityNodeInfo(host, info)
+                    info.className = Button::class.java.name
+                }
+            })
+        }
+    }
+
+    /**
+     * The floating pet for screen readers: its name and time left, "double-tap to open pop_OUT"
+     * (what a double tap does on screen) and a "Pat" action. The drag-and-tap gestures don't work
+     * with a screen reader, so these are the only way in.
+     */
+    fun describePet(
+        view: View,
+        petName: String,
+        timerText: String?,
+        lang: Lang,
+        previousPatActionId: Int,
+        onOpen: () -> Unit,
+        onPat: () -> Unit
+    ): Int {
+        view.contentDescription = listOfNotNull(petName.ifBlank { null }, timerText).joinToString(", ")
+        view.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
+        ViewCompat.replaceAccessibilityAction(
+            view,
+            AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_CLICK,
+            I18n.t(lang, "a11y_open_app")
+        ) { _, _ ->
+            onOpen()
+            true
+        }
+        // Replace the earlier "Pat" (its label may be in another language now).
+        if (previousPatActionId != View.NO_ID) ViewCompat.removeAccessibilityAction(view, previousPatActionId)
+        return ViewCompat.addAccessibilityAction(view, I18n.t(lang, "a11y_pat_pet")) { _, _ ->
+            onPat()
+            true
+        }
+    }
 }

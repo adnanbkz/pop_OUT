@@ -3,7 +3,6 @@ package io.github.adnanbkz.popout.ui.screens
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,6 +22,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -42,6 +43,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -358,7 +360,8 @@ private fun PickPage(
     Text(tr("onb_pick_pet"), style = MaterialTheme.typography.titleMedium, color = palette.textPrimary)
     LazyRow(
         horizontalArrangement = Arrangement.spacedBy(10.dp),
-        contentPadding = PaddingValues(vertical = 2.dp)
+        contentPadding = PaddingValues(vertical = 2.dp),
+        modifier = Modifier.selectableGroup()
     ) {
         items(pets, key = { it.id }) { pet ->
             val selected = pet.id == activePet.id
@@ -369,7 +372,7 @@ private fun PickPage(
                 modifier = Modifier
                     .width(104.dp)
                     .clip(RoundedCornerShape(16.dp))
-                    .clickable { onSelectPet(pet.id) }
+                    .selectable(selected = selected, role = Role.RadioButton) { onSelectPet(pet.id) }
             ) {
                 Column(
                     modifier = Modifier.padding(vertical = 10.dp, horizontal = 6.dp),
@@ -389,7 +392,10 @@ private fun PickPage(
         }
     }
     Text(tr("onb_pick_profile"), style = MaterialTheme.typography.titleMedium, color = palette.textPrimary)
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.selectableGroup()
+    ) {
         presets.forEach { preset ->
             val selected = preset.id == activePreset.id
             Surface(
@@ -399,7 +405,7 @@ private fun PickPage(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(14.dp))
-                    .clickable { onSelectPreset(preset.id) }
+                    .selectable(selected = selected, role = Role.RadioButton) { onSelectPreset(preset.id) }
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),

@@ -41,6 +41,10 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -105,7 +109,11 @@ fun PetSpriteView(
     modifier: Modifier = Modifier,
     size: Dp = 116.dp,
     patTrigger: Int = 0,
-    onPat: (() -> Unit)? = null
+    onPat: (() -> Unit)? = null,
+    /** What a screen reader says for a tappable pet (its name); decorative pets stay silent. */
+    contentDescription: String? = null,
+    /** The action a screen reader announces for a tap ("Pat"). */
+    patLabel: String? = null
 ) {
     val sheet = rememberPetSpriteSheet(pet)
     val palette = LocalPopOutPalette.current
@@ -155,10 +163,14 @@ fun PetSpriteView(
     }
 
     val clickableMod = if (onPat != null) {
-        Modifier.clickable(
-            interactionSource = remember { MutableInteractionSource() },
-            indication = null
-        ) {
+        Modifier
+            .semantics { if (contentDescription != null) this.contentDescription = contentDescription }
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClickLabel = patLabel,
+                role = Role.Button
+            ) {
             scope.launch {
                 bounceAnim.snapTo(0f)
                 bounceAnim.animateTo(1f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium))
@@ -330,7 +342,9 @@ fun ChronometerRing(
 fun AppIconBadge(
     packageName: String,
     modifier: Modifier = Modifier,
-    size: Dp = 40.dp
+    size: Dp = 40.dp,
+    /** The app's name for screen readers; null (the usual case) when its name is already shown next to it. */
+    contentDescription: String? = null
 ) {
     val context = LocalContext.current
     val palette = LocalPopOutPalette.current
@@ -341,7 +355,7 @@ fun AppIconBadge(
     if (realIcon != null) {
         Image(
             bitmap = realIcon,
-            contentDescription = packageName,
+            contentDescription = contentDescription,
             modifier = modifier
                 .size(size)
                 .clip(RoundedCornerShape(11.dp))
@@ -354,7 +368,11 @@ fun AppIconBadge(
             modifier = modifier
                 .size(size)
                 .clip(RoundedCornerShape(11.dp))
-                .background(bg),
+                .background(bg)
+                // The monogram ("GH", ">_") means nothing read aloud; say the app's name or nothing.
+                .clearAndSetSemantics {
+                    if (contentDescription != null) this.contentDescription = contentDescription
+                },
             contentAlignment = Alignment.Center
         ) {
             Text(

@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -54,6 +55,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.core.net.toUri
@@ -101,7 +103,8 @@ fun SettingsScreen(
         Text(
             text = tr("nav_settings"),
             style = MaterialTheme.typography.headlineMedium,
-            color = palette.textPrimary
+            color = palette.textPrimary,
+            modifier = Modifier.semantics { heading() }
         )
 
         // "Device language" (the default) plus the 5 languages: EN, ZH, ES, AR (RTL), FR.
@@ -188,7 +191,8 @@ fun SettingsScreen(
                 )
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.selectableGroup()
                 ) {
                     themeItems.forEach { (mode, labelKey) ->
                         val active = state.settings.theme == mode
@@ -201,11 +205,12 @@ fun SettingsScreen(
                                 color = if (active) palette.accent else palette.border
                             ),
                             modifier = Modifier
+                                .heightIn(min = 48.dp)
                                 .clip(RoundedCornerShape(14.dp))
-                                .clickable { onSetTheme(mode) }
+                                .selectable(selected = active, role = Role.RadioButton) { onSetTheme(mode) }
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 15.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
@@ -317,19 +322,28 @@ fun SettingsScreen(
                     onChanged = { v -> onUpdateSettings { it.copy(idlePauseSec = v) } }
                 )
 
+                // The whole row toggles, so the switch is read with its name.
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .toggleable(
+                            value = state.settings.hapticsEnabled,
+                            role = Role.Switch,
+                            onValueChange = { enabled -> onUpdateSettings { it.copy(hapticsEnabled = enabled) } }
+                        ),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
                         text = tr("settings_haptics"),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = palette.textPrimary
+                        color = palette.textPrimary,
+                        modifier = Modifier.weight(1f)
                     )
                     Switch(
                         checked = state.settings.hapticsEnabled,
-                        onCheckedChange = { enabled -> onUpdateSettings { it.copy(hapticsEnabled = enabled) } },
+                        onCheckedChange = null,
                         colors = SwitchDefaults.colors(
                             checkedThumbColor = palette.onAccent,
                             checkedTrackColor = palette.accent
@@ -491,11 +505,22 @@ fun PermissionActionRow(
     hint: String? = null
 ) {
     val palette = LocalPopOutPalette.current
+    // The whole row is the button (at least 48dp tall), not just the small "Enable" pill, and a
+    // screen reader reads the permission, its purpose and its state in one go.
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = 56.dp)
             .clip(RoundedCornerShape(12.dp))
             .background(palette.surfaceElevated)
+            .then(
+                if (granted) {
+                    // Nothing to do once granted, and no confusing "disabled" announcement.
+                    Modifier.semantics(mergeDescendants = true) {}
+                } else {
+                    Modifier.clickable(role = Role.Button, onClickLabel = tr("perm_grant"), onClick = onGrant)
+                }
+            )
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
@@ -521,10 +546,7 @@ fun PermissionActionRow(
         }
         Surface(
             shape = CircleShape,
-            color = if (granted) palette.accentContainer else palette.accent,
-            modifier = Modifier
-                .clip(CircleShape)
-                .clickable(enabled = !granted, onClick = onGrant)
+            color = if (granted) palette.accentContainer else palette.accent
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
@@ -573,6 +595,7 @@ private fun TimingSliderRow(
             )
         }
         Slider(
+            modifier = Modifier.semantics { contentDescription = label },
             value = dragValue,
             onValueChange = { dragValue = it },
             onValueChangeFinished = {
