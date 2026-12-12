@@ -1,7 +1,6 @@
 // Injected into the current tab only when the pet needs to pop out.
 // It draws inside a closed Shadow DOM so the page's CSS can't break it
 // (and it can't break the page). When the bubble closes, it removes itself.
-import { t, tf } from './shared/i18n';
 import { dataUrlBytes, safeFps } from './shared/pets';
 import type { Command, PopMessage, TabMessage } from './shared/types';
 
@@ -201,9 +200,9 @@ function show(msg: PopMessage): void {
   row.className = 'row';
 
   const ok = document.createElement('button');
+  ok.textContent = msg.labels.first;
   if (msg.goBack) {
     // One click back to the tab you were working in, instead of hunting for it.
-    ok.textContent = t(msg.lang, 'takeMeBack');
     ok.onclick = (e) => {
       if (!e.isTrusted) return; // only a real click or key press, never a script on the page
       const cmd: Command = { type: 'back-to-work' };
@@ -211,7 +210,6 @@ function show(msg: PopMessage): void {
       close();
     };
   } else {
-    ok.textContent = msg.offerBreak ? t(msg.lang, 'backToWork') : t(msg.lang, 'ok');
     ok.onclick = close;
   }
   row.append(ok);
@@ -220,7 +218,7 @@ function show(msg: PopMessage): void {
   if (msg.offerBreak) {
     const brk = document.createElement('button');
     brk.className = 'ghost';
-    brk.textContent = t(msg.lang, 'break5');
+    brk.textContent = msg.labels.break5;
     brk.onclick = () => {
       const cmd: Command = { type: 'pause', minutes: 5 };
       chrome.runtime.sendMessage(cmd);
@@ -232,7 +230,7 @@ function show(msg: PopMessage): void {
     // The site belongs in this session after all (a docs page, a tool the preset forgot).
     const allow = document.createElement('button');
     allow.className = 'ghost';
-    allow.textContent = tf(msg.lang, 'allowSite', { site: msg.allowHost });
+    allow.textContent = msg.labels.allow;
     allow.onclick = (e) => {
       if (!e.isTrusted) return; // only a real click or key press, never a script on the page
       const cmd: Command = { type: 'allow-host', host: msg.allowHost ?? '' };

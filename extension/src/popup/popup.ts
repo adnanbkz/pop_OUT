@@ -73,8 +73,8 @@ function render(): void {
   if (!session) return;
 
   if (session.done) {
-    $('doneTask').textContent = `${session.task} · ${session.goalMin} min`;
-    $('sumFocused').textContent = duration(session.focusedMs);
+    $('doneTask').textContent = `${session.task} · ${tf(lang, 'durationMin', { min: session.goalMin })}`;
+    $('sumFocused').textContent = duration(session.focusedMs, lang);
     $('sumNudges').textContent = String(session.totalNudges);
     $('sumComebacks').textContent = String(session.comebacks ?? 0);
     return;
@@ -87,7 +87,7 @@ function render(): void {
   const clamped = Math.min(live, goal);
   $('runTask').textContent = session.task;
   $('time').textContent = clock(clamped);
-  $('left').textContent = `${clock(goal - clamped)} ${t(lang, 'left')}`;
+  $('left').textContent = tf(lang, 'timeLeft', { time: clock(goal - clamped) });
   const arc = $('arc') as unknown as SVGCircleElement;
   arc.style.strokeDashoffset = String(276.46 * (1 - clamped / goal));
   arc.style.stroke = session.status === 'focus' ? 'var(--ok)' : session.status === 'distracted' ? 'var(--bad)' : 'var(--muted)';
@@ -121,7 +121,7 @@ function drawWeek(): void {
   const most = Math.max(...days.map((d) => d.focusedMs));
   const short = new Intl.DateTimeFormat(lang, { weekday: 'narrow' });
   const long = new Intl.DateTimeFormat(lang, { weekday: 'long' });
-  $('weekTitle').textContent = tf(lang, 'weekTitle', { time: duration(total) });
+  $('weekTitle').textContent = tf(lang, 'weekTitle', { time: duration(total, lang) });
   const bars = days.map((d, i) => {
     const bar = document.createElement('div');
     bar.className = 'bar' + (i === days.length - 1 ? ' today' : '');
@@ -138,7 +138,7 @@ function drawWeek(): void {
   const chart = $('weekBars');
   chart.replaceChildren(...bars);
   // Screen readers get the whole week as one sentence instead of seven empty boxes.
-  chart.setAttribute('aria-label', days.map((d) => `${long.format(d.time)}: ${duration(d.focusedMs)}`).join(', '));
+  chart.setAttribute('aria-label', days.map((d) => `${long.format(d.time)}: ${duration(d.focusedMs, lang)}`).join(', '));
 }
 
 async function hasHostAccess(): Promise<boolean> {

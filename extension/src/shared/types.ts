@@ -1,7 +1,8 @@
 // Shared data shapes. Everything here is stored only in the browser
 // (chrome.storage.local). Nothing ever leaves the device.
 
-export type Lang = 'en' | 'es';
+/** English, Simplified Chinese, Spanish, Arabic (right to left), French: the same five as the other apps. */
+export type Lang = 'en' | 'zh' | 'es' | 'ar' | 'fr';
 
 export interface Preset {
   id: string;
@@ -140,8 +141,21 @@ export interface PopMessage {
   allowHost?: string;
   /** The first button takes you back to the tab you last worked in (another tab than this one). */
   goBack?: boolean;
+  /**
+   * The buttons' text, already in the user's language. The background writes them so the
+   * script drawn into web pages carries no dictionary (five languages would triple its size).
+   */
+  labels: PopLabels;
   /** Auto-hide after this many seconds (0 = stay until closed). */
   autoHide: number;
+}
+
+export interface PopLabels {
+  /** "Take me back", "I'm on it" or "OK", depending on the bubble. */
+  first: string;
+  break5: string;
+  /** "Allow youtube.com this session", or empty when there is no such button. */
+  allow: string;
 }
 
 /** Every message the background sends to a tab. "focus-pet" is the keyboard shortcut. */

@@ -1,5 +1,5 @@
 // Thin wrapper around chrome.storage.local (on-device only, never synced).
-import { detectLang } from './i18n';
+import { detectLang, isLang } from './i18n';
 import { customPetId } from './pets';
 import type { Totals } from './stats';
 import type { PetManifest, PetStyle, Preset, Session, Settings, StoredPet } from './types';
@@ -40,7 +40,10 @@ export function defaultSettings(): Settings {
 
 export async function getSettings(): Promise<Settings> {
   const { settings } = await chrome.storage.local.get('settings');
-  return { ...defaultSettings(), ...(settings ?? {}) };
+  const merged: Settings = { ...defaultSettings(), ...(settings ?? {}) };
+  // A language this version can't show (saved by a newer one) would leave the pages blank.
+  if (!isLang(merged.lang)) merged.lang = detectLang();
+  return merged;
 }
 
 export async function saveSettings(settings: Settings): Promise<void> {

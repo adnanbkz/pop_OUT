@@ -1,5 +1,5 @@
 // Settings page: language, presets, pets, AI prompt, pet import.
-import { applyI18n, presetLabel, t, tf, type Key } from '../shared/i18n';
+import { applyI18n, LANGUAGES, presetLabel, t, tf, type Key } from '../shared/i18n';
 import { incognitoTipKey } from '../shared/incognito';
 import { isBrokenPattern, normalizePattern } from '../shared/match';
 import {
@@ -31,6 +31,10 @@ function bindGeneral(): void {
   const lang = $<HTMLSelectElement>('lang');
   const grace = $<HTMLInputElement>('grace');
   const idle = $<HTMLInputElement>('idle');
+  // Each language by its own name, read by screen readers in that language.
+  lang.replaceChildren(
+    ...LANGUAGES.map(({ code, nativeName }) => Object.assign(new Option(nativeName, code), { lang: code })),
+  );
   lang.value = settings.lang;
   grace.value = String(settings.graceSeconds);
   idle.value = String(settings.idleMinutes);

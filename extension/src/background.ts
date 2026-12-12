@@ -10,6 +10,7 @@
 // The rules themselves live in shared/engine.ts.
 import { react, type Event } from './shared/brain';
 import { alarmPlan, creditableMs, forgetSites, newSession, nudgeStep, step, type AlarmPlan, type Context, FOREVER } from './shared/engine';
+import { t, tf } from './shared/i18n';
 import { hostOf, isBrokenPattern, normalizePattern } from './shared/match';
 import { bytesToBase64 } from './shared/pets';
 import { addSession, worthCounting } from './shared/stats';
@@ -192,7 +193,13 @@ async function pop(
   const stored = await getPet(settings.petId);
   // If the picture can't be read, the bubble still shows, just without the pet.
   const pet = await inlineSheet(stored).catch(() => stored);
-  const msg: PopMessage = { type: 'pop', ...reaction, pet, lang: settings.lang, ...extra };
+  const lang = settings.lang;
+  const labels = {
+    first: t(lang, extra.goBack ? 'takeMeBack' : reaction.offerBreak ? 'backToWork' : 'ok'),
+    break5: t(lang, 'break5'),
+    allow: extra.allowHost ? tf(lang, 'allowSite', { site: extra.allowHost }) : '',
+  };
+  const msg: PopMessage = { type: 'pop', ...reaction, pet, lang, labels, ...extra };
   // With the browser in the background (Work and Project count time spent in other apps),
   // a pet drawn on the page can't be seen. The goal and the milestones are worth
   // interrupting for, so they also go to a system notification.
@@ -334,7 +341,7 @@ async function handleNow(cmd: Command, sender: chrome.runtime.MessageSender = {}
     case 'test-pop': {
       const settings = await getSettings();
       const ctx = await readContext(settings);
-      const fake = (await getSession()) ?? ({ task: settings.lang === 'es' ? 'tu tarea' : 'your task' } as Session);
+      const fake = (await getSession()) ?? ({ task: t(settings.lang, 'yourTask') } as Session);
       // No "Allow" button: a test must not change what counts.
       await pop(settings, ctx, {
         kind: 'distracted',

@@ -60,3 +60,10 @@ test('durations read as minutes, then hours', () => {
   assert.equal(duration(185 * MIN), '3 h 05 min');
   assert.equal(duration(-1), '0 min');
 });
+
+// EXT-U7: "min" and "h" in the popup were English in every language.
+test('durations are written in the user language', () => {
+  assert.equal(duration(185 * MIN, 'zh'), '3 小时 05 分钟');
+  assert.equal(duration(45 * MIN, 'fr'), '45 min');
+  assert.equal(duration(45 * MIN, 'ar'), '\u206845\u2069 د');
+});

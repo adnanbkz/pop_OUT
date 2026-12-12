@@ -635,3 +635,39 @@ test('a storage too full for the totals never blocks the goal or Stop', async ()
   assert.deepEqual(await fake.send({ type: 'stop' }), { ok: true });
   assert.equal(fake.session, undefined);
 });
+
+// ---------- EXT-U7: Chinese, Arabic and French ----------
+
+test('an Arabic nudge comes with its buttons already in Arabic', async () => {
+  const fake = await bootBackground(); // tab 1: github
+  fake.store.settings = { ...defaultSettings(), lang: 'ar' };
+  await start(fake);
+  await fake.openTab(YOUTUBE);
+  await fake.advance(30_000);
+  const nudge = fake.log.injected.at(-1)!;
+  assert.equal(nudge.lang, 'ar');
+  assert.deepEqual(nudge.labels, {
+    first: 'أعدني إلى عملي',
+    break5: 'استراحة 5 د',
+    allow: 'السماح بـ \u2068youtube.com\u2069 في هذه الجلسة',
+  });
+  assert.ok(nudge.text.includes('\u2068youtube.com\u2069') || nudge.text.includes('\u2068Essay\u2069'), nudge.text);
+});
+
+test('a bubble with nothing to answer gets a plain OK in the user language', async () => {
+  const fake = await bootBackground();
+  fake.store.settings = { ...defaultSettings(), lang: 'zh' };
+  await start(fake, 4);
+  await fake.advance(MIN); // 25 % of the goal
+  const milestone = fake.log.injected.at(-1)!;
+  assert.match(milestone.text, /25%/);
+  assert.deepEqual(milestone.labels, { first: '好的', break5: '休息 5 分钟', allow: '' });
+});
+
+test('the test pop-up names "your task" in the user language', async () => {
+  const fake = await bootBackground({ url: YOUTUBE });
+  fake.store.settings = { ...defaultSettings(), lang: 'fr' };
+  await fake.send({ type: 'test-pop' });
+  await fake.settle();
+  assert.match(fake.log.injected.at(-1)!.text, /ta tâche/);
+});

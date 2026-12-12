@@ -30,3 +30,63 @@ test('tf fills placeholders and leaves unknown ones visible', () => {
   assert.equal(tf('en', 'brokenPatterns', { list: 'a, b' }).includes('a, b'), true);
   assert.match(tf('es', 'badSheetSize', { w: 10, h: 20 }), /10×20.*\{wantW\}/);
 });
+
+// EXT-U7: Chinese, Arabic (right to left) and French, like the Windows, Android and iOS apps.
+const { detectLang, frenchSpaces, isRtl, KEYS, LANGUAGES, t } =
+  await loadSource<typeof import('../src/shared/i18n.ts')>('src/shared/i18n.ts');
+const LANGS = LANGUAGES.map((l) => l.code);
+const placeholders = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
+
+test('five languages, in the same order as the other apps; only Arabic is right to left', () => {
+  assert.deepEqual(LANGS, ['en', 'zh', 'es', 'ar', 'fr']);
+  assert.deepEqual(LANGS.filter(isRtl), ['ar']);
+});
+
+test('every language has every text, with the same {placeholders} as English', () => {
+  for (const lang of LANGS) {
+    let copied = 0;
+    for (const key of KEYS) {
+      const text = t(lang, key);
+      assert.ok(text.trim(), `${lang}.${key} is empty`);
+      assert.deepEqual(placeholders(text), placeholders(t('en', key)), `${lang}.${key}: ${text}`);
+      if (lang !== 'en' && text === t('en', key)) copied += 1;
+    }
+    // A few texts are the same on purpose ("OK", "Pixel 16-bit", "{min} min"), not many.
+    assert.ok(copied <= 12, `${lang}: ${copied} texts are still in English`);
+  }
+});
+
+test('French texts use no-break spaces before ? ! : ; % and inside « »', () => {
+  for (const key of KEYS) {
+    const text = t('fr', key);
+    assert.doesNotMatch(text, / [?!:;%»]|« /, `fr.${key}: ${JSON.stringify(text)}`);
+  }
+  assert.equal(frenchSpaces('Prêt ? « Go » : 50 %'), 'Prêt\u00a0? «\u00a0Go\u00a0»\u00a0: 50\u00a0%');
+  assert.equal(frenchSpaces('localhost:3000 file:///x'), 'localhost:3000 file:///x', 'no space added where there was none');
+});
+
+test('in Arabic, a site name or a number keeps its own direction inside the sentence', () => {
+  const text = tf('ar', 'whyOffSite', { site: 'youtube.com', preset: 'عمل' });
+  assert.ok(text.includes('\u2068youtube.com\u2069'), JSON.stringify(text));
+  assert.equal(tf('en', 'whyOffSite', { site: 'youtube.com', preset: 'Work' }), "youtube.com isn't in Work", 'nothing added in LTR');
+});
+
+test("the browser's preferred languages pick the app language", () => {
+  assert.equal(detectLang(['fr-CA']), 'fr');
+  assert.equal(detectLang(['zh-TW']), 'zh');
+  assert.equal(detectLang(['ar-MA', 'fr']), 'ar');
+  assert.equal(detectLang(['de-DE', 'es-MX', 'en']), 'es', 'the first one pop_OUT speaks');
+  assert.equal(detectLang(['de-DE']), 'en');
+  assert.equal(detectLang([]), 'en');
+});
+
+test('a language this version does not know falls back to English instead of breaking', () => {
+  assert.equal(t('de' as never, 'start'), 'Start focusing');
+});
+
+test('the built-in presets are named in Chinese, Arabic and French too', () => {
+  assert.deepEqual(DEFAULT_PRESETS.map((p) => presetLabel(p, 'zh')), ['工作', '学习', '项目']);
+  assert.deepEqual(DEFAULT_PRESETS.map((p) => presetLabel(p, 'ar')), ['عمل', 'دراسة', 'مشروع']);
+  assert.deepEqual(DEFAULT_PRESETS.map((p) => presetLabel(p, 'fr')), ['Travail', 'Études', 'Projet']);
+  assert.equal(presetLabel({ id: 'work', name: 'Travail' }, 'ar'), 'عمل', 'a default saved in French follows the language');
+});

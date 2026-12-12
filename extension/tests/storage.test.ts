@@ -92,3 +92,16 @@ test('the selected built-in pet is read on its own, with its style', async () =>
     [['Bitty', true], ['Byte', true], ['Nori', true]],
   );
 });
+
+// EXT-U7: settings saved with a language this version doesn't have (a newer version, a
+// hand-edited profile) used to break every page. They now get the browser's language.
+test('a saved language this version does not know is replaced by a supported one', async () => {
+  const fake = useFake();
+  await fake.chrome.storage.local.set({ settings: { lang: 'de', graceSeconds: 45 } });
+  const settings = await storage.getSettings();
+  const { detectLang } = await loadSource<typeof import('../src/shared/i18n.ts')>('src/shared/i18n.ts');
+  assert.equal(settings.lang, detectLang(), "the browser's language, whatever this computer uses");
+  assert.equal(settings.graceSeconds, 45, 'the rest is kept');
+  await fake.chrome.storage.local.set({ settings: { lang: 'ar' } });
+  assert.equal((await storage.getSettings()).lang, 'ar');
+});

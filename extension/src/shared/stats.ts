@@ -1,7 +1,8 @@
 // Daily totals for the popup's "last 7 days" bars: a few numbers per day, kept 14 days.
 // Never a site name, a task or a time of day: only how much you focused, and how often the pet
 // had to step in. Written once when a session ends (goal reached or stopped), never while it runs.
-import type { Session } from './types';
+import { tf } from './i18n';
+import type { Lang, Session } from './types';
 
 export interface DayTotals {
   focusedMs: number;
@@ -64,8 +65,9 @@ export function lastDays(totals: Totals | undefined, now: number, n = 7): { time
   });
 }
 
-/** 45 min → "45 min", 3 h 5 min → "3 h 05 min". */
-export function duration(ms: number): string {
+/** 45 min → "45 min", 3 h 5 min → "3 h 05 min", in the user's language ("3 小时 05 分钟"). */
+export function duration(ms: number, lang: Lang = 'en'): string {
   const min = Math.round(Math.max(0, ms) / 60_000);
-  return min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')} min`;
+  if (min < 60) return tf(lang, 'durationMin', { min });
+  return tf(lang, 'durationHours', { h: Math.floor(min / 60), min: String(min % 60).padStart(2, '0') });
 }

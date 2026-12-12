@@ -82,6 +82,8 @@ export class FakeBrowser {
       sheetUrl: string;
       allowHost?: string;
       goBack?: boolean;
+      lang: string;
+      labels: { first: string; break5: string; allow: string };
     }[],
     notified: [] as string[],
     /** Messages sent to tabs that aren't a pop-up, e.g. the keyboard shortcut. */
@@ -153,11 +155,21 @@ export class FakeBrowser {
         query: async () => [{ ...self.tab }],
         sendMessage: async (
           tabId: number,
-          msg: { type: string; text: string; mood: string; autoHide: number; pet: { sheetUrl: string }; allowHost?: string; goBack?: boolean },
+          msg: {
+            type: string;
+            text: string;
+            mood: string;
+            autoHide: number;
+            pet: { sheetUrl: string };
+            allowHost?: string;
+            goBack?: boolean;
+            lang: string;
+            labels: { first: string; break5: string; allow: string };
+          },
         ) => {
           if (msg.type !== 'pop') return void self.log.tabMessages.push({ tabId, msg });
-          const { text, mood, autoHide, allowHost, goBack } = msg;
-          self.log.injected.push({ tabId, text, mood, autoHide, sheetUrl: msg.pet.sheetUrl, allowHost, goBack });
+          const { text, mood, autoHide, allowHost, goBack, lang, labels } = msg;
+          self.log.injected.push({ tabId, text, mood, autoHide, sheetUrl: msg.pet.sheetUrl, allowHost, goBack, lang, labels });
         },
         update: async (tabId: number, props: { active?: boolean }) => {
           const tab = self.tabs.get(tabId);

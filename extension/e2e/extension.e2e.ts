@@ -390,7 +390,8 @@ async function nudgeNow(extra: Record<string, unknown>): Promise<void> {
     await chrome.scripting.executeScript({ target: { tabId: tab.id! }, files: ['overlay.js'] });
     const manifest = await (await fetch('/pets/pip/pet.json')).json();
     const pet = { manifest, sheetUrl: 'data:image/png;base64,', builtin: true }; // no picture needed here
-    await chrome.tabs.sendMessage(tab.id!, { type: 'pop', text: 'Hey! Back to work?', mood: 'alert', pet, lang: 'en', offerBreak: true, autoHide: 0, ...more });
+    const labels = { first: "I'm on it", break5: '5 min break', allow: more.allowHost ? `Allow ${more.allowHost} this session` : '' };
+    await chrome.tabs.sendMessage(tab.id!, { type: 'pop', text: 'Hey! Back to work?', mood: 'alert', pet, lang: 'en', offerBreak: true, autoHide: 0, labels, ...more });
   }, extra);
 }
 
