@@ -4,7 +4,7 @@ import type { BrainEvent } from './brain.ts';
 import { detectLang } from './i18n.ts';
 import { defaultPresets, evaluateActiveWindow, isBrowserProcess } from './match.ts';
 import { isProtectedProcess } from './shield.ts';
-import type { ActiveWindow, DailyStat, Lang, Session, Settings, Status } from './types.ts';
+import type { ActiveWindow, DailyStat, Lang, Preset, Session, Settings, Status } from './types.ts';
 
 export function defaultSettings(lang: Lang = detectLang()): Settings {
   return {
@@ -46,9 +46,16 @@ export interface EngineOutput {
   recordAllowed: boolean;
 }
 
-export function createSession(presetId: string, task: string, goalMin: number, now: number): Session {
+export function createSession(
+  presetId: string,
+  task: string,
+  goalMin: number,
+  now: number,
+  preset?: Preset,
+): Session {
   return {
     presetId,
+    presetSnapshot: preset ? clonePreset(preset) : undefined,
     task: task.trim() || '…',
     goalMin: Math.max(1, Math.min(600, Math.round(goalMin))),
     focusedMs: 0,
@@ -69,6 +76,16 @@ export function createSession(presetId: string, task: string, goalMin: number, n
     lastMilestone: 0,
     pausedUntil: null,
     done: false,
+  };
+}
+
+function clonePreset(p: Preset): Preset {
+  return {
+    ...p,
+    apps: [...p.apps],
+    browserKeywords: [...p.browserKeywords],
+    blockedKeywords: [...p.blockedKeywords],
+    blockedIps: [...(p.blockedIps ?? [])],
   };
 }
 
@@ -208,7 +225,9 @@ export function evaluateTick(
     s.pausedUntil = null;
   }
 
-  const preset = settings.presets.find((p) => p.id === s.presetId);
+  // Live edits to the preset apply at once; if it was deleted, keep using the copy from the start
+  // instead of falling into 'neutral' with no deadline (a session frozen on "Waiting").
+  const preset = settings.presets.find((p) => p.id === s.presetId) ?? s.presetSnapshot;
   let nextStatus: Status = 'neutral';
   let nextTarget = s.currentTarget;
   let nextProc = win?.processName ?? s.currentProcess;

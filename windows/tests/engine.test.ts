@@ -289,3 +289,24 @@ test('no welcome back when the user left a distraction before any nudge', () => 
   const out = evaluateTick(s, settings, win('Code.exe', 'main.rs - Visual Studio Code'), t0 + 6_000);
   assert.deepEqual(out.events, []);
 });
+
+test('deleting the running preset keeps the session working from its start-time copy', () => {
+  const settings = defaultSettings('en');
+  const preset = settings.presets[0];
+  const t0 = 1_700_000_000_000;
+  let s = createSession(preset.id, 'Keep going', 25, t0, preset);
+  s = evaluateTick(s, settings, win('Code.exe', 'main.rs - Visual Studio Code'), t0).session;
+  assert.equal(s.status, 'focus');
+
+  const without = { ...settings, presets: settings.presets.filter((p) => p.id !== preset.id) };
+  let out = evaluateTick(s, without, win('Discord.exe', '#general - Discord'), t0 + 10_000);
+  assert.equal(out.session.status, 'distracted');
+  out = evaluateTick(out.session, without, win('Code.exe', 'main.rs - Visual Studio Code'), t0 + 20_000);
+  assert.equal(out.session.status, 'focus');
+  // ...and it still has deadlines, so it can't freeze on "Waiting".
+  assert.ok(nextDeadlineMs(out.session, without, win('Code.exe', 'x'), t0 + 20_000));
+
+  // The copy is independent: editing the live preset later doesn't mutate the snapshot.
+  preset.apps.push('notepad.exe');
+  assert.ok(!s.presetSnapshot?.apps.includes('notepad.exe'));
+});

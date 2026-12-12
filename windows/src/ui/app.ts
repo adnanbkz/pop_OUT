@@ -910,6 +910,7 @@ async function runEvaluationStep(fromOsEvent: boolean, checkIdle = false): Promi
     await persist();
     renderInsights();
     renderShieldControls();
+    renderPresetDeleteState();
   } else {
     scheduleNextSessionDeadline();
     if (!document.hidden && visualClockTimer === undefined) {
@@ -949,7 +950,13 @@ async function startNewSession(task: string, presetId: string, goalMin: number):
     setAmbientSound(state.settings.ambientSound, state.settings.ambientVolume);
   }
 
-  session = createSession(presetId, task, goalMin, now);
+  session = createSession(
+    presetId,
+    task,
+    goalMin,
+    now,
+    state.settings.presets.find((p) => p.id === presetId),
+  );
   stopConfirmUntil = 0;
   lastShieldInterceptKey = '';
   lastShieldInterceptAt = 0;
@@ -969,6 +976,7 @@ async function startNewSession(task: string, presetId: string, goalMin: number):
     }
   }
 
+  renderPresetDeleteState();
   latestWindow = isTauriEnv() ? await getActiveWindow().catch(() => null) : buildSimulatedWindow();
   await runEvaluationStep(true);
   startSessionTickLoop();
@@ -1043,6 +1051,7 @@ async function handleEndSession(force = false): Promise<void> {
   }
   stopSessionTickLoop();
   session = null;
+  renderPresetDeleteState();
   renderShieldControls();
   renderFocusView();
   syncTray(now, true);
@@ -1410,6 +1419,15 @@ function renderVisualItemList(ulId: string, preset: Preset, mode: AddModalMode, 
   ul.replaceChildren(...rows);
 }
 
+/** The preset a running session uses can't be deleted (its delete button says why). */
+function renderPresetDeleteState(): void {
+  const delBtn = $<HTMLButtonElement>('deletePresetBtn');
+  const preset = activeEditorPreset();
+  const inUse = Boolean(session && !session.done && preset && session.presetId === preset.id);
+  delBtn.disabled = state.settings.presets.length <= 1 || inUse;
+  delBtn.title = inUse ? t(state.settings.lang, 'presetInUseHint') : '';
+}
+
 function renderPresetsView(): void {
   const lang = state.settings.lang;
   const preset = activeEditorPreset();
@@ -1476,8 +1494,7 @@ function renderPresetsView(): void {
     blocked: preset.blockedKeywords.length,
   });
   $<HTMLInputElement>('activePresetUnknownToggle').checked = preset.allowUnknownBrowsers;
-  const delBtn = $<HTMLButtonElement>('deletePresetBtn');
-  delBtn.disabled = state.settings.presets.length <= 1;
+  renderPresetDeleteState();
 
   // Emoji popover palette
   const emojiNodes = PROFILE_EMOJIS.map((em) => {
@@ -2443,6 +2460,7 @@ function bindEvents(): void {
     if (state.settings.presets.length <= 1) return;
     const p = activeEditorPreset();
     if (!p) return;
+    if (session && !session.done && session.presetId === p.id) return;
     state.settings.presets = state.settings.presets.filter((x) => x.id !== p.id);
     activePresetEditorId = state.settings.presets[0]?.id ?? '';
     renderPresetsView();

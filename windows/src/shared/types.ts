@@ -165,6 +165,8 @@ export interface Session {
   /** If set, break/pause ends at this timestamp (ms). Number.MAX_SAFE_INTEGER for indefinite pause. */
   pausedUntil: number | null;
   done: boolean;
+  /** Copy of the preset taken at start, so deleting it mid-session can't leave the session stuck. */
+  presetSnapshot?: Preset;
   /** True after a nudge when the user left the distraction through a neutral, idle or paused stop
    *  (Alt-Tab, taskbar, a break): the next return to work still gets its "welcome back". */
   pendingBack?: boolean;
