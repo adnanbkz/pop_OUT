@@ -415,3 +415,71 @@ test('a browser without keyboard shortcuts still runs the timer', async () => {
   assert.deepEqual(await start(fake), { ok: true });
   assert.equal(fake.session.status, 'focus');
 });
+
+// ---------- EXT-U1: "Allow this site" from the nudge and the popup ----------
+
+const project = () => defaultSettings().presets.find((p) => p.id === 'project')!;
+
+test('the nudge offers to allow its site, which then counts for this session only', async () => {
+  const fake = await bootBackground({ url: YOUTUBE });
+  await start(fake);
+  await fake.advance(30_000);
+  assert.equal(fake.log.injected.at(-1)?.allowHost, 'youtube.com');
+  const shown = fake.log.injected.length;
+
+  assert.deepEqual(await fake.sendFromPage({ type: 'allow-host', host: 'youtube.com' }), { ok: true });
+  assert.equal(fake.session.status, 'focus');
+  assert.deepEqual(fake.session.allowed, ['youtube.com']);
+  assert.equal(fake.alarm('nudge'), undefined, 'no more nudges');
+  assert.equal(fake.log.injected.length, shown, 'no "welcome back": you never left');
+  assert.equal(fake.store.settings, undefined, 'the preset itself is unchanged');
+  await fake.advance(MIN);
+  assert.equal(fake.session.focusedMs, MIN);
+
+  await fake.send({ type: 'stop' });
+  await start(fake);
+  assert.equal(fake.session.status, 'distracted', 'the next session starts from the preset again');
+});
+
+test('a page cannot pick which site gets allowed', async () => {
+  const fake = await bootBackground({ url: YOUTUBE });
+  await start(fake);
+  await fake.sendFromPage({ type: 'allow-host', host: 'evil.example' });
+  assert.deepEqual(fake.session.allowed, ['youtube.com'], 'the site of the tab, not the name sent');
+});
+
+test('sites allowed for the session are forgotten with the other site names', async () => {
+  const fake = await bootBackground({ url: YOUTUBE });
+  await start(fake, 1);
+  await fake.sendFromPage({ type: 'allow-host', host: 'youtube.com' });
+  await fake.advance(MIN);
+  assert.equal(fake.session.done, true);
+  assert.deepEqual(fake.session.allowed, []);
+});
+
+test('"Add to preset" in the popup saves the site in the running preset', async () => {
+  const fake = await bootBackground({ url: YOUTUBE });
+  await start(fake);
+  await fake.send({ type: 'allow-host', host: 'https://www.YouTube.com/', toPreset: true });
+  assert.deepEqual((fake.store.settings as any).presets.find((p: any) => p.id === 'project').sites, [...project().sites, 'youtube.com']);
+  assert.equal(fake.session.allowed, undefined, 'kept in the preset, not as a session extra');
+  assert.equal(fake.session.status, 'focus');
+});
+
+test('"Add to preset" with the preset deleted allows the site for this session', async () => {
+  const fake = await bootBackground({ url: YOUTUBE });
+  await start(fake);
+  const settings = defaultSettings();
+  settings.presets = settings.presets.filter((p) => p.id !== 'project');
+  await fake.saveSettings(settings);
+  await fake.send({ type: 'allow-host', host: 'youtube.com', toPreset: true });
+  assert.deepEqual(fake.session.allowed, ['youtube.com']);
+  assert.equal(fake.session.status, 'focus');
+});
+
+test('the test pop-up offers no "Allow" button', async () => {
+  const fake = await bootBackground({ url: YOUTUBE });
+  await fake.send({ type: 'test-pop' });
+  await fake.settle();
+  assert.equal(fake.log.injected.at(-1)?.allowHost, undefined);
+});

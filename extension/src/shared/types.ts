@@ -70,6 +70,11 @@ export interface Session {
   nudgeAt?: number | null;
   /** When the timer is next checked (ms): the next minute, milestone or goal. Set only while focused. */
   checkAt?: number | null;
+  /**
+   * Sites allowed for this session only, with the pet's "Allow" button. They add to the preset's
+   * sites and are wiped when the session ends, like the other site names.
+   */
+  allowed?: string[];
 }
 
 export type Mood = 'idle' | 'happy' | 'alert' | 'annoyed' | 'celebrate';
@@ -101,7 +106,13 @@ export type Command =
   | { type: 'stop' }
   | { type: 'pause'; minutes: number | null }
   | { type: 'resume' }
-  | { type: 'test-pop' };
+  | { type: 'test-pop' }
+  /**
+   * Stop counting a site as a distraction. From the pet's bubble it's allowed for this session
+   * (the background uses the bubble's own tab, not the name sent). From the popup, toPreset adds
+   * it to the running preset for good.
+   */
+  | { type: 'allow-host'; host: string; toPreset?: boolean };
 
 /** Message the background sends to the overlay script in a tab. */
 export interface PopMessage {
@@ -112,6 +123,8 @@ export interface PopMessage {
   lang: Lang;
   /** Show the "5 min break" button. */
   offerBreak: boolean;
+  /** A nudge about this site: offer to allow it for the rest of the session. Empty for none. */
+  allowHost?: string;
   /** Auto-hide after this many seconds (0 = stay until closed). */
   autoHide: number;
 }

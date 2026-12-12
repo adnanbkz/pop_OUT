@@ -165,6 +165,15 @@ function bindPresets(): void {
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) void flushPresets();
   });
+  // The popup's "Add to preset" saves settings while this page may be open. Take the new presets,
+  // so the next save here doesn't put the old list back; if no edit is waiting, show them too.
+  chrome.storage.onChanged.addListener((changes, area) => {
+    const fresh = changes.settings?.newValue as Settings | undefined;
+    if (area !== 'local' || !fresh?.presets) return;
+    if (JSON.stringify(fresh.presets) === JSON.stringify(settings.presets)) return; // this page's own save
+    settings.presets = fresh.presets;
+    if (presetTimer === undefined) renderPresets();
+  });
 }
 
 // ---------- pets ----------

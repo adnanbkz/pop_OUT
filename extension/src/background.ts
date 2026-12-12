@@ -10,9 +10,9 @@
 // The rules themselves live in shared/engine.ts.
 import { react, type Event } from './shared/brain';
 import { alarmPlan, forgetSites, newSession, nudgeStep, step, type AlarmPlan, type Context, FOREVER } from './shared/engine';
-import { hostOf } from './shared/match';
+import { hostOf, isBrokenPattern, normalizePattern } from './shared/match';
 import { bytesToBase64 } from './shared/pets';
-import { getPet, getSession, getSettings, saveSession } from './shared/storage';
+import { getPet, getSession, getSettings, saveSession, saveSettings } from './shared/storage';
 import type { Command, PopMessage, Session, Settings, Status, StoredPet, TabMessage } from './shared/types';
 
 /** The once-a-minute alarm of older versions. Cleared on update. */
@@ -120,7 +120,10 @@ async function evaluateNow(opts: EvalOptions = {}): Promise<void> {
     await saveSession(session);
     await updateBadge(session);
   }
-  for (const event of pops) await pop(settings, ctx, event);
+  for (const event of pops) {
+    // A nudge can offer to allow its site for the rest of the session.
+    await pop(settings, ctx, event, event.kind === 'distracted' ? { allowHost: event.site } : {});
+  }
 }
 
 /**
@@ -166,12 +169,17 @@ async function inlineSheet(pet: StoredPet): Promise<StoredPet> {
  * would only be read after the drawing ended. Drawing never touches the session, so it's safe
  * to let it finish on its own.
  */
-async function pop(settings: Settings, ctx: Pick<TabContext, 'tabId' | 'windowFocused'>, event: Event): Promise<void> {
+async function pop(
+  settings: Settings,
+  ctx: Pick<TabContext, 'tabId' | 'windowFocused'>,
+  event: Event,
+  extra: Pick<PopMessage, 'allowHost'> = {},
+): Promise<void> {
   const reaction = react(event, settings.lang);
   const stored = await getPet(settings.petId);
   // If the picture can't be read, the bubble still shows, just without the pet.
   const pet = await inlineSheet(stored).catch(() => stored);
-  const msg: PopMessage = { type: 'pop', ...reaction, pet, lang: settings.lang };
+  const msg: PopMessage = { type: 'pop', ...reaction, pet, lang: settings.lang, ...extra };
   // With the browser in the background (Work and Project count time spent in other apps),
   // a pet drawn on the page can't be seen. The goal and the milestones are worth
   // interrupting for, so they also go to a system notification.
@@ -232,7 +240,43 @@ async function updateBadge(session: Session | null): Promise<void> {
 
 // ---------- commands from the popup / overlay ----------
 
-async function handleNow(cmd: Command): Promise<void> {
+/** A message from the pet's bubble inside a web page, rather than from pop_OUT's own pages. */
+function fromWebPage(sender: chrome.runtime.MessageSender): boolean {
+  return !!sender.tab && !(sender.url ?? '').startsWith(chrome.runtime.getURL(''));
+}
+
+/**
+ * Stop counting a site as a distraction (the pet's "Allow" button, or "Add to preset" in the popup).
+ * The bubble lives inside a web page, so for a message from a tab the site is read from that tab:
+ * the page itself can never choose what gets allowed.
+ */
+async function allowHost(cmd: Extract<Command, { type: 'allow-host' }>, sender: chrome.runtime.MessageSender): Promise<void> {
+  const fromPage = fromWebPage(sender);
+  const host = fromPage ? hostOf(sender.tab?.url ?? '') : normalizePattern(cmd.host);
+  if (!host || isBrokenPattern(host)) return;
+  const stored = await getSession();
+  if (!stored || stored.done) return;
+  let forSession = true;
+  if (cmd.toPreset && !fromPage) {
+    const settings = await getSettings();
+    const preset = settings.presets.find((p) => p.id === stored.presetId);
+    // A preset deleted meanwhile: allow the site for this session instead.
+    if (preset) {
+      if (!preset.sites.includes(host)) preset.sites.push(host);
+      await saveSettings(settings);
+      forSession = false;
+    }
+  }
+  await evaluateNow({
+    change: (s) => {
+      if (forSession && !s.allowed?.includes(host)) s.allowed = [...(s.allowed ?? []), host];
+      // The user chose to stay here, so no "welcome back" as if they had left the site.
+      s.streakNudges = 0;
+    },
+  });
+}
+
+async function handleNow(cmd: Command, sender: chrome.runtime.MessageSender = {}): Promise<void> {
   switch (cmd.type) {
     case 'start': {
       const settings = await getSettings();
@@ -269,6 +313,7 @@ async function handleNow(cmd: Command): Promise<void> {
       const settings = await getSettings();
       const ctx = await readContext(settings);
       const fake = (await getSession()) ?? ({ task: settings.lang === 'es' ? 'tu tarea' : 'your task' } as Session);
+      // No "Allow" button: a test must not change what counts.
       await pop(settings, ctx, {
         kind: 'distracted',
         site: hostOf(ctx.url) || 'example.com',
@@ -279,6 +324,9 @@ async function handleNow(cmd: Command): Promise<void> {
       });
       break;
     }
+    case 'allow-host':
+      await allowHost(cmd, sender);
+      break;
   }
 }
 
@@ -321,9 +369,9 @@ async function updatedNow(): Promise<void> {
 // ---------- wiring: every listener is registered at top level ----------
 // The essential ones come first, so they exist even if an optional API below is missing.
 
-chrome.runtime.onMessage.addListener((cmd: Command, _sender, reply) => {
+chrome.runtime.onMessage.addListener((cmd: Command, sender, reply) => {
   // The test pop-up only reads settings and draws, so it doesn't need to wait in the session queue.
-  const run = cmd.type === 'test-pop' ? handleNow(cmd) : enqueue(() => handleNow(cmd));
+  const run = cmd.type === 'test-pop' ? handleNow(cmd, sender) : enqueue(() => handleNow(cmd, sender));
   run.then(() => reply({ ok: true }), (e) => reply({ ok: false, error: String(e) }));
   return true; // async reply
 });

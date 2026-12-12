@@ -1,7 +1,7 @@
 // Toolbar popup: start a session, or see how the current one is going.
 // The 1-second refresh only runs while the popup is open.
 import { creditableMs } from '../shared/engine';
-import { applyI18n, presetLabel, t, type Key } from '../shared/i18n';
+import { applyI18n, presetLabel, t, tf, type Key } from '../shared/i18n';
 import { incognitoTipKey } from '../shared/incognito';
 import { spriteKeyframes, spriteStyle } from '../shared/pets';
 import { getPet, getSession, getSettings } from '../shared/storage';
@@ -87,6 +87,17 @@ function render(): void {
   arc.style.strokeDashoffset = String(276.46 * (1 - clamped / goal));
   arc.style.stroke = session.status === 'focus' ? 'var(--ok)' : session.status === 'distracted' ? 'var(--bad)' : 'var(--muted)';
   $('pauseBtn').textContent = session.status === 'paused' ? t(lang, 'resume') : t(lang, 'pause');
+
+  // Off track on a site the preset forgot: one click adds it, instead of a trip to Settings.
+  const site = session.status === 'distracted' ? session.currentHost : '';
+  const addSite = $('addSite');
+  addSite.hidden = !site;
+  if (site) {
+    const preset = settings.presets.find((p) => p.id === session?.presetId);
+    addSite.textContent = preset
+      ? tf(lang, 'addToPreset', { site, preset: presetLabel(preset, lang) })
+      : tf(lang, 'allowSite', { site }); // the preset was deleted: allow it for this session
+  }
 }
 
 async function hasHostAccess(): Promise<boolean> {
@@ -142,6 +153,9 @@ async function init(): Promise<void> {
 
   $('pauseBtn').onclick = () => send(session?.status === 'paused' ? { type: 'resume' } : { type: 'pause', minutes: null });
   $('stopBtn').onclick = () => send({ type: 'stop' });
+  $('addSite').onclick = () => {
+    if (session?.currentHost) void send({ type: 'allow-host', host: session.currentHost, toPreset: true });
+  };
   $('newBtn').onclick = () => send({ type: 'stop' });
   $('settings').onclick = (e) => {
     e.preventDefault();

@@ -331,6 +331,59 @@ test('the Spanish popup names the built-in presets in Spanish', async () => {
   });
 });
 
+/** Draw a nudge in the active tab right away, as the background would after the grace period. */
+async function nudgeNow(extra: Record<string, unknown>): Promise<void> {
+  await ctx.serviceWorkers()[0].evaluate(async (more) => {
+    const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+    await chrome.scripting.executeScript({ target: { tabId: tab.id! }, files: ['overlay.js'] });
+    const manifest = await (await fetch('/pets/pip/pet.json')).json();
+    const pet = { manifest, sheetUrl: 'data:image/png;base64,', builtin: true }; // no picture needed here
+    await chrome.tabs.sendMessage(tab.id!, { type: 'pop', text: 'Hey! Back to work?', mood: 'alert', pet, lang: 'en', offerBreak: true, autoHide: 0, ...more });
+  }, extra);
+}
+
+async function focusPet(): Promise<void> {
+  await ctx.serviceWorkers()[0].evaluate(async () => {
+    const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+    await chrome.tabs.sendMessage(tab.id!, { type: 'focus-pet' });
+  });
+}
+
+// EXT-U1: a site the preset forgot used to mean a nudge every 2 minutes until you found Settings.
+test('off track: the bubble allows the site for this session, the popup adds one to the preset', async () => {
+  const initial = await state();
+  const popup = await open(`chrome-extension://${extId}/popup/popup.html`);
+  const fun = await open('https://www.youtube.com/watch?v=allow');
+  await fun.bringToFront();
+  await probe.evaluate(() => chrome.runtime.sendMessage({ type: 'start', presetId: 'project', task: 'Allow test', goalMin: 25 }));
+  await waitFor('distracted on youtube', state, (v) => v.session?.status === 'distracted');
+
+  await nudgeNow({ allowHost: 'youtube.com' });
+  await waitFor('the bubble', () => fun.evaluate(() => !!document.querySelector('pop-out-pet')), Boolean);
+  const buttons = (await axNodes(fun)).filter((n) => n.role === 'button').map((n) => n.name);
+  assert.ok(buttons.includes('Allow youtube.com this session'), buttons.join(', '));
+  await focusPet(); // keyboard only: the shortcut, then Tab to the third button
+  await fun.keyboard.press('Tab');
+  await fun.keyboard.press('Tab');
+  await fun.keyboard.press('Enter');
+  let s = await waitFor('focus on the allowed site', state, (v) => v.session?.status === 'focus');
+  assert.deepEqual(s.session.allowed, ['youtube.com']);
+  assert.doesNotMatch(JSON.stringify(s.settings), /youtube/, 'the preset itself is unchanged');
+
+  const other = await open('https://strict.example/');
+  await other.bringToFront();
+  await waitFor('distracted on strict.example', state, (v) => v.session?.status === 'distracted');
+  await waitFor('the popup button', () => popup.textContent('#addSite'), (text) => text === 'Add strict.example to Project');
+  await popup.click('#addSite');
+  s = await waitFor('focus on the added site', state, (v) => v.session?.status === 'focus');
+  assert.ok(s.settings.presets.find((p: { id: string }) => p.id === 'project').sites.includes('strict.example'));
+  assert.deepEqual(s.session.allowed, ['youtube.com'], 'saved in the preset, not as a session extra');
+
+  await probe.evaluate(() => chrome.runtime.sendMessage({ type: 'stop' }));
+  await probe.evaluate((settings) => chrome.storage.local.set({ settings }), initial.settings);
+  for (const page of [popup, fun, other]) await page.close();
+});
+
 test('a session: focus, nudge, welcome back, pause, resume, goal on time, stop', async () => {
   const work = await open(GITHUB);
   const fun = await open(YOUTUBE);

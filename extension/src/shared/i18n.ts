@@ -81,6 +81,8 @@ const en = {
   keyboardHelp: 'Keyboard: when your pet pops out, {key} moves to its buttons and Esc closes it.',
   keyboardHelpNoKey:
     "Keyboard: Esc closes your pet's bubble. To reach its buttons, give pop_OUT a shortcut in your browser's extension shortcuts.",
+  allowSite: 'Allow {site} this session',
+  addToPreset: 'Add {site} to {preset}',
 } as const;
 
 export type Key = keyof typeof en;
@@ -164,6 +166,8 @@ const es: Record<Key, string> = {
   keyboardHelp: 'Teclado: cuando aparece tu mascota, {key} te lleva a sus botones y Esc la cierra.',
   keyboardHelpNoKey:
     'Teclado: Esc cierra el bocadillo de tu mascota. Para llegar a sus botones, dale un atajo a pop_OUT en los atajos de extensiones del navegador.',
+  allowSite: 'Permitir {site} en esta sesión',
+  addToPreset: 'Añadir {site} a {preset}',
 };
 
 const dict: Record<Lang, Record<Key, string>> = { en, es };

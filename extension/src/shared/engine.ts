@@ -115,10 +115,17 @@ export function nextCheckAt(session: Session, now: number): number | null {
 
 /**
  * The names of the distracting sites are only kept while the session runs, so the pet can say
- * "that's 3 times on youtube.com". Once it's over they have no use, so they're wiped.
+ * "that's 3 times on youtube.com". Once it's over they have no use, so they're wiped, and so
+ * are the sites allowed for this session only.
  */
 export function forgetSites(session: Session): Session {
-  return { ...session, distractions: {}, currentHost: '' };
+  return { ...session, distractions: {}, currentHost: '', allowed: [] };
+}
+
+/** The preset's sites plus the ones allowed for this session only (the pet's "Allow" button). */
+export function withAllowed(rules: PresetRules | undefined, session: Session): PresetRules | undefined {
+  if (!rules || !session.allowed?.length) return rules;
+  return { ...rules, sites: [...rules.sites, ...session.allowed] };
 }
 
 /** Bring the session up to date with what the user is doing now. */
@@ -135,7 +142,7 @@ export function step(prev: Session, settings: Settings, ctx: Context, now: numbe
   // 2. Work out the new status.
   const rules = rulesFor(s, settings);
   if (rules) s.preset = rules;
-  const status = decideStatus(s, rules, ctx, now);
+  const status = decideStatus(s, withAllowed(rules, s), ctx, now);
   const prevStatus = s.status;
   const host = status === 'distracted' ? hostOf(ctx.url) : '';
   // lastTick only matters while focused; leaving it alone otherwise means a tab switch

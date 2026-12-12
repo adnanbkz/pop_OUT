@@ -1,7 +1,7 @@
 // Injected into the current tab only when the pet needs to pop out.
 // It draws inside a closed Shadow DOM so the page's CSS can't break it
 // (and it can't break the page). When the bubble closes, it removes itself.
-import { t } from './shared/i18n';
+import { t, tf } from './shared/i18n';
 import { dataUrlBytes, safeFps } from './shared/pets';
 import type { Command, PopMessage, TabMessage } from './shared/types';
 
@@ -214,6 +214,19 @@ function show(msg: PopMessage): void {
       close();
     };
     row.append(brk);
+  }
+  if (msg.allowHost) {
+    // The site belongs in this session after all (a docs page, a tool the preset forgot).
+    const allow = document.createElement('button');
+    allow.className = 'ghost';
+    allow.textContent = tf(msg.lang, 'allowSite', { site: msg.allowHost });
+    allow.onclick = (e) => {
+      if (!e.isTrusted) return; // only a real click or key press, never a script on the page
+      const cmd: Command = { type: 'allow-host', host: msg.allowHost ?? '' };
+      chrome.runtime.sendMessage(cmd);
+      close();
+    };
+    row.append(allow);
   }
   bubble.append(spoken, p, row);
 

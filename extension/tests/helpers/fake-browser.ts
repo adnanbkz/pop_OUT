@@ -72,7 +72,7 @@ export class FakeBrowser {
     writes: 0,
     /** Every storage key read, in order. */
     reads: [] as string[],
-    injected: [] as { tabId: number; text: string; mood: string; autoHide: number; sheetUrl: string }[],
+    injected: [] as { tabId: number; text: string; mood: string; autoHide: number; sheetUrl: string; allowHost?: string }[],
     notified: [] as string[],
     /** Messages sent to tabs that aren't a pop-up, e.g. the keyboard shortcut. */
     tabMessages: [] as { tabId: number; msg: unknown }[],
@@ -138,10 +138,13 @@ export class FakeBrowser {
       },
       tabs: {
         query: async () => [{ ...self.tab }],
-        sendMessage: async (tabId: number, msg: { type: string; text: string; mood: string; autoHide: number; pet: { sheetUrl: string } }) => {
+        sendMessage: async (
+          tabId: number,
+          msg: { type: string; text: string; mood: string; autoHide: number; pet: { sheetUrl: string }; allowHost?: string },
+        ) => {
           if (msg.type !== 'pop') return void self.log.tabMessages.push({ tabId, msg });
-          const { text, mood, autoHide } = msg;
-          self.log.injected.push({ tabId, text, mood, autoHide, sheetUrl: msg.pet.sheetUrl });
+          const { text, mood, autoHide, allowHost } = msg;
+          self.log.injected.push({ tabId, text, mood, autoHide, sheetUrl: msg.pet.sheetUrl, allowHost });
         },
         onActivated: fakeEvent(),
         onUpdated: fakeEvent(),
@@ -208,6 +211,12 @@ export class FakeBrowser {
   /** Send a command like the popup does and wait for the reply. */
   send(cmd: unknown): Promise<{ ok: boolean; error?: string }> {
     return new Promise((resolve) => this.chrome.runtime.onMessage.fire(cmd, {}, resolve));
+  }
+
+  /** Send a command like the pet's bubble does, from inside the page open in the current tab. */
+  sendFromPage(cmd: unknown): Promise<{ ok: boolean; error?: string }> {
+    const sender = { tab: { ...this.tab }, url: this.tab.url };
+    return new Promise((resolve) => this.chrome.runtime.onMessage.fire(cmd, sender, resolve));
   }
 
   /** Switch the active tab to a URL. */
