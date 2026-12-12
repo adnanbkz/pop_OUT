@@ -455,6 +455,28 @@ final class SessionFlowTests: XCTestCase {
         XCTAssertEqual(h.killAndRelaunch(atMs: t0 + 6 * minute).session.active, false)
     }
 
+    // MARK: - IOS-18: Insights count sessions ended early too
+
+    func testAStoppedSessionCountsAsASessionWithoutReachingItsGoal() {
+        var h = Harness()
+        h.send(.start(task: "", durationMin: 25, presetId: "code"), atMs: t0)
+        h.send(.stop, atMs: t0 + 10 * minute)
+        h.send(.start(task: "", durationMin: 5, presetId: "code"), atMs: t0 + 20 * minute)
+        h.send(.foreground, atMs: t0 + 26 * minute)
+        // A start tapped by mistake and stopped at once isn't a session.
+        h.send(.start(task: "", durationMin: 25, presetId: "code"), atMs: t0 + 30 * minute)
+        h.send(.stop, atMs: t0 + 30 * minute + 20_000)
+
+        let day = FocusEngine.dateKey(for: Date(timeIntervalSince1970: TimeInterval(t0) / 1_000), calendar: h.calendar)
+        XCTAssertEqual(h.state.stats[day]?.sessionsStopped, 1)
+        XCTAssertEqual(h.state.stats[day]?.sessionsCompleted, 1)
+        let today = Date(timeIntervalSince1970: TimeInterval(t0) / 1_000)
+        let insights = FocusEngine.computeInsights(stats: h.state.stats, today: today, calendar: h.calendar)
+        XCTAssertEqual(insights.weekSessions, 2)
+        XCTAssertEqual(insights.weekCompleted, 1)
+        XCTAssertEqual(insights.averageSessionSec, (10 * 60 + 5 * 60 + 20) / 2)
+    }
+
     func testStopWithNothingRunningStillLiftsEverything() {
         var h = Harness()
         h.phone.shield = .softApp

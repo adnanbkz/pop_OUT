@@ -396,19 +396,23 @@ public struct DailyStat: Codable, Equatable, Sendable {
     public var sessionsCompleted: Int
     public var distractions: [String: Int]
     public var blocks: Int
+    /// Sessions ended before their goal (with at least a minute of focus).
+    public var sessionsStopped: Int
 
     public init(
         dateKey: String,
         focusedSec: Int = 0,
         sessionsCompleted: Int = 0,
         distractions: [String: Int] = [:],
-        blocks: Int = 0
+        blocks: Int = 0,
+        sessionsStopped: Int = 0
     ) {
         self.dateKey = dateKey
         self.focusedSec = focusedSec
         self.sessionsCompleted = sessionsCompleted
         self.distractions = distractions
         self.blocks = blocks
+        self.sessionsStopped = sessionsStopped
     }
 
     // dateKey may be empty here; PersistedState fills it from the dictionary key.
@@ -419,6 +423,7 @@ public struct DailyStat: Codable, Equatable, Sendable {
         sessionsCompleted = c.lenient(.sessionsCompleted, 0)
         distractions = c.lenient(.distractions, [:])
         blocks = c.lenient(.blocks, 0)
+        sessionsStopped = c.lenient(.sessionsStopped, 0)
     }
 }
 

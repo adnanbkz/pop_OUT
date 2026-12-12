@@ -140,4 +140,16 @@ final class PopOutUITests: XCTestCase {
         XCTAssertTrue(app.tabBars.buttons["Focus"].waitForExistence(timeout: 10))
         XCTAssertFalse(app.staticTexts["Welcome to pop_OUT"].waitForExistence(timeout: 2), "only once")
     }
+
+    // MARK: - IOS-18: Insights show only numbers pop_OUT really has on iOS
+
+    func testInsightsShowSessionsInsteadOfAlwaysEmptyDistractions() {
+        launch()
+        openTab("Insights")
+        XCTAssertTrue(app.staticTexts["Your sessions"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.staticTexts["Sessions (7 days)"].exists)
+        XCTAssertTrue(app.staticTexts["Complete a focus session to see local stats."].exists)
+        XCTAssertFalse(app.staticTexts["Top Distractions"].exists)
+        XCTAssertFalse(app.staticTexts["Shielded"].exists)
+    }
 }

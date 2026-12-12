@@ -202,6 +202,21 @@ final class PopOutCoreTests: XCTestCase {
         XCTAssertEqual(summary.bars.count, 7)
         XCTAssertEqual(summary.topDistractions.first?.0, "YouTube")
         XCTAssertEqual(summary.topDistractions.first?.1, 3)
+        XCTAssertEqual(summary.weekSessions, 4)
+        XCTAssertEqual(summary.weekCompleted, 4)
+        XCTAssertEqual(summary.averageSessionSec, 1050)
+    }
+
+    func testInsightsWithoutSessionsHaveNoAverage() {
+        let summary = FocusEngine.computeInsights(stats: [:])
+        XCTAssertEqual(summary.weekSessions, 0)
+        XCTAssertEqual(summary.averageSessionSec, 0)
+    }
+
+    func testOlderStatsWithoutStoppedSessionsStillLoad() throws {
+        let day = try JSONDecoder().decode(DailyStat.self, from: Data(#"{"focusedSec":600,"sessionsCompleted":2}"#.utf8))
+        XCTAssertEqual(day.sessionsStopped, 0)
+        XCTAssertEqual(day.sessionsCompleted, 2)
     }
 
     func testStateCodecRoundTripsAndHandlesCorruption() throws {

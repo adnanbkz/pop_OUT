@@ -80,8 +80,6 @@ public enum I18n {
 
         "insights_7d": "Last 7 Days",
         "insights_total": "Focused",
-        "insights_blocks": "Shielded",
-        "insights_top_distractions": "Top Distractions",
         "insights_empty": "Complete a focus session to see local stats.",
 
         "settings_language": "Language",
@@ -131,7 +129,13 @@ public enum I18n {
         "onb_point_shield": "Screen Time can shield distracting apps while you focus.",
         "onb_point_limit": "iOS doesn't let apps see which app you're using, so pop_OUT can't nudge you when you drift.",
         "onb_point_alerts": "Notifications tell you when a session or break ends, even in another app.",
-        "onb_start": "Get started"
+        "onb_start": "Get started",
+        "insights_sessions_7d": "Sessions (7 days)",
+        "insights_your_sessions": "Your sessions",
+        "insights_avg_session": "Average session",
+        "insights_goals_reached": "Goals reached",
+        "insights_x_of_y": "{done} of {total}",
+        "summary_goal": "Goal"
     ]
 
     private static let es: [String: String] = [
@@ -213,8 +217,6 @@ public enum I18n {
 
         "insights_7d": "Últimos 7 Días",
         "insights_total": "Enfocado",
-        "insights_blocks": "Bloqueos",
-        "insights_top_distractions": "Mayores Distracciones",
         "insights_empty": "Completa una sesión para ver tus estadísticas locales.",
 
         "settings_language": "Idioma",
@@ -264,7 +266,13 @@ public enum I18n {
         "onb_point_shield": "Tiempo de uso puede bloquear las apps que te distraen mientras te concentras.",
         "onb_point_limit": "iOS no deja que las apps vean qué app usas, así que pop_OUT no puede avisarte cuando te distraes.",
         "onb_point_alerts": "Las notificaciones te avisan cuando termina una sesión o un descanso, aunque estés en otra app.",
-        "onb_start": "Empezar"
+        "onb_start": "Empezar",
+        "insights_sessions_7d": "Sesiones (7 días)",
+        "insights_your_sessions": "Tus sesiones",
+        "insights_avg_session": "Sesión media",
+        "insights_goals_reached": "Metas alcanzadas",
+        "insights_x_of_y": "{done} de {total}",
+        "summary_goal": "Meta"
     ]
 
     private static let zh: [String: String] = [
@@ -346,8 +354,6 @@ public enum I18n {
 
         "insights_7d": "近7天",
         "insights_total": "专注时长",
-        "insights_blocks": "拦截次数",
-        "insights_top_distractions": "主要分心源",
         "insights_empty": "完成一次专注即可查看本地数据。",
 
         "settings_language": "语言",
@@ -397,7 +403,13 @@ public enum I18n {
         "onb_point_shield": "专注期间，“屏幕使用时间”可以屏蔽让你分心的应用。",
         "onb_point_limit": "iOS 不允许应用查看你正在使用哪个应用，所以 pop_OUT 无法在你分心时提醒你。",
         "onb_point_alerts": "即使你在使用其他应用，通知也会告诉你专注或休息何时结束。",
-        "onb_start": "开始使用"
+        "onb_start": "开始使用",
+        "insights_sessions_7d": "专注次数（7 天）",
+        "insights_your_sessions": "你的专注",
+        "insights_avg_session": "平均时长",
+        "insights_goals_reached": "达成目标",
+        "insights_x_of_y": "{done} / {total}",
+        "summary_goal": "目标"
     ]
 
     private static let ar: [String: String] = [
@@ -479,8 +491,6 @@ public enum I18n {
 
         "insights_7d": "آخر 7 أيام",
         "insights_total": "التركيز",
-        "insights_blocks": "الحماية",
-        "insights_top_distractions": "أكثر المشتتات",
         "insights_empty": "أكمل جلسة تركيز لعرض إحصاءاتك المحلية.",
 
         "settings_language": "اللغة",
@@ -530,7 +540,13 @@ public enum I18n {
         "onb_point_shield": "يمكن لـ«مدة استخدام الجهاز» حجب التطبيقات المشتتة أثناء تركيزك.",
         "onb_point_limit": "لا يسمح iOS للتطبيقات بمعرفة التطبيق الذي تستخدمه، لذلك لا يستطيع pop_OUT تنبيهك عندما تتشتت.",
         "onb_point_alerts": "تخبرك الإشعارات عند انتهاء جلسة أو استراحة، حتى وأنت في تطبيق آخر.",
-        "onb_start": "ابدأ"
+        "onb_start": "ابدأ",
+        "insights_sessions_7d": "الجلسات (7 أيام)",
+        "insights_your_sessions": "جلساتك",
+        "insights_avg_session": "متوسط الجلسة",
+        "insights_goals_reached": "الأهداف المحققة",
+        "insights_x_of_y": "{done} من {total}",
+        "summary_goal": "الهدف"
     ]
 
     private static let fr: [String: String] = [
@@ -612,8 +628,6 @@ public enum I18n {
 
         "insights_7d": "7 Derniers Jours",
         "insights_total": "Concentré",
-        "insights_blocks": "Bloqués",
-        "insights_top_distractions": "Top Distractions",
         "insights_empty": "Terminez une session pour voir vos stats locales.",
 
         "settings_language": "Langue",
@@ -663,7 +677,13 @@ public enum I18n {
         "onb_point_shield": "Temps d'écran peut bloquer les apps qui vous distraient pendant la concentration.",
         "onb_point_limit": "iOS ne laisse pas les apps voir quelle app vous utilisez : pop_OUT ne peut donc pas vous relancer quand vous décrochez.",
         "onb_point_alerts": "Les notifications vous préviennent à la fin d'une session ou d'une pause, même dans une autre app.",
-        "onb_start": "Commencer"
+        "onb_start": "Commencer",
+        "insights_sessions_7d": "Sessions (7 jours)",
+        "insights_your_sessions": "Vos sessions",
+        "insights_avg_session": "Session moyenne",
+        "insights_goals_reached": "Objectifs atteints",
+        "insights_x_of_y": "{done} sur {total}",
+        "summary_goal": "Objectif"
     ]
 
     private static let tables: [Lang: [String: String]] = [

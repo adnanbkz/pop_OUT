@@ -542,6 +542,13 @@ private struct Flow {
                 guard session.active else { return }
                 session = FocusEngine.stopSessionEarly(session, nowMs: now)
                 state.lastSessionSummary = session.completedSummary
+                // Counted for Insights' "goals reached": this one ended before its goal.
+                let stopDay = Date(timeIntervalSince1970: TimeInterval(now) / 1_000)
+                state.stats = FocusEngine.recordSessionStopped(
+                    state.stats,
+                    dateKey: FocusEngine.dateKey(for: stopDay, calendar: world.calendar),
+                    focusedSec: session.completedSummary?.focusedSec ?? session.focusedSec
+                )
                 // An old milestone line ("Halfway there") must not end up on the summary card.
                 commands.append(.clearNotice)
             }

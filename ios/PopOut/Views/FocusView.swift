@@ -430,8 +430,8 @@ struct FocusView: View {
                     value: FocusEngine.formatCompactMinutes(summary.focusedSec, lang: lang)
                 )
                 MomentumCard(
-                    label: I18n.t(lang, "insights_blocks"),
-                    value: "\(summary.blockedCount)"
+                    label: I18n.t(lang, "summary_goal"),
+                    value: FocusEngine.formatCompactMinutes(summary.goalSec, lang: lang)
                 )
             }
 

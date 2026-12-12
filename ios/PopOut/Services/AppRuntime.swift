@@ -491,8 +491,7 @@ final class AppRuntime {
                         dateKey: key,
                         focusedSec: m * 60,
                         sessionsCompleted: max(1, m / 25),
-                        distractions: idx == 6 ? ["YouTube": 3, "Instagram": 2, "TikTok": 1] : [:],
-                        blocks: idx == 6 ? 4 : 1
+                        sessionsStopped: idx % 3 == 0 ? 1 : 0
                     )
                 }
             }

@@ -31,8 +31,8 @@ struct InsightsView: View {
                         value: FocusEngine.formatCompactMinutes(insights.weekFocusedSec, lang: lang)
                     )
                     InsightKpiTile(
-                        label: I18n.t(lang, "insights_blocks"),
-                        value: "\(insights.weekBlocks)"
+                        label: I18n.t(lang, "insights_sessions_7d"),
+                        value: "\(insights.weekSessions)"
                     )
                 }
 
@@ -73,42 +73,28 @@ struct InsightsView: View {
                 .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(palette.surface))
                 .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(palette.border, lineWidth: 1))
 
-                // Top Distractions Card
+                // Sessions card. iOS can't see which apps distract you, so instead of an always-empty
+                // "Top Distractions" list this shows what pop_OUT does know: your own sessions.
                 VStack(alignment: .leading, spacing: 12) {
-                    Text(I18n.t(lang, "insights_top_distractions"))
+                    Text(I18n.t(lang, "insights_your_sessions"))
                         .font(.system(size: 16, weight: .semibold))
                         .foregroundStyle(palette.textPrimary)
 
-                    if insights.topDistractions.isEmpty {
+                    if insights.weekSessions == 0 {
                         Text(I18n.t(lang, "insights_empty"))
                             .font(.system(size: 14, weight: .regular))
                             .foregroundStyle(palette.textMuted)
                     } else {
-                        let topCount = max(1, insights.topDistractions.first?.1 ?? 1)
-                        ForEach(insights.topDistractions, id: \.0) { item in
-                            VStack(spacing: 6) {
-                                HStack {
-                                    Text(item.0)
-                                        .font(.system(size: 14, weight: .medium))
-                                        .foregroundStyle(palette.textPrimary)
-                                    Spacer()
-                                    Text("\(item.1)")
-                                        .font(.system(size: 13, weight: .bold))
-                                        .monospacedDigit()
-                                        .foregroundStyle(palette.warning)
-                                }
-                                GeometryReader { geo in
-                                    ZStack(alignment: .leading) {
-                                        Capsule()
-                                            .fill(palette.surfaceElevated)
-                                        Capsule()
-                                            .fill(palette.warning)
-                                            .frame(width: max(12, geo.size.width * CGFloat(item.1) / CGFloat(topCount)))
-                                    }
-                                }
-                                .frame(height: 7)
-                            }
-                        }
+                        InsightRow(
+                            label: I18n.t(lang, "insights_avg_session"),
+                            value: FocusEngine.formatCompactMinutes(insights.averageSessionSec, lang: lang)
+                        )
+                        InsightRow(
+                            label: I18n.t(lang, "insights_goals_reached"),
+                            value: I18n.t(lang, "insights_x_of_y")
+                                .replacingOccurrences(of: "{done}", with: "\(insights.weekCompleted)")
+                                .replacingOccurrences(of: "{total}", with: "\(insights.weekSessions)")
+                        )
                     }
                 }
                 .padding(16)
@@ -146,5 +132,26 @@ private struct InsightKpiTile: View {
         .padding(14)
         .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(palette.surface))
         .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(palette.border, lineWidth: 1))
+    }
+}
+
+private struct InsightRow: View {
+    let label: String
+    let value: String
+
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        HStack {
+            Text(label)
+                .font(.system(size: 14, weight: .medium))
+                .foregroundStyle(palette.textSecondary)
+            Spacer()
+            Text(value)
+                .font(.system(size: 15, weight: .bold))
+                .monospacedDigit()
+                .foregroundStyle(palette.textPrimary)
+        }
+        .accessibilityElement(children: .combine)
     }
 }
