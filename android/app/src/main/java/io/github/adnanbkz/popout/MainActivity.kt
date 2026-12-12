@@ -129,6 +129,8 @@ class MainActivity : ComponentActivity() {
         // Coming back to pop_OUT (for example after granting Usage Access): check right away
         // instead of waiting for the next scheduled check, so the screen is current.
         if (AppRuntime.session.value.active) FocusSessionService.nudgeWake(this)
+        // Back in pop_OUT: a "go back to focus" notice has done its job.
+        FocusSessionService.clearNudgeNotice(this)
     }
 
     override fun onResume() {

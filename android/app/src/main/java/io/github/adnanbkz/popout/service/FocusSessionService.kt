@@ -161,6 +161,7 @@ class FocusSessionService : LifecycleService() {
         schedulerJob = null
         disarmJob?.cancel()
         disarmJob = null
+        clearNudgeNotice(this)
         unregisterScreenReceiver()
         AppRuntime.flushPersistedState()
         AppRuntime.onSessionServiceGone()
@@ -283,7 +284,7 @@ class FocusSessionService : LifecycleService() {
                     is TickEffect.SessionCompleted -> effect.message
                     else -> null
                 }
-                message?.let { postNudgeNotification(it, shieldApp) }
+                message?.let { postNudgeNotification(it, shieldApp, noticeIdFor(effect)) }
             }
         }
     }
@@ -351,6 +352,8 @@ class FocusSessionService : LifecycleService() {
         disarmJob = null
         endArmed = false
         lastNotifKey = null
+        // A nudge or App Shield notice is about a session that is over now.
+        clearNudgeNotice(this)
         stopForeground(STOP_FOREGROUND_REMOVE)
         FocusTileService.requestUpdate(this)
         stopSelf()
@@ -367,11 +370,12 @@ class FocusSessionService : LifecycleService() {
     )
 
     /** [shieldApp] is set for App Shield: tapping then opens pop_OUT's "back to focus" card. */
-    private fun postNudgeNotification(msg: OverlayMessage, shieldApp: String? = null) {
+    private fun postNudgeNotification(msg: OverlayMessage, shieldApp: String?, id: Int) {
         if (!PermissionsHelper.hasNotificationPermission(this)) return
         val openIntent = PendingIntent.getActivity(
             this,
-            2,
+            // Its own request code, so the end-of-session notice never overwrites the shield's extras.
+            if (id == NOTIF_ID_DONE) 7 else 2,
             shieldIntent(shieldApp),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
@@ -389,7 +393,7 @@ class FocusSessionService : LifecycleService() {
             .setContentIntent(openIntent)
             .build()
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        nm.notify(NOTIF_ID_NUDGE, notif)
+        nm.notify(id, notif)
     }
 
     companion object {
@@ -405,7 +409,23 @@ class FocusSessionService : LifecycleService() {
         internal const val CHANNEL_SESSION = "popout_focus_session"
         private const val CHANNEL_NUDGE = "popout_companion_nudge"
         private const val NOTIF_ID_SESSION = 1001
-        private const val NOTIF_ID_NUDGE = 1002
+        // Nudges and App Shield notices (only while a session runs), and the end of a session (stays).
+        internal const val NOTIF_ID_NUDGE = 1002
+        internal const val NOTIF_ID_DONE = 1003
+
+        /** The end of a session keeps its own notice; every other notice is a nudge. */
+        internal fun noticeIdFor(effect: TickEffect): Int =
+            if (effect is TickEffect.SessionCompleted) NOTIF_ID_DONE else NOTIF_ID_NUDGE
+
+        /**
+         * Removes the nudge or App Shield notice ("Blocked YouTube…"). It only makes sense while the
+         * session runs and the user is away from pop_OUT, so this runs when the session ends and when
+         * pop_OUT comes back to the screen. The end-of-session notice stays.
+         */
+        fun clearNudgeNotice(context: Context) {
+            val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            nm.cancel(NOTIF_ID_NUDGE)
+        }
 
         /**
          * Creates the notification channels, or renames them after a language change, so Android's
