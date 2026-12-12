@@ -12,6 +12,8 @@
   "scripts": {
     "capture": "node capture.mjs",
     "render": "node render.mjs",
-    "verify": "node verify.mjs"
+    "verify": "node verify.mjs",
+    "reel": "node render.mjs --reel",
+    "verify:reel": "node verify.mjs --reel"
   }
 }

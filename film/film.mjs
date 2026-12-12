@@ -1,3 +1,4 @@
+import { width as W, height as H, reel } from './format.mjs';
 import { loadImage, Path2D } from '@napi-rs/canvas';
 import { type, shape, material, rand } from './type.mjs';
 
@@ -30,9 +31,7 @@ for (const id of [
   await load(id);
 for (const id of ['drift', 'return']) for (let i = 0; i < 46; i++) await load(id + i);
 for (let i = 0; i <= 28; i++) await load('nudge' + i);
-const W = 1920,
-  H = 1080,
-  X = W / 2,
+const X = W / 2,
   Y = H / 2;
 let c, t;
 const clamp = (x) => min(1, max(0, x));
@@ -179,9 +178,9 @@ function opening() {
       d = out(u / 0.67),
       rush = ramp(2.78, 0.26);
     at(X, Y, (0.07 + 0.93 * d + 0.14 * u) * (1 + 3 * rush), -0.135 + 0.15 * u, () => {
-      for (let j = 0; j < 3; j++)
+      for (let j = reel ? -2 : 0; j < (reel ? 5 : 3); j++)
         for (let i = -1; i <= 5; i++) {
-          const ix = j * 5 + ((i + 5) % 5),
+          const ix = ((j + 3) % 3) * 5 + ((i + (reel && (j < 0 || j > 2) ? 6 : 5)) % 5),
             id = wall[ix];
           const xx = (i - 2) * 505 + (j === 1 ? -1 : 1) * (u - 0.55) * 215,
             yy = (j - 1) * 349;
@@ -217,9 +216,17 @@ function opening() {
         const center = left + g.w / 2;
         left += g.w + 10;
         const angle = i * 2.39 + 0.5;
-        const x = center + q * 540 * cos(angle) + f * 1900 * cos(angle);
-        const y = g.y + 80 + q * 590 * sin(angle) + f * 1700 * sin(angle);
-        const s = (1 + 1.5 * q) * (1 + f * 2);
+        // The two rows of textured type snap together into one lockup.
+        const stack = reel ? 1 - ramp(1.13, 0.38) : 0;
+        const row = i < 4 ? -1 : 1;
+        const scale = reel ? 0.7 + 0.55 * stack : 1;
+        const x = scale * (center - row * 318 * stack) + q * 540 * cos(angle) + f * 1900 * cos(angle);
+        const y =
+          scale * (g.y + 80) +
+          row * 195 * (reel ? 1 - ramp(1.31, 0.2) : 0) +
+          q * (reel ? 900 : 590) * sin(angle) +
+          f * 1700 * sin(angle);
+        const s = scale * (1 + 1.5 * q) * (1 + f * 2);
         at(
           x,
           y,
@@ -260,7 +267,39 @@ function tile(i, x, y, s, r) {
     c.stroke(paths[i]);
   });
 }
+function reelHook() {
+  if (t < 4.5) {
+    const p = rise(3.49, 0.4);
+    at(X, 1040, 1 + 0.6 * (1 - rise(3, 0.34)) + 1.5 * ramp(4.29, 0.21), -0.05 * (1 - p), () => {
+      for (let i = 9; i >= 0; i--) {
+        const q = rise(3 + i * 0.06, 0.34);
+        at((1 - q) * 1200, -52 * i * q + 58 * p, 1 - 0.045 * i, 0.024 * i * q, () => {
+          box(0, 0, 855, 570, 75, i ? '#151519' : cream, i ? '#545458' : null, 3);
+          if (!i) {
+            label('One more', 0, -119 * p, 700, black);
+            at(0, 95, spring(3.47, 0.45), 0, () => label('tab?', 0, 0, 512, '#099882'));
+          }
+        });
+      }
+    });
+    return;
+  }
+  const enter = rise(4.5, 0.39),
+    dive = clamp((t - 6.46) / 0.54) ** 3;
+  at(X, 1415 - 455 * ease(dive * 2.7), 1 + 23 * dive, 0, () => {
+    at(0, -970, 1 + 1.4 * (1 - enter), 0, () => {
+      label('Meet your', 0, -94, 762, cream);
+      at(0, 95, spring(4.91, 0.54), 0, () => label('focus pet.', 0, 0, 783, mint));
+    });
+    const py = -455 - 18 * sin(t * 5);
+    glow(0, py, 570, mint, 0.17);
+    at(0, py, enter, -0.08 + 0.07 * sin(5 * t), () => img('pip3', 0, 0, 630));
+    for (let i = 0; i < 3; i++)
+      tile(i, (i - 1) * 265, 0, spring([5.03, 5.51, 5.26][i], 0.69), 0.15 * (i - 1) * cos(t * 3));
+  });
+}
 function hook() {
+  if (reel) return reelHook();
   if (t < 4.5) {
     const f = rise(3, 0.34),
       p = rise(3.49, 0.4);
@@ -310,22 +349,48 @@ function session() {
   const y = Y - (run ? -44 : 300) * zoom;
   const w = 1270 + zoom * 410 + drive * 245;
   glow(X, Y, 920, mint, 0.14);
-  at(x, y, w / 2000, 0.032 * (1 - split), () => {
-    img(run ? 'running' : 'home', 0, 0, 2000, 44);
-    box(0, 0, 2000, 1540, 44, null, '#ffffff44', 3);
-    if (!run)
-      cursor(
-        240 + 430 * (1 - rise(7.85, 0.57)),
-        456 + 490 * (1 - rise(7.85, 0.57)),
-        1.28 - 0.28 * ramp(8.4, 0.1),
-      );
-  });
+  if (reel) {
+    // Isolate the task pane and chronometer from the captured desktop.
+    const z = run ? drive : zoom;
+    const w = 884 + 30 * z;
+    const [sx, sy, sw, sh] = run ? [478, 278, 1454, 683] : [478, 120, 1454, 1201];
+    const h = (w * sh) / sw,
+      cy = run ? 940 : 988;
+    label(run ? 'On track.' : 'Start focus.', X, run ? 478 : 417, run ? 635 : 728, run ? mint : cream);
+    at(X, cy, 1, 0.032 * (1 - split), () => {
+      box(0, 0, w, h, 34, null, '#ffffff44', 3);
+      c.save();
+      c.clip();
+      c.drawImage(run ? A.running : A.home, sx, sy, sw, sh, -w / 2, -h / 2, w, h);
+      c.restore();
+      if (run) {
+        at(0, 455, spring(8.5, 0.59), 0, () => sprite(5, 0, 0, 360, 1));
+      } else {
+        const travel = 1 - rise(7.85, 0.57);
+        cursor(
+          26 + 385 * travel,
+          ((1240 - sy - sh / 2) * w) / sw + 310 * travel,
+          1.1 - 0.28 * ramp(8.4, 0.1),
+        );
+      }
+    });
+  } else
+    at(x, y, w / 2000, 0.032 * (1 - split), () => {
+      img(run ? 'running' : 'home', 0, 0, 2000, 44);
+      box(0, 0, 2000, 1540, 44, null, '#ffffff44', 3);
+      if (!run)
+        cursor(
+          240 + 430 * (1 - rise(7.85, 0.57)),
+          456 + 490 * (1 - rise(7.85, 0.57)),
+          1.28 - 0.28 * ramp(8.4, 0.1),
+        );
+    });
   if (t < 8.05)
     for (const dir of [-1, 1]) {
-      at(X, Y + dir * split * 610, 1, 0, () => {
-        box(0, dir * 360, 2400, 722, 0, black);
+      at(X, Y + dir * split * (Y + 70), 1, 0, () => {
+        box(0, (dir * H) / 3, 2400, (H * 2) / 3 + 2, 0, black);
         c.clip();
-        label('FOCUS', dir * split * 290, 0, 1400 + 500 * (1 - rise(7, 0.38)), cream);
+        label('FOCUS', dir * split * 290, 0, (reel ? 860 : 1400) + 500 * (1 - rise(7, 0.38)), cream);
       });
     }
 }
@@ -345,19 +410,28 @@ function demo() {
     u = t - 9.5;
   const up = rise(9.5, 0.48),
     press = rise(11.97, 0.2);
-  const x = X - 462 * side,
-    w = 1000 - 180 * (1 - up) + 81 * ramp(10.5, 1.35) - 295 * side;
-  const y = 610 + 26 * side;
+  const x = reel ? X : X - 462 * side,
+    w = reel
+      ? 895 - 130 * (1 - up) + 25 * ramp(10.5, 1.35)
+      : 1000 - 180 * (1 - up) + 81 * ramp(10.5, 1.35) - 295 * side;
+  const y = reel ? 1085 : 610 + 26 * side;
   glow(x, y, 805, gold, 0.12);
   if (t < 12.6) {
     alpha(1 - side, () => {
-      if (t < 10.5) label('You drift.', X, 143, 608 + 190 * (1 - up), cream);
+      if (reel) {
+        const drift = t < 10.5,
+          k = rise(drift ? 9.5 : 10.5, 0.42);
+        at(X, 505, 1 + 0.2 * (1 - k), 0, () => {
+          label(drift ? 'You' : 'Pip pops', 0, -153, drift ? 362 : 715, cream);
+          label(drift ? 'drift.' : 'up.', 0, 84, drift ? 606 : 348, drift ? cream : mint);
+        });
+      } else if (t < 10.5) label('You drift.', X, 143, 608 + 190 * (1 - up), cream);
       else label('Pip pops up.', X, 143, 815 + 225 * (1 - rise(10.5, 0.42)), mint);
     });
   }
   if (t < 12.66) clip(u * 18 < 29 ? 'nudge' : 'drift', u * 18, x, y, w, true);
-  const clickX = X + 353,
-    clickY = 948;
+  const clickX = X + (reel ? 284 : 353),
+    clickY = reel ? 1375 : 948;
   if (t >= 10.94)
     alpha(1 - press, () => {
       const k = 1 - rise(11.04, 0.89);
@@ -371,14 +445,32 @@ function demo() {
     c.clip();
     c.fillStyle = black;
     c.fillRect(0, 0, W, H);
-    glow(498, 600, 712, gold, 0.1);
-    glow(1430, 600, 712, mint, 0.18);
-    label('Before', 498, 225, 475, cream);
-    label('After', 1422, 225, 344, mint);
-    clip('drift', 45, 498, 600, 880);
-    clip('return', (t - 12.15) * 20, 1422, 600, 880);
-    label('Timer paused', 498, 966, 301, peach, true);
-    label('Timer running', 1422, 966, 332, mint, true);
+    if (reel) {
+      // Stack the states so both clocks remain legible on a phone.
+      for (const i of [0, 1]) {
+        const cy = 569 + 701 * i;
+        glow(X, cy, 620, i ? mint : gold, 0.13);
+        label(i ? 'After' : 'Before', i ? 215 : 249, cy - 322, i ? 198 : 261, cream);
+        label(
+          i ? 'Timer running' : 'Timer paused',
+          730,
+          cy - 317,
+          i ? 345 : 306,
+          i ? mint : peach,
+          true,
+        );
+        clip(i ? 'return' : 'drift', i ? (t - 12.15) * 20 : 45, X, cy, 845);
+      }
+    } else {
+      glow(498, 600, 712, gold, 0.1);
+      glow(1430, 600, 712, mint, 0.18);
+      label('Before', 498, 225, 475, cream);
+      label('After', 1422, 225, 344, mint);
+      clip('drift', 45, 498, 600, 880);
+      clip('return', (t - 12.15) * 20, 1422, 600, 880);
+      label('Timer paused', 498, 966, 301, peach, true);
+      label('Timer running', 1422, 966, 332, mint, true);
+    }
     c.restore();
     for (let i = 0; i < 3; i++) {
       const radius = rise(12 + i * 0.07, 0.95) * 1820;
@@ -407,6 +499,11 @@ function vortex() {
     });
   }
   at(X, Y, spring(15.15, 0.62) + ramp(15.85, 0.15) * 2, 0, () => {
+    if (reel) {
+      img('icon', 0, -170, 368);
+      mark(0, 182, 814);
+      return;
+    }
     img('icon', -442, 0, 250);
     mark(131, 0, 801);
   });
@@ -415,7 +512,21 @@ function elements() {
   const u = t - 16,
     k = min(2, floor(u * 3));
   const local = u * 3 - k;
-  at(X, Y, 1 + 0.075 * local, -0.04 + 0.04 * k, () => {
+  if (reel) {
+    for (const dir of [-1, 1]) {
+      const phase = dir * (local - 0.5);
+      label(
+        'FLOW',
+        X + phase * 225,
+        Y + dir * (379 + local * 31),
+        864,
+        ['#ffc570', '#74cfff', '#c8c8c8'][k],
+        false,
+        4,
+      );
+    }
+  }
+  at(X, Y, (reel ? 0.6 : 1) * (1 + 0.075 * local), -0.04 + 0.04 * k, () => {
     label('FLOW', 0, 0, 1350, cream);
     const swipe = out(local * 1.5) * 2200;
     c.save();
@@ -476,12 +587,12 @@ function finger(x, y, angle, p) {
 }
 function taps() {
   const u = t - 17;
-  const xs = [345, 755, 1165, 1575];
+  const xs = reel ? [320, 740, 320, 740] : [345, 755, 1165, 1575];
   for (let i = 0; i < 4; i++) {
     const dt = u - i * 0.5,
       push = dt < 0 ? 0 : exp(-dt * 12);
     const col = [mint, cream, peach, gold][i];
-    const y = 476 + 25 * push;
+    const y = (reel ? 644 + 431 * floor(i / 2) : 476) + 25 * push;
     if (dt >= 0) glow(xs[i], y, 345, col, 0.24);
     at(xs[i], y, 1 - 0.08 * push, 0, () => {
       box(0, 21, 381, 374, 64, dt >= 0 ? '#394544' : '#161619');
@@ -501,44 +612,68 @@ function taps() {
     start = 345 + 820 * travel;
   for (let i = 0; i < 2; i++) {
     const force = Math.exp(-((sin((u - 0.5 * i) * PI) * 3.95) ** 2));
-    finger(start + 410 * i, 785 - 212 * force + 580 * ramp(18.64, 0.32), i ? -0.16 : 0.16, force);
+    if (reel) {
+      // Enter from the sides so one row never covers the next word.
+      const dir = i ? 1 : -1;
+      const x = xs[i] + dir * (294 - 182 * force + 435 * ramp(18.61, 0.3));
+      finger(x, 701 + 431 * travel + 60 * (1 - force), -dir * 1.04, force);
+    } else finger(start + 410 * i, 785 - 212 * force + 580 * ramp(18.64, 0.32), i ? -0.16 : 0.16, force);
   }
 }
 function choose() {
-  const u = t - 19;
   const offset = [0.43, 0.93, 1.43].reduce((a, s) => a + ramp(s + 19, 0.31), 0);
   const center = 5 + offset;
-  label('Pick your pet.', X, 200, 1120 + 420 * (1 - rise(19, 0.35)), cream);
+  if (reel) {
+    at(X, 440, 1 + 0.32 * (1 - rise(19, 0.35)), 0, () => {
+      label('Pick your', 0, -110, 722, cream);
+      label('pet.', 0, 111, 439, mint);
+    });
+  } else label('Pick your pet.', X, 200, 1120 + 420 * (1 - rise(19, 0.35)), cream);
   for (let i = 2; i <= 11; i++) {
     const dx = i - center,
       p = max(0, 1 - abs(dx));
-    const x = X + 465 * dx;
-    if (x < -400 || x > 2300) continue;
-    at(x, 667 - 26 * p, (0.76 + 0.41 * p) * spring(18.92, 0.56), dx * 0.11, () => {
-      const col = [peach, '#b99eff', mint, gold, cream][i % 5];
-      box(0, 0, 440, 463, 84, p > 0.5 ? col : '#151518', '#ffffff20');
-      sprite(i, 0, -12, 423, 1);
-      if (p > 0.42)
-        alpha((p - 0.42) * 2, () =>
-          label(pets[i % 10].toUpperCase(), 0, 178, pets[i % 10].length * 20, black, true),
-        );
-    });
+    const x = X + (reel ? 603 : 465) * dx;
+    if (x < -400 || x > W + 380) continue;
+    at(
+      x,
+      (reel ? 1190 : 667) - 26 * p,
+      (reel ? 1.27 : 1) * (0.76 + 0.41 * p) * spring(18.92, 0.56),
+      dx * 0.11,
+      () => {
+        const col = [peach, '#b99eff', mint, gold, cream][i % 5];
+        box(0, 0, 440, 463, 84, p > 0.5 ? col : '#151518', '#ffffff20');
+        sprite(i, 0, -12, 423, 1);
+        if (p > 0.42)
+          alpha((p - 0.42) * 2, () =>
+            label(pets[i % 10].toUpperCase(), 0, 178, pets[i % 10].length * 20, black, true),
+          );
+      },
+    );
   }
 }
 function shield() {
   const f = rise(21, 0.5),
     hit = ramp(21.83, 0.17);
   at(X, Y, 1, 0, () => {
-    label('Block distractions.', 0, -296, 1395 + 280 * (1 - f), cream);
+    if (reel) {
+      alpha(1 - ramp(22.3, 0.2), () =>
+        at(0, -510, 1 + 0.24 * (1 - f), 0, () => {
+          label('Block', 0, -105, 574, cream);
+          label('distractions.', 0, 91, 844, mint);
+        }),
+      );
+    } else label('Block distractions.', 0, -296, 1395 + 280 * (1 - f), cream);
     glow(0, 150, 700, mint, 0.14);
-    at(0, 70 + 65 * hit, spring(21, 0.59), 0, () => img('shield', 0, 0, 1240));
+    at(0, (reel ? -99 : 70) + 65 * hit, (reel ? 0.72 : 1) * spring(21, 0.59), 0, () =>
+      img('shield', 0, 0, 1240),
+    );
     for (let i = 0; i < 3; i++) {
       const u = rise(21.24 + i * 0.1, 0.38),
         v = ramp(21.96 + i * 0.024, 0.42);
       at(
-        (i - 1) * (453 + 980 * v),
-        390 + (1 - u) * 500 + v * 420 - 128 * sin(v * PI),
-        1 - v * 0.65,
+        reel ? (i - 1) * 1100 * v : (i - 1) * (453 + 980 * v),
+        (reel ? 170 + 149 * i : 390) + (1 - u) * 500 + v * (reel ? 1000 : 420) - 128 * sin(v * PI),
+        (reel ? 1.4 : 1) * (1 - v * 0.65),
         (i - 1) * v,
         () => {
           const a = A.blocked;
@@ -559,7 +694,9 @@ function shield() {
     if (t > 21.96) burst(0, 305, (t - 21.96) * 1.8, 46);
     if (t > 22.35) {
       const k = ramp(22.35, 0.65);
-      at(0, 125 - 84 * k, 1 + 2.6 * k, 0, () => img('shield', 0, 0, 1240));
+      at(0, reel ? -34 + 72 * k : 125 - 84 * k, (reel ? 0.72 : 1) + 2.6 * k, 0, () =>
+        img('shield', 0, 0, 1240),
+      );
     }
   });
 }
@@ -567,7 +704,7 @@ function clock() {
   const u = t - 23,
     v = rise(23, 0.57);
   const a = PI * 1.5 + tau * (0.64 + 0.11 * u);
-  at(1370 - 410 * (1 - v), 540, 1.62 - 0.62 * v, -0.24 * (1 - v), () => {
+  at(reel ? X : 1370 - 410 * (1 - v), reel ? 1120 : 540, 1.62 - 0.62 * v, -0.24 * (1 - v), () => {
     glow(0, 0, 575, mint, 0.19);
     for (let i = 0; i < 60; i++) {
       at(0, 0, 1, (i * tau) / 60, () =>
@@ -586,7 +723,7 @@ function clock() {
     label(u < 1 ? '18:42' : '18:43', 0, 32, 454, cream);
     label('ON TRACK', 0, 165, 208, mint, true);
   });
-  at(501 - (1 - v) * 850, 540, 1, 0, () => {
+  at((reel ? X : 501) - (1 - v) * 850, reel ? 445 : 540, 1, 0, () => {
     label('Count only', 0, -93, 757, cream);
     at(0, 95, rise(23.42, 0.34), 0, () => label('focus time.', 0, 0, 789, mint));
   });
@@ -595,7 +732,7 @@ function local() {
   const enter = rise(25, 0.46);
   at(X, Y, 1 + 1.6 * (1 - enter), 0, () => {
     glow(0, -110, 620, mint, 0.13);
-    at(0, -200, 1 + 0.06 * sin(t * 8), 0, () => {
+    at(0, reel ? -269 : -200, (reel ? 1.35 : 1) + 0.06 * sin(t * 8), 0, () => {
       c.lineCap = 'round';
       c.lineWidth = 49;
       c.strokeStyle = grad(-133, 0, 140, 0, '#378776', '#abfff4', mint);
@@ -607,12 +744,28 @@ function local() {
       orb(0, 53, 43, black);
       box(0, 98, 37, 96, 18, black);
     });
-    label('100% local.', 0, 225, 1095, cream);
+    label('100% local.', 0, 225, reel ? 830 : 1095, cream);
     at(0, 409, rise(25.79, 0.32), 0, () => label('No account. No tracking.', 0, 0, 665, mint, true));
   });
 }
 function end() {
-  const f = ramp(27.84, 0.49);
+  const f = reel ? ramp(27.74, 0.34) : ramp(27.84, 0.49);
+  if (reel) {
+    at(X, 891 + 282 * f, (1 - 0.24 * f) * rise(26.97, 0.31), 0, () => {
+      label('Pop out before', 0, -86, 854, cream);
+      label('it’s too late.', 0, 83, 739, cream);
+    });
+    if (t > 27.76) {
+      at(X, 584, spring(27.96, 0.68), 0, () => {
+        at(0, -71, 1, -0.11 + 0.09 * sin(t * 6), () => img('icon', 0, -14 * sin(t * 7), 346));
+        mark(0, 259, 807);
+      });
+      alpha(rise(28.21, 0.38), () =>
+        label('github.com/adnanbkz/pop_OUT', X, 1452 + 65 * (1 - rise(28.2, 0.36)), 730, mint, true),
+      );
+    }
+    return;
+  }
   const w = 1480 - 455 * f;
   at(X, 519 + 177 * f, rise(26.97, 0.31), 0, () => {
     label('Pop out before it’s too late.', 0, 0, w, cream);

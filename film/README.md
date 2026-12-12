@@ -17,6 +17,20 @@ npm run verify
 
 You can also run `score()` from the MATLAB desktop with this directory selected. After capture, use `npm run render -- 1.2 5.9 13.5 29` to see individual PNG frames in `out/` without encoding the movie.
 
+## Vertical Reel
+
+The 1080 × 1920 edit uses the same captures, 30-second timeline and score. After generating those assets, run these commands from `film/`.
+
+```sh
+npm run reel
+npm run verify:reel
+npm run reel -- 6
+```
+
+The video is `out/pop_OUT-Reel.mp4`. The last command exports a cover frame at `out/reel-6.png`. Both files are separate from the landscape export.
+
+[format.mjs](format.mjs) selects the canvas dimensions and output name. The portrait layout in [film.mjs](film.mjs) stacks the two timer states vertically, reframes the desktop controls, and arranges the four taps in a two-by-two grid. The music cues stay on the same frames.
+
 ## Editing the film
 
 - [capture.mjs](capture.mjs) opens the built Windows preview and the interactive demo from local files in an offline Chrome context. It advances the demo clock to show a session already in progress, pauses on a distraction, and resumes on return. A second pass isolates Pip’s entrance. This is a staged demonstration. The nudge delay is compressed for the edit.

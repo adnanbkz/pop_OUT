@@ -4,18 +4,17 @@ import { once } from 'node:events';
 import { spawn } from 'node:child_process';
 import { frame } from './film.mjs';
 
-const fps = 30,
-  w = 1920,
-  h = 1080;
+import { width as w, height as h, output, reel } from './format.mjs';
+const fps = 30;
 const canvas = createCanvas(w, h),
   c = canvas.getContext('2d');
 const sample = createCanvas(w, h),
   sc = sample.getContext('2d');
-const args = process.argv.slice(2);
+const args = process.argv.slice(2).filter((arg) => arg !== '--reel');
 if (args.length) {
   for (const stamp of args) {
     frame(c, +stamp);
-    writeFileSync('out/' + stamp + '.png', canvas.toBuffer('image/png'));
+    writeFileSync((reel ? 'out/reel-' : 'out/') + stamp + '.png', canvas.toBuffer('image/png'));
   }
 } else {
   const encoder = spawn(
@@ -59,7 +58,7 @@ if (args.length) {
       'bt709',
       '-movflags',
       '+faststart',
-      'out/pop_OUT.mp4',
+      output + '.mp4',
     ],
     { stdio: ['pipe', 'inherit', 'inherit'] },
   );
