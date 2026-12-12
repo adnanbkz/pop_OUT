@@ -12,9 +12,15 @@ Built with **Tauri 2 + native Win32 APIs (`windows-sys`)**, `pop_OUT for Windows
   Uses `SetWinEventHook` (`EVENT_SYSTEM_FOREGROUND` + an `EVENT_OBJECT_NAMECHANGE` hook that listens only to the app in front and moves with it) on a sleeping Win32 message thread, so title changes in background apps never wake `pop_OUT` up. Windows notifies `pop_OUT` the instant you switch apps (e.g. `Code.exe` → `Discord.exe`) or switch tabs in Edge, Chrome, Firefox, Brave, Opera, or Arc. There is no polling loop: during a session `pop_OUT` only wakes for its own deadlines (the end of your grace period, the next idle check, a break ending, your goal), plus a 1-second clock while its window is on screen. Between sessions nothing runs, and the desktop pet holds still. (CPU use hasn't been measured on Windows yet, so we don't quote a number.)
 - **Native idle detection:** Uses Win32 `GetLastInputInfo` to automatically pause your focus timer when you step away from keyboard/mouse.
 - **Transparent always-on-top floating pet overlay:**
-  When you stay off-track past your grace period, your animated companion (**Pip**, **Miso**, **Ollie**, or your own AI-generated 2D pet) pops out cleanly above the Windows taskbar without stealing keyboard focus — with *"I'm back on it"*, *"5 min break"*, and *"Allow once"* buttons.
+  When you stay off-track past your grace period, your animated companion (**Pip**, **Miso**, **Ollie**, or your own AI-generated 2D pet) pops out cleanly above the Windows taskbar without stealing keyboard focus — with *"I'm back on it"*, *"5 min break"*, *"Allow this session"* and *"Always allow in {preset}"* buttons. With several monitors it walks onto the one you're working on. During a presentation, a full-screen game or video, or Windows' quiet hours, good news waits for later and nudges don't walk across the screen. A 5-minute break ends with a "break's over" line.
+- **Windows notifications when the pet is hidden:**
+  Turn off "Always show draggable pet on desktop" and nudges, milestones and "goal reached" come as Windows notifications (with the same answers), which screen readers read and Do not disturb holds. If Windows won't show them (not installed, or notifications off for `pop_OUT`), the pet pops out as before.
+- **Teach a preset in one click:**
+  "Always allow in {preset}" on a nudge, and *Block* / *It's work* under each top detour in Insights, add the app or site to the preset.
 - **Windows System Tray & Compact Floating Pill:**
-  Lives quietly in the Windows system tray with a live countdown tooltip and localized right-click menu, or shrinks into a sleek always-on-top floating pill (`Ctrl+M`).
+  Lives quietly in the Windows system tray with a live countdown tooltip and localized right-click menu, or shrinks into a sleek always-on-top floating pill (`Ctrl+M`). With nothing running, the tray offers your last three tasks: *Start "Report" · 25 min*. Started with Windows, `pop_OUT` waits in the tray instead of opening its window.
+- **Optional global shortcuts (off by default):**
+  In Settings, pick `Ctrl+Alt+Shift` or `Ctrl+Alt` + **P** (pause/resume), **B** (close the pet's bubble) or **F** (start your last task). They use Windows' `RegisterHotKey`, so nothing reads your keyboard; they're off by default because a global shortcut takes those keys from every other app.
 - **One-click open Windows apps picker:**
   Uses Win32 `EnumWindows` so you can add currently open Windows apps to any focus preset in one click.
 - **5 major world languages (excluding Hindi):**
@@ -22,7 +28,7 @@ Built with **Tauri 2 + native Win32 APIs (`windows-sys`)**, `pop_OUT for Windows
 - **6 themes + Match Windows:**
   Obsidian Dark, Cozy Paper, Midnight Forest, Sakura Dusk, Butter Cream and Botanical Matcha (plus automatic Windows light/dark matching). Small text meets WCAG AA contrast (4.5:1) in every theme.
 - **100% local insights:**
-  Daily focus minutes, 7-day chart, focus streak, and most frequent autopilot detours stored atomically in `%APPDATA%\io.github.adnanbkz.popout\state.json`. Detours are counted by app (`discord.exe`) or well-known site (YouTube); other pages are counted together as "Other websites". Window and tab titles are never saved. Zero cloud, zero accounts, zero analytics.
+  Daily focus minutes, 7-day chart, focus streak, and most frequent autopilot detours stored atomically in `%APPDATA%\io.github.adnanbkz.popout\state.json`, plus your last five task names (to start them again; *Reset local history* clears them). Detours are counted by app (`discord.exe`) or well-known site (YouTube); other pages are counted together as "Other websites". Window and tab titles are never saved. "Goal reached" shows how the session went (on track, off track, breaks) from a timeline of statuses and lengths only. Zero cloud, zero accounts, zero analytics.
 - **Accessible:**
   The pet's window never takes keyboard focus, so a nudge is also shown in the main window (as an alert) and can be answered from the tray menu. The status is announced to screen readers, and with Windows animations turned off the pet doesn't walk across the screen.
 
@@ -110,9 +116,12 @@ windows/
 │   │   ├── platform/
 │   │   │   ├── mod.rs      # Cross-platform ActiveWindowInfo / RunningAppInfo API
 │   │   │   ├── shield.rs   # Network Block: hosts + firewall changes, receipt, --clear-shield
-│   │   │   └── win32.rs    # SetWinEventHook, GetLastInputInfo, EnumWindows, HKCU Run
+│   │   │   ├── toast.rs    # Windows notifications (WinRT) when the pet is hidden
+│   │   │   └── win32.rs    # SetWinEventHook, GetLastInputInfo, EnumWindows, HKCU Run, RegisterHotKey
 │   │   ├── overlay.rs      # Work-area corner positioning above the Windows taskbar
-│   │   ├── tray.rs         # System tray icon, live tooltip, localized menu
+│   │   ├── tray.rs         # System tray icon, live tooltip, localized menu, recent tasks
+│   │   ├── hotkeys.rs      # Optional global shortcuts (which keys, which command)
+│   │   ├── notify.rs       # Windows notification XML and its buttons
 │   │   └── storage.rs      # Atomic local JSON persistence in %APPDATA%
 │   ├── capabilities/       # Tauri v2 strict local-only capability
 │   ├── nsis/hooks.nsh      # Uninstaller removes a leftover Network Block
