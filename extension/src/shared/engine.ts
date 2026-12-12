@@ -113,6 +113,14 @@ export function nextCheckAt(session: Session, now: number): number | null {
   return now + Math.min(toMinute, toMilestone);
 }
 
+/**
+ * The names of the distracting sites are only kept while the session runs, so the pet can say
+ * "that's 3 times on youtube.com". Once it's over they have no use, so they're wiped.
+ */
+export function forgetSites(session: Session): Session {
+  return { ...session, distractions: {}, currentHost: '' };
+}
+
 /** Bring the session up to date with what the user is doing now. */
 export function step(prev: Session, settings: Settings, ctx: Context, now: number): StepResult {
   const s = structuredClone(prev);
@@ -159,6 +167,7 @@ export function step(prev: Session, settings: Settings, ctx: Context, now: numbe
 
   // 3. Milestones and goal.
   if (s.focusedMs >= goalMs) {
+    Object.assign(s, forgetSites(s));
     s.done = true;
     s.focusedMs = goalMs;
     s.nudgeAt = null;

@@ -9,7 +9,7 @@
 // It updates the session and goes back to sleep. That is why it costs ~0% CPU.
 // The rules themselves live in shared/engine.ts.
 import { react, type Event } from './shared/brain';
-import { alarmPlan, newSession, nudgeStep, step, type AlarmPlan, type Context, FOREVER } from './shared/engine';
+import { alarmPlan, forgetSites, newSession, nudgeStep, step, type AlarmPlan, type Context, FOREVER } from './shared/engine';
 import { hostOf } from './shared/match';
 import { getPet, getSession, getSettings, saveSession } from './shared/storage';
 import type { Command, PopMessage, Session, Settings, Status } from './shared/types';
@@ -258,6 +258,13 @@ async function handleNow(cmd: Command): Promise<void> {
 
 /** Browser restarted: the time it was closed isn't focus, and old alarms may be gone. */
 async function startupNow(): Promise<void> {
+  // A finished session was only kept to show "Goal reached!". After a restart it has
+  // served its purpose, so it's deleted instead of staying in storage indefinitely.
+  if ((await getSession())?.done) {
+    await saveSession(null);
+    await updateBadge(null);
+    return;
+  }
   await evaluateNow({
     resetAlarms: true,
     change: (s, now) => {
@@ -276,6 +283,11 @@ async function startupNow(): Promise<void> {
 /** Extension updated (or reloaded): alarms may be gone, but the session keeps running. */
 async function updatedNow(): Promise<void> {
   await chrome.alarms.clear(LEGACY_TICK);
+  // Older versions kept the visited sites in a finished session: wipe them now.
+  const stored = await getSession();
+  if (stored?.done && (stored.currentHost || Object.keys(stored.distractions ?? {}).length)) {
+    await saveSession(forgetSites(stored));
+  }
   await evaluateNow({ resetAlarms: true });
   await updateBadge(await getSession()); // reloading resets the badge
 }

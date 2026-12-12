@@ -308,3 +308,51 @@ test('a local folder in the preset counts as focus', async () => {
   await start(fake, 25, 'study');
   assert.equal(fake.session.status, 'focus');
 });
+
+// ---------- EXT-08: visited sites are forgotten when the session ends ----------
+
+test('reaching the goal wipes the names of the distracting sites', async () => {
+  const fake = await bootBackground();
+  await start(fake, 1);
+  await fake.goTo(YOUTUBE);
+  await fake.goTo('https://reddit.com/');
+  await fake.goTo(GITHUB);
+  assert.deepEqual(fake.session.distractions, { 'youtube.com': 1, 'reddit.com': 1 }, 'kept while it runs');
+  await fake.advance(MIN);
+  assert.equal(fake.session.done, true);
+  assert.deepEqual(fake.session.distractions, {});
+  assert.equal(fake.session.currentHost, '');
+});
+
+test('a goal reached on the way to a distracting site keeps no site name either', async () => {
+  const fake = await bootBackground();
+  await start(fake, 1);
+  fake.now += MIN + 1_000; // the check alarm hasn't rung yet when the tab switch arrives
+  await fake.goTo(YOUTUBE);
+  assert.equal(fake.session.done, true);
+  assert.deepEqual(fake.session.distractions, {});
+  assert.equal(fake.session.currentHost, '');
+});
+
+test('a finished session is deleted at the next browser start', async () => {
+  const fake = await bootBackground();
+  await start(fake, 1);
+  await fake.advance(MIN);
+  assert.equal(fake.badge, '✓');
+  fake.chrome.runtime.onStartup.fire();
+  await fake.settle();
+  assert.equal(fake.session, undefined);
+  assert.equal(fake.badge, '');
+});
+
+test('an update wipes the sites an older version kept in a finished session', async () => {
+  const fake = await bootBackground();
+  await start(fake, 1);
+  await fake.advance(MIN);
+  fake.store.session = { ...fake.session, currentHost: 'x.com', distractions: { 'x.com': 2 } };
+  fake.chrome.runtime.onInstalled.fire({ reason: 'update', previousVersion: '0.2.0' });
+  await fake.settle();
+  assert.equal(fake.session.done, true, 'the summary is still there');
+  assert.deepEqual(fake.session.distractions, {});
+  assert.equal(fake.session.currentHost, '');
+});

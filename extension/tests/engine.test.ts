@@ -161,3 +161,14 @@ test('the browser in the background counts only if the preset says so', () => {
   assert.equal(decideStatus(s, { sites: [], countOutsideBrowser: false }, away, T0), 'neutral');
   assert.equal(decideStatus(s, { sites: [], countOutsideBrowser: true }, { ...away, idle: true }, T0), 'idle');
 });
+
+// EXT-08: the site names only live as long as the session.
+test('the finished session keeps no site names', () => {
+  let s = step(focusedSession(1), settings, onYoutube, T0 + 1_000).session;
+  s = step(s, settings, onGithub, T0 + 2_000).session;
+  assert.deepEqual(s.distractions, { 'youtube.com': 1 });
+  s = step(s, settings, onYoutube, s.checkAt!).session;
+  assert.equal(s.done, true);
+  assert.deepEqual(s.distractions, {});
+  assert.equal(s.currentHost, '');
+});
