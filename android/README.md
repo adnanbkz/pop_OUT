@@ -27,5 +27,17 @@ cd android
 ./gradlew assembleDebug
 ```
 
-The installable APK is generated at `android/app/build/outputs/apk/debug/app-debug.apk`.
-GitHub Actions builds and publishes `pop_OUT-android-apk` automatically via `.github/workflows/android-app.yml`.
+The debug APK (for your own phone while developing) is generated at `android/app/build/outputs/apk/debug/app-debug.apk`.
+
+### Release builds and signing
+
+`./gradlew assembleRelease bundleRelease` makes the release APK and the Play bundle (AAB). They are signed with the upload key when these four values are set, either as environment variables or in `~/.gradle/gradle.properties` (never in this repo):
+
+```properties
+POPOUT_UPLOAD_STORE_FILE=/absolute/path/to/upload.jks
+POPOUT_UPLOAD_STORE_PASSWORD=...
+POPOUT_UPLOAD_KEY_ALIAS=upload
+POPOUT_UPLOAD_KEY_PASSWORD=...
+```
+
+Without them the release build is unsigned, which is fine for checks. GitHub Actions (`.github/workflows/android-app.yml`) runs the tests, lint and both release builds on every change. When the repo has the secrets `POPOUT_UPLOAD_KEYSTORE_BASE64` (the `.jks` file in base64), `POPOUT_UPLOAD_STORE_PASSWORD`, `POPOUT_UPLOAD_KEY_ALIAS` and `POPOUT_UPLOAD_KEY_PASSWORD`, it also verifies the signatures and uploads the signed APK and AAB as the `pop_OUT-android-release` artifact. Debug and unsigned APKs are never published: they can't be upgraded to the signed build later, and reinstalling would lose the user's data.

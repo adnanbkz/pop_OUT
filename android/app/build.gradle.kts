@@ -6,6 +6,20 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+// Release signing comes from environment variables (CI secrets) or ~/.gradle/gradle.properties,
+// never from this repo. Without all four values the release build stays unsigned, so CI and
+// contributors can still build and check it; only the owner's machine or CI can sign.
+fun releaseSigningValue(name: String): String? =
+    providers.environmentVariable(name).orElse(providers.gradleProperty(name)).orNull
+        ?.takeIf { it.isNotBlank() }
+
+val releaseStoreFile = releaseSigningValue("POPOUT_UPLOAD_STORE_FILE")
+val releaseStorePassword = releaseSigningValue("POPOUT_UPLOAD_STORE_PASSWORD")
+val releaseKeyAlias = releaseSigningValue("POPOUT_UPLOAD_KEY_ALIAS")
+val releaseKeyPassword = releaseSigningValue("POPOUT_UPLOAD_KEY_PASSWORD")
+val hasReleaseSigning = listOf(releaseStoreFile, releaseStorePassword, releaseKeyAlias, releaseKeyPassword)
+    .all { it != null }
+
 android {
     namespace = "io.github.adnanbkz.popout"
     compileSdk = 36
@@ -22,6 +36,21 @@ android {
         }
     }
 
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                val keystore = file(releaseStoreFile!!)
+                if (!keystore.isFile) {
+                    throw GradleException("POPOUT_UPLOAD_STORE_FILE points to a missing file: $keystore")
+                }
+                storeFile = keystore
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
@@ -30,7 +59,8 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            // Unsigned release build is also supported; debug APK is signed automatically for direct phone install.
+            // Signed with the upload key when it is configured (see the top of this file).
+            if (hasReleaseSigning) signingConfig = signingConfigs.getByName("release")
         }
         debug {
             isMinifyEnabled = false
