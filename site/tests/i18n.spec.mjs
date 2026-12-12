@@ -102,6 +102,58 @@ test('French speaks to the visitor as "tu" everywhere, on the site and in the de
   for (const [key, value] of Object.entries(demo)) expect(String(value), `demo fr.${key}`).not.toMatch(formal);
 });
 
+test('French never starts a line with : ; ! ? or %, on the site and in the demo', async ({ page }) => {
+  // French puts a space before these marks. A plain space lets the browser wrap there, so a line
+  // could start with ": module temporaire". A no-break space (U+00A0, U+202F) keeps them together.
+  const plainSpaceBefore = / [:;!?%»]|« /;
+  await page.goto(SITE);
+  const site = await readI18n(page);
+  await page.goto('/demo/index.html');
+  const demo = await page.evaluate(() => text.fr); // eslint-disable-line no-undef
+  let spaced = 0;
+  for (const [where, table] of [['site', site.fr], ['demo', demo]]) {
+    for (const [key, value] of Object.entries(table)) {
+      expect(String(value), `${where} fr.${key}`).not.toMatch(plainSpaceBefore);
+      spaced += (String(value).match(/[\u00A0\u202F][:;!?%]/g) || []).length;
+    }
+  }
+  // The French copy does use these marks, so the check above had something to look at.
+  expect(spaced).toBeGreaterThan(10);
+});
+
+test('French punctuation stays on the line of the word before it at 320 px', async ({ browser }) => {
+  // What the review saw: the Browser download note wrapped before ": module temporaire".
+  const context = await browser.newContext({
+    viewport: { width: 320, height: 800 },
+    userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36',
+  });
+  const page = await context.newPage();
+  await page.goto(`${SITE}?lang=fr`);
+  await expect(page.locator('html')).toHaveAttribute('lang', 'fr');
+  const starts = await page.evaluate(() => {
+    const found = [];
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const el = node.parentElement;
+      if (!el || !el.getClientRects().length || !/[:;!?]/.test(node.data)) continue;
+      // Find each line's first character: a character whose box sits lower than the one before it.
+      const range = document.createRange();
+      let lastTop = null;
+      for (let i = 0; i < node.data.length; i += 1) {
+        range.setStart(node, i);
+        range.setEnd(node, i + 1);
+        const box = range.getClientRects()[0];
+        if (!box || !box.width) continue;
+        if (lastTop !== null && box.top > lastTop + 2 && /[:;!?]/.test(node.data[i])) found.push(node.data.slice(Math.max(0, i - 20), i + 20));
+        lastTop = box.top;
+      }
+    }
+    return found;
+  });
+  expect(starts).toEqual([]);
+  await context.close();
+});
+
 test('an open nudge switches language with the page (SIT-12)', async ({ page }) => {
   await page.goto(SITE);
   const i18n = await readI18n(page);
