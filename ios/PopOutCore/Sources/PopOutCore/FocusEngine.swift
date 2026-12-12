@@ -25,6 +25,17 @@ public struct TickResult: Equatable, Sendable {
     }
 }
 
+/// Focus seconds that belong to one calendar day ("2026-06-10").
+public struct DayCredit: Equatable, Sendable {
+    public let dateKey: String
+    public let seconds: Int
+
+    public init(dateKey: String, seconds: Int) {
+        self.dateKey = dateKey
+        self.seconds = seconds
+    }
+}
+
 public struct DayBarPoint: Equatable, Sendable, Identifiable {
     public let dateKey: String
     public let dayShort: String
@@ -251,6 +262,39 @@ public enum FocusEngine {
         cur.focusedSec += addedSec
         out[dateKey] = cur
         return out
+    }
+
+    /// Splits `seconds` of focus that started at `fromMs` into the days they fell on, so a
+    /// session that runs past midnight (or is only seen the next morning) counts on both days.
+    /// The parts always add up to `seconds`.
+    public static func splitByDay(fromMs: Int64, seconds: Int, calendar: Calendar = .current) -> [DayCredit] {
+        guard seconds > 0 else { return [] }
+        let toMs = fromMs + Int64(seconds) * 1_000
+        var credits: [DayCredit] = []
+        var cursorMs = fromMs
+        var assigned = 0
+        // A focus block is at most a few hours, but stay bounded whatever the input.
+        for _ in 0..<400 {
+            let day = Date(timeIntervalSince1970: TimeInterval(cursorMs) / 1_000)
+            let key = dateKey(for: day, calendar: calendar)
+            guard let next = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: day)) else { break }
+            let nextMs = Int64((next.timeIntervalSince1970 * 1_000).rounded())
+            if nextMs >= toMs || nextMs <= cursorMs { break }
+            // Seconds from the start up to this midnight, rounded down; the last day gets the rest.
+            let upToMidnight = Int((nextMs - fromMs) / 1_000)
+            if upToMidnight > assigned {
+                credits.append(DayCredit(dateKey: key, seconds: upToMidnight - assigned))
+                assigned = upToMidnight
+            }
+            cursorMs = nextMs
+        }
+        let lastDay = Date(timeIntervalSince1970: TimeInterval(cursorMs) / 1_000)
+        credits.append(DayCredit(dateKey: dateKey(for: lastDay, calendar: calendar), seconds: seconds - assigned))
+        return credits
+    }
+
+    public static func addFocusToStats(_ stats: [String: DailyStat], credits: [DayCredit]) -> [String: DailyStat] {
+        credits.reduce(stats) { addFocusToStats($0, dateKey: $1.dateKey, addedSec: $1.seconds) }
     }
 
     public static func recordSessionCompleted(

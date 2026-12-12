@@ -84,3 +84,56 @@ final class SessionTimingTests: XCTestCase {
         XCTAssertEqual(tick(r.session, at: 1_060_000).session.focusedSec, 60)
     }
 }
+
+/// IOS-19: focus seen after midnight used to be credited to the day the app was reopened.
+final class DaySplitTests: XCTestCase {
+
+    private var utc: Calendar {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(secondsFromGMT: 0)!
+        return cal
+    }
+
+    private func ms(_ day: Int, _ hour: Int, _ minute: Int, _ second: Int = 0) -> Int64 {
+        let date = utc.date(from: DateComponents(year: 2026, month: 6, day: day, hour: hour, minute: minute, second: second))!
+        return Int64(date.timeIntervalSince1970 * 1_000)
+    }
+
+    func testCreditSpanningMidnightIsSplitAcrossDays() {
+        let credits = FocusEngine.splitByDay(fromMs: ms(9, 23, 50), seconds: 1_800, calendar: utc)
+        XCTAssertEqual(credits, [
+            DayCredit(dateKey: "2026-06-09", seconds: 600),
+            DayCredit(dateKey: "2026-06-10", seconds: 1_200)
+        ])
+    }
+
+    func testCreditWithinOneDayStaysOnThatDay() {
+        XCTAssertEqual(
+            FocusEngine.splitByDay(fromMs: ms(10, 9, 0), seconds: 1_500, calendar: utc),
+            [DayCredit(dateKey: "2026-06-10", seconds: 1_500)]
+        )
+        XCTAssertEqual(FocusEngine.splitByDay(fromMs: ms(10, 9, 0), seconds: 0, calendar: utc), [])
+    }
+
+    func testSplitAlwaysAddsUpWithSubSecondStarts() {
+        let start = ms(9, 23, 59, 59) + 500                  // half a second before midnight
+        let credits = FocusEngine.splitByDay(fromMs: start, seconds: 2, calendar: utc)
+        XCTAssertEqual(credits.map(\.seconds).reduce(0, +), 2)
+        XCTAssertEqual(credits.last?.dateKey, "2026-06-10")
+    }
+
+    func testBackgroundSessionAcrossMidnightCountsOnBothDaysAndCompletesOnTheRightDay() {
+        var session = FocusEngine.startSession(task: "", presetId: "code", durationMin: 30, nowMs: ms(9, 23, 50))
+        // Reopened the next morning: the session ended at 00:20.
+        let r = FocusEngine.evaluateTick(session: session, settings: Settings(), petName: "Pip", nowMs: ms(10, 8, 0))
+        session = r.session
+        let stats = FocusEngine.addFocusToStats([:], credits: FocusEngine.splitByDay(fromMs: r.creditedFromMs, seconds: r.addedFocusedSec, calendar: utc))
+        XCTAssertEqual(stats["2026-06-09"]?.focusedSec, 600)
+        XCTAssertEqual(stats["2026-06-10"]?.focusedSec, 1_200)
+        guard case .sessionCompleted(let summary, _)? = r.effects.last else {
+            return XCTFail("expected the session to complete")
+        }
+        XCTAssertEqual(summary.completedAtMs, ms(10, 0, 20), "dated at the real end, not at 08:00")
+        XCTAssertFalse(session.active)
+    }
+}

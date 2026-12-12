@@ -303,10 +303,9 @@ final class AppRuntime: ObservableObject {
         )
         session = result.session
 
-        let dateKey = FocusEngine.dateKey(for: Date())
-        if result.addedFocusedSec > 0 {
-            state.stats = FocusEngine.addFocusToStats(state.stats, dateKey: dateKey, addedSec: result.addedFocusedSec)
-        }
+        // Each credited second goes to the day it happened, not the day the app noticed it.
+        let credits = FocusEngine.splitByDay(fromMs: result.creditedFromMs, seconds: result.addedFocusedSec)
+        state.stats = FocusEngine.addFocusToStats(state.stats, credits: credits)
 
         var forceSave = false
         for eff in result.effects {
@@ -318,7 +317,8 @@ final class AppRuntime: ObservableObject {
                 if session.active { resumeAfterBreak() }
             case .sessionCompleted(let sum, let n):
                 notice = n
-                state.stats = FocusEngine.recordSessionCompleted(state.stats, dateKey: dateKey)
+                let doneDay = Date(timeIntervalSince1970: TimeInterval(sum.completedAtMs) / 1_000)
+                state.stats = FocusEngine.recordSessionCompleted(state.stats, dateKey: FocusEngine.dateKey(for: doneDay))
                 state.lastSessionSummary = sum
                 screenTime.clearShield()
                 notifications.cancelAllSessionNotifications()
