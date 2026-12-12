@@ -969,10 +969,11 @@ async function runEvaluationStep(fromOsEvent: boolean, checkIdle = false): Promi
     renderPresetDeleteState();
   } else {
     syncReturnWatch();
+    // Switching between two work apps changes nothing worth a write; the minute throttle covers it.
     saveSessionCheckpoint(
       out.events.length > 0 ||
         before.status !== session.status ||
-        before.currentTarget !== session.currentTarget ||
+        before.distractions !== session.distractions ||
         before.tempAllowed.length !== session.tempAllowed.length,
     );
     scheduleNextSessionDeadline();
