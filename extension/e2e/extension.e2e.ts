@@ -405,6 +405,7 @@ test('off track: the bubble allows the site for this session, the popup adds one
   s = await waitFor('focus on the added site', state, (v) => v.session?.status === 'focus');
   assert.ok(s.settings.presets.find((p: { id: string }) => p.id === 'project').sites.includes('strict.example'));
   assert.deepEqual(s.session.allowed, ['youtube.com'], 'saved in the preset, not as a session extra');
+  await waitFor('the button to go', () => popup.isVisible('#addSite'), (shown) => !shown);
 
   await probe.evaluate(() => chrome.runtime.sendMessage({ type: 'stop' }));
   await probe.evaluate((settings) => chrome.storage.local.set({ settings }), initial.settings);
