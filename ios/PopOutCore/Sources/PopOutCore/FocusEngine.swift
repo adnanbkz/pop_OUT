@@ -350,18 +350,23 @@ public enum StateCodec {
         return try encoder.encode(state)
     }
 
+    /// Decodes a saved state, or returns a fresh one when the data is not a state file at all.
     public static func decode(_ data: Data) -> PersistedState {
-        do {
-            var decoded = try JSONDecoder().decode(PersistedState.self, from: data)
-            if decoded.presets.isEmpty {
-                decoded.presets = AppCatalog.defaultPresets()
-            }
-            if !decoded.presets.contains(where: { $0.id == decoded.activePresetId }) {
-                decoded.activePresetId = decoded.presets.first?.id ?? "code"
-            }
-            return decoded
-        } catch {
-            return PersistedState()
+        decodeIfReadable(data) ?? PersistedState()
+    }
+
+    /// Decodes a saved state. Missing or broken parts get defaults (see PersistedState's decoder),
+    /// so this is nil only when the data is not a JSON object at all.
+    public static func decodeIfReadable(_ data: Data) -> PersistedState? {
+        guard var decoded = try? JSONDecoder().decode(PersistedState.self, from: data) else {
+            return nil
         }
+        if decoded.presets.isEmpty {
+            decoded.presets = AppCatalog.defaultPresets()
+        }
+        if !decoded.presets.contains(where: { $0.id == decoded.activePresetId }) {
+            decoded.activePresetId = decoded.presets.first?.id ?? "code"
+        }
+        return decoded
     }
 }

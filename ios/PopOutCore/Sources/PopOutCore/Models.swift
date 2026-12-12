@@ -111,6 +111,21 @@ public struct Preset: Codable, Equatable, Sendable, Identifiable {
         self.blockIps = blockIps
         self.blockMode = blockMode
     }
+
+    // A preset without an id can't be referenced, so it fails and is dropped; anything else
+    // missing gets a safe default.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        name = c.lenient(.name, id)
+        iconKey = c.lenient(.iconKey, "code")
+        accentHex = c.lenient(.accentHex, 0x22C58B)
+        allowApps = c.lenient(.allowApps, [])
+        distractApps = c.lenient(.distractApps, [])
+        blockApps = c.lenient(.blockApps, [])
+        blockIps = c.lenient(.blockIps, [])
+        blockMode = c.lenient(.blockMode, .softApp)
+    }
 }
 
 public enum PetArtStyle: String, CaseIterable, Codable, Sendable, Identifiable {
@@ -200,6 +215,23 @@ public struct Settings: Codable, Equatable, Sendable {
         self.floatingPetSize = floatingPetSize
         self.hapticsEnabled = hapticsEnabled
     }
+
+    // Every setting falls back to its default, so a file written before a setting existed
+    // (or after one was removed) still loads with the user's other choices intact.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let d = Settings()
+        lang = c.lenient(.lang, d.lang)
+        theme = c.lenient(.theme, d.theme)
+        petId = c.lenient(.petId, d.petId)
+        graceSec = c.lenient(.graceSec, d.graceSec)
+        repeatSec = c.lenient(.repeatSec, d.repeatSec)
+        idlePauseSec = c.lenient(.idlePauseSec, d.idlePauseSec)
+        liveActivityEnabled = c.lenient(.liveActivityEnabled, d.liveActivityEnabled)
+        floatingPetEnabled = c.lenient(.floatingPetEnabled, d.floatingPetEnabled)
+        floatingPetSize = c.lenient(.floatingPetSize, d.floatingPetSize)
+        hapticsEnabled = c.lenient(.hapticsEnabled, d.hapticsEnabled)
+    }
 }
 
 public struct SessionSummary: Codable, Equatable, Sendable {
@@ -230,6 +262,18 @@ public struct SessionSummary: Codable, Equatable, Sendable {
         self.blockedCount = blockedCount
         self.completedAtMs = completedAtMs
         self.reachedGoal = reachedGoal
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        task = c.lenient(.task, "")
+        presetId = c.lenient(.presetId, "")
+        focusedSec = c.lenient(.focusedSec, 0)
+        goalSec = c.lenient(.goalSec, 0)
+        distractCount = c.lenient(.distractCount, 0)
+        blockedCount = c.lenient(.blockedCount, 0)
+        completedAtMs = c.lenient(.completedAtMs, 0)
+        reachedGoal = c.lenient(.reachedGoal, false)
     }
 }
 
@@ -277,6 +321,24 @@ public struct FocusSession: Codable, Equatable, Sendable {
         self.completed = completed
         self.completedSummary = completedSummary
     }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let d = FocusSession()
+        active = c.lenient(.active, d.active)
+        task = c.lenient(.task, d.task)
+        presetId = c.lenient(.presetId, d.presetId)
+        durationSec = c.lenient(.durationSec, d.durationSec)
+        startedAtMs = c.lenient(.startedAtMs, d.startedAtMs)
+        focusedSec = c.lenient(.focusedSec, d.focusedSec)
+        lastTickAtMs = c.lenient(.lastTickAtMs, d.lastTickAtMs)
+        distractCount = c.lenient(.distractCount, d.distractCount)
+        blockedCount = c.lenient(.blockedCount, d.blockedCount)
+        lastMilestone = c.lenient(.lastMilestone, d.lastMilestone)
+        breakUntilMs = c.lenient(.breakUntilMs, d.breakUntilMs)
+        completed = c.lenient(.completed, d.completed)
+        completedSummary = c.lenient(.completedSummary, nil)
+    }
 }
 
 public struct DailyStat: Codable, Equatable, Sendable {
@@ -299,9 +361,24 @@ public struct DailyStat: Codable, Equatable, Sendable {
         self.distractions = distractions
         self.blocks = blocks
     }
+
+    // dateKey may be empty here; PersistedState fills it from the dictionary key.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        dateKey = c.lenient(.dateKey, "")
+        focusedSec = c.lenient(.focusedSec, 0)
+        sessionsCompleted = c.lenient(.sessionsCompleted, 0)
+        distractions = c.lenient(.distractions, [:])
+        blocks = c.lenient(.blocks, 0)
+    }
 }
 
 public struct PersistedState: Codable, Equatable, Sendable {
+    /// Bumped when the file layout changes in a way that needs a migration.
+    /// Files written before this field existed are version 1.
+    public static let currentSchemaVersion = 1
+
+    public var schemaVersion: Int = PersistedState.currentSchemaVersion
     public var settings: Settings
     public var presets: [Preset]
     public var activePresetId: String
@@ -323,6 +400,49 @@ public struct PersistedState: Codable, Equatable, Sendable {
         self.customPets = customPets
         self.stats = stats
         self.lastSessionSummary = lastSessionSummary
+    }
+
+    // Reads whatever it can. A missing or broken part falls back to its default, and one broken
+    // preset, pet or day of stats is dropped on its own instead of taking every other one with it.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let d = PersistedState()
+        schemaVersion = c.lenient(.schemaVersion, 1)
+        settings = c.lenient(.settings, d.settings)
+        presets = c.lenientList(.presets) ?? d.presets
+        activePresetId = c.lenient(.activePresetId, d.activePresetId)
+        customPets = c.lenientList(.customPets) ?? []
+        var days: [String: DailyStat] = [:]
+        for (key, box) in (try? c.decodeIfPresent([String: Lossy<DailyStat>].self, forKey: .stats)) ?? [:] {
+            guard var stat = box.value else { continue }
+            if stat.dateKey.isEmpty { stat.dateKey = key }
+            days[key] = stat
+        }
+        stats = days
+        lastSessionSummary = c.lenient(.lastSessionSummary, nil)
+    }
+}
+
+/// Holds one decoded element, or nil when that element is broken.
+struct Lossy<T: Decodable>: Decodable {
+    let value: T?
+
+    init(from decoder: Decoder) throws {
+        value = try? T(from: decoder)
+    }
+}
+
+extension KeyedDecodingContainer {
+    /// The value for `key`, or `fallback` when the key is missing or its value can't be read
+    /// (wrong type, or an enum case from a newer version).
+    func lenient<T: Decodable>(_ key: Key, _ fallback: @autoclosure () -> T) -> T {
+        (try? decodeIfPresent(T.self, forKey: key)) ?? fallback()
+    }
+
+    /// The readable elements of the array at `key`, or nil when there is no array there.
+    func lenientList<T: Decodable>(_ key: Key) -> [T]? {
+        guard let boxes = try? decodeIfPresent([Lossy<T>].self, forKey: key) else { return nil }
+        return boxes.compactMap(\.value)
     }
 }
 

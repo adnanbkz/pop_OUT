@@ -15,8 +15,8 @@ final class LocalStore {
         return dir
     }
 
-    private var stateFileURL: URL {
-        baseDirectory.appendingPathComponent("popout_state_v1.json")
+    private var stateFile: StateFileStore {
+        StateFileStore(directory: baseDirectory)
     }
 
     private var customPetsDirectory: URL {
@@ -28,15 +28,11 @@ final class LocalStore {
     }
 
     func load() -> PersistedState {
-        guard let data = try? Data(contentsOf: stateFileURL) else {
-            return PersistedState()
-        }
-        return StateCodec.decode(data)
+        stateFile.load { PersistedState() }
     }
 
     func save(_ state: PersistedState) {
-        guard let data = try? StateCodec.encode(state) else { return }
-        try? data.write(to: stateFileURL, options: [.atomic])
+        stateFile.save(state)
     }
 
     func customSpriteURL(fileName: String) -> URL {
