@@ -78,8 +78,11 @@ export interface Session {
    * sites and are wiped when the session ends, like the other site names.
    */
   allowed?: string[];
-  /** The tab you last worked in, for the nudge's "Take me back". Ids only, never what's in the tab. */
-  workTab?: { tabId: number; windowId: number } | null;
+  /**
+   * The tab you last worked in, for the nudge's "Take me back". Its id only, never what's in the tab.
+   * Not its window: a tab can be dragged to another one, so the window is read when it's needed.
+   */
+  workTab?: { tabId: number } | null;
 }
 
 export type Mood = 'idle' | 'happy' | 'alert' | 'annoyed' | 'celebrate';

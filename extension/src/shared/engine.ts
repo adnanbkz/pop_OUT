@@ -23,9 +23,8 @@ export interface Context {
   url: string;
   windowFocused: boolean;
   idle: boolean;
-  /** The active tab and its window, when the browser says. */
+  /** The active tab, when the browser says. */
   tabId?: number;
-  windowId?: number;
 }
 
 export interface StepResult {
@@ -67,13 +66,18 @@ export function rulesFor(session: Session, settings: Settings): PresetRules | un
   return live ? { sites: [...live.sites], countOutsideBrowser: live.countOutsideBrowser } : session.preset;
 }
 
+/** A page of one of the allowed sites: where the work is. */
+export function isWorkUrl(url: string, rules: PresetRules | undefined): boolean {
+  return !!rules && !isNeutralUrl(url) && matchesAny(url, rules.sites);
+}
+
 export function decideStatus(session: Session, rules: PresetRules | undefined, ctx: Context, now: number): Status {
   if (session.pausedUntil !== null && session.pausedUntil > now) return 'paused';
   if (ctx.idle) return 'idle';
   if (!rules) return 'neutral';
   if (!ctx.windowFocused) return rules.countOutsideBrowser ? 'focus' : 'neutral';
   if (isNeutralUrl(ctx.url)) return 'neutral';
-  const allowed = matchesAny(ctx.url, rules.sites);
+  const allowed = isWorkUrl(ctx.url, rules);
   // A local file (a PDF, notes) has no site name. It counts when an allowed pattern names its
   // folder; otherwise it's neutral, because pop_OUT can't tell a lecture PDF from a meme.
   if (isFileUrl(ctx.url)) return allowed ? 'focus' : 'neutral';
@@ -146,7 +150,8 @@ export function step(prev: Session, settings: Settings, ctx: Context, now: numbe
   // 2. Work out the new status.
   const rules = rulesFor(s, settings);
   if (rules) s.preset = rules;
-  const status = decideStatus(s, withAllowed(rules, s), ctx, now);
+  const allowedNow = withAllowed(rules, s);
+  const status = decideStatus(s, allowedNow, ctx, now);
   const prevStatus = s.status;
   const host = status === 'distracted' ? hostOf(ctx.url) : '';
   // lastTick only matters while focused; leaving it alone otherwise means a tab switch
@@ -179,7 +184,13 @@ export function step(prev: Session, settings: Settings, ctx: Context, now: numbe
   // Remember where you work, so a nudge can take you back there. Only while you're looking at
   // it: with the browser in the background, the active tab isn't the work (your editor is).
   if (status === 'focus' && ctx.windowFocused && ctx.tabId !== undefined) {
-    s.workTab = { tabId: ctx.tabId, windowId: ctx.windowId ?? -1 };
+    s.workTab = { tabId: ctx.tabId };
+  } else if (status !== 'paused' && s.workTab && ctx.tabId === s.workTab.tabId && !isWorkUrl(ctx.url, allowedNow)) {
+    // The work tab itself moved on (github → youtube in the same tab): it isn't where the work is
+    // any more, so "Take me back" must not lead there. Read from the page, not the status, so
+    // stepping away from the work tab (idle) keeps it. Not during a pause, which writes nothing:
+    // background.ts checks the tab again before a nudge offers it anyway.
+    s.workTab = null;
   }
 
   // 3. Milestones and goal.

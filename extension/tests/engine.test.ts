@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { loadSource } from './helpers/load-source.ts';
 
 type Engine = typeof import('../src/shared/engine.ts');
-const { creditableMs, decideStatus, newSession, nextCheckAt, nudgeStep, rulesFor, step, alarmPlan, FOREVER } =
+const { creditableMs, decideStatus, isWorkUrl, newSession, nextCheckAt, nudgeStep, rulesFor, step, alarmPlan, FOREVER } =
   await loadSource<Engine>('src/shared/engine.ts');
 const { defaultSettings } = await loadSource<typeof import('../src/shared/storage.ts')>('src/shared/storage.ts');
 
@@ -171,4 +171,32 @@ test('the finished session keeps no site names', () => {
   assert.equal(s.done, true);
   assert.deepEqual(s.distractions, {});
   assert.equal(s.currentHost, '');
+});
+
+// EXT-U2: "Take me back" must lead to a tab that still shows the work.
+test('the work tab is remembered while you work in it, and forgotten when it moves on', () => {
+  const work = { ...onGithub, tabId: 7 };
+  let s = step(newSession({ task: 'Essay', goalMin: 25 }, project, T0), settings, work, T0).session;
+  assert.deepEqual(s.workTab, { tabId: 7 });
+
+  // Another tab goes off track: the work tab is still where the work is.
+  s = step(s, settings, { ...onYoutube, tabId: 8 }, T0 + 1000).session;
+  assert.deepEqual(s.workTab, { tabId: 7 });
+
+  // Away from the keyboard on the work tab: still the work tab.
+  s = step(s, settings, { ...work, idle: true }, T0 + 2000).session;
+  assert.deepEqual(s.workTab, { tabId: 7 });
+
+  // The work tab itself goes to YouTube: forgotten.
+  s = step(s, settings, { ...onYoutube, tabId: 7 }, T0 + 3000).session;
+  assert.equal(s.workTab, null);
+});
+
+test('a work page is one of the allowed sites, never a browser page', () => {
+  const rules = { sites: ['github.com'], countOutsideBrowser: false };
+  assert.equal(isWorkUrl('https://gist.github.com/x', rules), true);
+  assert.equal(isWorkUrl('https://youtube.com/', rules), false);
+  assert.equal(isWorkUrl('chrome://newtab/', rules), false);
+  assert.equal(isWorkUrl('', rules), false);
+  assert.equal(isWorkUrl('https://github.com/', undefined), false);
 });

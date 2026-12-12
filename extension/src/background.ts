@@ -9,7 +9,20 @@
 // It updates the session and goes back to sleep. That is why it costs ~0% CPU.
 // The rules themselves live in shared/engine.ts.
 import { react, type Event } from './shared/brain';
-import { alarmPlan, creditableMs, forgetSites, newSession, nudgeStep, step, type AlarmPlan, type Context, FOREVER } from './shared/engine';
+import {
+  alarmPlan,
+  creditableMs,
+  forgetSites,
+  isWorkUrl,
+  newSession,
+  nudgeStep,
+  rulesFor,
+  step,
+  withAllowed,
+  type AlarmPlan,
+  type Context,
+  FOREVER,
+} from './shared/engine';
 import { t, tf } from './shared/i18n';
 import { hostOf, isBrokenPattern, normalizePattern } from './shared/match';
 import { bytesToBase64 } from './shared/pets';
@@ -41,7 +54,6 @@ async function readContext(settings: Settings): Promise<Context> {
   return {
     url: tab?.url ?? '',
     tabId: tab?.id,
-    windowId: tab?.windowId,
     // Without a windows API we can't tell, so assume the browser is in front.
     windowFocused: windowsApi ? !!win?.focused : true,
     idle: (idleState ?? 'active') !== 'active',
@@ -108,6 +120,11 @@ async function evaluateNow(opts: EvalOptions = {}): Promise<void> {
     if (nudged.pop) pops.push(nudged.pop);
   }
 
+  // A nudge offers "Take me back" only if the work tab still makes sense; if not, forget it.
+  if (session.workTab && pops.some((e) => e.kind === 'distracted') && !(await workTabNow(session, settings))) {
+    session.workTab = null;
+  }
+
   let before: AlarmPlan | null = null;
   if (!opts.resetAlarms) {
     before = alarmPlan(stored);
@@ -127,6 +144,19 @@ async function evaluateNow(opts: EvalOptions = {}): Promise<void> {
     const nudge = { allowHost: event.kind === 'distracted' ? event.site : '', goBack: !!work && work.tabId !== ctx.tabId };
     await pop(settings, ctx, event, event.kind === 'distracted' ? nudge : {});
   }
+}
+
+/**
+ * The tab "Take me back" leads to, if there still is one: the tab must still exist (it may have been
+ * closed) and still show one of the allowed sites (it may have moved on to another site while you
+ * were in another tab). Read only when a nudge needs it, never in a loop.
+ */
+async function workTabNow(session: Session, settings: Settings): Promise<chrome.tabs.Tab | null> {
+  const work = session.workTab;
+  if (!work) return null;
+  const tab = await chrome.tabs.get(work.tabId).catch(() => undefined);
+  const rules = withAllowed(rulesFor(session, settings), session);
+  return tab?.id !== undefined && isWorkUrl(tab.url ?? '', rules) ? tab : null;
 }
 
 /** A session ended (goal reached, or stopped before): add it to today's totals, once. */
@@ -357,14 +387,18 @@ async function handleNow(cmd: Command, sender: chrome.runtime.MessageSender = {}
       await allowHost(cmd, sender);
       break;
     case 'back-to-work': {
-      const work = (await getSession())?.workTab;
-      if (!work) break;
+      const stored = await getSession();
+      // Checked again: the tab may have been closed or moved on since the pet offered it.
+      const work = stored && !stored.done ? await workTabNow(stored, await getSettings()) : null;
+      if (work?.id === undefined) break; // nowhere to go back to; the bubble has closed anyway
       try {
-        await chrome.tabs.update(work.tabId, { active: true });
-        // The tab may be in another window: bring that window to the front too.
-        if (work.windowId >= 0) await windowsApi?.update(work.windowId, { focused: true });
+        const shown = await chrome.tabs.update(work.id, { active: true });
+        // Bring its window to the front too: the one the tab is in now, as it may have been
+        // dragged to another window since you worked in it.
+        const windowId = shown?.windowId ?? work.windowId;
+        if (windowId >= 0) await windowsApi?.update(windowId, { focused: true });
       } catch {
-        // The tab was closed since. Nowhere to go back to; the bubble has closed anyway.
+        // Closed in the instant between the check and the click: nothing to do.
       }
       break;
     }
@@ -399,6 +433,9 @@ async function startupNow(): Promise<void> {
       s.nudgeAt = null;
       s.streakNudges = 0;
       s.checkAt = null;
+      // Tab ids start over in a new browser run, so the old work tab's id may now belong to any
+      // restored tab. It's set again as soon as you're on an allowed page.
+      s.workTab = null;
     },
   });
   await updateBadge(await getSession()); // the badge isn't kept across restarts

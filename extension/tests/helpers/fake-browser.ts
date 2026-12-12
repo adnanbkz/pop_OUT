@@ -171,6 +171,11 @@ export class FakeBrowser {
           const { text, mood, autoHide, allowHost, goBack, lang, labels } = msg;
           self.log.injected.push({ tabId, text, mood, autoHide, sheetUrl: msg.pet.sheetUrl, allowHost, goBack, lang, labels });
         },
+        get: async (tabId: number) => {
+          const tab = self.tabs.get(tabId);
+          if (!tab) throw new Error(`No tab with id: ${tabId}.`);
+          return { ...tab };
+        },
         update: async (tabId: number, props: { active?: boolean }) => {
           const tab = self.tabs.get(tabId);
           if (!tab) throw new Error(`No tab with id: ${tabId}.`);
@@ -270,6 +275,19 @@ export class FakeBrowser {
     this.chrome.tabs.onActivated.fire({ tabId: id });
     await this.settle();
     return id;
+  }
+
+  /**
+   * The browser quits and starts again with these tabs restored, the last one active. Tab ids start
+   * over at 1, like in a real browser, so an id from before may now name an unrelated tab.
+   */
+  async restart(urls: string[]): Promise<void> {
+    this.alarms.clear();
+    this.tabs.clear();
+    urls.forEach((url, i) => this.tabs.set(i + 1, { id: i + 1, url, active: i === urls.length - 1, windowId: 1 }));
+    this.tab = this.tabs.get(urls.length)!;
+    this.chrome.runtime.onStartup.fire();
+    await this.settle();
   }
 
   /** Close a tab (not the active one). */
