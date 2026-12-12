@@ -80,12 +80,10 @@ function focusBubble(): void {
   firstButton.focus();
 }
 
-/**
- * The pet's picture arrives inside the message as a data: URL (see inlineSheet in background.ts).
- * Some pages forbid loading such images (a strict "img-src" Content Security Policy), so we turn
- * the data into bytes ourselves and draw the frames on a <canvas>: no URL is ever loaded, so the
- * page's rules don't apply.
- */
+// The pet's picture arrives inside the message as a data: URL (see inlineSheet in background.ts).
+// Some pages forbid loading such images (a strict "img-src" Content Security Policy), so we turn
+// the data into bytes ourselves and draw the frames on a <canvas>: no URL is ever loaded, so the
+// page's rules don't apply.
 
 /** The last decoded row of frames, so a pet that pops out again on this page isn't decoded again. */
 let cachedRow: { sheetUrl: string; row: number; px: number; bitmap: ImageBitmap } | null = null;
@@ -95,7 +93,7 @@ let cachedRow: { sheetUrl: string; row: number; px: number; bitmap: ImageBitmap 
  * at full size would take about 5 MB of memory for as long as the page is open; one row at
  * 96 px is under 1 MB.
  */
-async function rowBitmap(msg: PopMessage, px: number): Promise<ImageBitmap> {
+async function rowBitmap(msg: PopMessage, px: number, myId: number): Promise<ImageBitmap> {
   const m = msg.pet.manifest;
   const row = m.rows[msg.mood] ?? 0;
   const c = cachedRow;
@@ -109,6 +107,12 @@ async function rowBitmap(msg: PopMessage, px: number): Promise<ImageBitmap> {
     m.frameHeight,
     { resizeWidth: px * m.frames, resizeHeight: px, resizeQuality: 'high' },
   );
+  // A newer pop-up replaced this one while it was decoding: leave the cache (and the
+  // picture the newer one may be drawing) alone.
+  if (myId !== popId) {
+    bitmap.close();
+    throw new Error('stale');
+  }
   cachedRow?.bitmap.close();
   cachedRow = { sheetUrl: msg.pet.sheetUrl, row, px, bitmap };
   return bitmap;
@@ -126,7 +130,7 @@ function canvasPet(msg: PopMessage, size: number): HTMLElement {
   const ctx = canvas.getContext('2d')!;
   const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const myId = popId;
-  rowBitmap(msg, px)
+  rowBitmap(msg, px, myId)
     .then((frames) => {
       // Closed or replaced while the image was decoding: don't start a timer.
       if (myId !== popId) return;
@@ -150,7 +154,7 @@ function canvasPet(msg: PopMessage, size: number): HTMLElement {
       timer = frameTimer = window.setInterval(draw, 1000 / safeFps(m.fps)); // capped: old imports may ask for any fps
     })
     .catch(() => {
-      // A picture that can't be decoded: the bubble still works without the pet.
+      // A picture that can't be decoded (or a stale one): the bubble still works without the pet.
     });
   return canvas;
 }

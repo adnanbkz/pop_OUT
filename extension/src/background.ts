@@ -1,7 +1,7 @@
 // Background script: the only always-available part of pop_OUT.
 //
 // It does NOT run a loop. The browser wakes it up on events (tab switched,
-// URL changed, window focus changed, idle state changed, settings saved) or on
+// URL changed, window focus changed, idle state changed, settings saved, a keyboard shortcut) or on
 // one of three one-shot alarms, set only when something is due:
 //   - "check": while you're focused, the next minute / milestone / goal,
 //   - "nudge": while you're on a distracting site, when the pet should pop out,
@@ -142,12 +142,6 @@ async function syncAlarms(before: AlarmPlan | null, session: Session | null): Pr
 
 // ---------- showing the pet ----------
 
-/**
- * Draws the pet without waiting for the page. Injecting into a slow page can take seconds,
- * and pop() is called from inside the session queue: if we waited, tab switches made meanwhile
- * would only be read after the drawing ended. Drawing never touches the session, so it's safe
- * to let it finish on its own.
- */
 /** The last built-in sheet sent to a page, already turned into a data: URL. */
 let inlined: { url: string; data: string } | null = null;
 
@@ -166,6 +160,12 @@ async function inlineSheet(pet: StoredPet): Promise<StoredPet> {
   return { ...pet, sheetUrl: inlined.data };
 }
 
+/**
+ * Draws the pet without waiting for the page. Injecting into a slow page can take seconds,
+ * and pop() is called from inside the session queue: if we waited, tab switches made meanwhile
+ * would only be read after the drawing ended. Drawing never touches the session, so it's safe
+ * to let it finish on its own.
+ */
 async function pop(settings: Settings, ctx: Pick<TabContext, 'tabId' | 'windowFocused'>, event: Event): Promise<void> {
   const reaction = react(event, settings.lang);
   const stored = await getPet(settings.petId);
