@@ -165,6 +165,8 @@ export interface Session {
   /** If set, break/pause ends at this timestamp (ms). Number.MAX_SAFE_INTEGER for indefinite pause. */
   pausedUntil: number | null;
   done: boolean;
+  /** Focused ms per local day (YYYY-MM-DD), so a session that crosses midnight is filed under both days. */
+  focusByDay?: Record<string, number>;
 }
 
 export interface DailyStat {

@@ -107,12 +107,45 @@ export function allowTargetInSession(session: Session, target: string): Session 
 function bankTime(session: Session, now: number, excludeInactiveMs = 0): Session {
   const rawDelta = Math.max(0, now - session.lastTick);
   const delta = Math.max(0, rawDelta - Math.max(0, excludeInactiveMs));
+  if (session.status === 'focus') {
+    return { ...creditFocus(session, session.lastTick, delta), lastTick: now };
+  }
   return {
     ...session,
-    focusedMs: session.status === 'focus' ? session.focusedMs + delta : session.focusedMs,
     distractedMs: session.status === 'distracted' ? session.distractedMs + delta : session.distractedMs,
     lastTick: now,
   };
+}
+
+/**
+ * Add `ms` of focus that started at `startAt`. Never goes past the goal, and keeps the per-day
+ * buckets in step so a session that crosses midnight is filed under the right days.
+ */
+function creditFocus(session: Session, startAt: number, ms: number): Session {
+  const credit = Math.min(Math.max(0, ms), Math.max(0, session.goalMin * 60_000 - session.focusedMs));
+  if (credit <= 0) return session;
+  const byDay = { ...(session.focusByDay ?? {}) };
+  for (const [key, part] of splitAcrossDays(startAt, credit)) {
+    byDay[key] = (byDay[key] ?? 0) + part;
+  }
+  return { ...session, focusedMs: session.focusedMs + credit, focusByDay: byDay };
+}
+
+/** Split the span [start, start + ms) at local midnights into (YYYY-MM-DD, ms) parts. */
+export function splitAcrossDays(start: number, ms: number): Array<[string, number]> {
+  const parts: Array<[string, number]> = [];
+  let cursor = start;
+  let left = Math.max(0, ms);
+  while (left > 0) {
+    const d = new Date(cursor);
+    // Local midnight of the next calendar day (DST-safe: built from calendar fields, not +24 h).
+    const nextMidnight = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime();
+    const part = Math.min(left, Math.max(1, nextMidnight - cursor));
+    parts.push([localDateKey(cursor), part]);
+    cursor += part;
+    left -= part;
+  }
+  return parts;
 }
 
 /**
@@ -232,7 +265,6 @@ export function evaluateTick(
   let justCompleted = false;
   if (s.focusedMs >= goalMs) {
     s.done = true;
-    s.focusedMs = goalMs;
     justCompleted = true;
     events.push({ kind: 'done', task: s.task, goalMin: s.goalMin });
   } else {
@@ -338,6 +370,16 @@ export function localDateKey(now: number): string {
   return `${y}-${m}-${day}`;
 }
 
+/**
+ * Date key `daysAgo` calendar days before `now`. Steps by calendar fields, not 24 h blocks,
+ * because days around a DST change are 23 or 25 hours long.
+ */
+export function localDateKeyDaysAgo(now: number, daysAgo: number): string {
+  const d = new Date(now);
+  // Noon avoids the rare zones where a DST jump skips local midnight.
+  return localDateKey(new Date(d.getFullYear(), d.getMonth(), d.getDate() - daysAgo, 12).getTime());
+}
+
 export function mergeSessionIntoHistory(
   history: DailyStat[],
   session: Session,
@@ -347,12 +389,25 @@ export function mergeSessionIntoHistory(
   if (session.focusedMs < 15_000 && !completed) return history;
   const key = localDateKey(now);
   const copy = history.map((d) => ({ ...d, distractions: { ...d.distractions } }));
-  let entry = copy.find((d) => d.date === key);
-  if (!entry) {
-    entry = { date: key, focusedMs: 0, sessionsCompleted: 0, nudges: 0, distractions: {} };
-    copy.push(entry);
+  const entryFor = (date: string): DailyStat => {
+    let found = copy.find((d) => d.date === date);
+    if (!found) {
+      found = { date, focusedMs: 0, sessionsCompleted: 0, nudges: 0, distractions: {} };
+      copy.push(found);
+    }
+    return found;
+  };
+
+  // Focus goes to the day it happened on (a 23:00-01:00 session counts on both days).
+  // Anything not tracked per day (older saved sessions) goes to the day the session ended.
+  const byDay: Record<string, number> = { ...(session.focusByDay ?? {}) };
+  const tracked = Object.values(byDay).reduce((sum, ms) => sum + ms, 0);
+  if (session.focusedMs > tracked) byDay[key] = (byDay[key] ?? 0) + (session.focusedMs - tracked);
+  for (const [date, ms] of Object.entries(byDay)) {
+    if (ms > 0) entryFor(date).focusedMs += ms;
   }
-  entry.focusedMs += session.focusedMs;
+
+  const entry = entryFor(key);
   if (completed) entry.sessionsCompleted += 1;
   entry.nudges += session.totalNudges;
   for (const [k, v] of Object.entries(session.distractions)) {
@@ -383,8 +438,7 @@ export function computeInsights(history: DailyStat[], now: number): InsightsSumm
   const distTotals: Record<string, number> = {};
 
   for (let i = 6; i >= 0; i--) {
-    const ts = now - i * 86_400_000;
-    const key = localDateKey(ts);
+    const key = localDateKeyDaysAgo(now, i);
     const stat = byDate.get(key);
     const minutes = Math.round((stat?.focusedMs ?? 0) / 60_000);
     weekMin += minutes;
@@ -405,7 +459,7 @@ export function computeInsights(history: DailyStat[], now: number): InsightsSumm
   // Compute current consecutive day streak (>= 1 focused min per day)
   let streakDays = 0;
   for (let i = 0; i < 60; i++) {
-    const key = localDateKey(now - i * 86_400_000);
+    const key = localDateKeyDaysAgo(now, i);
     const mins = Math.round((byDate.get(key)?.focusedMs ?? 0) / 60_000);
     if (mins > 0) {
       streakDays += 1;
