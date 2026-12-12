@@ -491,6 +491,12 @@ function applyLanguage(lang) {
   const heroTitle = document.getElementById('heroTitle');
   if (heroTitle) heroTitle.innerHTML = dict.heroTitleHtml;
 
+  // The simulated desktop keeps its left-to-right layout in every language (dir="ltr" on the stage),
+  // but its texts follow the language, so an Arabic "25 ... !" keeps the number and "!" in place.
+  document.querySelectorAll('#desktopStage [data-i18n], #petBubbleText, #islandText').forEach((el) => {
+    el.dir = dict.dir;
+  });
+
   document.querySelectorAll('.lang-btn').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.lang === currentLang);
   });

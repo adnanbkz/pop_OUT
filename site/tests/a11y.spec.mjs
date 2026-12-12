@@ -25,3 +25,42 @@ test('small grey text meets WCAG AA contrast (4.5:1) on every light background (
     for (const bg of colours.backgrounds) expect(contrastRatio(fg, bg), `${sel} ${fg} on ${bg}`).toBeGreaterThanOrEqual(4.5);
   }
 });
+
+test.describe('Arabic', () => {
+  test.use({ locale: 'ar' });
+
+  // x position of each word of an element's text, plus how many boxes each word renders as.
+  const words = (page, id) => page.evaluate((i) => {
+    const node = document.getElementById(i).firstChild;
+    const out = [];
+    const re = /\S+/g;
+    let m;
+    while ((m = re.exec(node.textContent))) {
+      const r = document.createRange();
+      r.setStart(node, m.index);
+      r.setEnd(node, m.index + m[0].length);
+      const rects = [...r.getClientRects()].filter((x) => x.width > 0);
+      out.push({ word: m[0], x: Math.round(rects[0].left), boxes: rects.length });
+    }
+    return out;
+  }, id);
+
+  test('simulator texts keep Arabic reading order inside the left-to-right desktop (SIT-11)', async ({ page }) => {
+    await page.goto(SITE);
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    await page.click('#dockCelebrateBtn');
+    await expect(page.locator('#petBubble')).toBeVisible();
+    // Bubble: "25 دقيقة من التركيز الحقيقي!" -> 25 must sit to the right of the words, "!" must stay with the last word.
+    const bubble = await words(page, 'petBubbleText');
+    expect(bubble[0].word).toBe('25');
+    expect(bubble[0].x).toBeGreaterThan(bubble[1].x);
+    expect(bubble.at(-1).word.endsWith('!')).toBe(true);
+    expect(bubble.at(-1).boxes).toBe(1);
+    // Island: "25:00 · تحقق هدف التركيز!" -> the time is read first, so it sits rightmost.
+    const island = await words(page, 'islandText');
+    expect(island[0].word).toBe('25:00');
+    expect(island[0].x).toBeGreaterThan(island[2].x);
+    // The desktop itself keeps its left-to-right layout (dock, window, menu bar).
+    await expect(page.locator('#desktopStage')).toHaveAttribute('dir', 'ltr');
+  });
+});
