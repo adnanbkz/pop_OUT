@@ -7,6 +7,8 @@
   <meta name="description" content="pop_OUT is a free, open-source focus pet that runs 100% offline. Public beta for Windows, Linux and Chrome/Firefox; Android and iOS coming soon." />
   <link rel="icon" type="image/png" href="assets/icon.png" />
   <link rel="stylesheet" href="styles.css" />
+  <!-- The hero pet's sheet is set from CSS, so the browser would find it late; ask for it right away. -->
+  <link rel="preload" as="image" type="image/webp" href="assets/pets/pip/sprites.webp" fetchpriority="high" />
 </head>
 <body>
   <!-- Frosted Sticky Header (Alcove-style zero harsh border) -->

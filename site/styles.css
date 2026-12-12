@@ -141,28 +141,38 @@ a:focus-visible {
   animation: sprite-walk 0.667s steps(4) infinite;
 }
 
-.pet-sprite[data-pet='pip'] { background-image: url('assets/pets/pip/sprites.png'); }
-.pet-sprite[data-pet='miso'] { background-image: url('assets/pets/miso/sprites.png'); }
-.pet-sprite[data-pet='ollie'] { background-image: url('assets/pets/ollie/sprites.png'); }
-.pet-sprite[data-pet='boba'] { background-image: url('assets/pets/boba/sprites.png'); }
-.pet-sprite[data-pet='kero'] { background-image: url('assets/pets/kero/sprites.png'); }
+/* Sprite sheets are WebP copies of windows/public/pets/<id>/sprites.png (1024×1280, 4 frames × 5 moods):
+ * `cwebp -lossless -z 9` (pixel-identical), and `cwebp -q 82 -alpha_q 90 -m 6` for the painted kuma and axo.
+ * Same look at about a fifth of the bytes of the PNGs. */
+.pet-sprite[data-pet='pip'] { --sheet: url('assets/pets/pip/sprites.webp'); }
+.pet-sprite[data-pet='miso'] { --sheet: url('assets/pets/miso/sprites.webp'); }
+.pet-sprite[data-pet='ollie'] { --sheet: url('assets/pets/ollie/sprites.webp'); }
+.pet-sprite[data-pet='boba'] { --sheet: url('assets/pets/boba/sprites.webp'); }
+.pet-sprite[data-pet='kero'] { --sheet: url('assets/pets/kero/sprites.webp'); }
 .pet-sprite[data-pet='bitty'] {
-  background-image: url('assets/pets/bitty/sprites.png');
+  --sheet: url('assets/pets/bitty/sprites.webp');
   image-rendering: pixelated;
   image-rendering: crisp-edges;
 }
 .pet-sprite[data-pet='byte'] {
-  background-image: url('assets/pets/byte/sprites.png');
+  --sheet: url('assets/pets/byte/sprites.webp');
   image-rendering: pixelated;
   image-rendering: crisp-edges;
 }
 .pet-sprite[data-pet='nori'] {
-  background-image: url('assets/pets/nori/sprites.png');
+  --sheet: url('assets/pets/nori/sprites.webp');
   image-rendering: pixelated;
   image-rendering: crisp-edges;
 }
-.pet-sprite[data-pet='kuma'] { background-image: url('assets/pets/kuma/sprites.png'); }
-.pet-sprite[data-pet='axo'] { background-image: url('assets/pets/axo/sprites.png'); }
+.pet-sprite[data-pet='kuma'] { --sheet: url('assets/pets/kuma/sprites.webp'); }
+.pet-sprite[data-pet='axo'] { --sheet: url('assets/pets/axo/sprites.webp'); }
+
+/* The hero pet loads at once. The shelf's sheets load only when the shelf comes near the screen
+ * (app.js adds .shelf-ready), so they don't compete with the first screen on slow connections. */
+.stage-sprite,
+.shelf-ready .shelf-sprite {
+  background-image: var(--sheet);
+}
 
 .pet-sprite[data-mood='idle'] { --row: 0; }
 .pet-sprite[data-mood='happy'] { --row: 1; }

@@ -910,6 +910,28 @@ function setShowcaseStyle(style) {
   });
 }
 
+// Loads the shelf's 10 sprite sheets only when the shelf comes near the screen (CSS waits for
+// .shelf-ready). It starts watching after the page's own load, so the hero pet always comes first.
+function lazyLoadShelf() {
+  const shelf = document.querySelector('.pets-shelf');
+  if (!shelf) return;
+  const ready = () => shelf.classList.add('shelf-ready');
+  if (!('IntersectionObserver' in window)) {
+    ready();
+    return;
+  }
+  const watch = () => {
+    const io = new IntersectionObserver((entries) => {
+      if (!entries.some((e) => e.isIntersecting)) return;
+      ready();
+      io.disconnect();
+    }, { rootMargin: '300px 0px' });
+    io.observe(shelf);
+  };
+  if (document.readyState === 'complete') watch();
+  else window.addEventListener('load', watch, { once: true });
+}
+
 // ==================== INIT ====================
 
 function init() {
@@ -972,6 +994,7 @@ function init() {
   });
 
   initDesktopPetDrag();
+  lazyLoadShelf();
   positionPet('rest');
   scheduleNextMotivation(2400);
   window.addEventListener('resize', clampPetOnResize);
