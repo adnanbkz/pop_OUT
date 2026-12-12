@@ -20,7 +20,9 @@ import android.os.SystemClock
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.MotionEvent
+import android.text.TextUtils
 import android.view.View
+import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.FrameLayout
@@ -74,7 +76,7 @@ class FloatingPetOverlay(
     private var bubbleContainer: LinearLayout? = null
     private var bubbleTitleView: TextView? = null
     private var bubbleBodyView: TextView? = null
-    private var bubbleActionsRow: LinearLayout? = null
+    private var bubbleActionsRow: ActionsRow? = null
     private var spriteView: OverlaySpriteView? = null
     private var timerPillView: TextView? = null
     private var layoutParams: WindowManager.LayoutParams? = null
@@ -280,9 +282,8 @@ class FloatingPetOverlay(
             maxLines = 3
             setPadding(0, dp(2), 0, 0)
         }
-        val actionsRow = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.START
+        val actionsRow = ActionsRow(context).apply {
+            gapPx = dp(5)
             setPadding(0, dp(4), 0, 0)
             visibility = View.GONE
         }
@@ -814,8 +815,9 @@ internal object OverlayViews {
     private const val MIN_TOUCH_DP = 48
 
     /**
-     * A bubble action ("Got it", "Allow once"). The pill looks ~32dp tall, but the view is 48dp:
-     * the background is inset top and bottom, so the touch target meets Android's minimum.
+     * A bubble action ("Got it", "Allow once"). The pill looks ~32dp tall, but the view is at least
+     * 48dp each way: the background is inset top and bottom, so the touch target meets Android's
+     * minimum.
      */
     fun actionChip(context: Context, label: String, primary: Boolean, onClick: () -> Unit): TextView {
         val dm = context.resources.displayMetrics
@@ -828,9 +830,11 @@ internal object OverlayViews {
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
             maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
             minHeight = dp(MIN_TOUCH_DP)
             minimumHeight = dp(MIN_TOUCH_DP)
-            setPadding(dp(11), inset, dp(11), inset)
+            minWidth = dp(MIN_TOUCH_DP)
+            minimumWidth = dp(MIN_TOUCH_DP)
             background = InsetDrawable(
                 GradientDrawable().apply {
                     setColor(if (primary) Color.parseColor("#22C58B") else Color.parseColor("#243040"))
@@ -838,10 +842,13 @@ internal object OverlayViews {
                 },
                 0, inset, 0, inset
             )
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { marginEnd = dp(5) }
+            // After the background: setting one replaces the padding with the drawable's own, which
+            // has no sides, and the label ran into the pill's edges.
+            setPadding(dp(11), inset, dp(11), inset)
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
             setOnClickListener { onClick() }
             // Announced as a button, not as plain text.
             ViewCompat.setAccessibilityDelegate(this, object : AccessibilityDelegateCompat() {
@@ -883,5 +890,74 @@ internal object OverlayViews {
             onPat()
             true
         }
+    }
+}
+
+/**
+ * The bubble's buttons, side by side while they fit. A button that doesn't fit moves to the next
+ * line (long translations, large text sizes) instead of being squeezed or cut off. The first
+ * button sits at the start edge, so on the right in Arabic.
+ */
+internal class ActionsRow(context: Context) : ViewGroup(context) {
+
+    /** Space between two buttons on the same line. */
+    var gapPx: Int = 0
+
+    private fun visibleChildren(): List<View> = (0 until childCount).map(::getChildAt).filter { it.visibility != GONE }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val unbounded = MeasureSpec.getMode(widthMeasureSpec) == MeasureSpec.UNSPECIFIED
+        val maxWidth = if (unbounded) Int.MAX_VALUE else MeasureSpec.getSize(widthMeasureSpec) - paddingLeft - paddingRight
+        val heightUnbounded = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
+        val children = visibleChildren()
+        children.forEach { measureChild(it, widthMeasureSpec, heightUnbounded) }
+        val wrap = RowWrap.arrange(children.map { it.measuredWidth }, children.map { it.measuredHeight }, maxWidth, gapPx)
+        setMeasuredDimension(
+            resolveSize(wrap.width + paddingLeft + paddingRight, widthMeasureSpec),
+            resolveSize(wrap.height + paddingTop + paddingBottom, heightMeasureSpec)
+        )
+    }
+
+    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        val children = visibleChildren()
+        val inner = (r - l) - paddingLeft - paddingRight
+        val wrap = RowWrap.arrange(children.map { it.measuredWidth }, children.map { it.measuredHeight }, inner, gapPx)
+        val rtl = layoutDirection == LAYOUT_DIRECTION_RTL
+        children.forEachIndexed { i, child ->
+            val w = child.measuredWidth
+            val left = if (rtl) (r - l) - paddingRight - wrap.xs[i] - w else paddingLeft + wrap.xs[i]
+            val top = paddingTop + wrap.ys[i]
+            child.layout(left, top, left + w, top + child.measuredHeight)
+        }
+    }
+}
+
+/** Pure line breaking for [ActionsRow], kept apart so it can be unit-tested. */
+internal object RowWrap {
+    /** [xs] are measured from the start edge; [width] and [height] are what the items take up. */
+    class Result(val xs: List<Int>, val ys: List<Int>, val width: Int, val height: Int)
+
+    fun arrange(widths: List<Int>, heights: List<Int>, maxWidth: Int, gap: Int): Result {
+        val xs = ArrayList<Int>(widths.size)
+        val ys = ArrayList<Int>(widths.size)
+        var x = 0
+        var y = 0
+        var lineHeight = 0
+        var widest = 0
+        widths.forEachIndexed { i, w ->
+            // Start a new line when this one already has something and the item would overflow it.
+            if (x > 0 && x + gap + w > maxWidth) {
+                y += lineHeight
+                x = 0
+                lineHeight = 0
+            }
+            if (x > 0) x += gap
+            xs += x
+            ys += y
+            x += w
+            widest = max(widest, x)
+            lineHeight = max(lineHeight, heights[i])
+        }
+        return Result(xs, ys, widest, y + lineHeight)
     }
 }
