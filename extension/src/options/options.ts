@@ -1,6 +1,7 @@
 // Settings page: language, presets, pets, AI prompt, pet import.
 import { applyI18n, t } from '../shared/i18n';
-import { normalizePattern } from '../shared/match';
+import { incognitoTipKey } from '../shared/incognito';
+import { isBrokenPattern, normalizePattern } from '../shared/match';
 import { buildPrompt, manifestFor, normalizeSheet, slug, spriteKeyframes, spriteStyle, validateManifest } from '../shared/pets';
 import { addCustomPet, getPets, getSettings, removeCustomPet, saveSettings } from '../shared/storage';
 import type { Command, Preset, Settings } from '../shared/types';
@@ -55,6 +56,7 @@ function presetCard(p: Preset): HTMLElement {
   const emoji = el('input', { className: 'emoji', value: p.emoji, maxLength: 4 });
   const name = el('input', { value: p.name, maxLength: 30 });
   const sites = el('textarea', { rows: 4, value: p.sites.join('\n') });
+  const broken = el('p', { className: 'warn', hidden: true });
   const outside = el('input', { type: 'checkbox', checked: p.countOutsideBrowser });
   const remove = el('button', { className: 'danger', textContent: t(lang, 'remove') });
   const card = el(
@@ -62,11 +64,24 @@ function presetCard(p: Preset): HTMLElement {
     { className: 'preset' },
     el('div', { className: 'top' }, emoji, name, remove),
     el('label', {}, t(lang, 'presetSites'), sites),
+    broken,
     el('label', { className: 'check' }, outside, t(lang, 'countOutside')),
   );
   card.dataset.id = p.id;
   remove.onclick = () => card.remove();
+  // Say right away when a line can never match, instead of nagging on the user's own work later.
+  const check = () => {
+    const bad = splitSites(sites.value).filter(isBrokenPattern);
+    broken.hidden = bad.length === 0;
+    broken.textContent = t(lang, 'brokenPatterns').replace('{list}', bad.join(', '));
+  };
+  sites.oninput = check;
+  check();
   return card;
+}
+
+function splitSites(text: string): string[] {
+  return text.split(/[\n,]+/).map((line) => line.trim()).filter(Boolean);
 }
 
 function renderPresets(): void {
@@ -77,7 +92,7 @@ function renderPresets(): void {
 function readPresets(): Preset[] {
   return [...document.querySelectorAll<HTMLElement>('.preset')].map((card) => {
     const [emoji, name] = card.querySelectorAll<HTMLInputElement>('.top input');
-    const sites = card.querySelector('textarea')!.value.split(/[\n,]+/).map(normalizePattern).filter(Boolean);
+    const sites = splitSites(card.querySelector('textarea')!.value).map(normalizePattern).filter(Boolean);
     const outside = card.querySelector<HTMLInputElement>('input[type=checkbox]')!.checked;
     const label = name.value.trim() || 'Preset';
     return { id: card.dataset.id || slug(label) + '-' + Date.now().toString(36), name: label, emoji: emoji.value || '⭐', sites, countOutsideBrowser: outside };
@@ -89,7 +104,11 @@ function bindPresets(): void {
     $('presets').append(presetCard({ id: '', name: '', emoji: '⭐', sites: [], countOutsideBrowser: false }));
   };
   $('savePresets').onclick = async () => {
-    settings.presets = readPresets();
+    const presets = readPresets();
+    // With no preset there is nothing to start a session with.
+    $('presetError').hidden = presets.length > 0;
+    if (!presets.length) return;
+    settings.presets = presets;
     await saveSettings(settings);
     renderPresets();
     const msg = $('savedMsg');
@@ -178,6 +197,14 @@ function renderAll(): void {
   renderPresets();
   void renderPets();
   updatePrompt();
+  void showIncognitoTip();
+}
+
+async function showIncognitoTip(): Promise<void> {
+  const key = await incognitoTipKey();
+  const tip = $('incognitoTip');
+  tip.hidden = !key;
+  if (key) tip.textContent = t(settings.lang, key);
 }
 
 async function init(): Promise<void> {
@@ -189,6 +216,7 @@ async function init(): Promise<void> {
   bindPresets();
   bindPets();
   renderAll();
+  await showIncognitoTip();
 }
 
 void init();

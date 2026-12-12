@@ -25,7 +25,13 @@
       <input id="goal" type="number" min="1" max="600" value="25" />
     </label>
     <p id="perm" class="warn" hidden data-i18n="needPermission"></p>
-    <button type="submit" class="primary" data-i18n="start"></button>
+    <p id="noPresets" class="warn" hidden data-i18n="noPresets"></p>
+    <p id="startError" class="warn" hidden data-i18n="startFailed"></p>
+    <button id="startBtn" type="submit" class="primary" data-i18n="start"></button>
+    <p id="incognitoTip" class="tip" hidden>
+      <span id="incognitoText"></span>
+      <button id="incognitoHide" type="button" class="link" data-i18n="hideTip"></button>
+    </p>
   </form>
 
   <!-- Session running -->

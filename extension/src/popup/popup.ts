@@ -1,6 +1,8 @@
 // Toolbar popup: start a session, or see how the current one is going.
 // The 1-second refresh only runs while the popup is open.
+import { creditableMs } from '../shared/engine';
 import { applyI18n, t, type Key } from '../shared/i18n';
+import { incognitoTipKey } from '../shared/incognito';
 import { spriteKeyframes, spriteStyle } from '../shared/pets';
 import { getPet, getSession, getSettings } from '../shared/storage';
 import type { Command, Mood, Session, Settings, Status } from '../shared/types';
@@ -64,8 +66,9 @@ function render(): void {
     return;
   }
 
-  // Live time = banked time + time since the last background update (if focused).
-  const live = session.focusedMs + (session.status === 'focus' ? Date.now() - session.lastTick : 0);
+  // Live time = banked time + time since the last background update, counted the same
+  // way the background will (so time the computer spent asleep never shows up here).
+  const live = session.focusedMs + creditableMs(session, Date.now());
   const goal = session.goalMin * 60_000;
   const clamped = Math.min(live, goal);
   $('runTask').textContent = session.task;
@@ -92,9 +95,24 @@ async function init(): Promise<void> {
 
   const select = $<HTMLSelectElement>('preset');
   for (const p of settings.presets) select.add(new Option(`${p.emoji} ${p.name}`, p.id));
-  const { lastPreset, lastGoal } = await chrome.storage.local.get(['lastPreset', 'lastGoal']);
-  if (lastPreset) select.value = lastPreset;
+  const { lastPreset, lastGoal, incognitoTipHidden } = await chrome.storage.local.get(['lastPreset', 'lastGoal', 'incognitoTipHidden']);
+  // The last preset may have been deleted in Settings: pick the first one instead of an empty field.
+  select.value = settings.presets.some((p) => p.id === lastPreset) ? lastPreset : (settings.presets[0]?.id ?? '');
   if (lastGoal) $<HTMLInputElement>('goal').value = String(lastGoal);
+  const noPresets = settings.presets.length === 0;
+  $('noPresets').hidden = !noPresets;
+  $<HTMLButtonElement>('startBtn').disabled = noPresets;
+
+  // Incognito windows are invisible to extensions unless the user allows them.
+  const tipKey = incognitoTipHidden ? null : await incognitoTipKey();
+  if (tipKey) {
+    $('incognitoTip').hidden = false;
+    $('incognitoText').textContent = t(settings.lang, tipKey);
+    $('incognitoHide').onclick = async () => {
+      $('incognitoTip').hidden = true;
+      await chrome.storage.local.set({ incognitoTipHidden: true });
+    };
+  }
 
   // Firefox (and sometimes Safari) ask for site access separately.
   if (!(await hasHostAccess())) $('perm').hidden = false;
@@ -107,7 +125,10 @@ async function init(): Promise<void> {
     if (granted) $('perm').hidden = true;
     const goalMin = Number($<HTMLInputElement>('goal').value) || 25;
     await chrome.storage.local.set({ lastPreset: select.value, lastGoal: goalMin });
-    await send({ type: 'start', presetId: select.value, task: $<HTMLInputElement>('task').value, goalMin });
+    const res = (await send({ type: 'start', presetId: select.value, task: $<HTMLInputElement>('task').value, goalMin })) as
+      | { ok?: boolean }
+      | undefined;
+    $('startError').hidden = !!res?.ok;
   });
 
   $('pauseBtn').onclick = () => send(session?.status === 'paused' ? { type: 'resume' } : { type: 'pause', minutes: null });

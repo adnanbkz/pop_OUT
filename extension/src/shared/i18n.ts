@@ -54,6 +54,17 @@ const en = {
   privacy: 'Everything is stored only in this browser. pop_OUT has no server and collects nothing.',
   ok: 'OK',
   backToWork: "I'm on it",
+  noPresets: 'Add a preset in Settings to start.',
+  startFailed: "Couldn't start. Pick a preset and try again.",
+  needOnePreset: 'Keep at least one preset.',
+  presetSitesHelp:
+    'A site also covers its subdomains. You can add a path (docs.google.com/document), a port (localhost:3000) or a folder of local files (file:///Users/me/Notes).',
+  brokenPatterns: "These won't match any site: {list}. Write one site per line, like example.com or localhost:3000.",
+  incognitoChrome:
+    "pop_OUT can't see incognito windows, so browsing there isn't checked. To include them: Extensions → pop_OUT → Details → Allow in Incognito.",
+  incognitoFirefox:
+    "pop_OUT can't see private windows, so browsing there isn't checked. To include them: Add-ons → pop_OUT → Run in Private Windows → Allow.",
+  hideTip: 'Hide',
 } as const;
 
 export type Key = keyof typeof en;
@@ -110,6 +121,17 @@ const es: Record<Key, string> = {
   privacy: 'Todo se guarda solo en este navegador. pop_OUT no tiene servidor y no recoge nada.',
   ok: 'OK',
   backToWork: 'Vuelvo a lo mío',
+  noPresets: 'Añade un preset en Ajustes para empezar.',
+  startFailed: 'No se pudo empezar. Elige un preset y vuelve a intentarlo.',
+  needOnePreset: 'Deja al menos un preset.',
+  presetSitesHelp:
+    'Una web incluye también sus subdominios. Puedes añadir una ruta (docs.google.com/document), un puerto (localhost:3000) o una carpeta de archivos locales (file:///Users/yo/Apuntes).',
+  brokenPatterns: 'Estas no coinciden con ninguna web: {list}. Escribe una web por línea, como ejemplo.com o localhost:3000.',
+  incognitoChrome:
+    'pop_OUT no ve las ventanas de incógnito, así que lo que hagas ahí no se comprueba. Para incluirlas: Extensiones → pop_OUT → Detalles → Permitir en modo incógnito.',
+  incognitoFirefox:
+    'pop_OUT no ve las ventanas privadas, así que lo que hagas ahí no se comprueba. Para incluirlas: Complementos → pop_OUT → Ejecutar en ventanas privadas → Permitir.',
+  hideTip: 'Ocultar',
 };
 
 const dict: Record<Lang, Record<Key, string>> = { en, es };

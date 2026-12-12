@@ -2,9 +2,12 @@
 // Run with `npm run build && npm run test:e2e` (first time: `npx playwright install chromium`).
 //
 // No network: every web page is a tiny fake page served by Playwright itself.
-// Two traps this avoids: the Settings tab that opens on install can interrupt the first
-// navigation, so we wait for it; and Chromium reports the real computer's idle state, so a
-// machine nobody is touching would read as "Away". We stub that in the background.
+// Traps this avoids:
+// - The Settings tab that opens on install can interrupt the first navigation, so we wait for it.
+// - Chromium reports the real computer's idle state, so a machine nobody is touching would read
+//   as "Away". We set the idle threshold to 4 h and also stub the check in the background.
+// - The background sleeps when it has nothing to do, so the test reads the session from an
+//   extension page instead of waiting on the background.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -21,20 +24,21 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 let ctx: BrowserContext;
 let profile: string;
 let extId: string;
+/** An extension page kept in a background tab, used to read the extension's state. */
+let probe: Page;
 const pageErrors: string[] = [];
 
-async function worker(): Promise<Worker> {
-  const sw = ctx.serviceWorkers()[0] ?? (await ctx.waitForEvent('serviceworker'));
-  // The real idle state of the machine running the test must not matter.
+/** The real idle state of the machine running the test must not matter. */
+async function stubIdle(sw: Worker): Promise<void> {
   await sw.evaluate(() => {
     chrome.idle.queryState = async () => 'active';
   });
-  return sw;
 }
 
 async function state() {
-  return (await worker()).evaluate(async () => ({
+  return probe.evaluate(async () => ({
     session: (await chrome.storage.local.get('session')).session ?? null,
+    settings: (await chrome.storage.local.get('settings')).settings ?? null,
     badge: await chrome.action.getBadgeText({}),
     alarms: (await chrome.alarms.getAll()).map((a) => a.name).sort(),
   }));
@@ -74,17 +78,55 @@ before(async () => {
     if (/(^|\.)youtube\.com$/.test(host)) return route.fulfill({ contentType: 'text/html', body: fakePage('Fake YouTube') });
     return route.abort(); // nothing else, ever
   });
-  const sw = await worker();
+  ctx.on('serviceworker', (sw) => void stubIdle(sw).catch(() => {}));
+  const sw = ctx.serviceWorkers()[0] ?? (await ctx.waitForEvent('serviceworker'));
+  await stubIdle(sw);
   extId = new URL(sw.url()).host;
   // Wait for the Settings tab opened on install, then close it.
   const optionsUrl = `chrome-extension://${extId}/options/options.html`;
   const opened = await waitFor('the install tab', async () => ctx.pages().find((p) => p.url() === optionsUrl), Boolean);
   await opened!.close();
+  probe = await open(`chrome-extension://${extId}/icons/icon-16.png`);
+  await probe.evaluate(() => chrome.storage.local.set({ settings: { idleMinutes: 240 } }));
 });
 
 after(async () => {
   await ctx?.close();
   rmSync(profile, { recursive: true, force: true });
+});
+
+test('Settings warns about incognito, broken patterns and an empty preset list', async () => {
+  const opt = await open(`chrome-extension://${extId}/options/options.html`);
+  await opt.waitForSelector('.preset');
+  assert.equal(await opt.isVisible('#incognitoTip'), true, 'incognito tip shown when not allowed');
+  assert.match((await opt.textContent('#incognitoTip')) ?? '', /incognito|incógnito/i);
+
+  const sites = opt.locator('.preset textarea').first();
+  await sites.fill('github.com\ndocs.*.com');
+  const warning = opt.locator('.preset .warn').first();
+  assert.equal(await warning.isVisible(), true);
+  assert.match((await warning.textContent()) ?? '', /docs\.\*\.com/);
+  await sites.fill('github.com\nlocalhost:3000');
+  assert.equal(await warning.isVisible(), false);
+
+  const initial = await state();
+  while ((await opt.locator('.preset button.danger').count()) > 0) await opt.locator('.preset button.danger').first().click();
+  await opt.click('#savePresets');
+  assert.equal(await opt.isVisible('#presetError'), true, 'refuses to save no presets');
+  assert.deepEqual((await state()).settings, initial.settings, 'nothing was saved');
+  await opt.close();
+});
+
+test('the popup falls back to the first preset when the last one was deleted', async () => {
+  await probe.evaluate(() => chrome.storage.local.set({ lastPreset: 'deleted-preset' }));
+  const popup = await open(`chrome-extension://${extId}/popup/popup.html`);
+  await popup.waitForSelector('#setup:not([hidden])');
+  assert.equal(await popup.$eval('#preset', (s) => (s as HTMLSelectElement).value), 'work');
+  assert.equal(await popup.isEnabled('#startBtn'), true);
+  assert.equal(await popup.isVisible('#incognitoTip'), true);
+  await popup.click('#incognitoHide');
+  assert.equal(await popup.isVisible('#incognitoTip'), false);
+  await popup.close();
 });
 
 test('a session: focus, nudge, welcome back, pause, resume, goal on time, stop', async () => {

@@ -31,5 +31,8 @@ button.primary { width: 100%; background: var(--accent); color: var(--accent-fg)
 .ringText strong { font-size: 26px; font-variant-numeric: tabular-nums; }
 .ringText small { color: var(--muted); }
 .warn { font-size: 12px; color: var(--warn); }
+.tip { margin: 10px 0 0; font-size: 12px; color: var(--muted); }
+button.link { padding: 0; border: 0; border-radius: 0; font-size: 12px; color: var(--muted); text-decoration: underline; }
+button:disabled { opacity: .5; cursor: not-allowed; }
 footer { margin-top: 12px; text-align: center; font-size: 12px; }
 footer a { color: var(--muted); }
