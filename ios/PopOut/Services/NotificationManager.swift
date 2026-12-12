@@ -20,6 +20,10 @@ final class NotificationManager: ObservableObject {
     /// The buttons on the "goal reached" and "rest is over" alerts, in the app's language.
     /// "5-min break" works without opening the app; "Another round" opens it to start.
     func registerNextStepButtons(lang: Lang) {
+        center.setNotificationCategories([Self.nextStepCategory(lang: lang)])
+    }
+
+    static func nextStepCategory(lang: Lang) -> UNNotificationCategory {
         let rest = UNNotificationAction(
             identifier: SessionAlert.breakActionId,
             title: I18n.t(lang, "notif_action_break"),
@@ -30,9 +34,7 @@ final class NotificationManager: ObservableObject {
             title: I18n.t(lang, "notif_action_again"),
             options: [.foreground]
         )
-        center.setNotificationCategories([
-            UNNotificationCategory(identifier: SessionAlert.nextStepCategory, actions: [rest, again], intentIdentifiers: [], options: [])
-        ])
+        return UNNotificationCategory(identifier: SessionAlert.nextStepCategory, actions: [rest, again], intentIdentifiers: [], options: [])
     }
 
     func requestAuthorization() {
@@ -48,17 +50,22 @@ final class NotificationManager: ObservableObject {
     func replaceSessionAlerts(_ alerts: [SessionAlert], nowMs: Int64) {
         center.removePendingNotificationRequests(withIdentifiers: SessionAlert.Kind.allCases.map(\.rawValue))
         for alert in alerts {
-            let content = UNMutableNotificationContent()
-            content.title = alert.title
-            content.body = alert.body
-            content.sound = .default
-            if alert.offersNextStep {
-                content.categoryIdentifier = SessionAlert.nextStepCategory
-            }
-            let afterSec = max(1, TimeInterval(alert.fireAtMs - nowMs) / 1_000)
-            let trigger = UNTimeIntervalNotificationTrigger(timeInterval: afterSec, repeats: false)
-            center.add(UNNotificationRequest(identifier: alert.id, content: content, trigger: trigger))
+            center.add(Self.request(for: alert, nowMs: nowMs))
         }
+    }
+
+    static func request(for alert: SessionAlert, nowMs: Int64) -> UNNotificationRequest {
+        let content = UNMutableNotificationContent()
+        content.title = alert.title
+        content.body = alert.body
+        content.sound = .default
+        if alert.offersNextStep {
+            content.categoryIdentifier = SessionAlert.nextStepCategory
+        }
+        // iOS needs a positive interval; an alert that is already due fires in a second.
+        let afterSec = max(1, TimeInterval(alert.fireAtMs - nowMs) / 1_000)
+        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: afterSec, repeats: false)
+        return UNNotificationRequest(identifier: alert.id, content: content, trigger: trigger)
     }
 
     /// Cancels the running session's alerts. A pending "rest is over" reminder stays, so

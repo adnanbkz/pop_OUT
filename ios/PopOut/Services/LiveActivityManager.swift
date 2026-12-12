@@ -51,7 +51,7 @@ final class LiveActivityManager: ObservableObject {
         }
         // Ended or dismissed by the user: don't bring it back on every return to the app.
         guard activity.activityState == .active || activity.activityState == .stale else { return }
-        let content = makeContent(snapshot)
+        let content = Self.content(for: snapshot)
         isRunning = true
         Task {
             await activity.update(content)
@@ -66,7 +66,7 @@ final class LiveActivityManager: ObservableObject {
         let activities = Activity<PopOutActivityAttributes>.activities
         currentActivity = nil
         isRunning = false
-        let content = final.map(makeContent)
+        let content = final.map(Self.content(for:))
         let policy: ActivityUIDismissalPolicy = final == nil ? .immediate : .after(Date().addingTimeInterval(Self.doneStateSeconds))
         for act in activities {
             Task {
@@ -89,14 +89,14 @@ final class LiveActivityManager: ObservableObject {
         do {
             // Fails while the app is not in front (iOS only starts them from the foreground);
             // the next return to the app tries again.
-            currentActivity = try Activity.request(attributes: attrs, content: makeContent(snapshot), pushType: nil)
+            currentActivity = try Activity.request(attributes: attrs, content: Self.content(for: snapshot), pushType: nil)
             isRunning = (currentActivity != nil)
         } catch {
             isRunning = false
         }
     }
 
-    private func makeContent(_ snapshot: LiveActivitySnapshot) -> ActivityContent<PopOutActivityAttributes.ContentState> {
+    static func content(for snapshot: LiveActivitySnapshot) -> ActivityContent<PopOutActivityAttributes.ContentState> {
         let end = Date(timeIntervalSince1970: TimeInterval(snapshot.endsAtMs) / 1_000)
         let state = PopOutActivityAttributes.ContentState(
             endDate: end,

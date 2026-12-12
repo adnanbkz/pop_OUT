@@ -158,6 +158,36 @@ public struct LiveActivitySnapshot: Equatable, Sendable {
     public var doneText: String
     public var breakText: String
     public var breakOverText: String
+
+    public init(
+        taskName: String,
+        goalSec: Int,
+        presetName: String,
+        endsAtMs: Int64,
+        focusEndsAtMs: Int64,
+        isOnBreak: Bool,
+        isDone: Bool,
+        shieldActive: Bool,
+        petId: String,
+        petName: String,
+        doneText: String,
+        breakText: String,
+        breakOverText: String
+    ) {
+        self.taskName = taskName
+        self.goalSec = goalSec
+        self.presetName = presetName
+        self.endsAtMs = endsAtMs
+        self.focusEndsAtMs = focusEndsAtMs
+        self.isOnBreak = isOnBreak
+        self.isDone = isDone
+        self.shieldActive = shieldActive
+        self.petId = petId
+        self.petName = petName
+        self.doneText = doneText
+        self.breakText = breakText
+        self.breakOverText = breakOverText
+    }
 }
 
 /// Whether the profile's shield is really protecting anything.

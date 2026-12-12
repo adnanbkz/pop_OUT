@@ -4,11 +4,17 @@ import UIKit
 
 final class LocalStore {
     private let fm = FileManager.default
+    private let directory: URL?
+
+    /// `directory` is for tests, which keep their data apart from the app's real file.
+    init(directory: URL? = nil) {
+        self.directory = directory
+    }
 
     private var baseDirectory: URL {
         let appSupport = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? fm.temporaryDirectory
-        let dir = appSupport.appendingPathComponent("pop_OUT", isDirectory: true)
+        let dir = directory ?? appSupport.appendingPathComponent("pop_OUT", isDirectory: true)
         if !fm.fileExists(atPath: dir.path) {
             try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
         }

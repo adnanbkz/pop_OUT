@@ -21,7 +21,7 @@ final class AppRuntime: ObservableObject {
     @Published var notice: OverlayNotice?
     @Published var selectedTab: AppTab = .focus
 
-    let store = LocalStore()
+    let store: LocalStore
     let notifications = NotificationManager()
     let screenTime = ScreenTimeShieldManager()
     let liveActivity = LiveActivityManager()
@@ -31,7 +31,8 @@ final class AppRuntime: ObservableObject {
     private var tickTimer: Timer?
     private var isForeground = false
 
-    init() {
+    init(store: LocalStore = LocalStore()) {
+        self.store = store
         self.state = store.load(systemLang: Lang.fromPreferred(Locale.preferredLanguages))
         notifications.refreshStatus()
         screenTime.refreshStatus()

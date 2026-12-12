@@ -52,6 +52,28 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             build
 
+      # App-level tests: alert buttons, Live Activity content, and a session saved and restored
+      # by the real runtime. They run inside the app, so they need an iPhone simulator; this picks
+      # one from the newest iOS runtime on the runner. Their own build folder keeps the test
+      # bundle out of the app that is uploaded below.
+      - name: Run app unit tests on an iPhone simulator
+        run: |
+          SIM_ID=$(xcrun simctl list devices available --json | python3 -c '
+          import json, re, sys
+          devices = json.load(sys.stdin)["devices"]
+          ios = [k for k in devices if ".iOS-" in k]
+          ios.sort(key=lambda k: [int(n) for n in re.findall(r"\d+", k.split(".iOS-")[1])], reverse=True)
+          print(next(d["udid"] for k in ios for d in devices[k] if d["name"].startswith("iPhone")))
+          ')
+          echo "Testing on simulator $SIM_ID"
+          xcodebuild -project ios/PopOut.xcodeproj \
+            -scheme PopOut \
+            -destination "id=$SIM_ID" \
+            -derivedDataPath ios-test-derived-data \
+            -configuration Debug \
+            CODE_SIGNING_ALLOWED=NO \
+            test
+
       # Catches what App Store Connect would reject on upload (icon alpha, manifests, plist keys).
       - name: Check App Store readiness (Release build)
         run: ios/scripts/check-store-readiness.sh ios-derived-data/Build/Products/Release-iphonesimulator/PopOut.app

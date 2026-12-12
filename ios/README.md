@@ -26,7 +26,18 @@ xcodebuild -project ios/PopOut.xcodeproj \
   -configuration Debug \
   CODE_SIGNING_ALLOWED=NO \
   build
+
+# App tests (PopOutTests): alert buttons, Live Activity content, saving and restoring a session.
+# They run inside the app, so they need a simulator; pick any iPhone from `xcrun simctl list devices`.
+xcodebuild -project ios/PopOut.xcodeproj \
+  -scheme PopOut \
+  -destination 'platform=iOS Simulator,name=iPhone 16' \
+  CODE_SIGNING_ALLOWED=NO \
+  test
 ```
+
+The session rules (start, breaks, saving, what to do after a relaunch) live in `PopOutCore` as `SessionFlow`, so
+`swift test` covers them without a simulator. The app only carries out the commands they return.
 
 Open `ios/PopOut.xcodeproj` in Xcode and press **Run** to use the Simulator. No Apple team is needed for that.
 
