@@ -967,6 +967,25 @@ function lazyLoadShelf() {
   else window.addEventListener('load', watch, { once: true });
 }
 
+// Calls onChange(true/false) when the element enters or leaves the screen. Without
+// IntersectionObserver (very old browsers) it just reports "visible" once.
+function watchOnScreen(el, onChange) {
+  if (!el) return;
+  if (!('IntersectionObserver' in window)) {
+    onChange(true);
+    return;
+  }
+  new IntersectionObserver((entries) => onChange(entries[entries.length - 1].isIntersecting)).observe(el);
+}
+
+// Sprite animations repaint every frame, so they pause while their section is off screen
+// (CSS: .is-offscreen). A page nobody is looking at should do no work.
+function pauseSpritesOffscreen() {
+  for (const el of [document.getElementById('desktopStage'), document.querySelector('.pets-shelf')]) {
+    watchOnScreen(el, (visible) => el.classList.toggle('is-offscreen', !visible));
+  }
+}
+
 // ==================== INIT ====================
 
 function init() {
@@ -1030,6 +1049,7 @@ function init() {
 
   initDesktopPetDrag();
   lazyLoadShelf();
+  pauseSpritesOffscreen();
   positionPet('rest');
   scheduleNextMotivation(2400);
   window.addEventListener('resize', clampPetOnResize);
