@@ -332,12 +332,17 @@ public enum FocusEngine {
         return String(format: "%02d:%02d", m, s)
     }
 
-    public static func formatCompactMinutes(_ totalSec: Int, minSuffix: String) -> String {
+    /// "45min" or "1h 30min", with the units of the given language ("1小时 30分" in Chinese).
+    public static func formatCompactMinutes(_ totalSec: Int, lang: Lang) -> String {
+        formatCompactMinutes(totalSec, minSuffix: I18n.t(lang, "focus_minutes"), hourSuffix: I18n.t(lang, "hours_short"))
+    }
+
+    public static func formatCompactMinutes(_ totalSec: Int, minSuffix: String, hourSuffix: String) -> String {
         let mins = max(0, totalSec) / 60
         if mins >= 60 {
             let h = mins / 60
             let rem = mins % 60
-            return rem == 0 ? "\(h)h" : "\(h)h \(rem)\(minSuffix)"
+            return rem == 0 ? "\(h)\(hourSuffix)" : "\(h)\(hourSuffix) \(rem)\(minSuffix)"
         }
         return "\(mins)\(minSuffix)"
     }

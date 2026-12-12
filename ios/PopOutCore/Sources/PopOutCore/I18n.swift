@@ -22,7 +22,7 @@ public enum I18n {
         "focus_sessions": "Sessions",
         "focus_remaining": "Remaining",
         "focus_shield_on": "Shield On",
-        "focus_island_live": "Dynamic Island Live",
+        "focus_live_activity_on": "Live Activity On",
         "focus_done_title": "Session Complete",
         "focus_done_early": "Session Ended",
         "focus_minutes": "min",
@@ -120,7 +120,11 @@ public enum I18n {
         "add": "Add",
         "cancel": "Cancel",
         "done": "Done",
-        "sec_short": "s"
+        "sec_short": "s",
+        "hours_short": "h",
+        "pet_default_name": "Pet {n}",
+        "preset_default_name": "My Profile",
+        "nudge_app_fallback": "that app"
     ]
 
     private static let es: [String: String] = [
@@ -144,7 +148,7 @@ public enum I18n {
         "focus_sessions": "Sesiones",
         "focus_remaining": "Restante",
         "focus_shield_on": "Escudo Activo",
-        "focus_island_live": "Dynamic Island Activa",
+        "focus_live_activity_on": "Actividad en directo activa",
         "focus_done_title": "Sesión Completada",
         "focus_done_early": "Sesión Finalizada",
         "focus_minutes": "min",
@@ -154,7 +158,7 @@ public enum I18n {
         "perm_setup": "Configurar",
         "perm_screentime": "Escudo Tiempo de Uso",
         "perm_notif": "Notificaciones",
-        "perm_live_activity": "Live Activities",
+        "perm_live_activity": "Actividades en directo",
         "perm_grant": "Activar",
         "perm_granted": "Activo",
         "perm_sim_note": "Requiere iPhone físico",
@@ -242,7 +246,11 @@ public enum I18n {
         "add": "Añadir",
         "cancel": "Cancelar",
         "done": "Listo",
-        "sec_short": "s"
+        "sec_short": "s",
+        "hours_short": "h",
+        "pet_default_name": "Mascota {n}",
+        "preset_default_name": "Mi Perfil",
+        "nudge_app_fallback": "esa app"
     ]
 
     private static let zh: [String: String] = [
@@ -266,7 +274,7 @@ public enum I18n {
         "focus_sessions": "次数",
         "focus_remaining": "剩余",
         "focus_shield_on": "护盾已开启",
-        "focus_island_live": "灵动岛实时显示",
+        "focus_live_activity_on": "实时活动已开启",
         "focus_done_title": "专注完成",
         "focus_done_early": "专注已结束",
         "focus_minutes": "分",
@@ -364,7 +372,11 @@ public enum I18n {
         "add": "添加",
         "cancel": "取消",
         "done": "完成",
-        "sec_short": "秒"
+        "sec_short": "秒",
+        "hours_short": "小时",
+        "pet_default_name": "宠物 {n}",
+        "preset_default_name": "我的模式",
+        "nudge_app_fallback": "那个应用"
     ]
 
     private static let ar: [String: String] = [
@@ -388,7 +400,7 @@ public enum I18n {
         "focus_sessions": "الجلسات",
         "focus_remaining": "المتبقي",
         "focus_shield_on": "الدرع نشط",
-        "focus_island_live": "الجزيرة الديناميكية نشطة",
+        "focus_live_activity_on": "النشاط المباشر يعمل",
         "focus_done_title": "اكتملت الجلسة",
         "focus_done_early": "انتهت الجلسة",
         "focus_minutes": "د",
@@ -486,7 +498,11 @@ public enum I18n {
         "add": "إضافة",
         "cancel": "إلغاء",
         "done": "تم",
-        "sec_short": "ث"
+        "sec_short": "ث",
+        "hours_short": "س",
+        "pet_default_name": "رفيق {n}",
+        "preset_default_name": "ملفي",
+        "nudge_app_fallback": "ذلك التطبيق"
     ]
 
     private static let fr: [String: String] = [
@@ -510,7 +526,7 @@ public enum I18n {
         "focus_sessions": "Sessions",
         "focus_remaining": "Restant",
         "focus_shield_on": "Bouclier Actif",
-        "focus_island_live": "Dynamic Island Active",
+        "focus_live_activity_on": "Activité en direct active",
         "focus_done_title": "Session Terminée",
         "focus_done_early": "Session Arrêtée",
         "focus_minutes": "min",
@@ -608,7 +624,11 @@ public enum I18n {
         "add": "Ajouter",
         "cancel": "Annuler",
         "done": "Terminé",
-        "sec_short": "s"
+        "sec_short": "s",
+        "hours_short": "h",
+        "pet_default_name": "Compagnon {n}",
+        "preset_default_name": "Mon Profil",
+        "nudge_app_fallback": "cette app"
     ]
 
     private static let tables: [Lang: [String: String]] = [

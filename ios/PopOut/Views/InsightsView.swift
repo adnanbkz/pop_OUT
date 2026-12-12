@@ -20,7 +20,7 @@ struct InsightsView: View {
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
                     InsightKpiTile(
                         label: I18n.t(lang, "focus_today"),
-                        value: FocusEngine.formatCompactMinutes(insights.todayFocusedSec, minSuffix: I18n.t(lang, "focus_minutes"))
+                        value: FocusEngine.formatCompactMinutes(insights.todayFocusedSec, lang: lang)
                     )
                     InsightKpiTile(
                         label: I18n.t(lang, "focus_streak"),
@@ -28,7 +28,7 @@ struct InsightsView: View {
                     )
                     InsightKpiTile(
                         label: I18n.t(lang, "insights_7d"),
-                        value: FocusEngine.formatCompactMinutes(insights.weekFocusedSec, minSuffix: I18n.t(lang, "focus_minutes"))
+                        value: FocusEngine.formatCompactMinutes(insights.weekFocusedSec, lang: lang)
                     )
                     InsightKpiTile(
                         label: I18n.t(lang, "insights_blocks"),

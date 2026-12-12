@@ -78,6 +78,45 @@ final class PopOutCoreTests: XCTestCase {
         }
     }
 
+    // IOS-24: hours were always "h", giving "1h 30分" in Chinese.
+    func testCompactMinutesUsesLocalizedHourSuffix() {
+        XCTAssertEqual(FocusEngine.formatCompactMinutes(5400, lang: .zh), "1小时 30分")
+        XCTAssertEqual(FocusEngine.formatCompactMinutes(5400, lang: .ar), "1س 30د")
+        XCTAssertEqual(FocusEngine.formatCompactMinutes(5400, lang: .en), "1h 30min")
+        XCTAssertEqual(FocusEngine.formatCompactMinutes(7200, lang: .zh), "2小时")
+        XCTAssertEqual(FocusEngine.formatCompactMinutes(1500, lang: .es), "25min")
+        XCTAssertEqual(FocusEngine.formatCompactMinutes(-5, lang: .fr), "0min")
+    }
+
+    func testNudgeWithoutAnAppNameUsesALocalizedWord() {
+        let en = CompanionBrain.react(lang: .en, kind: .gentle, app: "", task: "", variantSeed: 0)
+        XCTAssertEqual(en.body, "That app can wait. Back to Focus?")
+        for lang in Lang.allCases {
+            for kind in [CompanionBrain.EventKind.gentle, .firm, .blocked] {
+                for seed in 0..<2 {
+                    let line = CompanionBrain.react(lang: lang, kind: kind, app: "  ", task: "Essay", variantSeed: seed)
+                    XCTAssertFalse(line.body.contains("App"), "English fallback in \(lang.rawValue): \(line.body)")
+                }
+            }
+        }
+        // Real app names keep their own spelling.
+        let named = CompanionBrain.react(lang: .en, kind: .gentle, app: "iMovie", task: "Essay", variantSeed: 0)
+        XCTAssertEqual(named.body, "iMovie can wait. Back to Essay?")
+    }
+
+    func testDefaultNamesAreTranslatedAndNumbered() {
+        for lang in Lang.allCases {
+            XCTAssertTrue(I18n.t(lang, "pet_default_name").contains("{n}"), lang.rawValue)
+        }
+        XCTAssertEqual(I18n.t(.es, "pet_default_name"), "Mascota {n}")
+        XCTAssertEqual(I18n.t(.es, "perm_live_activity"), "Actividades en directo")
+        XCTAssertNotEqual(I18n.t(.zh, "preset_default_name"), I18n.t(.en, "preset_default_name"))
+        for lang in Lang.allCases {
+            XCTAssertFalse(I18n.t(lang, "focus_live_activity_on").contains("Dynamic Island"),
+                           "not every iPhone with Live Activities has a Dynamic Island")
+        }
+    }
+
     func testShieldValidatorProtectsAppleSystemBundlesAndRejectsUnsafeIps() {
         XCTAssertTrue(ShieldValidator.isProtectedBundle(ShieldValidator.selfBundleId))
         XCTAssertTrue(ShieldValidator.isProtectedBundle("com.apple.Preferences"))

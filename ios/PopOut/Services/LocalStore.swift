@@ -65,10 +65,10 @@ final class LocalStore {
         let dst = customSpriteURL(fileName: fileName)
         do {
             try pngData.write(to: dst, options: [.atomic])
-            let cleanName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+            // The caller always passes a localized name, so there is no English fallback here.
             return PetDescriptor(
                 id: id,
-                name: cleanName.isEmpty ? "Custom" : String(cleanName.prefix(18)),
+                name: String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(18)),
                 taglineKey: "pet_custom_tag",
                 bundleResourceName: nil,
                 customFileName: fileName,

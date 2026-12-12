@@ -200,8 +200,7 @@ struct PetsView: View {
                         guard let item else { return }
                         Task {
                             if let data = try? await item.loadTransferable(type: Data.self) {
-                                let idx = runtime.state.customPets.count + 1
-                                runtime.importCustomSprite(data: data, name: "Pet \(idx)")
+                                runtime.importCustomSprite(data: data)
                             }
                             pickedPhoto = nil
                         }

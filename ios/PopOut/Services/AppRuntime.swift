@@ -86,7 +86,7 @@ final class AppRuntime: ObservableObject {
         let clean = name.trimmingCharacters(in: .whitespacesAndNewlines)
         let preset = Preset(
             id: "custom_\(UUID().uuidString.prefix(8).lowercased())",
-            name: clean.isEmpty ? "Focus" : String(clean.prefix(20)),
+            name: clean.isEmpty ? I18n.t(state.settings.lang, "preset_default_name") : String(clean.prefix(20)),
             iconKey: iconKey,
             accentHex: accentHex,
             allowApps: [],
@@ -109,7 +109,10 @@ final class AppRuntime: ObservableObject {
         saveNow()
     }
 
-    func importCustomSprite(data: Data, name: String) {
+    func importCustomSprite(data: Data) {
+        // Imported pets are numbered in the app's language ("Mascota 2").
+        let name = I18n.t(state.settings.lang, "pet_default_name")
+            .replacingOccurrences(of: "{n}", with: String(state.customPets.count + 1))
         guard let created = store.importCustomSprite(data: data, name: name) else { return }
         state.customPets.append(created)
         state.settings.petId = created.id

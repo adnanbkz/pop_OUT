@@ -147,7 +147,7 @@ struct FocusView: View {
         HStack(spacing: 8) {
             MomentumCard(
                 label: I18n.t(lang, "focus_today"),
-                value: FocusEngine.formatCompactMinutes(insights.todayFocusedSec, minSuffix: I18n.t(lang, "focus_minutes"))
+                value: FocusEngine.formatCompactMinutes(insights.todayFocusedSec, lang: lang)
             )
             MomentumCard(
                 label: I18n.t(lang, "focus_streak"),
@@ -304,7 +304,7 @@ struct FocusView: View {
                     Circle()
                         .fill(palette.accent)
                         .frame(width: 7, height: 7)
-                    Text(I18n.t(lang, "focus_island_live"))
+                    Text(I18n.t(lang, "focus_live_activity_on"))
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(palette.textSecondary)
                 }
@@ -380,7 +380,7 @@ struct FocusView: View {
             HStack(spacing: 10) {
                 MomentumCard(
                     label: I18n.t(lang, "insights_total"),
-                    value: FocusEngine.formatCompactMinutes(summary.focusedSec, minSuffix: I18n.t(lang, "focus_minutes"))
+                    value: FocusEngine.formatCompactMinutes(summary.focusedSec, lang: lang)
                 )
                 MomentumCard(
                     label: I18n.t(lang, "insights_blocks"),
