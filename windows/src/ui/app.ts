@@ -21,6 +21,7 @@ import {
   getWindowsAutostart,
   hideToTray,
   isTauriEnv,
+  isUserBusy,
   listRunningApps,
   loadActiveSession,
   loadPersistedState,
@@ -79,6 +80,7 @@ import {
   validateManifest,
 } from '../shared/pets.ts';
 import { Evaluator, type EvaluationResult } from '../shared/evaluation.ts';
+import { mayShowScheduledMotivation, wantsMotivationTimer } from '../shared/motivation.ts';
 import { createPetSyncer, fmtClock, petTimer, timerLeftMs } from '../shared/petsync.ts';
 import { buildShieldPlan, validateIpOrCidr } from '../shared/shield.ts';
 import { playChime, setAmbientSound, stopAmbient } from '../shared/sound.ts';
@@ -328,7 +330,7 @@ async function setDesktopPetEnabled(enabled: boolean): Promise<void> {
   state.settings.desktopPetEnabled = enabled;
   await persist();
   renderDesktopPetControls();
-  scheduleMotivationTimer();
+  syncMotivationTimer();
   pushDesktopPetSync(true);
 }
 
@@ -395,6 +397,8 @@ function closeOpenNudge(): void {
 async function triggerOverlayEvent(event: BrainEvent): Promise<void> {
   const pet = currentPet();
   if (!pet) return;
+  // A milestone cheer can wait: never over a full-screen app, game or presentation.
+  if (event.kind === 'milestone' && (await isUserBusy())) return;
   const reaction = react(event, state.settings.lang);
   const walkIn = Boolean(
     state.settings.walkOnDistraction &&
@@ -442,29 +446,38 @@ async function triggerOverlayEvent(event: BrainEvent): Promise<void> {
   }
 }
 
-async function triggerMotivationalBubble(): Promise<void> {
-  if (!state.settings.desktopPetEnabled) return;
-  if (session && (session.status === 'distracted' || session.status === 'idle' || session.status === 'paused')) {
-    return;
-  }
+/**
+ * A cheerful line from the pet. Asked for by the user ("Say one now", the pet's menu): always.
+ * From the timer: only while focus time is counted and nothing is full screen (see motivation.ts).
+ */
+async function triggerMotivationalBubble(source: 'user' | 'timer'): Promise<void> {
+  if (source === 'timer' && !mayShowScheduledMotivation(state.settings, session, await isUserBusy())) return;
   await triggerOverlayEvent({
     kind: 'motivate',
     customPhrases: state.settings.motivationPhrases,
   });
 }
 
-function scheduleMotivationTimer(): void {
-  if (motivationTimer !== undefined) {
+/** Arm the motivation timer while a session runs, stop it otherwise. Called on every status change. */
+function syncMotivationTimer(): void {
+  const want = wantsMotivationTimer(state.settings, session);
+  if (!want && motivationTimer !== undefined) {
     clearTimeout(motivationTimer);
     motivationTimer = undefined;
+  } else if (want && motivationTimer === undefined) {
+    motivationTimer = window.setTimeout(() => {
+      motivationTimer = undefined;
+      void triggerMotivationalBubble('timer');
+      syncMotivationTimer();
+    }, state.settings.motivationIntervalMin * 60_000);
   }
-  const mins = state.settings.motivationIntervalMin;
-  if (!state.settings.desktopPetEnabled || !mins || mins <= 0) return;
-  motivationTimer = window.setTimeout(() => {
-    motivationTimer = undefined;
-    void triggerMotivationalBubble();
-    scheduleMotivationTimer();
-  }, mins * 60_000);
+}
+
+/** The interval changed: start counting again with the new one. */
+function restartMotivationTimer(): void {
+  clearTimeout(motivationTimer);
+  motivationTimer = undefined;
+  syncMotivationTimer();
 }
 
 // ---------- Interactive Freely-Draggable Preview Desktop Pet (Browser Mode) ----------
@@ -624,7 +637,7 @@ function renderPreviewDesktopPet(glide = false): void {
     motBtn.textContent = t(st.lang, 'petMenuMotivate');
     motBtn.onclick = () => {
       previewQuickMenuOpen = false;
-      void triggerMotivationalBubble();
+      void triggerMotivationalBubble('user');
     };
     menu.append(motBtn);
     if (st.hasSession) {
@@ -961,6 +974,7 @@ async function afterEvaluation({ before, out, now, alive }: EvaluationResult): P
       startVisualClockLoop();
     }
   }
+  syncMotivationTimer();
   if (!alive) return;
   renderFocusView();
   syncTray(now);
@@ -1043,6 +1057,7 @@ function handleTogglePause(): void {
   }
   saveSessionCheckpoint(true);
   syncReturnWatch();
+  syncMotivationTimer();
   scheduleNextSessionDeadline();
   renderFocusView();
   syncTray(now, true);
@@ -1059,6 +1074,7 @@ function handleBreak5(): void {
   closeOpenNudge();
   saveSessionCheckpoint(true);
   syncReturnWatch();
+  syncMotivationTimer();
   scheduleNextSessionDeadline();
   renderFocusView();
   syncTray(now, true);
@@ -1097,6 +1113,7 @@ async function handleEndSession(force = false): Promise<void> {
   const ending = session;
   session = null;
   stopSessionTickLoop();
+  syncMotivationTimer();
   if (!ending.done) {
     await bankIntoHistory(ending, false, now);
     renderInsights();
@@ -2376,7 +2393,7 @@ function renderSettingsView(): void {
     btn.onclick = async () => {
       state.settings.motivationIntervalMin = opt.min;
       await persist();
-      scheduleMotivationTimer();
+      restartMotivationTimer();
       renderSettingsView();
     };
     return btn;
@@ -2794,7 +2811,7 @@ function bindEvents(): void {
     await persist();
   };
 
-  $('motivateNowBtn').onclick = () => void triggerMotivationalBubble();
+  $('motivateNowBtn').onclick = () => void triggerMotivationalBubble('user');
   $<HTMLInputElement>('walkDistractionToggle').onchange = async (e) => {
     state.settings.walkOnDistraction = (e.target as HTMLInputElement).checked;
     await persist();
@@ -2973,7 +2990,7 @@ async function init(): Promise<void> {
       if (ev.action === 'toggle-pause') handleTogglePause();
       if (ev.action === 'reset-pos') void handleResetPetPosition();
       if (ev.action === 'hide-pet') void setDesktopPetEnabled(false);
-      if (ev.action === 'motivate-now') void triggerMotivationalBubble();
+      if (ev.action === 'motivate-now') void triggerMotivationalBubble('user');
       // The pet page (re)loaded and has nothing yet: send it everything, image included.
       if (ev.action === 'ready') {
         petSyncer.reset();
@@ -3012,7 +3029,6 @@ async function init(): Promise<void> {
 
   bindEvents();
   renderAll();
-  scheduleMotivationTimer();
   syncTray(Date.now(), true);
 
   // A crash, restart or forced quit can leave the network block on with no session using it.

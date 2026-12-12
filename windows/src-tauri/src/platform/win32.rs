@@ -13,7 +13,8 @@
 
 use super::shield::is_protected_process;
 use super::{
-    basename_from_path, now_millis, title_watch_pid, ActiveWindowInfo, RunningAppInfo, SystemEvent,
+    basename_from_path, notification_state_is_busy, now_millis, title_watch_pid, ActiveWindowInfo,
+    RunningAppInfo, SystemEvent,
 };
 use std::cell::Cell;
 use std::ffi::OsString;
@@ -42,6 +43,7 @@ use windows_sys::Win32::System::Threading::{
 };
 use windows_sys::Win32::UI::Accessibility::{SetWinEventHook, UnhookWinEvent, HWINEVENTHOOK};
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO};
+use windows_sys::Win32::UI::Shell::{SHQueryUserNotificationState, QUERY_USER_NOTIFICATION_STATE};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DispatchMessageW, EnumWindows, GetForegroundWindow,
     GetMessageW, GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId, IsIconic,
@@ -158,6 +160,14 @@ fn inspect_hwnd(hwnd: HWND) -> ActiveWindowInfo {
         idle_seconds,
         timestamp: ts,
     }
+}
+
+/// Full-screen app, game, presentation or lock screen (see notification_state_is_busy).
+pub fn user_is_busy() -> bool {
+    let mut state: QUERY_USER_NOTIFICATION_STATE = 0;
+    // SAFETY: `state` is a valid out pointer for the duration of the call.
+    let hr = unsafe { SHQueryUserNotificationState(&mut state) };
+    hr >= 0 && notification_state_is_busy(state)
 }
 
 pub fn query_active_window() -> ActiveWindowInfo {

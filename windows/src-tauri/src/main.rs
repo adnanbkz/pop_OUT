@@ -77,6 +77,11 @@ fn get_active_window() -> ActiveWindowInfo {
 }
 
 #[tauri::command]
+fn is_user_busy() -> bool {
+    platform::user_is_busy()
+}
+
+#[tauri::command]
 fn watch_user_return(enabled: bool) {
     platform::watch_user_return(enabled);
 }
@@ -331,6 +336,7 @@ fn main() {
             save_session,
             exit_ready,
             get_active_window,
+            is_user_busy,
             watch_user_return,
             list_running_apps,
             sync_desktop_pet,

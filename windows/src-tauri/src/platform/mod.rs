@@ -200,6 +200,28 @@ pub fn record_allowed_window() {
     }
 }
 
+/// Values of Windows' QUERY_USER_NOTIFICATION_STATE that mean "don't pop up now": the PC is
+/// locked or on the screen saver (1), a full-screen app or presentation settings are on (2), a
+/// full-screen game or video runs (3), or presentation mode is on (4). Windows uses the same
+/// answer to hold back its own notifications.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub(crate) fn notification_state_is_busy(state: i32) -> bool {
+    matches!(state, 1..=4)
+}
+
+/// True while the user is in a full-screen app, a game or a presentation. Asked only when a
+/// cheerful bubble (motivation, milestone) is about to show, never on a timer.
+pub fn user_is_busy() -> bool {
+    #[cfg(windows)]
+    {
+        win32::user_is_busy()
+    }
+    #[cfg(not(windows))]
+    {
+        false
+    }
+}
+
 pub fn enforce_window_shield(expected_process: &str, close_app: bool) -> bool {
     #[cfg(windows)]
     {
@@ -215,6 +237,18 @@ pub fn enforce_window_shield(expected_process: &str, close_app: bool) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn full_screen_presentation_and_lock_screen_count_as_busy() {
+        // QUNS_NOT_PRESENT, QUNS_BUSY, QUNS_RUNNING_D3D_FULL_SCREEN, QUNS_PRESENTATION_MODE
+        for busy in 1..=4 {
+            assert!(notification_state_is_busy(busy), "{busy}");
+        }
+        // QUNS_ACCEPTS_NOTIFICATIONS, QUNS_QUIET_TIME, QUNS_APP, and an unknown value
+        for free in [5, 6, 7, 0] {
+            assert!(!notification_state_is_busy(free), "{free}");
+        }
+    }
 
     #[test]
     fn title_hook_follows_only_the_app_in_front() {

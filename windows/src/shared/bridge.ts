@@ -229,6 +229,12 @@ export async function getActiveWindow(): Promise<ActiveWindow> {
   };
 }
 
+/** True while a full-screen app, game or presentation is on (or the PC is locked). */
+export async function isUserBusy(): Promise<boolean> {
+  if (!isTauriEnv()) return false;
+  return invoke<boolean>('is_user_busy').catch(() => false);
+}
+
 export async function listRunningApps(): Promise<RunningApp[]> {
   if (isTauriEnv()) {
     return invoke<RunningApp[]>('list_running_apps');
