@@ -143,6 +143,7 @@ export function react(event: Event, lang: Lang, rand: () => number = Math.random
     case 'milestone':
       return { text: fill(pick(p.milestone, rand), event), mood: 'happy', offerBreak: false, autoHide: 5 };
     case 'done':
-      return { text: fill(pick(p.done, rand), event), mood: 'celebrate', offerBreak: false, autoHide: 10 };
+      // Stays until dismissed, so it's still there if you were in another app when it happened.
+      return { text: fill(pick(p.done, rand), event), mood: 'celebrate', offerBreak: false, autoHide: 0 };
   }
 }

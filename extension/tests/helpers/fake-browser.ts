@@ -70,7 +70,7 @@ export class FakeBrowser {
     alarmsCreated: [] as { name: string; when: number; at: number }[],
     alarmsCleared: [] as { name: string; at: number }[],
     writes: 0,
-    injected: [] as { tabId: number; text: string; mood: string }[],
+    injected: [] as { tabId: number; text: string; mood: string; autoHide: number }[],
     notified: [] as string[],
     idleIntervals: [] as number[],
     optionsOpened: 0,
@@ -130,8 +130,8 @@ export class FakeBrowser {
       },
       tabs: {
         query: async () => [{ ...self.tab }],
-        sendMessage: async (tabId: number, msg: { text: string; mood: string }) => {
-          self.log.injected.push({ tabId, text: msg.text, mood: msg.mood });
+        sendMessage: async (tabId: number, msg: { text: string; mood: string; autoHide: number }) => {
+          self.log.injected.push({ tabId, text: msg.text, mood: msg.mood, autoHide: msg.autoHide });
         },
         onActivated: fakeEvent(),
         onUpdated: fakeEvent(),

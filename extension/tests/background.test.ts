@@ -356,3 +356,31 @@ test('an update wipes the sites an older version kept in a finished session', as
   assert.deepEqual(fake.session.distractions, {});
   assert.equal(fake.session.currentHost, '');
 });
+
+// ---------- EXT-06: celebrations reach you when the browser is in the background ----------
+
+test('a goal reached while you work in another app also sends a notification', async () => {
+  const fake = await bootBackground();
+  await start(fake, 1); // Project keeps counting outside the browser
+  await fake.setWindowFocused(false);
+  assert.equal(fake.session.status, 'focus');
+  await fake.advance(MIN);
+  assert.equal(fake.session.done, true);
+  assert.equal(fake.log.notified.length, 1);
+  assert.match(fake.log.notified[0], /1 min/);
+  const bubble = fake.log.injected.at(-1);
+  assert.equal(bubble?.text, fake.log.notified[0], 'the pet waits on the page too');
+  assert.equal(bubble?.autoHide, 0, 'and stays until you dismiss it');
+});
+
+test('milestones reached outside the browser notify; with the browser in front they do not', async () => {
+  const fake = await bootBackground();
+  await start(fake, 20);
+  await fake.advance(5 * MIN);
+  assert.match(fake.log.injected.at(-1)?.text ?? '', /25%/);
+  assert.equal(fake.log.notified.length, 0, 'the pet on the page is enough');
+  await fake.setWindowFocused(false);
+  await fake.advance(5 * MIN);
+  assert.equal(fake.log.notified.length, 1);
+  assert.match(fake.log.notified[0], /50%/);
+});

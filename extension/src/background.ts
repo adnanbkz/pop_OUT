@@ -118,7 +118,7 @@ async function evaluateNow(opts: EvalOptions = {}): Promise<void> {
     await saveSession(session);
     await updateBadge(session);
   }
-  for (const event of pops) await pop(settings, ctx.tabId, event);
+  for (const event of pops) await pop(settings, ctx, event);
 }
 
 /**
@@ -146,18 +146,22 @@ async function syncAlarms(before: AlarmPlan | null, session: Session | null): Pr
  * would only be read after the drawing ended. Drawing never touches the session, so it's safe
  * to let it finish on its own.
  */
-async function pop(settings: Settings, tabId: number | undefined, event: Event): Promise<void> {
+async function pop(settings: Settings, ctx: Pick<TabContext, 'tabId' | 'windowFocused'>, event: Event): Promise<void> {
   const reaction = react(event, settings.lang);
   const pet = await getPet(settings.petId);
   const msg: PopMessage = { type: 'pop', ...reaction, pet, lang: settings.lang };
-  void draw(tabId, msg, reaction.text);
+  // With the browser in the background (Work and Project count time spent in other apps),
+  // a pet drawn on the page can't be seen. The goal and the milestones are worth
+  // interrupting for, so they also go to a system notification.
+  const celebrate = event.kind === 'done' || event.kind === 'milestone';
+  void draw(ctx.tabId, msg, reaction.text, celebrate && !ctx.windowFocused);
 }
 
-async function draw(tabId: number | undefined, msg: PopMessage, text: string): Promise<void> {
+async function draw(tabId: number | undefined, msg: PopMessage, text: string, alsoNotify: boolean): Promise<void> {
   const shown = tabId !== undefined && (await showInTab(tabId, msg));
-  if (!shown && notifyApi) {
-    // Can't draw on this page (new tab, browser settings, store pages…):
-    // fall back to a system notification, where the browser has them.
+  if ((!shown || alsoNotify) && notifyApi) {
+    // Can't draw on this page (new tab, browser settings, store pages…), or nobody is
+    // looking at it: use a system notification, where the browser has them.
     notifyApi.create({
       type: 'basic',
       iconUrl: chrome.runtime.getURL('icons/icon-128.png'),
@@ -243,7 +247,7 @@ async function handleNow(cmd: Command): Promise<void> {
       const settings = await getSettings();
       const ctx = await readContext(settings);
       const fake = (await getSession()) ?? ({ task: settings.lang === 'es' ? 'tu tarea' : 'your task' } as Session);
-      await pop(settings, ctx.tabId, {
+      await pop(settings, ctx, {
         kind: 'distracted',
         site: hostOf(ctx.url) || 'example.com',
         task: fake.task,
