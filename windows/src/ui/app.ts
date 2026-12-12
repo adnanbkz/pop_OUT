@@ -83,6 +83,7 @@ import { debounce } from '../shared/debounce.ts';
 import { Evaluator, type EvaluationResult } from '../shared/evaluation.ts';
 import { prefersReducedMotion, shouldWalkIn } from '../shared/motion.ts';
 import { mayShowScheduledMotivation, wantsMotivationTimer } from '../shared/motivation.ts';
+import { keepNudgeMirror, type NudgeMirror } from '../shared/nudge.ts';
 import { createPetSyncer, fmtClock, petTimer, timerLeftMs } from '../shared/petsync.ts';
 import { buildShieldPlan, validateIpOrCidr } from '../shared/shield.ts';
 import { playChime, setAmbientSound, stopAmbient } from '../shared/sound.ts';
@@ -403,6 +404,64 @@ function closeOpenNudge(): void {
   void dismissPetBubble(id);
 }
 
+/** The nudge shown in the main window and the tray too (see nudge.ts). */
+let nudgeMirror: NudgeMirror | null = null;
+/** Focus moved to the copy once already, the first time the main window came to the front. */
+let nudgeMirrorFocused = false;
+
+function setNudgeMirror(next: NudgeMirror | null): void {
+  if (next === nudgeMirror) return;
+  nudgeMirror = next;
+  nudgeMirrorFocused = false;
+  renderNudgeBanner();
+  syncTray(Date.now(), true);
+}
+
+/** The user answered the nudge (main window, tray or the pet): close it everywhere. */
+function answerNudge(): void {
+  closeOpenNudge();
+  setNudgeMirror(null);
+}
+
+function renderNudgeBanner(): void {
+  const banner = $('nudgeBanner');
+  const mirror = nudgeMirror;
+  if (!mirror) {
+    banner.hidden = true;
+    return;
+  }
+  const lang = state.settings.lang;
+  $('nudgeBannerText').textContent = mirror.text;
+  const button = (label: string, cls: string, onClick: () => void) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = cls;
+    b.textContent = label;
+    b.onclick = onClick;
+    return b;
+  };
+  const actions = [button(t(lang, 'backToWork'), 'btn-solid sm', answerNudge)];
+  if (mirror.offerBreak) actions.push(button(t(lang, 'break5'), 'btn-soft sm', handleBreak5));
+  const target = mirror.allowTarget;
+  if (target) {
+    actions.push(
+      button(t(lang, 'allowOnce'), 'btn-soft sm', () => {
+        answerNudge();
+        handleAllowTarget(target);
+      }),
+    );
+  }
+  $('nudgeBannerActions').replaceChildren(...actions);
+  banner.hidden = false;
+}
+
+/** Coming to the main window with a nudge waiting: move focus to it once, so it is read out. */
+function focusNudgeOnArrival(): void {
+  if (!nudgeMirror || nudgeMirrorFocused || document.hidden) return;
+  nudgeMirrorFocused = true;
+  $('nudgeBanner').focus();
+}
+
 async function triggerOverlayEvent(event: BrainEvent): Promise<void> {
   const pet = currentPet();
   if (!pet) return;
@@ -439,6 +498,11 @@ async function triggerOverlayEvent(event: BrainEvent): Promise<void> {
   const showId = await showPetOverlay(payload);
   // Any new bubble replaces the previous one; only a distraction nudge needs closing later.
   openNudge = event.kind === 'distracted' ? { id: showId } : null;
+  if (event.kind === 'distracted') {
+    setNudgeMirror({ text: reaction.text, offerBreak: reaction.offerBreak, allowTarget: reaction.allowTarget });
+  } else if (event.kind === 'back' || event.kind === 'done') {
+    setNudgeMirror(null);
+  }
   if (!isTauriEnv()) {
     const chime =
       event.kind === 'done'
@@ -606,6 +670,7 @@ function renderPreviewDesktopPet(glide = false): void {
     okBtn.className = 'btn-solid';
     okBtn.textContent = bp.offerBreak ? t(bp.lang, 'backToWork') : t(bp.lang, 'ok');
     okBtn.onclick = () => {
+      if (bp.offerBreak) setNudgeMirror(null);
       dismissPreviewBubbleAndWalkHome();
     };
     row.append(okBtn);
@@ -627,6 +692,7 @@ function renderPreviewDesktopPet(glide = false): void {
       allow.className = 'btn-soft';
       allow.textContent = t(bp.lang, 'allowOnce');
       allow.onclick = () => {
+        setNudgeMirror(null);
         if (bp.allowTarget) handleAllowTarget(bp.allowTarget);
         dismissPreviewBubbleAndWalkHome();
       };
@@ -1001,7 +1067,7 @@ function syncTray(now: number, force = false): void {
   const tip = session.done
     ? `pop_OUT · ${statusTxt}`
     : `pop_OUT · ${leftMin}${t(lang, 'minutesShort')} ${t(lang, 'remainingLabel')} · ${statusTxt}`;
-  void updateTrayState(tip, lang, session.status === 'paused', !session.done);
+  void updateTrayState(tip, lang, session.status === 'paused', !session.done, nudgeMirror !== null);
 }
 
 async function startNewSession(task: string, presetId: string, goalMin: number): Promise<void> {
@@ -1244,6 +1310,8 @@ function renderFocusView(): void {
   $('focusSetup').hidden = Boolean(session);
   $('focusRunning').hidden = !session || session.done;
   $('focusDone').hidden = !session?.done;
+  // Back on track, paused or stopped: the nudge copy goes away.
+  setNudgeMirror(keepNudgeMirror(nudgeMirror, session));
 
   renderSidebarCompanion();
   pushDesktopPetSync();
@@ -1302,7 +1370,10 @@ function renderFocusView(): void {
         })
       : t(lang, 'shieldRunBadgeWindow', { count: session.shieldBlocks ?? 0 });
   }
-  $('runStatusBadge').textContent = t(lang, `status_${session.status}` as Key);
+  // A live region: only touch it when the words change, or screen readers repeat it every second.
+  const statusText = t(lang, `status_${session.status}` as Key);
+  const badge = $('runStatusBadge');
+  if (badge.textContent !== statusText) badge.textContent = statusText;
   $('runTime').textContent = fmtClock(live);
   $('runLeft').textContent = `${fmtClock(Math.max(0, goal - live))} ${t(lang, 'remainingLabel')}`;
 
@@ -2496,6 +2567,7 @@ function renderAll(): void {
   renderInsights();
   renderSettingsView();
   renderAppNotice();
+  renderNudgeBanner();
   pushDesktopPetSync(true);
 }
 
@@ -2935,7 +3007,10 @@ function bindEvents(): void {
     }
   });
   window.addEventListener('blur', syncStill);
-  window.addEventListener('focus', syncStill);
+  window.addEventListener('focus', () => {
+    syncStill();
+    focusNudgeOnArrival();
+  });
   syncStill();
 }
 
@@ -3003,9 +3078,14 @@ async function init(): Promise<void> {
       if (cmd === 'toggle-pet') void setDesktopPetEnabled(!state.settings.desktopPetEnabled);
       if (cmd === 'test-pop') void handleTestPop();
       if (cmd === 'restore-shield') void handleRestoreOsShield();
+      if (cmd === 'dismiss-nudge') answerNudge();
+      if (cmd === 'break5') handleBreak5();
     });
     await onOverlayAction((ev) => {
+      // Answered on the pet: the copy in the main window and the tray goes too.
+      if (ev.action === 'dismiss') setNudgeMirror(null);
       if (ev.action === 'break5') handleBreak5();
+      if (ev.action === 'allow-once') setNudgeMirror(null);
       if (ev.action === 'allow-once' && ev.target) handleAllowTarget(ev.target);
       if (ev.action === 'toggle-pause') handleTogglePause();
       if (ev.action === 'reset-pos') void handleResetPetPosition();

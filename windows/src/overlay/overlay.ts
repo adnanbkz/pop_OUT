@@ -153,6 +153,7 @@ function applyPetSync(next: PositionedPetState): void {
   setLayoutAttrs(next.bubbleSide, next.vertical);
 
   petStage.title = t(next.lang, 'petDragHint');
+  dismissX.setAttribute('aria-label', t(next.lang, 'closeWindow'));
   qmOpen.textContent = t(next.lang, 'petMenuOpen');
   qmMotivate.textContent = t(next.lang, 'petMenuMotivate');
   qmPause.hidden = !next.hasSession;
@@ -169,13 +170,16 @@ function applyPetSync(next: PositionedPetState): void {
   }
 }
 
-function closeBubble(action: 'dismiss' | 'break5' | 'allow-once' = 'dismiss', target?: string | null): void {
+function closeBubble(
+  action: 'dismiss' | 'break5' | 'allow-once' = 'dismiss',
+  target?: string | null,
+  byUser = true,
+): void {
   clearTimeout(hideTimer);
   const myId = currentShowId;
   const rustId = shownBubbleId;
-  if (action !== 'dismiss') {
-    void sendOverlayAction(action, target);
-  }
+  // The main window shows the same nudge for keyboard users; tell it this one was answered here.
+  if (byUser && bubbleOpen) void sendOverlayAction(action, target);
   if (!bubbleOpen) return;
   bubble.classList.add('leaving');
   window.setTimeout(() => {
@@ -254,6 +258,7 @@ function showBubble(payload: PositionedOverlayPayload): void {
 
   applyDirection(payload.lang);
   document.documentElement.dataset.theme = payload.theme;
+  dismissX.setAttribute('aria-label', t(payload.lang, 'closeWindow'));
   bubbleOpen = true;
   bubble.classList.remove('leaving');
   bubble.hidden = false;
@@ -296,7 +301,7 @@ function showBubble(payload: PositionedOverlayPayload): void {
   playChime(chimeKind, payload.soundEnabled);
 
   if (payload.autoHide > 0) {
-    hideTimer = window.setTimeout(() => closeBubble('dismiss'), payload.autoHide * 1000);
+    hideTimer = window.setTimeout(() => closeBubble('dismiss', null, false), payload.autoHide * 1000);
   }
 }
 

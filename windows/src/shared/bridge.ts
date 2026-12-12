@@ -327,7 +327,13 @@ export async function sendOverlayAction(
   }
 }
 
-export async function updateTrayState(tooltip: string, lang: Lang, isPaused: boolean, hasSession: boolean): Promise<void> {
+export async function updateTrayState(
+  tooltip: string,
+  lang: Lang,
+  isPaused: boolean,
+  hasSession: boolean,
+  hasNudge = false,
+): Promise<void> {
   if (!isTauriEnv()) return;
   await invoke('update_tray', {
     tooltip,
@@ -337,9 +343,13 @@ export async function updateTrayState(tooltip: string, lang: Lang, isPaused: boo
       togglePet: t(lang, 'trayTogglePet'),
       testPop: t(lang, 'trayTestPop'),
       restoreShield: t(lang, 'trayRestoreShield'),
+      dismissNudge: t(lang, 'trayDismissNudge'),
+      break5: t(lang, 'trayBreak5'),
       quit: t(lang, 'trayQuit'),
     },
     hasSession,
+    isPaused,
+    hasNudge,
   }).catch(() => {});
 }
 
@@ -458,11 +468,11 @@ export async function onActiveWindowChanged(cb: (win: ActiveWindow) => void): Pr
   return listen<ActiveWindow>('win-active-changed', (e) => cb(e.payload));
 }
 
-export async function onTrayCommand(
-  cb: (cmd: 'toggle-pause' | 'test-pop' | 'toggle-pet' | 'restore-shield') => void,
-): Promise<UnlistenFn> {
+export type TrayCommand = 'toggle-pause' | 'test-pop' | 'toggle-pet' | 'restore-shield' | 'dismiss-nudge' | 'break5';
+
+export async function onTrayCommand(cb: (cmd: TrayCommand) => void): Promise<UnlistenFn> {
   if (!isTauriEnv()) return () => {};
-  return listen<'toggle-pause' | 'test-pop' | 'toggle-pet' | 'restore-shield'>('tray-command', (e) => cb(e.payload));
+  return listen<TrayCommand>('tray-command', (e) => cb(e.payload));
 }
 
 export async function onOverlayAction(

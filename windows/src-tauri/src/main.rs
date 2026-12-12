@@ -161,8 +161,15 @@ fn update_tray(
     tooltip: String,
     labels: TrayLabels,
     has_session: bool,
+    is_paused: Option<bool>,
+    has_nudge: Option<bool>,
 ) -> Result<(), String> {
-    tray::update_tray_state(&app, &tooltip, &labels, has_session)
+    let state = tray::TrayState {
+        has_session,
+        is_paused: is_paused.unwrap_or(false),
+        has_nudge: has_nudge.unwrap_or(false),
+    };
+    tray::update_tray_state(&app, &tooltip, &labels, state)
 }
 
 #[tauri::command]
