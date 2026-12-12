@@ -70,6 +70,8 @@ export class FakeBrowser {
     alarmsCreated: [] as { name: string; when: number; at: number }[],
     alarmsCleared: [] as { name: string; at: number }[],
     writes: 0,
+    /** Every storage key read, in order. */
+    reads: [] as string[],
     injected: [] as { tabId: number; text: string; mood: string; autoHide: number; sheetUrl: string }[],
     notified: [] as string[],
     idleIntervals: [] as number[],
@@ -95,6 +97,7 @@ export class FakeBrowser {
           async get(keys: string | string[] | null) {
             const out: Record<string, unknown> = {};
             const wanted = keys === null ? Object.keys(self.store) : [keys].flat();
+            self.log.reads.push(...wanted);
             for (const k of wanted) if (k in self.store) out[k] = structuredClone(self.store[k]);
             return out;
           },
@@ -107,11 +110,14 @@ export class FakeBrowser {
             }
             storageChanged.fire(changes, 'local');
           },
-          async remove(k: string) {
+          async remove(keys: string | string[]) {
             self.log.writes += 1;
-            const old = self.store[k];
-            delete self.store[k];
-            storageChanged.fire({ [k]: { oldValue: old } }, 'local');
+            const changes: Record<string, unknown> = {};
+            for (const k of [keys].flat()) {
+              changes[k] = { oldValue: self.store[k] };
+              delete self.store[k];
+            }
+            storageChanged.fire(changes, 'local');
           },
         },
       },

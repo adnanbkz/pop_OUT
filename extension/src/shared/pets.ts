@@ -99,8 +99,17 @@ export function importErrorText(e: unknown, lang: Lang): string {
   return `${t(lang, 'importFailed')} (${detail})`;
 }
 
-/** Load an image file and check it fits the grid; returns a normalized PNG data URL. */
-export async function normalizeSheet(file: Blob, manifest: PetManifest): Promise<string> {
+/** Imported pets are stored with cells this size: the bubble draws them at 96 px, sharp on 2× screens. */
+export const STORED_FRAME = 192;
+/** The largest picture stored for one pet, as a data: URL. All of pop_OUT's storage is about 10 MB. */
+export const MAX_SHEET_CHARS = 1_500_000;
+
+/**
+ * Load an image file, check it fits the grid, and shrink it for storage: cells of at most
+ * STORED_FRAME px, saved as WebP (a browser that can't write WebP gives PNG). A 1024×1280
+ * PNG of about 1 MB becomes a few hundred KB. Returns the picture and the manifest to store.
+ */
+export async function normalizeSheet(file: Blob, manifest: PetManifest): Promise<{ manifest: PetManifest; sheetUrl: string }> {
   const bitmap = await createImageBitmap(file).catch(() => {
     throw new PetImportError('badImage');
   });
@@ -112,16 +121,24 @@ export async function normalizeSheet(file: Blob, manifest: PetManifest): Promise
   if (Math.abs(ratio - wantRatio) / wantRatio > 0.05) {
     throw new PetImportError('badSheetSize', { w: bitmap.width, h: bitmap.height, wantW, wantH, cols: manifest.frames, rows });
   }
-  // Rescale to the exact size so frames line up, and cap the stored size.
-  const canvas = new OffscreenCanvas(wantW, wantH);
+  // Rescale to an exact grid so frames line up, never larger than the bubble needs.
+  const scale = Math.min(1, STORED_FRAME / Math.max(manifest.frameWidth, manifest.frameHeight));
+  const frameWidth = Math.max(1, Math.round(manifest.frameWidth * scale));
+  const frameHeight = Math.max(1, Math.round(manifest.frameHeight * scale));
+  const canvas = new OffscreenCanvas(frameWidth * manifest.frames, frameHeight * rows);
   const ctx = canvas.getContext('2d')!;
-  ctx.drawImage(bitmap, 0, 0, wantW, wantH);
-  const blob = await canvas.convertToBlob({ type: 'image/png' });
-  return await new Promise((resolve) => {
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  const blob = await canvas.convertToBlob({ type: 'image/webp', quality: 0.9 });
+  const sheetUrl = await new Promise<string>((resolve, reject) => {
     const r = new FileReader();
     r.onload = () => resolve(r.result as string);
+    r.onerror = () => reject(r.error);
     r.readAsDataURL(blob);
   });
+  if (sheetUrl.length > MAX_SHEET_CHARS) throw new PetImportError('sheetTooBig');
+  return { manifest: { ...manifest, frameWidth, frameHeight }, sheetUrl };
 }
 
 /** Bytes to base64, in chunks so a large image doesn't overflow the call stack. */

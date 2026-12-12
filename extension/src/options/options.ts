@@ -185,8 +185,8 @@ function bindPets(): void {
       const manifest = validateManifest(
         jsonFile ? JSON.parse(await jsonFile.text()) : defaultManifestFromName(sheetFile.name),
       );
-      const sheetUrl = await normalizeSheet(sheetFile, manifest);
-      await addCustomPet({ manifest, sheetUrl, builtin: false });
+      const stored = await normalizeSheet(sheetFile, manifest);
+      await addCustomPet({ ...stored, builtin: false });
       out.textContent = t(settings.lang, 'importOk');
       await renderPets();
     } catch (e) {

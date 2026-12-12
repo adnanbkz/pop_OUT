@@ -167,6 +167,64 @@ test('websites cannot detect pop_OUT, and the pet still draws on a strict page',
   await page.close();
 });
 
+// EXT-14: the Kuma sheet (a 949 KB PNG) used to take 1.3 MB of storage; the 8th import filled it.
+test('an imported 1024×1280 sheet is stored as a small WebP with 192 px cells', async () => {
+  const opt = await open(`chrome-extension://${extId}/options/options.html`);
+  await opt.waitForSelector('.petCard');
+  // A sprite-like sheet with shading and texture, about 1.4 MB as PNG, made on the spot.
+  const png = await opt.evaluate(async () => {
+    const c = new OffscreenCanvas(1024, 1280);
+    const g = c.getContext('2d')!;
+    let seed = 1;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let r = 0; r < 5; r++) {
+      for (let f = 0; f < 4; f++) {
+        const x = f * 256 + 128;
+        const y = r * 256 + 140 + f * 3;
+        const shade = g.createRadialGradient(x - 30, y - 30, 10, x, y, 100);
+        shade.addColorStop(0, `hsl(${r * 60} 80% 75%)`);
+        shade.addColorStop(1, `hsl(${r * 60 + 30} 70% 35%)`);
+        g.fillStyle = shade;
+        g.beginPath();
+        g.ellipse(x, y, 95, 100, 0, 0, Math.PI * 2);
+        g.fill();
+        for (let i = 0; i < 2500; i++) {
+          const a = rnd() * Math.PI * 2;
+          const d = rnd() * 90;
+          g.fillStyle = `rgba(${(rnd() * 255) | 0},${(rnd() * 255) | 0},${(rnd() * 255) | 0},0.35)`;
+          g.fillRect(x + Math.cos(a) * d, y + Math.sin(a) * d, 3, 3);
+        }
+      }
+    }
+    const bytes = new Uint8Array(await (await c.convertToBlob({ type: 'image/png' })).arrayBuffer());
+    let binary = '';
+    for (const b of bytes) binary += String.fromCharCode(b);
+    return btoa(binary);
+  });
+  const input = Buffer.from(png, 'base64');
+  assert.ok(input.length > 1_000_000, `a big input (${input.length} bytes)`);
+  await opt.setInputFiles('#petSheet', { name: 'Blobby.png', mimeType: 'image/png', buffer: input });
+  await opt.click('#importBtn');
+  await waitFor('the import', () => opt.textContent('#importMsg'), (text) => !!text);
+  assert.equal(await opt.textContent('#importMsg'), 'Pet added!');
+
+  const stored = await probe.evaluate(async () => ({
+    sheet: (await chrome.storage.local.get('pet:blobby'))['pet:blobby'] as string,
+    bytes: await chrome.storage.local.getBytesInUse('pet:blobby'),
+    index: (await chrome.storage.local.get('petIndex')).petIndex,
+    oldList: (await chrome.storage.local.get('customPets')).customPets,
+  }));
+  assert.match(stored.sheet, /^data:image\/webp;base64,/);
+  assert.ok(stored.bytes < 400_000, `stored ${stored.bytes} bytes`);
+  assert.equal(stored.index[0].frameWidth, 192);
+  assert.equal(stored.oldList, undefined);
+
+  // Clean up through the page, which also checks Remove deletes the picture.
+  await opt.locator('.petCard', { hasText: 'Blobby' }).locator('button.danger').click();
+  await waitFor('the removal', () => probe.evaluate(() => chrome.storage.local.getBytesInUse('pet:blobby')), (n) => n === 0);
+  await opt.close();
+});
+
 // EXT-13: the built-in presets used to read "Work / Study / Project" in the Spanish popup.
 test('the Spanish popup names the built-in presets in Spanish', async () => {
   await probe.evaluate(async () => {

@@ -74,6 +74,7 @@ const en = {
   badImage: "This image couldn't be opened. Use a PNG or WebP file.",
   badPetJson: "This pet.json can't be used: it is damaged or missing fields. Use the one the AI made from the prompt above.",
   storageFull: "There's no room left for another pet. Remove one you don't use and try again.",
+  sheetTooBig: 'This picture has too much detail to store. Try one with a plain transparent background.',
   importFailed: "Couldn't add the pet.",
 } as const;
 
@@ -151,6 +152,7 @@ const es: Record<Key, string> = {
   badImage: 'No se pudo abrir la imagen. Usa un archivo PNG o WebP.',
   badPetJson: 'Este pet.json no sirve: está dañado o le faltan campos. Usa el que hizo la IA con el prompt de arriba.',
   storageFull: 'No queda espacio para otra mascota. Quita una que no uses y vuelve a intentarlo.',
+  sheetTooBig: 'Esta imagen tiene demasiado detalle para guardarla. Prueba con una de fondo transparente liso.',
   importFailed: 'No se pudo añadir la mascota.',
 };
 
