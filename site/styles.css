@@ -189,6 +189,11 @@ a:focus-visible {
 
 /* ==================== STICKY FROSTED NAVBAR ==================== */
 
+/* In-page jumps (#pets, #download) stop below the sticky header (about 70 px tall) instead of under it. */
+section[id] {
+  scroll-margin-top: 84px;
+}
+
 .navbar {
   position: sticky;
   top: 0;

@@ -64,3 +64,28 @@ test.describe('Arabic', () => {
     await expect(page.locator('#desktopStage')).toHaveAttribute('dir', 'ltr');
   });
 });
+
+test.describe('in-page jumps', () => {
+  // Reduced motion makes the jump instant, so we can measure where it lands.
+  test.use({ reducedMotion: 'reduce' });
+
+  const gap = (page, target) => page.evaluate((t) => Math.round(document.querySelector(t).getBoundingClientRect().top - document.getElementById('navbar').getBoundingClientRect().bottom), target);
+
+  test('section headings land below the sticky header (SIT-19)', async ({ page }) => {
+    await page.goto(SITE);
+    await page.click('.nav-link[href="#pets"]');
+    expect(await gap(page, '#pets .section-title')).toBeGreaterThanOrEqual(8);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.click('.nav-cta');
+    expect(await gap(page, '.download-capsule')).toBeGreaterThanOrEqual(8);
+  });
+
+  test('also on a phone (SIT-19)', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(SITE);
+    await page.click('.hero-actions a[href="#download"]');
+    expect(await gap(page, '.download-capsule')).toBeGreaterThanOrEqual(8);
+    await page.evaluate(() => { location.hash = '#pets'; });
+    expect(await gap(page, '#pets .section-title')).toBeGreaterThanOrEqual(8);
+  });
+});
