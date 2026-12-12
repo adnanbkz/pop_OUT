@@ -20,6 +20,30 @@ final class PopOutUITests: XCTestCase {
         app.launch()
     }
 
+    /// A button whose label contains `text` (a symbol next to the text may add a word).
+    private func button(_ text: String) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+    }
+
+    /// Taps "Start Focus" and answers iOS's notification question if it shows up.
+    private func startFocus() {
+        let start = button("Start Focus")
+        XCTAssertTrue(start.waitForExistence(timeout: 5))
+        start.tap()
+        let alert = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
+        if alert.waitForExistence(timeout: 3) {
+            alert.buttons.element(boundBy: 0).tap()
+        }
+        XCTAssertTrue(button("End Session").waitForExistence(timeout: 5))
+    }
+
+    /// Closes a confirmation dialog without choosing. Newer iOS shows it as a popover with no
+    /// Cancel button (a tap outside closes it); older iOS shows a sheet with Cancel.
+    private func dismissDialog() {
+        let outside = app.otherElements["PopoverDismissRegion"]
+        if outside.exists { outside.tap() } else { app.buttons["Cancel"].tap() }
+    }
+
     private func openTab(_ name: String) {
         let tab = app.tabBars.buttons[name]
         XCTAssertTrue(tab.waitForExistence(timeout: 10), "tab \(name)")
@@ -56,5 +80,40 @@ final class PopOutUITests: XCTestCase {
         XCTAssertTrue(timerOnly.isSelected)
         XCTAssertTrue(app.staticTexts["A focus timer with your pet. Nothing is blocked."].exists)
         XCTAssertFalse(app.staticTexts["Needs a real iPhone"].exists)
+    }
+
+    // MARK: - IOS-27: deleting a profile asks first, and never during its session
+
+    func testDeletingAProfileAsksFirstAndNeverDuringItsSession() {
+        launch()
+        openTab("Profiles")
+        app.buttons["New Profile"].tap()
+        let name = app.textFields.firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.tap()
+        name.typeText("Gym")
+        app.buttons["Add"].tap()
+
+        let trash = app.buttons["Delete profile"]
+        XCTAssertTrue(trash.waitForExistence(timeout: 5))
+        trash.tap()
+        XCTAssertTrue(app.staticTexts["Delete Gym?"].waitForExistence(timeout: 5))
+        dismissDialog()
+        XCTAssertTrue(trash.waitForExistence(timeout: 5), "nothing is deleted without a yes")
+
+        // A session runs on Gym: its profile can't be deleted.
+        openTab("Focus")
+        startFocus()
+        openTab("Profiles")
+        XCTAssertTrue(button("Gym").waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Delete profile"].exists)
+
+        openTab("Focus")
+        button("End Session").tap()
+        openTab("Profiles")
+        XCTAssertTrue(trash.waitForExistence(timeout: 5))
+        trash.tap()
+        app.buttons["Delete"].tap()
+        XCTAssertFalse(button("Gym").waitForExistence(timeout: 2))
     }
 }

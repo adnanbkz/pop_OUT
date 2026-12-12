@@ -16,6 +16,8 @@ struct PresetsView: View {
     @State private var pickerKind: ShieldPickKind?
     /// A profile tapped during a session: ask whether the session should move to it.
     @State private var pendingSessionSwitch: Preset?
+    /// The profile whose trash button was tapped: ask before deleting it.
+    @State private var pendingDelete: Preset?
 
     private var activePreset: Preset { runtime.activePreset }
 
@@ -28,9 +30,10 @@ struct PresetsView: View {
                         .font(.system(size: 26, weight: .bold))
                         .foregroundStyle(palette.textPrimary)
                     Spacer()
-                    if runtime.presets.count > 1 && activePreset.id.hasPrefix("custom_") {
+                    // Hidden while a session runs on this profile; asks before deleting.
+                    if runtime.canDeletePreset(activePreset.id) {
                         Button(role: .destructive) {
-                            runtime.deletePreset(activePreset.id)
+                            pendingDelete = activePreset
                         } label: {
                             Image(systemName: "trash")
                                 .font(.system(size: 16, weight: .semibold))
@@ -38,7 +41,23 @@ struct PresetsView: View {
                                 .frame(width: 44, height: 44)
                         }
                         .buttonStyle(.plain)
+                        .accessibilityLabel(I18n.t(lang, "a11y_delete_profile"))
                     }
+                }
+                .confirmationDialog(
+                    I18n.t(lang, "presets_delete_title")
+                        .replacingOccurrences(of: "{name}", with: pendingDelete.map(runtime.localizedPresetTitle) ?? ""),
+                    isPresented: Binding(
+                        get: { pendingDelete != nil },
+                        set: { if !$0 { pendingDelete = nil } }
+                    ),
+                    titleVisibility: .visible,
+                    presenting: pendingDelete
+                ) { preset in
+                    Button(I18n.t(lang, "presets_delete"), role: .destructive) { runtime.deletePreset(preset.id) }
+                    Button(I18n.t(lang, "cancel"), role: .cancel) {}
+                } message: { _ in
+                    Text(I18n.t(lang, "presets_delete_message"))
                 }
 
                 // Profile Selector Strip + "+" Pill
@@ -81,6 +100,7 @@ struct PresetsView: View {
                                 .overlay(Capsule().strokeBorder(palette.border, lineWidth: 1))
                         }
                         .buttonStyle(.plain)
+                        .accessibilityLabel(I18n.t(lang, "presets_add_profile"))
                     }
                 }
                 .confirmationDialog(

@@ -440,6 +440,15 @@ public enum SessionFlow {
             ?? AppCatalog.defaultPresets()[0]
     }
 
+    /// A profile can be deleted when it is one of the user's own, it isn't the last one, and
+    /// no running session uses it (the session's shields, alerts and Live Activity follow it).
+    public static func canDeletePreset(_ id: String, presets: [Preset], runningPresetId: String?) -> Bool {
+        id.hasPrefix("custom_")
+            && presets.count > 1
+            && presets.contains { $0.id == id }
+            && runningPresetId != id
+    }
+
     /// The alerts a running session needs from now on: the end of a break, the halfway point
     /// and the goal, at the real times they will happen (breaks included).
     public static func alerts(for session: FocusSession, lang: Lang, petName: String, nowMs: Int64) -> [SessionAlert] {

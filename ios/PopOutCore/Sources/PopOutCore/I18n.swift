@@ -119,7 +119,10 @@ public enum I18n {
         "shield_mode_strict_desc": "Screen Time covers every app except the ones you allow.",
         "presets_picks_shielded": "Apps to shield",
         "presets_picks_allowed": "Apps you can still use",
-        "presets_enable_screentime": "Enable Screen Time"
+        "presets_enable_screentime": "Enable Screen Time",
+        "presets_delete_title": "Delete {name}?",
+        "presets_delete_message": "This profile and its Screen Time picks will be removed from this iPhone.",
+        "a11y_delete_profile": "Delete profile"
     ]
 
     private static let es: [String: String] = [
@@ -240,7 +243,10 @@ public enum I18n {
         "shield_mode_strict_desc": "Tiempo de uso cubre todas las apps salvo las que permitas.",
         "presets_picks_shielded": "Apps que bloquear",
         "presets_picks_allowed": "Apps que puedes usar",
-        "presets_enable_screentime": "Activar Tiempo de uso"
+        "presets_enable_screentime": "Activar Tiempo de uso",
+        "presets_delete_title": "¿Eliminar {name}?",
+        "presets_delete_message": "Este perfil y sus apps elegidas en Tiempo de uso se borrarán de este iPhone.",
+        "a11y_delete_profile": "Eliminar perfil"
     ]
 
     private static let zh: [String: String] = [
@@ -361,7 +367,10 @@ public enum I18n {
         "shield_mode_strict_desc": "“屏幕使用时间”会遮挡除你允许的应用之外的所有应用。",
         "presets_picks_shielded": "要屏蔽的应用",
         "presets_picks_allowed": "仍可使用的应用",
-        "presets_enable_screentime": "开启屏幕使用时间"
+        "presets_enable_screentime": "开启屏幕使用时间",
+        "presets_delete_title": "删除“{name}”？",
+        "presets_delete_message": "此模式及其在“屏幕使用时间”中选择的应用将从这台 iPhone 上移除。",
+        "a11y_delete_profile": "删除模式"
     ]
 
     private static let ar: [String: String] = [
@@ -482,7 +491,10 @@ public enum I18n {
         "shield_mode_strict_desc": "تغطي «مدة استخدام الجهاز» كل التطبيقات ما عدا التي تسمح بها.",
         "presets_picks_shielded": "تطبيقات للحجب",
         "presets_picks_allowed": "تطبيقات يمكنك استخدامها",
-        "presets_enable_screentime": "تفعيل مدة استخدام الجهاز"
+        "presets_enable_screentime": "تفعيل مدة استخدام الجهاز",
+        "presets_delete_title": "حذف {name}؟",
+        "presets_delete_message": "سيُحذف هذا الملف والتطبيقات التي اخترتها له في «مدة استخدام الجهاز» من هذا الـ iPhone.",
+        "a11y_delete_profile": "حذف الملف"
     ]
 
     private static let fr: [String: String] = [
@@ -603,7 +615,10 @@ public enum I18n {
         "shield_mode_strict_desc": "Temps d'écran masque toutes les apps sauf celles que vous autorisez.",
         "presets_picks_shielded": "Apps à bloquer",
         "presets_picks_allowed": "Apps toujours permises",
-        "presets_enable_screentime": "Activer Temps d'écran"
+        "presets_enable_screentime": "Activer Temps d'écran",
+        "presets_delete_title": "Supprimer {name} ?",
+        "presets_delete_message": "Ce profil et ses apps choisies dans Temps d'écran seront supprimés de cet iPhone.",
+        "a11y_delete_profile": "Supprimer le profil"
     ]
 
     private static let tables: [Lang: [String: String]] = [

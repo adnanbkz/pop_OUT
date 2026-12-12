@@ -652,4 +652,18 @@ final class LiveActivityPhaseTests: XCTestCase {
         XCTAssertNil(ShieldResumeWindow.plan(forActivityName: ShieldReleaseWindow.activityName),
                      "the release window never shields")
     }
+
+    // MARK: - IOS-27: deleting a profile
+
+    func testOnlyAnUnusedCustomProfileCanBeDeleted() {
+        let custom = Preset(id: "custom_ab12", name: "Gym", iconKey: "bolt", accentHex: 0, allowApps: [], distractApps: [], blockApps: [], blockIps: [])
+        let presets = AppCatalog.defaultPresets() + [custom]
+        XCTAssertTrue(SessionFlow.canDeletePreset("custom_ab12", presets: presets, runningPresetId: nil))
+        XCTAssertTrue(SessionFlow.canDeletePreset("custom_ab12", presets: presets, runningPresetId: "code"))
+        XCTAssertFalse(SessionFlow.canDeletePreset("custom_ab12", presets: presets, runningPresetId: "custom_ab12"),
+                       "the running session's profile stays")
+        XCTAssertFalse(SessionFlow.canDeletePreset("code", presets: presets, runningPresetId: nil), "built-in profiles stay")
+        XCTAssertFalse(SessionFlow.canDeletePreset("custom_ab12", presets: [custom], runningPresetId: nil), "the last one stays")
+        XCTAssertFalse(SessionFlow.canDeletePreset("custom_gone", presets: presets, runningPresetId: nil))
+    }
 }

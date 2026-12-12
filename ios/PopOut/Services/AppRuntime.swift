@@ -255,8 +255,13 @@ final class AppRuntime {
         saveNow()
     }
 
+    /// Whether the trash button may show for this profile (see SessionFlow.canDeletePreset).
+    func canDeletePreset(_ id: String) -> Bool {
+        SessionFlow.canDeletePreset(id, presets: presets, runningPresetId: sessionInfo.active ? sessionInfo.presetId : nil)
+    }
+
     func deletePreset(_ id: String) {
-        guard presets.count > 1 else { return }
+        guard canDeletePreset(id) else { return }
         presets.removeAll { $0.id == id }
         if activePresetId == id {
             activePresetId = presets.first?.id ?? "code"
