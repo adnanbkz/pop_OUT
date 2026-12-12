@@ -13,6 +13,10 @@ struct PetsView: View {
     @State private var selectedStyle: PetArtStyle? = nil
     @State private var pickedPhoto: PhotosPickerItem?
     @State private var copiedPrompt = false
+    /// Why the picked picture can't be a pet (a string key), shown as an alert.
+    @State private var importErrorKey: String?
+    /// The imported pet whose "Delete" was chosen: ask before deleting it.
+    @State private var pendingDelete: PetDescriptor?
 
     private var filteredPets: [PetDescriptor] {
         guard let selectedStyle else { return runtime.allPets }
@@ -149,7 +153,31 @@ struct PetsView: View {
                             )
                         }
                         .buttonStyle(.plain)
+                        // Imported pets can be deleted (long press, or a VoiceOver action).
+                        .contextMenu {
+                            if !pet.isBuiltIn {
+                                Button(role: .destructive) {
+                                    pendingDelete = pet
+                                } label: {
+                                    Label(I18n.t(lang, "pets_delete"), systemImage: "trash")
+                                }
+                            }
+                        }
                     }
+                }
+                .confirmationDialog(
+                    I18n.t(lang, "pets_delete_title").replacingOccurrences(of: "{name}", with: pendingDelete?.name ?? ""),
+                    isPresented: Binding(
+                        get: { pendingDelete != nil },
+                        set: { if !$0 { pendingDelete = nil } }
+                    ),
+                    titleVisibility: .visible,
+                    presenting: pendingDelete
+                ) { pet in
+                    Button(I18n.t(lang, "presets_delete"), role: .destructive) { runtime.deleteCustomPet(pet.id) }
+                    Button(I18n.t(lang, "cancel"), role: .cancel) {}
+                } message: { _ in
+                    Text(I18n.t(lang, "pets_delete_message"))
                 }
 
                 // Dynamic Island + Draggable Pet Native Controls
@@ -200,7 +228,9 @@ struct PetsView: View {
                         guard let item else { return }
                         Task {
                             if let data = try? await item.loadTransferable(type: Data.self) {
-                                runtime.importCustomSprite(data: data)
+                                importErrorKey = runtime.importCustomSprite(data: data)?.messageKey
+                            } else {
+                                importErrorKey = "pets_err_unreadable"
                             }
                             pickedPhoto = nil
                         }
@@ -232,5 +262,16 @@ struct PetsView: View {
             .padding(.bottom, 24)
         }
         .background(palette.bg.ignoresSafeArea())
+        .alert(
+            I18n.t(lang, "pets_err_title"),
+            isPresented: Binding(
+                get: { importErrorKey != nil },
+                set: { if !$0 { importErrorKey = nil } }
+            )
+        ) {
+            Button(I18n.t(lang, "done"), role: .cancel) {}
+        } message: {
+            Text(I18n.t(lang, importErrorKey ?? "pets_err_unreadable"))
+        }
     }
 }

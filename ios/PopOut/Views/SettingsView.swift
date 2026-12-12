@@ -8,6 +8,7 @@ struct SettingsView: View {
     @Environment(\.appLang) private var lang
 
     @State private var liftedNotice = false
+    @State private var confirmResetStats = false
 
     private let themeEntries: [(AppThemeMode, String)] = [
         (.auto, "theme_auto"),
@@ -147,6 +148,33 @@ struct SettingsView: View {
                     .background(Capsule().strokeBorder(palette.danger.opacity(0.65), lineWidth: 1.2))
                 }
                 .buttonStyle(.plain)
+
+                // Erase the focus history kept on this iPhone, after a yes.
+                Button {
+                    confirmResetStats = true
+                } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: "chart.bar.xaxis")
+                            .font(.system(size: 15, weight: .semibold))
+                        Text(I18n.t(lang, "settings_reset_stats"))
+                            .font(.system(size: 14, weight: .semibold))
+                    }
+                    .foregroundStyle(palette.textSecondary)
+                    .frame(maxWidth: .infinity)
+                    .frame(minHeight: 48)
+                    .background(Capsule().strokeBorder(palette.border, lineWidth: 1.2))
+                }
+                .buttonStyle(.plain)
+                .confirmationDialog(
+                    I18n.t(lang, "settings_reset_stats_title"),
+                    isPresented: $confirmResetStats,
+                    titleVisibility: .visible
+                ) {
+                    Button(I18n.t(lang, "settings_reset_confirm"), role: .destructive) { runtime.resetStatistics() }
+                    Button(I18n.t(lang, "cancel"), role: .cancel) {}
+                } message: {
+                    Text(I18n.t(lang, "settings_reset_stats_message"))
+                }
 
                 // 100% Local Offline Privacy Badge
                 HStack(spacing: 6) {

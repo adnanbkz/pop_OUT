@@ -27,6 +27,10 @@ final class SpriteSheetCache {
         return cg
     }
 
+    func evict(petId: String) {
+        cache[petId] = nil
+    }
+
     func croppedFrame(sheet: CGImage, col: Int, row: Int) -> CGImage? {
         let fw = sheet.width / 4
         let fh = sheet.height / 5

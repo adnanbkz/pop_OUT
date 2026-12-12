@@ -152,4 +152,18 @@ final class PopOutUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["Top Distractions"].exists)
         XCTAssertFalse(app.staticTexts["Shielded"].exists)
     }
+
+    // MARK: - IOS-21: statistics can be erased in the app, after a yes
+
+    func testResetStatisticsAsksFirst() {
+        launch()
+        openTab("Settings")
+        let reset = button("Reset statistics")
+        XCTAssertTrue(reset.waitForExistence(timeout: 15))
+        reset.tap()
+        XCTAssertTrue(app.staticTexts["Reset statistics?"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["Reset"].exists)
+        dismissDialog()
+        XCTAssertFalse(app.staticTexts["Reset statistics?"].waitForExistence(timeout: 2))
+    }
 }

@@ -63,39 +63,65 @@ final class LocalStore {
         customPetsDirectory.appendingPathComponent(fileName)
     }
 
-    func importCustomSprite(data: Data, name: String) -> PetDescriptor? {
-        guard let image = UIImage(data: data) else { return nil }
-        let maxW: CGFloat = 1024
-        let maxH: CGFloat = 1280
-        let finalImage: UIImage
-        if image.size.width > maxW || image.size.height > maxH {
-            let scale = min(maxW / image.size.width, maxH / image.size.height)
-            let newSize = CGSize(width: floor(image.size.width * scale), height: floor(image.size.height * scale))
-            let renderer = UIGraphicsImageRenderer(size: newSize)
-            finalImage = renderer.image { _ in
-                image.draw(in: CGRect(origin: .zero, size: newSize))
+    enum SpriteImportError: Error, Equatable {
+        case unreadable
+        case tooSmall
+        case wrongShape
+        case saveFailed
+
+        var messageKey: String {
+            switch self {
+            case .unreadable, .saveFailed: return "pets_err_unreadable"
+            case .tooSmall: return "pets_err_small"
+            case .wrongShape: return "pets_err_shape"
             }
-        } else {
-            finalImage = image
+        }
+    }
+
+    /// Saves a picked picture as a pet if it is a 4 × 5 sprite sheet, scaled down to at most
+    /// 1024 × 1280 pixels.
+    func importCustomSprite(data: Data, name: String) -> Result<PetDescriptor, SpriteImportError> {
+        guard let image = UIImage(data: data) else { return .failure(.unreadable) }
+        // Pixels, with the photo's orientation applied.
+        let width = Int(image.size.width * image.scale)
+        let height = Int(image.size.height * image.scale)
+        switch SpriteSheetSpec.problem(width: width, height: height) {
+        case .tooSmall: return .failure(.tooSmall)
+        case .wrongShape: return .failure(.wrongShape)
+        case nil: break
         }
 
-        guard let pngData = finalImage.pngData() else { return nil }
+        let target = SpriteSheetSpec.storedSize(width: width, height: height)
+        let size = CGSize(width: target.width, height: target.height)
+        // Scale 1: one point is one pixel. The default format uses the screen's scale (3x on
+        // most iPhones), which saved a sheet 9 times bigger than intended.
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let renderer = UIGraphicsImageRenderer(size: size, format: format)
+        let pngData = renderer.pngData { _ in
+            image.draw(in: CGRect(origin: .zero, size: size))
+        }
+
         let id = "custom_\(UUID().uuidString.prefix(8).lowercased())"
         let fileName = "\(id).png"
-        let dst = customSpriteURL(fileName: fileName)
         do {
-            try pngData.write(to: dst, options: [.atomic])
-            // The caller always passes a localized name, so there is no English fallback here.
-            return PetDescriptor(
-                id: id,
-                name: String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(18)),
-                taglineKey: "pet_custom_tag",
-                bundleResourceName: nil,
-                customFileName: fileName,
-                isBuiltIn: false
-            )
+            try pngData.write(to: customSpriteURL(fileName: fileName), options: [.atomic])
         } catch {
-            return nil
+            return .failure(.saveFailed)
         }
+        // The caller always passes a localized name, so there is no English fallback here.
+        return .success(PetDescriptor(
+            id: id,
+            name: String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(18)),
+            taglineKey: "pet_custom_tag",
+            bundleResourceName: nil,
+            customFileName: fileName,
+            isBuiltIn: false
+        ))
+    }
+
+    /// Removes an imported pet's picture from the phone.
+    func deleteCustomSprite(fileName: String) {
+        try? FileManager.default.removeItem(at: customSpriteURL(fileName: fileName))
     }
 }

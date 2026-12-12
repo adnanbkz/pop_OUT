@@ -283,13 +283,41 @@ final class AppRuntime {
         saveNow()
     }
 
-    func importCustomSprite(data: Data) {
+    /// Adds a picked picture as a pet and selects it. Returns why it can't, if it can't.
+    @discardableResult
+    func importCustomSprite(data: Data) -> LocalStore.SpriteImportError? {
         // Imported pets are numbered in the app's language ("Mascota 2").
         let name = I18n.t(settings.lang, "pet_default_name")
             .replacingOccurrences(of: "{n}", with: String(customPets.count + 1))
-        guard let created = store.importCustomSprite(data: data, name: name) else { return }
-        customPets.append(created)
-        settings.petId = created.id
+        switch store.importCustomSprite(data: data, name: name) {
+        case .failure(let error):
+            return error
+        case .success(let created):
+            customPets.append(created)
+            saveNow()
+            updateSettings { $0.petId = created.id }
+            return nil
+        }
+    }
+
+    /// Deletes an imported pet and its picture. If it was the chosen pet, Pip takes over.
+    func deleteCustomPet(_ id: String) {
+        guard let pet = customPets.first(where: { $0.id == id }) else { return }
+        customPets.removeAll { $0.id == id }
+        if let fileName = pet.customFileName { store.deleteCustomSprite(fileName: fileName) }
+        SpriteSheetCache.shared.evict(petId: id)
+        saveNow()
+        if settings.petId == id {
+            updateSettings { $0.petId = AppCatalog.builtInPets[0].id }
+        }
+    }
+
+    /// Erases the focus history kept on this iPhone (days, streak, sessions, the last summary).
+    /// A running session keeps going and counts from now on.
+    func resetStatistics() {
+        exactStats = [:]
+        stats = [:]
+        lastSessionSummary = nil
         saveNow()
     }
 

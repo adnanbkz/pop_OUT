@@ -1,8 +1,9 @@
 import ActivityKit
 import FamilyControls
+import ImageIO
 import Observation
-import UserNotifications
 import PopOutCore
+import UIKit
 import UserNotifications
 import XCTest
 @testable import PopOut
@@ -286,5 +287,71 @@ final class AppRuntimeTests: XCTestCase {
         runtime.finishOnboarding()
         let reloaded = AppRuntime(store: LocalStore(directory: directory))
         XCTAssertTrue(reloaded.settings.onboardingDone)
+    }
+
+    // MARK: - IOS-21: importing, deleting pets and erasing stats
+
+    private func png(width: Int, height: Int) -> Data {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        return UIGraphicsImageRenderer(size: CGSize(width: width, height: height), format: format).pngData { ctx in
+            UIColor.systemTeal.setFill()
+            ctx.fill(CGRect(x: 0, y: 0, width: width, height: height))
+        }
+    }
+
+    private func pixelSize(of url: URL) -> (Int, Int)? {
+        guard let src = CGImageSourceCreateWithURL(url as CFURL, nil),
+              let props = CGImageSourceCopyPropertiesAtIndex(src, 0, nil) as? [CFString: Any],
+              let w = props[kCGImagePropertyPixelWidth] as? Int,
+              let h = props[kCGImagePropertyPixelHeight] as? Int else { return nil }
+        return (w, h)
+    }
+
+    func testABigSheetIsSavedAt1024By1280NotAtTheScreensScale() throws {
+        let runtime = launch()
+        XCTAssertNil(runtime.importCustomSprite(data: png(width: 2048, height: 2560)))
+        let pet = try XCTUnwrap(runtime.customPets.last)
+        XCTAssertEqual(runtime.settings.petId, pet.id, "the new pet is chosen")
+        let size = try XCTUnwrap(pixelSize(of: XCTUnwrap(runtime.customSpriteURL(for: pet))))
+        XCTAssertEqual(size.0, 1024)
+        XCTAssertEqual(size.1, 1280)
+    }
+
+    func testPicturesThatArentSpriteSheetsAreRefused() {
+        let runtime = launch()
+        XCTAssertEqual(runtime.importCustomSprite(data: png(width: 1200, height: 1200)), .wrongShape)
+        XCTAssertEqual(runtime.importCustomSprite(data: png(width: 120, height: 150)), .tooSmall)
+        XCTAssertEqual(runtime.importCustomSprite(data: Data("not a picture".utf8)), .unreadable)
+        XCTAssertTrue(runtime.customPets.isEmpty)
+    }
+
+    func testDeletingAPetRemovesItsPictureAndPipTakesOver() throws {
+        let runtime = launch()
+        runtime.importCustomSprite(data: png(width: 512, height: 640))
+        let pet = try XCTUnwrap(runtime.customPets.last)
+        let url = try XCTUnwrap(runtime.customSpriteURL(for: pet))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: url.path))
+
+        runtime.deleteCustomPet(pet.id)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: url.path))
+        XCTAssertTrue(runtime.customPets.isEmpty)
+        XCTAssertEqual(runtime.settings.petId, "pip")
+        XCTAssertTrue(AppRuntime(store: LocalStore(directory: directory)).customPets.isEmpty, "saved")
+    }
+
+    func testResetStatisticsErasesTheHistory() {
+        let runtime = launch()
+        runtime.startFocusSession(task: "", durationMin: 25)
+        runtime.now = { Date().addingTimeInterval(120) }
+        runtime.stopFocusSession()
+        XCTAssertFalse(runtime.stats.isEmpty)
+        XCTAssertNotNil(runtime.lastSessionSummary)
+
+        runtime.resetStatistics()
+        XCTAssertTrue(runtime.stats.isEmpty)
+        XCTAssertNil(runtime.lastSessionSummary)
+        let reloaded = AppRuntime(store: LocalStore(directory: directory))
+        XCTAssertTrue(reloaded.stats.isEmpty, "erased from the saved file too")
     }
 }

@@ -135,7 +135,18 @@ public enum I18n {
         "insights_avg_session": "Average session",
         "insights_goals_reached": "Goals reached",
         "insights_x_of_y": "{done} of {total}",
-        "summary_goal": "Goal"
+        "summary_goal": "Goal",
+        "pets_err_title": "Can't use this image",
+        "pets_err_unreadable": "That image couldn't be opened.",
+        "pets_err_small": "The image is too small. A sprite sheet needs at least 256 × 320 pixels.",
+        "pets_err_shape": "This doesn't look like a 4 × 5 sprite sheet. It should be 4 frames wide and 5 rows tall (a 4:5 shape).",
+        "pets_delete": "Delete pet",
+        "pets_delete_title": "Delete {name}?",
+        "pets_delete_message": "Its image is removed from this iPhone.",
+        "settings_reset_stats": "Reset statistics",
+        "settings_reset_stats_title": "Reset statistics?",
+        "settings_reset_stats_message": "Your focus time, streak and sessions on this iPhone are erased. This can't be undone.",
+        "settings_reset_confirm": "Reset"
     ]
 
     private static let es: [String: String] = [
@@ -272,7 +283,18 @@ public enum I18n {
         "insights_avg_session": "Sesión media",
         "insights_goals_reached": "Metas alcanzadas",
         "insights_x_of_y": "{done} de {total}",
-        "summary_goal": "Meta"
+        "summary_goal": "Meta",
+        "pets_err_title": "No se puede usar esta imagen",
+        "pets_err_unreadable": "No se pudo abrir esa imagen.",
+        "pets_err_small": "La imagen es demasiado pequeña. Una hoja de sprites necesita al menos 256 × 320 píxeles.",
+        "pets_err_shape": "Esto no parece una hoja de sprites de 4 × 5. Debe tener 4 fotogramas de ancho y 5 filas de alto (formato 4:5).",
+        "pets_delete": "Eliminar mascota",
+        "pets_delete_title": "¿Eliminar {name}?",
+        "pets_delete_message": "Su imagen se borra de este iPhone.",
+        "settings_reset_stats": "Restablecer estadísticas",
+        "settings_reset_stats_title": "¿Restablecer estadísticas?",
+        "settings_reset_stats_message": "Se borran tu tiempo de foco, tu racha y tus sesiones en este iPhone. No se puede deshacer.",
+        "settings_reset_confirm": "Restablecer"
     ]
 
     private static let zh: [String: String] = [
@@ -409,7 +431,18 @@ public enum I18n {
         "insights_avg_session": "平均时长",
         "insights_goals_reached": "达成目标",
         "insights_x_of_y": "{done} / {total}",
-        "summary_goal": "目标"
+        "summary_goal": "目标",
+        "pets_err_title": "无法使用这张图片",
+        "pets_err_unreadable": "无法打开这张图片。",
+        "pets_err_small": "图片太小。精灵图至少需要 256 × 320 像素。",
+        "pets_err_shape": "这看起来不像 4 × 5 的精灵图。它应为 4 帧宽、5 行高（4:5 比例）。",
+        "pets_delete": "删除宠物",
+        "pets_delete_title": "删除“{name}”？",
+        "pets_delete_message": "它的图片将从这台 iPhone 上移除。",
+        "settings_reset_stats": "重置统计数据",
+        "settings_reset_stats_title": "要重置统计数据吗？",
+        "settings_reset_stats_message": "这台 iPhone 上的专注时长、连续天数和专注记录将被清除，且无法撤销。",
+        "settings_reset_confirm": "重置"
     ]
 
     private static let ar: [String: String] = [
@@ -546,7 +579,18 @@ public enum I18n {
         "insights_avg_session": "متوسط الجلسة",
         "insights_goals_reached": "الأهداف المحققة",
         "insights_x_of_y": "{done} من {total}",
-        "summary_goal": "الهدف"
+        "summary_goal": "الهدف",
+        "pets_err_title": "لا يمكن استخدام هذه الصورة",
+        "pets_err_unreadable": "تعذّر فتح هذه الصورة.",
+        "pets_err_small": "الصورة صغيرة جدًا. تحتاج ورقة الرسوم إلى 256 × 320 بكسل على الأقل.",
+        "pets_err_shape": "لا تبدو هذه ورقة رسوم 4 × 5. يجب أن تكون بعرض 4 إطارات وارتفاع 5 صفوف (بنسبة 4:5).",
+        "pets_delete": "حذف الرفيق",
+        "pets_delete_title": "حذف {name}؟",
+        "pets_delete_message": "ستُحذف صورته من هذا الـ iPhone.",
+        "settings_reset_stats": "إعادة تعيين الإحصاءات",
+        "settings_reset_stats_title": "إعادة تعيين الإحصاءات؟",
+        "settings_reset_stats_message": "سيُمحى وقت تركيزك وسلسلة أيامك وجلساتك على هذا الـ iPhone. لا يمكن التراجع عن ذلك.",
+        "settings_reset_confirm": "إعادة تعيين"
     ]
 
     private static let fr: [String: String] = [
@@ -683,7 +727,18 @@ public enum I18n {
         "insights_avg_session": "Session moyenne",
         "insights_goals_reached": "Objectifs atteints",
         "insights_x_of_y": "{done} sur {total}",
-        "summary_goal": "Objectif"
+        "summary_goal": "Objectif",
+        "pets_err_title": "Image inutilisable",
+        "pets_err_unreadable": "Impossible d'ouvrir cette image.",
+        "pets_err_small": "L'image est trop petite. Une planche de sprites doit faire au moins 256 × 320 pixels.",
+        "pets_err_shape": "Cela ne ressemble pas à une planche de sprites 4 × 5. Elle doit faire 4 images de large et 5 rangées de haut (format 4:5).",
+        "pets_delete": "Supprimer le compagnon",
+        "pets_delete_title": "Supprimer {name} ?",
+        "pets_delete_message": "Son image est supprimée de cet iPhone.",
+        "settings_reset_stats": "Réinitialiser les statistiques",
+        "settings_reset_stats_title": "Réinitialiser les statistiques ?",
+        "settings_reset_stats_message": "Votre temps de concentration, votre série et vos sessions sur cet iPhone sont effacés. Action irréversible.",
+        "settings_reset_confirm": "Réinitialiser"
     ]
 
     private static let tables: [Lang: [String: String]] = [
