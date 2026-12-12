@@ -52,8 +52,13 @@ test('the launcher entry is translated and lets docks match the window', () => {
   for (const line of ['Exec={{exec}}{{exec_arg}}', 'Icon={{icon}}', 'Name={{name}}', 'StartupWMClass={{exec}}']) {
     assert.ok(template.includes(line + '\n'), line);
   }
-  assert.match(template, /^Comment\[es\]=\S/m);
-  assert.match(template, /^Keywords\[es\]=.+;$/m);
+  // The same languages as the app; Simplified Chinese is tagged zh_CN in launcher files.
+  for (const locale of ['es', 'zh_CN', 'ar', 'fr']) {
+    for (const key of ['GenericName', 'Comment']) {
+      assert.match(template, new RegExp(`^${key}\\[${locale}\\]=\\S`, 'm'), `${key}[${locale}]`);
+    }
+    assert.match(template, new RegExp(`^Keywords\\[${locale}\\]=.+;$`, 'm'), `Keywords[${locale}]`);
+  }
 });
 
 test('icons have the square sizes the icon theme expects', () => {
