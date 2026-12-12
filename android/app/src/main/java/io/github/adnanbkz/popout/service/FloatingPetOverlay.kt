@@ -67,6 +67,15 @@ class FloatingPetOverlay(
     private var isAttached: Boolean = false
     private var autoHideRunnable: Runnable? = null
 
+    /**
+     * Runs right away when already on the main thread, so calls apply in the order they were made.
+     * (Posting everything let an old "show" land after a newer timer update and leave a stale time
+     * on the pill.)
+     */
+    private inline fun onMain(crossinline block: () -> Unit) {
+        if (Looper.myLooper() == Looper.getMainLooper()) block() else mainHandler.post { block() }
+    }
+
     fun show(
         pet: PetDescriptor,
         customSpriteFile: File?,
@@ -81,7 +90,7 @@ class FloatingPetOverlay(
         currentLang = lang
         if (!PermissionsHelper.hasOverlayPermission(context)) return
 
-        mainHandler.post {
+        onMain {
             if (!isAttached) {
                 createAndAttach(pet, customSpriteFile, size, x, y)
             } else {
@@ -93,8 +102,8 @@ class FloatingPetOverlay(
     }
 
     fun updateTimer(showTimer: Boolean, timerText: String?) {
-        mainHandler.post {
-            val pill = timerPillView ?: return@post
+        onMain {
+            val pill = timerPillView ?: return@onMain
             if (showTimer && !timerText.isNullOrBlank()) {
                 pill.text = timerText
                 pill.visibility = View.VISIBLE
@@ -105,15 +114,15 @@ class FloatingPetOverlay(
     }
 
     fun updateMood(mood: Mood) {
-        mainHandler.post {
+        onMain {
             spriteView?.setMood(mood)
         }
     }
 
     fun showMessage(msg: OverlayMessage, lang: Lang) {
         currentLang = lang
-        mainHandler.post {
-            val bubble = bubbleContainer ?: return@post
+        onMain {
+            val bubble = bubbleContainer ?: return@onMain
             spriteView?.setMood(msg.mood)
             bubbleTitleView?.text = msg.title
             bubbleBodyView?.text = msg.body
@@ -150,20 +159,20 @@ class FloatingPetOverlay(
     }
 
     fun hideBubble() {
-        mainHandler.post {
+        onMain {
             autoHideRunnable?.let { mainHandler.removeCallbacks(it) }
             bubbleContainer?.visibility = View.GONE
         }
     }
 
     fun triggerPatVisual() {
-        mainHandler.post {
+        onMain {
             spriteView?.triggerPat()
         }
     }
 
     fun hide() {
-        mainHandler.post {
+        onMain {
             autoHideRunnable?.let { mainHandler.removeCallbacks(it) }
             if (isAttached) {
                 try {

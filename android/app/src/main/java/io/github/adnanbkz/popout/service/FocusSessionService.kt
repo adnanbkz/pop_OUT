@@ -114,6 +114,7 @@ class FocusSessionService : LifecycleService() {
         schedulerJob = null
         unregisterScreenReceiver()
         AppRuntime.flushPersistedState()
+        AppRuntime.onSessionServiceGone()
         super.onDestroy()
     }
 

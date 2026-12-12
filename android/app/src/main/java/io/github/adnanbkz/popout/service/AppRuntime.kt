@@ -31,6 +31,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asExecutor
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -80,6 +81,23 @@ object AppRuntime {
     private val _overlayPreviewActive = MutableStateFlow(false)
     val overlayPreviewActive: StateFlow<Boolean> = _overlayPreviewActive.asStateFlow()
 
+    // Takes the floating pet off screen once the celebration or the preview is over.
+    private val overlayAutoHide = OverlayAutoHide(
+        timer = { delayMs, action ->
+            val job = mainScope.launch {
+                delay(delayMs)
+                action()
+            }
+            val cancel: () -> Unit = { job.cancel() }
+            cancel
+        },
+        sessionActive = { _session.value.active },
+        hide = {
+            _overlayPreviewActive.value = false
+            hideOverlay()
+        }
+    )
+
     @Synchronized
     fun ensureInit(context: Context) {
         if (initialized) return
@@ -120,6 +138,7 @@ object AppRuntime {
         restoredSessionPending = false
         if (!_session.value.active) return
         if (startService) FocusSessionService.start(context)
+        overlayAutoHide.onSessionStarted()
         syncVpnForPreset(context, sessionPreset())
         if (_state.value.settings.floatingPetEnabled && PermissionsHelper.hasOverlayPermission(context)) {
             showOverlayForCurrentState(Mood.IDLE)
@@ -173,6 +192,7 @@ object AppRuntime {
     fun setFloatingPetEnabled(enabled: Boolean) {
         updateSettings { it.copy(floatingPetEnabled = enabled) }
         if (!enabled) {
+            overlayAutoHide.cancel()
             _overlayPreviewActive.value = false
             hideOverlay()
         } else if (_session.value.active) {
@@ -250,6 +270,7 @@ object AppRuntime {
         _session.value = started
         _overlayMessage.value = null
         _overlayPreviewActive.value = false
+        overlayAutoHide.onSessionStarted()
         restoredSessionPending = false
         persistNow()
 
@@ -279,18 +300,24 @@ object AppRuntime {
             mainScope.launch {
                 if (_session.value.active) return@launch
                 FocusShieldVpnService.stop(context)
-                // If the last banked seconds reached the goal, let the pet finish celebrating.
+                // If the last banked seconds reached the goal, the pet celebrates and leaves by
+                // itself (see applyTickResult); otherwise it leaves now.
                 val reachedGoal = _session.value.completedSummary?.reachedGoal == true
-                if (!_overlayPreviewActive.value && !reachedGoal) {
-                    hideOverlay()
-                }
+                if (!reachedGoal) overlayAutoHide.hideNow()
             }
         }
     }
 
     fun resetCompletedSession() {
+        if (_session.value.active) return
         _session.value = FocusSession()
         _overlayMessage.value = null
+        overlayAutoHide.hideNow()
+    }
+
+    /** Called when the session service is destroyed: never leave an orphaned pet on screen. */
+    fun onSessionServiceGone() {
+        overlayAutoHide.onServiceGone()
     }
 
     /** Starts a 5-minute break; the focus time before it is banked first. */
@@ -476,6 +503,7 @@ object AppRuntime {
         messages.forEach { publishOverlayMessage(it) }
         completed?.let { done ->
             publishOverlayMessage(done.message)
+            overlayAutoHide.onSessionCompleted()
             appContext?.let { FocusShieldVpnService.stop(it) }
         }
         updateOverlayTimer()
@@ -495,6 +523,7 @@ object AppRuntime {
         if (cur.active) {
             stopFocusSession(context)
         }
+        overlayAutoHide.cancel()
         _overlayPreviewActive.value = false
         hideOverlay()
     }
@@ -521,6 +550,7 @@ object AppRuntime {
         )
         _overlayMessage.value = msg
         overlay?.showMessage(msg, st.settings.lang)
+        overlayAutoHide.onPreviewShown()
         return true
     }
 
