@@ -2,7 +2,14 @@
 // No DOM, no timers, no side effects — returns structured events for the UI / overlay / tray.
 import type { BrainEvent } from './brain.ts';
 import { detectLang } from './i18n.ts';
-import { defaultPresets, evaluateActiveWindow, isBrowserProcess } from './match.ts';
+import {
+  defaultPresets,
+  evaluateActiveWindow,
+  isBrowserProcess,
+  isSafeDetourLabel,
+  normalizeEntry,
+  OTHER_LEGACY_KEY,
+} from './match.ts';
 import { isProtectedProcess } from './shield.ts';
 import type { ActiveWindow, DailyStat, Lang, Preset, Session, Settings, Status } from './types.ts';
 
@@ -230,6 +237,7 @@ export function evaluateTick(
   const preset = settings.presets.find((p) => p.id === s.presetId) ?? s.presetSnapshot;
   let nextStatus: Status = 'neutral';
   let nextTarget = s.currentTarget;
+  let nextStatsKey = '';
   let nextProc = win?.processName ?? s.currentProcess;
   let nextTitle = win?.windowTitle ?? s.currentTitle;
   let explicitlyBlocked = false;
@@ -244,6 +252,7 @@ export function evaluateTick(
     const res = evaluateActiveWindow(win, preset, s.tempAllowed);
     nextStatus = res.verdict;
     nextTarget = res.target;
+    nextStatsKey = res.statsKey;
     explicitlyBlocked = res.explicitlyBlocked;
   }
 
@@ -282,9 +291,14 @@ export function evaluateTick(
     const nudged = wasNudged(s);
     s = { ...s, since: now };
     if (nextStatus === 'distracted') {
+      // Saved stats count the privacy-safe name; the live "N times" nudge counts the exact target.
       const counts = { ...s.distractions };
-      counts[nextTarget] = (counts[nextTarget] ?? 0) + 1;
+      const key = nextStatsKey || OTHER_LEGACY_KEY;
+      counts[key] = (counts[key] ?? 0) + 1;
       s.distractions = counts;
+      const visits = { ...(s.targetVisits ?? {}) };
+      visits[nextTarget] = (visits[nextTarget] ?? 0) + 1;
+      s.targetVisits = visits;
       s.pendingBack = nudged;
       s.streakNudges = 0;
       s.lastNudgeAt = null;
@@ -319,10 +333,10 @@ export function evaluateTick(
     if (shouldNudge) {
       events.push({
         kind: 'distracted',
-        target: s.currentTarget || 'this app',
+        target: s.currentTarget,
         task: s.task,
         streakNudges: s.streakNudges,
-        visits: s.distractions[s.currentTarget] ?? 1,
+        visits: s.targetVisits?.[s.currentTarget] ?? 1,
         focusedMin: Math.floor(s.focusedMs / 60_000),
       });
       s.streakNudges += 1;
@@ -463,10 +477,19 @@ export const RESUME_WINDOW_MS = 60 * 60_000;
 /**
  * What goes into session.json. The active app, site and window title stay in memory only (a
  * title can be a page, a document or an email subject); the first check after a restart reads
- * the window again. Distraction counts and allowed items are kept: they are on the user's lists.
+ * the window again. Distraction counts are kept (their keys never come from a title). An item
+ * allowed for this session is kept only when it is an .exe or a well-known site or app: an
+ * allowed unknown page is named by its title, so after a restart it asks again instead.
  */
 export function sessionForDisk(session: Session): Session {
-  return { ...session, currentTarget: '', currentProcess: '', currentTitle: '' };
+  const { targetVisits: _visits, ...rest } = session;
+  return {
+    ...rest,
+    currentTarget: '',
+    currentProcess: '',
+    currentTitle: '',
+    tempAllowed: session.tempAllowed.filter((a) => normalizeEntry(a).endsWith('.exe') || isSafeDetourLabel(a)),
+  };
 }
 
 export interface RestoredSession {
@@ -541,6 +564,26 @@ export function localDateKeyDaysAgo(now: number, daysAgo: number): string {
   const d = new Date(now);
   // Noon avoids the rare zones where a DST jump skips local midnight.
   return localDateKey(new Date(d.getFullYear(), d.getMonth(), d.getDate() - daysAgo, 12).getTime());
+}
+
+/**
+ * Older versions counted an unknown tab under its page title. Keep the detours that are safe
+ * (well-known sites and apps, entries on the user's lists, the "other" buckets) and fold the rest
+ * into one "other" count, so no page title stays in the saved history.
+ */
+export function scrubLegacyDistractions(history: DailyStat[], presets: Preset[]): DailyStat[] {
+  const listed = new Set<string>();
+  for (const p of presets) {
+    for (const entry of [...p.apps, ...p.browserKeywords, ...p.blockedKeywords]) listed.add(normalizeEntry(entry));
+  }
+  return history.map((day) => {
+    const distractions: Record<string, number> = {};
+    for (const [name, count] of Object.entries(day.distractions ?? {})) {
+      const key = isSafeDetourLabel(name) || listed.has(normalizeEntry(name)) ? name : OTHER_LEGACY_KEY;
+      distractions[key] = (distractions[key] ?? 0) + count;
+    }
+    return { ...day, distractions };
+  });
 }
 
 export function mergeSessionIntoHistory(

@@ -119,3 +119,17 @@ test("the overlay and radar 'allow' buttons say the same thing, and it says 'ses
   assert.match(DICT.ar.allowOnce, /الجلسة/);
   assert.match(DICT.zh.allowOnce, /会话/);
 });
+
+test('a nudge with no readable name uses the user language and offers nothing to allow', () => {
+  for (const lang of LANGUAGES.map((l) => l.code)) {
+    const r = react(
+      // A repeat nudge: every language's first two phrases name the target.
+      { kind: 'distracted', target: '', task: 'Report', streakNudges: 1, visits: 1, focusedMin: 0 },
+      lang,
+      () => 0,
+    );
+    assert.equal(r.allowTarget, null);
+    assert.ok(r.text.includes(DICT[lang].thisAppFallback), `${lang}: ${r.text}`);
+    assert.doesNotMatch(lang === 'en' ? '' : r.text, /this app/);
+  }
+});

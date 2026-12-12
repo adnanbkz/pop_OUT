@@ -57,11 +57,18 @@ import {
   pauseSession,
   restoreSession,
   resumeSession,
+  scrubLegacyDistractions,
   secondsUntilNudge,
   skipUnobservedTime,
 } from '../shared/engine.ts';
 import { applyDirection, LANGUAGES, t, type Key } from '../shared/i18n.ts';
-import { defaultPresets, normalizeEntry } from '../shared/match.ts';
+import {
+  defaultPresets,
+  normalizeEntry,
+  OTHER_APP_KEY,
+  OTHER_LEGACY_KEY,
+  OTHER_SITE_KEY,
+} from '../shared/match.ts';
 import {
   buildPrompt,
   loadBuiltinPets,
@@ -2220,6 +2227,14 @@ function updatePromptPreview(): void {
 
 // ==================== RENDER: INSIGHTS VIEW ====================
 
+/** Saved detours use fixed keys for "other" buckets; show them in the user's language. */
+function detourLabel(lang: Lang, name: string): string {
+  if (name === OTHER_SITE_KEY) return t(lang, 'detourOtherSite');
+  if (name === OTHER_APP_KEY) return t(lang, 'detourOtherApp');
+  if (name === OTHER_LEGACY_KEY) return t(lang, 'detourOtherLegacy');
+  return name;
+}
+
 function renderInsights(): void {
   const lang = state.settings.lang;
   const summary = computeInsights(state.history, Date.now());
@@ -2273,7 +2288,7 @@ function renderInsights(): void {
     const meta = document.createElement('div');
     meta.className = 'dist-meta';
     const nm = document.createElement('span');
-    nm.textContent = item.name;
+    nm.textContent = detourLabel(lang, item.name);
     const cnt = document.createElement('span');
     cnt.textContent = `${item.count}×`;
     meta.append(nm, cnt);
@@ -2935,6 +2950,18 @@ async function init(): Promise<void> {
   if (loaded.recovery === 'restoredBackup') appNotice = { key: 'stateRestoredBackup' };
   if (loaded.recovery === 'reset') appNotice = { key: 'stateResetNotice' };
   shieldStatus = await getShieldStatus();
+
+  // Older versions saved unknown tabs under their page title. Scrub that once, and save twice so
+  // the backup copy (state.json.bak, the previous save) holds no titles either.
+  if (state.historyFormat !== 2) {
+    const hadHistory = state.history.length > 0;
+    state.history = scrubLegacyDistractions(state.history, state.settings.presets);
+    state.historyFormat = 2;
+    if (hadHistory) {
+      await persist();
+      await persist();
+    }
+  }
 
   // Pick up the session the previous run left behind (crash, reboot, update, quit).
   const restored = restoreSession(await loadActiveSession(), Date.now(), state.lastBankedSessionStart);

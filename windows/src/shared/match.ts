@@ -490,14 +490,54 @@ function desktopEntryMatches(proc: string, appName: string, rawRule: string): bo
 
 export type WindowVerdict = 'focus' | 'distracted' | 'neutral';
 
+/**
+ * History buckets for detours that are neither on the user's lists nor a well-known site or app.
+ * Stats are saved for 60 days, so they must never hold a window title (a page, a document or an
+ * email subject): an unknown tab is counted as "other website", never by its title.
+ */
+export const OTHER_SITE_KEY = '@other-site';
+export const OTHER_APP_KEY = '@other-app';
+/** Older history whose detours could not be checked is folded into this one (see engine). */
+export const OTHER_LEGACY_KEY = '@other';
+
+/** Names that are safe to keep on disk: fixed labels from this file, never taken from a title. */
+const SAFE_LABELS = new Set<string>([
+  ...KNOWN_SITES.map((s) => s.label),
+  ...Object.values(FRIENDLY_APP_NAMES),
+  OTHER_SITE_KEY,
+  OTHER_APP_KEY,
+  OTHER_LEGACY_KEY,
+]);
+
+/** True for a well-known site or app name, or one of the "other" buckets. */
+export function isSafeDetourLabel(name: string): boolean {
+  return SAFE_LABELS.has(name);
+}
+
+export interface WindowEvaluation {
+  verdict: WindowVerdict;
+  /** What to call it in a nudge, live (may come from the window title; memory only). */
+  target: string;
+  /** What to count it under in saved stats: a list entry, a known site or app, or a bucket. */
+  statsKey: string;
+  explicitlyBlocked: boolean;
+}
+
+/** Saved-stats name for a desktop app: from its .exe name, never its title. */
+function desktopStatsKey(proc: string, matchedRule: string | null): string {
+  // Store apps (ApplicationFrameHost) are only known by their title.
+  if (proc === 'applicationframehost.exe') return matchedRule ? normalizeEntry(matchedRule) : OTHER_APP_KEY;
+  return desktopAppName(proc, '');
+}
+
 export function evaluateActiveWindow(
   win: ActiveWindow,
   preset: Preset,
   tempAllowed: string[] = [],
-): { verdict: WindowVerdict; target: string; explicitlyBlocked: boolean } {
+): WindowEvaluation {
   const target = friendlyTarget(win);
   if (isNeutralWindow(win)) {
-    return { verdict: 'neutral', target, explicitlyBlocked: false };
+    return { verdict: 'neutral', target, statsKey: '', explicitlyBlocked: false };
   }
 
   const proc = normalizeProcess(win.processName);
@@ -510,7 +550,7 @@ export function evaluateActiveWindow(
       return a !== '' && (a === targetLower || a === proc);
     })
   ) {
-    return { verdict: 'focus', target, explicitlyBlocked: false };
+    return { verdict: 'focus', target, statsKey: '', explicitlyBlocked: false };
   }
 
   // 2. Browser tab: blocked sites first (an allowed word like "rust" must not let a YouTube video
@@ -521,23 +561,30 @@ export function evaluateActiveWindow(
     for (const blocked of preset.blockedKeywords) {
       const rule = normalizeEntry(blocked);
       if (rule === proc || browserEntryMatches(cleanLower, site, blocked, 'block')) {
-        return { verdict: 'distracted', target, explicitlyBlocked: true };
+        const statsKey = site?.label ?? (rule === proc ? desktopAppName(proc, '') : rule);
+        return { verdict: 'distracted', target, statsKey, explicitlyBlocked: true };
       }
     }
     if (preset.browserKeywords.some((kw) => browserEntryMatches(cleanLower, site, kw, 'allow'))) {
-      return { verdict: 'focus', target, explicitlyBlocked: false };
+      return { verdict: 'focus', target, statsKey: '', explicitlyBlocked: false };
     }
-    return { verdict: preset.allowUnknownBrowsers ? 'focus' : 'distracted', target, explicitlyBlocked: false };
+    return {
+      verdict: preset.allowUnknownBrowsers ? 'focus' : 'distracted',
+      target,
+      statsKey: site?.label ?? OTHER_SITE_KEY,
+      explicitlyBlocked: false,
+    };
   }
 
   // 3. Desktop app: an app the user allowed wins, even if it is also on the blocked list.
   if (preset.apps.some((appRule) => desktopEntryMatches(proc, target, appRule))) {
-    return { verdict: 'focus', target, explicitlyBlocked: false };
+    return { verdict: 'focus', target, statsKey: '', explicitlyBlocked: false };
   }
-  if (preset.blockedKeywords.some((blocked) => desktopEntryMatches(proc, target, blocked))) {
-    return { verdict: 'distracted', target, explicitlyBlocked: true };
+  const blockedRule = preset.blockedKeywords.find((blocked) => desktopEntryMatches(proc, target, blocked));
+  if (blockedRule !== undefined) {
+    return { verdict: 'distracted', target, statsKey: desktopStatsKey(proc, blockedRule), explicitlyBlocked: true };
   }
-  return { verdict: 'distracted', target, explicitlyBlocked: false };
+  return { verdict: 'distracted', target, statsKey: desktopStatsKey(proc, null), explicitlyBlocked: false };
 }
 
 export function defaultPresets(lang: Lang): Preset[] {

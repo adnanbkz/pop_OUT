@@ -15,6 +15,7 @@ import {
   pauseSession,
   restoreSession,
   resumeSession,
+  scrubLegacyDistractions,
   secondsUntilNudge,
   sessionForDisk,
   skipUnobservedTime,
@@ -409,4 +410,97 @@ test('the saved session never contains the active app, site or window title', ()
   assert.doesNotMatch(onDisk, /Bank statement|chrome/i);
   assert.equal(sessionForDisk(s).task, 'Private');
   assert.ok(restoreSession(JSON.parse(onDisk), t0 + 60_000).session);
+});
+
+test('history never stores raw page titles: unknown tabs and Store apps go to "other" buckets', () => {
+  const settings = defaultSettings('en');
+  const t0 = 1_700_000_000_000;
+  const visit = (s: ReturnType<typeof createSession>, w: ActiveWindow, at: number) =>
+    evaluateTick(evaluateTick(s, settings, w, at).session, settings, win('Code.exe', 'main.rs - Visual Studio Code'), at + 1_000)
+      .session;
+  let s = createSession('project', 'Write report', 60, t0);
+  s = evaluateTick(s, settings, win('Code.exe', 'main.rs - Visual Studio Code'), t0).session;
+
+  // An unknown page: the live nudge may name it, the saved stats must not.
+  const page = win('chrome.exe', 'Severance payment calculator 2026 - Google Chrome');
+  const distracted = evaluateTick(s, { ...settings, graceSeconds: 5 }, page, t0 + 60_000).session;
+  assert.match(distracted.currentTarget, /Severance/);
+  s = visit(s, page, t0 + 60_000);
+  // A well-known site that is not on any list, a blocked site, an unknown app and a Store app.
+  s = visit(s, win('msedge.exe', 'Home - Facebook - Microsoft​ Edge'), t0 + 120_000);
+  s = visit(s, win('chrome.exe', 'lofi beats - YouTube - Google Chrome'), t0 + 180_000);
+  s = visit(s, win('foo.exe', 'Quarterly salaries.xlsx - Foo'), t0 + 240_000);
+  s = visit(s, win('ApplicationFrameHost.exe', 'Inbox - private@example.com - Mail'), t0 + 300_000);
+
+  const history = mergeSessionIntoHistory([], { ...s, focusedMs: 10 * 60_000 }, false, t0 + 360_000);
+  const saved = JSON.stringify(history);
+  assert.deepEqual(history[0].distractions, {
+    '@other-site': 1,
+    Facebook: 1,
+    YouTube: 1,
+    Foo: 1,
+    '@other-app': 1,
+  });
+  assert.doesNotMatch(saved, /Severance|salaries|Inbox|private@/);
+});
+
+test('a site the user blocked by address is counted under their own list entry', () => {
+  const settings = defaultSettings('en');
+  settings.presets[0].blockedKeywords.push('marca.com');
+  const t0 = 1_700_000_000_000;
+  let s = createSession('project', 'Write report', 60, t0);
+  s = evaluateTick(s, settings, win('chrome.exe', 'Real Madrid gana 3-0 | Marca - Google Chrome'), t0).session;
+  assert.equal(s.status, 'distracted');
+  assert.deepEqual(s.distractions, { 'marca.com': 1 });
+});
+
+test('the "N times" nudge still counts visits to the exact page', () => {
+  const settings = { ...defaultSettings('en'), graceSeconds: 5 };
+  const t0 = 1_700_000_000_000;
+  const page = win('chrome.exe', 'Severance payment calculator 2026 - Google Chrome');
+  const other = win('chrome.exe', 'Some other unknown page - Google Chrome');
+  const work = win('Code.exe', 'main.rs - Visual Studio Code');
+  let s = createSession('project', 'Write report', 60, t0);
+  let at = t0;
+  for (const w of [page, work, other, work, page, work, page]) {
+    s = evaluateTick(s, settings, w, (at += 1_000)).session;
+  }
+  const out = evaluateTick(s, settings, page, at + 10_000);
+  const nudge = out.events.find((e) => e.kind === 'distracted');
+  assert.ok(nudge && nudge.kind === 'distracted');
+  assert.equal(nudge.visits, 3, 'three visits to this page (not four unknown pages)');
+  assert.equal(out.session.distractions['@other-site'], 4);
+});
+
+test('the saved session drops allowed page titles and live visit counts', () => {
+  const t0 = 1_700_000_000_000;
+  let s = createSession('project', 'Private', 25, t0);
+  s = allowTargetInSession(s, 'Severance payment calculator 20…');
+  s = allowTargetInSession(s, 'YouTube');
+  s = allowTargetInSession(s, 'spotify.exe');
+  s = { ...s, targetVisits: { 'Severance payment calculator 20…': 2 } };
+  const onDisk = sessionForDisk(s);
+  assert.deepEqual(onDisk.tempAllowed, ['YouTube', 'spotify.exe']);
+  assert.equal(onDisk.targetVisits, undefined);
+  assert.doesNotMatch(JSON.stringify(onDisk), /Severance/);
+  // Memory keeps the allowance for the rest of this run.
+  assert.equal(s.tempAllowed.length, 3);
+});
+
+test('old history with page titles is scrubbed into one "other" count', () => {
+  const presets = defaultSettings('en').presets;
+  presets[0].blockedKeywords.push('marca.com');
+  const old = [
+    {
+      date: '2026-12-01',
+      focusedMs: 60_000,
+      sessionsCompleted: 1,
+      nudges: 3,
+      distractions: { YouTube: 2, 'Severance payment calculator 20…': 1, 'Personal': 2, 'marca.com': 1, Discord: 1 },
+    },
+  ];
+  const clean = scrubLegacyDistractions(old, presets);
+  assert.deepEqual(clean[0].distractions, { YouTube: 2, '@other': 3, 'marca.com': 1, Discord: 1 });
+  assert.equal(clean[0].focusedMs, 60_000);
+  assert.deepEqual(scrubLegacyDistractions(clean, presets), clean, 'running it again changes nothing');
 });

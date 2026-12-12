@@ -149,8 +149,10 @@ export interface Session {
   currentProcess: string;
   /** Raw window title. */
   currentTitle: string;
-  /** Visits per distracting app/page during this session. */
+  /** Visits per distraction during this session, under a privacy-safe name (see match.ts statsKey). */
   distractions: Record<string, number>;
+  /** Visits per exact target (may be a title fragment), for the live "N times" nudge. Memory only. */
+  targetVisits?: Record<string, number>;
   /** Number of distraction attempts actively intercepted by the Focus Shield. */
   shieldBlocks?: number;
   /** Apps/targets temporarily allowed for the remainder of this session. */
@@ -259,4 +261,6 @@ export interface PersistedState {
    *  small file; if the app stops between saving history and clearing that file, this prevents
    *  counting it twice on the next launch. */
   lastBankedSessionStart?: number;
+  /** 2 = distraction stats never hold window titles (older history was scrubbed once on load). */
+  historyFormat?: 2;
 }

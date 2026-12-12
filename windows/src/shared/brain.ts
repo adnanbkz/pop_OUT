@@ -1,6 +1,7 @@
 // Local, zero-AI emotional companion rules in all 5 major world languages (excluding Hindi):
 // English (en), Simplified Chinese (zh), Spanish (es), Arabic (ar), French (fr).
 // Instant, offline, 0 KB network traffic.
+import { t } from './i18n.ts';
 import type { Lang, Mood } from './types';
 
 export type BrainEvent =
@@ -285,8 +286,12 @@ function fill(template: string, vars: Record<string, string | number>): string {
  */
 export const NUDGE_AUTO_HIDE_SEC = 90;
 
-export function react(event: BrainEvent, lang: Lang, rand: () => number = Math.random): Reaction {
+export function react(rawEvent: BrainEvent, lang: Lang, rand: () => number = Math.random): Reaction {
   const p = phrases[lang] ?? phrases.en;
+  // A nudge with no readable name still needs one in the user's language, and nothing to allow.
+  const unnamed = 'target' in rawEvent && !rawEvent.target.trim();
+  const event: BrainEvent = unnamed ? { ...rawEvent, target: t(lang, 'thisAppFallback') } : rawEvent;
+  const allowable = 'target' in rawEvent && !unnamed ? rawEvent.target : null;
   switch (event.kind) {
     case 'distracted': {
       if (event.streakNudges === 0 && event.focusedMin >= 50 && event.visits === 1) {
@@ -294,7 +299,7 @@ export function react(event: BrainEvent, lang: Lang, rand: () => number = Math.r
           text: fill(pick(p.tired, rand), event),
           mood: 'alert',
           offerBreak: true,
-          allowTarget: event.target,
+          allowTarget: allowable,
           autoHide: NUDGE_AUTO_HIDE_SEC,
         };
       }
@@ -303,7 +308,7 @@ export function react(event: BrainEvent, lang: Lang, rand: () => number = Math.r
           text: fill(pick(p.repeat, rand), event),
           mood: 'annoyed',
           offerBreak: true,
-          allowTarget: event.target,
+          allowTarget: allowable,
           autoHide: NUDGE_AUTO_HIDE_SEC,
         };
       }
@@ -312,7 +317,7 @@ export function react(event: BrainEvent, lang: Lang, rand: () => number = Math.r
           text: fill(pick(p.gentle, rand), event),
           mood: 'alert',
           offerBreak: true,
-          allowTarget: event.target,
+          allowTarget: allowable,
           autoHide: NUDGE_AUTO_HIDE_SEC,
         };
       }
@@ -320,7 +325,7 @@ export function react(event: BrainEvent, lang: Lang, rand: () => number = Math.r
         text: fill(pick(p.firm, rand), event),
         mood: 'annoyed',
         offerBreak: true,
-        allowTarget: event.target,
+        allowTarget: allowable,
         autoHide: NUDGE_AUTO_HIDE_SEC,
       };
     }
@@ -329,7 +334,7 @@ export function react(event: BrainEvent, lang: Lang, rand: () => number = Math.r
         text: fill(pick(p.blocked, rand), event),
         mood: 'alert',
         offerBreak: false,
-        allowTarget: event.target,
+        allowTarget: allowable,
         autoHide: 6,
       };
     case 'back':
