@@ -23,6 +23,8 @@ struct PresetsView: View {
     @State private var showSafetyAlert = false
     @State private var showNewProfileSheet = false
     @State private var showFamilyPicker = false
+    /// A profile tapped during a session: ask whether the session should move to it.
+    @State private var pendingSessionSwitch: Preset?
 
     private var activePreset: Preset { runtime.activePreset }
 
@@ -55,7 +57,11 @@ struct PresetsView: View {
                             let selected = preset.id == activePreset.id
                             Button {
                                 runtime.triggerSelectionHaptic()
-                                runtime.selectPreset(preset.id)
+                                if runtime.session.active && preset.id != runtime.session.presetId {
+                                    pendingSessionSwitch = preset
+                                } else {
+                                    runtime.selectPreset(preset.id)
+                                }
                             } label: {
                                 HStack(spacing: 7) {
                                     Image(systemName: presetSymbolName(preset.iconKey))
@@ -85,6 +91,22 @@ struct PresetsView: View {
                         }
                         .buttonStyle(.plain)
                     }
+                }
+                .confirmationDialog(
+                    I18n.t(lang, "session_switch_title")
+                        .replacingOccurrences(of: "{name}", with: pendingSessionSwitch.map(runtime.localizedPresetTitle) ?? ""),
+                    isPresented: Binding(
+                        get: { pendingSessionSwitch != nil },
+                        set: { if !$0 { pendingSessionSwitch = nil } }
+                    ),
+                    titleVisibility: .visible,
+                    presenting: pendingSessionSwitch
+                ) { preset in
+                    // Switching moves the running session (its shields, alerts and Live Activity);
+                    // editing only selects the profile here and leaves the session as it is.
+                    Button(I18n.t(lang, "session_switch_confirm")) { runtime.switchSessionPreset(preset.id) }
+                    Button(I18n.t(lang, "session_switch_edit_only")) { runtime.selectPreset(preset.id) }
+                    Button(I18n.t(lang, "cancel"), role: .cancel) {}
                 }
 
                 // ULTRA-VISUAL FOCUS SHIELD SELECTOR (3 Centered Icon-Orb Tiles, ZERO paragraphs underneath!)
