@@ -5,6 +5,7 @@ import {
 import { appPhase, distraction, footerNote, mood, nudged, sessionEffects } from './focus.mjs';
 import { createSession, pause, remaining, restoreSession, resume, status } from './timer.mjs';
 import { newStats, summaryText, trackStats, wholeMinutes } from './stats.mjs';
+import { clockText, nextTick, taskError, windowTitle as titleFor } from './display.mjs';
 
 const byId = (id) => document.getElementById(id);
 const form = byId('setup');
@@ -135,11 +136,6 @@ addApp.addEventListener('click', () => {
   appList.lastElementChild.firstElementChild.focus();
 });
 
-function format(ms) {
-  const seconds = Math.ceil(ms / 1000);
-  return String(Math.floor(seconds / 60)).padStart(2, '0') + ':' + String(seconds % 60).padStart(2, '0');
-}
-
 function setText(element, text) {
   if (element.textContent !== text) element.textContent = text;
 }
@@ -248,8 +244,7 @@ function render() {
   const labels = copy[locale];
   // Seconds only matter while you look at pop_OUT; otherwise it wakes once a minute.
   const precise = !session || phase === 'done' || hovered || windowFocused;
-  const minutesLeft = Math.ceil(ms / 60_000);
-  setText(clock, precise ? format(Math.max(0, ms)) : fill(labels.minutesLeft, { minutes: minutesLeft }));
+  setText(clock, clockText(ms, precise, labels));
   const statusText = nudge?.notified ? labels.nudged
     : phase === 'paused' && restored ? labels.restored
       : labels[phase];
@@ -281,9 +276,7 @@ function render() {
   setMood(mood(phase, Boolean(nudge?.notified)));
 
   // The taskbar shows the time left, so you can check it without switching to pop_OUT.
-  const title = session && phase !== 'done'
-    ? fill(labels.windowTitle, { minutes: minutesLeft, task: taskName })
-    : 'pop_OUT';
+  const title = titleFor({ sessionActive: Boolean(session), phase, ms, task: taskName }, labels);
   if (title !== windowTitle) {
     windowTitle = title;
     document.title = title;
@@ -292,8 +285,7 @@ function render() {
   saveSession(ms);
 
   if (phase === 'running') {
-    const step = precise ? 1000 : 60_000;
-    tick = setTimeout(render, Math.max(1, ms % step || step));
+    tick = setTimeout(render, nextTick(ms, precise));
   } else if (currentDistraction?.waitingUntil) {
     tick = setTimeout(render, Math.max(1, currentDistraction.waitingUntil - now));
   } else if (nudge && Number.isFinite(nudge.deadline)) {
@@ -305,7 +297,7 @@ function render() {
 
 // `required` rejects an empty task, but spaces alone pass it, so check the trimmed text.
 function updateTaskValidity() {
-  task.setCustomValidity(task.value.trim() ? '' : copy[locale].taskRequired);
+  task.setCustomValidity(taskError(task.value, copy[locale]));
   if (task.validity.valid) task.removeAttribute('aria-invalid');
 }
 
