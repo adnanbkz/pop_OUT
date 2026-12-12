@@ -29,6 +29,7 @@
 		4315F77652192B67484970ED /* Pets in Resources */ = {isa = PBXBuildFile; fileRef = F81F981D4B421451D63FE68C /* Pets */; };
 		87F574739B135D9A89B837D6 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = B23B2DC9CCAFE2C3C9F28CCD /* PrivacyInfo.xcprivacy */; };
 		5F21AC2ED84C371F7E7B020D /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 7B3866FF0EE37B5AC3FF9D67 /* PrivacyInfo.xcprivacy */; };
+		A2BD2E85538ABC838862EE2B /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = E489BA228A9F842625ABB28F /* InfoPlist.strings */; };
 		06872E55F750D8A7CF497FC3 /* PopOutCore in Frameworks */ = {isa = PBXBuildFile; productRef = 916E1B58C285BE87B633D511 /* PopOutCore */; };
 		9CB22204A1774F57B3F2A66F /* PopOutWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = EB0A1B7B7CB787B80EFEB10C /* PopOutWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
@@ -85,6 +86,11 @@
 		7B3866FF0EE37B5AC3FF9D67 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = "PopOutWidgets/PrivacyInfo.xcprivacy"; sourceTree = "<group>"; };
 		1FDAF000DFD10E6B6B0E4690 /* PopOut.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "PopOut/PopOut.entitlements"; sourceTree = "<group>"; };
 		C135327284D7AB6B87509CD3 /* Signing.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = "Config/Signing.xcconfig"; sourceTree = "<group>"; };
+		218BF49A6B3F8D33F449EBBF /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = "PopOut/en.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
+		9750250BCE28248596C49059 /* es */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = es; path = "PopOut/es.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
+		192B078C0E28B9552A79A11C /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "PopOut/zh-Hans.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
+		2E428279701EF35DB6E0BECE /* ar */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ar; path = "PopOut/ar.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
+		6CA3576166B6A6A8F74F0DA2 /* fr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = fr; path = "PopOut/fr.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -146,6 +152,7 @@
 				40EC02C1BC319B85F98C16C2,
 				B23B2DC9CCAFE2C3C9F28CCD,
 				1FDAF000DFD10E6B6B0E4690,
+				E489BA228A9F842625ABB28F,
 			);
 			name = PopOut;
 			sourceTree = "<group>";
@@ -222,6 +229,10 @@
 			knownRegions = (
 				en,
 				Base,
+				es,
+				"zh-Hans",
+				ar,
+				fr,
 			);
 			mainGroup = 3C9D7F1ECE6B1C2C05B9A223;
 			packageReferences = (
@@ -245,6 +256,7 @@
 				EFCAEC5485A85D213467E48C /* Assets.xcassets in Resources */,
 				FC0D4AE324C9E60F6B450B84 /* Pets in Resources */,
 				87F574739B135D9A89B837D6 /* PrivacyInfo.xcprivacy in Resources */,
+				A2BD2E85538ABC838862EE2B /* InfoPlist.strings in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -258,6 +270,21 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
+
+/* Begin PBXVariantGroup section */
+		E489BA228A9F842625ABB28F /* InfoPlist.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				218BF49A6B3F8D33F449EBBF /* en */,
+				9750250BCE28248596C49059 /* es */,
+				192B078C0E28B9552A79A11C /* zh-Hans */,
+				2E428279701EF35DB6E0BECE /* ar */,
+				6CA3576166B6A6A8F74F0DA2 /* fr */,
+			);
+			name = InfoPlist.strings;
+			sourceTree = "<group>";
+		};
+/* End PBXVariantGroup section */
 
 /* Begin PBXSourcesBuildPhase section */
 		19DEBD7C556826355AD3BAB0 /* Sources */ = {

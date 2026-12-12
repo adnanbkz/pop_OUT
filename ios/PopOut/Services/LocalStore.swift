@@ -27,8 +27,12 @@ final class LocalStore {
         return dir
     }
 
-    func load() -> PersistedState {
-        stateFile.load { PersistedState() }
+    /// Loads the saved state. A first launch starts in the iPhone's language, and a later
+    /// change of the iPhone's language is followed (see Settings.adoptingSystemLanguage).
+    func load(systemLang: Lang) -> PersistedState {
+        var state = stateFile.load { PersistedState(settings: .firstLaunch(systemLang: systemLang)) }
+        state.settings = state.settings.adoptingSystemLanguage(systemLang)
+        return state
     }
 
     func save(_ state: PersistedState) {

@@ -68,6 +68,16 @@ for bundle in "$APP" "$APP"/PlugIns/*.appex; do
   fi
 done
 
+# iOS (per-app Language setting) and the App Store only offer languages the bundle declares.
+localizations="$(plutil -extract CFBundleLocalizations json -o - "$APP/Info.plist" 2>/dev/null)"
+for lang in en es zh-Hans ar fr; do
+  if [[ "$localizations" == *"\"$lang\""* ]] && [ -d "$APP/$lang.lproj" ]; then
+    pass "app is localized for $lang"
+  else
+    fail "app does not declare $lang in CFBundleLocalizations or has no $lang.lproj"
+  fi
+done
+
 if [ "$problems" -gt 0 ]; then
   echo "$problems problem(s) found."
   exit 1

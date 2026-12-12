@@ -25,6 +25,16 @@ public enum Lang: String, CaseIterable, Codable, Sendable, Identifiable {
         guard let c = code?.lowercased() else { return .en }
         return Lang(rawValue: c) ?? .en
     }
+
+    /// The first language the app supports from a preferred-languages list such as
+    /// `Locale.preferredLanguages` ("es-ES", "zh-Hans-CN", "fr_CA"), or English when none match.
+    public static func fromPreferred(_ identifiers: [String]) -> Lang {
+        for id in identifiers {
+            let base = id.lowercased().split(whereSeparator: { $0 == "-" || $0 == "_" }).first.map(String.init) ?? ""
+            if let lang = Lang(rawValue: base) { return lang }
+        }
+        return .en
+    }
 }
 
 public enum AppThemeMode: String, CaseIterable, Codable, Sendable, Identifiable {
@@ -191,6 +201,8 @@ public struct Settings: Codable, Equatable, Sendable {
     public var floatingPetEnabled: Bool
     public var floatingPetSize: PetSize
     public var hapticsEnabled: Bool
+    /// The iPhone's language at the last launch. Lets the app notice when the user changes it.
+    public var lastSystemLang: Lang?
 
     public init(
         lang: Lang = .en,
@@ -202,7 +214,8 @@ public struct Settings: Codable, Equatable, Sendable {
         liveActivityEnabled: Bool = true,
         floatingPetEnabled: Bool = true,
         floatingPetSize: PetSize = .medium,
-        hapticsEnabled: Bool = true
+        hapticsEnabled: Bool = true,
+        lastSystemLang: Lang? = nil
     ) {
         self.lang = lang
         self.theme = theme
@@ -214,6 +227,24 @@ public struct Settings: Codable, Equatable, Sendable {
         self.floatingPetEnabled = floatingPetEnabled
         self.floatingPetSize = floatingPetSize
         self.hapticsEnabled = hapticsEnabled
+        self.lastSystemLang = lastSystemLang
+    }
+
+    /// Settings for a first launch: the app starts in the iPhone's language.
+    public static func firstLaunch(systemLang: Lang) -> Settings {
+        Settings(lang: systemLang, lastSystemLang: systemLang)
+    }
+
+    /// Keeps the language picked in the app, but follows the iPhone when its language (or this
+    /// app's language in iOS Settings) changed since the last launch. Without a record of the
+    /// last launch (files from v0.3.0) it only takes note, so nobody's choice is overridden.
+    public func adoptingSystemLanguage(_ systemLang: Lang) -> Settings {
+        var next = self
+        if let last = lastSystemLang, last != systemLang {
+            next.lang = systemLang
+        }
+        next.lastSystemLang = systemLang
+        return next
     }
 
     // Every setting falls back to its default, so a file written before a setting existed
@@ -231,6 +262,7 @@ public struct Settings: Codable, Equatable, Sendable {
         floatingPetEnabled = c.lenient(.floatingPetEnabled, d.floatingPetEnabled)
         floatingPetSize = c.lenient(.floatingPetSize, d.floatingPetSize)
         hapticsEnabled = c.lenient(.hapticsEnabled, d.hapticsEnabled)
+        lastSystemLang = c.lenient(.lastSystemLang, nil)
     }
 }
 

@@ -29,7 +29,7 @@ final class AppRuntime: ObservableObject {
     private var tickTimer: Timer?
 
     init() {
-        self.state = store.load()
+        self.state = store.load(systemLang: Lang.fromPreferred(Locale.preferredLanguages))
         notifications.refreshStatus()
         screenTime.refreshStatus()
         liveActivity.refreshAvailability()

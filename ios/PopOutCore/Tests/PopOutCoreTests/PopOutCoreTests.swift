@@ -21,6 +21,42 @@ final class PopOutCoreTests: XCTestCase {
         XCTAssertFalse(Lang.fr.isRtl)
     }
 
+    // IOS-15: the app used to start in English whatever the iPhone's language was.
+    func testLangFromPreferredLanguages() {
+        XCTAssertEqual(Lang.fromPreferred(["es-ES"]), .es)
+        XCTAssertEqual(Lang.fromPreferred(["zh-Hans-CN"]), .zh)
+        XCTAssertEqual(Lang.fromPreferred(["zh-Hant-TW"]), .zh)
+        XCTAssertEqual(Lang.fromPreferred(["ar-SA"]), .ar)
+        XCTAssertEqual(Lang.fromPreferred(["fr_CA"]), .fr)
+        XCTAssertEqual(Lang.fromPreferred(["EN-gb"]), .en)
+        XCTAssertEqual(Lang.fromPreferred(["pt-BR", "fr-FR"]), .fr, "takes the first supported one")
+        XCTAssertEqual(Lang.fromPreferred(["de"]), .en)
+        XCTAssertEqual(Lang.fromPreferred([]), .en)
+    }
+
+    func testFirstLaunchStartsInTheSystemLanguage() {
+        let settings = Settings.firstLaunch(systemLang: .ar)
+        XCTAssertEqual(settings.lang, .ar)
+        XCTAssertEqual(settings.adoptingSystemLanguage(.ar).lang, .ar)
+    }
+
+    func testInAppLanguageChoiceStaysUntilTheSystemLanguageChanges() {
+        // A file from v0.3.0 has no record of the system language: keep the user's choice.
+        var settings = Settings(lang: .fr).adoptingSystemLanguage(.es)
+        XCTAssertEqual(settings.lang, .fr)
+        XCTAssertEqual(settings.lastSystemLang, .es)
+
+        // Picking a language in the app survives relaunches while the iPhone stays the same.
+        settings.lang = .zh
+        settings = settings.adoptingSystemLanguage(.es)
+        XCTAssertEqual(settings.lang, .zh)
+
+        // Changing the iPhone's language (or the app's language in iOS Settings) is followed.
+        settings = settings.adoptingSystemLanguage(.en)
+        XCTAssertEqual(settings.lang, .en)
+        XCTAssertEqual(settings.lastSystemLang, .en)
+    }
+
     func testCompanionBrainSubstitutesAllPlaceholdersAcrossLanguages() {
         for lang in Lang.allCases {
             for kind in CompanionBrain.EventKind.allCases {
