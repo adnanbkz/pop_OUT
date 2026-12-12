@@ -118,11 +118,14 @@ struct PetsView: View {
                         } label: {
                             ZStack(alignment: .topTrailing) {
                                 VStack(spacing: 4) {
+                                    // Only the chosen pet moves; the others are small stills,
+                                    // so the grid doesn't decode ten sheets and run ten timers.
                                     PetSpriteView(
                                         pet: pet,
                                         customURL: runtime.customSpriteURL(for: pet),
                                         mood: selected ? .happy : .idle,
-                                        size: 80
+                                        size: 80,
+                                        animated: selected
                                     )
                                     Text(pet.name)
                                         .font(.system(size: 15, weight: .semibold))

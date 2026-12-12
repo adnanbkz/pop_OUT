@@ -354,4 +354,45 @@ final class AppRuntimeTests: XCTestCase {
         let reloaded = AppRuntime(store: LocalStore(directory: directory))
         XCTAssertTrue(reloaded.stats.isEmpty, "erased from the saved file too")
     }
+
+    // MARK: - IOS-20: pet pictures stay small in memory
+
+    private func pngFile(width: Int, height: Int) throws -> URL {
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let url = directory.appendingPathComponent("sheet-\(width)x\(height).png")
+        try png(width: width, height: height).write(to: url)
+        return url
+    }
+
+    func testAnOversizedSheetIsDecodedAtMost1024By1280AndNeverScaledUp() throws {
+        let big = try XCTUnwrap(SpriteSheetCache.decode(pngFile(width: 3072, height: 3840), maxPixels: SpriteSheetCache.maxSheetPixels))
+        XCTAssertEqual(big.width, 1024)
+        XCTAssertEqual(big.height, 1280)
+        let small = try XCTUnwrap(SpriteSheetCache.decode(pngFile(width: 512, height: 640), maxPixels: SpriteSheetCache.maxSheetPixels))
+        XCTAssertEqual(small.width, 512)
+        XCTAssertEqual(small.height, 640)
+    }
+
+    func testABuiltInPetIsCutIntoItsTwentyFramesAndAStillIsSmall() throws {
+        let cache = SpriteSheetCache(notificationCenter: NotificationCenter())
+        let pip = AppCatalog.builtInPets[0]
+        let set = try XCTUnwrap(cache.frames(for: pip, customURL: nil))
+        XCTAssertEqual(set.frames.count, 20)
+        XCTAssertEqual(set.frame(col: 3, row: 4)?.width, 256)
+
+        cache.removeAll()
+        let still = try XCTUnwrap(cache.still(for: pip, customURL: nil, row: 0, pixels: 216))
+        XCTAssertLessThanOrEqual(still.width, 216)
+        XCTAssertFalse(cache.hasFrames(petId: pip.id), "a still doesn't keep the whole sheet")
+    }
+
+    func testAMemoryWarningDropsEveryDecodedSheet() throws {
+        let center = NotificationCenter()
+        let cache = SpriteSheetCache(notificationCenter: center)
+        let pip = AppCatalog.builtInPets[0]
+        XCTAssertNotNil(cache.frames(for: pip, customURL: nil))
+        XCTAssertTrue(cache.hasFrames(petId: pip.id))
+        center.post(name: UIApplication.didReceiveMemoryWarningNotification, object: nil)
+        XCTAssertFalse(cache.hasFrames(petId: pip.id))
+    }
 }
