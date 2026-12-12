@@ -28,6 +28,11 @@ interface PositionedPetState extends DesktopPetState {
   vertical?: 'bottom' | 'top';
 }
 
+interface WalkStateEvent {
+  walking: boolean;
+  facing: 'left' | 'right' | 'center';
+}
+
 const root = document.getElementById('overlayRoot') as HTMLElement;
 const bubble = document.getElementById('bubble') as HTMLElement;
 const moodDot = document.getElementById('moodDot') as HTMLElement;
@@ -36,6 +41,7 @@ const bubbleActions = document.getElementById('bubbleActions') as HTMLElement;
 const dismissX = document.getElementById('dismissX') as HTMLButtonElement;
 const quickMenu = document.getElementById('quickMenu') as HTMLElement;
 const qmOpen = document.getElementById('qmOpen') as HTMLButtonElement;
+const qmMotivate = document.getElementById('qmMotivate') as HTMLButtonElement;
 const qmPause = document.getElementById('qmPause') as HTMLButtonElement;
 const qmReset = document.getElementById('qmReset') as HTMLButtonElement;
 const qmHide = document.getElementById('qmHide') as HTMLButtonElement;
@@ -57,9 +63,9 @@ let currentShowId = 0;
 let lastSpriteKey = '';
 
 function pixelSize(sz: PetSize): number {
-  if (sz === 'sm') return 76;
-  if (sz === 'lg') return 120;
-  return 96;
+  if (sz === 'sm') return 68;
+  if (sz === 'lg') return 116;
+  return 92;
 }
 
 function drawSprite(mood: Mood): void {
@@ -92,6 +98,7 @@ function applyPetSync(next: PositionedPetState): void {
 
   petStage.title = t(next.lang, 'petDragHint');
   qmOpen.textContent = t(next.lang, 'petMenuOpen');
+  qmMotivate.textContent = t(next.lang, 'petMenuMotivate');
   qmPause.hidden = !next.hasSession;
   qmPause.textContent = next.isPaused ? t(next.lang, 'resume') : t(next.lang, 'pause');
   qmReset.textContent = t(next.lang, 'petMenuReset');
@@ -315,6 +322,10 @@ qmOpen.onclick = () => {
   void closeQuickMenu();
   void sendOverlayAction('open-main');
 };
+qmMotivate.onclick = () => {
+  void closeQuickMenu();
+  void sendOverlayAction('motivate-now');
+};
 qmPause.onclick = () => {
   void closeQuickMenu();
   void sendOverlayAction('toggle-pause');
@@ -342,6 +353,17 @@ async function init(): Promise<void> {
     });
     await listen<PositionedOverlayPayload>('pop-show', (event) => {
       showBubble(event.payload);
+    });
+    await listen<WalkStateEvent>('pet-walk-state', (event) => {
+      const { walking, facing } = event.payload;
+      petStage.classList.toggle('walking', walking);
+      if (walking && (facing === 'left' || facing === 'right')) {
+        petStage.dataset.facing = facing;
+        drawSprite('alert');
+      } else {
+        delete petStage.dataset.facing;
+        if (!bubbleOpen) drawSprite(effectiveIdleMood());
+      }
     });
   }
 }
