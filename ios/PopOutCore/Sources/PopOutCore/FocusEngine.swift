@@ -3,17 +3,25 @@ import Foundation
 public enum TickEffect: Equatable, Sendable {
     case showNotice(OverlayNotice)
     case sessionCompleted(SessionSummary, OverlayNotice)
+    /// A break ran out (on its own, not through Resume), so shields and alerts must come back.
+    case breakEnded
 }
 
 public struct TickResult: Equatable, Sendable {
     public let session: FocusSession
     public let effects: [TickEffect]
     public let addedFocusedSec: Int
+    /// When the credited seconds started. They cover `creditedFromMs ..< creditedToMs` of real
+    /// time, so stats can put each second on the day it happened.
+    public let creditedFromMs: Int64
 
-    public init(session: FocusSession, effects: [TickEffect], addedFocusedSec: Int) {
+    public var creditedToMs: Int64 { creditedFromMs + Int64(addedFocusedSec) * 1_000 }
+
+    public init(session: FocusSession, effects: [TickEffect], addedFocusedSec: Int, creditedFromMs: Int64 = 0) {
         self.session = session
         self.effects = effects
         self.addedFocusedSec = addedFocusedSec
+        self.creditedFromMs = creditedFromMs
     }
 }
 
@@ -119,48 +127,62 @@ public enum FocusEngine {
         allowLargeBackgroundGap: Bool = true
     ) -> TickResult {
         guard session.active else {
-            return TickResult(session: session, effects: [], addedFocusedSec: 0)
+            return TickResult(session: session, effects: [], addedFocusedSec: 0, creditedFromMs: nowMs)
         }
 
-        let rawDeltaMs = max(0, nowMs - session.lastTickAtMs)
-        let rawDeltaSec = Int(rawDeltaMs / 1_000)
-        let effectiveTickAt = rawDeltaSec > 0 ? session.lastTickAtMs + Int64(rawDeltaSec) * 1_000 : session.lastTickAtMs
-
-        // If on break, advance timestamp without crediting focus
+        // Still on break: nothing is credited. lastTickAtMs is left alone because the break end,
+        // not the last tick, is where focus starts counting again.
         if session.breakUntilMs > nowMs {
-            var next = session
-            next.lastTickAtMs = effectiveTickAt
-            return TickResult(session: next, effects: [], addedFocusedSec: 0)
+            return TickResult(session: session, effects: [], addedFocusedSec: 0, creditedFromMs: nowMs)
         }
+
+        var base = session
+        var effects: [TickEffect] = []
+
+        // The break ran out since the last tick (often while the app was in the background).
+        // Only the time after the break counts as focus.
+        if session.breakUntilMs > 0 {
+            base.lastTickAtMs = max(session.lastTickAtMs, session.breakUntilMs)
+            base.breakUntilMs = 0
+            effects.append(.breakEnded)
+        }
+
+        // The clock went backwards (the user changed the time): start counting again from now.
+        if base.lastTickAtMs > nowMs {
+            base.lastTickAtMs = nowMs
+        }
+
+        let rawDeltaSec = Int((nowMs - base.lastTickAtMs) / 1_000)
 
         // Guard against impossible device sleep jumps when allowLargeBackgroundGap == false
         if !allowLargeBackgroundGap && rawDeltaSec > settings.idlePauseSec {
-            var next = session
-            next.lastTickAtMs = nowMs
-            return TickResult(session: next, effects: [], addedFocusedSec: 0)
+            base.lastTickAtMs = nowMs
+            return TickResult(session: base, effects: effects, addedFocusedSec: 0, creditedFromMs: nowMs)
         }
 
-        let remaining = max(0, session.durationSec - session.focusedSec)
+        let remaining = max(0, base.durationSec - base.focusedSec)
         let creditSec = min(rawDeltaSec, remaining)
-        let newFocusedSec = session.focusedSec + creditSec
+        let creditedFromMs = base.lastTickAtMs
+        // Whole seconds only; the leftover milliseconds stay for the next tick.
+        let creditedToMs = creditedFromMs + Int64(creditSec) * 1_000
+        let newFocusedSec = base.focusedSec + creditSec
 
-        var effects: [TickEffect] = []
-
-        if newFocusedSec >= session.durationSec {
+        if newFocusedSec >= base.durationSec {
             let summary = SessionSummary(
-                task: session.task,
-                presetId: session.presetId,
+                task: base.task,
+                presetId: base.presetId,
                 focusedSec: newFocusedSec,
-                goalSec: session.durationSec,
-                distractCount: session.distractCount,
-                blockedCount: session.blockedCount,
-                completedAtMs: nowMs,
+                goalSec: base.durationSec,
+                distractCount: base.distractCount,
+                blockedCount: base.blockedCount,
+                // The moment the goal was reached, which can be long before the app saw it.
+                completedAtMs: creditedToMs,
                 reachedGoal: true
             )
             let line = CompanionBrain.react(
                 lang: settings.lang,
                 kind: .done,
-                task: session.task,
+                task: base.task,
                 mins: max(1, newFocusedSec / 60),
                 pct: 100,
                 pet: petName,
@@ -169,19 +191,19 @@ public enum FocusEngine {
             let notice = OverlayNotice(mood: line.mood, title: line.title, body: line.body, createdAtMs: nowMs)
             effects.append(.sessionCompleted(summary, notice))
 
-            var doneSession = session
+            var doneSession = base
             doneSession.active = false
             doneSession.focusedSec = newFocusedSec
-            doneSession.lastTickAtMs = effectiveTickAt
+            doneSession.lastTickAtMs = creditedToMs
             doneSession.lastMilestone = 100
             doneSession.completed = true
             doneSession.completedSummary = summary
             doneSession.breakUntilMs = 0
-            return TickResult(session: doneSession, effects: effects, addedFocusedSec: creditSec)
+            return TickResult(session: doneSession, effects: effects, addedFocusedSec: creditSec, creditedFromMs: creditedFromMs)
         }
 
-        let pct = session.durationSec > 0 ? (newFocusedSec * 100) / session.durationSec : 0
-        var milestone = session.lastMilestone
+        let pct = base.durationSec > 0 ? (newFocusedSec * 100) / base.durationSec : 0
+        var milestone = base.lastMilestone
         if pct >= 75 && milestone < 75 {
             milestone = 75
         } else if pct >= 50 && milestone < 50 {
@@ -190,11 +212,11 @@ public enum FocusEngine {
             milestone = 25
         }
 
-        if milestone > session.lastMilestone {
+        if milestone > base.lastMilestone {
             let line = CompanionBrain.react(
                 lang: settings.lang,
                 kind: .milestone,
-                task: session.task,
+                task: base.task,
                 mins: max(1, newFocusedSec / 60),
                 pct: milestone,
                 pet: petName,
@@ -203,11 +225,11 @@ public enum FocusEngine {
             effects.append(.showNotice(OverlayNotice(mood: line.mood, title: line.title, body: line.body, createdAtMs: nowMs)))
         }
 
-        var next = session
+        var next = base
         next.focusedSec = newFocusedSec
-        next.lastTickAtMs = effectiveTickAt
+        next.lastTickAtMs = creditedToMs
         next.lastMilestone = milestone
-        return TickResult(session: next, effects: effects, addedFocusedSec: creditSec)
+        return TickResult(session: next, effects: effects, addedFocusedSec: creditSec, creditedFromMs: creditedFromMs)
     }
 
     public static func dateKey(for date: Date = Date(), calendar: Calendar = .current) -> String {

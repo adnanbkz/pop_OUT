@@ -192,8 +192,17 @@ final class AppRuntime: ObservableObject {
 
     func endBreak() {
         guard session.active else { return }
+        // A break that already ran out is resumed by reconcileNow, with its focus time counted.
+        reconcileNow(allowLargeGap: true)
         let nowMs = currentEpochMs()
+        guard session.active, session.breakUntilMs > nowMs else { return }
         session = FocusEngine.endBreak(session, nowMs: nowMs)
+        resumeAfterBreak()
+        triggerHaptic(.light)
+    }
+
+    /// Puts back what a break turned off: shields, the session alerts and the focus countdown.
+    private func resumeAfterBreak() {
         let rem = max(1, session.durationSec - session.focusedSec)
         screenTime.applyShield(mode: activePreset.blockMode)
         notifications.scheduleSessionDeadlines(
@@ -208,7 +217,7 @@ final class AppRuntime: ObservableObject {
             shieldActive: screenTime.shieldActive || activePreset.blockMode != .gentle,
             pet: activePet
         )
-        triggerHaptic(.light)
+        saveNow()
     }
 
     func emergencyLiftAllShields() {
@@ -305,6 +314,8 @@ final class AppRuntime: ObservableObject {
             case .showNotice(let n):
                 notice = n
                 forceSave = true
+            case .breakEnded:
+                if session.active { resumeAfterBreak() }
             case .sessionCompleted(let sum, let n):
                 notice = n
                 state.stats = FocusEngine.recordSessionCompleted(state.stats, dateKey: dateKey)
