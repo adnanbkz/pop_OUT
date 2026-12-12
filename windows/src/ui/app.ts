@@ -40,6 +40,7 @@ import {
   watchUserReturn,
   setCompactWindowMode,
   setMinimizeToTrayPref,
+  setGlobalHotkeys,
   setWindowsAutostart,
   showPetOverlay,
   syncDesktopPet,
@@ -93,6 +94,7 @@ import { mayShowScheduledMotivation, wantsMotivationTimer } from '../shared/moti
 import { needsBusyCheck, planBubble, releaseHeld } from '../shared/quiet.ts';
 import { MAX_TRAY_RECENT, recentToStart, rememberTask, shortTask } from '../shared/recent.ts';
 import { recapOf, topDetour } from '../shared/timeline.ts';
+import { HOTKEY_MODES, hotkeyModifiers, refusedCombos } from '../shared/hotkeys.ts';
 import { keepNudgeMirror, type NudgeMirror } from '../shared/nudge.ts';
 import { createPetSyncer, fmtClock, petTimer } from '../shared/petsync.ts';
 import { buildShieldPlan, validateIpOrCidr } from '../shared/shield.ts';
@@ -857,7 +859,7 @@ function syncTray(now: number, force = false): void {
     .slice(0, MAX_TRAY_RECENT)
     .map((r) => t(lang, 'trayStartRecent', { task: shortTask(r.task), min: r.goalMin }));
   if (!session) {
-    void updateTrayState(`pop_OUT · ${t(lang, 'tagline')}`, lang, false, false, false, recent);
+    void updateTrayState(`pop_OUT · ${t(lang, 'tagline')}`, lang, false, false, false, recent, state.settings.hotkeys);
     return;
   }
   const live = liveFocusedMs(session, now, state.settings.idleMinutes);
@@ -873,7 +875,49 @@ function syncTray(now: number, force = false): void {
     !session.done,
     nudgeMirror !== null,
     session.done ? recent : [],
+    state.settings.hotkeys,
   );
+}
+
+/** Combinations Windows refused at the last change (another app has them). Memory only. */
+let refusedHotkeys: string[] = [];
+
+/** Register the chosen shortcuts with Windows and show any that another app already has. */
+async function applyHotkeys(): Promise<void> {
+  const mode = state.settings.hotkeys;
+  refusedHotkeys = refusedCombos(mode, await setGlobalHotkeys(mode));
+  renderHotkeySettings();
+  syncTray(Date.now(), true);
+}
+
+function renderHotkeySettings(): void {
+  const lang = state.settings.lang;
+  const mode = state.settings.hotkeys;
+  const pills = HOTKEY_MODES.map((m) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'size-pill' + (m === mode ? ' active' : '');
+    btn.setAttribute('aria-pressed', String(m === mode));
+    btn.textContent = hotkeyModifiers(m) ?? t(lang, 'hotkeysOff');
+    btn.onclick = async () => {
+      if (state.settings.hotkeys === m) return;
+      state.settings.hotkeys = m;
+      await persist();
+      await applyHotkeys();
+    };
+    return btn;
+  });
+  $('hotkeyPills').replaceChildren(...pills);
+  const mods = hotkeyModifiers(mode);
+  $('hotkeysHint').textContent = mods ? t(lang, 'hotkeysOnHint', { mods }) : t(lang, 'hotkeysOffHint');
+  $('hotkeysTaken').hidden = refusedHotkeys.length === 0;
+  $('hotkeysTaken').textContent = refusedHotkeys.length ? t(lang, 'hotkeysTaken', { keys: refusedHotkeys.join(', ') }) : '';
+}
+
+/** Ctrl+Alt+(Shift+)B: close whatever the pet is saying; a walking pet goes home. */
+function closeAnyBubble(): void {
+  answerNudge();
+  void dismissPetBubble(null);
 }
 
 let lastRecapKey = '';
@@ -2352,6 +2396,7 @@ function renderSettingsView(): void {
   $<HTMLInputElement>('soundToggle').checked = s.soundEnabled;
   $<HTMLInputElement>('trayToggle').checked = s.minimizeToTray;
   $<HTMLInputElement>('autostartToggle').checked = s.launchAtStartup;
+  renderHotkeySettings();
 
   // Motivational Bubbles settings (frequency pills + walk toggle + custom phrases)
   const freqOpts: Array<{ min: number; key: Key }> = [
@@ -2902,6 +2947,8 @@ async function init(): Promise<void> {
   if (isTauriEnv()) {
     state.settings.launchAtStartup = await getWindowsAutostart();
     await setMinimizeToTrayPref(state.settings.minimizeToTray);
+    // Only when the user turned them on (Settings, Keyboard shortcuts).
+    if (state.settings.hotkeys !== 'off') void applyHotkeys();
 
     await onActiveWindowChanged((win) => {
       latestWindow = win;
@@ -2916,6 +2963,7 @@ async function init(): Promise<void> {
       if (cmd === 'restore-shield') void handleRestoreOsShield();
       if (cmd === 'dismiss-nudge') answerNudge();
       if (cmd === 'break5') handleBreak5();
+      if (cmd === 'dismiss-bubble') closeAnyBubble();
       if (cmd.startsWith('start:')) void handleStartRecent(Number(cmd.slice('start:'.length)));
     });
     await onOverlayAction((ev) => {

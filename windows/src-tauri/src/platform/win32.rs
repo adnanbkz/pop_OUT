@@ -10,6 +10,8 @@
 // - HKCU\Software\Microsoft\Windows\CurrentVersion\Run manages optional launch at startup.
 // - A hidden window receives sleep/wake, sign-out/shutdown and unlock notifications, and,
 //   only while a session is idle, a one-shot hook reports the first real mouse move.
+// - Opt-in global shortcuts use RegisterHotKey on that same thread: Windows posts WM_HOTKEY only
+//   when one of those exact combinations is pressed (no keyboard hook, nothing else is read).
 
 use super::shield::is_protected_process;
 use super::{
@@ -22,9 +24,10 @@ use std::os::windows::ffi::OsStringExt;
 use std::ptr::{null, null_mut};
 use std::sync::{
     atomic::{AtomicBool, AtomicIsize, AtomicU32, Ordering},
-    mpsc, OnceLock,
+    mpsc, Mutex, OnceLock,
 };
 use std::thread;
+use std::time::Duration;
 use windows_sys::Win32::Foundation::{
     CloseHandle, BOOL, ERROR_SUCCESS, HWND, LPARAM, LRESULT, WPARAM,
 };
@@ -45,7 +48,9 @@ use windows_sys::Win32::System::Threading::{
     PROCESS_QUERY_LIMITED_INFORMATION,
 };
 use windows_sys::Win32::UI::Accessibility::{SetWinEventHook, UnhookWinEvent, HWINEVENTHOOK};
-use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO};
+use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
+    GetLastInputInfo, RegisterHotKey, UnregisterHotKey, LASTINPUTINFO,
+};
 use windows_sys::Win32::UI::Shell::{SHQueryUserNotificationState, QUERY_USER_NOTIFICATION_STATE};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DispatchMessageW, EnumWindows, GetForegroundWindow,
@@ -54,7 +59,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
     SetForegroundWindow, ShowWindow, TranslateMessage, EVENT_OBJECT_LOCATIONCHANGE,
     EVENT_OBJECT_NAMECHANGE, EVENT_SYSTEM_FOREGROUND, MSG, OBJID_CURSOR, OBJID_WINDOW,
     PBT_APMRESUMEAUTOMATIC, PBT_APMSUSPEND, SW_MINIMIZE, SW_RESTORE, WINEVENT_OUTOFCONTEXT,
-    WINEVENT_SKIPOWNPROCESS, WM_APP, WM_CLOSE, WM_DISPLAYCHANGE, WM_POWERBROADCAST,
+    WINEVENT_SKIPOWNPROCESS, WM_APP, WM_CLOSE, WM_DISPLAYCHANGE, WM_HOTKEY, WM_POWERBROADCAST,
     WM_QUERYENDSESSION, WM_WTSSESSION_CHANGE, WNDCLASSW, WS_OVERLAPPED, WTS_SESSION_UNLOCK,
 };
 
@@ -393,6 +398,10 @@ static SYSTEM_THREAD_ID: AtomicU32 = AtomicU32::new(0);
 /// Set while the one-shot mouse hook is armed, so only the first real move reports a return.
 static RETURN_ARMED: AtomicBool = AtomicBool::new(false);
 const WM_APP_WATCH_RETURN: u32 = WM_APP + 1;
+/// Posted to the system thread to (re)register the global shortcuts; wParam = MOD_* flags or 0.
+const WM_APP_HOTKEYS: u32 = WM_APP + 3;
+/// Where the system thread answers a shortcut change: a bit per hotkey Windows refused.
+static HOTKEY_REPLY: Mutex<Option<mpsc::Sender<u32>>> = Mutex::new(None);
 
 thread_local! {
     // Lives on the system-monitor thread, which installs and removes the hook.
@@ -492,6 +501,46 @@ unsafe extern "system" fn return_event_proc(
     emit_system(SystemEvent::UserReturned);
 }
 
+/// Runs on the system thread: hotkeys belong to the thread that registers them, and WM_HOTKEY
+/// arrives in its message queue. Returns a bit per hotkey that couldn't be registered.
+unsafe fn apply_hotkeys(modifiers: u32) -> u32 {
+    let mut failed = 0;
+    for (i, (id, vk, _)) in crate::hotkeys::HOTKEYS.iter().enumerate() {
+        UnregisterHotKey(null_mut(), *id);
+        if modifiers != 0 && RegisterHotKey(null_mut(), *id, modifiers, *vk) == 0 {
+            failed |= 1 << i;
+        }
+    }
+    failed
+}
+
+/// Register the global shortcuts with these MOD_* flags (0 removes them). Returns a bit per
+/// shortcut Windows refused, usually because another app already uses that combination.
+pub fn set_hotkeys(modifiers: u32) -> u32 {
+    let all = (1u32 << crate::hotkeys::HOTKEYS.len()) - 1;
+    // Called once at startup, maybe before the system thread is up: give it a moment.
+    let mut tid = SYSTEM_THREAD_ID.load(Ordering::SeqCst);
+    for _ in 0..50 {
+        if tid != 0 {
+            break;
+        }
+        thread::sleep(Duration::from_millis(20));
+        tid = SYSTEM_THREAD_ID.load(Ordering::SeqCst);
+    }
+    if tid == 0 {
+        return if modifiers == 0 { 0 } else { all };
+    }
+    let (tx, rx) = mpsc::channel();
+    if let Ok(mut reply) = HOTKEY_REPLY.lock() {
+        *reply = Some(tx);
+    }
+    unsafe {
+        PostThreadMessageW(tid, WM_APP_HOTKEYS, modifiers as usize, 0);
+    }
+    rx.recv_timeout(Duration::from_secs(2))
+        .unwrap_or(if modifiers == 0 { 0 } else { all })
+}
+
 /// Start the hidden window that receives sleep/wake, shutdown and unlock notifications.
 pub fn start_system_monitor<F>(on_event: F)
 where
@@ -538,6 +587,19 @@ where
             while GetMessageW(&mut msg, null_mut(), 0, 0) > 0 {
                 if msg.hwnd.is_null() && msg.message == WM_APP_WATCH_RETURN {
                     set_return_hook(msg.wParam != 0);
+                    continue;
+                }
+                if msg.hwnd.is_null() && msg.message == WM_APP_HOTKEYS {
+                    let failed = apply_hotkeys(msg.wParam as u32);
+                    if let Some(tx) = HOTKEY_REPLY.lock().ok().and_then(|mut r| r.take()) {
+                        let _ = tx.send(failed);
+                    }
+                    continue;
+                }
+                if msg.message == WM_HOTKEY {
+                    if let Some(action) = crate::hotkeys::action_for(msg.wParam as i32) {
+                        emit_system(SystemEvent::Hotkey(action));
+                    }
                     continue;
                 }
                 TranslateMessage(&msg);

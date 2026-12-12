@@ -768,6 +768,14 @@
             <span data-i18n="launchAtStartup"></span>
             <input id="autostartToggle" type="checkbox" class="fluent-switch" />
           </label>
+          <div class="setting-row hotkey-row">
+            <div class="setting-row-copy">
+              <strong id="hotkeysTitle" data-i18n="hotkeysTitle">Keyboard shortcuts</strong>
+              <span class="view-sub" id="hotkeysHint"></span>
+              <span class="view-sub hotkeys-taken" id="hotkeysTaken" role="status" hidden></span>
+            </div>
+            <div class="size-pills" id="hotkeyPills" role="group" aria-labelledby="hotkeysTitle"></div>
+          </div>
           <div class="setting-row shield-restore-row">
             <div class="setting-row-copy">
               <strong data-i18n="settingsShieldRestoreTitle">Emergency block restore</strong>

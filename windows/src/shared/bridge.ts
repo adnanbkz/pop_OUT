@@ -6,10 +6,12 @@ import { getCurrentWindow } from '@tauri-apps/api/window';
 import { defaultSettings, sessionForDisk } from './engine.ts';
 import { t } from './i18n.ts';
 import { prefersReducedMotion } from './motion.ts';
+import { cleanHotkeyMode, hotkeyCombo, withHotkey } from './hotkeys.ts';
 import { cleanRecentTasks } from './recent.ts';
 import type {
   ActiveWindow,
   DesktopPetState,
+  HotkeyMode,
   Lang,
   OverlayCorner,
   OverlayPayload,
@@ -122,6 +124,7 @@ function mergeState(base: PersistedState, saved: Partial<PersistedState>): Persi
         ? savedSettings.motivationPhrases
         : base.settings.motivationPhrases,
       presets,
+      hotkeys: cleanHotkeyMode(savedSettings?.hotkeys),
     },
     customPets: Array.isArray(saved.customPets) ? saved.customPets : base.customPets,
     history: Array.isArray(saved.history) ? saved.history : base.history,
@@ -331,25 +334,37 @@ export async function updateTrayState(
   hasSession: boolean,
   hasNudge = false,
   recent: string[] = [],
+  hotkeys: HotkeyMode = 'off',
 ): Promise<void> {
   if (!isTauriEnv()) return;
   await invoke('update_tray', {
     tooltip,
-    labels: {
-      open: t(lang, 'trayOpen'),
-      pause: isPaused ? t(lang, 'trayResume') : t(lang, 'trayPause'),
-      togglePet: t(lang, 'trayTogglePet'),
-      testPop: t(lang, 'trayTestPop'),
-      restoreShield: t(lang, 'trayRestoreShield'),
-      dismissNudge: t(lang, 'trayDismissNudge'),
-      break5: t(lang, 'trayBreak5'),
-      quit: t(lang, 'trayQuit'),
-      recent,
-    },
+    labels: trayLabels(lang, isPaused, recent, hotkeys),
     hasSession,
     isPaused,
     hasNudge,
   }).catch(() => {});
+}
+
+/** Turn the global shortcuts on or off; returns the commands whose keys another app already has. */
+export async function setGlobalHotkeys(mode: HotkeyMode): Promise<string[]> {
+  if (!isTauriEnv()) return [];
+  return invoke<string[]>('set_hotkeys', { mode }).catch(() => []);
+}
+
+/** The tray menu's words, with the shortcut next to the items that have one. */
+export function trayLabels(lang: Lang, isPaused: boolean, recent: string[], hotkeys: HotkeyMode) {
+  return {
+    open: t(lang, 'trayOpen'),
+    pause: withHotkey(isPaused ? t(lang, 'trayResume') : t(lang, 'trayPause'), hotkeyCombo(hotkeys, 'pause')),
+    togglePet: t(lang, 'trayTogglePet'),
+    testPop: t(lang, 'trayTestPop'),
+    restoreShield: t(lang, 'trayRestoreShield'),
+    dismissNudge: withHotkey(t(lang, 'trayDismissNudge'), hotkeyCombo(hotkeys, 'bubble')),
+    break5: t(lang, 'trayBreak5'),
+    quit: t(lang, 'trayQuit'),
+    recent: recent.map((label, i) => (i === 0 ? withHotkey(label, hotkeyCombo(hotkeys, 'start')) : label)),
+  };
 }
 
 export async function setWindowsAutostart(enabled: boolean): Promise<boolean> {
@@ -474,6 +489,8 @@ export type TrayCommand =
   | 'restore-shield'
   | 'dismiss-nudge'
   | 'break5'
+  /** Close whatever the pet is saying (a global shortcut). */
+  | 'dismiss-bubble'
   /** Start recent task n again (see recent.ts). */
   | `start:${number}`;
 

@@ -37,6 +37,7 @@ export function defaultSettings(lang: Lang = detectLang()): Settings {
     shieldCloseApps: false,
     minimizeToTray: true,
     launchAtStartup: false,
+    hotkeys: 'off',
   };
 }
 

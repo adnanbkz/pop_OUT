@@ -1,6 +1,7 @@
 // Prevents an extra black console window on Windows release builds.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod hotkeys;
 mod lifecycle;
 mod overlay;
 mod platform;
@@ -165,6 +166,18 @@ fn update_tray(
     tray::update_tray_state(&app, &tooltip, &labels, state)
 }
 
+/// Turn the global shortcuts on ("ctrl-alt-shift", "ctrl-alt") or off; returns the commands whose
+/// combination Windows refused (another app already has it). Waits on the system thread, so it
+/// runs off the main thread.
+#[tauri::command]
+async fn set_hotkeys(mode: String) -> Vec<String> {
+    let modifiers = hotkeys::modifiers_for(&mode);
+    tauri::async_runtime::spawn_blocking(move || platform::set_hotkeys(modifiers))
+        .await
+        .map(hotkeys::failed_actions)
+        .unwrap_or_default()
+}
+
 #[tauri::command]
 fn get_autostart() -> bool {
     platform::get_autostart()
@@ -290,6 +303,10 @@ fn main() {
                     let _ = handle.emit_to("main", "user-returned", ());
                 }
                 SystemEvent::EndSession => lifecycle::save_before_shutdown(&handle),
+                // Same path as the tray menu: the main window knows what each command does.
+                SystemEvent::Hotkey(action) => {
+                    let _ = handle.emit_to("main", "tray-command", action);
+                }
                 SystemEvent::DisplayChanged => {
                     let handle = handle.clone();
                     // Off this thread, and a moment later, so Windows has finished moving things.
@@ -345,6 +362,7 @@ fn main() {
             set_overlay_expanded,
             reset_pet_position,
             overlay_action,
+            set_hotkeys,
             update_tray,
             get_autostart,
             set_autostart,

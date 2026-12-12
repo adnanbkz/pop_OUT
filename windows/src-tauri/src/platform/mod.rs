@@ -142,6 +142,8 @@ pub enum SystemEvent {
     EndSession,
     /// Monitors were added, removed, rearranged or changed resolution.
     DisplayChanged,
+    /// One of the user's global shortcuts was pressed: the command it stands for (see hotkeys.rs).
+    Hotkey(&'static str),
 }
 
 pub fn start_system_monitor<F>(on_event: F)
@@ -159,6 +161,19 @@ where
 }
 
 /// While a session is idle, ask to be told (once) when the mouse moves again.
+/// Register the global shortcuts (None removes them). Returns a bit per shortcut Windows refused.
+pub fn set_hotkeys(modifiers: Option<u32>) -> u32 {
+    #[cfg(windows)]
+    {
+        win32::set_hotkeys(modifiers.unwrap_or(0))
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = modifiers;
+        0
+    }
+}
+
 pub fn watch_user_return(enabled: bool) {
     #[cfg(windows)]
     {

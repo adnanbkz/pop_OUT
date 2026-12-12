@@ -103,7 +103,11 @@ export interface Settings {
   minimizeToTray: boolean;
   /** Register pop_OUT in HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run. */
   launchAtStartup: boolean;
+  /** Global keyboard shortcuts (P pause, B close the bubble, F start the last task). Off by default. */
+  hotkeys: HotkeyMode;
 }
+
+export type HotkeyMode = 'off' | 'ctrl-alt-shift' | 'ctrl-alt';
 
 /**
  * focus      = allowed app or allowed browser tab; focus timer advances

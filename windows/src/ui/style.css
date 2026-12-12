@@ -4442,3 +4442,22 @@ html[dir="rtl"] .preview-qmenu {
   font-size: 12px;
   color: var(--muted);
 }
+
+/* Settings: global keyboard shortcuts (opt-in). */
+.hotkey-row {
+  flex-wrap: wrap;
+  gap: 10px 14px;
+}
+
+.hotkey-row .setting-row-copy {
+  flex: 1 1 240px;
+}
+
+.hotkey-row .size-pills {
+  flex: none;
+}
+
+.hotkeys-taken {
+  color: var(--warn-ink);
+  font-weight: 600;
+}
