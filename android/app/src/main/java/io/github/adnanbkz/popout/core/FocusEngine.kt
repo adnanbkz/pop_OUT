@@ -5,6 +5,7 @@ import io.github.adnanbkz.popout.model.BlockMode
 import io.github.adnanbkz.popout.model.DailyStat
 import io.github.adnanbkz.popout.model.FocusSession
 import io.github.adnanbkz.popout.model.OverlayMessage
+import io.github.adnanbkz.popout.model.PersistedState
 import io.github.adnanbkz.popout.model.Preset
 import io.github.adnanbkz.popout.model.SessionSummary
 import io.github.adnanbkz.popout.model.Settings
@@ -64,7 +65,11 @@ data class InsightsSummary(
     val weekFocusedSec: Int,
     val weekBlocks: Int,
     val bars: List<DayBarPoint>,
-    val topDistractions: List<Pair<String, Int>>
+    val topDistractions: List<Pair<String, Int>>,
+    /** The day with the most focus in the kept history (at least a minute), or null. */
+    val bestDay: DayBarPoint? = null,
+    /** How many of the last 7 days had at least a minute of focus. */
+    val activeDaysThisWeek: Int = 0
 )
 
 object FocusEngine {
@@ -703,6 +708,27 @@ object FocusEngine {
     fun dateKeyFor(nowMs: Long, zoneId: ZoneId = ZoneId.systemDefault()): String =
         Instant.ofEpochMilli(nowMs).atZone(zoneId).toLocalDate().toString()
 
+    /** Days of focus history kept on the phone, today included. Older days are deleted. */
+    const val HISTORY_DAYS = 90
+
+    /**
+     * Drops days older than [HISTORY_DAYS] (and unreadable keys). The history includes which
+     * distracting apps were opened each day, so it shouldn't grow forever. Returns the same map
+     * when nothing is dropped, so callers can tell whether to save.
+     */
+    fun pruneStats(stats: Map<String, DailyStat>, today: LocalDate): Map<String, DailyStat> {
+        val oldest = today.minusDays((HISTORY_DAYS - 1).toLong())
+        val kept = stats.filterKeys { key ->
+            val date = runCatching { LocalDate.parse(key) }.getOrNull()
+            date != null && !date.isBefore(oldest)
+        }
+        return if (kept.size == stats.size) stats else kept
+    }
+
+    /** "Delete focus history": daily totals, streak, distractions and the last summary go; the rest stays. */
+    fun withoutHistory(state: PersistedState): PersistedState =
+        state.copy(stats = emptyMap(), lastSessionSummary = null)
+
     fun addFocusToStats(
         stats: Map<String, DailyStat>,
         dateKey: String,
@@ -783,6 +809,15 @@ object FocusEngine {
             .take(5)
             .map { it.key to it.value }
 
+        val best = stats.values
+            .filter { it.focusedSec >= 60 }
+            .maxWithOrNull(compareBy<DailyStat> { it.focusedSec }.thenBy { it.dateKey })
+            ?.let { st ->
+                runCatching { LocalDate.parse(st.dateKey) }.getOrNull()?.let { date ->
+                    DayBarPoint(st.dateKey, date, st.focusedSec, st.sessionsCompleted)
+                }
+            }
+
         return InsightsSummary(
             todayFocusedSec = todayStat?.focusedSec ?: 0,
             todaySessions = todayStat?.sessionsCompleted ?: 0,
@@ -790,7 +825,9 @@ object FocusEngine {
             weekFocusedSec = weekFocused,
             weekBlocks = weekBlocks,
             bars = bars,
-            topDistractions = topDistractions
+            topDistractions = topDistractions,
+            bestDay = best,
+            activeDaysThisWeek = bars.count { it.focusedSec >= 60 }
         )
     }
 

@@ -3,6 +3,7 @@ package io.github.adnanbkz.popout.data
 import android.content.Context
 import android.graphics.Bitmap
 import io.github.adnanbkz.popout.core.AppCatalog
+import io.github.adnanbkz.popout.core.FocusEngine
 import io.github.adnanbkz.popout.core.SpriteImportRules
 import io.github.adnanbkz.popout.model.AppCategory
 import io.github.adnanbkz.popout.model.AppThemeMode
@@ -16,6 +17,7 @@ import io.github.adnanbkz.popout.model.PetSize
 import io.github.adnanbkz.popout.model.Preset
 import io.github.adnanbkz.popout.model.SessionSummary
 import io.github.adnanbkz.popout.model.Settings
+import java.time.LocalDate
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -351,14 +353,19 @@ class LocalStore internal constructor(private val dir: File) {
     private val stateFile: File get() = File(dir, "popout_state_v1.json")
     private val customPetsDir: File get() = File(dir, "custom_pets").apply { mkdirs() }
 
+    /** Reads the saved state, deleting focus history older than [FocusEngine.HISTORY_DAYS] days. */
     @Synchronized
-    fun load(): PersistedState {
+    fun load(today: LocalDate = LocalDate.now()): PersistedState {
         if (!stateFile.exists()) return StateCodec.defaultState()
-        return try {
+        val loaded = try {
             StateCodec.decode(stateFile.readText(Charsets.UTF_8))
         } catch (_: Exception) {
-            StateCodec.defaultState()
+            return StateCodec.defaultState()
         }
+        val pruned = FocusEngine.pruneStats(loaded.stats, today)
+        if (pruned === loaded.stats) return loaded
+        // Write it back right away so the old days are gone from the disk too.
+        return loaded.copy(stats = pruned).also { save(it) }
     }
 
     @Synchronized

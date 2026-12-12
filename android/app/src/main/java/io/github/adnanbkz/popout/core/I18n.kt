@@ -177,7 +177,7 @@ object I18n {
         "disclose_continue" to "Continue",
         "disclose_not_now" to "Not now",
         "settings_privacy_title" to "Privacy",
-        "settings_privacy_body" to "pop_OUT works entirely on your phone. It has no internet access, no accounts, no ads and no analytics. Your settings, profiles, pets and daily focus totals stay in the app's private storage, and uninstalling deletes them. During a session it looks at which app is open to keep the timer honest, and it never keeps a list of the apps you used.",
+        "settings_privacy_body" to "pop_OUT works entirely on your phone. It has no internet access, no accounts, no ads and no analytics. Your settings, profiles and pets stay in the app's private storage, and uninstalling deletes them. Your focus history (daily focus time, and which apps from your Distractions lists you opened) is kept for 90 days, and you can delete it below. During a session it looks at which app is open to keep the timer honest; it never keeps a list of the other apps you used.",
         "settings_privacy_full" to "Read the full policy",
         "perm_usage_hint" to "Counts time only on your allowed apps.",
         "perm_overlay_hint" to "Lets your pet pop out over other apps.",
@@ -233,7 +233,18 @@ object I18n {
         "sprite_save_still" to "Use as still pet",
         "sprite_err_read" to "This file couldn't be read as a picture. Try a PNG or JPEG.",
         "sprite_err_memory" to "This picture is too big to open on this phone. Try a smaller one.",
-        "sprite_err_save" to "The pet couldn't be saved. Check that the phone has free space."
+        "sprite_err_save" to "The pet couldn't be saved. Check that the phone has free space.",
+        "insights_best_day" to "Best Day",
+        "insights_active_days" to "Days Focused",
+        "insights_active_days_value" to "{n} of 7",
+        "insights_none_yet" to "Not yet",
+        "insights_kept_note" to "pop_OUT keeps the last 90 days of focus history, only on this phone. You can delete it in Settings.",
+        "settings_delete_history" to "Delete focus history",
+        "delete_history_title" to "Delete focus history?",
+        "delete_history_body" to "This deletes your daily focus time, streak, last session summary and the list of distracting apps you opened. Profiles, pets and settings stay. This can't be undone.",
+        "delete_history_confirm" to "Delete",
+        "history_deleted" to "Focus history deleted",
+        "a11y_week_summary" to "Last 7 days: {time} of focus on {n} of 7 days"
     )
 
     private val es: Map<String, String> = mapOf(
@@ -401,7 +412,7 @@ object I18n {
         "disclose_continue" to "Continuar",
         "disclose_not_now" to "Ahora no",
         "settings_privacy_title" to "Privacidad",
-        "settings_privacy_body" to "pop_OUT funciona por completo en tu teléfono. No tiene acceso a internet, ni cuentas, ni anuncios, ni analíticas. Tus ajustes, perfiles, mascotas y totales diarios de foco se quedan en el almacenamiento privado de la app, y al desinstalarla se borran. Durante una sesión mira qué app está abierta para que el temporizador sea honesto, y nunca guarda una lista de las apps que usaste.",
+        "settings_privacy_body" to "pop_OUT funciona por completo en tu teléfono. No tiene acceso a internet, ni cuentas, ni anuncios, ni analíticas. Tus ajustes, perfiles y mascotas se quedan en el almacenamiento privado de la app, y al desinstalarla se borran. Tu historial de foco (tiempo de foco diario y qué apps de tus listas de Distracciones abriste) se guarda 90 días, y puedes borrarlo aquí abajo. Durante una sesión mira qué app está abierta para que el temporizador sea honesto; nunca guarda una lista de las demás apps que usaste.",
         "settings_privacy_full" to "Leer la política completa",
         "perm_usage_hint" to "Cuenta solo el tiempo en tus apps permitidas.",
         "perm_overlay_hint" to "Deja que tu mascota aparezca sobre otras apps.",
@@ -457,7 +468,18 @@ object I18n {
         "sprite_save_still" to "Usar como mascota quieta",
         "sprite_err_read" to "No se pudo leer este archivo como imagen. Prueba con un PNG o JPEG.",
         "sprite_err_memory" to "Esta imagen es demasiado grande para abrirla en este teléfono. Prueba con una más pequeña.",
-        "sprite_err_save" to "No se pudo guardar la mascota. Comprueba que el teléfono tenga espacio libre."
+        "sprite_err_save" to "No se pudo guardar la mascota. Comprueba que el teléfono tenga espacio libre.",
+        "insights_best_day" to "Mejor Día",
+        "insights_active_days" to "Días con Foco",
+        "insights_active_days_value" to "{n} de 7",
+        "insights_none_yet" to "Aún no",
+        "insights_kept_note" to "pop_OUT guarda los últimos 90 días de historial de foco, solo en este teléfono. Puedes borrarlo en Ajustes.",
+        "settings_delete_history" to "Borrar historial de foco",
+        "delete_history_title" to "¿Borrar el historial de foco?",
+        "delete_history_body" to "Esto borra tu tiempo de foco diario, tu racha, el resumen de la última sesión y la lista de apps de distracción que abriste. Los perfiles, las mascotas y los ajustes se quedan. No se puede deshacer.",
+        "delete_history_confirm" to "Borrar",
+        "history_deleted" to "Historial de foco borrado",
+        "a11y_week_summary" to "Últimos 7 días: {time} de foco en {n} de 7 días"
     )
 
     private val zh: Map<String, String> = mapOf(
@@ -625,7 +647,7 @@ object I18n {
         "disclose_continue" to "继续",
         "disclose_not_now" to "暂不",
         "settings_privacy_title" to "隐私",
-        "settings_privacy_body" to "pop_OUT 完全在你的手机上运行。它没有联网权限，没有账号、广告或统计分析。你的设置、配置、宠物和每日专注时长只保存在应用的私有存储中，卸载即删除。计时期间它会查看当前打开的应用，以确保计时真实，但绝不会保存你用过的应用列表。",
+        "settings_privacy_body" to "pop_OUT 完全在你的手机上运行。它没有联网权限，没有账号、广告或统计分析。你的设置、配置和宠物只保存在应用的私有存储中，卸载即删除。你的专注记录（每日专注时长，以及你打开过“分心应用”列表中的哪些应用）保留 90 天，你可以在下方删除。计时期间它会查看当前打开的应用，以确保计时真实；它绝不会保存你用过的其他应用列表。",
         "settings_privacy_full" to "阅读完整隐私政策",
         "perm_usage_hint" to "只统计你在专注应用上的时间。",
         "perm_overlay_hint" to "让宠物在其他应用上方跳出来。",
@@ -681,7 +703,18 @@ object I18n {
         "sprite_save_still" to "用作静态宠物",
         "sprite_err_read" to "无法将此文件读取为图片。请尝试 PNG 或 JPEG。",
         "sprite_err_memory" to "图片太大，无法在此手机上打开。请换一张小一点的。",
-        "sprite_err_save" to "无法保存宠物。请检查手机是否有剩余空间。"
+        "sprite_err_save" to "无法保存宠物。请检查手机是否有剩余空间。",
+        "insights_best_day" to "最佳一天",
+        "insights_active_days" to "专注天数",
+        "insights_active_days_value" to "{n} / 7",
+        "insights_none_yet" to "暂无",
+        "insights_kept_note" to "pop_OUT 只在这台手机上保存最近 90 天的专注记录。你可以在设置中删除。",
+        "settings_delete_history" to "删除专注记录",
+        "delete_history_title" to "删除专注记录？",
+        "delete_history_body" to "这会删除你的每日专注时长、连续天数、上次专注总结，以及你打开过的分心应用列表。配置、宠物和设置会保留。此操作无法撤销。",
+        "delete_history_confirm" to "删除",
+        "history_deleted" to "专注记录已删除",
+        "a11y_week_summary" to "近 7 天：{n} 天共专注 {time}"
     )
 
     private val ar: Map<String, String> = mapOf(
@@ -849,7 +882,7 @@ object I18n {
         "disclose_continue" to "متابعة",
         "disclose_not_now" to "ليس الآن",
         "settings_privacy_title" to "الخصوصية",
-        "settings_privacy_body" to "يعمل pop_OUT بالكامل على هاتفك. لا اتصال بالإنترنت، ولا حسابات، ولا إعلانات، ولا تحليلات. تبقى إعداداتك وملفاتك الشخصية ورفاقك ومجاميع تركيزك اليومية في التخزين الخاص بالتطبيق، وتُحذف عند إلغاء تثبيته. أثناء الجلسة ينظر إلى التطبيق المفتوح ليبقى المؤقّت صادقًا، ولا يحتفظ أبدًا بقائمة بالتطبيقات التي استخدمتها.",
+        "settings_privacy_body" to "يعمل pop_OUT بالكامل على هاتفك. لا اتصال بالإنترنت، ولا حسابات، ولا إعلانات، ولا تحليلات. تبقى إعداداتك وملفاتك الشخصية ورفاقك في التخزين الخاص بالتطبيق، وتُحذف عند إلغاء تثبيته. يُحفظ سجل تركيزك (وقت التركيز اليومي، وأي تطبيقات من قوائم المشتتات فتحتها) لمدة 90 يومًا، ويمكنك حذفه بالأسفل. أثناء الجلسة ينظر إلى التطبيق المفتوح ليبقى المؤقّت صادقًا، ولا يحتفظ أبدًا بقائمة بالتطبيقات الأخرى التي استخدمتها.",
         "settings_privacy_full" to "قراءة السياسة كاملة",
         "perm_usage_hint" to "يحتسب الوقت على تطبيقاتك المسموح بها فقط.",
         "perm_overlay_hint" to "يتيح لرفيقك الظهور فوق التطبيقات الأخرى.",
@@ -905,7 +938,18 @@ object I18n {
         "sprite_save_still" to "استخدامها كحيوان ثابت",
         "sprite_err_read" to "تعذّرت قراءة هذا الملف كصورة. جرّب ملف PNG أو JPEG.",
         "sprite_err_memory" to "هذه الصورة كبيرة جداً لفتحها على هذا الهاتف. جرّب صورة أصغر.",
-        "sprite_err_save" to "تعذّر حفظ الحيوان. تأكّد من وجود مساحة فارغة في الهاتف."
+        "sprite_err_save" to "تعذّر حفظ الحيوان. تأكّد من وجود مساحة فارغة في الهاتف.",
+        "insights_best_day" to "أفضل يوم",
+        "insights_active_days" to "أيام التركيز",
+        "insights_active_days_value" to "{n} من 7",
+        "insights_none_yet" to "ليس بعد",
+        "insights_kept_note" to "يحتفظ pop_OUT بسجل التركيز لآخر 90 يومًا على هذا الهاتف فقط. يمكنك حذفه من الإعدادات.",
+        "settings_delete_history" to "حذف سجل التركيز",
+        "delete_history_title" to "حذف سجل التركيز؟",
+        "delete_history_body" to "سيحذف هذا وقت تركيزك اليومي وسلسلتك وملخص آخر جلسة وقائمة التطبيقات المشتتة التي فتحتها. تبقى الملفات الشخصية والرفاق والإعدادات. لا يمكن التراجع عن ذلك.",
+        "delete_history_confirm" to "حذف",
+        "history_deleted" to "تم حذف سجل التركيز",
+        "a11y_week_summary" to "آخر 7 أيام: {time} من التركيز في {n} من 7 أيام"
     )
 
     private val fr: Map<String, String> = mapOf(
@@ -1073,7 +1117,7 @@ object I18n {
         "disclose_continue" to "Continuer",
         "disclose_not_now" to "Pas maintenant",
         "settings_privacy_title" to "Confidentialité",
-        "settings_privacy_body" to "pop_OUT fonctionne entièrement sur votre téléphone. Pas d'accès à internet, pas de compte, pas de pub, pas d'analytique. Vos réglages, profils, pets et totaux de focus quotidiens restent dans le stockage privé de l'app, et la désinstaller les supprime. Pendant une session, il regarde quelle app est ouverte pour garder un minuteur honnête, et ne garde jamais de liste des apps utilisées.",
+        "settings_privacy_body" to "pop_OUT fonctionne entièrement sur votre téléphone. Pas d'accès à internet, pas de compte, pas de pub, pas d'analytique. Vos réglages, profils et pets restent dans le stockage privé de l'app, et la désinstaller les supprime. Votre historique de focus (temps de focus quotidien, et quelles apps de vos listes Distractions vous avez ouvertes) est gardé 90 jours, et vous pouvez le supprimer ci-dessous. Pendant une session, il regarde quelle app est ouverte pour garder un minuteur honnête ; il ne garde jamais de liste des autres apps utilisées.",
         "settings_privacy_full" to "Lire la politique complète",
         "perm_usage_hint" to "Ne compte que le temps sur vos apps autorisées.",
         "perm_overlay_hint" to "Permet à votre pet d'apparaître par-dessus les autres apps.",
@@ -1129,7 +1173,18 @@ object I18n {
         "sprite_save_still" to "Utiliser comme compagnon immobile",
         "sprite_err_read" to "Impossible de lire ce fichier comme une image. Essayez un PNG ou un JPEG.",
         "sprite_err_memory" to "Cette image est trop grande pour ce téléphone. Essayez-en une plus petite.",
-        "sprite_err_save" to "Impossible d'enregistrer le compagnon. Vérifiez que le téléphone a de l'espace libre."
+        "sprite_err_save" to "Impossible d'enregistrer le compagnon. Vérifiez que le téléphone a de l'espace libre.",
+        "insights_best_day" to "Meilleur Jour",
+        "insights_active_days" to "Jours de Focus",
+        "insights_active_days_value" to "{n} sur 7",
+        "insights_none_yet" to "Pas encore",
+        "insights_kept_note" to "pop_OUT garde les 90 derniers jours d'historique de focus, uniquement sur ce téléphone. Vous pouvez le supprimer dans Réglages.",
+        "settings_delete_history" to "Supprimer l'historique de focus",
+        "delete_history_title" to "Supprimer l'historique de focus ?",
+        "delete_history_body" to "Cela supprime votre temps de focus quotidien, votre série, le résumé de la dernière session et la liste des apps de distraction ouvertes. Les profils, les pets et les réglages restent. C'est irréversible.",
+        "delete_history_confirm" to "Supprimer",
+        "history_deleted" to "Historique de focus supprimé",
+        "a11y_week_summary" to "7 derniers jours : {time} de focus sur {n} jours sur 7"
     )
 
     private val tables: Map<Lang, Map<String, String>> = mapOf(

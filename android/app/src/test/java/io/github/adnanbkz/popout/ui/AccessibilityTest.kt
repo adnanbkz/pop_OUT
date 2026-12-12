@@ -149,7 +149,8 @@ class AccessibilityTest {
                 onRequestUsagePermission = {},
                 onRequestNotificationPermission = {},
                 onRequestVpnPermission = {},
-                onEmergencyRestore = {}
+                onEmergencyRestore = {},
+                onDeleteHistory = {}
             )
         }
         // The whole permission row is the button, not a 26dp "Enable" pill.
@@ -174,7 +175,8 @@ class AccessibilityTest {
                 onRequestUsagePermission = {},
                 onRequestNotificationPermission = {},
                 onRequestVpnPermission = {},
-                onEmergencyRestore = {}
+                onEmergencyRestore = {},
+                onDeleteHistory = {}
             )
         }
         rule.onNodeWithText("Calm pet").performScrollTo().assertIsOff().assertHeightIsAtLeast(48.dp).performClick()

@@ -304,6 +304,7 @@ fun PopOutApp(
                         onRequestNotificationPermission = onRequestNotificationPermission,
                         onRequestVpnPermission = requestVpn,
                         onEmergencyRestore = { AppRuntime.emergencyRestoreShield(context) },
+                        onDeleteHistory = AppRuntime::deleteHistory,
                         sessionActive = session.active
                     )
                 }

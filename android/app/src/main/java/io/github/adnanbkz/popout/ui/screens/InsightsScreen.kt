@@ -27,6 +27,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -56,7 +58,8 @@ fun InsightsScreen(insights: InsightsSummary) {
         Text(
             text = tr("nav_insights"),
             style = MaterialTheme.typography.headlineMedium,
-            color = palette.textPrimary
+            color = palette.textPrimary,
+            modifier = Modifier.semantics { heading() }
         )
 
         // 2x2 Tabular KPI Grid
@@ -69,9 +72,11 @@ fun InsightsScreen(insights: InsightsSummary) {
                 value = FocusEngine.formatCompactMinutes(insights.todayFocusedSec, tr("focus_minutes")),
                 modifier = Modifier.weight(1f)
             )
+            // Only 90 days are kept, so a streak that reaches the limit is shown as "90+".
+            val streakPlus = if (insights.streakDays >= FocusEngine.HISTORY_DAYS) "+" else ""
             InsightKpiCard(
                 label = tr("focus_streak"),
-                value = "${insights.streakDays}${tr("focus_days")}",
+                value = "${insights.streakDays}${tr("focus_days")}$streakPlus",
                 modifier = Modifier.weight(1f)
             )
         }
@@ -90,6 +95,24 @@ fun InsightsScreen(insights: InsightsSummary) {
                 modifier = Modifier.weight(1f)
             )
         }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            val best = insights.bestDay
+            InsightKpiCard(
+                label = tr("insights_best_day"),
+                value = best?.let { FocusEngine.formatCompactMinutes(it.focusedSec, tr("focus_minutes")) }
+                    ?: tr("insights_none_yet"),
+                caption = best?.let { LanguageResolver.mediumDate(it.date, lang) },
+                modifier = Modifier.weight(1f)
+            )
+            InsightKpiCard(
+                label = tr("insights_active_days"),
+                value = tr("insights_active_days_value").replace("{n}", insights.activeDaysThisWeek.toString()),
+                modifier = Modifier.weight(1f)
+            )
+        }
 
         // 7-Day Focus Bar Chart Card
         Surface(
@@ -102,10 +125,18 @@ fun InsightsScreen(insights: InsightsSummary) {
                 modifier = Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
+                // One sentence for screen readers before the day-by-day bars.
+                val weekSummary = tr("a11y_week_summary")
+                    .replace("{time}", FocusEngine.formatCompactMinutes(insights.weekFocusedSec, tr("focus_minutes")))
+                    .replace("{n}", insights.activeDaysThisWeek.toString())
                 Text(
                     text = tr("insights_7d"),
                     style = MaterialTheme.typography.titleMedium,
-                    color = palette.textPrimary
+                    color = palette.textPrimary,
+                    modifier = Modifier.semantics {
+                        heading()
+                        contentDescription = weekSummary
+                    }
                 )
 
                 WeekChart(bars = insights.bars, lang = lang)
@@ -176,6 +207,13 @@ fun InsightsScreen(insights: InsightsSummary) {
                 }
             }
         }
+
+        Text(
+            text = tr("insights_kept_note"),
+            style = MaterialTheme.typography.bodySmall,
+            color = palette.textMuted,
+            modifier = Modifier.padding(horizontal = 4.dp)
+        )
 
         Spacer(modifier = Modifier.height(10.dp))
     }
@@ -249,7 +287,8 @@ internal fun WeekChart(bars: List<DayBarPoint>, lang: Lang) {
 private fun InsightKpiCard(
     label: String,
     value: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    caption: String? = null
 ) {
     val palette = LocalPopOutPalette.current
     Surface(
@@ -278,6 +317,15 @@ private fun InsightKpiCard(
                 color = palette.textPrimary,
                 maxLines = 1
             )
+            if (caption != null) {
+                Text(
+                    text = caption,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = palette.textMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
     }
 }

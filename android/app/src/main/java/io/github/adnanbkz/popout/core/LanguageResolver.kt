@@ -3,6 +3,9 @@ package io.github.adnanbkz.popout.core
 import io.github.adnanbkz.popout.model.Lang
 import io.github.adnanbkz.popout.model.Settings
 import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import java.time.format.TextStyle
 import java.util.Locale
 
@@ -76,4 +79,8 @@ object LanguageResolver {
 
     /** The full weekday name, for screen readers ("Monday", "lundi", "星期一"). */
     fun fullDay(day: DayOfWeek, lang: Lang): String = day.getDisplayName(TextStyle.FULL, locale(lang))
+
+    /** A date the way the language writes it ("Jun 3, 2026", "3 jun 2026", "2026年6月3日"). */
+    fun mediumDate(date: LocalDate, lang: Lang): String =
+        DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale(lang)).format(date)
 }

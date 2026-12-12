@@ -30,6 +30,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material3.ButtonDefaults
@@ -85,6 +86,7 @@ fun SettingsScreen(
     onRequestNotificationPermission: () -> Unit,
     onRequestVpnPermission: () -> Unit,
     onEmergencyRestore: () -> Unit,
+    onDeleteHistory: () -> Unit,
     sessionActive: Boolean = false
 ) {
     val palette = LocalPopOutPalette.current
@@ -92,6 +94,8 @@ fun SettingsScreen(
     val scroll = rememberScrollState()
     var restoredBanner by remember { mutableStateOf(false) }
     var confirmRestore by remember { mutableStateOf(false) }
+    var confirmDeleteHistory by remember { mutableStateOf(false) }
+    var historyDeleted by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -433,7 +437,54 @@ fun SettingsScreen(
                         modifier = Modifier.size(14.dp)
                     )
                 }
+                // Asks first: this can't be undone.
+                TextButton(
+                    onClick = { confirmDeleteHistory = true },
+                    enabled = !historyDeleted,
+                    contentPadding = PaddingValues(horizontal = 0.dp, vertical = 4.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.DeleteOutline,
+                        contentDescription = null,
+                        tint = if (historyDeleted) palette.textMuted else palette.danger,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = tr(if (historyDeleted) "history_deleted" else "settings_delete_history"),
+                        color = if (historyDeleted) palette.textMuted else palette.danger
+                    )
+                }
             }
+        }
+
+        if (confirmDeleteHistory) {
+            AlertDialog(
+                onDismissRequest = { confirmDeleteHistory = false },
+                containerColor = palette.surface,
+                title = { Text(tr("delete_history_title"), color = palette.textPrimary) },
+                text = {
+                    Text(
+                        text = tr("delete_history_body"),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = palette.textSecondary
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        confirmDeleteHistory = false
+                        onDeleteHistory()
+                        historyDeleted = true
+                    }) {
+                        Text(tr("delete_history_confirm"), color = palette.danger)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { confirmDeleteHistory = false }) {
+                        Text(tr("cancel"), color = palette.textSecondary)
+                    }
+                }
+            )
         }
 
         // Emergency Shield Restore

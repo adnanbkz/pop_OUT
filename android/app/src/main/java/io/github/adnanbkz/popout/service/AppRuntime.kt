@@ -31,6 +31,7 @@ import io.github.adnanbkz.popout.model.PetDescriptor
 import io.github.adnanbkz.popout.model.PetSize
 import io.github.adnanbkz.popout.model.Preset
 import io.github.adnanbkz.popout.model.Settings
+import java.time.LocalDate
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -327,6 +328,11 @@ object AppRuntime {
         }
     }
 
+    /** Settings → "Delete focus history". Profiles, pets and settings stay. */
+    fun deleteHistory() {
+        updatePersisted(flushNow = true) { FocusEngine.withoutHistory(it) }
+    }
+
     fun cancelSpriteImport() {
         spriteImportJob?.cancel()
         spriteImportJob = null
@@ -566,6 +572,10 @@ object AppRuntime {
         if (result.addedFocusedSec > 0 || recordedDistraction != null || recordedBlock || completed != null || ended) {
             _state.update { st ->
                 var stats = st.stats
+                // A new day: drop days that fell out of the kept history (checked once a day, not every tick).
+                if (!stats.containsKey(dateKey)) {
+                    runCatching { LocalDate.parse(dateKey) }.getOrNull()?.let { stats = FocusEngine.pruneStats(stats, it) }
+                }
                 if (result.addedFocusedSec > 0) stats = FocusEngine.addFocusToStats(stats, dateKey, result.addedFocusedSec)
                 if (recordedDistraction != null) stats = FocusEngine.recordDistraction(stats, dateKey, recordedDistraction)
                 if (recordedBlock) stats = FocusEngine.recordBlock(stats, dateKey)
