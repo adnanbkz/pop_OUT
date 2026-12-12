@@ -2917,6 +2917,7 @@ function bindEvents(): void {
   });
 
   document.addEventListener('visibilitychange', () => {
+    syncStill();
     if (document.hidden) {
       stopVisualClockLoop();
     } else if (session && !session.done) {
@@ -2924,6 +2925,18 @@ function bindEvents(): void {
       startVisualClockLoop();
     }
   });
+  window.addEventListener('blur', syncStill);
+  window.addEventListener('focus', syncStill);
+  syncStill();
+}
+
+/**
+ * In the background (another window in front, minimized or in the tray), the main window's
+ * decorative motion (drifting orbs, sparkles, the pets) holds still: nobody is looking at it,
+ * and each frame still costs a redraw. It picks up where it was on focus.
+ */
+function syncStill(): void {
+  document.documentElement.toggleAttribute('data-still', document.hidden || !document.hasFocus());
 }
 
 // ==================== BOOT ====================

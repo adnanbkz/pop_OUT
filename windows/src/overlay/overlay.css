@@ -375,6 +375,11 @@ html[dir="rtl"] .quick-menu {
   animation: pet-walk-stride 0.26s ease-in-out infinite;
 }
 
+/* Nothing happening (no session, paused, away): one still frame. Hover plays it. */
+.pet-stage.resting:not(:hover) .pet-sprite {
+  animation-play-state: paused !important;
+}
+
 .pet-stage[data-facing="left"] .pet-sprite {
   transform: scaleX(-1);
 }

@@ -14,6 +14,7 @@ import {
   setOverlayExpanded,
 } from '../shared/bridge.ts';
 import { applyDirection, t } from '../shared/i18n.ts';
+import { petCanRest } from '../shared/motion.ts';
 import { fmtClock, timerLeftMs } from '../shared/petsync.ts';
 import { spriteStyle } from '../shared/pets.ts';
 import { playChime } from '../shared/sound.ts';
@@ -68,6 +69,9 @@ let currentShowId = 0;
 /** Rust's id for the bubble on screen; sent back on close so stale closes are ignored. */
 let shownBubbleId: number | null = null;
 let lastSpriteKey = '';
+/** After a pat the pet plays until this time, even with nothing else going on. */
+let awakeUntil = 0;
+let awakeTimer: number | undefined;
 
 function pixelSize(sz: PetSize): number {
   if (sz === 'sm') return 68;
@@ -109,6 +113,26 @@ function syncCountdown(): void {
   }
 }
 
+/** Hold the sprite still when nothing is happening (see petCanRest); CSS still plays it on hover. */
+function syncRest(): void {
+  const rest = petCanRest({
+    hasSession: petState?.hasSession ?? false,
+    status: petState?.status ?? 'ready',
+    bubbleOpen,
+    menuOpen,
+    walking: petStage.classList.contains('walking'),
+    awake: Date.now() < awakeUntil,
+  });
+  petStage.classList.toggle('resting', rest);
+}
+
+function wakeBriefly(ms: number): void {
+  awakeUntil = Date.now() + ms;
+  clearTimeout(awakeTimer);
+  awakeTimer = window.setTimeout(syncRest, ms);
+  syncRest();
+}
+
 function effectiveIdleMood(): Mood {
   if (!petState) return 'idle';
   if (Date.now() < patMoodUntil) return 'happy';
@@ -138,6 +162,7 @@ function applyPetSync(next: PositionedPetState): void {
 
   renderTimerPill();
   syncCountdown();
+  syncRest();
 
   if (!bubbleOpen) {
     drawSprite(effectiveIdleMood());
@@ -170,6 +195,7 @@ function hideBubbleLocally(): void {
   setLayoutAttrs();
   drawSprite(effectiveIdleMood());
   syncCountdown();
+  syncRest();
 }
 
 async function closeQuickMenu(): Promise<void> {
@@ -177,6 +203,7 @@ async function closeQuickMenu(): Promise<void> {
   menuOpen = false;
   quickMenu.hidden = true;
   setLayoutAttrs();
+  syncRest();
   if (!bubbleOpen) {
     await setOverlayExpanded(false);
   }
@@ -191,6 +218,7 @@ async function openQuickMenu(): Promise<void> {
   menuOpen = true;
   quickMenu.hidden = false;
   setLayoutAttrs(layout.side, layout.vertical);
+  syncRest();
 }
 
 function showBubble(payload: PositionedOverlayPayload): void {
@@ -262,6 +290,7 @@ function showBubble(payload: PositionedOverlayPayload): void {
   }
 
   syncCountdown();
+  syncRest();
   const chimeKind =
     payload.mood === 'celebrate' ? 'done' : payload.mood === 'happy' ? 'back' : 'nudge';
   playChime(chimeKind, payload.soundEnabled);
@@ -289,6 +318,7 @@ function triggerPat(): void {
   void petStage.offsetWidth;
   petStage.classList.add('patted');
   spawnPatHearts();
+  wakeBriefly(2450);
 
   if (!bubbleOpen && petState) {
     patMoodUntil = Date.now() + 2400;
@@ -409,6 +439,7 @@ async function init(): Promise<void> {
         hideBubbleLocally();
       }
       petStage.classList.toggle('walking', walking);
+      syncRest();
       if (walking && (facing === 'left' || facing === 'right')) {
         petStage.dataset.facing = facing;
         drawSprite('alert');

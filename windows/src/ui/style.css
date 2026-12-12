@@ -4292,3 +4292,10 @@ html[dir="rtl"] .preview-qmenu {
     transition-duration: 0.001ms !important;
   }
 }
+
+/* Window in the background: everything that loops holds still until it's back (app.ts syncStill). */
+:root[data-still] *,
+:root[data-still] *::before,
+:root[data-still] *::after {
+  animation-play-state: paused !important;
+}

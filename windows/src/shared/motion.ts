@@ -13,3 +13,25 @@ export function shouldWalkIn(kind: string, walkOnDistraction: boolean, reducedMo
   if (!walkOnDistraction || reducedMotion) return false;
   return kind === 'distracted' || kind === 'blocked' || kind === 'test';
 }
+
+export interface PetActivity {
+  hasSession: boolean;
+  status: string;
+  bubbleOpen: boolean;
+  menuOpen: boolean;
+  walking: boolean;
+  /** Just patted: it plays for a moment. */
+  awake: boolean;
+}
+
+/**
+ * May the desktop pet hold still (one frame, no animation)? Yes when nothing is happening: no
+ * session, or a paused or idle one, and no bubble, menu, walk or pat. The pet sits on top of
+ * everything all day, and each animation frame makes Windows redraw that see-through window.
+ * Hovering the pet still plays it (CSS).
+ */
+export function petCanRest(a: PetActivity): boolean {
+  if (a.bubbleOpen || a.menuOpen || a.walking || a.awake) return false;
+  if (!a.hasSession) return true;
+  return a.status === 'paused' || a.status === 'idle';
+}
