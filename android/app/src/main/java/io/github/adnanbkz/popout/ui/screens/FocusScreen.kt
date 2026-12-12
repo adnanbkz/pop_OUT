@@ -1,5 +1,6 @@
 package io.github.adnanbkz.popout.ui.screens
 
+import android.os.SystemClock
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -177,6 +178,7 @@ fun FocusScreen(
                     shieldStatus = shieldStatus,
                     overlayMessage = overlayMessage,
                     hapticsEnabled = state.settings.hapticsEnabled,
+                    idlePauseSec = state.settings.idlePauseSec,
                     onStop = {
                         if (state.settings.hapticsEnabled) {
                             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -562,26 +564,29 @@ private fun RunningFocusContent(
     shieldStatus: ShieldRuntimeStatus,
     overlayMessage: OverlayMessage?,
     hapticsEnabled: Boolean,
+    idlePauseSec: Int,
     onStop: () -> Unit,
     onStartBreak5m: () -> Unit,
     onEndBreak: () -> Unit
 ) {
     val palette = LocalPopOutPalette.current
     val haptics = LocalHapticFeedback.current
-    // UI-only display clock while FocusScreen is onscreen (zero OS/UsageStats/disk calls)
-    var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(session.active, session.lastTickAtMs) {
+    // UI-only display clock while FocusScreen is onscreen (zero OS/UsageStats/disk calls).
+    // It uses the same monotonic clock as the engine, so the display and the banked time agree.
+    var nowElapsed by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
+    LaunchedEffect(session.active, session.lastTickElapsedMs) {
         while (session.active) {
-            nowMs = System.currentTimeMillis()
+            nowElapsed = SystemClock.elapsedRealtime()
             delay(1_000L)
         }
     }
-    val onBreak = session.breakUntilMs > nowMs
-    val onTask = session.currentCategory == AppCategory.SELF ||
-        session.currentCategory == AppCategory.ALLOW ||
-        session.currentCategory == AppCategory.NEUTRAL
-    val extrapolatedDeltaSec = if (!onBreak && onTask && session.lastTickAtMs > 0L) {
-        ((nowMs - session.lastTickAtMs) / 1000L).toInt().coerceIn(0, 15)
+    val onBreak = session.isOnBreak(nowElapsed)
+    // While pop_OUT is on screen the user is on task, so the seconds since the service's last
+    // check are shown right away (the next check banks exactly these). Never beyond the idle
+    // pause, which is the most the engine would credit.
+    val extrapolatedDeltaSec = if (!onBreak && FocusEngine.isOnTask(session.currentCategory)) {
+        ((nowElapsed - session.lastTickElapsedMs + session.focusCarryMs) / 1000L).toInt()
+            .coerceIn(0, idlePauseSec)
     } else {
         0
     }
@@ -589,7 +594,7 @@ private fun RunningFocusContent(
     val remaining = (session.durationSec - displayFocused).coerceAtLeast(0)
     val progress = if (session.durationSec > 0) displayFocused.toFloat() / session.durationSec else 0f
     val petMood = when {
-        overlayMessage != null && (nowMs - overlayMessage.createdAtMs) < 8_000L -> overlayMessage.mood
+        overlayMessage != null && (System.currentTimeMillis() - overlayMessage.createdAtMs) < 8_000L -> overlayMessage.mood
         session.currentCategory == AppCategory.BLOCKED -> Mood.ANNOYED
         session.currentCategory == AppCategory.DISTRACT -> Mood.ALERT
         else -> Mood.IDLE

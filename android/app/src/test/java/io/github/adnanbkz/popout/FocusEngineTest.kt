@@ -2,14 +2,17 @@ package io.github.adnanbkz.popout
 
 import io.github.adnanbkz.popout.core.AppCatalog
 import io.github.adnanbkz.popout.core.FocusEngine
+import io.github.adnanbkz.popout.core.ForegroundChange
 import io.github.adnanbkz.popout.core.ShieldValidator
 import io.github.adnanbkz.popout.core.TickEffect
+import io.github.adnanbkz.popout.core.TimePoint
 import io.github.adnanbkz.popout.model.AppCategory
 import io.github.adnanbkz.popout.model.BlockMode
 import io.github.adnanbkz.popout.model.DailyStat
 import io.github.adnanbkz.popout.model.Settings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
@@ -24,36 +27,25 @@ class FocusEngineTest {
         blockApps = listOf("com.zhiliaoapp.musically", "com.android.settings")
     )
 
+    private val github = "com.github.android"
+    private val youtube = "com.google.android.youtube"
+    private val tiktok = "com.zhiliaoapp.musically"
+
+    /** Both clocks agree, which is the normal case. */
+    private fun at(ms: Long) = TimePoint(wallMs = ms, elapsedMs = ms)
+
     @Test
     fun creditsFocusAndTriggersMilestonesAndCompletion() {
-        var session = FocusEngine.startSession("Ship Android", preset.id, durationMin = 2, nowMs = 1_000L)
+        var session = FocusEngine.startSession("Ship Android", preset.id, durationMin = 2, now = at(1_000L))
         // Advance 35s (> 25% of 120s)
-        val r1 = FocusEngine.evaluateTick(
-            session = session,
-            preset = preset,
-            settings = settings,
-            petName = "Pip",
-            foregroundPkg = "com.github.android",
-            foregroundLabel = "GitHub",
-            screenInteractive = true,
-            nowMs = 36_000L
-        )
+        val r1 = FocusEngine.evaluateTick(session, preset, settings, "Pip", github, "GitHub", true, at(36_000L))
         session = r1.session
         assertEquals(35, session.focusedSec)
         assertEquals(25, session.lastMilestone)
         assertTrue(r1.effects.any { it is TickEffect.ShowOverlay })
 
         // Advance remaining 85s to complete 120s goal
-        val r2 = FocusEngine.evaluateTick(
-            session = session,
-            preset = preset,
-            settings = settings,
-            petName = "Pip",
-            foregroundPkg = "com.github.android",
-            foregroundLabel = "GitHub",
-            screenInteractive = true,
-            nowMs = 121_000L
-        )
+        val r2 = FocusEngine.evaluateTick(session, preset, settings, "Pip", github, "GitHub", true, at(121_000L))
         assertFalse(r2.session.active)
         assertTrue(r2.session.completed)
         assertEquals(120, r2.session.focusedSec)
@@ -62,97 +54,67 @@ class FocusEngineTest {
 
     @Test
     fun screenOffAndSleepGapsNeverInflateFocus() {
-        val session = FocusEngine.startSession("Study", preset.id, durationMin = 25, nowMs = 10_000L)
+        val session = FocusEngine.startSession("Study", preset.id, durationMin = 25, now = at(10_000L))
         // Screen locked for 30s
-        val locked = FocusEngine.evaluateTick(
-            session = session,
-            preset = preset,
-            settings = settings,
-            petName = "Pip",
-            foregroundPkg = "com.github.android",
-            foregroundLabel = "GitHub",
-            screenInteractive = false,
-            nowMs = 40_000L
-        )
+        val locked = FocusEngine.evaluateTick(session, preset, settings, "Pip", github, "GitHub", false, at(40_000L))
         assertEquals(0, locked.session.focusedSec)
         assertEquals(0, locked.addedFocusedSec)
         assertTrue(locked.effects.isEmpty())
 
         // Device slept for 10 minutes (> idlePauseSec = 120s)
-        val slept = FocusEngine.evaluateTick(
-            session = locked.session,
-            preset = preset,
-            settings = settings,
-            petName = "Pip",
-            foregroundPkg = "com.github.android",
-            foregroundLabel = "GitHub",
-            screenInteractive = true,
-            nowMs = 640_000L
-        )
+        val slept = FocusEngine.evaluateTick(locked.session, preset, settings, "Pip", github, "GitHub", true, at(640_000L))
         assertEquals(0, slept.session.focusedSec)
         assertEquals(0, slept.addedFocusedSec)
     }
 
     @Test
     fun distractionRespectsGraceDelayAndWelcomesBack() {
-        var session = FocusEngine.startSession("Deep Work", preset.id, durationMin = 25, nowMs = 0L)
+        var session = FocusEngine.startSession("Deep Work", preset.id, durationMin = 25, now = at(0L))
         // Enter YouTube at t=1s (within 8s grace -> no nudge yet)
-        val t1 = FocusEngine.evaluateTick(session, preset, settings, "Pip", "com.google.android.youtube", "YouTube", true, 1_000L)
+        val t1 = FocusEngine.evaluateTick(session, preset, settings, "Pip", youtube, "YouTube", true, at(1_000L))
         session = t1.session
         assertTrue(t1.effects.isEmpty())
         assertEquals(AppCategory.DISTRACT, session.currentCategory)
 
         // Stay on YouTube past 8s grace (t=10s) -> gentle nudge fires
-        val t2 = FocusEngine.evaluateTick(session, preset, settings, "Pip", "com.google.android.youtube", "YouTube", true, 10_000L)
+        val t2 = FocusEngine.evaluateTick(session, preset, settings, "Pip", youtube, "YouTube", true, at(10_000L))
         session = t2.session
         assertEquals(1, session.distractCount)
         assertTrue(t2.effects.any { it is TickEffect.ShowOverlay })
         assertTrue(t2.effects.any { it is TickEffect.RecordDistraction })
 
         // Return to GitHub -> welcome back overlay & focus resumes
-        val t3 = FocusEngine.evaluateTick(session, preset, settings, "Pip", "com.github.android", "GitHub", true, 15_000L)
+        val t3 = FocusEngine.evaluateTick(session, preset, settings, "Pip", github, "GitHub", true, at(15_000L))
         assertTrue(t3.effects.any { it is TickEffect.ShowOverlay })
         assertEquals(5, t3.session.focusedSec)
     }
 
     @Test
     fun blockedAppEnforcesShieldAndProtectsSystemPackages() {
-        var session = FocusEngine.startSession("Code", preset.id, durationMin = 25, nowMs = 0L)
+        var session = FocusEngine.startSession("Code", preset.id, durationMin = 25, now = at(0L))
 
         // Protected Android Settings is NEVER blocked even if present in preset.blockApps
-        assertEquals(
-            AppCategory.NEUTRAL,
-            FocusEngine.classifyPackage("com.android.settings", preset, null)
-        )
-        assertEquals(
-            AppCategory.SELF,
-            FocusEngine.classifyPackage(ShieldValidator.SELF_PACKAGE, preset, null)
-        )
+        assertEquals(AppCategory.NEUTRAL, FocusEngine.classifyPackage("com.android.settings", preset, null))
+        assertEquals(AppCategory.SELF, FocusEngine.classifyPackage(ShieldValidator.SELF_PACKAGE, preset, null))
 
         // TikTok IS blocked
-        val blocked = FocusEngine.evaluateTick(
-            session, preset, settings, "Pip", "com.zhiliaoapp.musically", "TikTok", true, 2_000L
-        )
+        val blocked = FocusEngine.evaluateTick(session, preset, settings, "Pip", tiktok, "TikTok", true, at(2_000L))
         session = blocked.session
         assertEquals(1, session.blockedCount)
         assertTrue(blocked.effects.any { it is TickEffect.EnforceAppShield })
 
         // Allow once permits TikTok until user switches away
-        session = FocusEngine.allowOnce(session, "com.zhiliaoapp.musically")
-        val allowed = FocusEngine.evaluateTick(
-            session, preset, settings, "Pip", "com.zhiliaoapp.musically", "TikTok", true, 6_000L
-        )
+        session = FocusEngine.allowOnce(session, tiktok)
+        val allowed = FocusEngine.evaluateTick(session, preset, settings, "Pip", tiktok, "TikTok", true, at(6_000L))
         assertFalse(allowed.effects.any { it is TickEffect.EnforceAppShield })
         assertEquals(AppCategory.ALLOW, allowed.session.currentCategory)
     }
 
     @Test
     fun breakSuppressesNudgesAndFocusBanking() {
-        var session = FocusEngine.startSession("Read", preset.id, durationMin = 25, nowMs = 0L)
-        session = FocusEngine.startBreak(session, nowMs = 5_000L, breakMinutes = 5)
-        val r = FocusEngine.evaluateTick(
-            session, preset, settings, "Pip", "com.zhiliaoapp.musically", "TikTok", true, 20_000L
-        )
+        var session = FocusEngine.startSession("Read", preset.id, durationMin = 25, now = at(0L))
+        session = FocusEngine.startBreak(session, now = at(5_000L), breakMinutes = 5)
+        val r = FocusEngine.evaluateTick(session, preset, settings, "Pip", tiktok, "TikTok", true, at(20_000L))
         assertEquals(0, r.addedFocusedSec)
         assertTrue(r.effects.isEmpty())
     }
@@ -174,28 +136,219 @@ class FocusEngineTest {
         assertEquals("YouTube" to 5, insights.topDistractions.first())
     }
 
-    @Test
-    fun deadlineSchedulerSleepsThroughBreakAndWithoutUsageStats() {
-        var session = FocusEngine.startSession("Deep Work", preset.id, durationMin = 25, nowMs = 1_000L)
-        // Without UsageStats, never polls every second — wakes on milestone/idle cadence (>= 15s)
-        val noUsageDelay = FocusEngine.nextWakeDelayMs(
-            session = session,
-            preset = preset,
-            settings = settings,
-            hasUsageStatsPermission = false,
-            nowMs = 1_000L
-        )
-        assertTrue("Expected >= 15s deadline sleep without UsageStats, got $noUsageDelay", noUsageDelay >= 15_000L)
+    // --- Exact banking (AND-06) ---
 
-        // During a 5-minute break, sleeps straight to break end (~300s)
-        session = FocusEngine.startBreak(session, nowMs = 5_000L, breakMinutes = 5)
-        val breakDelay = FocusEngine.nextWakeDelayMs(
-            session = session,
-            preset = preset,
-            settings = settings,
-            hasUsageStatsPermission = true,
-            nowMs = 5_000L
+    @Test
+    fun stopBanksTheSecondsSinceTheLastCheck() {
+        var session = FocusEngine.startSession("Ship", preset.id, durationMin = 25, now = at(0L))
+        session = FocusEngine.evaluateTick(session, preset, settings, "Pip", github, "GitHub", true, at(30_000L)).session
+        assertEquals(30, session.focusedSec)
+
+        // Stop 29 s after the last check: those 29 s are on the summary, not thrown away.
+        val stopped = FocusEngine.stopSession(session, preset, settings, "Pip", at(59_000L))
+        assertFalse(stopped.session.active)
+        assertEquals(59, stopped.session.completedSummary!!.focusedSec)
+        assertFalse(stopped.session.completedSummary!!.reachedGoal)
+        assertEquals(29, stopped.addedFocusedSec)
+        assertTrue(stopped.effects.isEmpty())
+    }
+
+    @Test
+    fun stopThatReachesTheGoalCountsAsCompleted() {
+        var session = FocusEngine.startSession("Ship", preset.id, durationMin = 1, now = at(0L))
+        session = FocusEngine.evaluateTick(session, preset, settings, "Pip", null, null, true, at(58_500L)).session
+        assertEquals(58, session.focusedSec)
+        assertEquals(500, session.focusCarryMs)
+
+        val stopped = FocusEngine.stopSession(session, preset, settings, "Pip", at(60_000L))
+        assertTrue(stopped.session.completedSummary!!.reachedGoal)
+        assertEquals(60, stopped.session.focusedSec)
+        assertTrue(stopped.effects.any { it is TickEffect.SessionCompleted })
+    }
+
+    @Test
+    fun fractionsOfASecondAreCarriedNotDropped() {
+        var session = FocusEngine.startSession("Ship", preset.id, durationMin = 25, now = at(0L))
+        session = FocusEngine.evaluateTick(session, preset, settings, "Pip", null, null, true, at(1_500L)).session
+        assertEquals(1, session.focusedSec)
+        session = FocusEngine.evaluateTick(session, preset, settings, "Pip", null, null, true, at(3_000L)).session
+        assertEquals(3, session.focusedSec)
+        assertEquals(0, session.focusCarryMs)
+    }
+
+    @Test
+    fun breakBanksTheTimeBeforeItAndNeverCreditsTheBreak() {
+        val session = FocusEngine.startSession("Read", preset.id, durationMin = 25, now = at(0L))
+        val onBreak = FocusEngine.beginBreak(session, preset, settings, "Pip", at(29_000L))
+        assertEquals(29, onBreak.session.focusedSec)
+        assertTrue(onBreak.session.isOnBreak(30_000L))
+
+        // During the break nothing counts and nothing nudges, even on a blocked app.
+        val during = FocusEngine.evaluateTick(onBreak.session, preset, settings, "Pip", tiktok, "TikTok", true, at(100_000L))
+        assertEquals(29, during.session.focusedSec)
+        assertTrue(during.effects.isEmpty())
+
+        // The break ends at 329 s. A check at 340 s credits only the 11 s after it.
+        val after = FocusEngine.evaluateTick(during.session, preset, settings, "Pip", github, "GitHub", true, at(340_000L))
+        assertEquals(40, after.session.focusedSec)
+    }
+
+    @Test
+    fun aLongIdlePauseSettingStillNeverCreditsTheBreak() {
+        val relaxed = settings.copy(idlePauseSec = 300)
+        var session = FocusEngine.startSession("Read", preset.id, durationMin = 25, now = at(0L))
+        session = FocusEngine.beginBreak(session, preset, relaxed, "Pip", at(10_000L)).session
+        // Woken 1 s after the 5-minute break ended.
+        val r = FocusEngine.evaluateTick(session, preset, relaxed, "Pip", null, null, true, at(311_000L))
+        assertEquals(11, r.session.focusedSec)
+    }
+
+    // --- Monotonic clock (AND-06) ---
+
+    @Test
+    fun changingThePhoneClockNeitherAddsNorRemovesTime() {
+        val start = TimePoint(wallMs = 1_700_000_000_000L, elapsedMs = 50_000L)
+        val session = FocusEngine.startSession("Ship", preset.id, durationMin = 25, now = start)
+
+        // The user sets the clock back 10 minutes; 30 real seconds pass.
+        val back = TimePoint(start.wallMs - 600_000L + 30_000L, start.elapsedMs + 30_000L)
+        val r1 = FocusEngine.evaluateTick(session, preset, settings, "Pip", github, "GitHub", true, back)
+        assertEquals(30, r1.session.focusedSec)
+
+        // Then 25 minutes forward while only 5 real seconds pass: 5 s count, the session goes on.
+        val forward = TimePoint(start.wallMs + 1_500_000L, start.elapsedMs + 35_000L)
+        val r2 = FocusEngine.evaluateTick(r1.session, preset, settings, "Pip", github, "GitHub", true, forward)
+        assertEquals(35, r2.session.focusedSec)
+        assertTrue(r2.session.active)
+    }
+
+    // --- App switches inside one window (AND-13: checking less often stays accurate) ---
+
+    @Test
+    fun onlyTheAllowedPartsOfAWindowAreCredited() {
+        val session = FocusEngine.startSession("Code", preset.id, durationMin = 25, now = at(0L))
+        // pop_OUT 0-10 s, YouTube 10-20 s, GitHub 20-30 s, checked once at 30 s.
+        val r = FocusEngine.evaluateTick(
+            session, preset, settings, "Pip", null, null, true, at(30_000L),
+            changes = listOf(ForegroundChange(youtube, 10_000L), ForegroundChange(github, 20_000L))
         )
-        assertEquals(300_000L, breakDelay)
+        assertEquals(20, r.session.focusedSec)
+        assertEquals(github, r.session.currentPkg)
+        assertTrue(r.effects.isEmpty())
+    }
+
+    @Test
+    fun graceStartsWhenTheUserActuallySwitched() {
+        val session = FocusEngine.startSession("Code", preset.id, durationMin = 25, now = at(0L))
+        val r = FocusEngine.evaluateTick(
+            session, preset, settings, "Pip", null, null, true, at(12_000L),
+            changes = listOf(ForegroundChange(youtube, 2_000L))
+        )
+        assertEquals(2, r.session.focusedSec)
+        assertEquals(2_000L, r.session.offTaskSinceElapsedMs)
+        // 10 s on YouTube is past the 8 s grace, so the pet speaks up now, not 8 s from now.
+        assertTrue(r.effects.any { it is TickEffect.ShowOverlay })
+        assertEquals(1, r.session.distractCount)
+    }
+
+    @Test
+    fun aBlockedAppOpenedAndClosedBetweenChecksIsNeitherCreditedNorCountedAsBlocked() {
+        val session = FocusEngine.startSession("Code", preset.id, durationMin = 25, now = at(0L))
+        val r = FocusEngine.evaluateTick(
+            session, preset, settings, "Pip", null, null, true, at(10_000L),
+            changes = listOf(ForegroundChange(tiktok, 5_000L), ForegroundChange(github, 9_000L))
+        )
+        assertEquals(6, r.session.focusedSec)
+        assertEquals(0, r.session.blockedCount)
+        assertFalse(r.effects.any { it is TickEffect.EnforceAppShield })
+    }
+
+    // --- Timer only (AND-02) ---
+
+    @Test
+    fun timerOnlyCountsScreenOnTimeAsUnverifiedAndNeverNudges() {
+        var session = FocusEngine.startSession("Study", preset.id, durationMin = 1, now = at(0L), tracking = false)
+        val r1 = FocusEngine.evaluateTick(
+            session, preset, settings, "Pip", youtube, "YouTube", true, at(10_000L), tracking = false
+        )
+        session = r1.session
+        assertEquals(10, session.focusedSec)
+        assertEquals(10, session.untrackedSec)
+        assertFalse(r1.effects.any { it is TickEffect.ShowOverlay && it.message.showActions })
+        assertFalse(session.tracking)
+
+        val done = FocusEngine.evaluateTick(session, preset, settings, "Pip", null, null, true, at(60_000L), tracking = false)
+        val summary = done.session.completedSummary
+        assertNotNull(summary)
+        assertEquals(60, summary!!.untrackedSec)
+    }
+
+    // --- Restore after the app is killed or the phone restarts (AND-04) ---
+
+    @Test
+    fun aSessionRestoredInTheSameBootCarriesOnAndCapsTheGap() {
+        val saved = FocusEngine.startSession("Ship", preset.id, durationMin = 25, now = TimePoint(1_000_000L, 500_000L))
+            .copy(focusedSec = 100, bootCount = 7)
+        val now = TimePoint(1_030_000L, 530_000L)
+        assertTrue(FocusEngine.isSameBoot(saved, now, currentBootCount = 7))
+        val restored = FocusEngine.restoreSession(saved, now, sameBoot = true)
+        assertEquals(saved, restored)
+
+        // Back 30 s later (on pop_OUT): those 30 s count.
+        val quick = FocusEngine.evaluateTick(restored, preset, settings, "Pip", null, null, true, now)
+        assertEquals(130, quick.session.focusedSec)
+
+        // Back 10 minutes later: longer than the idle pause, so none of the gap counts.
+        val late = FocusEngine.evaluateTick(restored, preset, settings, "Pip", null, null, true, TimePoint(1_600_000L, 1_100_000L))
+        assertEquals(100, late.session.focusedSec)
+        assertTrue(late.session.active)
+    }
+
+    @Test
+    fun aSessionRestoredAfterARebootNeverCreditsTheTimeThePhoneWasOff() {
+        val saved = FocusEngine.startSession("Ship", preset.id, durationMin = 25, now = TimePoint(1_000_000L, 500_000L))
+            .copy(focusedSec = 100, bootCount = 7, breakUntilElapsedMs = 620_000L)
+        // 60 s later on the wall clock, but the monotonic clock restarted with the phone.
+        val afterReboot = TimePoint(1_060_000L, 20_000L)
+        assertFalse(FocusEngine.isSameBoot(saved, afterReboot, currentBootCount = 8))
+        assertFalse(FocusEngine.isSameBoot(saved.copy(bootCount = -1), afterReboot, currentBootCount = -1))
+
+        val restored = FocusEngine.restoreSession(saved, afterReboot, sameBoot = false)
+        assertEquals(100, restored.focusedSec)
+        assertEquals(20_000L, restored.lastTickElapsedMs)
+        // The break had 2 minutes left; 1 minute passed during the restart.
+        assertEquals(80_000L, restored.breakUntilElapsedMs)
+
+        // At 110 s only the 30 s after the break's end (80 s) count.
+        val r = FocusEngine.evaluateTick(restored, preset, settings, "Pip", null, null, true, TimePoint(1_150_000L, 110_000L))
+        assertEquals(130, r.session.focusedSec)
+    }
+
+    // --- Wake cadence (AND-13) ---
+
+    @Test
+    fun schedulerWakesOnlyWhenSomethingCanChange() {
+        val session = FocusEngine.startSession("Deep Work", preset.id, durationMin = 25, now = at(0L))
+
+        // On task: a calm app check, faster when a shield is on.
+        assertEquals(FocusEngine.GENTLE_CHECK_MS, FocusEngine.nextWakeDelayMs(session, preset.copy(blockMode = BlockMode.GENTLE), settings, 0L))
+        assertEquals(FocusEngine.SHIELD_CHECK_MS, FocusEngine.nextWakeDelayMs(session, preset, settings, 0L))
+
+        // Timer only: nothing to watch, so it wakes when "25 min" becomes "24 min".
+        val timerOnly = FocusEngine.startSession("Read", preset.id, durationMin = 25, now = at(0L), tracking = false)
+        assertEquals(60_000L, FocusEngine.nextWakeDelayMs(timerOnly, preset, settings, 0L))
+        assertEquals(59_000L, FocusEngine.nextWakeDelayMs(timerOnly.copy(focusedSec = 1), preset, settings, 1_000L))
+
+        // Off task: wakes right at the end of the grace period.
+        val off = session.copy(currentCategory = AppCategory.DISTRACT, offTaskSinceElapsedMs = 0L)
+        assertEquals(2_000L, FocusEngine.nextWakeDelayMs(off, preset, settings, 6_000L))
+
+        // During a 5-minute break, sleeps straight to its end.
+        val onBreak = FocusEngine.startBreak(session, now = at(5_000L), breakMinutes = 5)
+        assertEquals(300_000L, FocusEngine.nextWakeDelayMs(onBreak, preset, settings, 5_000L))
+
+        // Never a busy loop.
+        val almostDone = session.copy(focusedSec = session.durationSec - 1, focusCarryMs = 999)
+        assertTrue(FocusEngine.nextWakeDelayMs(almostDone, preset, settings, 0L) >= 500L)
     }
 }

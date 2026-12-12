@@ -59,6 +59,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         AppRuntime.ensureInit(this)
+        // If the app was killed mid-session, pick the session back up.
+        AppRuntime.resumeRestoredSession(this, startService = true)
         refreshPermissions()
 
         setContent {

@@ -3,11 +3,16 @@ package io.github.adnanbkz.popout.service
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.SystemClock
 import io.github.adnanbkz.popout.MainActivity
 import io.github.adnanbkz.popout.core.AppCatalog
 import io.github.adnanbkz.popout.core.CompanionBrain
 import io.github.adnanbkz.popout.core.FocusEngine
+import io.github.adnanbkz.popout.core.ForegroundChange
 import io.github.adnanbkz.popout.core.ShieldValidator
+import io.github.adnanbkz.popout.core.TickEffect
+import io.github.adnanbkz.popout.core.TickResult
+import io.github.adnanbkz.popout.core.TimePoint
 import io.github.adnanbkz.popout.data.LatestOnlyWriter
 import io.github.adnanbkz.popout.data.LocalStore
 import io.github.adnanbkz.popout.model.AppThemeMode
@@ -21,11 +26,16 @@ import io.github.adnanbkz.popout.model.PetDescriptor
 import io.github.adnanbkz.popout.model.PetSize
 import io.github.adnanbkz.popout.model.Preset
 import io.github.adnanbkz.popout.model.Settings
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.UUID
 
@@ -38,12 +48,24 @@ object AppRuntime {
     // One background lane for disk writes, so saves always land in order.
     private val diskExecutor = Dispatchers.IO.limitedParallelism(1).asExecutor()
 
+    // Session changes happen on the main thread only, so a tick can never race a button tap.
+    private val mainScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
     private var store: LocalStore? = null
     private var writer: LatestOnlyWriter<PersistedState>? = null
     private var appContext: Context? = null
     private var overlay: FloatingPetOverlay? = null
     private var initialized = false
-    private var lastDiskFlushMs: Long = 0L
+    private var lastDiskFlushElapsedMs: Long = 0L
+    private var bootCount: Int = -1
+    private var restoredSessionPending = false
+
+    // Cached Usage Access check; refreshed when the session (re)starts watching and on resume.
+    @Volatile
+    private var trackingAllowed = false
+
+    /** Never save the running session less often than this, so a crash loses at most this much. */
+    private const val SESSION_SAVE_EVERY_MS = 60_000L
 
     private val _state = MutableStateFlow(PersistedState(presets = AppCatalog.defaultPresets()))
     val state: StateFlow<PersistedState> = _state.asStateFlow()
@@ -65,8 +87,43 @@ object AppRuntime {
         val localStore = LocalStore(appCtx)
         store = localStore
         writer = LatestOnlyWriter(diskExecutor) { snapshot -> localStore.save(snapshot) }
-        _state.value = localStore.load()
+        bootCount = ForegroundTracker.bootCount(appCtx)
+        trackingAllowed = PermissionsHelper.hasUsageStatsPermission(appCtx)
+        val loaded = localStore.load()
+        _state.value = loaded.copy(runningSession = null)
+        // A session that was running when the app was killed (or the phone restarted) carries on.
+        loaded.runningSession?.takeIf { it.active }?.let { saved ->
+            val now = now()
+            val sameBoot = FocusEngine.isSameBoot(saved, now, bootCount)
+            _session.value = FocusEngine.restoreSession(saved, now, sameBoot)
+            restoredSessionPending = true
+        }
         initialized = true
+    }
+
+    fun now(): TimePoint = TimePoint(System.currentTimeMillis(), SystemClock.elapsedRealtime())
+
+    /** Re-checks Usage Access (one quick system call); done when watching (re)starts, not every tick. */
+    fun refreshTrackingPermission(context: Context): Boolean {
+        trackingAllowed = PermissionsHelper.hasUsageStatsPermission(context)
+        return trackingAllowed
+    }
+
+    /**
+     * After the app was killed mid-session: bring back the session service, the network shield and
+     * the floating pet. Does nothing if there was no restored session or it was already resumed.
+     */
+    fun resumeRestoredSession(context: Context, startService: Boolean) {
+        ensureInit(context)
+        if (!restoredSessionPending) return
+        restoredSessionPending = false
+        if (!_session.value.active) return
+        if (startService) FocusSessionService.start(context)
+        syncVpnForPreset(context, sessionPreset())
+        if (_state.value.settings.floatingPetEnabled && PermissionsHelper.hasOverlayPermission(context)) {
+            showOverlayForCurrentState(Mood.IDLE)
+        }
+        persistNow()
     }
 
     fun allPets(st: PersistedState = _state.value): List<PetDescriptor> =
@@ -78,26 +135,27 @@ object AppRuntime {
     fun activePreset(st: PersistedState = _state.value): Preset =
         st.presets.firstOrNull { it.id == st.activePresetId } ?: st.presets.first()
 
+    /** The profile the running session enforces (not necessarily the one selected in the UI). */
+    fun sessionPreset(st: PersistedState = _state.value, s: FocusSession = _session.value): Preset =
+        st.presets.firstOrNull { it.id == s.presetId } ?: activePreset(st)
+
     fun customSpriteFile(pet: PetDescriptor): File? {
         val fileName = pet.customFileName ?: return null
         return store?.customSpriteFile(fileName)
     }
 
     private fun updatePersisted(flushNow: Boolean = true, transform: (PersistedState) -> PersistedState) {
-        val next = transform(_state.value)
-        _state.value = next
-        if (flushNow) {
-            flushStateAsync(next)
-        }
+        _state.update(transform)
+        if (flushNow) persistNow()
     }
 
-    fun flushPersistedState() {
-        flushStateAsync(_state.value)
-    }
+    fun flushPersistedState() = persistNow()
 
-    private fun flushStateAsync(snapshot: PersistedState) {
-        lastDiskFlushMs = System.currentTimeMillis()
-        writer?.submit(snapshot)
+    /** Queues a save of settings, stats and the running session together, so they always agree. */
+    private fun persistNow() {
+        lastDiskFlushElapsedMs = SystemClock.elapsedRealtime()
+        val running = _session.value.takeIf { it.active }?.copy(bootCount = bootCount)
+        writer?.submit(_state.value.copy(runningSession = running))
     }
 
     fun updateSettings(transform: (Settings) -> Settings) {
@@ -136,7 +194,7 @@ object AppRuntime {
         val curSession = _session.value
         val ctx = appContext
         if (curSession.active && curSession.presetId == presetId && ctx != null) {
-            syncVpnForPreset(ctx, activePreset())
+            syncVpnForPreset(ctx, sessionPreset())
         }
     }
 
@@ -184,15 +242,19 @@ object AppRuntime {
     fun startFocusSession(context: Context, task: String, durationMin: Int) {
         ensureInit(context)
         val preset = activePreset()
-        val nowMs = System.currentTimeMillis()
+        val tracking = refreshTrackingPermission(context)
         val started = FocusEngine.startSession(
             task = task,
             presetId = preset.id,
             durationMin = durationMin,
-            nowMs = nowMs
+            now = now(),
+            tracking = tracking
         )
         _session.value = started
+        _overlayMessage.value = null
         _overlayPreviewActive.value = false
+        restoredSessionPending = false
+        persistNow()
 
         FocusSessionService.start(context)
         syncVpnForPreset(context, preset)
@@ -202,21 +264,30 @@ object AppRuntime {
         }
     }
 
+    /** Ends the session. The seconds since the last check are banked first, so none are lost. */
     fun stopFocusSession(context: Context) {
         ensureInit(context)
-        val cur = _session.value
-        val nowMs = System.currentTimeMillis()
-        if (cur.active) {
-            val stopped = FocusEngine.stopSessionEarly(cur, nowMs)
-            _session.value = stopped
-            updatePersisted(flushNow = true) { st ->
-                st.copy(lastSessionSummary = stopped.completedSummary)
+        bankThen(context) { cur, now, changes, tracking ->
+            val st = _state.value
+            FocusEngine.stopSession(
+                session = cur,
+                preset = sessionPreset(st, cur),
+                settings = st.settings,
+                petName = activePet(st).name,
+                now = now,
+                changes = changes,
+                tracking = tracking
+            )
+        }.invokeOnCompletion {
+            mainScope.launch {
+                if (_session.value.active) return@launch
+                FocusShieldVpnService.stop(context)
+                // If the last banked seconds reached the goal, let the pet finish celebrating.
+                val reachedGoal = _session.value.completedSummary?.reachedGoal == true
+                if (!_overlayPreviewActive.value && !reachedGoal) {
+                    hideOverlay()
+                }
             }
-        }
-        FocusShieldVpnService.stop(context)
-        FocusSessionService.stop(context)
-        if (!_overlayPreviewActive.value) {
-            hideOverlay()
         }
     }
 
@@ -225,33 +296,199 @@ object AppRuntime {
         _overlayMessage.value = null
     }
 
+    /** Starts a 5-minute break; the focus time before it is banked first. */
     fun startBreak5m() {
-        val cur = _session.value
-        if (!cur.active) return
-        _session.value = FocusEngine.startBreak(cur, System.currentTimeMillis(), 5)
+        val ctx = appContext ?: return
+        bankThen(ctx) { cur, now, changes, tracking ->
+            val st = _state.value
+            FocusEngine.beginBreak(
+                session = cur,
+                preset = sessionPreset(st, cur),
+                settings = st.settings,
+                petName = activePet(st).name,
+                now = now,
+                changes = changes,
+                tracking = tracking,
+                breakMinutes = 5
+            )
+        }
         overlay?.hideBubble()
-        flushPersistedState()
     }
 
     fun endBreak() {
         val cur = _session.value
         if (!cur.active) return
-        _session.value = FocusEngine.endBreak(cur, System.currentTimeMillis())
+        _session.value = FocusEngine.endBreak(cur, now())
+        persistNow()
         appContext?.let { FocusSessionService.nudgeWake(it) }
     }
 
+    /** Lets [packageName] count as allowed until the user leaves it; earlier time is banked first. */
     fun allowOnce(packageName: String) {
-        val cur = _session.value
-        if (!cur.active) return
-        _session.value = FocusEngine.allowOnce(cur, packageName)
+        val ctx = appContext ?: return
+        bankThen(ctx) { cur, now, changes, tracking ->
+            val st = _state.value
+            val banked = FocusEngine.evaluateTick(
+                cur, sessionPreset(st, cur), st.settings, activePet(st).name,
+                null, null, true, now, changes = changes, tracking = tracking, quiet = true
+            )
+            if (banked.session.active) banked.copy(session = FocusEngine.allowOnce(banked.session, packageName)) else banked
+        }
         overlay?.hideBubble()
     }
 
-    fun markScreenOffPause(nowMs: Long) {
+    /** The screen just went off: bank the time up to now. Nothing more counts until it's back on. */
+    fun bankBeforeScreenOff(context: Context) {
+        bankThen(context) { cur, now, changes, tracking ->
+            val st = _state.value
+            FocusEngine.evaluateTick(
+                cur, sessionPreset(st, cur), st.settings, activePet(st).name,
+                null, null, true, now, changes = changes, tracking = tracking, quiet = true
+            )
+        }
+    }
+
+    /** The screen is back on: start counting again from now, without crediting the time it was off. */
+    fun resumeAfterScreenOn() {
         val cur = _session.value
         if (!cur.active) return
-        _session.value = cur.copy(lastTickAtMs = nowMs, offTaskSinceMs = null)
-        flushPersistedState()
+        _session.value = FocusEngine.pauseForGap(cur, now())
+        persistNow()
+    }
+
+    /**
+     * One check for the session service. App switches are read off the main thread; the session
+     * is then updated on the main thread. Returns null when there was nothing to do.
+     */
+    internal suspend fun runTick(context: Context): TickResult? {
+        val cur = _session.value
+        if (!cur.active) return null
+        val window = readWindow(context, cur)
+        val latest = _session.value
+        if (!latest.active || window.now.elapsedMs < latest.lastTickElapsedMs) return null
+        val st = _state.value
+        val result = FocusEngine.evaluateTick(
+            session = latest,
+            preset = sessionPreset(st, latest),
+            settings = st.settings,
+            petName = activePet(st).name,
+            foregroundPkg = null,
+            foregroundLabel = window.lastLabel,
+            screenInteractive = true,
+            now = window.now,
+            changes = window.changesSince(latest),
+            tracking = window.tracking
+        )
+        applyTickResult(latest, result, window.now)
+        return result
+    }
+
+    private class Window(
+        val now: TimePoint,
+        val changes: List<ForegroundChange>,
+        val tracking: Boolean,
+        val lastLabel: String?
+    ) {
+        /** Only switches after [session]'s last check; earlier ones were already counted. */
+        fun changesSince(session: FocusSession): List<ForegroundChange> {
+            val fromWall = now.wallMs - (now.elapsedMs - session.lastTickElapsedMs).coerceAtLeast(0L)
+            return changes.filter { it.atWallMs >= fromWall }
+        }
+    }
+
+    private suspend fun readWindow(context: Context, session: FocusSession): Window =
+        withContext(Dispatchers.IO) {
+            val now = now()
+            // Map the last check onto the wall clock through the monotonic clock, so a changed
+            // phone clock can't make us read the wrong stretch of events.
+            val lookbackMs = (_state.value.settings.idlePauseSec + 60) * 1_000L
+            val sinceMs = (now.elapsedMs - session.lastTickElapsedMs).coerceIn(0L, lookbackMs)
+            val from = now.wallMs - sinceMs
+            if (!trackingAllowed) return@withContext Window(now, emptyList(), false, null)
+            val changes = ForegroundTracker.changesBetween(context, from, now.wallMs)
+            if (changes == null) {
+                trackingAllowed = false
+                return@withContext Window(now, emptyList(), false, null)
+            }
+            val label = changes.lastOrNull()?.let { PermissionsHelper.loadAppLabel(context, it.pkg) }
+            Window(now, changes, true, label)
+        }
+
+    /** Reads the latest app switches, then applies [action] to the up-to-date session on the main thread. */
+    private fun bankThen(
+        context: Context,
+        action: (FocusSession, TimePoint, List<ForegroundChange>, Boolean) -> TickResult
+    ) = mainScope.launch {
+        val cur = _session.value
+        if (!cur.active) return@launch
+        val window = readWindow(context.applicationContext, cur)
+        val latest = _session.value
+        if (!latest.active) return@launch
+        // A check may have run while we were reading; never move the clock backwards.
+        val now = if (window.now.elapsedMs < latest.lastTickElapsedMs) {
+            TimePoint(window.now.wallMs, latest.lastTickElapsedMs)
+        } else {
+            window.now
+        }
+        val result = action(latest, now, window.changesSince(latest), window.tracking)
+        applyTickResult(latest, result, now, forcePersist = true)
+    }
+
+    /** Applies a tick: session, stats, pet messages, and a save when something meaningful changed. */
+    private fun applyTickResult(
+        prev: FocusSession,
+        result: TickResult,
+        now: TimePoint,
+        forcePersist: Boolean = false
+    ) {
+        val next = result.session
+        var recordedDistraction: String? = null
+        var recordedBlock = false
+        var completed: TickEffect.SessionCompleted? = null
+        val messages = mutableListOf<OverlayMessage>()
+        for (effect in result.effects) {
+            when (effect) {
+                is TickEffect.RecordDistraction -> recordedDistraction = effect.appLabel
+                is TickEffect.RecordBlock -> recordedBlock = true
+                is TickEffect.ShowOverlay -> messages += effect.message
+                is TickEffect.EnforceAppShield -> messages += effect.message
+                is TickEffect.SessionCompleted -> completed = effect
+                is TickEffect.ClearOverlay -> Unit
+            }
+        }
+
+        // Update the session first, so the pet's timer pill never shows a stale time.
+        _session.value = next
+
+        val dateKey = FocusEngine.dateKeyFor(now.wallMs)
+        val ended = !next.active
+        if (result.addedFocusedSec > 0 || recordedDistraction != null || recordedBlock || completed != null || ended) {
+            _state.update { st ->
+                var stats = st.stats
+                if (result.addedFocusedSec > 0) stats = FocusEngine.addFocusToStats(stats, dateKey, result.addedFocusedSec)
+                if (recordedDistraction != null) stats = FocusEngine.recordDistraction(stats, dateKey, recordedDistraction)
+                if (recordedBlock) stats = FocusEngine.recordBlock(stats, dateKey)
+                if (completed != null) stats = FocusEngine.recordSessionCompleted(stats, dateKey)
+                st.copy(
+                    stats = stats,
+                    lastSessionSummary = if (ended) next.completedSummary ?: st.lastSessionSummary else st.lastSessionSummary
+                )
+            }
+        }
+
+        messages.forEach { publishOverlayMessage(it) }
+        completed?.let { done ->
+            publishOverlayMessage(done.message)
+            appContext?.let { FocusShieldVpnService.stop(it) }
+        }
+        updateOverlayTimer()
+
+        val meaningful = forcePersist || ended || result.effects.isNotEmpty() ||
+            prev.currentCategory != next.currentCategory ||
+            prev.tracking != next.tracking ||
+            prev.lastMilestone != next.lastMilestone ||
+            (SystemClock.elapsedRealtime() - lastDiskFlushElapsedMs) >= SESSION_SAVE_EVERY_MS
+        if (meaningful) persistNow()
     }
 
     fun emergencyRestoreShield(context: Context) {
@@ -288,47 +525,6 @@ object AppRuntime {
         _overlayMessage.value = msg
         overlay?.showMessage(msg, st.settings.lang)
         return true
-    }
-
-    internal fun applySessionUpdate(
-        nextSession: FocusSession,
-        addedFocusedSec: Int,
-        recordedDistractionApp: String? = null,
-        recordedBlock: Boolean = false,
-        sessionCompleted: Boolean = false,
-        flushToDisk: Boolean = false,
-        nowMs: Long = System.currentTimeMillis()
-    ) {
-        _session.value = nextSession
-        val dateKey = FocusEngine.dateKeyFor(nowMs)
-        val shouldPersist = flushToDisk ||
-            recordedDistractionApp != null ||
-            recordedBlock ||
-            sessionCompleted ||
-            (addedFocusedSec > 0 && (nowMs - lastDiskFlushMs) >= 60_000L)
-
-        if (addedFocusedSec > 0 || recordedDistractionApp != null || recordedBlock || sessionCompleted) {
-            updatePersisted(flushNow = shouldPersist) { st ->
-                var stats = st.stats
-                if (addedFocusedSec > 0) {
-                    stats = FocusEngine.addFocusToStats(stats, dateKey, addedFocusedSec)
-                }
-                if (recordedDistractionApp != null) {
-                    stats = FocusEngine.recordDistraction(stats, dateKey, recordedDistractionApp)
-                }
-                if (recordedBlock) {
-                    stats = FocusEngine.recordBlock(stats, dateKey)
-                }
-                if (sessionCompleted) {
-                    stats = FocusEngine.recordSessionCompleted(stats, dateKey)
-                }
-                st.copy(
-                    stats = stats,
-                    lastSessionSummary = if (sessionCompleted) nextSession.completedSummary else st.lastSessionSummary
-                )
-            }
-        }
-        updateOverlayTimer()
     }
 
     internal fun publishOverlayMessage(msg: OverlayMessage) {

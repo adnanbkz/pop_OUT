@@ -5,9 +5,11 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import io.github.adnanbkz.popout.core.AppCatalog
+import io.github.adnanbkz.popout.model.AppCategory
 import io.github.adnanbkz.popout.model.AppThemeMode
 import io.github.adnanbkz.popout.model.BlockMode
 import io.github.adnanbkz.popout.model.DailyStat
+import io.github.adnanbkz.popout.model.FocusSession
 import io.github.adnanbkz.popout.model.Lang
 import io.github.adnanbkz.popout.model.PersistedState
 import io.github.adnanbkz.popout.model.PetDescriptor
@@ -102,23 +104,100 @@ object StateCodec {
         root.put("stats", statsObj)
 
         state.lastSessionSummary?.let { sum ->
-            root.put(
-                "lastSessionSummary",
-                JSONObject().apply {
-                    put("task", sum.task)
-                    put("presetId", sum.presetId)
-                    put("focusedSec", sum.focusedSec)
-                    put("goalSec", sum.goalSec)
-                    put("distractCount", sum.distractCount)
-                    put("blockedCount", sum.blockedCount)
-                    put("completedAtMs", sum.completedAtMs)
-                    put("reachedGoal", sum.reachedGoal)
-                }
-            )
+            root.put("lastSessionSummary", encodeSummary(sum))
+        }
+
+        state.runningSession?.takeIf { it.active }?.let { session ->
+            root.put("runningSession", encodeSession(session))
         }
 
         return root.toString()
     }
+
+    private fun encodeSummary(sum: SessionSummary): JSONObject = JSONObject().apply {
+        put("task", sum.task)
+        put("presetId", sum.presetId)
+        put("focusedSec", sum.focusedSec)
+        put("goalSec", sum.goalSec)
+        put("distractCount", sum.distractCount)
+        put("blockedCount", sum.blockedCount)
+        put("completedAtMs", sum.completedAtMs)
+        put("reachedGoal", sum.reachedGoal)
+        put("untrackedSec", sum.untrackedSec)
+    }
+
+    private fun decodeSummary(o: JSONObject, fallbackPresetId: String): SessionSummary = SessionSummary(
+        task = o.optString("task", ""),
+        presetId = o.optString("presetId", fallbackPresetId),
+        focusedSec = o.optInt("focusedSec", 0),
+        goalSec = o.optInt("goalSec", 1500),
+        distractCount = o.optInt("distractCount", 0),
+        blockedCount = o.optInt("blockedCount", 0),
+        completedAtMs = o.optLong("completedAtMs", 0L),
+        reachedGoal = o.optBoolean("reachedGoal", false),
+        untrackedSec = o.optInt("untrackedSec", 0)
+    )
+
+    // Only what's needed to carry on counting after the app is killed: the task, the goal,
+    // the progress and the clock anchors. No history of apps is kept.
+    private fun encodeSession(s: FocusSession): JSONObject = JSONObject().apply {
+        put("task", s.task)
+        put("presetId", s.presetId)
+        put("durationSec", s.durationSec)
+        put("startedAtMs", s.startedAtMs)
+        put("focusedSec", s.focusedSec)
+        put("focusCarryMs", s.focusCarryMs)
+        put("lastTickElapsedMs", s.lastTickElapsedMs)
+        put("lastTickWallMs", s.lastTickWallMs)
+        put("bootCount", s.bootCount)
+        put("tracking", s.tracking)
+        put("untrackedSec", s.untrackedSec)
+        put("distractCount", s.distractCount)
+        put("blockedCount", s.blockedCount)
+        put("lastMilestone", s.lastMilestone)
+        put("breakUntilElapsedMs", s.breakUntilElapsedMs)
+        s.allowOncePkg?.let { put("allowOncePkg", it) }
+        s.currentPkg?.let { put("currentPkg", it) }
+        s.currentAppLabel?.let { put("currentAppLabel", it) }
+        put("currentCategory", s.currentCategory.name)
+        s.offTaskSinceElapsedMs?.let { put("offTaskSinceElapsedMs", it) }
+        s.lastNudgeElapsedMs?.let { put("lastNudgeElapsedMs", it) }
+        put("nudgeCountForCurrentPkg", s.nudgeCountForCurrentPkg)
+    }
+
+    private fun decodeSession(o: JSONObject): FocusSession? {
+        val durationSec = o.optInt("durationSec", 0)
+        if (durationSec <= 0) return null
+        return FocusSession(
+            active = true,
+            task = o.optString("task", ""),
+            presetId = o.optString("presetId", "code"),
+            durationSec = durationSec,
+            startedAtMs = o.optLong("startedAtMs", 0L),
+            focusedSec = o.optInt("focusedSec", 0).coerceIn(0, durationSec),
+            focusCarryMs = o.optInt("focusCarryMs", 0).coerceIn(0, 999),
+            lastTickElapsedMs = o.optLong("lastTickElapsedMs", 0L),
+            lastTickWallMs = o.optLong("lastTickWallMs", 0L),
+            bootCount = o.optInt("bootCount", -1),
+            tracking = o.optBoolean("tracking", true),
+            untrackedSec = o.optInt("untrackedSec", 0),
+            distractCount = o.optInt("distractCount", 0),
+            blockedCount = o.optInt("blockedCount", 0),
+            lastMilestone = o.optInt("lastMilestone", 0),
+            breakUntilElapsedMs = o.optLong("breakUntilElapsedMs", 0L),
+            allowOncePkg = o.optStringOrNull("allowOncePkg"),
+            currentPkg = o.optStringOrNull("currentPkg"),
+            currentAppLabel = o.optStringOrNull("currentAppLabel"),
+            currentCategory = AppCategory.entries.firstOrNull { it.name == o.optString("currentCategory") }
+                ?: AppCategory.SELF,
+            offTaskSinceElapsedMs = if (o.has("offTaskSinceElapsedMs")) o.optLong("offTaskSinceElapsedMs") else null,
+            lastNudgeElapsedMs = if (o.has("lastNudgeElapsedMs")) o.optLong("lastNudgeElapsedMs") else null,
+            nudgeCountForCurrentPkg = o.optInt("nudgeCountForCurrentPkg", 0)
+        )
+    }
+
+    private fun JSONObject.optStringOrNull(key: String): String? =
+        if (has(key) && !isNull(key)) optString(key).takeIf { it.isNotEmpty() } else null
 
     fun decode(raw: String): PersistedState {
         return try {
@@ -211,19 +290,8 @@ object StateCodec {
                 }
             }
 
-            val lastSumObj = root.optJSONObject("lastSessionSummary")
-            val lastSum = lastSumObj?.let {
-                SessionSummary(
-                    task = it.optString("task", ""),
-                    presetId = it.optString("presetId", activePresetId),
-                    focusedSec = it.optInt("focusedSec", 0),
-                    goalSec = it.optInt("goalSec", 1500),
-                    distractCount = it.optInt("distractCount", 0),
-                    blockedCount = it.optInt("blockedCount", 0),
-                    completedAtMs = it.optLong("completedAtMs", 0L),
-                    reachedGoal = it.optBoolean("reachedGoal", false)
-                )
-            }
+            val lastSum = root.optJSONObject("lastSessionSummary")?.let { decodeSummary(it, activePresetId) }
+            val running = root.optJSONObject("runningSession")?.let { decodeSession(it) }
 
             PersistedState(
                 settings = settings,
@@ -231,7 +299,8 @@ object StateCodec {
                 activePresetId = activePresetId,
                 customPets = customPets,
                 stats = stats,
-                lastSessionSummary = lastSum
+                lastSessionSummary = lastSum,
+                runningSession = running
             )
         } catch (_: Exception) {
             defaultState()

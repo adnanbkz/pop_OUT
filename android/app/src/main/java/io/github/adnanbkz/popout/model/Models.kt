@@ -118,9 +118,19 @@ data class SessionSummary(
     val distractCount: Int,
     val blockedCount: Int,
     val completedAtMs: Long,
-    val reachedGoal: Boolean
+    val reachedGoal: Boolean,
+    /** Seconds counted while pop_OUT couldn't see which app was open (timer-only). */
+    val untrackedSec: Int = 0
 )
 
+/**
+ * A running (or just finished) focus session.
+ *
+ * Durations are measured on the monotonic clock (SystemClock.elapsedRealtime, fields ending in
+ * "ElapsedMs"), so changing the phone's clock can't add or remove focus time. Fields ending in
+ * "WallMs" or "AtMs" use the normal clock and are only for dates, summaries and lining up with
+ * Android's app-usage events.
+ */
 data class FocusSession(
     val active: Boolean = false,
     val task: String = "",
@@ -128,21 +138,33 @@ data class FocusSession(
     val durationSec: Int = 25 * 60,
     val startedAtMs: Long = 0L,
     val focusedSec: Int = 0,
-    val lastTickAtMs: Long = 0L,
+    /** Focused milliseconds that don't make a whole second yet; kept so nothing is lost between ticks. */
+    val focusCarryMs: Int = 0,
+    val lastTickElapsedMs: Long = 0L,
+    val lastTickWallMs: Long = 0L,
+    /** Android's boot counter when the session was saved; tells an app restart from a phone reboot. */
+    val bootCount: Int = -1,
+    /** False when pop_OUT can't see which app is open (no Usage Access): the session is a plain timer. */
+    val tracking: Boolean = true,
+    /** Focus seconds counted while tracking was off. */
+    val untrackedSec: Int = 0,
     val distractCount: Int = 0,
     val blockedCount: Int = 0,
     val lastMilestone: Int = 0,
-    val breakUntilMs: Long = 0L,
+    /** End of the current break on the monotonic clock; 0 when there is no break. */
+    val breakUntilElapsedMs: Long = 0L,
     val allowOncePkg: String? = null,
     val currentPkg: String? = null,
     val currentAppLabel: String? = null,
     val currentCategory: AppCategory = AppCategory.SELF,
-    val offTaskSinceMs: Long? = null,
-    val lastNudgeAtMs: Long? = null,
+    val offTaskSinceElapsedMs: Long? = null,
+    val lastNudgeElapsedMs: Long? = null,
     val nudgeCountForCurrentPkg: Int = 0,
     val completed: Boolean = false,
     val completedSummary: SessionSummary? = null
-)
+) {
+    fun isOnBreak(nowElapsedMs: Long): Boolean = breakUntilElapsedMs > nowElapsedMs
+}
 
 data class DailyStat(
     val dateKey: String,
@@ -158,7 +180,9 @@ data class PersistedState(
     val activePresetId: String = "code",
     val customPets: List<PetDescriptor> = emptyList(),
     val stats: Map<String, DailyStat> = emptyMap(),
-    val lastSessionSummary: SessionSummary? = null
+    val lastSessionSummary: SessionSummary? = null,
+    /** Only filled when writing to or reading from disk, so a running session survives the app being killed. */
+    val runningSession: FocusSession? = null
 )
 
 data class OverlayMessage(
