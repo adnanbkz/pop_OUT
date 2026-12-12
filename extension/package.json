@@ -10,11 +10,15 @@
     "watch": "node build.mjs --watch",
     "typecheck": "tsc --noEmit",
     "test": "node --test tests/*.test.ts",
+    "test:e2e": "node build.mjs && node --test e2e/*.e2e.ts",
+    "lint:firefox": "node build.mjs --firefox-amo && addons-linter --warnings-as-errors --boring dist/firefox-amo",
     "pets": "node scripts/make-pip.mjs && node scripts/make-pets.mjs"
   },
   "devDependencies": {
     "@types/chrome": "^0.0.287",
+    "addons-linter": "10.18.0",
     "esbuild": "^0.24.0",
+    "playwright": "1.65.2",
     "typescript": "^5.6.3"
   }
 }
