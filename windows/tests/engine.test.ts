@@ -16,6 +16,7 @@ import {
   restoreSession,
   resumeSession,
   secondsUntilNudge,
+  sessionForDisk,
   skipUnobservedTime,
 } from '../src/shared/engine.ts';
 import type { ActiveWindow } from '../src/shared/types.ts';
@@ -396,4 +397,16 @@ test('coming back from idle counts the time since the last input as focus', () =
   s2 = evaluateTick(s2, settings, win('Code.exe', 'VS Code', 200), t0 + 5 * 60_000 + 1_000).session;
   assert.equal(s2.status, 'focus');
   assert.equal(s2.focusedMs, banked2 + 1_000);
+});
+
+test('the saved session never contains the active app, site or window title', () => {
+  const settings = defaultSettings('en');
+  const t0 = 1_700_000_000_000;
+  let s = createSession('project', 'Private', 25, t0);
+  s = evaluateTick(s, settings, win('chrome.exe', 'Bank statement - Inbox - Google Chrome'), t0).session;
+  assert.match(s.currentTitle, /Bank statement/);
+  const onDisk = JSON.stringify(sessionForDisk(s));
+  assert.doesNotMatch(onDisk, /Bank statement|chrome/i);
+  assert.equal(sessionForDisk(s).task, 'Private');
+  assert.ok(restoreSession(JSON.parse(onDisk), t0 + 60_000).session);
 });

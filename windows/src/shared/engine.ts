@@ -460,6 +460,15 @@ export function skipUnobservedTime(session: Session, now: number): Session {
  */
 export const RESUME_WINDOW_MS = 60 * 60_000;
 
+/**
+ * What goes into session.json. The active app, site and window title stay in memory only (a
+ * title can be a page, a document or an email subject); the first check after a restart reads
+ * the window again. Distraction counts and allowed items are kept: they are on the user's lists.
+ */
+export function sessionForDisk(session: Session): Session {
+  return { ...session, currentTarget: '', currentProcess: '', currentTitle: '' };
+}
+
 export interface RestoredSession {
   /** Session to continue, or null. */
   session: Session | null;

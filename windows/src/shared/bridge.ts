@@ -3,7 +3,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
-import { defaultSettings } from './engine.ts';
+import { defaultSettings, sessionForDisk } from './engine.ts';
 import { t } from './i18n.ts';
 import type {
   ActiveWindow,
@@ -166,7 +166,7 @@ export async function loadActiveSession(): Promise<unknown> {
  * is synchronous, so it also works from a pagehide handler.
  */
 export async function saveActiveSession(session: Session | null): Promise<void> {
-  const json = session ? JSON.stringify(session) : null;
+  const json = session ? JSON.stringify(sessionForDisk(session)) : null;
   if (isTauriEnv()) {
     await invoke('save_session', { json }).catch(() => {});
     return;
