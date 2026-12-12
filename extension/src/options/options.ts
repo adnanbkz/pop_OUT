@@ -13,7 +13,7 @@ import {
   spriteStyle,
   validateManifest,
 } from '../shared/pets';
-import { addCustomPet, getPets, getSettings, removeCustomPet, saveSettings } from '../shared/storage';
+import { addCustomPet, getPets, getSettings, removeCustomPet, saveSettings, saveTotals } from '../shared/storage';
 import type { Command, PetStyle, Preset, Settings, StoredPet } from '../shared/types';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -51,6 +51,10 @@ function bindGeneral(): void {
     await saveSettings(settings);
   };
   $('testPop').onclick = testPop;
+  $('clearTotals').onclick = async () => {
+    await saveTotals(null);
+    $('totalsCleared').hidden = false;
+  };
 }
 
 async function testPop(): Promise<void> {

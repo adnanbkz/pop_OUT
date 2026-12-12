@@ -1,6 +1,7 @@
 // Thin wrapper around chrome.storage.local (on-device only, never synced).
 import { detectLang } from './i18n';
 import { customPetId } from './pets';
+import type { Totals } from './stats';
 import type { PetManifest, PetStyle, Preset, Session, Settings, StoredPet } from './types';
 
 export const DEFAULT_PRESETS: Preset[] = [
@@ -54,6 +55,17 @@ export async function getSession(): Promise<Session | null> {
 export async function saveSession(session: Session | null): Promise<void> {
   if (session) await chrome.storage.local.set({ session });
   else await chrome.storage.local.remove('session');
+}
+
+/** Daily totals for the last 14 days (see stats.ts): numbers only, never site names. */
+export async function getTotals(): Promise<Totals> {
+  const { totals } = await chrome.storage.local.get('totals');
+  return (totals as Totals | undefined) ?? {};
+}
+
+export async function saveTotals(totals: Totals | null): Promise<void> {
+  if (totals) await chrome.storage.local.set({ totals });
+  else await chrome.storage.local.remove('totals');
 }
 
 /**

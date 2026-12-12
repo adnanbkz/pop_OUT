@@ -52,8 +52,19 @@
   <section id="done" hidden>
     <h2 data-i18n="doneTitle"></h2>
     <p class="task" id="doneTask"></p>
+    <dl class="summary">
+      <div><dt data-i18n="statFocused"></dt><dd id="sumFocused"></dd></div>
+      <div><dt data-i18n="statNudges"></dt><dd id="sumNudges"></dd></div>
+      <div><dt data-i18n="statComebacks"></dt><dd id="sumComebacks"></dd></div>
+    </dl>
     <button id="newBtn" class="primary" data-i18n="newSession"></button>
   </section>
+
+  <!-- The last 7 days, from the daily totals. Shown between sessions, not while one runs. -->
+  <figure id="week" class="week" hidden>
+    <figcaption id="weekTitle"></figcaption>
+    <div id="weekBars" class="bars" role="img"></div>
+  </figure>
 
   <footer><a href="#" id="settings" data-i18n="settings"></a></footer>
   <script src="popup.js"></script>

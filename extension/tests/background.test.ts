@@ -579,3 +579,41 @@ test('the pause shortcut does nothing without a session, or after the goal', asy
   assert.equal(fake.session.done, true);
   assert.equal(fake.session.status, 'focus');
 });
+
+// ---------- EXT-U4: daily totals, no site names ----------
+
+test('a reached goal is added to today\'s totals once, with nudges and comebacks', async () => {
+  const { dayKey } = await loadSource<typeof import('../src/shared/stats.ts')>('src/shared/stats.ts');
+  const fake = await bootBackground();
+  await start(fake, 2);
+  await fake.goTo(YOUTUBE);
+  await fake.advance(30_000); // nudged
+  await fake.goTo(GITHUB); // came back
+  await fake.advance(2 * MIN);
+  assert.equal(fake.session.done, true);
+  assert.equal(fake.session.comebacks, 1);
+  const today = { focusedMs: 2 * MIN, sessions: 1, goals: 1, nudges: 1, comebacks: 1 };
+  assert.deepEqual(fake.store.totals, { [dayKey(fake.now)]: today });
+  assert.doesNotMatch(JSON.stringify(fake.store.totals), /youtube|github|Essay/);
+
+  await fake.send({ type: 'stop' }); // "New session" on the done screen
+  assert.deepEqual(fake.store.totals, { [dayKey(fake.now)]: today }, 'not counted twice');
+});
+
+test('a stopped session counts its focus up to the moment you stop', async () => {
+  const { dayKey } = await loadSource<typeof import('../src/shared/stats.ts')>('src/shared/stats.ts');
+  const fake = await bootBackground();
+  await start(fake);
+  await fake.advance(10 * MIN + 20_000); // the last 20 s aren't banked by an alarm yet
+  await fake.send({ type: 'stop' });
+  assert.deepEqual(fake.store.totals, {
+    [dayKey(fake.now)]: { focusedMs: 10 * MIN + 20_000, sessions: 1, goals: 0, nudges: 0, comebacks: 0 },
+  });
+});
+
+test('starting and stopping straight away leaves no totals', async () => {
+  const fake = await bootBackground({ url: 'chrome://newtab/' });
+  await start(fake);
+  await fake.send({ type: 'stop' });
+  assert.equal(fake.store.totals, undefined);
+});

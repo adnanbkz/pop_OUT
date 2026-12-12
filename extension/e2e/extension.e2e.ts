@@ -489,10 +489,32 @@ test('a session: focus, nudge, welcome back, pause, resume, goal on time, stop',
   assert.deepEqual(s.alarms, []);
 
   await popup.bringToFront();
+  // EXT-U4: the done screen sums the session up, and the week's bars include it.
+  await popup.waitForSelector('#done:not([hidden])');
+  assert.deepEqual(
+    await popup.$$eval('.summary dd', (dds) => dds.map((d) => d.textContent)),
+    ['1 min', '1', '1'],
+    'focused, nudges, comebacks',
+  );
+  assert.equal(await popup.isVisible('#week'), true);
+  assert.match((await popup.textContent('#weekTitle')) ?? '', /^Last 7 days: \d+ min$/);
+  assert.equal(await popup.$$eval('#weekBars .bar', (bars) => bars.length), 7);
+  assert.match((await popup.getAttribute('#weekBars', 'aria-label')) ?? '', /: 1 min$/, 'today, read last');
+  const totals = await probe.evaluate(async () => (await chrome.storage.local.get('totals')).totals);
+  assert.doesNotMatch(JSON.stringify(totals), /github|youtube|login/i, 'numbers only');
+
   await popup.click('#newBtn');
   s = await waitFor('stopped', state, (v) => v.session === null);
   assert.equal(s.badge, '');
   await popup.waitForSelector('#setup:not([hidden])');
   assert.equal(await popup.evaluate(() => document.activeElement?.id), 'task', 'ready for the next task');
+  assert.equal(await popup.isVisible('#week'), true, 'the week stays in view between sessions');
+
+  // Settings can delete the totals.
+  const opt = await open(`chrome-extension://${extId}/options/options.html`);
+  await opt.click('#clearTotals');
+  await waitFor('the totals gone', () => probe.evaluate(async () => (await chrome.storage.local.get('totals')).totals), (v) => v === undefined);
+  await waitFor('the week gone', () => popup.isVisible('#week'), (shown) => !shown);
+  await opt.close();
   assert.deepEqual(pageErrors, []);
 });

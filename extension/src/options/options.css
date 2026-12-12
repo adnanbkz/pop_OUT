@@ -56,3 +56,5 @@ kbd { font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; padding: 2p
 .welcome ol { margin: 0 0 14px; padding-inline-start: 22px; }
 .welcome li { margin-bottom: 8px; }
 .welcome li button { margin-inline-start: 4px; padding: 3px 12px; }
+.totals { margin-top: 14px; }
+.totals button { margin-inline-start: 6px; padding: 3px 12px; font-size: 13px; }

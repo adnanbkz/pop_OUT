@@ -108,6 +108,13 @@ const en = {
   petStylePixel: 'Pixel 16-bit',
   petStyleStudio: 'Studio 2D',
   petStyleCustom: 'Yours',
+  statFocused: 'Focused',
+  statNudges: 'Nudges',
+  statComebacks: 'Comebacks',
+  weekTitle: 'Last 7 days: {time}',
+  totalsHelp: 'For the chart in the popup, pop_OUT keeps daily totals for 14 days: focus time, sessions and nudges. Never site names.',
+  clearTotals: 'Delete daily totals',
+  totalsCleared: 'Deleted',
   addToPreset: 'Add {site} to {preset}',
 } as const;
 
@@ -219,6 +226,13 @@ const es: Record<Key, string> = {
   petStylePixel: 'Pixel 16-bit',
   petStyleStudio: 'Studio 2D',
   petStyleCustom: 'Tuya',
+  statFocused: 'En foco',
+  statNudges: 'Avisos',
+  statComebacks: 'Regresos',
+  weekTitle: 'Últimos 7 días: {time}',
+  totalsHelp: 'Para la gráfica del popup, pop_OUT guarda totales diarios durante 14 días: tiempo de foco, sesiones y avisos. Nunca nombres de webs.',
+  clearTotals: 'Borrar totales diarios',
+  totalsCleared: 'Borrado',
   addToPreset: 'Añadir {site} a {preset}',
 };
 

@@ -9,10 +9,11 @@
 // It updates the session and goes back to sleep. That is why it costs ~0% CPU.
 // The rules themselves live in shared/engine.ts.
 import { react, type Event } from './shared/brain';
-import { alarmPlan, forgetSites, newSession, nudgeStep, step, type AlarmPlan, type Context, FOREVER } from './shared/engine';
+import { alarmPlan, creditableMs, forgetSites, newSession, nudgeStep, step, type AlarmPlan, type Context, FOREVER } from './shared/engine';
 import { hostOf, isBrokenPattern, normalizePattern } from './shared/match';
 import { bytesToBase64 } from './shared/pets';
-import { getPet, getSession, getSettings, saveSession, saveSettings } from './shared/storage';
+import { addSession, worthCounting } from './shared/stats';
+import { getPet, getSession, getSettings, getTotals, saveSession, saveSettings, saveTotals } from './shared/storage';
 import type { Command, PopMessage, Session, Settings, Status, StoredPet, TabMessage } from './shared/types';
 
 /** The once-a-minute alarm of older versions. Cleared on update. */
@@ -112,6 +113,7 @@ async function evaluateNow(opts: EvalOptions = {}): Promise<void> {
     if (opts.rang) before[opts.rang] = null;
   }
   await syncAlarms(before, session);
+  if (session.done && !stored.done) await recordTotals(session, now);
   // Nothing changed (say, a tab switch while paused): don't write or redraw anything.
   if (JSON.stringify(session) !== JSON.stringify(stored)) {
     await saveSession(session);
@@ -124,6 +126,12 @@ async function evaluateNow(opts: EvalOptions = {}): Promise<void> {
     const nudge = { allowHost: event.kind === 'distracted' ? event.site : '', goBack: !!work && work.tabId !== ctx.tabId };
     await pop(settings, ctx, event, event.kind === 'distracted' ? nudge : {});
   }
+}
+
+/** A session ended (goal reached, or stopped before): add it to today's totals, once. */
+async function recordTotals(session: Session, now: number): Promise<void> {
+  if (!worthCounting(session)) return;
+  await saveTotals(addSession(await getTotals(), session, now));
 }
 
 /**
@@ -289,11 +297,20 @@ async function handleNow(cmd: Command, sender: chrome.runtime.MessageSender = {}
       await evaluateNow({ resetAlarms: true });
       break;
     }
-    case 'stop':
+    case 'stop': {
+      // A session stopped before its goal still counts in the totals, up to this moment. A finished
+      // one was counted when it reached the goal ("New session" also sends stop).
+      const stored = await getSession();
+      if (stored && !stored.done) {
+        const now = Date.now();
+        const focusedMs = Math.min(stored.goalMin * 60_000, stored.focusedMs + creditableMs(stored, now));
+        await recordTotals({ ...stored, focusedMs }, now);
+      }
       await syncAlarms(null, null);
       await saveSession(null);
       await updateBadge(null);
       break;
+    }
     case 'pause':
       // The rules bank the focus time up to now first, then see the pause.
       await evaluateNow({

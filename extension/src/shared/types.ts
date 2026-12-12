@@ -55,6 +55,8 @@ export interface Session {
   /** Nudges shown during the current distraction streak. */
   streakNudges: number;
   totalNudges: number;
+  /** Times you came back to work after a nudge. Optional: older sessions don't have it. */
+  comebacks?: number;
   /** Last 25% milestone celebrated (0..3). */
   lastMilestone: number;
   /** If set, the break ends at this time (ms). */

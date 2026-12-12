@@ -5,7 +5,8 @@ import { applyI18n, presetLabel, t, tf, type Key } from '../shared/i18n';
 import { incognitoTipKey } from '../shared/incognito';
 import { spriteKeyframes, spriteStyle } from '../shared/pets';
 import { clock, statusReason } from '../shared/reason';
-import { getPet, getSession, getSettings } from '../shared/storage';
+import { duration, lastDays, type Totals } from '../shared/stats';
+import { getPet, getSession, getSettings, getTotals } from '../shared/storage';
 import type { Command, Mood, Session, Settings, Status } from '../shared/types';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -14,6 +15,7 @@ let settings: Settings;
 let session: Session | null = null;
 /** The tab the popup was opened on, to tell a local file from a new tab in the reason line. */
 let tabUrl = '';
+let totals: Totals = {};
 
 function send(cmd: Command): Promise<unknown> {
   return chrome.runtime.sendMessage(cmd);
@@ -67,10 +69,14 @@ function render(): void {
     if (reason.textContent !== why) reason.textContent = why;
   }
   void drawPet();
+  drawWeek();
   if (!session) return;
 
   if (session.done) {
     $('doneTask').textContent = `${session.task} · ${session.goalMin} min`;
+    $('sumFocused').textContent = duration(session.focusedMs);
+    $('sumNudges').textContent = String(session.totalNudges);
+    $('sumComebacks').textContent = String(session.comebacks ?? 0);
     return;
   }
 
@@ -99,6 +105,42 @@ function render(): void {
   }
 }
 
+/** Seven small bars, today last. Only between sessions, and only once there is something to show. */
+let drawnWeek = '';
+function drawWeek(): void {
+  const lang = settings.lang;
+  const days = lastDays(totals, Date.now());
+  const total = days.reduce((sum, d) => sum + d.focusedMs, 0);
+  const week = $('week');
+  week.hidden = (!!session && !session.done) || total === 0;
+  if (week.hidden) return;
+  // The popup redraws every second: rebuild the bars only when something in them changed.
+  const key = `${lang}|${days.map((d) => d.focusedMs).join()}`;
+  if (key === drawnWeek) return;
+  drawnWeek = key;
+  const most = Math.max(...days.map((d) => d.focusedMs));
+  const short = new Intl.DateTimeFormat(lang, { weekday: 'narrow' });
+  const long = new Intl.DateTimeFormat(lang, { weekday: 'long' });
+  $('weekTitle').textContent = tf(lang, 'weekTitle', { time: duration(total) });
+  const bars = days.map((d, i) => {
+    const bar = document.createElement('div');
+    bar.className = 'bar' + (i === days.length - 1 ? ' today' : '');
+    const fill = document.createElement('i');
+    fill.className = d.focusedMs > 0 ? 'some' : '';
+    fill.style.height = `${Math.round((d.focusedMs / most) * 100)}%`;
+    const holder = document.createElement('span');
+    holder.append(fill);
+    const label = document.createElement('small');
+    label.textContent = short.format(d.time);
+    bar.append(holder, label);
+    return bar;
+  });
+  const chart = $('weekBars');
+  chart.replaceChildren(...bars);
+  // Screen readers get the whole week as one sentence instead of seven empty boxes.
+  chart.setAttribute('aria-label', days.map((d) => `${long.format(d.time)}: ${duration(d.focusedMs)}`).join(', '));
+}
+
 async function hasHostAccess(): Promise<boolean> {
   return chrome.permissions.contains({ origins: ['<all_urls>'] });
 }
@@ -111,6 +153,7 @@ async function readTabUrl(): Promise<void> {
 async function init(): Promise<void> {
   settings = await getSettings();
   session = await getSession();
+  totals = await getTotals();
   await readTabUrl();
   applyI18n(document, settings.lang);
 
@@ -176,6 +219,7 @@ async function init(): Promise<void> {
       settings = await getSettings();
       lastMood = null;
     }
+    if (changes.totals) totals = (changes.totals.newValue as Totals | undefined) ?? {};
     render();
   });
 

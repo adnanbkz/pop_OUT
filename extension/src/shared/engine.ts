@@ -48,6 +48,7 @@ export function newSession(cmd: { task: string; goalMin: number }, preset: Prese
     distractions: {},
     streakNudges: 0,
     totalNudges: 0,
+    comebacks: 0,
     lastMilestone: 0,
     pausedUntil: null,
     done: false,
@@ -167,6 +168,7 @@ export function step(prev: Session, settings: Settings, ctx: Context, now: numbe
     // Back on track, away or paused: the streak is over.
     if (status === 'focus' && prevStatus !== 'focus' && s.streakNudges > 0) {
       pops.push({ kind: 'back', task: s.task, leftMin: Math.ceil((goalMs - s.focusedMs) / 60_000) });
+      s.comebacks = (s.comebacks ?? 0) + 1;
     }
     s.nudgeAt = null;
     s.streakNudges = 0;
