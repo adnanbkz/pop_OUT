@@ -3,19 +3,48 @@ import Foundation
 import ManagedSettings
 import PopOutCore
 
-/// iOS runs this tiny extension when a Screen Time window that pop_OUT asked for ends, even if
-/// the app itself is suspended or was closed. Its only job is to lift the shields at the end of a
-/// focus session, so apps never stay blocked because the app wasn't open at the right moment.
+/// iOS runs this tiny extension when a Screen Time window that pop_OUT asked for starts or ends,
+/// even if the app itself is suspended or was closed. It does two small jobs, so the shields
+/// follow the session when the app isn't open at the right moment: it puts them back when a
+/// break ends, and lifts them at the end of the session.
 final class PopOutMonitorExtension: DeviceActivityMonitor {
+    override func intervalDidStart(for activity: DeviceActivityName) {
+        super.intervalDidStart(for: activity)
+        guard activity.rawValue == ShieldResumeWindow.activityName else { return }
+        let center = DeviceActivityCenter()
+        let releaseName = DeviceActivityName(ShieldReleaseWindow.activityName)
+        guard ShieldResumeWindow.shouldReapplyShields(
+            resumeStartMs: Self.epochMs(center.schedule(for: activity)?.intervalStart),
+            releaseEndMs: Self.epochMs(center.schedule(for: releaseName)?.intervalEnd),
+            nowMs: Self.nowMs()
+        ) else { return }
+        // The app sent the picked apps along as the window's event.
+        guard let picked = center.events(for: activity)[DeviceActivityEvent.Name(ShieldResumeWindow.pickedAppsEventName)] else {
+            return
+        }
+        // Same store and same fields as the app's own shield.
+        let store = ManagedSettingsStore()
+        store.shield.applications = picked.applications.isEmpty ? nil : picked.applications
+        store.shield.applicationCategories = picked.categories.isEmpty ? nil : .specific(picked.categories)
+        store.shield.webDomains = picked.webDomains.isEmpty ? nil : picked.webDomains
+    }
+
     override func intervalDidEnd(for activity: DeviceActivityName) {
         super.intervalDidEnd(for: activity)
         guard activity.rawValue == ShieldReleaseWindow.activityName else { return }
-        let end = DeviceActivityCenter().schedule(for: activity)
-            .flatMap { Calendar.current.date(from: $0.intervalEnd) }
-            .map { Int64($0.timeIntervalSince1970 * 1000) }
-        let now = Int64(Date().timeIntervalSince1970 * 1000)
-        guard ShieldReleaseWindow.shouldLiftShields(currentWindowEndMs: end, nowMs: now) else { return }
+        let end = Self.epochMs(DeviceActivityCenter().schedule(for: activity)?.intervalEnd)
+        guard ShieldReleaseWindow.shouldLiftShields(currentWindowEndMs: end, nowMs: Self.nowMs()) else { return }
         // The same store the app writes its shields to (app and extensions share it).
         ManagedSettingsStore().clearAllSettings()
+    }
+
+    private static func epochMs(_ components: DateComponents?) -> Int64? {
+        components
+            .flatMap { Calendar.current.date(from: $0) }
+            .map { Int64($0.timeIntervalSince1970 * 1000) }
+    }
+
+    private static func nowMs() -> Int64 {
+        Int64(Date().timeIntervalSince1970 * 1000)
     }
 }

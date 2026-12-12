@@ -123,6 +123,14 @@ final class ScreenTimeShieldManager: ObservableObject {
         #endif
     }
 
+    /// Lets Screen Time shield the picked apps again when the break ends, even if pop_OUT is
+    /// asleep by then. The picked apps live here, so the request goes through this manager.
+    func scheduleShieldResume(_ window: ShieldResumeWindow) {
+        #if canImport(FamilyControls) && canImport(ManagedSettings)
+        ShieldReleaseScheduler.scheduleResume(window, selection: activitySelection)
+        #endif
+    }
+
     func clearShield() {
         #if !targetEnvironment(simulator) && canImport(FamilyControls) && canImport(ManagedSettings)
         managedStore.clearAllSettings()

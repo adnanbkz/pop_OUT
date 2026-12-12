@@ -49,6 +49,10 @@ public enum SessionCommand: Equatable, Sendable {
     /// Asks Screen Time to lift the shields when this window ends, even if the app isn't running.
     case scheduleShieldRelease(ShieldReleaseWindow)
     case cancelShieldRelease
+    /// Asks Screen Time to shield the picked apps again when a break ends, even if the app
+    /// isn't running then.
+    case scheduleShieldResume(ShieldResumeWindow)
+    case cancelShieldResume
     case showNotice(OverlayNotice)
     case clearNotice
     /// The success haptic for a finished session.
@@ -195,6 +199,41 @@ public struct ShieldReleaseWindow: Equatable, Sendable {
     public static func ending(at endMs: Int64, nowMs: Int64) -> ShieldReleaseWindow? {
         guard endMs > nowMs else { return nil }
         return ShieldReleaseWindow(startMs: min(nowMs, endMs - minimumLengthMs), endMs: endMs)
+    }
+}
+
+/// The time window Screen Time watches so the shields come back when a break ends, even if
+/// pop_OUT is suspended or closed by then. The PopOutMonitor extension re-applies them when the
+/// window starts; the release window still lifts them at the goal.
+public struct ShieldResumeWindow: Equatable, Sendable {
+    /// The name the app and the PopOutMonitor extension both use for the window.
+    public static let activityName = "io.github.adnanbkz.popout.resume"
+    /// The window carries the picked apps under this event name, so the extension knows what
+    /// to shield without any storage shared with the app.
+    public static let pickedAppsEventName = "io.github.adnanbkz.popout.picked"
+
+    /// The end of the break: the moment the shields come back.
+    public let startMs: Int64
+    /// Only there because Screen Time needs windows of 15 minutes or more.
+    public let endMs: Int64
+
+    /// The window for a break ending at `breakEndsAtMs` in a session whose goal is reached at
+    /// `focusEndsAtMs`. Nil when less than a minute of focus is left after the break.
+    public static func after(breakEndsAtMs: Int64, focusEndsAtMs: Int64) -> ShieldResumeWindow? {
+        guard focusEndsAtMs - breakEndsAtMs > 60_000 else { return nil }
+        return ShieldResumeWindow(
+            startMs: breakEndsAtMs,
+            endMs: max(focusEndsAtMs, breakEndsAtMs + ShieldReleaseWindow.minimumLengthMs)
+        )
+    }
+
+    /// Asked by the monitor extension when a resume window starts. It shields again only if
+    /// this is still the window the app asked for (the app cancels it when the break ends early
+    /// or the session stops) and the session's release window has more than a minute to go, so
+    /// a late callback can never shield apps after the goal.
+    public static func shouldReapplyShields(resumeStartMs: Int64?, releaseEndMs: Int64?, nowMs: Int64) -> Bool {
+        guard let start = resumeStartMs, let end = releaseEndMs else { return false }
+        return start - nowMs <= 60_000 && end - nowMs > 60_000
     }
 }
 
@@ -454,6 +493,7 @@ private struct Flow {
         commands.append(.clearShield)
         commands.append(.cancelAlerts)
         commands.append(.cancelShieldRelease)
+        commands.append(.cancelShieldResume)
         if state.settings.liveActivityEnabled {
             var final = liveSnapshot(status: .off)
             final.endsAtMs = summary.completedAtMs
@@ -497,12 +537,22 @@ private struct Flow {
         }
 
         // Without this, shields applied by the app stay on after the goal if the app is in the
-        // background then. During a break there are no shields to lift.
-        if !onBreak, status == .active,
-           let window = ShieldReleaseWindow.ending(at: FocusEngine.projectedEndMs(session), nowMs: now) {
-            commands.append(.scheduleShieldRelease(window))
+        // background then. It stays scheduled during a break, because the shields come back
+        // when the break ends and must still come off at the goal.
+        let focusEnd = FocusEngine.projectedEndMs(session)
+        let release = status == .active ? ShieldReleaseWindow.ending(at: focusEnd, nowMs: now) : nil
+        if let release {
+            commands.append(.scheduleShieldRelease(release))
         } else {
             commands.append(.cancelShieldRelease)
+        }
+        // A break usually ends while the user is in other apps and pop_OUT is asleep; Screen
+        // Time then puts the shields back on its own.
+        if onBreak, release != nil,
+           let resume = ShieldResumeWindow.after(breakEndsAtMs: session.breakUntilMs, focusEndsAtMs: focusEnd) {
+            commands.append(.scheduleShieldResume(resume))
+        } else {
+            commands.append(.cancelShieldResume)
         }
         needsSave = true
     }
@@ -512,6 +562,7 @@ private struct Flow {
         commands.append(.cancelAlerts)
         commands.append(.endLiveActivity(final: nil))
         commands.append(.cancelShieldRelease)
+        commands.append(.cancelShieldResume)
     }
 
     private func liveSnapshot(status: ShieldStatus) -> LiveActivitySnapshot {

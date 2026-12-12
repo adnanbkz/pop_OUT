@@ -287,6 +287,10 @@ final class AppRuntime: ObservableObject {
             ShieldReleaseScheduler.schedule(window)
         case .cancelShieldRelease:
             ShieldReleaseScheduler.cancel()
+        case .scheduleShieldResume(let window):
+            screenTime.scheduleShieldResume(window)
+        case .cancelShieldResume:
+            ShieldReleaseScheduler.cancelResume()
         case .showNotice(let newNotice):
             notice = newNotice
             // VoiceOver users hear what the pet says; the bubble alone would be missed.

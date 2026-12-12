@@ -5,11 +5,14 @@ import XCTest
 /// Only `saved` survives the app being killed; shields, alerts and Live Activities live in iOS.
 private struct FakePhone {
     var shield: BlockMode?
+    /// What the app last shielded; the monitor extension puts back the same apps.
+    var lastShield: BlockMode?
     var pendingAlerts: [String: SessionAlert] = [:]
     var liveActivity: LiveActivitySnapshot?
     var liveActivityStarts = 0
     var endedLiveActivity: LiveActivitySnapshot?
     var releaseWindow: ShieldReleaseWindow?
+    var resumeWindow: ShieldResumeWindow?
     var notice: OverlayNotice?
     var celebrations = 0
     var saved: PersistedState?
@@ -17,7 +20,9 @@ private struct FakePhone {
     mutating func apply(_ step: SessionStep) {
         for command in step.commands {
             switch command {
-            case .applyShield(let mode): shield = mode
+            case .applyShield(let mode):
+                shield = mode
+                lastShield = mode
             case .clearShield: shield = nil
             case .scheduleAlerts(let alerts):
                 pendingAlerts = Dictionary(uniqueKeysWithValues: alerts.map { ($0.id, $0) })
@@ -32,6 +37,8 @@ private struct FakePhone {
                 liveActivity = nil
             case .scheduleShieldRelease(let window): releaseWindow = window
             case .cancelShieldRelease: releaseWindow = nil
+            case .scheduleShieldResume(let window): resumeWindow = window
+            case .cancelShieldResume: resumeWindow = nil
             case .showNotice(let n): notice = n
             case .clearNotice: notice = nil
             case .celebrate: celebrations += 1
@@ -40,9 +47,18 @@ private struct FakePhone {
         }
     }
 
-    /// What iOS does on its own while time passes: the Screen Time monitor lifts the shields at
-    /// the end of its window, and due alerts are delivered.
+    /// What iOS does on its own while time passes: the Screen Time monitor shields the apps
+    /// again when a break ends and lifts the shields at the end of its window, and due alerts
+    /// are delivered.
     mutating func letTimePass(until nowMs: Int64) {
+        if let resume = resumeWindow, resume.startMs <= nowMs {
+            if ShieldResumeWindow.shouldReapplyShields(
+                resumeStartMs: resume.startMs, releaseEndMs: releaseWindow?.endMs, nowMs: resume.startMs
+            ) {
+                shield = lastShield
+            }
+            resumeWindow = nil
+        }
         if let window = releaseWindow, window.endMs <= nowMs {
             shield = nil
             releaseWindow = nil
@@ -176,7 +192,7 @@ final class SessionFlowTests: XCTestCase {
             isDone: false, shieldActive: true, petId: "pip", petName: "Pip", doneText: "", breakText: "", breakOverText: ""
         )
         let step = h.send(.launch, atMs: t0)
-        XCTAssertEqual(step.commands, [.clearShield, .cancelAlerts, .endLiveActivity(final: nil), .cancelShieldRelease])
+        XCTAssertEqual(step.commands, [.clearShield, .cancelAlerts, .endLiveActivity(final: nil), .cancelShieldRelease, .cancelShieldResume])
         XCTAssertNil(h.phone.shield)
         XCTAssertTrue(h.phone.pendingAlerts.isEmpty)
         XCTAssertNil(h.phone.liveActivity)
@@ -230,7 +246,8 @@ final class SessionFlowTests: XCTestCase {
         XCTAssertEqual(h.phone.pendingAlerts["popout_break_end"]?.fireAtMs, t0 + 15 * minute)
         XCTAssertEqual(h.phone.pendingAlerts["popout_session_done"]?.fireAtMs, t0 + 30 * minute,
                        "the goal alert stays scheduled across the break")
-        XCTAssertNil(h.phone.releaseWindow)
+        XCTAssertEqual(h.phone.releaseWindow?.endMs, t0 + 30 * minute, "the goal moved by the break")
+        XCTAssertEqual(h.phone.resumeWindow?.startMs, t0 + 15 * minute)
         h.send(.background, atMs: t0 + 10 * minute + 500)
 
         // Back at 20:00: the break ended at 15:00, so 5 more minutes of focus count.
@@ -242,6 +259,66 @@ final class SessionFlowTests: XCTestCase {
         XCTAssertEqual(h.phone.liveActivity?.endsAtMs, t0 + 30 * minute)
         XCTAssertEqual(h.phone.pendingAlerts["popout_session_done"]?.fireAtMs, t0 + 30 * minute)
         XCTAssertEqual(h.phone.releaseWindow?.endMs, t0 + 30 * minute)
+    }
+
+    func testShieldsComeBackWhenABreakEndsWhileTheAppSleeps() {
+        var h = Harness()
+        h.send(.start(task: "Essay", durationMin: 25, presetId: "study"), atMs: t0)
+        h.send(.startBreak(minutes: 5), atMs: t0 + 10 * minute)
+        h.send(.background, atMs: t0 + 10 * minute + 500)
+        // The app is never woken: only Screen Time acts.
+        h.phone.letTimePass(until: t0 + 14 * minute)
+        XCTAssertNil(h.phone.shield, "still on the break")
+        h.phone.letTimePass(until: t0 + 15 * minute + 1_000)
+        XCTAssertEqual(h.phone.shield, .strictShield, "the break is over: the same apps are shielded")
+        h.phone.letTimePass(until: t0 + 30 * minute)
+        XCTAssertNil(h.phone.shield, "and lifted at the goal")
+    }
+
+    func testResumingEarlyOrStoppingCancelsTheShieldResume() {
+        var h = Harness()
+        h.send(.start(task: "", durationMin: 25, presetId: "code"), atMs: t0)
+        h.send(.startBreak(minutes: 5), atMs: t0 + 10 * minute)
+        h.send(.endBreak, atMs: t0 + 12 * minute)
+        XCTAssertNil(h.phone.resumeWindow)
+        XCTAssertEqual(h.phone.shield, .softApp)
+        XCTAssertEqual(h.phone.releaseWindow?.endMs, t0 + 27 * minute)
+
+        h.send(.startBreak(minutes: 5), atMs: t0 + 13 * minute)
+        XCTAssertNotNil(h.phone.resumeWindow)
+        h.send(.stop, atMs: t0 + 14 * minute)
+        h.phone.letTimePass(until: t0 + 40 * minute)
+        XCTAssertNil(h.phone.shield, "a stopped session never shields again")
+    }
+
+    func testNoShieldResumeWhenNothingIsShielded() {
+        var h = Harness()
+        h.selectedApps = 0
+        h.send(.start(task: "", durationMin: 25, presetId: "code"), atMs: t0)
+        h.send(.startBreak(minutes: 5), atMs: t0 + minute)
+        XCTAssertNil(h.phone.resumeWindow)
+        var gentle = Harness()
+        gentle.send(.start(task: "", durationMin: 25, presetId: "writing"), atMs: t0)
+        gentle.send(.startBreak(minutes: 5), atMs: t0 + minute)
+        XCTAssertNil(gentle.phone.resumeWindow)
+    }
+
+    func testResumeWindowRules() {
+        let window = ShieldResumeWindow.after(breakEndsAtMs: t0, focusEndsAtMs: t0 + 5 * minute)
+        XCTAssertEqual(window?.startMs, t0)
+        XCTAssertEqual(window?.endMs, t0 + 15 * minute, "Screen Time needs 15 minutes")
+        XCTAssertEqual(ShieldResumeWindow.after(breakEndsAtMs: t0, focusEndsAtMs: t0 + 40 * minute)?.endMs, t0 + 40 * minute)
+        XCTAssertNil(ShieldResumeWindow.after(breakEndsAtMs: t0, focusEndsAtMs: t0 + 30_000), "not worth it for seconds")
+
+        XCTAssertTrue(ShieldResumeWindow.shouldReapplyShields(resumeStartMs: t0, releaseEndMs: t0 + 10 * minute, nowMs: t0 + 2_000))
+        XCTAssertFalse(ShieldResumeWindow.shouldReapplyShields(resumeStartMs: nil, releaseEndMs: t0 + 10 * minute, nowMs: t0),
+                       "cancelled by the app")
+        XCTAssertFalse(ShieldResumeWindow.shouldReapplyShields(resumeStartMs: t0, releaseEndMs: nil, nowMs: t0),
+                       "nothing would lift them again")
+        XCTAssertFalse(ShieldResumeWindow.shouldReapplyShields(resumeStartMs: t0, releaseEndMs: t0 + 30_000, nowMs: t0),
+                       "a late callback near or after the goal must not shield")
+        XCTAssertFalse(ShieldResumeWindow.shouldReapplyShields(resumeStartMs: t0 + 5 * minute, releaseEndMs: t0 + 20 * minute, nowMs: t0),
+                       "the app moved the break's end later")
     }
 
     func testBreakEndingWhileOnScreenResumesOnTheNextTick() {
