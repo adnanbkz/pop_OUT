@@ -1,3 +1,5 @@
+import { cleanPresetName, defaultPresets, maxPresets } from './presets.mjs';
+
 const key = 'pop-out.desktop.settings';
 const sessionKey = 'pop-out.desktop.session';
 const todayKey = 'pop-out.desktop.today';
@@ -37,16 +39,39 @@ function write(name, value, storage) {
   }
 }
 
+function savedApps(value) {
+  return { x11: appIds(value?.x11), wayland: appIds(value?.wayland) };
+}
+
+function readPresets(saved) {
+  const presets = [];
+  const seen = new Set();
+  for (const item of Array.isArray(saved?.presets) ? saved.presets : []) {
+    const id = item?.id;
+    if (typeof id !== 'string' || !/^[a-z0-9-]{1,40}$/.test(id) || seen.has(id)) continue;
+    seen.add(id);
+    presets.push({ id, name: cleanPresetName(item.name), apps: savedApps(item.apps) });
+    if (presets.length === maxPresets) break;
+  }
+  if (presets.length) return presets;
+  // First run, or settings saved before presets existed: the old single list becomes Work.
+  const fresh = defaultPresets();
+  fresh[0].apps = savedApps(saved?.apps);
+  return fresh;
+}
+
 export function readSettings(storage) {
   const saved = read(key, storage);
   const minutes = saved?.minutes;
+  const presets = readPresets(saved);
   return {
     language: ['es', 'en'].includes(saved?.language) ? saved.language : null,
     minutes: Number.isInteger(minutes) && minutes >= 1 && minutes <= 180 ? minutes : 25,
     grace: [10, 30, 60].includes(saved?.grace) ? saved.grace : 30,
     repeat: repeatChoices.includes(saved?.repeat) ? saved.repeat : 120,
     away: awayChoices.includes(saved?.away) ? saved.away : 5,
-    apps: { x11: appIds(saved?.apps?.x11), wayland: appIds(saved?.apps?.wayland) },
+    presets,
+    lastPresetId: presets.some((preset) => preset.id === saved?.lastPresetId) ? saved.lastPresetId : presets[0].id,
   };
 }
 

@@ -14,26 +14,72 @@ function memory() {
   };
 }
 
-test('saved work apps stay separate for X11 and Wayland', () => {
+const empty = () => ({ x11: [], wayland: [] });
+
+test('saved presets keep separate X11 and Wayland lists', () => {
   const storage = memory();
   const expected = {
     language: 'es', minutes: 45, grace: 60, repeat: 300, away: 10,
-    apps: { x11: ['Firefox'], wayland: ['org.mozilla.firefox'] },
+    presets: [
+      { id: 'work', name: '', apps: { x11: ['Firefox'], wayland: ['org.mozilla.firefox'] } },
+      { id: 'preset-1', name: 'Tesis', apps: { x11: [], wayland: ['org.gnome.Evince'] } },
+    ],
+    lastPresetId: 'preset-1',
   };
   writeSettings(expected, storage);
   assert.deepEqual(readSettings(storage), expected);
 });
 
-test('missing or malformed saved settings use safe defaults', () => {
-  const damaged = {
-    language: 'xx', minutes: 999, grace: 1, repeat: 7, away: 'soon',
-    apps: { x11: ['App', null, 'APP'], wayland: 'bad' },
+test('a first run starts with the Work, Study and Project presets', () => {
+  const settings = readSettings(memory());
+  assert.deepEqual(settings.presets.map((preset) => preset.id), ['work', 'study', 'project']);
+  assert.ok(settings.presets.every((preset) => preset.name === '' && preset.apps.x11.length === 0));
+  assert.equal(settings.lastPresetId, 'work');
+});
+
+test('the work-app list saved before presets moves into Work', () => {
+  const old = { minutes: 30, apps: { x11: ['Code', 'code'], wayland: ['foot'] } };
+  const settings = readSettings({ getItem: () => JSON.stringify(old) });
+  assert.deepEqual(settings.presets, [
+    { id: 'work', name: '', apps: { x11: ['Code'], wayland: ['foot'] } },
+    { id: 'study', name: '', apps: empty() },
+    { id: 'project', name: '', apps: empty() },
+  ]);
+  assert.equal(settings.lastPresetId, 'work');
+  assert.equal('apps' in settings, false);
+});
+
+test('damaged presets are repaired or dropped', () => {
+  const saved = {
+    presets: [
+      { id: 'work', name: '  Trabajo\nprofundo  ', apps: { x11: ['A', 'a', 7], wayland: 'bad' } },
+      { id: 'work', name: 'Duplicate', apps: {} },
+      { id: 'Bad Id', name: 'x', apps: {} },
+      { id: 42 },
+      null,
+      { id: 'long', name: 'x'.repeat(60) },
+    ],
+    lastPresetId: 'gone',
   };
+  const settings = readSettings({ getItem: () => JSON.stringify(saved) });
+  assert.deepEqual(settings.presets, [
+    { id: 'work', name: 'Trabajo profundo', apps: { x11: ['A'], wayland: [] } },
+    { id: 'long', name: 'x'.repeat(40), apps: empty() },
+  ]);
+  assert.equal(settings.lastPresetId, 'work');
+  const many = { presets: Array.from({ length: 20 }, (_, index) => ({ id: 'preset-' + index })) };
+  assert.equal(readSettings({ getItem: () => JSON.stringify(many) }).presets.length, 12);
+  assert.equal(readSettings({ getItem: () => JSON.stringify({ presets: 'nope' }) }).presets.length, 3);
+});
+
+test('missing or malformed saved settings use safe defaults', () => {
+  const damaged = { language: 'xx', minutes: 999, grace: 1, repeat: 7, away: 'soon' };
   const recovered = readSettings({ getItem: () => JSON.stringify(damaged) });
-  assert.deepEqual(recovered, {
-    language: null, minutes: 25, grace: 30, repeat: 120, away: 5, apps: { x11: ['App'], wayland: [] },
+  assert.deepEqual({ ...recovered, presets: undefined, lastPresetId: undefined }, {
+    language: null, minutes: 25, grace: 30, repeat: 120, away: 5, presets: undefined, lastPresetId: undefined,
   });
   assert.equal(readSettings({ getItem() { throw new Error('unavailable'); } }).minutes, 25);
+  assert.equal(readSettings({ getItem() { throw new Error('unavailable'); } }).presets.length, 3);
 });
 
 test('repeat reminders can be turned off', () => {

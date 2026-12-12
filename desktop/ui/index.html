@@ -29,6 +29,18 @@
       <input id="minutes" type="number" min="1" max="180" required value="25">
       <fieldset id="app-picker" hidden>
         <legend data-copy="apps">Aplicaciones de trabajo</legend>
+        <div id="preset-row" class="preset-row">
+          <label for="preset" data-copy="preset">Perfil</label>
+          <select id="preset"></select>
+          <button id="rename-preset" type="button" class="secondary" data-copy="renamePreset">Renombrar</button>
+          <button id="new-preset" type="button" class="secondary" data-copy="newPreset">Nuevo perfil</button>
+        </div>
+        <div id="preset-editor" class="preset-row" hidden>
+          <label for="preset-name" data-copy="presetName">Nombre del perfil</label>
+          <input id="preset-name" type="text" maxlength="40" autocomplete="off">
+          <button id="save-preset" type="button" class="secondary" data-copy="savePreset">Guardar</button>
+          <button id="delete-preset" type="button" class="secondary" data-copy="deletePreset">Borrar perfil</button>
+        </div>
         <p id="picker-hint"></p>
         <ul id="allowed-apps" aria-label="Aplicaciones de trabajo"></ul>
         <button id="add-app" type="button" class="secondary" hidden></button>

@@ -45,6 +45,10 @@ form button { margin-top: 4px; }
 fieldset { margin: 0; min-width: 0; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px 10px; }
 legend { font-size: .88rem; font-weight: 650; }
 #picker-hint { margin: 0; color: var(--muted); font-size: .84rem; }
+.preset-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 8px; }
+.preset-row label { flex-basis: 100%; }
+.preset-row select, .preset-row input { flex: 1 1 8rem; width: auto; min-width: 0; }
+.preset-row button { margin-top: 0; min-height: 0; padding: 6px 10px; font-size: .85rem; }
 #allowed-apps { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 0; padding: 0; }
 #allowed-apps:not(:empty) { margin-top: 6px; }
 #add-app { font-size: .85rem; max-width: 100%; overflow-wrap: anywhere; }

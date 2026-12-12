@@ -4,7 +4,7 @@ pop_OUT runs a focus timer in a Tauri 2 window. It works offline and comes in Sp
 
 ## Focus with Pip
 
-1. Open a work app, switch back to pop_OUT, and select **Add** next to its name. Repeat for each work app.
+1. Pick a preset under **Work apps**: **Work**, **Study** or **Project**. Each preset has its own list of work apps; **Rename** and **New preset** let you make your own. To fill the list, open a work app, switch back to pop_OUT, and select **Add** next to its name. Repeat for each work app.
 2. Enter a task and duration and start the session. Switch to an app in your list to start counting.
 3. Switch to a different app. The timer stops, and Pip sends a desktop notification that names your task after the selected delay (10, 30 or 60 seconds; 30 by default). If you stay away, Pip reminds you again every 2 minutes (or every 5, or never). Return to a work app and the reminder disappears; the timer continues from where you left off.
 4. When the time is up, pop_OUT sends a notification and shows how the session went: minutes focused, how often you drifted and your longest streak. The ready screen shows today's focus total.
@@ -15,7 +15,7 @@ The timer also pauses while you are away: after 5 minutes without keyboard or mo
 
 If you close pop_OUT, log out or it crashes during a session, the session comes back paused the next time you open it. Opening pop_OUT again while it runs brings the open window to the front instead of starting a second timer.
 
-The language, duration, reminder settings, work-app lists, the session in progress and today's focus total are saved on this device. X11 and Wayland have separate lists because they identify apps differently.
+The language, duration, reminder settings, presets and their work-app lists, the session in progress and today's focus total are saved on this device. Each preset keeps separate X11 and Wayland lists because the two identify apps differently. If you used an earlier version, your old list is now the **Work** preset.
 
 ## Desktop support
 

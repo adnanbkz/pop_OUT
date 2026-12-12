@@ -6,6 +6,7 @@ import { appPhase, distraction, footerNote, mood, nudged, sessionEffects } from 
 import { createSession, pause, remaining, restoreSession, resume, status } from './timer.mjs';
 import { newStats, summaryText, trackStats, wholeMinutes } from './stats.mjs';
 import { clockText, nextTick, taskError, windowTitle as titleFor } from './display.mjs';
+import { maxPresets, newPreset, presetLabel, renamedTo, withoutPreset } from './presets.mjs';
 
 const byId = (id) => document.getElementById(id);
 const form = byId('setup');
@@ -30,6 +31,14 @@ const activeApp = byId('active-app');
 const picker = byId('app-picker');
 const appList = byId('allowed-apps');
 const addApp = byId('add-app');
+const presetRow = byId('preset-row');
+const presetSelect = byId('preset');
+const renamePreset = byId('rename-preset');
+const addPreset = byId('new-preset');
+const presetEditor = byId('preset-editor');
+const presetName = byId('preset-name');
+const savePreset = byId('save-preset');
+const deletePreset = byId('delete-preset');
 const detection = byId('detection');
 const pip = byId('pip');
 const bridge = window.__TAURI__;
@@ -73,10 +82,50 @@ function invoke(command, args) {
   return bridge ? bridge.core.invoke(command, args) : Promise.reject(new Error('No Tauri bridge'));
 }
 
+function currentPreset() {
+  return settings.presets.find((preset) => preset.id === settings.lastPresetId) ?? settings.presets[0];
+}
+
+/** Shows the chosen preset's list for this desktop's backend (X11 and Wayland name apps differently). */
+function loadApps() {
+  selectedApps.clear();
+  for (const app of currentPreset().apps[savedBackend] ?? []) selectedApps.set(app.toLowerCase(), app);
+}
+
 function saveApps() {
   if (savedBackend) {
-    settings.apps[savedBackend] = [...selectedApps.values()];
+    currentPreset().apps[savedBackend] = [...selectedApps.values()];
     writeSettings(settings);
+  }
+}
+
+function updatePresets() {
+  const labels = copy[locale];
+  const options = settings.presets.map((preset) => new Option(presetLabel(preset, labels), preset.id));
+  presetSelect.replaceChildren(...options);
+  presetSelect.value = currentPreset().id;
+  addPreset.disabled = settings.presets.length >= maxPresets;
+  deletePreset.hidden = settings.presets.length <= 1;
+}
+
+function choosePreset(id) {
+  settings.lastPresetId = id;
+  writeSettings(settings);
+  loadApps();
+  updatePresets();
+  updatePicker();
+  render();
+}
+
+function editPresetName(editing) {
+  presetRow.hidden = editing;
+  presetEditor.hidden = !editing;
+  if (editing) {
+    presetName.value = presetLabel(currentPreset(), copy[locale]);
+    presetName.focus();
+    presetName.select();
+  } else {
+    renamePreset.focus();
   }
 }
 
@@ -118,13 +167,47 @@ function applySnapshot(next) {
     || next.backend !== snapshot.backend || next.idleAvailable !== snapshot.idleAvailable;
   if (next.backend && savedBackend !== next.backend) {
     savedBackend = next.backend;
-    selectedApps.clear();
-    for (const app of settings.apps[savedBackend] ?? []) selectedApps.set(app.toLowerCase(), app);
+    loadApps();
   }
   snapshot = next;
   if (pickerChanged) updatePicker();
   render();
 }
+
+presetSelect.addEventListener('change', () => choosePreset(presetSelect.value));
+renamePreset.addEventListener('click', () => editPresetName(true));
+addPreset.addEventListener('click', () => {
+  if (settings.presets.length >= maxPresets) return;
+  const preset = newPreset(settings.presets, copy[locale]);
+  settings.presets.push(preset);
+  choosePreset(preset.id);
+  // A new preset starts empty: name it first, then add its apps.
+  editPresetName(true);
+});
+savePreset.addEventListener('click', () => {
+  const preset = currentPreset();
+  preset.name = renamedTo(preset, presetName.value, copy[locale]);
+  writeSettings(settings);
+  updatePresets();
+  editPresetName(false);
+});
+deletePreset.addEventListener('click', () => {
+  const remaining = withoutPreset(settings.presets, currentPreset().id);
+  if (remaining === settings.presets) return;
+  settings.presets = remaining;
+  editPresetName(false);
+  choosePreset(remaining[0].id);
+});
+presetName.addEventListener('keydown', (event) => {
+  // Enter would submit the form and start a session; here it only saves the name.
+  if (event.key === 'Enter') {
+    event.preventDefault();
+    savePreset.click();
+  } else if (event.key === 'Escape') {
+    event.preventDefault();
+    editPresetName(false);
+  }
+});
 
 addApp.addEventListener('click', () => {
   const candidate = snapshot.lastExternal;
@@ -311,6 +394,7 @@ function translate() {
   language.textContent = labels.language;
   language.setAttribute('aria-label', labels.switchLabel);
   updateTaskValidity();
+  updatePresets();
   updatePicker();
   render();
 }
