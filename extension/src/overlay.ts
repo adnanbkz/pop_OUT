@@ -1,7 +1,7 @@
 // Injected into the current tab only when the pet needs to pop out.
 // It draws inside a closed Shadow DOM so the page's CSS can't break it
 // (and it can't break the page). When the bubble closes, it removes itself.
-import { isRtl } from './shared/i18n';
+import { isRtl } from './shared/langs';
 import { dataUrlBytes, safeFps } from './shared/pets';
 import type { Command, PopMessage, TabMessage } from './shared/types';
 

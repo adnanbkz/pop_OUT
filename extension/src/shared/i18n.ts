@@ -1,31 +1,10 @@
 // UI text in the five languages the other pop_OUT apps speak: English, Simplified Chinese,
 // Spanish, Arabic (right to left) and French. We use our own dictionary instead of
 // chrome.i18n so the user can pick the language inside the app.
+import { isLang, isRtl } from './langs';
 import type { Lang, Preset } from './types';
 
-export interface LangInfo {
-  code: Lang;
-  /** The language's name in itself, so everyone can find their own in the list. */
-  nativeName: string;
-  rtl: boolean;
-}
-
-/** Same order and names as the Windows app and the website. */
-export const LANGUAGES: readonly LangInfo[] = [
-  { code: 'en', nativeName: 'English', rtl: false },
-  { code: 'zh', nativeName: '简体中文', rtl: false },
-  { code: 'es', nativeName: 'Español', rtl: false },
-  { code: 'ar', nativeName: 'العربية', rtl: true },
-  { code: 'fr', nativeName: 'Français', rtl: false },
-];
-
-export function isLang(value: unknown): value is Lang {
-  return LANGUAGES.some((l) => l.code === value);
-}
-
-export function isRtl(lang: Lang): boolean {
-  return LANGUAGES.some((l) => l.code === lang && l.rtl);
-}
+export { isLang, isRtl, LANGUAGES, type LangInfo } from './langs';
 
 const en = {
   task: 'What are you going to do?',
@@ -146,7 +125,15 @@ const en = {
 } as const;
 
 export type Key = keyof typeof en;
-export const KEYS = Object.keys(en) as Key[];
+
+/**
+ * Every text's key, for the tests. A function, not a constant: a top-level Object.keys(en)
+ * runs on load, so the bundler would have to keep all the English texts in every script
+ * that touches this file, the one drawn into web pages included.
+ */
+export function allKeys(): Key[] {
+  return Object.keys(en) as Key[];
+}
 
 const zh: Record<Key, string> = {
   task: '现在准备专注做什么？',

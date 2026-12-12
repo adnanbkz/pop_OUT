@@ -32,9 +32,10 @@ test('tf fills placeholders and leaves unknown ones visible', () => {
 });
 
 // EXT-U7: Chinese, Arabic (right to left) and French, like the Windows, Android and iOS apps.
-const { applyI18n, detectLang, frenchSpaces, isRtl, KEYS, LANGUAGES, t } =
+const { allKeys, applyI18n, detectLang, frenchSpaces, isRtl, LANGUAGES, t } =
   await loadSource<typeof import('../src/shared/i18n.ts')>('src/shared/i18n.ts');
 const LANGS = LANGUAGES.map((l) => l.code);
+const KEYS = allKeys();
 const placeholders = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
 
 test('five languages, in the same order as the other apps; only Arabic is right to left', () => {
