@@ -1,8 +1,11 @@
 package io.github.adnanbkz.popout
 
 import io.github.adnanbkz.popout.core.SpriteCadence
+import io.github.adnanbkz.popout.data.StateCodec
 import io.github.adnanbkz.popout.model.Mood
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -29,6 +32,25 @@ class SpriteCadenceTest {
     @Test
     fun animationsOffMeansAStillPet() {
         Mood.entries.forEach { assertNull(SpriteCadence.delayAfterFrame(it, 0, reducedMotion = true)) }
+    }
+
+    @Test
+    fun thePetKeepsStillWhenAskedOrWhenAndroidAnimationsAreOff() {
+        assertFalse(SpriteCadence.reduceMotion(systemAnimatorScale = 1f, calmPet = false))
+        assertTrue(SpriteCadence.reduceMotion(systemAnimatorScale = 1f, calmPet = true))
+        assertTrue(SpriteCadence.reduceMotion(systemAnimatorScale = 0f, calmPet = false))
+        // A slower (not zero) scale is a speed preference, not "no motion".
+        assertFalse(SpriteCadence.reduceMotion(systemAnimatorScale = 0.5f, calmPet = false))
+    }
+
+    @Test
+    fun calmPetIsSavedAndOldFilesStayAnimated() {
+        val calm = StateCodec.defaultState().let { it.copy(settings = it.settings.copy(calmPet = true)) }
+        assertTrue(StateCodec.decode(StateCodec.encode(calm)).settings.calmPet)
+        // A file saved before this setting existed has no "calmPet" key.
+        val legacy = JSONObject(StateCodec.encode(calm))
+        legacy.getJSONObject("settings").remove("calmPet")
+        assertFalse(StateCodec.decode(legacy.toString()).settings.calmPet)
     }
 
     @Test

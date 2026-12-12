@@ -10,6 +10,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -105,6 +106,8 @@ private val SakuraPalette = PopOutPalette(
 
 val LocalPopOutPalette = staticCompositionLocalOf { ObsidianPalette }
 val LocalLang = staticCompositionLocalOf { Lang.EN }
+/** True when the pet should keep still (the "Calm pet" setting, or Android's animations off). */
+val LocalReducedMotion = compositionLocalOf { false }
 
 fun paletteFor(mode: AppThemeMode, systemDark: Boolean): PopOutPalette = when (mode) {
     AppThemeMode.AUTO -> if (systemDark) ObsidianPalette else PaperPalette
@@ -185,6 +188,7 @@ internal fun typographyFor(lang: Lang): Typography {
 fun PopOutTheme(
     themeMode: AppThemeMode,
     lang: Lang,
+    reduceMotion: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val systemDark = isSystemInDarkTheme()
@@ -227,6 +231,7 @@ fun PopOutTheme(
     CompositionLocalProvider(
         LocalPopOutPalette provides palette,
         LocalLang provides lang,
+        LocalReducedMotion provides reduceMotion,
         LocalLayoutDirection provides layoutDir
     ) {
         MaterialTheme(

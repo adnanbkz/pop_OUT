@@ -101,7 +101,8 @@ class FloatingPetOverlay(
         lang: Lang,
         showTimer: Boolean,
         timerText: String?,
-        mood: Mood
+        mood: Mood,
+        calmPet: Boolean = false
     ) {
         currentLang = lang
         if (!PermissionsHelper.hasOverlayPermission(context)) return
@@ -113,6 +114,7 @@ class FloatingPetOverlay(
             } else {
                 updatePetAndSize(pet, customSpriteFile, size)
             }
+            spriteView?.setCalm(calmPet)
             spriteView?.setMood(mood)
             updateTimer(showTimer, timerText)
             refreshSpriteAccessibility()
@@ -555,11 +557,31 @@ class FloatingPetOverlay(
         private var wantAnimating = false
         private var screenOn = true
         private var running = false
-        private val reducedMotion = android.provider.Settings.Global.getFloat(
-            context.contentResolver,
-            android.provider.Settings.Global.ANIMATOR_DURATION_SCALE,
-            1f
-        ) == 0f
+        private var calmPet = false
+        private var reducedMotion = false
+
+        /** The "Calm pet" setting; Android's animations-off setting is re-read here and on attach. */
+        fun setCalm(calm: Boolean) {
+            calmPet = calm
+            refreshMotion()
+        }
+
+        private fun refreshMotion() {
+            val scale = android.provider.Settings.Global.getFloat(
+                context.contentResolver,
+                android.provider.Settings.Global.ANIMATOR_DURATION_SCALE,
+                1f
+            )
+            val reduce = SpriteCadence.reduceMotion(scale, calmPet)
+            if (reduce == reducedMotion) return
+            reducedMotion = reduce
+            if (reduce) frameCol = 0
+            invalidate()
+            if (running) {
+                removeCallbacks(ticker)
+                scheduleNextFrame()
+            }
+        }
 
         private val ticker = Runnable {
             if (!running) return@Runnable
@@ -619,6 +641,7 @@ class FloatingPetOverlay(
         override fun onAttachedToWindow() {
             super.onAttachedToWindow()
             screenOn = context.getSystemService(PowerManager::class.java)?.isInteractive ?: true
+            refreshMotion()
             updateRunning()
         }
 
@@ -646,8 +669,10 @@ class FloatingPetOverlay(
             if (frameW <= 0 || frameH <= 0) return
 
             val patElapsed = SystemClock.uptimeMillis() - patStartMs
-            val patActive = patStartMs > 0L && patElapsed in 0..750L
-            val bounceRatio = if (patActive) {
+            // With reduced motion a pat only shows the happy pose for a moment: no bounce, no hearts.
+            val patDuration = if (reducedMotion) SpriteCadence.STILL_PAT_MS else 750L
+            val patActive = patStartMs > 0L && patElapsed in 0..patDuration
+            val bounceRatio = if (patActive && !reducedMotion) {
                 sin((patElapsed / 750f) * Math.PI).toFloat()
             } else {
                 0f
@@ -679,7 +704,10 @@ class FloatingPetOverlay(
             canvas.drawBitmap(bmp, srcRect, dstRect, bitmapPaint)
 
             // Rising crisp vector hearts during pat
-            if (patActive) {
+            if (patActive && reducedMotion) {
+                // One redraw when the happy pose ends, instead of 30 frames a second.
+                postInvalidateDelayed(patDuration - patElapsed + 1)
+            } else if (patActive) {
                 val p = min(1f, patElapsed / 750f)
                 heartPaint.alpha = ((1f - p) * 235).toInt().coerceIn(0, 255)
                 drawHeart(canvas, w * 0.32f, h * (0.34f - p * 0.24f), w * 0.085f)

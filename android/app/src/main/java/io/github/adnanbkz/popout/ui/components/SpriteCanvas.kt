@@ -1,5 +1,6 @@
 package io.github.adnanbkz.popout.ui.components
 
+import android.content.Context
 import android.graphics.BitmapFactory
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
@@ -23,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -52,6 +54,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import io.github.adnanbkz.popout.core.AppCatalog
@@ -61,24 +64,35 @@ import io.github.adnanbkz.popout.model.PetDescriptor
 import io.github.adnanbkz.popout.service.AppRuntime
 import io.github.adnanbkz.popout.service.PermissionsHelper
 import io.github.adnanbkz.popout.ui.theme.LocalPopOutPalette
+import io.github.adnanbkz.popout.ui.theme.LocalReducedMotion
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
-/** True when the user turned animations off in Android's settings (read once per composition). */
+/**
+ * Android's animator duration scale (0 = animations off). Read again whenever the app comes back
+ * to the screen, since it can only change in Android's settings.
+ */
 @Composable
-fun rememberReducedMotion(): Boolean {
+fun rememberAnimatorScale(): Float {
     val context = LocalContext.current
-    return remember {
-        android.provider.Settings.Global.getFloat(
-            context.contentResolver,
-            android.provider.Settings.Global.ANIMATOR_DURATION_SCALE,
-            1f
-        ) == 0f
+    var scale by remember { mutableFloatStateOf(readAnimatorScale(context)) }
+    LifecycleResumeEffect(Unit) {
+        scale = readAnimatorScale(context)
+        onPauseOrDispose { }
     }
+    return scale
 }
+
+fun readAnimatorScale(context: Context): Float =
+    android.provider.Settings.Global.getFloat(
+        context.contentResolver,
+        android.provider.Settings.Global.ANIMATOR_DURATION_SCALE,
+        1f
+    )
 
 @Composable
 fun rememberPetSpriteSheet(pet: PetDescriptor): ImageBitmap? {
@@ -123,7 +137,7 @@ fun PetSpriteView(
     val scope = rememberCoroutineScope()
 
     val lifecycleOwner = LocalLifecycleOwner.current
-    val reducedMotion = rememberReducedMotion()
+    val reducedMotion = LocalReducedMotion.current
     LaunchedEffect(mood, pet.id, lifecycleOwner, reducedMotion) {
         // Animate only while the app is on screen: in the background this loop used to keep
         // waking the phone several times a second.
@@ -136,30 +150,29 @@ fun PetSpriteView(
         }
     }
 
-    LaunchedEffect(patTrigger) {
-        if (patTrigger > 0) {
-            launch {
-                bounceAnim.snapTo(0f)
-                bounceAnim.animateTo(
-                    1f,
-                    animationSpec = spring(
-                        dampingRatio = Spring.DampingRatioMediumBouncy,
-                        stiffness = Spring.StiffnessMedium
-                    )
-                )
-                bounceAnim.animateTo(
-                    0f,
-                    animationSpec = spring(
-                        dampingRatio = Spring.DampingRatioNoBouncy,
-                        stiffness = Spring.StiffnessMediumLow
-                    )
-                )
-            }
-            launch {
+    // A pat: bounce and rising hearts, or with reduced motion just the happy pose for a moment.
+    fun playPat(scope: CoroutineScope) {
+        if (reducedMotion) {
+            scope.launch {
                 heartProgress.snapTo(0f)
-                heartProgress.animateTo(1f, animationSpec = tween(720))
+                delay(SpriteCadence.STILL_PAT_MS)
+                heartProgress.snapTo(1f)
             }
+            return
         }
+        scope.launch {
+            bounceAnim.snapTo(0f)
+            bounceAnim.animateTo(1f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium))
+            bounceAnim.animateTo(0f, spring(Spring.DampingRatioNoBouncy, Spring.StiffnessMediumLow))
+        }
+        scope.launch {
+            heartProgress.snapTo(0f)
+            heartProgress.animateTo(1f, tween(720))
+        }
+    }
+
+    LaunchedEffect(patTrigger) {
+        if (patTrigger > 0) playPat(this)
     }
 
     val clickableMod = if (onPat != null) {
@@ -171,17 +184,9 @@ fun PetSpriteView(
                 onClickLabel = patLabel,
                 role = Role.Button
             ) {
-            scope.launch {
-                bounceAnim.snapTo(0f)
-                bounceAnim.animateTo(1f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium))
-                bounceAnim.animateTo(0f, spring(Spring.DampingRatioNoBouncy, Spring.StiffnessMediumLow))
+                playPat(scope)
+                onPat()
             }
-            scope.launch {
-                heartProgress.snapTo(0f)
-                heartProgress.animateTo(1f, tween(720))
-            }
-            onPat()
-        }
     } else {
         Modifier
     }
@@ -221,7 +226,7 @@ fun PetSpriteView(
 
         // Crisp rising vector hearts on pat
         val hp = heartProgress.value
-        if (hp < 0.99f) {
+        if (hp < 0.99f && !reducedMotion) {
             val alpha = (1f - hp).coerceIn(0f, 1f)
             val heartColor = Color(0xFFF43F5E).copy(alpha = alpha)
             drawVectorHeart(

@@ -218,7 +218,9 @@ object I18n {
         "a11y_icon_bolt" to "Lightning",
         "a11y_size_s" to "Small",
         "a11y_size_m" to "Medium",
-        "a11y_size_l" to "Large"
+        "a11y_size_l" to "Large",
+        "settings_calm_pet" to "Calm pet",
+        "settings_calm_pet_hint" to "Keeps the pet still: no bouncing or hearts. Also on when Android's animations are off."
     )
 
     private val es: Map<String, String> = mapOf(
@@ -427,7 +429,9 @@ object I18n {
         "a11y_icon_bolt" to "Rayo",
         "a11y_size_s" to "Pequeño",
         "a11y_size_m" to "Mediano",
-        "a11y_size_l" to "Grande"
+        "a11y_size_l" to "Grande",
+        "settings_calm_pet" to "Mascota tranquila",
+        "settings_calm_pet_hint" to "La mascota se queda quieta: sin saltos ni corazones. También se activa si quitas las animaciones de Android."
     )
 
     private val zh: Map<String, String> = mapOf(
@@ -636,7 +640,9 @@ object I18n {
         "a11y_icon_bolt" to "闪电",
         "a11y_size_s" to "小",
         "a11y_size_m" to "中",
-        "a11y_size_l" to "大"
+        "a11y_size_l" to "大",
+        "settings_calm_pet" to "安静的宠物",
+        "settings_calm_pet_hint" to "宠物保持静止：不跳动，也不冒爱心。关闭 Android 动画时也会自动开启。"
     )
 
     private val ar: Map<String, String> = mapOf(
@@ -845,7 +851,9 @@ object I18n {
         "a11y_icon_bolt" to "برق",
         "a11y_size_s" to "صغير",
         "a11y_size_m" to "متوسط",
-        "a11y_size_l" to "كبير"
+        "a11y_size_l" to "كبير",
+        "settings_calm_pet" to "حيوان هادئ",
+        "settings_calm_pet_hint" to "يبقى الحيوان ثابتاً: بلا قفز ولا قلوب. ويعمل أيضاً عند إيقاف رسوم Android المتحركة."
     )
 
     private val fr: Map<String, String> = mapOf(
@@ -1054,7 +1062,9 @@ object I18n {
         "a11y_icon_bolt" to "Éclair",
         "a11y_size_s" to "Petit",
         "a11y_size_m" to "Moyen",
-        "a11y_size_l" to "Grand"
+        "a11y_size_l" to "Grand",
+        "settings_calm_pet" to "Compagnon calme",
+        "settings_calm_pet_hint" to "Le compagnon reste immobile : pas de rebonds ni de cœurs. Actif aussi quand les animations d'Android sont désactivées."
     )
 
     private val tables: Map<Lang, Map<String, String>> = mapOf(

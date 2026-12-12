@@ -627,7 +627,8 @@ object AppRuntime {
             lang = st.settings.lang,
             showTimer = st.settings.floatingPetShowTimer && timerStr != null,
             timerText = timerStr,
-            mood = mood
+            mood = mood,
+            calmPet = st.settings.calmPet
         )
     }
 

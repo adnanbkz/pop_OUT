@@ -48,6 +48,7 @@ object StateCodec {
                 put("floatingPetY", s.floatingPetY)
                 put("floatingPetShowTimer", s.floatingPetShowTimer)
                 put("hapticsEnabled", s.hapticsEnabled)
+                put("calmPet", s.calmPet)
                 put("onboardingDone", s.onboardingDone)
             }
         )
@@ -225,6 +226,7 @@ object StateCodec {
                     floatingPetY = sObj.optInt("floatingPetY", 260),
                     floatingPetShowTimer = sObj.optBoolean("floatingPetShowTimer", true),
                     hapticsEnabled = sObj.optBoolean("hapticsEnabled", true),
+                    calmPet = sObj.optBoolean("calmPet", false),
                     // Saved by a version without the intro: that person already uses the app.
                     onboardingDone = sObj.optBoolean("onboardingDone", true)
                 )

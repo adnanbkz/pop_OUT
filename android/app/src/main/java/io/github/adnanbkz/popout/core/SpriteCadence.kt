@@ -28,6 +28,16 @@ object SpriteCadence {
         else -> frameMs(mood)
     }
 
+    /**
+     * Whether the pet keeps still: when the user asked for a calm pet, or turned animations off
+     * in Android (animator duration scale 0, under Accessibility or Developer options).
+     */
+    fun reduceMotion(systemAnimatorScale: Float, calmPet: Boolean): Boolean =
+        calmPet || systemAnimatorScale == 0f
+
+    /** How long a pat shows the happy pose when the pet keeps still (no bounce, no hearts). */
+    const val STILL_PAT_MS = 700L
+
     /** Milliseconds until the timer's shown second changes, so the clock wakes once per change. */
     fun msToNextSecond(nowElapsedMs: Long, secondAnchorElapsedMs: Long): Long =
         1_000L - Math.floorMod(nowElapsedMs - secondAnchorElapsedMs, 1_000L)

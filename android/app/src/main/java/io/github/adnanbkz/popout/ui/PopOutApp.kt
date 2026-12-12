@@ -43,8 +43,10 @@ import androidx.compose.ui.unit.dp
 import io.github.adnanbkz.popout.core.DisclosureGate
 import io.github.adnanbkz.popout.core.FocusEngine
 import io.github.adnanbkz.popout.core.SensitivePermission
+import io.github.adnanbkz.popout.core.SpriteCadence
 import io.github.adnanbkz.popout.ui.components.PermissionDisclosureDialog
 import io.github.adnanbkz.popout.ui.components.PermissionDisclosureText
+import io.github.adnanbkz.popout.ui.components.rememberAnimatorScale
 import io.github.adnanbkz.popout.ui.components.rememberToday
 import io.github.adnanbkz.popout.core.PresetRules
 import io.github.adnanbkz.popout.core.SessionHonesty
@@ -103,9 +105,11 @@ fun PopOutApp(
     // Task and minutes waiting for the user's answer about Usage Access.
     var pendingStart by remember { mutableStateOf<Pair<String, Int>?>(null) }
 
+    val animatorScale = rememberAnimatorScale()
     PopOutTheme(
         themeMode = persisted.settings.theme,
-        lang = persisted.settings.lang
+        lang = persisted.settings.lang,
+        reduceMotion = SpriteCadence.reduceMotion(animatorScale, persisted.settings.calmPet)
     ) {
         val palette = LocalPopOutPalette.current
         LaunchedEffect(palette.isDark) {

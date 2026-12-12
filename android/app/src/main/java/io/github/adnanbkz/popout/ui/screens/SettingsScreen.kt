@@ -350,6 +350,41 @@ fun SettingsScreen(
                         )
                     )
                 }
+
+                // For people bothered by motion: the pet keeps still everywhere, including the overlay.
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .toggleable(
+                            value = state.settings.calmPet,
+                            role = Role.Switch,
+                            onValueChange = { calm -> onUpdateSettings { it.copy(calmPet = calm) } }
+                        ),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = tr("settings_calm_pet"),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = palette.textPrimary
+                        )
+                        Text(
+                            text = tr("settings_calm_pet_hint"),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = palette.textMuted
+                        )
+                    }
+                    Switch(
+                        checked = state.settings.calmPet,
+                        onCheckedChange = null,
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = palette.onAccent,
+                            checkedTrackColor = palette.accent
+                        )
+                    )
+                }
             }
         }
 

@@ -9,6 +9,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertWidthIsAtLeast
@@ -16,6 +17,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import io.github.adnanbkz.popout.core.AppCatalog
@@ -32,6 +34,7 @@ import io.github.adnanbkz.popout.ui.screens.PetsScreen
 import io.github.adnanbkz.popout.ui.screens.PresetsScreen
 import io.github.adnanbkz.popout.ui.screens.SettingsScreen
 import io.github.adnanbkz.popout.ui.theme.PopOutTheme
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -155,6 +158,27 @@ class AccessibilityTest {
         rule.onNodeWithText("Français").assertIsNotSelected()
         rule.onNodeWithText("Obsidian").assertIsSelected().assertHeightIsAtLeast(48.dp)
         rule.onNodeWithText("Haptics").performScrollTo().assertIsOn().assertHeightIsAtLeast(48.dp)
+    }
+
+    @Test
+    fun calmPetIsASwitchThatTurnsTheSettingOn() {
+        var settings = state.settings
+        show {
+            SettingsScreen(
+                state = state,
+                permissions = noPermissions,
+                onSetLanguage = {},
+                onSetTheme = {},
+                onUpdateSettings = { transform -> settings = transform(settings) },
+                onRequestOverlayPermission = {},
+                onRequestUsagePermission = {},
+                onRequestNotificationPermission = {},
+                onRequestVpnPermission = {},
+                onEmergencyRestore = {}
+            )
+        }
+        rule.onNodeWithText("Calm pet").performScrollTo().assertIsOff().assertHeightIsAtLeast(48.dp).performClick()
+        assertTrue(settings.calmPet)
     }
 
     @Test

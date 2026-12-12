@@ -133,6 +133,8 @@ data class Settings(
     val floatingPetY: Int = 260,
     val floatingPetShowTimer: Boolean = true,
     val hapticsEnabled: Boolean = true,
+    /** "Calm pet": a still pet with no bouncing or hearts (also on when Android's animations are off). */
+    val calmPet: Boolean = false,
     /** False only on a fresh install, until the first-run intro is finished or skipped. */
     val onboardingDone: Boolean = false
 )
