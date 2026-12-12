@@ -147,6 +147,26 @@ test('the popup falls back to the first preset when the last one was deleted', a
   await popup.close();
 });
 
+// EXT-12: the preset name and emoji fields and both file pickers had no name for screen readers.
+test('every control in Settings and the popup has a name', async () => {
+  const unnamed = (page: Page) =>
+    page.evaluate(() =>
+      [...document.querySelectorAll<HTMLInputElement>('input, select, textarea')]
+        .filter((el) => !el.labels?.length && !el.getAttribute('aria-label') && !el.getAttribute('aria-labelledby'))
+        .map((el) => el.id || el.outerHTML.slice(0, 80)),
+    );
+  const opt = await open(`chrome-extension://${extId}/options/options.html`);
+  await opt.waitForSelector('.preset');
+  await opt.click('#addPreset'); // a new card gets names too
+  assert.deepEqual(await unnamed(opt), []);
+  assert.equal(await opt.getAttribute('.preset .top input', 'aria-label'), 'Icon (emoji)');
+  await opt.close();
+  const popup = await open(`chrome-extension://${extId}/popup/popup.html`);
+  await popup.waitForSelector('#setup:not([hidden])');
+  assert.deepEqual(await unnamed(popup), []);
+  await popup.close();
+});
+
 // EXT-15: pets/* used to be readable by every website, which could then tell pop_OUT was installed.
 test('websites cannot detect pop_OUT, and the pet still draws on a strict page', async () => {
   const page = await open('https://strict.example/');

@@ -1,10 +1,12 @@
 :root {
   --bg: #ffffff; --fg: #111827; --muted: #6b7280; --line: #e5e7eb; --accent: #111827; --accent-fg: #fff;
-  --ok: #16a34a; --bad: #dc2626; --warn: #ca8a04;
+  /* Darker green and amber than Tailwind's 600s: small status text needs 4.5:1 on white. */
+  --ok: #15803d; --bad: #dc2626; --warn: #a16207;
   color-scheme: light dark;
 }
 @media (prefers-color-scheme: dark) {
-  :root { --bg: #111827; --fg: #f9fafb; --muted: #9ca3af; --line: #374151; --accent: #f9fafb; --accent-fg: #111827; }
+  :root { --bg: #111827; --fg: #f9fafb; --muted: #9ca3af; --line: #374151; --accent: #f9fafb; --accent-fg: #111827;
+    --ok: #16a34a; --bad: #f87171; --warn: #ca8a04; }
 }
 * { box-sizing: border-box; }
 body { width: 300px; margin: 0; padding: 14px; background: var(--bg); color: var(--fg);

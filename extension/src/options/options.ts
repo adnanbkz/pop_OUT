@@ -65,6 +65,9 @@ function presetCard(p: Preset): HTMLElement {
   const lang = settings.lang;
   const emoji = el('input', { className: 'emoji', value: p.emoji, maxLength: 4 });
   const name = el('input', { value: presetLabel(p, lang), maxLength: 30 });
+  // No room for visible labels in the card's top row, so screen readers get them this way.
+  emoji.setAttribute('aria-label', t(lang, 'presetEmoji'));
+  name.setAttribute('aria-label', t(lang, 'presetName'));
   const sites = el('textarea', { rows: 4, value: p.sites.join('\n') });
   const broken = el('p', { className: 'warn', hidden: true });
   const outside = el('input', { type: 'checkbox', checked: p.countOutsideBrowser });
@@ -137,6 +140,8 @@ async function renderPets(): Promise<void> {
     const sprite = el('div');
     sprite.setAttribute('style', spriteStyle(pet.manifest, pet.sheetUrl, active ? 'happy' : 'idle', 96));
     const use = el('button', { className: active ? 'primary' : '', textContent: active ? t(lang, 'inUse') : t(lang, 'use'), disabled: active });
+    // Screen readers hear "Use Kuma" instead of a row of identical "Use" buttons.
+    use.setAttribute('aria-label', `${use.textContent} ${pet.manifest.name}`);
     use.onclick = async () => {
       settings.petId = pet.manifest.id;
       await saveSettings(settings);
@@ -145,6 +150,7 @@ async function renderPets(): Promise<void> {
     const card = el('div', { className: 'petCard' + (active ? ' active' : '') }, sprite, el('span', { className: 'name', textContent: pet.manifest.name }), use);
     if (!pet.builtin) {
       const del = el('button', { className: 'danger', textContent: t(lang, 'remove') });
+      del.setAttribute('aria-label', `${del.textContent} ${pet.manifest.name}`);
       del.onclick = async () => {
         await removeCustomPet(pet.manifest.id);
         if (settings.petId === pet.manifest.id) {

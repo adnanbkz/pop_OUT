@@ -59,9 +59,11 @@
 
       <h3 data-i18n="importPet"></h3>
       <p class="muted" data-i18n="importHelp"></p>
-      <div class="buttons">
-        <input id="petJson" type="file" accept=".json,application/json" />
-        <input id="petSheet" type="file" accept="image/png,image/webp" />
+      <div class="buttons files">
+        <label><span data-i18n="petSheetFile"></span>
+          <input id="petSheet" type="file" accept="image/png,image/webp" /></label>
+        <label><span data-i18n="petJsonFile"></span>
+          <input id="petJson" type="file" accept=".json,application/json" /></label>
         <button id="importBtn" class="primary" data-i18n="importBtn"></button>
       </div>
       <p id="importMsg" class="muted"></p>

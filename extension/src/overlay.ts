@@ -40,6 +40,7 @@ button:focus-visible { outline: 3px solid #2563eb; outline-offset: 2px; }
   .bubble { background: #1f2937; color: #f9fafb; }
   button { background: #f9fafb; color: #111; }
   button.ghost { background: #374151; color: #f9fafb; }
+  button:focus-visible { outline-color: #60a5fa; } /* 3:1 against the dark bubble */
 }
 @media (prefers-reduced-motion: reduce) { .wrap, .wrap.out { animation: none; } }
 `;
