@@ -13,6 +13,10 @@ struct PopOutApp: App {
                 .onChange(of: scenePhase, initial: true) { _, phase in
                     runtime.handleScenePhaseChange(phase)
                 }
+                // Tapping the Live Activity opens popout://focus.
+                .onOpenURL { url in
+                    if url.scheme == "popout" { runtime.selectedTab = .focus }
+                }
         }
     }
 }

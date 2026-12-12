@@ -59,18 +59,25 @@ final class LiveActivityManager: ObservableObject {
         #endif
     }
 
+    /// Ends every Live Activity. A finished session leaves a "goal reached" state on the Lock
+    /// Screen for a while; a stopped one disappears at once.
     func end(final: LiveActivitySnapshot?) {
         #if canImport(ActivityKit)
         let activities = Activity<PopOutActivityAttributes>.activities
         currentActivity = nil
         isRunning = false
+        let content = final.map(makeContent)
+        let policy: ActivityUIDismissalPolicy = final == nil ? .immediate : .after(Date().addingTimeInterval(Self.doneStateSeconds))
         for act in activities {
             Task {
-                await act.end(nil, dismissalPolicy: .immediate)
+                await act.end(content, dismissalPolicy: policy)
             }
         }
         #endif
     }
+
+    /// How long the "goal reached" state stays after a session ends.
+    private static let doneStateSeconds: TimeInterval = 15 * 60
 
     #if canImport(ActivityKit)
     private func request(_ snapshot: LiveActivitySnapshot) {
@@ -78,11 +85,7 @@ final class LiveActivityManager: ObservableObject {
             isRunning = false
             return
         }
-        let attrs = PopOutActivityAttributes(
-            taskName: snapshot.taskName,
-            presetName: snapshot.presetName,
-            goalSec: snapshot.goalSec
-        )
+        let attrs = PopOutActivityAttributes(taskName: snapshot.taskName, goalSec: snapshot.goalSec)
         do {
             // Fails while the app is not in front (iOS only starts them from the foreground);
             // the next return to the app tries again.
@@ -94,14 +97,23 @@ final class LiveActivityManager: ObservableObject {
     }
 
     private func makeContent(_ snapshot: LiveActivitySnapshot) -> ActivityContent<PopOutActivityAttributes.ContentState> {
+        let end = Date(timeIntervalSince1970: TimeInterval(snapshot.endsAtMs) / 1_000)
         let state = PopOutActivityAttributes.ContentState(
-            endDate: Date(timeIntervalSince1970: TimeInterval(snapshot.endsAtMs) / 1_000),
+            endDate: end,
+            focusEndDate: Date(timeIntervalSince1970: TimeInterval(snapshot.focusEndsAtMs) / 1_000),
             isOnBreak: snapshot.isOnBreak,
+            isDone: snapshot.isDone,
             shieldActive: snapshot.shieldActive,
             petId: snapshot.petId,
-            petName: snapshot.petName
+            petName: snapshot.petName,
+            presetName: snapshot.presetName,
+            doneText: snapshot.doneText,
+            breakText: snapshot.breakText,
+            breakOverText: snapshot.breakOverText
         )
-        return ActivityContent(state: state, staleDate: nil)
+        // Stale at the end of the countdown: iOS then redraws it as "goal reached" (or "break
+        // over") even when the app is not running to update it.
+        return ActivityContent(state: state, staleDate: snapshot.isDone ? nil : end)
     }
     #endif
 }
