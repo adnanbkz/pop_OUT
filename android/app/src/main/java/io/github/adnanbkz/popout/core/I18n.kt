@@ -156,7 +156,13 @@ object I18n {
         "shield_status_apps" to "Full Shield · apps offline: {n}",
         "shield_status_ips" to "Full Shield · IP ranges blocked: {n}",
         "shield_ips_ignored" to "This profile blocks apps, so Full Shield takes those apps offline and doesn't use this IP list. IP blocking only applies to profiles without blocked apps.",
-        "presets_ips_need_full_shield" to "Blocked IPs only work in Full Shield."
+        "presets_ips_need_full_shield" to "Blocked IPs only work in Full Shield.",
+        "focus_paused" to "Paused",
+        "focus_cat_not_counted" to "Not counted",
+        "presets_count_other_title" to "Count other apps as focus",
+        "presets_count_other_off" to "Off: only allowed apps and pop_OUT move the timer. Other apps pause it, without a nudge.",
+        "presets_count_other_on" to "On: every app that isn't a distraction or blocked counts as focus.",
+        "presets_allow_empty_strict" to "Tap + to add the apps you work in. Only these (and pop_OUT) count as focus."
     )
 
     private val es: Map<String, String> = mapOf(
@@ -303,7 +309,13 @@ object I18n {
         "shield_status_apps" to "Escudo Total · apps sin conexión: {n}",
         "shield_status_ips" to "Escudo Total · rangos IP bloqueados: {n}",
         "shield_ips_ignored" to "Este perfil bloquea apps, así que el Escudo Total deja esas apps sin conexión y no usa esta lista de IP. El bloqueo por IP solo se aplica a perfiles sin apps bloqueadas.",
-        "presets_ips_need_full_shield" to "Las IP bloqueadas solo funcionan con el Escudo Total."
+        "presets_ips_need_full_shield" to "Las IP bloqueadas solo funcionan con el Escudo Total.",
+        "focus_paused" to "En pausa",
+        "focus_cat_not_counted" to "No cuenta",
+        "presets_count_other_title" to "Contar otras apps como foco",
+        "presets_count_other_off" to "Desactivado: solo las apps permitidas y pop_OUT avanzan el temporizador. Las demás lo pausan, sin aviso.",
+        "presets_count_other_on" to "Activado: cualquier app que no sea una distracción ni esté bloqueada cuenta como foco.",
+        "presets_allow_empty_strict" to "Toca + para añadir las apps con las que trabajas. Solo esas (y pop_OUT) cuentan como foco."
     )
 
     private val zh: Map<String, String> = mapOf(
@@ -450,7 +462,13 @@ object I18n {
         "shield_status_apps" to "全面护盾 · 已断网应用：{n}",
         "shield_status_ips" to "全面护盾 · 已拦截 IP 段：{n}",
         "shield_ips_ignored" to "此配置拦截了应用，所以全面护盾会让这些应用断网，不使用这份 IP 列表。IP 拦截只适用于没有拦截应用的配置。",
-        "presets_ips_need_full_shield" to "拦截 IP 只在全面护盾模式下生效。"
+        "presets_ips_need_full_shield" to "拦截 IP 只在全面护盾模式下生效。",
+        "focus_paused" to "已暂停",
+        "focus_cat_not_counted" to "不计时",
+        "presets_count_other_title" to "其他应用也计入专注",
+        "presets_count_other_off" to "关闭：只有专注应用和 pop_OUT 会推进计时。其他应用会暂停计时，但不会提醒你。",
+        "presets_count_other_on" to "开启：除分心应用和拦截应用外，所有应用都计入专注。",
+        "presets_allow_empty_strict" to "点按 + 添加你工作用的应用。只有这些应用（和 pop_OUT）计入专注。"
     )
 
     private val ar: Map<String, String> = mapOf(
@@ -597,7 +615,13 @@ object I18n {
         "shield_status_apps" to "الدرع الشامل · تطبيقات بلا اتصال: {n}",
         "shield_status_ips" to "الدرع الشامل · نطاقات IP محظورة: {n}",
         "shield_ips_ignored" to "هذا الملف الشخصي يحظر تطبيقات، لذلك يقطع الدرع الشامل اتصال هذه التطبيقات ولا يستخدم قائمة عناوين IP هذه. حظر عناوين IP يعمل فقط في الملفات الشخصية التي لا تحظر تطبيقات.",
-        "presets_ips_need_full_shield" to "حظر عناوين IP يعمل فقط مع الدرع الشامل."
+        "presets_ips_need_full_shield" to "حظر عناوين IP يعمل فقط مع الدرع الشامل.",
+        "focus_paused" to "متوقف مؤقتًا",
+        "focus_cat_not_counted" to "لا يُحتسب",
+        "presets_count_other_title" to "احتساب التطبيقات الأخرى كتركيز",
+        "presets_count_other_off" to "مُطفأ: التطبيقات المسموح بها وpop_OUT فقط تُقدّم المؤقت. التطبيقات الأخرى توقفه مؤقتًا، دون تنبيه.",
+        "presets_count_other_on" to "مُفعّل: كل تطبيق ليس مُشتِّتًا أو محظورًا يُحتسب تركيزًا.",
+        "presets_allow_empty_strict" to "اضغط + لإضافة التطبيقات التي تعمل عليها. هذه فقط (وpop_OUT) تُحتسب تركيزًا."
     )
 
     private val fr: Map<String, String> = mapOf(
@@ -744,7 +768,13 @@ object I18n {
         "shield_status_apps" to "Bouclier Total · apps hors ligne : {n}",
         "shield_status_ips" to "Bouclier Total · plages IP bloquées : {n}",
         "shield_ips_ignored" to "Ce profil bloque des apps : le Bouclier Total coupe ces apps du réseau et n'utilise pas cette liste d'IP. Le blocage par IP ne s'applique qu'aux profils sans apps bloquées.",
-        "presets_ips_need_full_shield" to "Les IP bloquées ne fonctionnent qu'avec le Bouclier Total."
+        "presets_ips_need_full_shield" to "Les IP bloquées ne fonctionnent qu'avec le Bouclier Total.",
+        "focus_paused" to "En pause",
+        "focus_cat_not_counted" to "Non compté",
+        "presets_count_other_title" to "Compter les autres apps comme focus",
+        "presets_count_other_off" to "Désactivé : seules les apps autorisées et pop_OUT font avancer le minuteur. Les autres le mettent en pause, sans rappel.",
+        "presets_count_other_on" to "Activé : toute app qui n'est ni une distraction ni bloquée compte comme du focus.",
+        "presets_allow_empty_strict" to "Touchez + pour ajouter les apps où vous travaillez. Seules celles-ci (et pop_OUT) comptent comme focus."
     )
 
     private val tables: Map<Lang, Map<String, String>> = mapOf(

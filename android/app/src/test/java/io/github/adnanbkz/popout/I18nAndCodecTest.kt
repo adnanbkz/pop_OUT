@@ -80,7 +80,7 @@ class I18nAndCodecTest {
                 hapticsEnabled = false
             ),
             presets = AppCatalog.defaultPresets().mapIndexed { i, p ->
-                if (i == 0) p.copy(blockMode = BlockMode.STRICT_SHIELD, blockIps = listOf("203.0.113.10")) else p
+                if (i == 0) p.copy(blockMode = BlockMode.STRICT_SHIELD, blockIps = listOf("203.0.113.10"), countOtherApps = true) else p
             },
             activePresetId = "study",
             customPets = listOf(
@@ -135,6 +135,8 @@ class I18nAndCodecTest {
         assertEquals(listOf("com.zhiliaoapp.musically"), p.blockApps)
         assertEquals(listOf("203.0.113.10"), p.blockIps)
         assertEquals(BlockMode.STRICT_SHIELD, p.blockMode)
+        // Older profiles get the honest default: apps outside the profile don't count.
+        assertFalse(p.countOtherApps)
         // Saving again no longer writes the dead field.
         assertFalse(StateCodec.encode(state).contains("blockDomains"))
     }

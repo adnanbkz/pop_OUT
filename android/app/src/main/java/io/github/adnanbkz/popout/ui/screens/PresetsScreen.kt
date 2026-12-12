@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -50,6 +51,8 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -67,6 +70,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -298,9 +302,18 @@ fun PresetsScreen(
             tint = palette.accent,
             packages = activePreset.allowApps,
             resolveLabel = ::resolveLabel,
+            // With the honest default only these apps move the timer, so an empty list says so.
+            emptyHint = if (activePreset.countOtherApps) tr("presets_empty_apps") else tr("presets_allow_empty_strict"),
             onAdd = { pickerTarget = AppListTarget.ALLOW },
             onRemove = { pkg ->
                 onUpdatePreset(activePreset.id) { it.copy(allowApps = it.allowApps - pkg) }
+            }
+        )
+
+        CountOtherAppsRow(
+            checked = activePreset.countOtherApps,
+            onCheckedChange = { on ->
+                onUpdatePreset(activePreset.id) { it.copy(countOtherApps = on) }
             }
         )
 
@@ -719,6 +732,52 @@ private fun ShieldOrbTile(
     }
 }
 
+/** Per-profile choice between the honest default and the old lenient rule (see Preset.countOtherApps). */
+@Composable
+private fun CountOtherAppsRow(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    val palette = LocalPopOutPalette.current
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = palette.surface,
+        border = BorderStroke(1.dp, palette.border),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
+                .padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = tr("presets_count_other_title"),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = palette.textPrimary
+                )
+                Text(
+                    text = if (checked) tr("presets_count_other_on") else tr("presets_count_other_off"),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.textSecondary
+                )
+            }
+            Switch(
+                checked = checked,
+                // The whole row toggles, so the switch itself stays a plain indicator.
+                onCheckedChange = null,
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = palette.onAccent,
+                    checkedTrackColor = palette.accent
+                )
+            )
+        }
+    }
+}
+
 @Composable
 private fun VisualAppGridSection(
     title: String,
@@ -726,6 +785,7 @@ private fun VisualAppGridSection(
     tint: Color,
     packages: List<String>,
     resolveLabel: (String) -> String,
+    emptyHint: String? = null,
     onAdd: () -> Unit,
     onRemove: (String) -> Unit
 ) {
@@ -786,7 +846,7 @@ private fun VisualAppGridSection(
 
             if (packages.isEmpty()) {
                 Text(
-                    text = tr("presets_empty_apps"),
+                    text = emptyHint ?: tr("presets_empty_apps"),
                     style = MaterialTheme.typography.labelMedium,
                     color = palette.textMuted,
                     modifier = Modifier.padding(vertical = 4.dp)

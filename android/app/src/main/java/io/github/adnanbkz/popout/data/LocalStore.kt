@@ -64,6 +64,7 @@ object StateCodec {
                             put("blockApps", JSONArray(p.blockApps))
                             put("blockIps", JSONArray(p.blockIps))
                             put("blockMode", p.blockMode.id)
+                            put("countOtherApps", p.countOtherApps)
                         }
                     )
                 }
@@ -237,7 +238,9 @@ object StateCodec {
                         distractApps = o.optJSONArray("distractApps").toStringList(),
                         blockApps = o.optJSONArray("blockApps").toStringList(),
                         blockIps = o.optJSONArray("blockIps").toStringList(),
-                        blockMode = BlockMode.fromId(o.optString("blockMode", "soft_app"))
+                        blockMode = BlockMode.fromId(o.optString("blockMode", "soft_app")),
+                        // Missing in older files: those profiles get the honest default too.
+                        countOtherApps = o.optBoolean("countOtherApps", false)
                     )
                 }
             }

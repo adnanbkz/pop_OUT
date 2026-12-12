@@ -602,10 +602,12 @@ private fun RunningFocusContent(
         }
     }
     val onBreak = session.isOnBreak(nowElapsed)
+    // Tracking and on an app that doesn't count (outside the profile, a distraction, blocked).
+    val paused = !onBreak && session.tracking && !FocusEngine.earnsCredit(session.currentCategory, preset)
     // While pop_OUT is on screen the user is on task, so the seconds since the service's last
     // check are shown right away (the next check banks exactly these). Never beyond the idle
     // pause, which is the most the engine would credit.
-    val extrapolatedDeltaSec = if (!onBreak && FocusEngine.isOnTask(session.currentCategory)) {
+    val extrapolatedDeltaSec = if (!onBreak && !paused) {
         ((nowElapsed - session.lastTickElapsedMs + session.focusCarryMs) / 1000L).toInt()
             .coerceIn(0, idlePauseSec)
     } else {
@@ -719,9 +721,13 @@ private fun RunningFocusContent(
                         color = palette.textPrimary
                     )
                     Text(
-                        text = if (onBreak) tr("focus_on_break") else tr("focus_remaining"),
+                        text = when {
+                            onBreak -> tr("focus_on_break")
+                            paused -> tr("focus_paused")
+                            else -> tr("focus_remaining")
+                        },
                         style = MaterialTheme.typography.labelMedium,
-                        color = if (onBreak) palette.warning else palette.textMuted
+                        color = if (onBreak || paused) palette.warning else palette.textMuted
                     )
                 }
             }
@@ -793,7 +799,12 @@ private fun RunningFocusContent(
                     AppCategory.ALLOW, AppCategory.SELF -> tr("focus_cat_allow") to palette.accent
                     AppCategory.DISTRACT -> tr("focus_cat_distract") to palette.warning
                     AppCategory.BLOCKED -> tr("focus_cat_blocked") to palette.danger
-                    AppCategory.NEUTRAL -> tr("focus_cat_neutral") to palette.textSecondary
+                    // Outside the profile: counts only when the profile says so, else it pauses.
+                    AppCategory.NEUTRAL -> if (preset.countOtherApps) {
+                        tr("focus_cat_neutral") to palette.textSecondary
+                    } else {
+                        tr("focus_cat_not_counted") to palette.textSecondary
+                    }
                 }
                 Surface(
                     shape = CircleShape,

@@ -390,4 +390,71 @@ class FocusEngineTest {
         val almostDone = session.copy(focusedSec = session.durationSec - 1, focusCarryMs = 999)
         assertTrue(FocusEngine.nextWakeDelayMs(almostDone, preset, settings, 0L) >= 500L)
     }
+
+    @Test
+    fun appsOutsideTheProfilePauseTheTimerWithoutANudge() {
+        // The review's repro: a game, Chrome and the launcher all used to earn focus time.
+        val game = "com.supercell.clashroyale"
+        val chrome = "com.android.chrome"
+        val launcher = "com.google.android.apps.nexuslauncher"
+        for (pkg in listOf(game, chrome, launcher)) {
+            assertEquals(AppCategory.NEUTRAL, FocusEngine.classifyPackage(pkg, preset, null))
+            val session = FocusEngine.startSession("Code", preset.id, durationMin = 25, now = at(0L))
+            val r = FocusEngine.evaluateTick(session, preset, settings, "Pip", pkg, null, true, at(60_000L))
+            assertEquals("$pkg must not earn focus", 0, r.addedFocusedSec)
+            // Paused, but never nagged: system screens, the launcher and other apps don't nudge.
+            assertTrue(r.effects.isEmpty())
+            assertEquals(0, r.session.distractCount)
+        }
+
+        // Back on an allowed app the timer moves again, split exactly at the switch.
+        val start = FocusEngine.startSession("Code", preset.id, durationMin = 25, now = at(0L))
+        val r = FocusEngine.evaluateTick(
+            start, preset, settings, "Pip", null, null, true, at(40_000L),
+            changes = listOf(ForegroundChange(game, 0L), ForegroundChange(github, 30_000L))
+        )
+        assertEquals(10, r.addedFocusedSec)
+    }
+
+    @Test
+    fun countOtherAppsSwitchBringsBackTheLenientRule() {
+        val lenient = preset.copy(countOtherApps = true)
+        val session = FocusEngine.startSession("Code", lenient.id, durationMin = 25, now = at(0L))
+        val r = FocusEngine.evaluateTick(session, lenient, settings, "Pip", "com.android.chrome", "Chrome", true, at(60_000L))
+        assertEquals(60, r.addedFocusedSec)
+        // Distractions and blocked apps still never count.
+        assertFalse(FocusEngine.earnsCredit(AppCategory.DISTRACT, lenient))
+        assertFalse(FocusEngine.earnsCredit(AppCategory.BLOCKED, lenient))
+        assertTrue(FocusEngine.earnsCredit(AppCategory.NEUTRAL, lenient))
+        assertFalse(FocusEngine.earnsCredit(AppCategory.NEUTRAL, preset))
+        assertTrue(FocusEngine.earnsCredit(AppCategory.SELF, preset))
+    }
+
+    @Test
+    fun whilePausedOnAnotherAppItOnlyWatchesForTheNextSwitch() {
+        val paused = FocusEngine.startSession("Code", preset.id, durationMin = 25, now = at(0L))
+            .copy(currentCategory = AppCategory.NEUTRAL, currentPkg = "com.android.chrome")
+        // No time moves, so no minute/goal deadline: just the normal app check.
+        assertEquals(FocusEngine.SHIELD_CHECK_MS, FocusEngine.nextWakeDelayMs(paused, preset, settings, 0L))
+        val gentle = preset.copy(blockMode = BlockMode.GENTLE)
+        assertEquals(FocusEngine.GENTLE_CHECK_MS, FocusEngine.nextWakeDelayMs(paused, gentle, settings, 0L))
+    }
+
+    @Test
+    fun profileEntriesMatchWholePackageParts() {
+        val p = preset.copy(
+            allowApps = listOf("com.google.android.apps.docs", "obsidian"),
+            distractApps = listOf("youtube"),
+            blockApps = emptyList()
+        )
+        // Whole parts match: a parent package, a full name, or one segment.
+        assertEquals(AppCategory.ALLOW, FocusEngine.classifyPackage("com.google.android.apps.docs.editors.sheets", p, null))
+        assertEquals(AppCategory.ALLOW, FocusEngine.classifyPackage("md.obsidian", p, null))
+        assertEquals(AppCategory.DISTRACT, FocusEngine.classifyPackage("com.google.android.youtube", p, null))
+        assertEquals(AppCategory.DISTRACT, FocusEngine.classifyPackage("com.google.android.youtube.tv", p, null))
+        // Text inside a part no longer matches.
+        assertEquals(AppCategory.NEUTRAL, FocusEngine.classifyPackage("com.example.youtubedownloader", p, null))
+        assertEquals(AppCategory.NEUTRAL, FocusEngine.classifyPackage("com.google.android.apps.docsviewer", p, null))
+        assertEquals(AppCategory.NEUTRAL, FocusEngine.classifyPackage("com.obsidianentertainment.game", p, null))
+    }
 }

@@ -247,14 +247,31 @@ object FocusEngine {
         return AppCategory.NEUTRAL
     }
 
-    fun isOnTask(category: AppCategory): Boolean =
-        category == AppCategory.SELF || category == AppCategory.ALLOW || category == AppCategory.NEUTRAL
+    /**
+     * Whether time on an app of [category] moves the timer. Allowed apps and pop_OUT always do.
+     * An app that isn't in the profile (NEUTRAL, which includes the launcher, system screens,
+     * calls and keyboards) only counts when the profile opts in with [Preset.countOtherApps];
+     * otherwise it pauses the timer, without a nudge. Distractions and blocked apps never count.
+     */
+    fun earnsCredit(category: AppCategory, preset: Preset): Boolean = when (category) {
+        AppCategory.SELF, AppCategory.ALLOW -> true
+        AppCategory.NEUTRAL -> preset.countOtherApps
+        AppCategory.DISTRACT, AppCategory.BLOCKED -> false
+    }
+
+    /**
+     * A profile entry matches whole parts of a package name, so "com.google.android.apps.docs"
+     * covers "com.google.android.apps.docs.editors.sheets" and "youtube" covers
+     * "com.google.android.youtube", but "docs" no longer matches "com.example.googledocs".
+     */
+    internal fun matchesPackage(pkg: String, token: String): Boolean =
+        pkg == token || pkg.startsWith("$token.") || pkg.endsWith(".$token") || pkg.contains(".$token.")
 
     private fun matchesAny(pkg: String, patterns: List<String>): Boolean {
         for (raw in patterns) {
-            val token = raw.trim().lowercase()
+            val token = raw.trim().lowercase().trim('.')
             if (token.isEmpty()) continue
-            if (pkg == token || pkg.contains(token)) return true
+            if (matchesPackage(pkg, token)) return true
         }
         return false
     }
@@ -265,7 +282,7 @@ object FocusEngine {
      * Advances the session to [now].
      *
      * The time since the last tick is split at every app switch in [changes] (from Android's usage
-     * events), and only the parts spent on allowed or neutral apps are credited. So checking less
+     * events), and only the parts that [earnsCredit] are credited. So checking less
      * often doesn't make the timer less accurate. Without [changes], [foregroundPkg] is taken as the
      * app in front for the whole window.
      *
@@ -525,7 +542,7 @@ object FocusEngine {
             return TickResult(session = next, effects = effects, addedFocusedSec = creditSec)
         }
 
-        // 7. On task (SELF, ALLOW, NEUTRAL, or timer-only)
+        // 7. On task, or paused on an app outside the profile (NEUTRAL): no nudge either way.
         val wasOffTaskWithNudge = session.currentCategory == AppCategory.DISTRACT &&
             session.nudgeCountForCurrentPkg > 0
 
@@ -589,7 +606,7 @@ object FocusEngine {
     ): Long {
         val start = max(from, creditFrom)
         if (to <= start) return 0L
-        return if (isOnTask(classifyPackage(pkg, preset, allowOnce))) to - start else 0L
+        return if (earnsCredit(classifyPackage(pkg, preset, allowOnce), preset)) to - start else 0L
     }
 
     private fun summaryOf(
@@ -677,6 +694,8 @@ object FocusEngine {
             BlockMode.GENTLE -> GENTLE_CHECK_MS
             BlockMode.SOFT_APP, BlockMode.STRICT_SHIELD -> SHIELD_CHECK_MS
         }
+        // Paused on an app outside the profile: no time moves, so only watch for the next switch.
+        if (!earnsCredit(session.currentCategory, preset)) return appCheckMs
         return min(deadlineMs, appCheckMs)
     }
 

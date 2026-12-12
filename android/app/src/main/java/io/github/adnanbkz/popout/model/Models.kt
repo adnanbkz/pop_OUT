@@ -75,7 +75,12 @@ data class Preset(
     val distractApps: List<String>,
     val blockApps: List<String>,
     val blockIps: List<String>,
-    val blockMode: BlockMode = BlockMode.SOFT_APP
+    val blockMode: BlockMode = BlockMode.SOFT_APP,
+    /**
+     * Off (default): only allowed apps and pop_OUT move the timer; any other app pauses it without
+     * a nudge. On: the old lenient rule, where every app that isn't a distraction or blocked counts.
+     */
+    val countOtherApps: Boolean = false
 )
 
 enum class PetStyle(val id: String) {
