@@ -367,7 +367,7 @@ test('a goal reached while you work in another app also sends a notification', a
   await fake.advance(MIN);
   assert.equal(fake.session.done, true);
   assert.equal(fake.log.notified.length, 1);
-  assert.match(fake.log.notified[0], /1 min/);
+  assert.match(fake.log.notified[0], /Essay/);
   const bubble = fake.log.injected.at(-1);
   assert.equal(bubble?.text, fake.log.notified[0], 'the pet waits on the page too');
   assert.equal(bubble?.autoHide, 0, 'and stays until you dismiss it');
