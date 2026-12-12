@@ -19,6 +19,9 @@ const text = {
     intro: 'Tell pop_OUT what you’re working on. The timer moves while you’re on the right sites. If you drift, Pip helps you get back.',
     start: 'Start demo',
     reset: 'Reset demo',
+    again: 'Start again',
+    speed: 'Demo time ×60',
+    milestone: '{percent}% done! {leftMin} min left.',
     privacy: 'Runs in your browser. No account.',
     simulation: 'Interactive demo',
     rotate: 'Rotate scene',
@@ -67,6 +70,9 @@ const text = {
     intro: 'Dile a pop_OUT qué vas a hacer. El reloj avanza mientras sigues en los sitios de tu tarea. Si te desvías, Pip te ayuda a volver.',
     start: 'Iniciar demo',
     reset: 'Reiniciar demo',
+    again: 'Empezar de nuevo',
+    speed: 'Tiempo de demo ×60',
+    milestone: '¡{percent}% hecho! Quedan {leftMin} min.',
     privacy: 'Funciona en tu navegador. Sin cuenta.',
     simulation: 'Demo interactiva',
     rotate: 'Girar escena',
@@ -115,6 +121,9 @@ const text = {
     intro: '告诉 pop_OUT 你在做什么。只要你待在对的网站上，计时器就会走动。一走神，Pip 会帮你回来。',
     start: '开始演示',
     reset: '重置演示',
+    again: '再来一次',
+    speed: '演示时间 ×60',
+    milestone: '已完成 {percent}%！还剩 {leftMin} 分钟。',
     privacy: '在你的浏览器中运行，无需账户。',
     simulation: '互动演示',
     rotate: '旋转场景',
@@ -163,6 +172,9 @@ const text = {
     intro: 'أخبر pop_OUT بما تعمل عليه. يتقدّم المؤقّت ما دمت على المواقع الصحيحة. وإن شردت، يساعدك Pip على العودة.',
     start: 'ابدأ العرض',
     reset: 'أعد العرض',
+    again: 'ابدأ من جديد',
+    speed: 'وقت العرض ×60',
+    milestone: 'أنجزت {percent}%! المتبقي: {leftMin} د.',
     privacy: 'يعمل في متصفحك. بلا حساب.',
     simulation: 'عرض تفاعلي',
     rotate: 'تدوير المشهد',
@@ -211,6 +223,9 @@ const text = {
     intro: 'Dis à pop_OUT sur quoi tu travailles. Le chrono avance tant que tu restes sur les bons sites. Si tu décroches, Pip t’aide à revenir.',
     start: 'Lancer la démo',
     reset: 'Recommencer',
+    again: 'Rejouer',
+    speed: 'Temps de démo ×60',
+    milestone: '{percent} % fait ! Plus que {leftMin} min.',
     privacy: 'Fonctionne dans ton navigateur. Sans compte.',
     simulation: 'Démo interactive',
     rotate: 'Tourner la scène',
@@ -284,6 +299,11 @@ const host = document.getElementById('host');
 const pip = document.getElementById('pip');
 
 const goalMs = 25 * 60_000;
+// The demo runs 60 times faster than real time (labelled "Demo time ×60"), so the 25-minute goal
+// takes 25 seconds and visitors see the same 25/50/75% milestones and goal as the extension.
+const SPEED = 60;
+// Real time between clock updates while it runs (15 demo seconds). Nothing ticks when it's stopped.
+const TICK_MS = 250;
 let locale = pickLocale();
 let scenario = 'focus';
 let running = false;
@@ -291,10 +311,40 @@ let storedMs = 0;
 let activeSince = null;
 let tick;
 let completed = false;
+let lastMilestone = 0; // 0..3, the last quarter of the goal celebrated, like the extension
+let milestone = null; // { percent, leftMin } while a milestone message is showing
+let milestoneTimer;
+let stageOnScreen = true;
 
 function elapsed() {
-  const activeMs = activeSince === null ? 0 : performance.now() - activeSince;
+  const activeMs = activeSince === null ? 0 : (performance.now() - activeSince) * SPEED;
   return Math.min(goalMs, storedMs + activeMs);
+}
+
+function clearMilestone() {
+  clearTimeout(milestoneTimer);
+  milestone = null;
+}
+
+// Every 25% of the goal Pip cheers for 3 seconds, as the extension does (background.ts).
+function checkMilestone(currentMs) {
+  const reached = Math.floor((currentMs / goalMs) * 4);
+  if (reached <= lastMilestone || reached > 3) return;
+  lastMilestone = reached;
+  milestone = { percent: reached * 25, leftMin: Math.ceil((goalMs - currentMs) / 60_000) };
+  render();
+  clearTimeout(milestoneTimer);
+  milestoneTimer = setTimeout(() => {
+    milestone = null;
+    render();
+  }, 3000);
+}
+
+function restart() {
+  storedMs = 0;
+  completed = false;
+  lastMilestone = 0;
+  clearMilestone();
 }
 
 function stopCounting() {
@@ -315,17 +365,22 @@ function updateTimer() {
   if (currentMs === goalMs && !completed) {
     stopCounting();
     completed = true;
+    clearMilestone();
     render();
+  } else if (activeSince !== null) {
+    checkMilestone(currentMs);
   }
 
   if (activeSince !== null) {
-    tick = setTimeout(updateTimer, 1000 - (currentMs % 1000));
+    tick = setTimeout(updateTimer, TICK_MS);
   }
 }
 
+// The clock only moves while a session runs on a site in the preset, the tab is visible and the
+// scene is on screen; otherwise no timer is scheduled at all.
 function syncTimer() {
   stopCounting();
-  if (running && !completed && scenario !== 'drift' && !document.hidden) {
+  if (running && !completed && scenario !== 'drift' && !document.hidden && stageOnScreen) {
     activeSince = performance.now();
   }
   updateTimer();
@@ -335,15 +390,18 @@ function render() {
   const copy = text[locale];
   frame.dataset.scenario = scenario;
   sessionButton.dataset.running = String(running);
-  sessionLabel.textContent = running ? copy.reset : copy.start;
+  sessionLabel.textContent = completed ? copy.again : running ? copy.reset : copy.start;
   const captionKey = running ? scenario + 'Hint' : 'initial';
-  const nextCaption = completed ? copy.done : copy[captionKey];
+  const cheer = milestone && copy.milestone.replace('{percent}', milestone.percent).replace('{leftMin}', milestone.leftMin);
+  // The caption is the page's live region, so milestones are read out too.
+  const nextCaption = completed ? copy.done : cheer || copy[captionKey];
   if (caption.textContent !== nextCaption) caption.textContent = nextCaption;
   simStatus.textContent = completed ? copy.done : copy[scenario];
-  speech.textContent = completed ? copy.doneSpeech : copy[scenario + 'Speech'];
+  speech.textContent = completed ? copy.doneSpeech : cheer || copy[scenario + 'Speech'];
   host.textContent = scenario === 'drift' ? copy.driftHost : copy.projectHost;
-  // Pip's mood row on the site's sprite sheet: calm, alert when you drift, happy when you're back.
-  pip.dataset.mood = completed ? 'celebrate' : running ? { focus: 'idle', drift: 'alert', return: 'happy' }[scenario] : 'idle';
+  // Pip's mood row on the site's sprite sheet: calm, alert when you drift, happy when you're back
+  // or cheering a milestone, celebrating at the goal.
+  pip.dataset.mood = completed ? 'celebrate' : cheer ? 'happy' : running ? { focus: 'idle', drift: 'alert', return: 'happy' }[scenario] : 'idle';
   for (const button of modeButtons) {
     button.setAttribute('aria-pressed', String(button.dataset.mode === scenario));
   }
@@ -351,10 +409,10 @@ function render() {
 
 sessionButton.addEventListener('click', () => {
   stopCounting();
-  running = !running;
+  // Start, or reset; after the goal the same button starts a new round.
+  running = completed ? true : !running;
   scenario = 'focus';
-  storedMs = 0;
-  completed = false;
+  restart();
   render();
   syncTimer();
   if (running && matchMedia('(max-width: 820px)').matches) {
@@ -364,10 +422,8 @@ sessionButton.addEventListener('click', () => {
 
 for (const button of modeButtons) {
   button.addEventListener('click', () => {
-    if (completed) {
-      storedMs = 0;
-      completed = false;
-    }
+    if (completed) restart();
+    clearMilestone();
     running = true;
     scenario = button.dataset.mode;
     render();
@@ -458,7 +514,9 @@ stage.addEventListener('pointerleave', () => orient(...viewpoints[angle]));
 // the scene is off screen (CSS: .is-offscreen). A page nobody is looking at should do nothing.
 if ('IntersectionObserver' in window) {
   new IntersectionObserver((entries) => {
-    frame.classList.toggle('is-offscreen', !entries[entries.length - 1].isIntersecting);
+    stageOnScreen = entries[entries.length - 1].isIntersecting;
+    frame.classList.toggle('is-offscreen', !stageOnScreen);
+    syncTimer();
   }).observe(stage);
 }
 
