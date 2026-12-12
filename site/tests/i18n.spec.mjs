@@ -91,6 +91,17 @@ test('nothing English is left in titles, names and labels after switching (SIT-1
   }
 });
 
+test('French speaks to the visitor as "tu" everywhere, on the site and in the demo (SIT-U1)', async ({ page }) => {
+  // The rest of the French copy says "Nomme ta tâche", "ton écran": no "vous" or "-ez" commands.
+  const formal = /\b(?:vous|votre|vos)\b|\b(?!chez\b|assez\b)[a-zà-ÿ]+ez\b/i;
+  await page.goto(SITE);
+  const site = await readI18n(page);
+  for (const [key, value] of Object.entries(site.fr)) expect(String(value), `site fr.${key}`).not.toMatch(formal);
+  await page.goto('/demo/index.html');
+  const demo = await page.evaluate(() => text.fr); // eslint-disable-line no-undef
+  for (const [key, value] of Object.entries(demo)) expect(String(value), `demo fr.${key}`).not.toMatch(formal);
+});
+
 test('an open nudge switches language with the page (SIT-12)', async ({ page }) => {
   await page.goto(SITE);
   const i18n = await readI18n(page);
