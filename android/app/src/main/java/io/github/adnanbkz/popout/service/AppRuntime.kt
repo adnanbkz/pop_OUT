@@ -230,7 +230,6 @@ object AppRuntime {
             allowApps = emptyList(),
             distractApps = listOf("com.google.android.youtube", "com.instagram.android"),
             blockApps = listOf("com.zhiliaoapp.musically"),
-            blockDomains = emptyList(),
             blockIps = emptyList(),
             blockMode = BlockMode.SOFT_APP
         )

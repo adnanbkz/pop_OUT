@@ -62,7 +62,6 @@ object StateCodec {
                             put("allowApps", JSONArray(p.allowApps))
                             put("distractApps", JSONArray(p.distractApps))
                             put("blockApps", JSONArray(p.blockApps))
-                            put("blockDomains", JSONArray(p.blockDomains))
                             put("blockIps", JSONArray(p.blockIps))
                             put("blockMode", p.blockMode.id)
                         }
@@ -227,6 +226,8 @@ object StateCodec {
             if (presetsArr != null) {
                 for (i in 0 until presetsArr.length()) {
                     val o = presetsArr.optJSONObject(i) ?: continue
+                    // Files from 0.3.0 and earlier may also hold "blockDomains". Domain blocking
+                    // was never enforced and is cut from the beta, so that list is simply ignored.
                     presets += Preset(
                         id = o.optString("id", "preset_$i"),
                         name = o.optString("name", "Focus"),
@@ -235,7 +236,6 @@ object StateCodec {
                         allowApps = o.optJSONArray("allowApps").toStringList(),
                         distractApps = o.optJSONArray("distractApps").toStringList(),
                         blockApps = o.optJSONArray("blockApps").toStringList(),
-                        blockDomains = o.optJSONArray("blockDomains").toStringList(),
                         blockIps = o.optJSONArray("blockIps").toStringList(),
                         blockMode = BlockMode.fromId(o.optString("blockMode", "soft_app"))
                     )

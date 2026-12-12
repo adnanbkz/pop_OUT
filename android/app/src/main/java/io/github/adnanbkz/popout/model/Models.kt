@@ -72,7 +72,6 @@ data class Preset(
     val allowApps: List<String>,
     val distractApps: List<String>,
     val blockApps: List<String>,
-    val blockDomains: List<String>,
     val blockIps: List<String>,
     val blockMode: BlockMode = BlockMode.SOFT_APP
 )

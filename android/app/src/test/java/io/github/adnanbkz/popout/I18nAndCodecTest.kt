@@ -116,4 +116,26 @@ class I18nAndCodecTest {
         assertTrue(fallback.presets.isNotEmpty())
         assertEquals("pip", fallback.settings.petId)
     }
+
+    @Test
+    fun stateFromOlderVersionsWithDomainListsStillLoads() {
+        // 0.3.0 saved a never-enforced "blockDomains" list in each profile. Domain blocking is
+        // cut from the beta; old files must still load with every other field intact.
+        val legacy = """
+            {"version":1,"activePresetId":"mine","presets":[{"id":"mine","name":"Mine","iconKey":"code",
+            "accentHex":4280468875,"allowApps":["com.github.android"],"distractApps":[],
+            "blockApps":["com.zhiliaoapp.musically"],"blockDomains":["tiktok.com","x.com"],
+            "blockIps":["203.0.113.10"],"blockMode":"strict_shield"}]}
+        """.trimIndent()
+        val state = StateCodec.decode(legacy)
+        assertEquals(1, state.presets.size)
+        val p = state.presets.first()
+        assertEquals("mine", p.id)
+        assertEquals(listOf("com.github.android"), p.allowApps)
+        assertEquals(listOf("com.zhiliaoapp.musically"), p.blockApps)
+        assertEquals(listOf("203.0.113.10"), p.blockIps)
+        assertEquals(BlockMode.STRICT_SHIELD, p.blockMode)
+        // Saving again no longer writes the dead field.
+        assertFalse(StateCodec.encode(state).contains("blockDomains"))
+    }
 }
