@@ -63,10 +63,15 @@ import {
 import { applyDirection, fmtMinutes as fmtMinutesIn, LANGUAGES, t, type Key } from '../shared/i18n.ts';
 import {
   defaultPresets,
+  entriesForDetour,
+  entriesForWindow,
   normalizeEntry,
   OTHER_APP_KEY,
   OTHER_LEGACY_KEY,
   OTHER_SITE_KEY,
+  presetTreats,
+  teachPreset,
+  type PresetEntries,
 } from '../shared/match.ts';
 import {
   importErrorText,
@@ -454,6 +459,14 @@ function renderNudgeBanner(): void {
         handleAllowTarget(target);
       }),
     );
+    if (mirror.alwaysAllowLabel) {
+      actions.push(
+        button(mirror.alwaysAllowLabel, 'btn-soft sm', () => {
+          answerNudge();
+          void handleAlwaysAllow(target);
+        }),
+      );
+    }
   }
   $('nudgeBannerActions').replaceChildren(...actions);
   banner.hidden = false;
@@ -464,6 +477,52 @@ function focusNudgeOnArrival(): void {
   if (!nudgeMirror || nudgeMirrorFocused || document.hidden) return;
   nudgeMirrorFocused = true;
   $('nudgeBanner').focus();
+}
+
+/**
+ * What "Always allow in {preset}" would add for the nudge on screen: the app's .exe or the site's
+ * keyword, never a window title (see entriesForWindow). Memory only.
+ */
+let nudgeLearn: { target: string; presetId: string; entries: PresetEntries } | null = null;
+
+/** Preset names can be long; the button has to fit in the pet's bubble. */
+function shortPresetName(name: string): string {
+  return name.length > 18 ? `${name.slice(0, 17).trimEnd()}…` : name;
+}
+
+/** For a nudge about something the preset could learn, remember what to add; returns the button label. */
+function prepareAlwaysAllow(event: BrainEvent, allowTarget: string | null): string | null {
+  if ((event.kind !== 'distracted' && event.kind !== 'blocked') || !allowTarget || !session) return null;
+  const preset = state.settings.presets.find((p) => p.id === session?.presetId);
+  const entries = entriesForWindow(session.currentProcess, session.currentTitle);
+  if (!preset || !entries) {
+    nudgeLearn = null;
+    return null;
+  }
+  nudgeLearn = { target: allowTarget, presetId: preset.id, entries };
+  return t(state.settings.lang, 'alwaysAllowIn', { preset: shortPresetName(preset.name) });
+}
+
+/** "Always allow in {preset}": add the app or site to the preset for good, then re-check the window. */
+async function handleAlwaysAllow(target: string): Promise<void> {
+  const learn = nudgeLearn;
+  const idx = learn ? state.settings.presets.findIndex((p) => p.id === learn.presetId) : -1;
+  if (!learn || learn.target !== target || idx < 0) {
+    // Nothing to learn (an older nudge, or the preset is gone): still allow it for this session.
+    handleAllowTarget(target);
+    return;
+  }
+  nudgeLearn = null;
+  state.settings.presets[idx] = teachPreset(state.settings.presets[idx], learn.entries, 'allow');
+  await afterPresetTaught();
+}
+
+/** A preset changed from a nudge or from Insights: save, redraw, and re-check a running session. */
+async function afterPresetTaught(): Promise<void> {
+  renderPresetsView();
+  renderInsights();
+  await autoSavePresets();
+  if (session && !session.done) void runEvaluationStep(true);
 }
 
 /** A cheerful bubble kept for later because Windows said the user was busy (see quiet.ts). */
@@ -492,6 +551,7 @@ async function triggerOverlayEvent(event: BrainEvent, opts: BubbleOptions = {}):
   }
   const reaction = react(event, state.settings.lang);
   const walkIn = wantsWalk && plan.allowWalk;
+  const alwaysAllowLabel = prepareAlwaysAllow(event, reaction.allowTarget);
   const kind: OverlayPayload['kind'] =
     event.kind === 'motivate'
       ? 'motivate'
@@ -513,6 +573,7 @@ async function triggerOverlayEvent(event: BrainEvent, opts: BubbleOptions = {}):
     petSize: state.settings.petSize,
     offerBreak: reaction.offerBreak,
     allowTarget: reaction.allowTarget,
+    alwaysAllowLabel,
     autoHide: reaction.autoHide,
     soundEnabled: state.settings.soundEnabled,
     walkIn,
@@ -522,7 +583,12 @@ async function triggerOverlayEvent(event: BrainEvent, opts: BubbleOptions = {}):
   // Any new bubble replaces the previous one; only a distraction nudge needs closing later.
   openNudge = event.kind === 'distracted' ? { id: showId } : null;
   if (event.kind === 'distracted') {
-    setNudgeMirror({ text: reaction.text, offerBreak: reaction.offerBreak, allowTarget: reaction.allowTarget });
+    setNudgeMirror({
+      text: reaction.text,
+      offerBreak: reaction.offerBreak,
+      allowTarget: reaction.allowTarget,
+      alwaysAllowLabel,
+    });
   } else if (event.kind === 'back' || event.kind === 'done') {
     setNudgeMirror(null);
   }
@@ -595,6 +661,7 @@ async function loadPreviewPet(): Promise<void> {
   previewPetUi = installPreviewPet({
     break5: handleBreak5,
     allow: handleAllowTarget,
+    alwaysAllow: (target) => void handleAlwaysAllow(target),
     nudgeAnswered: () => setNudgeMirror(null),
     motivate: () => void triggerMotivationalBubble('user'),
     togglePause: handleTogglePause,
@@ -2064,6 +2131,8 @@ function renderInsights(): void {
   }
 
   const maxCount = Math.max(1, summary.topDistractions[0].count);
+  const teachTo = presetForTeaching();
+  let teachable = false;
   const rows = summary.topDistractions.map((item) => {
     const row = document.createElement('div');
     row.className = 'dist-row';
@@ -2083,9 +2152,51 @@ function renderInsights(): void {
     track.append(fill);
 
     row.append(meta, track);
+    const entries = entriesForDetour(item.name);
+    if (teachTo && entries) {
+      teachable = true;
+      row.append(buildTeachChips(teachTo, entries, detourLabel(lang, item.name)));
+    }
     return row;
   });
-  distBox.replaceChildren(...rows);
+  const hint = document.createElement('p');
+  hint.className = 'view-sub dist-teach-hint';
+  hint.textContent = teachTo ? t(lang, 'detourTeachHint', { preset: teachTo.name }) : '';
+  hint.hidden = !teachable;
+  distBox.replaceChildren(hint, ...rows);
+}
+
+/** The preset Insights teaches: the running session's, otherwise the one picked on the Focus tab. */
+function presetForTeaching(): Preset | undefined {
+  const id = session && !session.done ? session.presetId : selectedPresetId || state.lastPresetId;
+  return state.settings.presets.find((p) => p.id === id) ?? state.settings.presets[0];
+}
+
+/** "Block" and "It's work" for one detour; the one already true shows as pressed. */
+function buildTeachChips(preset: Preset, entries: PresetEntries, name: string): HTMLElement {
+  const lang = state.settings.lang;
+  const now = presetTreats(preset, entries);
+  const box = document.createElement('div');
+  box.className = 'dist-teach';
+  const chip = (as: 'block' | 'allow') => {
+    const on = now === as;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'mini-chip-btn';
+    btn.textContent = t(lang, as === 'block' ? (on ? 'detourBlocked' : 'detourBlock') : on ? 'detourIsWorkDone' : 'detourIsWork');
+    btn.setAttribute('aria-label', t(lang, as === 'block' ? 'detourBlockAria' : 'detourWorkAria', { name, preset: preset.name }));
+    btn.setAttribute('aria-pressed', String(on));
+    btn.onclick = async () => {
+      if (on) return;
+      const idx = state.settings.presets.findIndex((p) => p.id === preset.id);
+      if (idx < 0) return;
+      state.settings.presets[idx] = teachPreset(state.settings.presets[idx], entries, as);
+      await afterPresetTaught();
+    };
+    return btn;
+  };
+  box.append(chip('block'), chip('allow'));
+  return box;
 }
 
 // ==================== RENDER: SETTINGS VIEW ====================
@@ -2739,6 +2850,8 @@ async function init(): Promise<void> {
       if (ev.action === 'break5') handleBreak5();
       if (ev.action === 'allow-once') setNudgeMirror(null);
       if (ev.action === 'allow-once' && ev.target) handleAllowTarget(ev.target);
+      if (ev.action === 'always-allow') setNudgeMirror(null);
+      if (ev.action === 'always-allow' && ev.target) void handleAlwaysAllow(ev.target);
       if (ev.action === 'toggle-pause') handleTogglePause();
       if (ev.action === 'reset-pos') void handleResetPetPosition();
       if (ev.action === 'hide-pet') void setDesktopPetEnabled(false);

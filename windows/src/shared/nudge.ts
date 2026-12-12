@@ -10,6 +10,8 @@ export interface NudgeMirror {
   text: string;
   offerBreak: boolean;
   allowTarget: string | null;
+  /** Label of the "Always allow in {preset}" button, when the target can be added to the preset. */
+  alwaysAllowLabel?: string | null;
 }
 
 /** Keep showing the nudge? Only while the session is still off track or between windows. */

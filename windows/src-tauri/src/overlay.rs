@@ -141,6 +141,8 @@ pub struct OverlayState {
     /// Set while the pet is out on another monitor: the edge spot where it stepped onto it.
     /// The walk home goes back out through it, then the pet hops home (no gliding over bezels).
     pub door: Option<PetPosition>,
+    /// The bubble on screen has a fourth answer ("Always allow in …") and needs a taller window.
+    pub tall_bubble: bool,
 }
 
 impl Default for OverlayState {
@@ -160,6 +162,7 @@ impl Default for OverlayState {
             bubble: BubbleGate::default(),
             applied: None,
             door: None,
+            tall_bubble: false,
         }
     }
 }
@@ -172,9 +175,12 @@ pub fn compact_logical_size(pet_size: &str) -> (u32, u32) {
     }
 }
 
-pub fn expanded_logical_size(pet_size: &str) -> (u32, u32) {
+/// The window while a bubble shows. A nudge with four answers wraps to an extra row of buttons
+/// (measured up to 209 px in French), so it gets a taller window; others keep the smaller one,
+/// which blocks less of the screen around the pet.
+pub fn expanded_logical_size(pet_size: &str, tall: bool) -> (u32, u32) {
     let (cw, ch) = compact_logical_size(pet_size);
-    (cw + 312, ch.max(184))
+    (cw + 312, ch.max(if tall { 232 } else { 184 }))
 }
 
 fn scaled_size((lw, lh): (u32, u32), scale: f64) -> (u32, u32) {
@@ -503,7 +509,7 @@ fn apply_layout(
             .lock()
             .map_err(|_| "overlay state poisoned".to_string())?;
         let compact_px = scaled_size(compact_logical_size(&st.pet_size), scale);
-        let expanded_px = scaled_size(expanded_logical_size(&st.pet_size), scale);
+        let expanded_px = scaled_size(expanded_logical_size(&st.pet_size, st.tall_bubble), scale);
         let mut anchor = st
             .anchor
             .unwrap_or_else(|| compute_default_anchor(work_area, compact_px, margin, &st.corner));
@@ -700,6 +706,10 @@ pub fn show_overlay_bubble(
         if let Some(size) = payload.get("petSize").and_then(|v| v.as_str()) {
             st.pet_size = size.to_string();
         }
+        st.tall_bubble = payload
+            .get("alwaysAllowLabel")
+            .and_then(|v| v.as_str())
+            .is_some_and(|label| !label.is_empty());
     }
 
     let win = app
@@ -1072,7 +1082,7 @@ pub fn handle_overlay_moved(
             }
         }
         let compact_px = scaled_size(compact_logical_size(&st.pet_size), scale);
-        let expanded_px = scaled_size(expanded_logical_size(&st.pet_size), scale);
+        let expanded_px = scaled_size(expanded_logical_size(&st.pet_size, st.tall_bubble), scale);
         let anchor = anchor_from_window_pos(
             PetPosition { x: pos.x, y: pos.y },
             compact_px,
@@ -1100,6 +1110,14 @@ pub fn handle_overlay_moved(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_nudge_with_four_answers_gets_a_taller_window() {
+        assert_eq!(expanded_logical_size("sm", false), (416, 184));
+        assert_eq!(expanded_logical_size("sm", true), (416, 232));
+        assert_eq!(expanded_logical_size("lg", true), (468, 232));
+        assert_eq!(expanded_logical_size("md", false), (444, 184));
+    }
 
     #[test]
     fn keeps_pet_glued_to_same_pixel_when_expanding_on_right_or_left_half() {

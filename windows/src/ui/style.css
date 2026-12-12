@@ -3934,7 +3934,20 @@ html[dir="rtl"] .preview-qmenu {
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 8px;
-  flex: none;
+  flex: 0 1 auto;
+}
+
+/* With four answers the buttons drop below the text instead of squeezing it into a column. */
+.nudge-banner {
+  flex-wrap: wrap;
+}
+
+.nudge-banner .shield-recovery-left {
+  flex: 1 1 260px;
+}
+
+.nudge-banner .nudge-banner-actions {
+  margin-inline-start: auto;
 }
 
 .nudge-banner:focus-visible {
@@ -4338,4 +4351,23 @@ html[dir="rtl"] .preview-qmenu {
 :root[data-still] *::before,
 :root[data-still] *::after {
   animation-play-state: paused !important;
+}
+
+/* Insights: teach the preset from a detour ("Block" / "It's work"). */
+.dist-teach {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.dist-teach .mini-chip-btn[aria-pressed="true"] {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  border-color: var(--accent);
+  cursor: default;
+}
+
+.dist-teach-hint {
+  margin: 0 0 2px;
+  font-size: 12.5px;
 }

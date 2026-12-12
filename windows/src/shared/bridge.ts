@@ -305,6 +305,7 @@ export type OverlayAction =
   | 'dismiss'
   | 'break5'
   | 'allow-once'
+  | 'always-allow'
   | 'open-main'
   | 'toggle-pause'
   | 'reset-pos'

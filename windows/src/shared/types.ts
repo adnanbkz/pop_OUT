@@ -251,6 +251,8 @@ export interface OverlayPayload {
   offerBreak: boolean;
   /** When set, shows an "Allow this session" action for this target (it stays allowed until the session ends). */
   allowTarget: string | null;
+  /** When set, also shows "Always allow in {preset}" with this label (adds it to the preset for good). */
+  alwaysAllowLabel?: string | null;
   /** Auto-hide bubble after this many seconds (0 = stay until dismissed). */
   autoHide: number;
   soundEnabled: boolean;

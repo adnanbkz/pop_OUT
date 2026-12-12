@@ -171,7 +171,7 @@ function applyPetSync(next: PositionedPetState): void {
 }
 
 function closeBubble(
-  action: 'dismiss' | 'break5' | 'allow-once' = 'dismiss',
+  action: 'dismiss' | 'break5' | 'allow-once' | 'always-allow' = 'dismiss',
   target?: string | null,
   byUser = true,
 ): void {
@@ -292,6 +292,15 @@ function showBubble(payload: PositionedOverlayPayload): void {
     allowBtn.textContent = t(payload.lang, 'allowOnce');
     allowBtn.onclick = () => closeBubble('allow-once', payload.allowTarget);
     bubbleActions.append(allowBtn);
+
+    if (payload.alwaysAllowLabel) {
+      const alwaysBtn = document.createElement('button');
+      alwaysBtn.type = 'button';
+      alwaysBtn.className = 'ghost';
+      alwaysBtn.textContent = payload.alwaysAllowLabel;
+      alwaysBtn.onclick = () => closeBubble('always-allow', payload.allowTarget);
+      bubbleActions.append(alwaysBtn);
+    }
   }
 
   syncCountdown();

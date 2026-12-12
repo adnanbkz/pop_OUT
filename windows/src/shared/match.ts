@@ -663,3 +663,124 @@ export function defaultPresets(lang: Lang): Preset[] {
     },
   ];
 }
+
+// ==================== TEACHING A PRESET ====================
+// "Allow this session" lasts until the session ends, so the same false alarm came back every
+// day. These helpers turn a nudge (or a row in Insights) into a lasting change to the preset:
+// "always allow" adds the app or site to the allowed lists, "always distracting" to the blocked
+// list, and each takes it off the other side so the two never fight.
+
+/** Preset entries that stand for one app or site. */
+export interface PresetEntries {
+  /** Windows apps, as .exe names ("discord.exe"). */
+  apps: string[];
+  /** Sites or keywords, the way the preset lists write them ("youtube", "x.com"). */
+  sites: string[];
+}
+
+/** How preset lists name a known site: its name ("youtube"), or its domain when the name is too short ("x.com"). */
+function siteEntry(site: KnownSite): string {
+  const name = site.names[0];
+  return name.length >= 3 ? name : (site.domains[0] ?? name);
+}
+
+/**
+ * The entries for the window in front, or null when it can't be named safely. An unknown page
+ * or a Store app is only known by its window title (a document, an email subject), which must
+ * not end up in the saved preset: those stay "allow this session" only.
+ */
+export function entriesForWindow(processName: string, windowTitle: string): PresetEntries | null {
+  const proc = normalizeProcess(processName);
+  const probe: ActiveWindow = { processName, windowTitle, exePath: '', isSelf: false, idleSeconds: 0, timestamp: 0 };
+  if (isNeutralWindow(probe)) return null;
+  if (isBrowserProcess(proc)) {
+    const site = detectSite(cleanBrowserTitle(windowTitle).toLowerCase());
+    return site ? { apps: [], sites: [siteEntry(site)] } : null;
+  }
+  if (proc === 'applicationframehost.exe' || !proc.endsWith('.exe')) return null;
+  return { apps: [proc], sites: [] };
+}
+
+/**
+ * The entries behind a name in the saved stats (Insights). Those names never come from a title:
+ * a well-known site or app, an .exe-based app name ("Vlc"), an entry from the user's own lists,
+ * or an "other" bucket (which can't be taught: null).
+ */
+export function entriesForDetour(name: string): PresetEntries | null {
+  if (!name || name === OTHER_SITE_KEY || name === OTHER_APP_KEY || name === OTHER_LEGACY_KEY) return null;
+  const site = KNOWN_SITES.find((s) => s.label === name);
+  const exe = Object.keys(FRIENDLY_APP_NAMES).find((p) => FRIENDLY_APP_NAMES[p] === name && !BROWSER_PROCS.has(p));
+  if (site || exe) return { apps: exe ? [exe] : [], sites: site ? [siteEntry(site)] : [] };
+  // A browser counted as itself (its .exe was on the blocked list): not something to allow or block from here.
+  if (Object.entries(FRIENDLY_APP_NAMES).some(([p, n]) => n === name && BROWSER_PROCS.has(p))) return null;
+  // Another app, named after its .exe ("Vlc" for vlc.exe; see desktopAppName).
+  if (/^[A-Z][\p{L}\p{N}_.+-]*$/u.test(name) && !name.includes('.')) {
+    return { apps: [`${name.toLowerCase()}.exe`], sites: [] };
+  }
+  const entry = normalizeEntry(name);
+  if (!entry) return null;
+  if (entry.endsWith('.exe')) return { apps: [entry], sites: [] };
+  // An entry from the user's own lists: a site keyword, or a Store app's name. Both lists, since
+  // an app rule only ever matches an app's name and a site rule only a browser tab.
+  return { apps: entry.includes('.') ? [] : [entry], sites: [entry] };
+}
+
+/** Do two list entries stand for the same app or site ("discord.exe" and "discord", "youtube" and "youtube.com")? */
+function sameEntry(a: string, b: string): boolean {
+  const x = normalizeEntry(a);
+  const y = normalizeEntry(b);
+  if (!x || !y) return false;
+  if (x === y) return true;
+  const xExe = x.endsWith('.exe');
+  const yExe = y.endsWith('.exe');
+  if (xExe && yExe) return FRIENDLY_APP_NAMES[x] !== undefined && FRIENDLY_APP_NAMES[x] === FRIENDLY_APP_NAMES[y];
+  if (xExe !== yExe) {
+    const [exe, other] = xExe ? [x, y] : [y, x];
+    const c = compact(other);
+    return c === compact(exe.replace(/\.exe$/, '')) || c === compact(FRIENDLY_APP_NAMES[exe] ?? '');
+  }
+  const sx = siteForEntry(x);
+  return sx !== null && sx === siteForEntry(y);
+}
+
+function withAdded(list: string[], add: string[]): string[] {
+  const out = [...list];
+  for (const entry of add) if (!out.some((e) => sameEntry(e, entry))) out.push(entry);
+  return out;
+}
+
+function without(list: string[], drop: string[]): string[] {
+  return list.filter((e) => !drop.some((d) => sameEntry(e, d)));
+}
+
+/** The preset with these entries always allowed ('allow') or always counted as a distraction ('block'). */
+export function teachPreset(preset: Preset, entries: PresetEntries, as: 'allow' | 'block'): Preset {
+  const all = [...entries.apps, ...entries.sites];
+  if (as === 'allow') {
+    return {
+      ...preset,
+      apps: withAdded(preset.apps, entries.apps),
+      browserKeywords: withAdded(preset.browserKeywords, entries.sites),
+      // Blocked sites are checked first, so a leftover block would win over the new allow.
+      blockedKeywords: without(preset.blockedKeywords, all),
+    };
+  }
+  return {
+    ...preset,
+    // An allowed app wins over a blocked one, so it has to leave the allowed list.
+    apps: without(preset.apps, entries.apps),
+    browserKeywords: without(preset.browserKeywords, entries.sites),
+    blockedKeywords: withAdded(preset.blockedKeywords, all),
+  };
+}
+
+/** How the preset treats these entries already: all allowed, all blocked, or neither. */
+export function presetTreats(preset: Preset, entries: PresetEntries): 'allow' | 'block' | null {
+  const all = [...entries.apps, ...entries.sites];
+  if (all.length === 0) return null;
+  const has = (list: string[], e: string) => list.some((x) => sameEntry(x, e));
+  if (all.every((e) => has(preset.blockedKeywords, e))) return 'block';
+  const allowed =
+    entries.apps.every((e) => has(preset.apps, e)) && entries.sites.every((e) => has(preset.browserKeywords, e));
+  return allowed ? 'allow' : null;
+}

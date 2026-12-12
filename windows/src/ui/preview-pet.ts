@@ -11,6 +11,7 @@ import type { DesktopPetState, Mood, OverlayCorner, OverlayPayload, PetSize, Sto
 export interface PreviewPetHost {
   break5(): void;
   allow(target: string): void;
+  alwaysAllow(target: string): void;
   /** The nudge was answered on the pet: the main-window copy goes too. */
   nudgeAnswered(): void;
   motivate(): void;
@@ -171,6 +172,18 @@ function renderPreviewDesktopPet(glide = false): void {
         dismissPreviewBubbleAndWalkHome();
       };
       row.append(allow);
+      if (bp.alwaysAllowLabel) {
+        const always = document.createElement('button');
+        always.type = 'button';
+        always.className = 'btn-soft';
+        always.textContent = bp.alwaysAllowLabel;
+        always.onclick = () => {
+          host.nudgeAnswered();
+          if (bp.allowTarget) host.alwaysAllow(bp.allowTarget);
+          dismissPreviewBubbleAndWalkHome();
+        };
+        row.append(always);
+      }
     }
 
     bubble.append(p, row);
