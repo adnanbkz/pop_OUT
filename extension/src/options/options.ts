@@ -88,11 +88,12 @@ async function bindWelcome(): Promise<void> {
 function presetCard(p: Preset): HTMLElement {
   const lang = settings.lang;
   const emoji = el('input', { className: 'emoji', value: p.emoji, maxLength: 4 });
-  const name = el('input', { value: presetLabel(p, lang), maxLength: 30 });
+  // dir: a name or a site list keeps its own direction on an Arabic page (sites are always LTR).
+  const name = el('input', { value: presetLabel(p, lang), maxLength: 30, dir: 'auto' });
   // No room for visible labels in the card's top row, so screen readers get them this way.
   emoji.setAttribute('aria-label', t(lang, 'presetEmoji'));
   name.setAttribute('aria-label', t(lang, 'presetName'));
-  const sites = el('textarea', { rows: 4, value: p.sites.join('\n') });
+  const sites = el('textarea', { rows: 4, value: p.sites.join('\n'), dir: 'ltr' });
   const broken = el('p', { className: 'warn', hidden: true });
   const outside = el('input', { type: 'checkbox', checked: p.countOutsideBrowser });
   const remove = el('button', { className: 'danger', textContent: t(lang, 'remove') });
@@ -242,7 +243,7 @@ async function renderPets(): Promise<void> {
       'div',
       { className: 'petCard' + (active ? ' active' : '') },
       sprite,
-      el('span', { className: 'name', textContent: pet.manifest.name }),
+      el('span', { className: 'name', textContent: pet.manifest.name, dir: 'auto' }),
       el('span', { className: 'style', textContent: style }),
       use,
     );
@@ -331,7 +332,9 @@ async function showShortcuts(): Promise<void> {
   $('shortcutList').replaceChildren(
     ...SHORTCUTS.flatMap(([name, label]) => {
       const key = commands.find((c) => c.name === name)?.shortcut;
-      return [el('dt', { textContent: t(lang, label) }), el('dd', {}, key ? el('kbd', { textContent: key }) : t(lang, 'shortcutNone'))];
+      // A shortcut reads left to right in every language: in Arabic, "⌥⇧O" must not become "O⇧⌥".
+      const kbd = key ? el('kbd', { textContent: key, dir: 'ltr' }) : t(lang, 'shortcutNone');
+      return [el('dt', { textContent: t(lang, label) }), el('dd', {}, kbd)];
     }),
   );
   // Chrome, Edge and Firefox 137+ can open their shortcut page; older Firefox only has it in a menu.

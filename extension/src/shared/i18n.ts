@@ -692,5 +692,7 @@ export function applyI18n(root: ParentNode, lang: Lang): void {
   root.querySelectorAll<HTMLElement>('[data-i18n-label]').forEach((el) => {
     el.setAttribute('aria-label', t(lang, el.dataset.i18nLabel as Key));
   });
+  // The language for screen readers and fonts, the direction for the whole layout (Arabic is RTL).
   document.documentElement.lang = lang;
+  document.documentElement.dir = isRtl(lang) ? 'rtl' : 'ltr';
 }

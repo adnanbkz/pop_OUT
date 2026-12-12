@@ -439,6 +439,91 @@ test('off track: the bubble allows the site for this session, the popup adds one
   for (const page of [popup, fun, other]) await page.close();
 });
 
+/** Where the pet's bubble is and how it is laid out (its shadow root is closed, so through CDP). */
+async function bubbleLayout(page: Page): Promise<{ left: number; right: number; direction: string; pointedCorner: string }> {
+  type DomNode = { nodeId: number; attributes?: string[]; children?: DomNode[]; shadowRoots?: DomNode[] };
+  const cdp = await ctx.newCDPSession(page);
+  await cdp.send('DOM.enable');
+  await cdp.send('CSS.enable');
+  const { root } = (await cdp.send('DOM.getDocument', { depth: -1, pierce: true })) as { root: DomNode };
+  const find = (n: DomNode): DomNode | undefined => {
+    const a = n.attributes ?? [];
+    for (let i = 0; i < a.length; i += 2) if (a[i] === 'class' && a[i + 1] === 'bubble') return n;
+    for (const kid of [...(n.children ?? []), ...(n.shadowRoots ?? [])]) {
+      const found = find(kid);
+      if (found) return found;
+    }
+    return undefined;
+  };
+  const bubble = find(root);
+  assert.ok(bubble, 'the bubble is on the page');
+  const { model } = (await cdp.send('DOM.getBoxModel', { nodeId: bubble.nodeId })) as { model: { border: number[] } };
+  const { computedStyle } = (await cdp.send('CSS.getComputedStyleForNode', { nodeId: bubble.nodeId })) as {
+    computedStyle: { name: string; value: string }[];
+  };
+  await cdp.detach();
+  const css = (name: string) => computedStyle.find((p) => p.name === name)?.value ?? '';
+  const pointedCorner = css('border-bottom-left-radius') === '4px' ? 'bottom-left' : css('border-bottom-right-radius') === '4px' ? 'bottom-right' : 'none';
+  return { left: model.border[0], right: model.border[2], direction: css('direction'), pointedCorner };
+}
+
+// EXT-U7: Chinese, Arabic and French, like the other apps, with Arabic laid out right to left.
+test('Arabic: Settings, the popup and the pet are laid out right to left', async () => {
+  const initial = await state();
+  const opt = await open(`chrome-extension://${extId}/options/options.html`);
+  await opt.waitForSelector('.preset');
+  assert.deepEqual(
+    await opt.$$eval('#lang option', (options) => options.map((o) => `${(o as HTMLOptionElement).value} ${o.textContent} ${o.lang}`)),
+    ['en English en', 'zh 简体中文 zh', 'es Español es', 'ar العربية ar', 'fr Français fr'],
+  );
+  await opt.selectOption('#lang', 'ar');
+  await waitFor('the Arabic page', () => opt.evaluate(() => `${document.documentElement.lang} ${document.documentElement.dir}`), (v) => v === 'ar rtl');
+  assert.equal(await opt.textContent('#addPreset'), 'وضع جديد');
+  const box = async (page: Page, selector: string) => (await page.locator(selector).first().boundingBox())!;
+  assert.ok((await box(opt, '#heroPet')).x > (await box(opt, 'h1')).x, 'the pet heads the page from the right');
+  assert.equal(await opt.$eval('.preset textarea', (el) => getComputedStyle(el).direction), 'ltr', 'site lists stay left to right');
+  assert.equal(await opt.$eval('#promptPreview', (el) => getComputedStyle(el).direction), 'ltr', 'so does the English prompt');
+  await opt.close();
+
+  const popup = await open(`chrome-extension://${extId}/popup/popup.html`);
+  await popup.waitForSelector('#setup:not([hidden])');
+  assert.equal(await popup.evaluate(() => document.documentElement.dir), 'rtl');
+  assert.equal(await popup.textContent('#startBtn'), 'ابدأ التركيز');
+  assert.deepEqual(await popup.$$eval('#preset option', (options) => options.map((o) => o.textContent)), ['💼 عمل', '📚 دراسة', '🚀 مشروع']);
+  assert.ok((await box(popup, '#pet')).x > (await box(popup, 'h1')).x, 'the pet is on the right');
+  await popup.close();
+
+  // The bubble goes to the bottom-left corner in Arabic, its pointed corner towards the pet.
+  const page = await open('https://www.youtube.com/watch?v=rtl');
+  await page.bringToFront();
+  await nudgeNow({
+    lang: 'ar',
+    text: 'مهلاً! ألم تكن تعمل على "Essay"؟',
+    labels: { first: 'عُدت إلى مهمتي', break5: 'استراحة 5 د', allow: '' },
+  });
+  await waitFor('the bubble', () => page.evaluate(() => !!document.querySelector('pop-out-pet')), Boolean);
+  let layout = await bubbleLayout(page);
+  assert.equal(layout.direction, 'rtl');
+  assert.ok(layout.right < 600, `on the left: ${JSON.stringify(layout)}`);
+  assert.equal(layout.pointedCorner, 'bottom-left');
+  const buttons = (await axNodes(page)).filter((n) => n.role === 'button').map((n) => n.name);
+  assert.deepEqual(buttons, ['عُدت إلى مهمتي', 'استراحة 5 د']);
+  await page.keyboard.press('Escape');
+  await waitFor('the bubble to close', () => page.evaluate(() => !document.querySelector('pop-out-pet')), Boolean);
+
+  // An English bubble on a right-to-left website stays left to right, in its usual corner.
+  await page.evaluate(() => (document.documentElement.dir = 'rtl'));
+  await nudgeNow({});
+  await waitFor('the bubble', () => page.evaluate(() => !!document.querySelector('pop-out-pet')), Boolean);
+  layout = await bubbleLayout(page);
+  assert.equal(layout.direction, 'ltr', 'not taken from the page');
+  assert.ok(layout.left > 600, `on the right: ${JSON.stringify(layout)}`);
+  assert.equal(layout.pointedCorner, 'bottom-right');
+  await page.keyboard.press('Escape');
+  await page.close();
+  await probe.evaluate((settings) => chrome.storage.local.set({ settings }), initial.settings);
+});
+
 test('a session: focus, nudge, welcome back, pause, resume, goal on time, stop', async () => {
   const work = await open(GITHUB);
   const fun = await open(YOUTUBE);

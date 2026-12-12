@@ -32,7 +32,7 @@ test('tf fills placeholders and leaves unknown ones visible', () => {
 });
 
 // EXT-U7: Chinese, Arabic (right to left) and French, like the Windows, Android and iOS apps.
-const { detectLang, frenchSpaces, isRtl, KEYS, LANGUAGES, t } =
+const { applyI18n, detectLang, frenchSpaces, isRtl, KEYS, LANGUAGES, t } =
   await loadSource<typeof import('../src/shared/i18n.ts')>('src/shared/i18n.ts');
 const LANGS = LANGUAGES.map((l) => l.code);
 const placeholders = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
@@ -89,4 +89,19 @@ test('the built-in presets are named in Chinese, Arabic and French too', () => {
   assert.deepEqual(DEFAULT_PRESETS.map((p) => presetLabel(p, 'ar')), ['عمل', 'دراسة', 'مشروع']);
   assert.deepEqual(DEFAULT_PRESETS.map((p) => presetLabel(p, 'fr')), ['Travail', 'Études', 'Projet']);
   assert.equal(presetLabel({ id: 'work', name: 'Travail' }, 'ar'), 'عمل', 'a default saved in French follows the language');
+});
+
+test('pages are laid out right to left in Arabic, left to right otherwise', () => {
+  const g = globalThis as { document?: unknown };
+  const html: { lang?: string; dir?: string } = {};
+  const root = { querySelectorAll: () => [] } as unknown as ParentNode;
+  g.document = { documentElement: html };
+  try {
+    applyI18n(root, 'ar');
+    assert.deepEqual(html, { lang: 'ar', dir: 'rtl' });
+    applyI18n(root, 'fr');
+    assert.deepEqual(html, { lang: 'fr', dir: 'ltr' });
+  } finally {
+    delete g.document;
+  }
 });

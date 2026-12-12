@@ -17,7 +17,7 @@
   <!-- No session: set one up -->
   <form id="setup" hidden>
     <label><span data-i18n="task"></span>
-      <input id="task" required maxlength="80" data-i18n-placeholder="taskPlaceholder" />
+      <input id="task" required maxlength="80" dir="auto" data-i18n-placeholder="taskPlaceholder" />
     </label>
     <label><span data-i18n="preset"></span>
       <select id="preset"></select>
@@ -37,7 +37,7 @@
 
   <!-- Session running -->
   <section id="running" hidden>
-    <p class="task" id="runTask"></p>
+    <p class="task" id="runTask" dir="auto"></p>
     <div class="ring"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" class="bg"/><circle cx="50" cy="50" r="44" class="fg" id="arc"/></svg>
       <div class="ringText"><strong id="time">00:00</strong><small id="left"></small></div>
     </div>
@@ -51,7 +51,7 @@
   <!-- Goal reached -->
   <section id="done" hidden>
     <h2 data-i18n="doneTitle"></h2>
-    <p class="task" id="doneTask"></p>
+    <p class="task" id="doneTask" dir="auto"></p>
     <dl class="summary">
       <div><dt data-i18n="statFocused"></dt><dd id="sumFocused"></dd></div>
       <div><dt data-i18n="statNudges"></dt><dd id="sumNudges"></dd></div>

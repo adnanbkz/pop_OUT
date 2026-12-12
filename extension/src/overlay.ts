@@ -1,6 +1,7 @@
 // Injected into the current tab only when the pet needs to pop out.
 // It draws inside a closed Shadow DOM so the page's CSS can't break it
 // (and it can't break the page). When the bubble closes, it removes itself.
+import { isRtl } from './shared/i18n';
 import { dataUrlBytes, safeFps } from './shared/pets';
 import type { Command, PopMessage, TabMessage } from './shared/types';
 
@@ -13,14 +14,17 @@ declare global {
 const CSS = `
 :host { all: initial; }
 .wrap {
-  position: fixed; right: 20px; bottom: 20px; z-index: 2147483647;
+  /* inset-inline-end: the right corner, or the left one in Arabic (the .wrap's dir decides). */
+  position: fixed; inset-inline-end: 20px; bottom: 20px; z-index: 2147483647;
   display: flex; align-items: flex-end; gap: 8px;
   font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   animation: pop-in .35s cubic-bezier(.2,1.4,.4,1) both;
 }
 .wrap.out { animation: pop-out .25s ease-in both; }
 .bubble {
-  max-width: 260px; background: #fff; color: #111; border-radius: 16px 16px 4px 16px;
+  max-width: 260px; background: #fff; color: #111;
+  /* The pointed corner faces the pet: bottom right, or bottom left in Arabic. */
+  border-radius: 16px; border-end-end-radius: 4px;
   padding: 12px 14px; box-shadow: 0 8px 30px rgba(0,0,0,.25);
 }
 .bubble p { margin: 0 0 10px; }
@@ -174,6 +178,8 @@ function show(msg: PopMessage): void {
   const wrap = document.createElement('div');
   wrap.className = 'wrap';
   wrap.lang = msg.lang; // so a screen reader reads Spanish text with a Spanish voice
+  // Set both ways: an English bubble on an Arabic website must not inherit the page's RTL.
+  wrap.dir = isRtl(msg.lang) ? 'rtl' : 'ltr';
   wrapEl = wrap;
 
   const bubble = document.createElement('div');
