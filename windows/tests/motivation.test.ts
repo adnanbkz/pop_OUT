@@ -10,7 +10,7 @@ const withStatus = (status: Status): Session => ({ ...createSession('project', '
 
 test('no session, no motivational bubbles (the timer does not even run)', () => {
   assert.equal(wantsMotivationTimer(settings, null), false);
-  assert.equal(mayShowScheduledMotivation(settings, null, false), false);
+  assert.equal(mayShowScheduledMotivation(settings, null), false);
 });
 
 test('the timer runs during a session and stops for breaks, away time, the end and going off track', () => {
@@ -24,8 +24,7 @@ test('the timer runs during a session and stops for breaks, away time, the end a
   assert.equal(wantsMotivationTimer({ ...settings, desktopPetEnabled: false }, withStatus('focus')), false);
 });
 
-test('a scheduled bubble shows only while focus time is counted, and never over full screen', () => {
-  assert.equal(mayShowScheduledMotivation(settings, withStatus('focus'), false), true);
-  assert.equal(mayShowScheduledMotivation(settings, withStatus('focus'), true), false, 'presentation or game');
-  assert.equal(mayShowScheduledMotivation(settings, withStatus('neutral'), false), false);
+test('a scheduled bubble shows only while focus time is counted', () => {
+  assert.equal(mayShowScheduledMotivation(settings, withStatus('focus')), true);
+  assert.equal(mayShowScheduledMotivation(settings, withStatus('neutral')), false);
 });

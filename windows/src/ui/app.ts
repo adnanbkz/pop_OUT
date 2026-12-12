@@ -85,6 +85,7 @@ import type { PreviewPetUi } from './preview-pet.ts';
 import { Evaluator, type EvaluationResult } from '../shared/evaluation.ts';
 import { prefersReducedMotion, shouldWalkIn } from '../shared/motion.ts';
 import { mayShowScheduledMotivation, wantsMotivationTimer } from '../shared/motivation.ts';
+import { needsBusyCheck, planBubble, releaseHeld } from '../shared/quiet.ts';
 import { keepNudgeMirror, type NudgeMirror } from '../shared/nudge.ts';
 import { createPetSyncer, fmtClock, petTimer } from '../shared/petsync.ts';
 import { buildShieldPlan, validateIpOrCidr } from '../shared/shield.ts';
@@ -465,13 +466,32 @@ function focusNudgeOnArrival(): void {
   $('nudgeBanner').focus();
 }
 
-async function triggerOverlayEvent(event: BrainEvent): Promise<void> {
+/** A cheerful bubble kept for later because Windows said the user was busy (see quiet.ts). */
+let heldBubble: BrainEvent | null = null;
+
+interface BubbleOptions {
+  /** The user asked for it ("Say one now", the test pop): it shows whatever is on screen. */
+  userAsked?: boolean;
+  /** Already known, so Windows isn't asked twice. */
+  busy?: boolean;
+}
+
+async function triggerOverlayEvent(event: BrainEvent, opts: BubbleOptions = {}): Promise<void> {
   const pet = currentPet();
   if (!pet) return;
-  // A milestone cheer can wait: never over a full-screen app, game or presentation.
-  if (event.kind === 'milestone' && (await isUserBusy())) return;
+  const wantsWalk = shouldWalkIn(event.kind, state.settings.walkOnDistraction, prefersReducedMotion());
+  // Presentation, full-screen game or video, lock screen: good news waits, nudges don't walk.
+  const busy =
+    opts.busy ?? (!opts.userAsked && needsBusyCheck(event.kind, wantsWalk) ? await isUserBusy() : false);
+  const plan = planBubble(event.kind, busy, opts.userAsked === true);
+  if (plan.hold) heldBubble = event;
+  if (!plan.show) {
+    // A skipped "welcome back" still means the nudge it would have replaced is answered.
+    if (event.kind === 'back') answerNudge();
+    return;
+  }
   const reaction = react(event, state.settings.lang);
-  const walkIn = shouldWalkIn(event.kind, state.settings.walkOnDistraction, prefersReducedMotion());
+  const walkIn = wantsWalk && plan.allowWalk;
   const kind: OverlayPayload['kind'] =
     event.kind === 'motivate'
       ? 'motivate'
@@ -524,11 +544,23 @@ async function triggerOverlayEvent(event: BrainEvent): Promise<void> {
  * From the timer: only while focus time is counted and nothing is full screen (see motivation.ts).
  */
 async function triggerMotivationalBubble(source: 'user' | 'timer'): Promise<void> {
-  if (source === 'timer' && !mayShowScheduledMotivation(state.settings, session, await isUserBusy())) return;
-  await triggerOverlayEvent({
-    kind: 'motivate',
-    customPhrases: state.settings.motivationPhrases,
-  });
+  if (source === 'timer' && !mayShowScheduledMotivation(state.settings, session)) return;
+  await triggerOverlayEvent(
+    { kind: 'motivate', customPhrases: state.settings.motivationPhrases },
+    { userAsked: source === 'user' },
+  );
+}
+
+/** At a check while focus time is counted: show the bubble held during a busy moment, if it's over. */
+async function releaseHeldBubble(): Promise<void> {
+  const next = releaseHeld(heldBubble, session);
+  if (!next.show) {
+    if (!next.keep) heldBubble = null;
+    return;
+  }
+  if (await isUserBusy()) return;
+  heldBubble = null;
+  await triggerOverlayEvent(next.show, { busy: false });
 }
 
 /** Arm the motivation timer while a session runs, stop it otherwise. Called on every status change. */
@@ -735,6 +767,8 @@ async function afterEvaluation({ before, out, now, alive }: EvaluationResult): P
     if (!document.hidden && visualClockTimer === undefined) {
       startVisualClockLoop();
     }
+    // Nothing new to say this time: a bubble held during a presentation or game may show now.
+    if (heldBubble && out.events.length === 0) await releaseHeldBubble();
   }
   syncMotivationTimer();
   if (!alive) return;
@@ -778,6 +812,7 @@ async function startNewSession(task: string, presetId: string, goalMin: number):
     state.settings.presets.find((p) => p.id === presetId),
   );
   stopConfirmUntil = 0;
+  heldBubble = null;
   evaluator.resetForNewSession();
 
   if (state.settings.blockMode === 'strict') {
@@ -874,6 +909,7 @@ async function handleEndSession(force = false): Promise<void> {
   // and the session must not keep reacting to window switches (or lose its minutes) meanwhile.
   const ending = session;
   session = null;
+  heldBubble = null;
   stopSessionTickLoop();
   syncMotivationTimer();
   if (!ending.done) {
@@ -889,7 +925,7 @@ async function handleEndSession(force = false): Promise<void> {
 
 async function handleTestPop(): Promise<void> {
   const task = session?.task || t(state.settings.lang, 'testPopTask');
-  await triggerOverlayEvent({ kind: 'test', target: 'YouTube', task });
+  await triggerOverlayEvent({ kind: 'test', target: 'YouTube', task }, { userAsked: true });
 }
 
 // ==================== RENDER: SIDEBAR, FOCUS VIEW & COMPACT BAR ====================

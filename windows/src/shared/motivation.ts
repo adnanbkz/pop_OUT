@@ -14,9 +14,9 @@ export function wantsMotivationTimer(settings: Settings, session: Session | null
 }
 
 /**
- * May a scheduled bubble show now? Only while focus time is counted, and never over a full-screen
- * app, game or presentation (`busy`, asked from Windows only at this moment).
+ * May a scheduled bubble show now? Only while focus time is counted. Over a full-screen app, game
+ * or presentation it waits for the next focused moment instead (see quiet.ts).
  */
-export function mayShowScheduledMotivation(settings: Settings, session: Session | null, busy: boolean): boolean {
-  return wantsMotivationTimer(settings, session) && session?.status === 'focus' && !busy;
+export function mayShowScheduledMotivation(settings: Settings, session: Session | null): boolean {
+  return wantsMotivationTimer(settings, session) && session?.status === 'focus';
 }
