@@ -757,6 +757,8 @@ section[id] {
   font-size: 0.78rem;
   font-weight: 600;
   flex: 1;
+  /* Stays next to the traffic lights even when an Arabic title reads right to left (app.js). */
+  text-align: left;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

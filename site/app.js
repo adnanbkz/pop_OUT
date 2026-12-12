@@ -605,6 +605,16 @@ function appTitle(appId) {
   return APPS[appId].title.replace('{browser}', tr('dlBrowser'));
 }
 
+// Window titles are app names, read left to right, except YouTube's, which ends in the translated
+// word "Browser". In Arabic that one reads right to left, so "YouTube" stays first for the reader.
+// (Right to left for all of them would push the "#" of "#general" to the far end.)
+function showWinTitle(appId) {
+  const el = document.getElementById('simWinTitle');
+  if (!el) return;
+  el.textContent = appTitle(appId);
+  el.dir = APPS[appId].title.includes('{browser}') ? I18N[currentLang].dir : 'ltr';
+}
+
 function tr(key) {
   return (I18N[currentLang] && I18N[currentLang][key]) || I18N.en[key] || '';
 }
@@ -648,8 +658,7 @@ function applyLanguage(lang) {
   });
 
   // Texts the simulator is showing right now switch language too.
-  const winTitle = document.getElementById('simWinTitle');
-  if (winTitle) winTitle.textContent = appTitle(currentApp);
+  showWinTitle(currentApp);
   const bubble = document.getElementById('petBubble');
   const bubbleText = document.getElementById('petBubbleText');
   if (bubble && bubbleText && !bubble.hidden && bubbleKey) bubbleText.textContent = tr(bubbleKey);
@@ -1015,7 +1024,6 @@ function openSimApp(appId) {
   if (!info.distracted) lastFocusApp = appId;
 
   const win = document.getElementById('simWindow');
-  const title = document.getElementById('simWinTitle');
   const sprite = document.getElementById('desktopPetSprite');
 
   if (win) {
@@ -1024,7 +1032,7 @@ function openSimApp(appId) {
     win.dataset.app = appId;
     win.classList.add('pop-in');
   }
-  if (title) title.textContent = appTitle(appId);
+  showWinTitle(appId);
 
   document.querySelectorAll('[data-app-view]').forEach((v) => {
     v.classList.toggle('active', v.dataset.appView === appId);

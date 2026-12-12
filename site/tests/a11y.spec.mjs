@@ -104,6 +104,27 @@ test.describe('Arabic', () => {
     // The desktop itself keeps its left-to-right layout (dock, window, menu bar).
     await expect(page.locator('#desktopStage')).toHaveAttribute('dir', 'ltr');
   });
+
+  test('window titles keep Arabic reading order, and app names stay whole (SIT-11)', async ({ page }) => {
+    await page.goto(SITE);
+    const titleLeft = () => page.$eval('#simWinTitle', (el) => el.getBoundingClientRect().left);
+    await page.click('[data-dock-app="youtube"]');
+    await expect(page.locator('#bubbleBackBtn')).toBeVisible();
+    // "YouTube — المتصفح" (YouTube — Browser): YouTube is read first, so it sits rightmost.
+    const yt = await words(page, 'simWinTitle');
+    expect(yt[0].word).toBe('YouTube');
+    expect(yt[0].x).toBeGreaterThan(yt.at(-1).x);
+    // It still starts next to the traffic lights, like every other title.
+    expect(Math.min(...yt.map((w) => w.x)) - (await titleLeft())).toBeLessThan(4);
+    // "#general — Discord" has no Arabic: it reads left to right, with the "#" kept on "general".
+    await page.click('#bubbleBackBtn');
+    await page.click('[data-dock-app="discord"]');
+    await expect(page.locator('#bubbleBackBtn')).toBeVisible();
+    const dc = await words(page, 'simWinTitle');
+    expect(dc[0].word).toBe('#general');
+    expect(dc[0].boxes).toBe(1);
+    expect(dc[0].x).toBeLessThan(dc.at(-1).x);
+  });
 });
 
 // WCAG 2.5.3 (label in name): the header link's name is what it shows, so screen-reader users also
