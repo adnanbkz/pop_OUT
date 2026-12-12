@@ -138,6 +138,9 @@ pub struct OverlayState {
     pub bubble: BubbleGate,
     /// What apply_layout last did to the window; None after anything else moved it.
     pub applied: Option<AppliedLayout>,
+    /// Set while the pet is out on another monitor: the edge spot where it stepped onto it.
+    /// The walk home goes back out through it, then the pet hops home (no gliding over bezels).
+    pub door: Option<PetPosition>,
 }
 
 impl Default for OverlayState {
@@ -156,6 +159,7 @@ impl Default for OverlayState {
             walk_gen: Arc::new(AtomicU64::new(0)),
             bubble: BubbleGate::default(),
             applied: None,
+            door: None,
         }
     }
 }
@@ -226,6 +230,53 @@ pub fn compute_walk_target(
     PetPosition {
         x: target_x.clamp(work_area.x + 16, (wa_right - cw - 16).max(work_area.x)),
         y: target_y.clamp(work_area.y + 40, (wa_bottom - ch - 24).max(work_area.y)),
+    }
+}
+
+/// One connected monitor: its full bounds, the part the taskbar leaves free, and its scale.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Screen {
+    pub bounds: Rect,
+    pub work: Rect,
+    pub scale: f64,
+}
+
+fn rect_contains(r: &Rect, (x, y): (i32, i32)) -> bool {
+    let (x, y) = (i64::from(x), i64::from(y));
+    x >= i64::from(r.x)
+        && x < i64::from(r.x) + i64::from(r.width)
+        && y >= i64::from(r.y)
+        && y < i64::from(r.y) + i64::from(r.height)
+}
+
+/// The monitor holding `point`, if any.
+pub fn screen_at(screens: &[Screen], point: (i32, i32)) -> Option<Screen> {
+    screens.iter().copied().find(|s| rect_contains(&s.bounds, point))
+}
+
+/// Where a walking nudge should go: the monitor the user is working on (`focus_point`, the center
+/// of the monitor showing the window in front) when it isn't the pet's own monitor. None means
+/// "the pet's own monitor", as before.
+pub fn pick_walk_screen(
+    screens: &[Screen],
+    focus_point: Option<(i32, i32)>,
+    pet_center: (i32, i32),
+) -> Option<Screen> {
+    let target = screen_at(screens, focus_point?)?;
+    if rect_contains(&target.bounds, pet_center) {
+        return None;
+    }
+    Some(target)
+}
+
+/// The spot on another monitor's work area nearest the pet's home: it steps in from the edge that
+/// faces home, so the trip reads as "came over from there".
+pub fn entry_point(work: Rect, home: PetPosition, (cw, ch): (u32, u32)) -> PetPosition {
+    let right = work.x + work.width as i32;
+    let bottom = work.y + work.height as i32;
+    PetPosition {
+        x: home.x.clamp(work.x, (right - cw as i32).max(work.x)),
+        y: home.y.clamp(work.y, (bottom - ch as i32).max(work.y)),
     }
 }
 
@@ -385,19 +436,25 @@ fn rect_of(pos: PhysicalPosition<i32>, size: PhysicalSize<u32>) -> Rect {
     }
 }
 
-/// (bounds, work area) of every connected monitor.
-fn screens(win: &tauri::WebviewWindow) -> Vec<(Rect, Rect)> {
+/// Every connected monitor.
+fn all_screens(win: &tauri::WebviewWindow) -> Vec<Screen> {
     win.available_monitors()
         .unwrap_or_default()
         .iter()
         .map(|m| {
             let wa = m.work_area();
-            (
-                rect_of(*m.position(), *m.size()),
-                rect_of(wa.position, wa.size),
-            )
+            Screen {
+                bounds: rect_of(*m.position(), *m.size()),
+                work: rect_of(wa.position, wa.size),
+                scale: m.scale_factor(),
+            }
         })
         .collect()
+}
+
+/// (bounds, work area) of every connected monitor.
+fn screens(win: &tauri::WebviewWindow) -> Vec<(Rect, Rect)> {
+    all_screens(win).iter().map(|s| (s.bounds, s.work)).collect()
 }
 
 fn current_work_area(win: &tauri::WebviewWindow) -> (Rect, f64) {
@@ -457,6 +514,7 @@ fn apply_layout(
             work_area = wa;
             st.home_anchor = Some(pos);
             st.away_from_home = false;
+            st.door = None;
             rescued = Some(pos);
         }
         st.anchor = Some(anchor);
@@ -654,28 +712,53 @@ pub fn show_overlay_bubble(
         return show_in_place(app, state_lock, &win, payload);
     }
 
+    // On several monitors, walk onto the one the user is working on (the window in front), not
+    // the pet's own monitor, which may be a screen nobody is looking at. Asked only now.
+    let screens = all_screens(&win);
+    let focus_point = crate::platform::foreground_monitor_center();
+
     // Compute smooth walk path from resting corner/edge into the center spotlight.
-    let (start_anchor, target_anchor, compact_px) = {
+    let (start_anchor, target_anchor, compact_px, home, door) = {
         let st = state_lock
             .lock()
             .map_err(|_| "overlay state poisoned".to_string())?;
-        let compact_px = scaled_size(compact_logical_size(&st.pet_size), scale);
+        let compact_here = scaled_size(compact_logical_size(&st.pet_size), scale);
         let cur = if st.bubble.walking {
             live_compact_pos(&win)
         } else {
             st.anchor
         }
-        .unwrap_or_else(|| compute_default_anchor(work_area, compact_px, margin, &st.corner));
+        .unwrap_or_else(|| compute_default_anchor(work_area, compact_here, margin, &st.corner));
         let home = if st.away_from_home {
             st.home_anchor.unwrap_or(cur)
         } else {
             cur
         };
-        (
-            cur,
-            compute_walk_target(work_area, home, compact_px),
-            compact_px,
-        )
+        let pet_center = (
+            cur.x + compact_here.0 as i32 / 2,
+            cur.y + compact_here.1 as i32 / 2,
+        );
+        match pick_walk_screen(&screens, focus_point, pet_center) {
+            Some(there) => {
+                // That monitor may use another scale (125% laptop next to a 100% screen).
+                let compact_there = scaled_size(compact_logical_size(&st.pet_size), there.scale);
+                let entry = entry_point(there.work, home, compact_there);
+                (
+                    entry,
+                    compute_walk_target(there.work, entry, compact_there),
+                    compact_there,
+                    home,
+                    Some(entry),
+                )
+            }
+            None => (
+                cur,
+                compute_walk_target(work_area, home, compact_here),
+                compact_here,
+                home,
+                st.door,
+            ),
+        }
     };
 
     let distance = (target_anchor.x - start_anchor.x)
@@ -690,9 +773,10 @@ pub fn show_overlay_bubble(
             .lock()
             .map_err(|_| "overlay state poisoned".to_string())?;
         if !st.away_from_home {
-            st.home_anchor = Some(start_anchor);
+            st.home_anchor = Some(home);
         }
         st.anchor = Some(start_anchor);
+        st.door = door;
         st.away_from_home = true;
         st.expanded = false;
         st.applied = None;
@@ -704,13 +788,15 @@ pub fn show_overlay_bubble(
 
     let _ = win.set_shadow(false);
     let _ = win.set_always_on_top(true);
-    let _ = win.set_size(Size::Physical(PhysicalSize {
-        width: compact_px.0,
-        height: compact_px.1,
-    }));
+    // Move first, then size: moving onto a monitor with another scale makes Windows rescale the
+    // window, and the size set afterwards is the one that sticks.
     let _ = win.set_position(Position::Physical(PhysicalPosition {
         x: start_anchor.x,
         y: start_anchor.y,
+    }));
+    let _ = win.set_size(Size::Physical(PhysicalSize {
+        width: compact_px.0,
+        height: compact_px.1,
     }));
     let _ = win.show();
 
@@ -834,9 +920,10 @@ pub fn dismiss_bubble(
                 st.suppress_until = Some(Instant::now() + Duration::from_millis(850));
                 st.bubble.walking = true;
                 st.applied = None;
-                Some((cur, home, Arc::clone(&st.walk_gen), next_gen))
+                Some((cur, home, st.door, Arc::clone(&st.walk_gen), next_gen))
             } else {
                 st.away_from_home = false;
+                st.door = None;
                 None
             }
         } else {
@@ -844,8 +931,10 @@ pub fn dismiss_bubble(
         }
     };
 
-    if let Some((cur, home, walk_gen, my_gen)) = walk_back {
-        let facing = if home.x < cur.x {
+    if let Some((cur, home, door, walk_gen, my_gen)) = walk_back {
+        // Out on another monitor: walk back out through the edge it came in by, then hop home.
+        let dest = door.unwrap_or(home);
+        let facing = if dest.x < cur.x {
             "left".to_string()
         } else {
             "right".to_string()
@@ -858,7 +947,7 @@ pub fn dismiss_bubble(
                 facing,
             },
         );
-        let points = interpolate_walk_points(cur, home, 32);
+        let points = interpolate_walk_points(cur, dest, 32);
         let app_handle = app.clone();
         std::thread::spawn(move || {
             for pt in points {
@@ -885,6 +974,7 @@ pub fn dismiss_bubble(
                 }
                 st.anchor = Some(home);
                 st.away_from_home = false;
+                st.door = None;
                 st.bubble.walking = false;
                 st.applied = None;
                 st.suppress_until = Some(Instant::now() + Duration::from_millis(200));
@@ -899,7 +989,17 @@ pub fn dismiss_bubble(
                     facing: "center".into(),
                 },
             );
-            if !keep_visible {
+            if door.is_some() {
+                // The hop home. Moved first so Windows rescales it for that monitor, then laid out
+                // (size, place, shown or hidden) with that monitor's numbers.
+                if let Some(w) = app_handle.get_webview_window("overlay") {
+                    let _ = w.set_position(Position::Physical(PhysicalPosition {
+                        x: home.x,
+                        y: home.y,
+                    }));
+                }
+                let _ = apply_layout(&app_handle, &state_ref, false, false);
+            } else if !keep_visible {
                 if let Some(w) = app_handle.get_webview_window("overlay") {
                     let _ = w.hide();
                 }
@@ -940,6 +1040,7 @@ pub fn reset_pet_position(
         st.anchor = None;
         st.home_anchor = None;
         st.away_from_home = false;
+        st.door = None;
         st.bubble.walking = false;
         st.applied = None;
         st.expanded
@@ -987,6 +1088,7 @@ pub fn handle_overlay_moved(
         st.anchor = Some(anchor);
         st.home_anchor = Some(anchor);
         st.away_from_home = false;
+        st.door = None;
         Some(anchor)
     };
 
@@ -1085,6 +1187,47 @@ mod tests {
         assert_eq!(
             rescue_anchor(PetPosition { x: 5000, y: 5000 }, compact, &[]),
             None
+        );
+    }
+
+    #[test]
+    fn a_nudge_walks_onto_the_monitor_the_user_is_working_on() {
+        let left = Screen {
+            bounds: Rect { x: 0, y: 0, width: 1920, height: 1080 },
+            work: Rect { x: 0, y: 0, width: 1920, height: 1032 },
+            scale: 1.0,
+        };
+        let right = Screen {
+            bounds: Rect { x: 1920, y: 0, width: 2560, height: 1440 },
+            work: Rect { x: 1920, y: 0, width: 2560, height: 1392 },
+            scale: 1.25,
+        };
+        let screens = [left, right];
+        let pet_on_right = (4300, 1300);
+
+        // The user works on the left screen: the pet goes there.
+        let there = pick_walk_screen(&screens, Some((960, 540)), pet_on_right).expect("left");
+        assert_eq!(there, left);
+        // Same monitor as the pet, or Windows can't tell: the pet's own monitor, as before.
+        assert_eq!(pick_walk_screen(&screens, Some((3200, 720)), pet_on_right), None);
+        assert_eq!(pick_walk_screen(&screens, None, pet_on_right), None);
+        assert_eq!(pick_walk_screen(&screens, Some((-5000, 0)), pet_on_right), None);
+
+        // It steps in at the edge facing home (the right edge, as low as home allows)...
+        let home = PetPosition { x: 4300, y: 1300 };
+        let compact = (104, 118);
+        let entry = entry_point(left.work, home, compact);
+        assert_eq!(entry, PetPosition { x: 1920 - 104, y: 1032 - 118 });
+        // ...and walks toward the middle of that screen.
+        let target = compute_walk_target(left.work, entry, compact);
+        assert!(target.x < entry.x && target.x > 0);
+        assert!(target.x + 104 <= 1920, "stays on the left screen");
+
+        // A home already on that monitor's span is kept as is (stacked monitors).
+        let below = Rect { x: 0, y: 1080, width: 1920, height: 1032 };
+        assert_eq!(
+            entry_point(below, PetPosition { x: 500, y: 300 }, compact),
+            PetPosition { x: 500, y: 1080 }
         );
     }
 

@@ -28,6 +28,9 @@ use std::thread;
 use windows_sys::Win32::Foundation::{
     CloseHandle, BOOL, ERROR_SUCCESS, HWND, LPARAM, LRESULT, WPARAM,
 };
+use windows_sys::Win32::Graphics::Gdi::{
+    GetMonitorInfoW, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONULL,
+};
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::System::Registry::{
     RegCloseKey, RegDeleteValueW, RegOpenKeyExW, RegQueryValueExW, RegSetValueExW, HKEY,
@@ -168,6 +171,29 @@ pub fn user_is_busy() -> bool {
     // SAFETY: `state` is a valid out pointer for the duration of the call.
     let hr = unsafe { SHQueryUserNotificationState(&mut state) };
     hr >= 0 && notification_state_is_busy(state)
+}
+
+/// Center of the monitor that shows the foreground window (physical pixels, like Tauri's
+/// monitor positions: the app is per-monitor DPI aware).
+pub fn foreground_monitor_center() -> Option<(i32, i32)> {
+    // SAFETY: plain Win32 queries; `info` is a valid, sized out struct for GetMonitorInfoW.
+    unsafe {
+        let fg = GetForegroundWindow();
+        if fg.is_null() {
+            return None;
+        }
+        let monitor = MonitorFromWindow(fg, MONITOR_DEFAULTTONULL);
+        if monitor.is_null() {
+            return None;
+        }
+        let mut info: MONITORINFO = std::mem::zeroed();
+        info.cbSize = std::mem::size_of::<MONITORINFO>() as u32;
+        if GetMonitorInfoW(monitor, &mut info) == 0 {
+            return None;
+        }
+        let r = info.rcMonitor;
+        Some(((r.left + r.right) / 2, (r.top + r.bottom) / 2))
+    }
 }
 
 pub fn query_active_window() -> ActiveWindowInfo {

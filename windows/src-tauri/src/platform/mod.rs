@@ -223,6 +223,19 @@ pub fn user_is_busy() -> bool {
     }
 }
 
+/// Center of the monitor showing the window in front (the one the user is working in), so a
+/// walking nudge can go where the user is looking. None when Windows can't tell.
+pub fn foreground_monitor_center() -> Option<(i32, i32)> {
+    #[cfg(windows)]
+    {
+        win32::foreground_monitor_center()
+    }
+    #[cfg(not(windows))]
+    {
+        None
+    }
+}
+
 pub fn enforce_window_shield(expected_process: &str, close_app: bool) -> bool {
     #[cfg(windows)]
     {
