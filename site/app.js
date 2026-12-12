@@ -13,6 +13,8 @@ const I18N = {
     simPaused: 'Paused',
     shieldOff: 'Shield: Off',
     shieldOn: 'Shield: On',
+    motivateOn: 'Quotes: On',
+    motivateOff: 'Quotes: Off',
     tagAllowed: 'Focus',
     tagBlocked: 'Distraction',
     ytVideoTitle: '10 Hours of Cats Knocking Over Cups',
@@ -26,6 +28,10 @@ const I18N = {
     nudgeShielded: 'Shielded! Distraction hidden.',
     nudgePat: 'Purrr! ♥',
     nudgeGoal: '25 min real focus! Nice!',
+    motivate1: 'You’re in the zone ✨ Keep rolling!',
+    motivate2: 'One small win at a time.',
+    motivate3: 'Deep focus looks great on you.',
+    motivate4: 'Stay steady — future you says thanks!',
     islandShielded: 'Shielded · Distraction hidden',
     islandGoal: '25:00 · Focus goal reached!',
     islandPaused: 'Timer paused · Distraction',
@@ -78,6 +84,8 @@ const I18N = {
     simPaused: 'En pausa',
     shieldOff: 'Escudo: Off',
     shieldOn: 'Escudo: On',
+    motivateOn: 'Frases: On',
+    motivateOff: 'Frases: Off',
     tagAllowed: 'Foco',
     tagBlocked: 'Distracción',
     ytVideoTitle: '10 horas de gatos tirando tazas',
@@ -91,6 +99,10 @@ const I18N = {
     nudgeShielded: '¡Bloqueado! De vuelta al foco.',
     nudgePat: '¡Gracias! ♥',
     nudgeGoal: '¡25 min de foco real!',
+    motivate1: '¡Vas en racha ✨ sigue así!',
+    motivate2: 'Un paso a la vez. Tú puedes.',
+    motivate3: 'Qué buen ritmo de foco llevas.',
+    motivate4: 'Cada minuto enfocado suma.',
     islandShielded: 'Escudo · Distracción apartada',
     islandGoal: '25:00 · ¡Meta cumplida!',
     islandPaused: 'Reloj en pausa · Distracción',
@@ -143,6 +155,8 @@ const I18N = {
     simPaused: '已暂停',
     shieldOff: '护盾: 关',
     shieldOn: '护盾: 开',
+    motivateOn: '鼓励: 开',
+    motivateOff: '鼓励: 关',
     tagAllowed: '专注',
     tagBlocked: '分心',
     ytVideoTitle: '10 小时猫咪推杯子合集',
@@ -156,6 +170,10 @@ const I18N = {
     nudgeShielded: '已拦截！已回到专注窗口。',
     nudgePat: '谢谢摸头！♥',
     nudgeGoal: '25 分钟真实专注达成！',
+    motivate1: '状态超棒 ✨ 继续保持！',
+    motivate2: '一次专注做好一件事。',
+    motivate3: '心流节奏稳稳的！',
+    motivate4: '坚持下去，未来的你会感谢现在。',
     islandShielded: '专注护盾 · 已收起分心窗口',
     islandGoal: '25:00 · 专注目标达成！',
     islandPaused: '计时暂停 · 检测到分心',
@@ -208,6 +226,8 @@ const I18N = {
     simPaused: 'متوقف',
     shieldOff: 'الدرع: مغلق',
     shieldOn: 'الدرع: نشط',
+    motivateOn: 'عبارات: نشط',
+    motivateOff: 'عبارات: مغلق',
     tagAllowed: 'تركيز',
     tagBlocked: 'تشتيت',
     ytVideoTitle: '10 ساعات من القطط تُسقط الأكواب',
@@ -221,6 +241,10 @@ const I18N = {
     nudgeShielded: 'تم الحجب! عدت إلى مسارك.',
     nudgePat: 'شكراً! ♥',
     nudgeGoal: '25 دقيقة من التركيز الحقيقي!',
+    motivate1: 'أنت في قمة تركيزك ✨ واصل!',
+    motivate2: 'خطوة صغيرة في كل مرة.',
+    motivate3: 'إيقاع رائع — استمر هكذا!',
+    motivate4: 'كل دقيقة تركيز تصنع فرقاً.',
     islandShielded: 'الدرع نشط · تم إخفاء التشتيت',
     islandGoal: '25:00 · تحقق هدف التركيز!',
     islandPaused: 'المؤقّت متوقف · تشتيت',
@@ -273,6 +297,8 @@ const I18N = {
     simPaused: 'En pause',
     shieldOff: 'Bouclier: Off',
     shieldOn: 'Bouclier: On',
+    motivateOn: 'Phrases: On',
+    motivateOff: 'Phrases: Off',
     tagAllowed: 'Focus',
     tagBlocked: 'Distraction',
     ytVideoTitle: '10 heures de chats qui renversent des tasses',
@@ -286,6 +312,10 @@ const I18N = {
     nudgeShielded: 'Bloqué ! De retour au travail.',
     nudgePat: 'Ronron ! ♥',
     nudgeGoal: '25 min de vrai focus ! Bravo !',
+    motivate1: 'Tu es dans ta zone ✨ Continue !',
+    motivate2: 'Un petit pas à la fois.',
+    motivate3: 'Super rythme — garde le cap !',
+    motivate4: 'Chaque minute de focus compte.',
     islandShielded: 'Bouclier · Distraction écartée',
     islandGoal: '25:00 · Objectif atteint !',
     islandPaused: 'Chrono en pause · Distraction',
@@ -356,12 +386,17 @@ let currentPet = 'pip';
 let currentApp = 'code';
 let lastFocusApp = 'code';
 let shieldEnabled = false;
+let motivateEnabled = true;
+let motivateIdx = 0;
 let remainingSec = 24 * 60 + 58;
 let wpIdx = 0;
 let userDraggedPet = false;
 let bubbleTimer;
 let islandTimer;
 let shieldTimer;
+let walkTimer;
+let dustInterval;
+let motivateTimer;
 
 function detectLang() {
   const nav = (navigator.language || 'en').toLowerCase();
@@ -434,12 +469,13 @@ function pulseIsland(text, tone = 'focus', ms = 2600) {
   }, ms);
 }
 
-function showPetBubble(text, { actions = false, duration = 2600 } = {}) {
+function showPetBubble(text, { actions = false, duration = 2600, kind = 'nudge' } = {}) {
   const bubble = document.getElementById('petBubble');
   const p = document.getElementById('petBubbleText');
   const acts = document.getElementById('petBubbleActions');
   if (!bubble || !p || !acts) return;
   clearTimeout(bubbleTimer);
+  bubble.dataset.kind = kind;
   p.textContent = text;
   acts.hidden = !actions;
   bubble.hidden = false;
@@ -451,8 +487,80 @@ function showPetBubble(text, { actions = false, duration = 2600 } = {}) {
 }
 
 function hidePetBubble() {
+  clearTimeout(bubbleTimer);
   const bubble = document.getElementById('petBubble');
   if (bubble) bubble.hidden = true;
+}
+
+function spawnDust(facingLeft) {
+  const trail = document.getElementById('petDustTrail');
+  if (!trail) return;
+  const puff = document.createElement('span');
+  puff.className = 'dust-puff';
+  puff.style.setProperty('--dx', facingLeft ? '20px' : '-20px');
+  trail.appendChild(puff);
+  window.setTimeout(() => puff.remove(), 580);
+}
+
+function walkPetTo(mode, onArrive) {
+  clearTimeout(walkTimer);
+  clearInterval(dustInterval);
+  const pet = document.getElementById('desktopPet');
+  const stage = document.getElementById('desktopStage');
+  if (!pet || !stage) {
+    if (onArrive) onArrive();
+    return;
+  }
+  const w = stage.clientWidth;
+  if (w <= 720) {
+    pet.style.left = '';
+    pet.style.top = '';
+    pet.dataset.state = mode === 'spotlight' ? 'spotlight' : 'rest';
+    pet.dataset.edge = 'center';
+    if (onArrive) onArrive();
+    return;
+  }
+
+  const targetX = mode === 'spotlight' ? Math.min(w - 220, 520) : Math.max(12, w - 134);
+  const targetY = mode === 'spotlight' ? 174 : 292;
+  const curX = parseFloat(pet.style.left) || Math.max(12, w - 134);
+
+  if (mode === 'rest' && userDraggedPet) {
+    pet.dataset.state = 'rest';
+    if (onArrive) onArrive();
+    return;
+  }
+
+  const distance = Math.abs(targetX - curX);
+  if (distance < 18) {
+    pet.dataset.state = mode === 'spotlight' ? 'spotlight' : 'rest';
+    pet.dataset.edge = mode === 'spotlight' ? 'center' : 'right';
+    pet.style.left = `${targetX}px`;
+    pet.style.top = `${targetY}px`;
+    if (onArrive) onArrive();
+    return;
+  }
+
+  const facingLeft = targetX < curX;
+  pet.dataset.facing = facingLeft ? 'left' : 'right';
+  pet.dataset.state = mode === 'spotlight' ? 'spotlight' : 'rest';
+  pet.dataset.edge = mode === 'spotlight' ? 'center' : 'right';
+  pet.classList.add('walking');
+  hidePetBubble();
+
+  // Trigger CSS walk transition smoothly across the screen
+  pet.style.left = `${targetX}px`;
+  pet.style.top = `${targetY}px`;
+
+  spawnDust(facingLeft);
+  dustInterval = window.setInterval(() => spawnDust(facingLeft), 160);
+
+  walkTimer = window.setTimeout(() => {
+    clearInterval(dustInterval);
+    pet.classList.remove('walking');
+    delete pet.dataset.facing;
+    if (onArrive) onArrive();
+  }, 840);
 }
 
 function positionPet(mode) {
@@ -464,14 +572,19 @@ function positionPet(mode) {
   if (w <= 720) {
     pet.style.left = '';
     pet.style.top = '';
+    pet.dataset.edge = 'center';
     return;
   }
-  if (mode === 'nudge') {
-    pet.style.left = `${Math.min(w - 190, 560)}px`;
-    pet.style.top = '138px';
+  if (mode === 'nudge' || mode === 'spotlight') {
+    pet.dataset.state = 'spotlight';
+    pet.dataset.edge = 'center';
+    pet.style.left = `${Math.min(w - 220, 520)}px`;
+    pet.style.top = '174px';
   } else {
-    pet.style.left = `${Math.min(w - 190, 650)}px`;
-    pet.style.top = '172px';
+    pet.dataset.state = 'rest';
+    pet.dataset.edge = 'right';
+    pet.style.left = `${Math.max(12, w - 134)}px`;
+    pet.style.top = '292px';
   }
 }
 
@@ -484,18 +597,43 @@ function clampPetOnResize() {
     userDraggedPet = false;
     pet.style.left = '';
     pet.style.top = '';
+    pet.dataset.edge = 'center';
     return;
   }
   if (!userDraggedPet) {
-    positionPet(APPS[currentApp].distracted ? 'nudge' : 'rest');
+    positionPet(APPS[currentApp].distracted ? 'spotlight' : 'rest');
     return;
   }
-  const curLeft = parseFloat(pet.style.left) || 650;
-  const curTop = parseFloat(pet.style.top) || 172;
+  const curLeft = parseFloat(pet.style.left) || Math.max(12, w - 134);
+  const curTop = parseFloat(pet.style.top) || 292;
   const maxX = Math.max(12, w - pet.offsetWidth - 12);
   const maxY = Math.max(54, stage.clientHeight - pet.offsetHeight - 86);
   pet.style.left = `${Math.max(12, Math.min(maxX, curLeft))}px`;
   pet.style.top = `${Math.max(54, Math.min(maxY, curTop))}px`;
+  pet.dataset.edge = curLeft > w - 210 ? 'right' : 'center';
+}
+
+function sayMotivationalQuote() {
+  if (!motivateEnabled || APPS[currentApp].distracted) return;
+  const sprite = document.getElementById('desktopPetSprite');
+  const key = `motivate${(motivateIdx % 4) + 1}`;
+  motivateIdx += 1;
+  if (sprite) sprite.dataset.mood = 'happy';
+  showPetBubble(tr(key), { actions: false, duration: 4200, kind: 'motivate' });
+  window.setTimeout(() => {
+    if (sprite && sprite.dataset.mood === 'happy' && !APPS[currentApp].distracted) {
+      sprite.dataset.mood = 'idle';
+    }
+  }, 4200);
+}
+
+function scheduleNextMotivation(delayMs = 11000) {
+  clearTimeout(motivateTimer);
+  if (!motivateEnabled) return;
+  motivateTimer = window.setTimeout(() => {
+    sayMotivationalQuote();
+    scheduleNextMotivation(12000);
+  }, delayMs);
 }
 
 function syncSimulatorLabels() {
@@ -505,12 +643,16 @@ function syncSimulatorLabels() {
   const winTag = document.getElementById('simWinTag');
   const shieldBtn = document.getElementById('shieldToggleBtn');
   const shieldLabel = document.getElementById('shieldToggleLabel');
+  const motBtn = document.getElementById('motivateToggleBtn');
+  const motLabel = document.getElementById('motivateToggleLabel');
 
   if (statusPill) statusPill.dataset.state = distracted ? 'paused' : 'focus';
   if (statusLabel) statusLabel.textContent = tr(distracted ? 'simPaused' : 'simFocusing');
   if (winTag) winTag.textContent = tr(distracted ? 'tagBlocked' : 'tagAllowed');
   if (shieldBtn) shieldBtn.setAttribute('aria-pressed', String(shieldEnabled));
   if (shieldLabel) shieldLabel.textContent = tr(shieldEnabled ? 'shieldOn' : 'shieldOff');
+  if (motBtn) motBtn.setAttribute('aria-pressed', String(motivateEnabled));
+  if (motLabel) motLabel.textContent = tr(motivateEnabled ? 'motivateOn' : 'motivateOff');
 }
 
 function openSimApp(appId) {
@@ -551,34 +693,41 @@ function openSimApp(appId) {
   syncSimulatorLabels();
 
   if (info.distracted) {
-    positionPet('nudge');
-    if (shieldEnabled) {
-      if (sprite) sprite.dataset.mood = 'annoyed';
-      pulseIsland(tr('islandShielded'), 'shield', 2800);
-      showPetBubble(tr('nudgeShielded'), { actions: false, duration: 2400 });
-      shieldTimer = window.setTimeout(() => {
-        if (win) win.classList.add('minimizing');
-        window.setTimeout(() => {
-          openSimApp(lastFocusApp);
-          if (sprite) sprite.dataset.mood = 'happy';
-          spawnHearts();
+    clearTimeout(motivateTimer);
+    if (sprite) sprite.dataset.mood = appId === 'youtube' ? 'alert' : 'annoyed';
+    pulseIsland(tr(shieldEnabled ? 'islandShielded' : 'islandPaused'), shieldEnabled ? 'shield' : 'alert', 2800);
+
+    // Walk across the screen from the corner into the center spotlight, THEN speak!
+    walkPetTo('spotlight', () => {
+      if (!APPS[currentApp].distracted) return;
+      if (shieldEnabled) {
+        if (sprite) sprite.dataset.mood = 'annoyed';
+        showPetBubble(tr('nudgeShielded'), { actions: false, duration: 2200, kind: 'nudge' });
+        shieldTimer = window.setTimeout(() => {
+          if (win) win.classList.add('minimizing');
           window.setTimeout(() => {
-            if (sprite && !APPS[currentApp].distracted) sprite.dataset.mood = 'idle';
-          }, 1400);
-        }, 380);
-      }, 650);
-    } else {
-      if (sprite) sprite.dataset.mood = appId === 'youtube' ? 'alert' : 'annoyed';
-      pulseIsland(tr('islandPaused'), 'alert', 2400);
-      showPetBubble(tr(appId === 'youtube' ? 'nudgeYoutube' : 'nudgeDiscord'), {
-        actions: true,
-        duration: 0,
-      });
-    }
+            openSimApp(lastFocusApp);
+            if (sprite) sprite.dataset.mood = 'happy';
+            spawnHearts();
+            window.setTimeout(() => {
+              if (sprite && !APPS[currentApp].distracted) sprite.dataset.mood = 'idle';
+            }, 1400);
+          }, 360);
+        }, 520);
+      } else {
+        showPetBubble(tr(appId === 'youtube' ? 'nudgeYoutube' : 'nudgeDiscord'), {
+          actions: true,
+          duration: 0,
+          kind: 'nudge',
+        });
+      }
+    });
   } else {
-    positionPet('rest');
     hidePetBubble();
-    if (sprite) sprite.dataset.mood = 'idle';
+    walkPetTo('rest', () => {
+      if (sprite && !APPS[currentApp].distracted) sprite.dataset.mood = 'idle';
+      scheduleNextMotivation(9000);
+    });
   }
 }
 
@@ -709,6 +858,7 @@ function initDesktopPetDrag() {
     const nextTop = Math.max(54, Math.min(maxY, origTop + dy));
     pet.style.left = `${nextLeft}px`;
     pet.style.top = `${nextTop}px`;
+    pet.dataset.edge = nextLeft > stage.clientWidth - 210 ? 'right' : 'center';
   });
 
   btn.addEventListener('pointerup', (e) => {
@@ -771,6 +921,17 @@ function init() {
   });
 
   document.getElementById('shieldToggleBtn')?.addEventListener('click', () => toggleShield());
+  document.getElementById('motivateToggleBtn')?.addEventListener('click', () => {
+    motivateEnabled = !motivateEnabled;
+    syncSimulatorLabels();
+    if (motivateEnabled) {
+      sayMotivationalQuote();
+      scheduleNextMotivation(12000);
+    } else {
+      clearTimeout(motivateTimer);
+      if (!APPS[currentApp].distracted) hidePetBubble();
+    }
+  });
   document.getElementById('dockCelebrateBtn')?.addEventListener('click', triggerCelebrate);
 
   document.getElementById('wallpaperBtn')?.addEventListener('click', () => {
@@ -796,6 +957,8 @@ function init() {
   });
 
   initDesktopPetDrag();
+  positionPet('rest');
+  scheduleNextMotivation(2400);
   window.addEventListener('resize', clampPetOnResize);
 }
 

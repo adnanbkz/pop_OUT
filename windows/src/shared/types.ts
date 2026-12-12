@@ -3,7 +3,7 @@
 
 export type Lang = 'en' | 'zh' | 'es' | 'ar' | 'fr';
 
-export type Theme = 'auto' | 'obsidian' | 'paper' | 'forest' | 'sakura';
+export type Theme = 'auto' | 'obsidian' | 'paper' | 'forest' | 'sakura' | 'butter' | 'matcha';
 
 export type AmbientSound = 'off' | 'rain' | 'brown' | 'drone';
 
@@ -79,10 +79,16 @@ export interface Settings {
   overlayCorner: OverlayCorner;
   /** Keep the draggable companion always visible on the Windows desktop (Codex Pet style). */
   desktopPetEnabled: boolean;
-  /** Visual size of the floating desktop pet (sm=76px, md=96px, lg=120px). */
+  /** Visual size of the floating desktop pet (sm=68px, md=92px, lg=116px). */
   petSize: PetSize;
   /** Saved physical screen anchor (x, y) when the user drags the pet on the desktop. */
   petPosition: PetPosition | null;
+  /** Periodic motivational bubble interval in minutes (0 = off, 5, 15, 30). */
+  motivationIntervalMin: number;
+  /** Optional custom user motivational phrases (falls back to localized built-in pool when empty). */
+  motivationPhrases: string[];
+  /** Walk smoothly across the screen from the edge/corner toward center when distracted. */
+  walkOnDistraction: boolean;
   /** Play subtle offline synthesized chimes for nudges and milestones. */
   soundEnabled: boolean;
   /** Optional offline synthesized focus soundscape (off by default). */
@@ -225,6 +231,10 @@ export interface OverlayPayload {
   /** Auto-hide bubble after this many seconds (0 = stay until dismissed). */
   autoHide: number;
   soundEnabled: boolean;
+  /** When true, pet walks smoothly across the monitor toward center before showing its message bubble. */
+  walkIn?: boolean;
+  /** Bubble category for visual tinting & behavior. */
+  kind?: 'nudge' | 'motivate' | 'milestone' | 'done' | 'back';
 }
 
 export interface PersistedState {
