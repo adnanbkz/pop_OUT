@@ -178,6 +178,8 @@ class FloatingPetOverlay(
             spriteView = null
             timerPillView = null
             layoutParams = null
+            // The next show() builds a brand-new sprite view with no bitmap, so forget which pet was loaded.
+            currentPetId = ""
         }
     }
 
@@ -358,7 +360,7 @@ class FloatingPetOverlay(
 
     private fun updatePetAndSize(pet: PetDescriptor, customSpriteFile: File?, size: PetSize) {
         val sView = spriteView ?: return
-        if (currentPetId != pet.id) {
+        if (SpriteSlot.needsBitmap(currentPetId, pet.id, sView.hasBitmap)) {
             currentPetId = pet.id
             val bmp = loadSpriteBitmap(pet, customSpriteFile)
             sView.setBitmap(bmp, pixelated = pet.pixelated)
@@ -445,6 +447,8 @@ class FloatingPetOverlay(
             style = Paint.Style.FILL
         }
         private val heartPath = Path()
+
+        val hasBitmap: Boolean get() = sheet != null
 
         private val ticker = object : Runnable {
             override fun run() {
@@ -555,4 +559,14 @@ class FloatingPetOverlay(
             canvas.drawPath(heartPath, heartPaint)
         }
     }
+}
+
+/** Pure decision about the overlay's sprite bitmap, kept apart so it can be unit-tested. */
+internal object SpriteSlot {
+    /**
+     * A view needs a bitmap when the pet changed, or when the view is new and still empty
+     * (for example after the overlay was hidden and shown again for the next session).
+     */
+    fun needsBitmap(loadedPetId: String, requestedPetId: String, viewHasBitmap: Boolean): Boolean =
+        !viewHasBitmap || loadedPetId != requestedPetId
 }
