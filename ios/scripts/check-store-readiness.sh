@@ -57,6 +57,17 @@ else
   fail "PopOut.entitlements must enable family-controls and both app configurations must use it"
 fi
 
+# The layout is phone-only and portrait. Declaring iPad without all four orientations fails
+# validation (ITMS-90474), so every bundle must say iPhone only.
+for bundle in "$APP" "$APP"/PlugIns/*.appex; do
+  family="$(plutil -extract UIDeviceFamily json -o - "$bundle/Info.plist" 2>/dev/null)"
+  if [ "$family" = "[1]" ]; then
+    pass "$(basename "$bundle") is iPhone only"
+  else
+    fail "$(basename "$bundle") UIDeviceFamily is ${family:-missing}, expected [1]"
+  fi
+done
+
 if [ "$problems" -gt 0 ]; then
   echo "$problems problem(s) found."
   exit 1
