@@ -1163,7 +1163,7 @@ function triggerCelebrate() {
   }, 2800);
 }
 
-function selectPet(petId, { pat = false } = {}) {
+function selectPet(petId) {
   if (!PET_NAMES[petId]) return;
   currentPet = petId;
   const sprite = document.getElementById('desktopPetSprite');
@@ -1175,8 +1175,39 @@ function selectPet(petId, { pat = false } = {}) {
     card.classList.toggle('selected', card.dataset.pickPet === petId);
     card.setAttribute('aria-pressed', String(card.dataset.pickPet === petId));
   });
+}
 
-  if (pat) patDesktopPet();
+// Picking a pet on the shelf plays its five moods right there, one after another, then settles back
+// on the mood chosen above the shelf. (The hero pet it used to pat is usually scrolled out of view.)
+const MOOD_TOUR = ['idle', 'happy', 'alert', 'annoyed', 'celebrate'];
+const MOOD_TOUR_MS = 700;
+let showcaseMood = 'idle';
+let moodTour = null;
+
+function playMoodTour(card) {
+  stopMoodTour();
+  const sprite = card.querySelector('.shelf-sprite');
+  if (!sprite || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  // Start with a mood that differs from the current one, so the click shows something at once;
+  // the current mood comes back at the end.
+  const steps = MOOD_TOUR.filter((mood) => mood !== showcaseMood);
+  moodTour = { sprite, timer: 0 };
+  const next = () => {
+    if (!steps.length) {
+      stopMoodTour();
+      return;
+    }
+    sprite.dataset.mood = steps.shift();
+    moodTour.timer = window.setTimeout(next, MOOD_TOUR_MS);
+  };
+  next();
+}
+
+function stopMoodTour() {
+  if (!moodTour) return;
+  clearTimeout(moodTour.timer);
+  moodTour.sprite.dataset.mood = showcaseMood;
+  moodTour = null;
 }
 
 function initDesktopPetDrag() {
@@ -1246,6 +1277,8 @@ function initDesktopPetDrag() {
 // ==================== PET SHELF FILTERS ====================
 
 function setShowcaseMood(mood) {
+  showcaseMood = mood;
+  stopMoodTour();
   document.querySelectorAll('.shelf-sprite').forEach((el) => {
     el.dataset.mood = mood;
   });
@@ -1408,7 +1441,8 @@ function init() {
   });
   document.querySelectorAll('[data-pick-pet]').forEach((card) => {
     card.addEventListener('click', () => {
-      selectPet(card.dataset.pickPet, { pat: true });
+      selectPet(card.dataset.pickPet);
+      playMoodTour(card);
     });
   });
 
