@@ -46,28 +46,62 @@ export function defaultPersistedState(): PersistedState {
 
 const LOCAL_STORAGE_KEY = 'pop_out_windows_preview_state_v1';
 
-export async function loadPersistedState(): Promise<PersistedState> {
+/** How the saved state was recovered, so the UI can tell the user (null = loaded normally). */
+export type StateRecovery = 'restoredBackup' | 'reset' | null;
+
+export interface LoadedPersistedState {
+  state: PersistedState;
+  recovery: StateRecovery;
+}
+
+/** Turn saved JSON into a full state, or null if it isn't usable (bad JSON or wrong shape). */
+export function parseSavedState(raw: string, defaults: PersistedState): PersistedState | null {
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+    return mergeState(defaults, parsed as Partial<PersistedState>);
+  } catch {
+    return null;
+  }
+}
+
+export async function loadPersistedState(): Promise<LoadedPersistedState> {
   const defaults = defaultPersistedState();
   if (isTauriEnv()) {
     try {
-      const raw = await invoke<string | null>('load_state');
-      if (raw) return mergeState(defaults, JSON.parse(raw) as Partial<PersistedState>);
+      // Rust already checked the JSON, fell back to state.json.bak and moved a damaged file aside.
+      const loaded = await invoke<{ json: string | null; recovery: StateRecovery }>('load_state');
+      if (!loaded.json) return { state: defaults, recovery: loaded.recovery ?? null };
+      const state = parseSavedState(loaded.json, defaults);
+      return state ? { state, recovery: loaded.recovery ?? null } : { state: defaults, recovery: 'reset' };
     } catch {
-      // Fall through to defaults
+      return { state: defaults, recovery: null };
     }
-    return defaults;
   }
+  let raw: string | null = null;
   try {
-    const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
-    if (raw) return mergeState(defaults, JSON.parse(raw) as Partial<PersistedState>);
+    raw = localStorage.getItem(LOCAL_STORAGE_KEY);
   } catch {
-    // Ignore storage errors
+    return { state: defaults, recovery: null };
   }
-  return defaults;
+  if (!raw) return { state: defaults, recovery: null };
+  const state = parseSavedState(raw, defaults);
+  if (state) return { state, recovery: null };
+  // Keep the damaged copy aside instead of letting the next save overwrite it.
+  try {
+    localStorage.setItem(`${LOCAL_STORAGE_KEY}_corrupt_${Date.now()}`, raw);
+    localStorage.removeItem(LOCAL_STORAGE_KEY);
+  } catch {
+    // Storage full or blocked: defaults still work for this run.
+  }
+  return { state: defaults, recovery: 'reset' };
 }
 
 function mergeState(base: PersistedState, saved: Partial<PersistedState>): PersistedState {
-  const rawPresets = saved.settings?.presets?.length ? saved.settings.presets : base.settings.presets;
+  const savedSettings =
+    saved.settings && typeof saved.settings === 'object' && !Array.isArray(saved.settings) ? saved.settings : undefined;
+  const rawPresets =
+    Array.isArray(savedSettings?.presets) && savedSettings.presets.length ? savedSettings.presets : base.settings.presets;
   const presets = rawPresets.map((p) => ({
     ...p,
     blockedIps: Array.isArray(p.blockedIps) ? p.blockedIps : [],
@@ -78,9 +112,9 @@ function mergeState(base: PersistedState, saved: Partial<PersistedState>): Persi
     version: 1,
     settings: {
       ...base.settings,
-      ...(saved.settings ?? {}),
-      motivationPhrases: Array.isArray(saved.settings?.motivationPhrases)
-        ? saved.settings.motivationPhrases
+      ...(savedSettings ?? {}),
+      motivationPhrases: Array.isArray(savedSettings?.motivationPhrases)
+        ? savedSettings.motivationPhrases
         : base.settings.motivationPhrases,
       presets,
     },

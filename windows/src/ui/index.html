@@ -144,6 +144,15 @@
         <button type="button" class="btn-solid sm" id="shieldRecoveryBtn" data-i18n="shieldRecoveryBtn"></button>
       </div>
 
+      <!-- One-off notices (e.g. saved data was recovered). Same look as the banner above. -->
+      <div class="shield-recovery-banner" id="appNoticeBanner" data-kind="info" role="status" hidden>
+        <div class="shield-recovery-left">
+          <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="7.6"/><path d="M10 9v4.6M10 6.4h.01"/></svg>
+          <span id="appNoticeText"></span>
+        </div>
+        <button type="button" class="btn-solid sm" id="appNoticeOkBtn" data-i18n="ok"></button>
+      </div>
+
       <!-- ==================== VIEW 1: FOCUS ==================== -->
       <section class="view active" id="view-focus">
         <!-- Setup State -->

@@ -197,6 +197,8 @@ const en = {
 
   // Overlay actions
   ok: 'Got it',
+  stateRestoredBackup: 'Your saved data was damaged, so pop_OUT loaded the last good copy.',
+  stateResetNotice: 'Your saved data couldn’t be read, so pop_OUT started with default settings. The damaged file was kept in pop_OUT’s data folder (state.corrupt-….json).',
   backToWork: "I'm back on it",
   allowOnce: 'Allow this session',
 
@@ -457,6 +459,8 @@ const zh: Record<Key, string> = {
   privacyBadge: '100% 本地运行 · 零网络请求 · Win32 事件驱动（近 0% CPU）',
 
   ok: '知道了',
+  stateRestoredBackup: '保存的数据已损坏，pop_OUT 已载入上一份完好的副本。',
+  stateResetNotice: '无法读取保存的数据，pop_OUT 已使用默认设置启动。损坏的文件已保留在 pop_OUT 的数据文件夹中（state.corrupt-….json）。',
   backToWork: '马上回到正轨',
   allowOnce: '本次会话允许',
 
@@ -714,6 +718,8 @@ const es: Record<Key, string> = {
   privacyBadge: '100% local · Cero conexiones · Eventos nativos Win32 (~0% CPU)',
 
   ok: 'Entendido',
+  stateRestoredBackup: 'Tus datos guardados estaban dañados, así que pop_OUT cargó la última copia buena.',
+  stateResetNotice: 'No se pudieron leer tus datos guardados, así que pop_OUT empezó con los ajustes por defecto. El archivo dañado se conservó en la carpeta de datos de pop_OUT (state.corrupt-….json).',
   backToWork: 'Vuelvo a lo mío',
   allowOnce: 'Permitir en esta sesión',
 
@@ -971,6 +977,8 @@ const ar: Record<Key, string> = {
   privacyBadge: 'محلي 100% · صفر اتصالات شبكة · أحداث Win32 الأصلية (~0% معالج)',
 
   ok: 'حسناً',
+  stateRestoredBackup: 'كانت بياناتك المحفوظة تالفة، لذا حمّل pop_OUT آخر نسخة سليمة.',
+  stateResetNotice: 'تعذّرت قراءة بياناتك المحفوظة، لذا بدأ pop_OUT بالإعدادات الافتراضية. احتُفظ بالملف التالف في مجلد بيانات pop_OUT ‏(state.corrupt-….json).',
   backToWork: 'عُدت إلى مهمتي',
   allowOnce: 'السماح لهذه الجلسة',
 
@@ -1228,6 +1236,8 @@ const fr: Record<Key, string> = {
   privacyBadge: '100% local · Zéro réseau · Événements Win32 natifs (~0% CPU)',
 
   ok: 'Compris',
+  stateRestoredBackup: 'Tes données enregistrées étaient abîmées : pop_OUT a chargé la dernière copie intacte.',
+  stateResetNotice: 'Impossible de lire tes données enregistrées : pop_OUT a démarré avec les réglages par défaut. Le fichier abîmé a été conservé dans le dossier de données de pop_OUT (state.corrupt-….json).',
   backToWork: 'J’y retourne',
   allowOnce: 'Autoriser pour cette session',
 

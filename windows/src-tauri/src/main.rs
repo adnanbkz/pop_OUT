@@ -30,7 +30,7 @@ struct OverlayActionEvent {
 }
 
 #[tauri::command]
-fn load_state(app: AppHandle) -> Result<Option<String>, String> {
+fn load_state(app: AppHandle) -> Result<storage::LoadedState, String> {
     let dir = app
         .path()
         .app_data_dir()

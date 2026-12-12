@@ -117,6 +117,8 @@ let lastShieldInterceptAt = 0;
 let lastShieldInterceptKey = '';
 let shieldNoticeMsg = '';
 let shieldNoticeTimer: number | undefined;
+/** One-off notice shown above the views until the user dismisses it. */
+let appNoticeKey: Key | null = null;
 
 function allPets(): StoredPet[] {
   return [...builtinPets, ...state.customPets];
@@ -2346,6 +2348,16 @@ async function toggleCompactMode(next: boolean): Promise<void> {
   renderFocusView();
 }
 
+function showAppNotice(key: Key): void {
+  appNoticeKey = key;
+  renderAppNotice();
+}
+
+function renderAppNotice(): void {
+  $('appNoticeBanner').hidden = appNoticeKey === null;
+  $('appNoticeText').textContent = appNoticeKey ? t(state.settings.lang, appNoticeKey) : '';
+}
+
 function renderAll(): void {
   applyTheme();
   applyTranslations();
@@ -2357,6 +2369,7 @@ function renderAll(): void {
   renderPetsView();
   renderInsights();
   renderSettingsView();
+  renderAppNotice();
   pushDesktopPetSync(true);
 }
 
@@ -2568,6 +2581,10 @@ function bindEvents(): void {
     }
   });
 
+  $('appNoticeOkBtn').onclick = () => {
+    appNoticeKey = null;
+    renderAppNotice();
+  };
   $('testOverlayBtn').onclick = () => void handleTestPop();
   $('promptPetName').oninput = updatePromptPreview;
   $('promptPetDesc').oninput = updatePromptPreview;
@@ -2787,7 +2804,11 @@ function bindEvents(): void {
 
 async function init(): Promise<void> {
   buildChronometerTicks();
-  [state, builtinPets] = await Promise.all([loadPersistedState(), loadBuiltinPets()]);
+  const [loaded, pets] = await Promise.all([loadPersistedState(), loadBuiltinPets()]);
+  state = loaded.state;
+  builtinPets = pets;
+  if (loaded.recovery === 'restoredBackup') appNoticeKey = 'stateRestoredBackup';
+  if (loaded.recovery === 'reset') appNoticeKey = 'stateResetNotice';
   shieldStatus = await getShieldStatus();
 
   selectedPresetId = state.lastPresetId || state.settings.presets[0]?.id || '';
