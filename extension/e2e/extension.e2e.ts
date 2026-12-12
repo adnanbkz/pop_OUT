@@ -114,6 +114,7 @@ after(async () => {
 });
 
 test('Settings warns about incognito, broken patterns and an empty preset list', async () => {
+  const initial = await state();
   const opt = await open(`chrome-extension://${extId}/options/options.html`);
   await opt.waitForSelector('.preset');
   assert.equal(await opt.isVisible('#incognitoTip'), true, 'incognito tip shown when not allowed');
@@ -127,12 +128,34 @@ test('Settings warns about incognito, broken patterns and an empty preset list',
   await sites.fill('github.com\nlocalhost:3000');
   assert.equal(await warning.isVisible(), false);
 
-  const initial = await state();
+  // Presets save themselves, but never as an empty list.
   while ((await opt.locator('.preset button.danger').count()) > 0) await opt.locator('.preset button.danger').first().click();
-  await opt.click('#savePresets');
-  assert.equal(await opt.isVisible('#presetError'), true, 'refuses to save no presets');
-  assert.deepEqual((await state()).settings, initial.settings, 'nothing was saved');
+  await waitFor('the warning', () => opt.isVisible('#presetError'), Boolean);
+  const saved = (await state()).settings?.presets;
+  assert.ok(saved === undefined || saved.length >= 1, 'an empty preset list is never saved');
   await opt.close();
+  await probe.evaluate((settings) => chrome.storage.local.set({ settings }), initial.settings);
+});
+
+// EXT-19: typed preset edits used to vanish when the language changed or the tab was closed.
+test('preset edits save themselves and survive a language switch and closing the tab', async () => {
+  const initial = await state();
+  const opt = await open(`chrome-extension://${extId}/options/options.html`);
+  await opt.waitForSelector('.preset');
+  await opt.locator('.preset textarea').first().fill('mail.google.com\nexample.org');
+  await opt.selectOption('#lang', 'es'); // straight away, before the 400 ms autosave
+  await waitFor('the Spanish page', () => opt.textContent('#addPreset'), (text) => text === 'Añadir preset');
+  assert.equal(await opt.locator('.preset textarea').first().inputValue(), 'mail.google.com\nexample.org', 'still on screen');
+  assert.equal(await opt.locator('.preset .top input:not(.emoji)').first().inputValue(), 'Trabajo');
+  let s = await state();
+  assert.deepEqual(s.settings.presets[0].sites, ['mail.google.com', 'example.org'], 'and saved');
+  assert.equal(s.settings.lang, 'es');
+
+  await opt.locator('.preset textarea').nth(1).fill('wikipedia.org');
+  await opt.close(); // within the 400 ms: leaving the page saves it
+  s = await waitFor('the save on close', state, (v) => v.settings.presets[1].sites.join() === 'wikipedia.org', 3_000);
+  assert.equal(s.settings.presets.length, 3);
+  await probe.evaluate((settings) => chrome.storage.local.set({ settings }), initial.settings);
 });
 
 test('the popup falls back to the first preset when the last one was deleted', async () => {

@@ -36,6 +36,8 @@ function bindGeneral(): void {
   idle.value = String(settings.idleMinutes);
 
   lang.onchange = async () => {
+    // Edits still waiting to be saved go first: the cards are drawn again in the new language.
+    await flushPresets();
     settings.lang = lang.value as Settings['lang'];
     await saveSettings(settings);
     renderAll();
@@ -81,7 +83,12 @@ function presetCard(p: Preset): HTMLElement {
     el('label', { className: 'check' }, outside, t(lang, 'countOutside')),
   );
   card.dataset.id = p.id;
-  remove.onclick = () => card.remove();
+  // Every change in the card (typing, the checkbox) is saved shortly after.
+  card.addEventListener('input', schedulePresetSave);
+  remove.onclick = () => {
+    card.remove();
+    schedulePresetSave();
+  };
   // Say right away when a line can never match, instead of nagging on the user's own work later.
   const check = () => {
     const bad = splitSites(sites.value).filter(isBrokenPattern);
@@ -103,31 +110,61 @@ function renderPresets(): void {
 }
 
 function readPresets(): Preset[] {
-  return [...document.querySelectorAll<HTMLElement>('.preset')].map((card) => {
+  return [...document.querySelectorAll<HTMLElement>('.preset')].flatMap((card) => {
     const [emoji, name] = card.querySelectorAll<HTMLInputElement>('.top input');
     const sites = splitSites(card.querySelector('textarea')!.value).map(normalizePattern).filter(Boolean);
     const outside = card.querySelector<HTMLInputElement>('input[type=checkbox]')!.checked;
+    // A card just added and still empty isn't a preset yet.
+    if (!card.dataset.id && !name.value.trim() && !sites.length) return [];
     const label = name.value.trim() || t(settings.lang, 'presetFallback');
-    return { id: card.dataset.id || slug(label) + '-' + Date.now().toString(36), name: label, emoji: emoji.value || '⭐', sites, countOutsideBrowser: outside };
+    // The id is fixed the first time the card is saved, so later saves update the same preset.
+    card.dataset.id ||= slug(label) + '-' + Date.now().toString(36);
+    return [{ id: card.dataset.id, name: label, emoji: emoji.value || '⭐', sites, countOutsideBrowser: outside }];
   });
+}
+
+// Presets save themselves, like every other setting on this page: 400 ms after the last
+// change, so a burst of typing is one write. Nothing is lost by switching the language
+// or closing the tab.
+let presetTimer: number | undefined;
+let savedTimer: number | undefined;
+
+function schedulePresetSave(): void {
+  clearTimeout(presetTimer);
+  presetTimer = window.setTimeout(() => void savePresets(), 400);
+}
+
+async function savePresets(): Promise<void> {
+  clearTimeout(presetTimer);
+  presetTimer = undefined;
+  const presets = readPresets();
+  // With no preset there is nothing to start a session with.
+  $('presetError').hidden = presets.length > 0;
+  if (!presets.length) return;
+  settings.presets = presets;
+  await saveSettings(settings);
+  const msg = $('savedMsg');
+  msg.hidden = false;
+  clearTimeout(savedTimer);
+  savedTimer = window.setTimeout(() => (msg.hidden = true), 1500);
+}
+
+/** Save now if a change is still waiting for its 400 ms. */
+async function flushPresets(): Promise<void> {
+  if (presetTimer !== undefined) await savePresets();
 }
 
 function bindPresets(): void {
   $('addPreset').onclick = () => {
-    $('presets').append(presetCard({ id: '', name: '', emoji: '⭐', sites: [], countOutsideBrowser: false }));
+    const card = presetCard({ id: '', name: '', emoji: '⭐', sites: [], countOutsideBrowser: false });
+    $('presets').append(card);
+    card.querySelector<HTMLInputElement>('.top input:not(.emoji)')?.focus();
   };
-  $('savePresets').onclick = async () => {
-    const presets = readPresets();
-    // With no preset there is nothing to start a session with.
-    $('presetError').hidden = presets.length > 0;
-    if (!presets.length) return;
-    settings.presets = presets;
-    await saveSettings(settings);
-    renderPresets();
-    const msg = $('savedMsg');
-    msg.hidden = false;
-    setTimeout(() => (msg.hidden = true), 1500);
-  };
+  // Leaving the page (closing the tab, switching away) saves a change still waiting.
+  window.addEventListener('pagehide', () => void flushPresets());
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) void flushPresets();
+  });
 }
 
 // ---------- pets ----------
