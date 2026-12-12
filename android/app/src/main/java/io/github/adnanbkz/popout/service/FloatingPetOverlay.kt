@@ -843,8 +843,9 @@ internal object OverlayViews {
                 0, inset, 0, inset
             )
             // After the background: setting one replaces the padding with the drawable's own, which
-            // has no sides, and the label ran into the pill's edges.
-            setPadding(dp(11), inset, dp(11), inset)
+            // has no sides, and the label ran into the pill's edges. 9dp keeps all three English
+            // buttons on one line in the bubble; longer ones wrap (see ActionsRow).
+            setPadding(dp(9), inset, dp(9), inset)
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
