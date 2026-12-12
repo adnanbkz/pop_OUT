@@ -113,6 +113,13 @@ jobs:
           fi
       - run: npm ci
       - run: npm test
+      # The focus detector is Rust: test it and keep it lint-clean, like the Windows app's CI does.
+      - name: Rust tests and lints
+        working-directory: desktop/src-tauri
+        run: |
+          rustup component add clippy
+          cargo test --locked
+          cargo clippy --locked --all-targets -- -D warnings
       - name: Build the .deb
         run: npm run build
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
