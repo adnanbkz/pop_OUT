@@ -958,7 +958,8 @@ function clampPetOnResize() {
 }
 
 function sayMotivationalQuote() {
-  if (!motivateEnabled || APPS[currentApp].distracted) return;
+  // Quietly wait at "Done": the goal message stays, and quotes come back with the next session.
+  if (!motivateEnabled || goalDone || APPS[currentApp].distracted) return;
   const sprite = document.getElementById('desktopPetSprite');
   const key = `motivate${(motivateIdx % 4) + 1}`;
   motivateIdx += 1;
@@ -973,8 +974,9 @@ function sayMotivationalQuote() {
 
 function scheduleNextMotivation(delayMs = 11000) {
   clearTimeout(motivateTimer);
-  // No quotes while the simulator is off screen or the tab is hidden (see startSimTimers).
-  if (!motivateEnabled || !simTimersOn) return;
+  // No quotes while the simulator is off screen or the tab is hidden (see startSimTimers), or once
+  // the goal is reached (openSimApp starts them again with the next session).
+  if (!motivateEnabled || goalDone || !simTimersOn) return;
   motivateTimer = window.setTimeout(() => {
     sayMotivationalQuote();
     scheduleNextMotivation(12000);
@@ -1145,6 +1147,8 @@ function patDesktopPet() {
 function triggerCelebrate() {
   if (APPS[currentApp].distracted) openSimApp(lastFocusApp);
   goalDone = true;
+  // A quote already on its way would replace the goal message and its party mood.
+  clearTimeout(motivateTimer);
   remainingSec = 0;
   renderTimer();
   syncSimulatorLabels();

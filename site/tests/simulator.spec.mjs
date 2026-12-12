@@ -20,6 +20,39 @@ test('reaching the goal stops the countdown at 00:00 until the next app switch (
   await expect.poll(() => timer(page), { timeout: 3000 }).not.toBe('25:00');
 });
 
+test('reaching the goal pauses the quotes until the next session (R1-1)', async ({ page }) => {
+  const start = new Date('2026-12-01T09:00:00');
+  await page.clock.install({ time: start });
+  await page.goto(SITE);
+  const i18n = await readI18n(page);
+  await expect.poll(() => page.evaluate(() => simTimersOn)).toBe(true); // eslint-disable-line no-undef
+  // Freeze time, then restart the quote schedule from a known point: reopening the current app
+  // brings a quote 9 s later, then one every 12 s.
+  await page.clock.pauseAt(new Date(start.getTime() + 60_000));
+  await page.click('[data-dock-app="code"]');
+  const bubble = page.locator('#petBubble');
+  const mood = () => page.getAttribute('#desktopPetSprite', 'data-mood');
+  await page.clock.runFor(9_100);
+  await expect(bubble).toHaveAttribute('data-kind', 'motivate');
+  // Reach the goal 10.5 s after that quote, so the next one is due 1.5 s later.
+  await page.clock.runFor(10_500);
+  await page.click('#dockCelebrateBtn');
+  await page.clock.runFor(2_000);
+  await expect(page.locator('#petBubbleText')).toHaveText(i18n.en.nudgeGoal);
+  expect(await mood()).toBe('celebrate');
+  // Long after, the simulator still rests at "Done" with no new quote.
+  await page.clock.runFor(14_000);
+  await expect(bubble).toBeHidden();
+  await expect(page.locator('#simStatusLabel')).toHaveText(i18n.en.simDone);
+  expect(await mood()).toBe('idle');
+  // The next session brings the quotes back.
+  await page.click('[data-dock-app="figma"]');
+  await expect(page.locator('#simTimer')).toHaveText('25:00');
+  await page.clock.runFor(9_100);
+  await expect(bubble).toBeVisible();
+  await expect(bubble).toHaveAttribute('data-kind', 'motivate');
+});
+
 test('the countdown celebrates at zero instead of silently wrapping (SIT-17)', async ({ page }) => {
   await page.goto(SITE);
   const i18n = await readI18n(page);
