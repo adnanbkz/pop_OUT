@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 import PopOutCore
 import SwiftUI
@@ -26,6 +27,7 @@ final class AppRuntime: ObservableObject {
     let liveActivity = LiveActivityManager()
 
     private var lastDiskFlushAt: Date = .distantPast
+    private var permissionWatchers: Set<AnyCancellable> = []
     private var tickTimer: Timer?
     private var isForeground = false
 
@@ -36,6 +38,16 @@ final class AppRuntime: ObservableObject {
         liveActivity.refreshAvailability()
         // Restores a session iOS ended in the background, or cleans up after one that was lost.
         send(.launch)
+        // Granting Screen Time or notifications mid-session shields the apps and schedules the
+        // alerts at once, and redraws the status chips that read these managers.
+        // (@Published fires before the value changes, so the work runs on the next main-loop turn.)
+        Publishers.Merge(
+            screenTime.$authorized.removeDuplicates().dropFirst().map { _ in () },
+            notifications.$authorized.removeDuplicates().dropFirst().map { _ in () }
+        )
+        .receive(on: RunLoop.main)
+        .sink { [weak self] in self?.permissionsChanged() }
+        .store(in: &permissionWatchers)
         #if DEBUG
         applyLaunchArgumentsIfPresent()
         #endif
@@ -57,6 +69,15 @@ final class AppRuntime: ObservableObject {
     /// The profile the running session uses, which may differ from the selected one.
     var sessionPreset: Preset {
         SessionFlow.sessionPreset(state: state, session: session)
+    }
+
+    /// Whether the running session's apps are really shielded, and if not, why.
+    var shieldStatus: ShieldStatus {
+        ShieldStatus.resolve(
+            mode: sessionPreset.blockMode,
+            authorized: screenTime.authorized,
+            selectedCount: screenTime.selectedNativeCount
+        )
     }
 
     var insights: InsightsSummary {
@@ -103,6 +124,11 @@ final class AppRuntime: ObservableObject {
         if session.active && session.presetId == id {
             send(.refresh)
         }
+    }
+
+    private func permissionsChanged() {
+        objectWillChange.send()
+        if session.active { send(.refresh) }
     }
 
     /// The apps picked for Screen Time changed: a running session shields the new ones.

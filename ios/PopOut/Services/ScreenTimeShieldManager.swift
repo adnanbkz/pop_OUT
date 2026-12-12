@@ -118,8 +118,8 @@ final class ScreenTimeShieldManager: ObservableObject {
             : activitySelection.webDomainTokens
         shieldActive = selectedNativeCount > 0
         #else
-        // Simulator / unsigned build: reflect shield state cleanly in UI without crashing
-        shieldActive = (mode != .gentle)
+        // The Simulator can't shield anything, so say so instead of pretending.
+        shieldActive = false
         #endif
     }
 

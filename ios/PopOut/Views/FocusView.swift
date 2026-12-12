@@ -243,7 +243,8 @@ struct FocusView: View {
         let onBreak = session.breakUntilMs > nowMs
         // The running session's own profile, even if another one is selected in Profiles.
         let preset = runtime.sessionPreset
-        let shieldOn = runtime.screenTime.shieldActive || preset.blockMode != .gentle
+        // Shields are lifted during a break, so the chip only speaks for focus time.
+        let shieldStatus: ShieldStatus = onBreak ? .off : runtime.shieldStatus
 
         VStack(spacing: 14) {
             HStack {
@@ -256,19 +257,7 @@ struct FocusView: View {
 
                 Spacer()
 
-                if shieldOn {
-                    HStack(spacing: 5) {
-                        Image(systemName: "shield.lefthalf.filled")
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(palette.accent)
-                        Text(I18n.t(lang, "focus_shield_on"))
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(palette.accent)
-                    }
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 6)
-                    .background(Capsule().fill(palette.accentContainer))
-                }
+                shieldChip(shieldStatus)
             }
 
             ChronometerRing(
@@ -361,6 +350,52 @@ struct FocusView: View {
                 .background(Capsule().fill(palette.danger))
             }
             .buttonStyle(.plain)
+        }
+    }
+
+    /// "Shield On" only when apps are really shielded; otherwise says what is missing and
+    /// leads to the fix (the Screen Time permission, or picking apps in Profiles).
+    @ViewBuilder
+    private func shieldChip(_ status: ShieldStatus) -> some View {
+        switch status {
+        case .active:
+            HStack(spacing: 5) {
+                Image(systemName: "shield.lefthalf.filled")
+                    .font(.system(size: 12, weight: .semibold))
+                Text(I18n.t(lang, "focus_shield_on"))
+                    .font(.system(size: 12, weight: .semibold))
+            }
+            .foregroundStyle(palette.accent)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(Capsule().fill(palette.accentContainer))
+        case .needsPermission, .noAppsSelected:
+            Button {
+                runtime.triggerSelectionHaptic()
+                if status == .needsPermission {
+                    showPermissionsSheet = true
+                } else {
+                    runtime.selectedTab = .presets
+                }
+            } label: {
+                HStack(spacing: 5) {
+                    Image(systemName: "exclamationmark.shield")
+                        .font(.system(size: 12, weight: .semibold))
+                    Text(I18n.t(lang, status == .needsPermission ? "shield_off_setup" : "shield_off_pick_apps"))
+                        .font(.system(size: 12, weight: .semibold))
+                        .lineLimit(1)
+                }
+                .foregroundStyle(palette.warning)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .background(Capsule().fill(palette.surfaceElevated))
+                .overlay(Capsule().strokeBorder(palette.warning.opacity(0.45), lineWidth: 1))
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        case .off:
+            EmptyView()
         }
     }
 
