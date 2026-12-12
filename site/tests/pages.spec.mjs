@@ -30,7 +30,7 @@ test('published: the demo leads to the site downloads and back (SIT-14)', async 
 
 test('repository layout: the demo wordmark and Download button lead to the site (SIT-14)', async ({ page }) => {
   await page.goto('/demo/index.html');
-  const wordmark = page.locator('header .wordmark');
+  const wordmark = page.locator('header .nav-brand');
   await wordmark.click();
   await page.waitForURL(/\/site\/index\.html/);
   await page.goBack();

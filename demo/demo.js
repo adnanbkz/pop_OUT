@@ -8,6 +8,8 @@ const text = {
     metaDesc: 'Try pop_OUT, the local, open-source focus timer with a pet, right in your browser.',
     skip: 'Skip to demo',
     nav: 'Main navigation',
+    home: 'pop_OUT home',
+    navDownload: 'Download',
     language: 'Language',
     demo: 'Demo',
     how: 'How it works',
@@ -54,6 +56,8 @@ const text = {
     metaDesc: 'Prueba pop_OUT, el temporizador de concentración local y de código abierto con una mascota, en tu navegador.',
     skip: 'Saltar a la demo',
     nav: 'Navegación principal',
+    home: 'Inicio de pop_OUT',
+    navDownload: 'Descargar',
     language: 'Idioma',
     demo: 'Demo',
     how: 'Cómo funciona',
@@ -100,6 +104,8 @@ const text = {
     metaDesc: '在浏览器里试试 pop_OUT：本地运行、开源、带宠物的专注计时器。',
     skip: '跳到演示',
     nav: '主导航',
+    home: 'pop_OUT 首页',
+    navDownload: '下载',
     language: '语言',
     demo: '演示',
     how: '工作原理',
@@ -146,6 +152,8 @@ const text = {
     metaDesc: 'جرّب pop_OUT، مؤقّت التركيز المحلي ومفتوح المصدر مع مرافق، في متصفحك مباشرة.',
     skip: 'انتقل إلى العرض',
     nav: 'التنقل الرئيسي',
+    home: 'الصفحة الرئيسية لـ pop_OUT',
+    navDownload: 'تنزيل',
     language: 'اللغة',
     demo: 'العرض',
     how: 'كيف يعمل',
@@ -192,6 +200,8 @@ const text = {
     metaDesc: 'Essaie pop_OUT, le minuteur de focus local et open source avec un compagnon, directement dans ton navigateur.',
     skip: 'Aller à la démo',
     nav: 'Navigation principale',
+    home: 'Accueil pop_OUT',
+    navDownload: 'Télécharger',
     language: 'Langue',
     demo: 'Démo',
     how: 'Fonctionnement',
@@ -271,6 +281,7 @@ const caption = document.getElementById('caption');
 const simStatus = document.getElementById('sim-status');
 const speech = document.getElementById('pet-speech');
 const host = document.getElementById('host');
+const pip = document.getElementById('pip');
 
 const goalMs = 25 * 60_000;
 let locale = pickLocale();
@@ -331,6 +342,8 @@ function render() {
   simStatus.textContent = completed ? copy.done : copy[scenario];
   speech.textContent = completed ? copy.doneSpeech : copy[scenario + 'Speech'];
   host.textContent = scenario === 'drift' ? copy.driftHost : copy.projectHost;
+  // Pip's mood row on the site's sprite sheet: calm, alert when you drift, happy when you're back.
+  pip.dataset.mood = completed ? 'celebrate' : running ? { focus: 'idle', drift: 'alert', return: 'happy' }[scenario] : 'idle';
   for (const button of modeButtons) {
     button.setAttribute('aria-pressed', String(button.dataset.mode === scenario));
   }
@@ -440,5 +453,13 @@ stage.addEventListener('pointermove', (event) => {
   orient(pitch - y * 8, yaw + x * 12);
 });
 stage.addEventListener('pointerleave', () => orient(...viewpoints[angle]));
+
+// Pip's frames are a background-position animation, which costs work every frame; it pauses while
+// the scene is off screen (CSS: .is-offscreen). A page nobody is looking at should do nothing.
+if ('IntersectionObserver' in window) {
+  new IntersectionObserver((entries) => {
+    frame.classList.toggle('is-offscreen', !entries[entries.length - 1].isIntersecting);
+  }).observe(stage);
+}
 
 applyLocale(locale);
