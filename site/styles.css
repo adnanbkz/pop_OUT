@@ -1581,6 +1581,16 @@ a:focus-visible {
   unicode-bidi: isolate;
 }
 
+/* One-line install caveat from the release notes (unsigned builds, Firefox temporary add-on, Wayland). */
+.plat-note {
+  margin-top: 2px;
+  font-size: 0.68rem;
+  font-weight: 600;
+  line-height: 1.35;
+  color: rgba(255, 244, 232, 0.74);
+  text-wrap: balance;
+}
+
 .capsule-links {
   display: flex;
   flex-wrap: wrap;

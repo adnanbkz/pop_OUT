@@ -65,3 +65,18 @@ test('each pet badge matches the apps that really ship that pet (SIT-01)', async
     if (where === 'all') expect(linuxHasPet(id), `${id} in the Linux app`).toBe(true);
   }
 });
+
+test('the header says beta and every live download has an install note, in every language (SIT-02)', async ({ page }) => {
+  await page.goto(SITE);
+  const i18n = await readI18n(page);
+  expect(i18n.en.betaPill).toMatch(/beta/i);
+  for (const lang of LANGS) {
+    await setLang(page, lang);
+    const pill = (await page.textContent('.version-pill')).trim();
+    expect(pill, lang).toBe(i18n[lang].betaPill);
+    expect(pill.replace('v0.3', '').trim(), `${lang} pill says more than the version`).not.toBe('');
+    const notes = await page.$$eval('.platform-tile:not(.is-soon)', (tiles) => tiles.map((t) => t.querySelector('.plat-note')?.textContent.trim() || ''));
+    expect(notes.length, lang).toBeGreaterThan(0);
+    for (const note of notes) expect(note, lang).not.toBe('');
+  }
+});
