@@ -4,7 +4,7 @@ import SwiftUI
 import UIKit
 
 struct PetsView: View {
-    @ObservedObject var runtime: AppRuntime
+    let runtime: AppRuntime
 
     @Environment(\.palette) private var palette
     @Environment(\.appLang) private var lang
@@ -48,7 +48,7 @@ struct PetsView: View {
                         customURL: runtime.customSpriteURL(for: runtime.activePet),
                         mood: previewMood,
                         size: 136,
-                        draggable: runtime.state.settings.floatingPetEnabled
+                        draggable: runtime.settings.floatingPetEnabled
                     ) {
                         runtime.triggerSelectionHaptic()
                     }
@@ -155,7 +155,7 @@ struct PetsView: View {
                 // Dynamic Island + Draggable Pet Native Controls
                 VStack(spacing: 14) {
                     Toggle(isOn: Binding(
-                        get: { runtime.state.settings.liveActivityEnabled },
+                        get: { runtime.settings.liveActivityEnabled },
                         set: { val in runtime.updateSettings { $0.liveActivityEnabled = val } }
                     )) {
                         Text(I18n.t(lang, "pets_island_title"))
@@ -167,7 +167,7 @@ struct PetsView: View {
                     Divider().overlay(palette.border)
 
                     Toggle(isOn: Binding(
-                        get: { runtime.state.settings.floatingPetEnabled },
+                        get: { runtime.settings.floatingPetEnabled },
                         set: { val in runtime.updateSettings { $0.floatingPetEnabled = val } }
                     )) {
                         Text(I18n.t(lang, "pets_floating_title"))

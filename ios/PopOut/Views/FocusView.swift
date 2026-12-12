@@ -2,7 +2,7 @@ import PopOutCore
 import SwiftUI
 
 struct FocusView: View {
-    @ObservedObject var runtime: AppRuntime
+    let runtime: AppRuntime
     @Binding var showPermissionsSheet: Bool
 
     @Environment(\.palette) private var palette
@@ -65,9 +65,9 @@ struct FocusView: View {
                     .frame(minHeight: 40)
                 }
 
-                if runtime.session.active {
+                if runtime.sessionInfo.active {
                     runningSection
-                } else if runtime.session.completed, let summary = runtime.session.completedSummary {
+                } else if runtime.sessionInfo.completed, let summary = runtime.sessionInfo.completedSummary {
                     completedSection(summary: summary)
                 } else {
                     idleSection
@@ -94,7 +94,7 @@ struct FocusView: View {
                     .padding(.vertical, 4)
                     .background(Capsule().fill(palette.surfaceElevated))
                 Spacer()
-                if runtime.state.settings.liveActivityEnabled {
+                if runtime.settings.liveActivityEnabled {
                     HStack(spacing: 5) {
                         Image(systemName: "waveform.path.ecg")
                             .font(.system(size: 11, weight: .semibold))
@@ -114,7 +114,7 @@ struct FocusView: View {
                 customURL: runtime.customSpriteURL(for: runtime.activePet),
                 mood: .idle,
                 size: 96,
-                draggable: runtime.state.settings.floatingPetEnabled
+                draggable: runtime.settings.floatingPetEnabled
             ) {
                 runtime.triggerSelectionHaptic()
                 patCount += 1
@@ -183,7 +183,7 @@ struct FocusView: View {
 
         // 2-Column Visual Profile Bento Grid
         LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
-            ForEach(runtime.state.presets) { preset in
+            ForEach(runtime.presets) { preset in
                 PresetBentoCard(
                     preset: preset,
                     title: runtime.localizedPresetTitle(preset),
@@ -239,9 +239,9 @@ struct FocusView: View {
     // MARK: - Active Running Chronometer State
     @ViewBuilder
     private var runningSection: some View {
-        let session = runtime.session
-        let remaining = max(0, session.durationSec - session.focusedSec)
-        let progress = session.durationSec > 0 ? Double(session.focusedSec) / Double(session.durationSec) : 0
+        // Reads only SessionInfo: the per-second numbers are in RunningClock, so a tick redraws
+        // the clock and nothing else.
+        let session = runtime.sessionInfo
         let nowMs = Int64(Date().timeIntervalSince1970 * 1000)
         let onBreak = session.breakUntilMs > nowMs
         // The running session's own profile, even if another one is selected in Profiles.
@@ -267,27 +267,7 @@ struct FocusView: View {
                 shieldChip(shieldStatus)
             }
 
-            ChronometerRing(
-                progress: progress,
-                size: 256,
-                accentColor: onBreak ? palette.warning : palette.accent
-            ) {
-                VStack(spacing: 2) {
-                    PetSpriteView(
-                        pet: runtime.activePet,
-                        customURL: runtime.customSpriteURL(for: runtime.activePet),
-                        mood: mood,
-                        size: 76
-                    )
-                    Text(FocusEngine.formatDurationMmSs(remaining))
-                        .font(.system(size: 40, weight: .bold))
-                        .monospacedDigit()
-                        .foregroundStyle(palette.textPrimary)
-                    Text(I18n.t(lang, onBreak ? "focus_on_break" : "focus_remaining"))
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(onBreak ? palette.warning : palette.textMuted)
-                }
-            }
+            RunningClock(runtime: runtime, onBreak: onBreak, mood: mood)
             .overlay(alignment: .top) {
                 if let spokenNotice {
                     PetSpeechBubble(notice: spokenNotice)
@@ -479,6 +459,44 @@ struct FocusView: View {
             RoundedRectangle(cornerRadius: 20, style: .continuous)
                 .strokeBorder(palette.accent.opacity(0.5), lineWidth: 1.5)
         )
+    }
+}
+
+/// The ring and the countdown: the only part of the screen that reads the session's per-second
+/// numbers, so it is the only part the once-a-second tick redraws.
+private struct RunningClock: View {
+    let runtime: AppRuntime
+    let onBreak: Bool
+    let mood: Mood
+
+    @Environment(\.palette) private var palette
+    @Environment(\.appLang) private var lang
+
+    var body: some View {
+        let session = runtime.session
+        let remaining = max(0, session.durationSec - session.focusedSec)
+        let progress = session.durationSec > 0 ? Double(session.focusedSec) / Double(session.durationSec) : 0
+        ChronometerRing(
+            progress: progress,
+            size: 256,
+            accentColor: onBreak ? palette.warning : palette.accent
+        ) {
+            VStack(spacing: 2) {
+                PetSpriteView(
+                    pet: runtime.activePet,
+                    customURL: runtime.customSpriteURL(for: runtime.activePet),
+                    mood: mood,
+                    size: 76
+                )
+                Text(FocusEngine.formatDurationMmSs(remaining))
+                    .font(.system(size: 40, weight: .bold))
+                    .monospacedDigit()
+                    .foregroundStyle(palette.textPrimary)
+                Text(I18n.t(lang, onBreak ? "focus_on_break" : "focus_remaining"))
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(onBreak ? palette.warning : palette.textMuted)
+            }
+        }
     }
 }
 

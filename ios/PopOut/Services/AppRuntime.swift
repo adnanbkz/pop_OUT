@@ -1,5 +1,5 @@
-import Combine
 import Foundation
+import Observation
 import PopOutCore
 import SwiftUI
 import UIKit
@@ -14,63 +14,141 @@ enum AppTab: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 }
 
+/// The parts of the session that change only on real events (start, break, end, a new profile).
+/// Screens that don't show the clock read this, so the once-a-second tick doesn't redraw them.
+struct SessionInfo: Equatable {
+    var active: Bool
+    var completed: Bool
+    var task: String
+    var presetId: String
+    var durationSec: Int
+    var breakUntilMs: Int64
+    var completedSummary: SessionSummary?
+
+    init(_ session: FocusSession) {
+        active = session.active
+        completed = session.completed
+        task = session.task
+        presetId = session.presetId
+        durationSec = session.durationSec
+        breakUntilMs = session.breakUntilMs
+        completedSummary = session.completedSummary
+    }
+}
+
+/// The app's state and the bridge to iOS. It is @Observable, so each screen redraws only when
+/// a property it actually reads changes. The saved data is split into parts for that reason.
 @MainActor
-final class AppRuntime: ObservableObject {
-    @Published var state: PersistedState
-    @Published var session: FocusSession = FocusSession()
-    @Published var notice: OverlayNotice?
-    @Published var selectedTab: AppTab = .focus
+@Observable
+final class AppRuntime {
+    private(set) var settings: Settings
+    private(set) var presets: [Preset]
+    /// The profile selected in the app (for editing and for the next session).
+    private(set) var activePresetId: String
+    private(set) var customPets: [PetDescriptor]
+    /// The stats the screens show. While a session runs they are only refreshed when a number on
+    /// screen changes (whole minutes), not on every one-second tick.
+    private(set) var stats: [String: DailyStat]
+    private(set) var lastSessionSummary: SessionSummary?
+
+    /// The running session, updated every second while the app is open. Only the clock reads it.
+    private(set) var session = FocusSession()
+    /// Everything else the screens need from the session.
+    private(set) var sessionInfo = SessionInfo(FocusSession())
+    var notice: OverlayNotice?
+    var selectedTab: AppTab = .focus
 
     let store: LocalStore
     let notifications = NotificationManager()
     let screenTime = ScreenTimeShieldManager()
     let liveActivity = LiveActivityManager()
 
-    private var lastDiskFlushAt: Date = .distantPast
-    private var permissionWatchers: Set<AnyCancellable> = []
-    private var tickTimer: Timer?
-    private var isForeground = false
+    /// The exact stats (the shown ones may lag by up to a minute).
+    @ObservationIgnored private var exactStats: [String: DailyStat]
+    /// The session as last saved, which a relaunch restores.
+    @ObservationIgnored private var savedSession: FocusSession?
+    @ObservationIgnored private var lastDiskFlushAt: Date = .distantPast
+    @ObservationIgnored private var tickTimer: Timer?
+    @ObservationIgnored private var isForeground = false
+    /// The clock, replaceable in tests.
+    @ObservationIgnored var now: () -> Date = Date.init
 
     init(store: LocalStore = LocalStore()) {
         self.store = store
-        self.state = store.load(systemLang: Lang.fromPreferred(Locale.preferredLanguages))
+        let loaded = store.load(systemLang: Lang.fromPreferred(Locale.preferredLanguages))
+        settings = loaded.settings
+        presets = loaded.presets
+        activePresetId = loaded.activePresetId
+        customPets = loaded.customPets
+        stats = loaded.stats
+        exactStats = loaded.stats
+        lastSessionSummary = loaded.lastSessionSummary
+        savedSession = loaded.activeSession
         notifications.refreshStatus()
         screenTime.refreshStatus()
         liveActivity.refreshAvailability()
-        notifications.registerNextStepButtons(lang: state.settings.lang)
+        notifications.registerNextStepButtons(lang: settings.lang)
         // Restores a session iOS ended in the background, or cleans up after one that was lost.
         send(.launch)
         // Granting Screen Time or notifications mid-session shields the apps and schedules the
-        // alerts at once, and redraws the status chips that read these managers.
-        // (@Published fires before the value changes, so the work runs on the next main-loop turn.)
-        Publishers.Merge(
-            screenTime.$authorized.removeDuplicates().dropFirst().map { _ in () },
-            notifications.$authorized.removeDuplicates().dropFirst().map { _ in () }
-        )
-        .receive(on: RunLoop.main)
-        .sink { [weak self] in self?.permissionsChanged() }
-        .store(in: &permissionWatchers)
+        // alerts at once.
+        notifications.onAuthorizationChange = { [weak self] in self?.permissionsChanged() }
+        screenTime.onAuthorizationChange = { [weak self] in self?.permissionsChanged() }
         #if DEBUG
         applyLaunchArgumentsIfPresent()
         #endif
     }
 
+    /// Everything that is saved, put together.
+    var state: PersistedState {
+        PersistedState(
+            settings: settings,
+            presets: presets,
+            activePresetId: activePresetId,
+            customPets: customPets,
+            stats: exactStats,
+            lastSessionSummary: lastSessionSummary,
+            activeSession: savedSession
+        )
+    }
+
+    /// Takes over a new state, touching only the parts that changed so screens that don't read
+    /// them stay as they are. A tick only refreshes the shown stats when a shown number changed.
+    private func apply(_ new: PersistedState, fromTick: Bool = false) {
+        if new.settings != settings { settings = new.settings }
+        if new.presets != presets { presets = new.presets }
+        if new.activePresetId != activePresetId { activePresetId = new.activePresetId }
+        if new.customPets != customPets { customPets = new.customPets }
+        if new.lastSessionSummary != lastSessionSummary { lastSessionSummary = new.lastSessionSummary }
+        exactStats = new.stats
+        if new.stats != stats && !(fromTick && FocusEngine.statsLookTheSame(new.stats, stats)) {
+            stats = new.stats
+        }
+        savedSession = new.activeSession
+    }
+
+    private func setSession(_ new: FocusSession) {
+        if new != session { session = new }
+        let info = SessionInfo(new)
+        if info != sessionInfo { sessionInfo = info }
+    }
+
     var allPets: [PetDescriptor] {
-        AppCatalog.builtInPets + state.customPets
+        AppCatalog.builtInPets + customPets
     }
 
     var activePet: PetDescriptor {
-        allPets.first(where: { $0.id == state.settings.petId }) ?? AppCatalog.builtInPets[0]
+        allPets.first(where: { $0.id == settings.petId }) ?? AppCatalog.builtInPets[0]
     }
 
     /// The profile selected in the app (for editing and for the next session).
     var activePreset: Preset {
-        state.presets.first(where: { $0.id == state.activePresetId }) ?? state.presets[0]
+        presets.first(where: { $0.id == activePresetId }) ?? presets[0]
     }
 
     /// The profile the running session uses, which may differ from the selected one.
     var sessionPreset: Preset {
-        SessionFlow.sessionPreset(state: state, session: session)
+        SessionFlow.sessionPreset(presets: presets, activePresetId: activePresetId, sessionPresetId: sessionInfo.presetId)
     }
 
     /// Whether the running session's apps are really shielded, and if not, why.
@@ -83,7 +161,7 @@ final class AppRuntime: ObservableObject {
     }
 
     var insights: InsightsSummary {
-        FocusEngine.computeInsights(stats: state.stats, lang: state.settings.lang)
+        FocusEngine.computeInsights(stats: stats, lang: settings.lang, today: now())
     }
 
     func customSpriteURL(for pet: PetDescriptor) -> URL? {
@@ -92,15 +170,17 @@ final class AppRuntime: ObservableObject {
     }
 
     func saveNow() {
-        lastDiskFlushAt = Date()
+        lastDiskFlushAt = now()
         store.save(state)
     }
 
     func updateSettings(_ transform: (inout Settings) -> Void) {
-        let before = state.settings
-        transform(&state.settings)
+        let before = settings
+        var after = settings
+        transform(&after)
+        guard after != before else { return }
+        settings = after
         saveNow()
-        let after = state.settings
         if before.lang != after.lang {
             notifications.registerNextStepButtons(lang: after.lang)
         }
@@ -112,8 +192,8 @@ final class AppRuntime: ObservableObject {
 
     /// Selects a profile to edit and to use for the next session. A running session keeps its own.
     func selectPreset(_ id: String) {
-        guard state.presets.contains(where: { $0.id == id }) else { return }
-        state.activePresetId = id
+        guard presets.contains(where: { $0.id == id }) else { return }
+        activePresetId = id
         saveNow()
     }
 
@@ -123,8 +203,11 @@ final class AppRuntime: ObservableObject {
     }
 
     func updatePreset(_ id: String, _ transform: (inout Preset) -> Void) {
-        guard let idx = state.presets.firstIndex(where: { $0.id == id }) else { return }
-        transform(&state.presets[idx])
+        guard let idx = presets.firstIndex(where: { $0.id == id }) else { return }
+        var preset = presets[idx]
+        transform(&preset)
+        guard preset != presets[idx] else { return }
+        presets[idx] = preset
         saveNow()
         if session.active && session.presetId == id {
             send(.refresh)
@@ -143,7 +226,6 @@ final class AppRuntime: ObservableObject {
     }
 
     private func permissionsChanged() {
-        objectWillChange.send()
         if session.active { send(.refresh) }
     }
 
@@ -157,7 +239,7 @@ final class AppRuntime: ObservableObject {
         let clean = name.trimmingCharacters(in: .whitespacesAndNewlines)
         let preset = Preset(
             id: "custom_\(UUID().uuidString.prefix(8).lowercased())",
-            name: clean.isEmpty ? I18n.t(state.settings.lang, "preset_default_name") : String(clean.prefix(20)),
+            name: clean.isEmpty ? I18n.t(settings.lang, "preset_default_name") : String(clean.prefix(20)),
             iconKey: iconKey,
             accentHex: accentHex,
             allowApps: [],
@@ -166,27 +248,27 @@ final class AppRuntime: ObservableObject {
             blockIps: [],
             blockMode: .softApp
         )
-        state.presets.append(preset)
-        state.activePresetId = preset.id
+        presets.append(preset)
+        activePresetId = preset.id
         saveNow()
     }
 
     func deletePreset(_ id: String) {
-        guard state.presets.count > 1 else { return }
-        state.presets.removeAll { $0.id == id }
-        if state.activePresetId == id {
-            state.activePresetId = state.presets.first?.id ?? "code"
+        guard presets.count > 1 else { return }
+        presets.removeAll { $0.id == id }
+        if activePresetId == id {
+            activePresetId = presets.first?.id ?? "code"
         }
         saveNow()
     }
 
     func importCustomSprite(data: Data) {
         // Imported pets are numbered in the app's language ("Mascota 2").
-        let name = I18n.t(state.settings.lang, "pet_default_name")
-            .replacingOccurrences(of: "{n}", with: String(state.customPets.count + 1))
+        let name = I18n.t(settings.lang, "pet_default_name")
+            .replacingOccurrences(of: "{n}", with: String(customPets.count + 1))
         guard let created = store.importCustomSprite(data: data, name: name) else { return }
-        state.customPets.append(created)
-        state.settings.petId = created.id
+        customPets.append(created)
+        settings.petId = created.id
         saveNow()
     }
 
@@ -201,7 +283,7 @@ final class AppRuntime: ObservableObject {
     }
 
     func resetCompletedSession() {
-        session = FocusSession()
+        setSession(FocusSession())
         notice = nil
     }
 
@@ -238,17 +320,17 @@ final class AppRuntime: ObservableObject {
     }
 
     func localizedPresetTitle(_ preset: Preset) -> String {
-        preset.localizedTitle(state.settings.lang)
+        preset.localizedTitle(settings.lang)
     }
 
     func triggerHaptic(_ style: UIImpactFeedbackGenerator.FeedbackStyle) {
-        guard state.settings.hapticsEnabled else { return }
+        guard settings.hapticsEnabled else { return }
         let gen = UIImpactFeedbackGenerator(style: style)
         gen.impactOccurred()
     }
 
     func triggerSelectionHaptic() {
-        guard state.settings.hapticsEnabled else { return }
+        guard settings.hapticsEnabled else { return }
         UISelectionFeedbackGenerator().selectionChanged()
     }
 
@@ -257,9 +339,9 @@ final class AppRuntime: ObservableObject {
     /// Runs one event through the session rules in PopOutCore and carries out the result.
     private func send(_ event: SessionEvent) {
         let step = SessionFlow.handle(event, state: state, session: session, world: currentWorld())
-        // Publishing only real changes keeps SwiftUI from redrawing for nothing.
-        if step.state != state { state = step.state }
-        if step.session != session { session = step.session }
+        // Only real changes are published, so screens don't redraw for nothing.
+        apply(step.state, fromTick: event == .tick)
+        setSession(step.session)
         for command in step.commands {
             perform(command)
         }
@@ -299,7 +381,7 @@ final class AppRuntime: ObservableObject {
         case .clearNotice:
             notice = nil
         case .celebrate:
-            if state.settings.hapticsEnabled {
+            if settings.hapticsEnabled {
                 UINotificationFeedbackGenerator().notificationOccurred(.success)
             }
         case .save:
@@ -317,11 +399,12 @@ final class AppRuntime: ObservableObject {
         )
     }
 
-    private func tick() {
+    /// One second of the on-screen clock. Internal so tests can drive it.
+    func tick() {
         send(.tick)
         // Ticks don't save on their own; once a minute is enough because time is counted from
         // timestamps, so a crash loses nothing.
-        if Date().timeIntervalSince(lastDiskFlushAt) >= 60 {
+        if now().timeIntervalSince(lastDiskFlushAt) >= 60 {
             saveNow()
         }
     }
@@ -342,7 +425,7 @@ final class AppRuntime: ObservableObject {
     }
 
     private func currentEpochMs() -> Int64 {
-        Int64(Date().timeIntervalSince1970 * 1000)
+        Int64(now().timeIntervalSince1970 * 1000)
     }
 
     #if DEBUG
@@ -358,13 +441,13 @@ final class AppRuntime: ObservableObject {
             selectedTab = tab
         }
         if let themeRaw = valueAfter("-popout-theme"), let theme = AppThemeMode(rawValue: themeRaw) {
-            state.settings.theme = theme
+            settings.theme = theme
         }
         if let langRaw = valueAfter("-popout-lang") {
-            state.settings.lang = Lang.fromCode(langRaw)
+            settings.lang = Lang.fromCode(langRaw)
         }
         if let petId = valueAfter("-popout-pet") {
-            state.settings.petId = petId
+            settings.petId = petId
         }
         if args.contains("-popout-demo-stats") {
             let cal = Calendar.current
@@ -384,14 +467,15 @@ final class AppRuntime: ObservableObject {
                     )
                 }
             }
-            state.stats = stats
+            exactStats = stats
+            self.stats = stats
         }
         if args.contains("-popout-running") {
             let nowMs = currentEpochMs()
             var s = FocusEngine.startSession(task: "Ship iOS App", presetId: activePreset.id, durationMin: 25, nowMs: nowMs)
             s.focusedSec = 540
             s.lastTickAtMs = nowMs
-            session = s
+            setSession(s)
             updateForegroundClock()
         }
     }

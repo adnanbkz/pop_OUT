@@ -391,6 +391,22 @@ public enum FocusEngine {
         )
     }
 
+    /// True when two sets of stats look the same on screen: whole minutes of focus and the
+    /// session counts. A running session adds a second of focus on every tick; the app only
+    /// redraws the stats when a shown number changes, at most once a minute.
+    public static func statsLookTheSame(_ a: [String: DailyStat], _ b: [String: DailyStat]) -> Bool {
+        shownValues(a) == shownValues(b)
+    }
+
+    private static func shownValues(_ stats: [String: DailyStat]) -> [String: [Int]] {
+        var out: [String: [Int]] = [:]
+        for (key, day) in stats {
+            let values = [day.focusedSec / 60, day.sessionsCompleted, day.blocks, day.distractions.values.reduce(0, +)]
+            if values.contains(where: { $0 != 0 }) { out[key] = values }
+        }
+        return out
+    }
+
     public static func formatDurationMmSs(_ totalSec: Int) -> String {
         let clamped = max(0, totalSec)
         let m = clamped / 60

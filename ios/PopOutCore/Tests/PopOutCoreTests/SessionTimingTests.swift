@@ -137,3 +137,27 @@ final class DaySplitTests: XCTestCase {
         XCTAssertFalse(session.active)
     }
 }
+
+final class StatsRedrawTests: XCTestCase {
+    func testStatsRedrawOnlyWhenAShownValueChanges() {
+        let a = ["2026-06-10": DailyStat(dateKey: "2026-06-10", focusedSec: 125)]
+        var b = a
+        b["2026-06-10"]?.focusedSec = 170
+        XCTAssertTrue(FocusEngine.statsLookTheSame(a, b), "2:05 and 2:50 both show 2 min")
+        b["2026-06-10"]?.focusedSec = 180
+        XCTAssertFalse(FocusEngine.statsLookTheSame(a, b), "3 min is a new number on screen")
+
+        var c = a
+        c["2026-06-10"]?.sessionsCompleted = 1
+        XCTAssertFalse(FocusEngine.statsLookTheSame(a, c))
+
+        // The first second of a new day shows nothing yet.
+        XCTAssertTrue(FocusEngine.statsLookTheSame([:], ["2026-06-11": DailyStat(dateKey: "2026-06-11", focusedSec: 1)]))
+    }
+
+    func testSessionPresetFromParts() {
+        let presets = AppCatalog.defaultPresets()
+        XCTAssertEqual(SessionFlow.sessionPreset(presets: presets, activePresetId: "code", sessionPresetId: "study").id, "study")
+        XCTAssertEqual(SessionFlow.sessionPreset(presets: presets, activePresetId: "work", sessionPresetId: "gone").id, "work")
+    }
+}

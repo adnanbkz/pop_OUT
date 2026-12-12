@@ -2,7 +2,7 @@ import PopOutCore
 import SwiftUI
 
 struct SettingsView: View {
-    @ObservedObject var runtime: AppRuntime
+    let runtime: AppRuntime
 
     @Environment(\.palette) private var palette
     @Environment(\.appLang) private var lang
@@ -32,7 +32,7 @@ struct SettingsView: View {
 
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 94), spacing: 8)], alignment: .leading, spacing: 8) {
                         ForEach(Lang.allCases) { item in
-                            let active = runtime.state.settings.lang == item
+                            let active = runtime.settings.lang == item
                             Button {
                                 runtime.triggerSelectionHaptic()
                                 runtime.updateSettings { $0.lang = item }
@@ -61,7 +61,7 @@ struct SettingsView: View {
 
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 108), spacing: 8)], alignment: .leading, spacing: 8) {
                         ForEach(themeEntries, id: \.0.id) { entry in
-                            let active = runtime.state.settings.theme == entry.0
+                            let active = runtime.settings.theme == entry.0
                             let preview = PopOutPalettes.resolve(entry.0, systemScheme: .dark)
                             Button {
                                 runtime.triggerSelectionHaptic()
@@ -137,7 +137,7 @@ struct SettingsView: View {
                     TimingSliderControl(
                         label: I18n.t(lang, "settings_grace"),
                         value: Binding(
-                            get: { Double(runtime.state.settings.graceSec) },
+                            get: { Double(runtime.settings.graceSec) },
                             set: { v in runtime.updateSettings { $0.graceSec = Int(v.rounded()) } }
                         ),
                         range: 3...30,
@@ -147,7 +147,7 @@ struct SettingsView: View {
                     TimingSliderControl(
                         label: I18n.t(lang, "settings_repeat"),
                         value: Binding(
-                            get: { Double(runtime.state.settings.repeatSec) },
+                            get: { Double(runtime.settings.repeatSec) },
                             set: { v in runtime.updateSettings { $0.repeatSec = Int(v.rounded()) } }
                         ),
                         range: 20...180,
@@ -157,7 +157,7 @@ struct SettingsView: View {
                     TimingSliderControl(
                         label: I18n.t(lang, "settings_idle"),
                         value: Binding(
-                            get: { Double(runtime.state.settings.idlePauseSec) },
+                            get: { Double(runtime.settings.idlePauseSec) },
                             set: { v in runtime.updateSettings { $0.idlePauseSec = Int(v.rounded()) } }
                         ),
                         range: 60...300,
@@ -165,7 +165,7 @@ struct SettingsView: View {
                     )
 
                     Toggle(isOn: Binding(
-                        get: { runtime.state.settings.hapticsEnabled },
+                        get: { runtime.settings.hapticsEnabled },
                         set: { val in runtime.updateSettings { $0.hapticsEnabled = val } }
                     )) {
                         Text(I18n.t(lang, "settings_haptics"))

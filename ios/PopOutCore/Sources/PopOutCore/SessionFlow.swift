@@ -303,9 +303,14 @@ public enum SessionFlow {
     /// The profile the running session uses. It stays the same when another profile is selected
     /// for editing; only `switchPreset` changes it.
     public static func sessionPreset(state: PersistedState, session: FocusSession) -> Preset {
-        state.presets.first { $0.id == session.presetId }
-            ?? state.presets.first { $0.id == state.activePresetId }
-            ?? state.presets.first
+        sessionPreset(presets: state.presets, activePresetId: state.activePresetId, sessionPresetId: session.presetId)
+    }
+
+    /// The same, from the parts a screen already has (so it doesn't depend on the whole state).
+    public static func sessionPreset(presets: [Preset], activePresetId: String, sessionPresetId: String) -> Preset {
+        presets.first { $0.id == sessionPresetId }
+            ?? presets.first { $0.id == activePresetId }
+            ?? presets.first
             ?? AppCatalog.defaultPresets()[0]
     }
 

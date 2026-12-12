@@ -1,4 +1,5 @@
 import ActivityKit
+import Observation
 import PopOutCore
 import UserNotifications
 import XCTest
@@ -160,6 +161,62 @@ final class AppRuntimeTests: XCTestCase {
         XCTAssertEqual(runtime.session.durationSec, 45 * 60)
         XCTAssertEqual(runtime.sessionPreset.id, "work")
         XCTAssertEqual(runtime.selectedTab, .focus)
+        runtime.stopFocusSession()
+    }
+
+    func testATickRedrawsOnlyTheClock() {
+        let runtime = launch()
+        var clock = Date(timeIntervalSince1970: 1_800_000_000)
+        runtime.now = { clock }
+        runtime.startFocusSession(task: "Essay", durationMin: 25)
+        clock += 1
+        runtime.tick()
+
+        var screensChanged: [String] = []
+        withObservationTracking {
+            _ = runtime.settings
+            _ = runtime.presets
+            _ = runtime.activePresetId
+            _ = runtime.customPets
+            _ = runtime.stats
+            _ = runtime.sessionInfo
+            _ = runtime.notice
+            _ = runtime.sessionPreset
+            _ = runtime.insights
+        } onChange: {
+            screensChanged.append("changed")
+        }
+        var clockChanged = false
+        withObservationTracking {
+            _ = runtime.session
+        } onChange: {
+            clockChanged = true
+        }
+
+        clock += 1
+        runtime.tick()
+        XCTAssertTrue(clockChanged, "the countdown moves")
+        XCTAssertEqual(runtime.session.focusedSec, 2)
+        XCTAssertTrue(screensChanged.isEmpty, "nothing but the clock redraws on a tick")
+        runtime.stopFocusSession()
+    }
+
+    func testShownStatsCatchUpOnceAMinute() {
+        let runtime = launch()
+        var clock = Date(timeIntervalSince1970: 1_800_000_000)
+        runtime.now = { clock }
+        runtime.startFocusSession(task: "", durationMin: 25)
+        var statsChanged = false
+        withObservationTracking { _ = runtime.stats } onChange: { statsChanged = true }
+        for _ in 0..<59 {
+            clock += 1
+            runtime.tick()
+        }
+        XCTAssertFalse(statsChanged)
+        XCTAssertEqual(runtime.state.stats.values.map(\.focusedSec).reduce(0, +), 59, "the saved stats stay exact")
+        clock += 1
+        runtime.tick()
+        XCTAssertTrue(statsChanged, "the first whole minute shows up")
         runtime.stopFocusSession()
     }
 }

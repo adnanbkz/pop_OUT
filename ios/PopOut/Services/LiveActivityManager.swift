@@ -1,16 +1,18 @@
 import Foundation
+import Observation
 import PopOutCore
 #if canImport(ActivityKit)
 import ActivityKit
 #endif
 
 @MainActor
-final class LiveActivityManager: ObservableObject {
-    @Published private(set) var liveActivitySupported: Bool = false
-    @Published private(set) var isRunning: Bool = false
+@Observable
+final class LiveActivityManager {
+    private(set) var liveActivitySupported: Bool = false
+    private(set) var isRunning: Bool = false
 
     #if canImport(ActivityKit)
-    private var currentActivity: Activity<PopOutActivityAttributes>?
+    @ObservationIgnored private var currentActivity: Activity<PopOutActivityAttributes>?
     #endif
 
     init() {

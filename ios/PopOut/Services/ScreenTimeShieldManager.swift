@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import PopOutCore
 #if canImport(FamilyControls) && canImport(ManagedSettings)
 import FamilyControls
@@ -17,17 +18,22 @@ import ManagedSettings
  * without crashing and surfaces clear status to the UI.
  */
 @MainActor
-final class ScreenTimeShieldManager: ObservableObject {
-    @Published private(set) var authorized: Bool = false
-    @Published private(set) var shieldActive: Bool = false
-    @Published private(set) var requiresPhysicalDeviceProvisioning: Bool = false
+@Observable
+final class ScreenTimeShieldManager {
+    private(set) var authorized: Bool = false {
+        didSet { if authorized != oldValue { onAuthorizationChange?() } }
+    }
+    private(set) var shieldActive: Bool = false
+    private(set) var requiresPhysicalDeviceProvisioning: Bool = false
 
     #if canImport(FamilyControls) && canImport(ManagedSettings)
-    @Published var activitySelection = FamilyActivitySelection()
-    private let managedStore = ManagedSettingsStore()
+    var activitySelection = FamilyActivitySelection()
+    @ObservationIgnored private let managedStore = ManagedSettingsStore()
     #endif
 
-    private let selectionKey = "popout_family_selection_v1"
+    /// Called when the permission changes, so a running session shields its apps at once.
+    @ObservationIgnored var onAuthorizationChange: (() -> Void)?
+    @ObservationIgnored private let selectionKey = "popout_family_selection_v1"
 
     init() {
         loadSavedSelection()

@@ -1,12 +1,18 @@
 import Foundation
+import Observation
 import PopOutCore
 import UserNotifications
 
 @MainActor
-final class NotificationManager: ObservableObject {
-    @Published private(set) var authorized: Bool = false
+@Observable
+final class NotificationManager {
+    private(set) var authorized: Bool = false {
+        didSet { if authorized != oldValue { onAuthorizationChange?() } }
+    }
 
-    private let center = UNUserNotificationCenter.current()
+    /// Called when the permission changes, so a running session can schedule its alerts.
+    @ObservationIgnored var onAuthorizationChange: (() -> Void)?
+    @ObservationIgnored private let center = UNUserNotificationCenter.current()
 
     func refreshStatus() {
         center.getNotificationSettings { [weak self] settings in

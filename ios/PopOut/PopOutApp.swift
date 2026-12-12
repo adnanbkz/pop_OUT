@@ -54,16 +54,16 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
 }
 
 private struct RootContainerView: View {
-    @ObservedObject var runtime: AppRuntime
+    @Bindable var runtime: AppRuntime
     @Environment(\.colorScheme) private var systemScheme
     @State private var showCapabilitiesSheet = false
 
     private var resolvedPalette: PopOutPalette {
-        PopOutPalettes.resolve(runtime.state.settings.theme, systemScheme: systemScheme)
+        PopOutPalettes.resolve(runtime.settings.theme, systemScheme: systemScheme)
     }
 
     private var preferredScheme: ColorScheme? {
-        switch runtime.state.settings.theme {
+        switch runtime.settings.theme {
         case .auto: return nil
         case .obsidian, .forest: return .dark
         case .paper, .sakura: return .light
@@ -71,7 +71,7 @@ private struct RootContainerView: View {
     }
 
     var body: some View {
-        let lang = runtime.state.settings.lang
+        let lang = runtime.settings.lang
         let palette = resolvedPalette
 
         TabView(selection: $runtime.selectedTab) {

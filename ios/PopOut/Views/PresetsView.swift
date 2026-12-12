@@ -13,7 +13,7 @@ private enum AppListTarget: Identifiable {
 }
 
 struct PresetsView: View {
-    @ObservedObject var runtime: AppRuntime
+    let runtime: AppRuntime
 
     @Environment(\.palette) private var palette
     @Environment(\.appLang) private var lang
@@ -37,7 +37,7 @@ struct PresetsView: View {
                         .font(.system(size: 26, weight: .bold))
                         .foregroundStyle(palette.textPrimary)
                     Spacer()
-                    if runtime.state.presets.count > 1 && activePreset.id.hasPrefix("custom_") {
+                    if runtime.presets.count > 1 && activePreset.id.hasPrefix("custom_") {
                         Button(role: .destructive) {
                             runtime.deletePreset(activePreset.id)
                         } label: {
@@ -53,11 +53,11 @@ struct PresetsView: View {
                 // Profile Selector Strip + "+" Pill
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
-                        ForEach(runtime.state.presets) { preset in
+                        ForEach(runtime.presets) { preset in
                             let selected = preset.id == activePreset.id
                             Button {
                                 runtime.triggerSelectionHaptic()
-                                if runtime.session.active && preset.id != runtime.session.presetId {
+                                if runtime.sessionInfo.active && preset.id != runtime.sessionInfo.presetId {
                                     pendingSessionSwitch = preset
                                 } else {
                                     runtime.selectPreset(preset.id)

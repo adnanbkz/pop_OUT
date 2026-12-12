@@ -2,7 +2,7 @@ import PopOutCore
 import SwiftUI
 
 struct InsightsView: View {
-    @ObservedObject var runtime: AppRuntime
+    let runtime: AppRuntime
 
     @Environment(\.palette) private var palette
     @Environment(\.appLang) private var lang
