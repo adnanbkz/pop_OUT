@@ -342,12 +342,34 @@ a:focus-visible {
   z-index: -1;
 }
 
+/* One sentence that explains the whole product before anyone has to play with the simulator. */
+.hero-sub {
+  margin: -4px 0 24px;
+  max-width: 600px;
+  font-size: clamp(1rem, 1.6vw, 1.14rem);
+  font-weight: 500;
+  line-height: 1.5;
+  color: var(--ink-muted);
+  text-wrap: balance;
+}
+
 .hero-actions {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
   gap: 12px;
-  margin-bottom: 28px;
+  margin-bottom: 14px;
+}
+
+/* Plain badge, not a link: "100% Offline · MIT" used to be the label of the GitHub button. */
+.hero-trust {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 26px;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--ink-muted);
 }
 
 .pill-btn {

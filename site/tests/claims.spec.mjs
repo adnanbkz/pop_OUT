@@ -80,3 +80,20 @@ test('the header says beta and every live download has an install note, in every
     for (const note of notes) expect(note, lang).not.toBe('');
   }
 });
+
+test('the hero explains the mechanic and the GitHub button says GitHub, in every language (SIT-08)', async ({ page }) => {
+  await page.goto(SITE);
+  const i18n = await readI18n(page);
+  const meta = html.match(/<meta name="description" content="([^"]+)"/)[1];
+  expect(meta).toMatch(/pick the apps and sites/i);
+  for (const lang of LANGS) {
+    await setLang(page, lang);
+    await expect(page.locator('.hero-sub'), lang).toBeVisible();
+    await expect(page.locator('.hero-sub'), lang).toHaveText(i18n[lang].heroSub);
+    const github = page.locator('.hero-actions a[href^="https://github.com/"]');
+    await expect(github, lang).toHaveAccessibleName(/GitHub/);
+    // "100% offline · MIT" is a plain badge, not part of any link's name.
+    await expect(page.locator('.hero-trust a')).toHaveCount(0);
+    await expect(page.locator('.hero-trust')).toContainText(i18n[lang].heroCtaOpen);
+  }
+});
