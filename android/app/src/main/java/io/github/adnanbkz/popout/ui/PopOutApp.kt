@@ -38,6 +38,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.adnanbkz.popout.core.FocusEngine
+import io.github.adnanbkz.popout.ui.components.rememberToday
 import io.github.adnanbkz.popout.core.PresetRules
 import io.github.adnanbkz.popout.core.SessionHonesty
 import io.github.adnanbkz.popout.model.BlockMode
@@ -105,8 +106,10 @@ fun PopOutApp(
         val sessionPreset = remember(persisted.presets, persisted.activePresetId, session.presetId) {
             PresetRules.sessionPreset(persisted, session)
         }
-        val insights = remember(persisted.stats) {
-            FocusEngine.computeInsights(persisted.stats)
+        // Keyed on the date too, so "Today" and the streak roll over at midnight.
+        val today = rememberToday()
+        val insights = remember(persisted.stats, today) {
+            FocusEngine.computeInsights(persisted.stats, today)
         }
 
         fun startSessionNow(task: String, mins: Int) {

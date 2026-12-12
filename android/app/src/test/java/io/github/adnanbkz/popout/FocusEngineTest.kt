@@ -136,6 +136,23 @@ class FocusEngineTest {
         assertEquals("YouTube" to 5, insights.topDistractions.first())
     }
 
+    @Test
+    fun insightsRollOverAtMidnight() {
+        val day1 = LocalDate.of(2026, 6, 10)
+        val stats = mapOf(day1.toString() to DailyStat(day1.toString(), focusedSec = 1500, sessionsCompleted = 1))
+        val before = FocusEngine.computeInsights(stats, day1)
+        assertEquals(1500, before.todayFocusedSec)
+
+        // Same stats, next day: "Today" is empty, yesterday's bar keeps its time, the streak survives.
+        val after = FocusEngine.computeInsights(stats, day1.plusDays(1))
+        assertEquals(0, after.todayFocusedSec)
+        assertEquals(1500, after.bars[5].focusedSec)
+        assertEquals(0, after.bars[6].focusedSec)
+        assertEquals(1, after.streakDays)
+        // Two days later the streak is broken.
+        assertEquals(0, FocusEngine.computeInsights(stats, day1.plusDays(2)).streakDays)
+    }
+
     // --- Exact banking (AND-06) ---
 
     @Test

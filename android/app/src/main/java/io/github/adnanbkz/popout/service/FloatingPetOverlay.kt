@@ -22,6 +22,7 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import io.github.adnanbkz.popout.core.I18n
@@ -56,7 +57,8 @@ class FloatingPetOverlay(
     private val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
     private val mainHandler = Handler(Looper.getMainLooper())
 
-    private var rootContainer: LinearLayout? = null
+    private var rootContainer: FrameLayout? = null
+    private var petColumn: LinearLayout? = null
     private var bubbleContainer: LinearLayout? = null
     private var bubbleTitleView: TextView? = null
     private var bubbleBodyView: TextView? = null
@@ -67,6 +69,9 @@ class FloatingPetOverlay(
 
     private var currentLang: Lang = Lang.EN
     private var currentPetId: String = ""
+    // Where the pet (sprite + pill) sits on screen. The window moves around it to fit the bubble.
+    private var petX: Int = 0
+    private var petY: Int = 0
     private var isAttached: Boolean = false
     private var autoHideRunnable: Runnable? = null
 
@@ -107,12 +112,14 @@ class FloatingPetOverlay(
     fun updateTimer(showTimer: Boolean, timerText: String?) {
         onMain {
             val pill = timerPillView ?: return@onMain
+            val wasVisible = pill.visibility == View.VISIBLE
             if (showTimer && !timerText.isNullOrBlank()) {
                 pill.text = timerText
                 pill.visibility = View.VISIBLE
             } else {
                 pill.visibility = View.GONE
             }
+            if (wasVisible != (pill.visibility == View.VISIBLE)) layoutAroundPet()
         }
     }
 
@@ -153,6 +160,7 @@ class FloatingPetOverlay(
             }
 
             bubble.visibility = View.VISIBLE
+            layoutAroundPet()
             autoHideRunnable?.let { mainHandler.removeCallbacks(it) }
             val delayMs = if (msg.showActions) 11_000L else 4_500L
             val runnable = Runnable { hideBubble() }
@@ -164,7 +172,11 @@ class FloatingPetOverlay(
     fun hideBubble() {
         onMain {
             autoHideRunnable?.let { mainHandler.removeCallbacks(it) }
-            bubbleContainer?.visibility = View.GONE
+            val bubble = bubbleContainer ?: return@onMain
+            if (bubble.visibility != View.GONE) {
+                bubble.visibility = View.GONE
+                layoutAroundPet()
+            }
         }
     }
 
@@ -186,6 +198,7 @@ class FloatingPetOverlay(
             }
             isAttached = false
             rootContainer = null
+            petColumn = null
             bubbleContainer = null
             spriteView = null
             timerPillView = null
@@ -195,7 +208,9 @@ class FloatingPetOverlay(
         }
     }
 
-    @SuppressLint("ClickableViewAccessibility")
+    // LEFT/TOP on purpose: the overlay is placed in raw screen pixels (drag deltas, saved spot),
+    // which must not flip with a right-to-left system language.
+    @SuppressLint("ClickableViewAccessibility", "RtlHardcoded")
     private fun createAndAttach(
         pet: PetDescriptor,
         customSpriteFile: File?,
@@ -203,14 +218,14 @@ class FloatingPetOverlay(
         startX: Int,
         startY: Int
     ) {
-        val container = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
+        // The bubble and the pet are separate children placed by layoutAroundPet(), so showing the
+        // bubble never moves the pet (it used to push it down and sideways).
+        val container = FrameLayout(context).apply {
             clipChildren = false
             clipToPadding = false
         }
 
-        // Speech bubble (above the pet)
+        // Speech bubble (above the pet when there is room, otherwise below)
         val bubble = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             visibility = View.GONE
@@ -244,16 +259,23 @@ class FloatingPetOverlay(
         bubble.addView(bodyTv)
         bubble.addView(actionsRow)
 
-        val bubbleLp = LinearLayout.LayoutParams(dp(224), LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-            bottomMargin = dp(6)
+        val bubbleLp = FrameLayout.LayoutParams(dp(BUBBLE_WIDTH_DP), FrameLayout.LayoutParams.WRAP_CONTENT).apply {
+            gravity = Gravity.TOP or Gravity.LEFT
         }
         container.addView(bubble, bubbleLp)
+
+        val column = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            clipChildren = false
+            clipToPadding = false
+        }
 
         // Sprite canvas
         val sView = OverlaySpriteView(context)
         val petPx = dp(size.dp)
         val spriteLp = LinearLayout.LayoutParams(petPx, petPx)
-        container.addView(sView, spriteLp)
+        column.addView(sView, spriteLp)
 
         // Live timer pill underneath pet
         val pill = TextView(context).apply {
@@ -275,7 +297,14 @@ class FloatingPetOverlay(
         ).apply {
             topMargin = dp(2)
         }
-        container.addView(pill, pillLp)
+        column.addView(pill, pillLp)
+        container.addView(
+            column,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT
+            ).apply { gravity = Gravity.TOP or Gravity.LEFT }
+        )
 
         val metrics = context.resources.displayMetrics
         val safeX = startX.coerceIn(0, max(0, metrics.widthPixels - petPx))
@@ -289,27 +318,29 @@ class FloatingPetOverlay(
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
         ).apply {
-            gravity = Gravity.TOP or Gravity.START
+            gravity = Gravity.TOP or Gravity.LEFT
             x = safeX
             y = safeY
         }
+        petX = safeX
+        petY = safeY
 
         // Smooth drag + tap-to-pat + double-tap-to-open gesture handler on sprite
         var downRawX = 0f
         var downRawY = 0f
-        var startWinX = 0
-        var startWinY = 0
+        var startPetX = 0
+        var startPetY = 0
         var dragging = false
         var lastTapAtMs = 0L
 
         sView.setOnTouchListener { _, ev ->
-            val lp = layoutParams ?: return@setOnTouchListener false
+            if (layoutParams == null) return@setOnTouchListener false
             when (ev.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     downRawX = ev.rawX
                     downRawY = ev.rawY
-                    startWinX = lp.x
-                    startWinY = lp.y
+                    startPetX = petX
+                    startPetY = petY
                     dragging = false
                     true
                 }
@@ -318,23 +349,22 @@ class FloatingPetOverlay(
                     val dy = ev.rawY - downRawY
                     if (!dragging && (abs(dx) > dp(6) || abs(dy) > dp(6))) {
                         dragging = true
+                        // A bubble hanging off a moving pet is hard to read; it goes away while dragging.
+                        hideBubble()
                     }
                     if (dragging) {
                         val dm = context.resources.displayMetrics
-                        val maxX = max(0, dm.widthPixels - container.width.coerceAtLeast(petPx))
-                        val maxY = max(0, dm.heightPixels - container.height.coerceAtLeast(petPx))
-                        lp.x = (startWinX + dx.toInt()).coerceIn(0, maxX)
-                        lp.y = (startWinY + dy.toInt()).coerceIn(dp(24), maxY)
-                        try {
-                            windowManager.updateViewLayout(container, lp)
-                        } catch (_: Exception) {
-                        }
+                        val colW = column.width.coerceAtLeast(sView.width).coerceAtLeast(1)
+                        val colH = column.height.coerceAtLeast(sView.height).coerceAtLeast(1)
+                        petX = (startPetX + dx.toInt()).coerceIn(0, max(0, dm.widthPixels - colW))
+                        petY = (startPetY + dy.toInt()).coerceIn(dp(24), max(dp(24), dm.heightPixels - colH))
+                        layoutAroundPet()
                     }
                     true
                 }
                 MotionEvent.ACTION_UP -> {
                     if (dragging) {
-                        onPositionSaved(lp.x, lp.y)
+                        onPositionSaved(petX, petY)
                     } else {
                         val now = SystemClock.uptimeMillis()
                         if (now - lastTapAtMs < 320L) {
@@ -355,6 +385,7 @@ class FloatingPetOverlay(
         try {
             windowManager.addView(container, params)
             rootContainer = container
+            petColumn = column
             bubbleContainer = bubble
             bubbleTitleView = titleTv
             bubbleBodyView = bodyTv
@@ -383,14 +414,58 @@ class FloatingPetOverlay(
             lp.width = petPx
             lp.height = petPx
             sView.layoutParams = lp
-            rootContainer?.let { container ->
-                layoutParams?.let { wlp ->
-                    try {
-                        windowManager.updateViewLayout(container, wlp)
-                    } catch (_: Exception) {
-                    }
-                }
-            }
+            layoutAroundPet()
+        }
+    }
+
+    /**
+     * Moves the window so the pet stays exactly where it is on screen, with the bubble beside it
+     * when shown (see [BubblePlacement]).
+     */
+    private fun layoutAroundPet() {
+        val container = rootContainer ?: return
+        val column = petColumn ?: return
+        val bubble = bubbleContainer ?: return
+        val wlp = layoutParams ?: return
+        val colLp = column.layoutParams as? FrameLayout.LayoutParams ?: return
+        val bubbleLp = bubble.layoutParams as? FrameLayout.LayoutParams ?: return
+        val unspecified = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+        if (bubble.visibility == View.VISIBLE) {
+            column.measure(unspecified, unspecified)
+            bubble.measure(
+                View.MeasureSpec.makeMeasureSpec(dp(BUBBLE_WIDTH_DP), View.MeasureSpec.EXACTLY),
+                unspecified
+            )
+            val dm = context.resources.displayMetrics
+            val place = BubblePlacement.place(
+                petX = petX,
+                petY = petY,
+                petW = column.measuredWidth,
+                petH = column.measuredHeight,
+                bubbleW = bubble.measuredWidth,
+                bubbleH = bubble.measuredHeight,
+                gap = dp(6),
+                screenW = dm.widthPixels,
+                screenH = dm.heightPixels,
+                topInset = dp(24)
+            )
+            colLp.leftMargin = place.petOffsetX
+            colLp.topMargin = place.petOffsetY
+            bubbleLp.leftMargin = place.bubbleOffsetX
+            bubbleLp.topMargin = place.bubbleOffsetY
+            wlp.x = place.windowX
+            wlp.y = place.windowY
+        } else {
+            colLp.leftMargin = 0
+            colLp.topMargin = 0
+            wlp.x = petX
+            wlp.y = petY
+        }
+        column.layoutParams = colLp
+        bubble.layoutParams = bubbleLp
+        try {
+            windowManager.updateViewLayout(container, wlp)
+        } catch (_: Exception) {
         }
     }
 
@@ -606,6 +681,57 @@ class FloatingPetOverlay(
             heartPath.close()
             canvas.drawPath(heartPath, heartPaint)
         }
+    }
+}
+
+private const val BUBBLE_WIDTH_DP = 224
+
+/** Where the overlay window, the pet and the speech bubble go. Offsets are inside the window. */
+internal data class OverlayPlacement(
+    val windowX: Int,
+    val windowY: Int,
+    val petOffsetX: Int,
+    val petOffsetY: Int,
+    val bubbleOffsetX: Int,
+    val bubbleOffsetY: Int,
+    val bubbleAbove: Boolean
+)
+
+/** Pure layout math for the speech bubble, kept apart so it can be unit-tested. */
+internal object BubblePlacement {
+    /**
+     * Keeps the pet at ([petX], [petY]) on screen. The bubble goes above the pet when it fits,
+     * otherwise below (or wherever there is more room); horizontally it is centred on the pet and
+     * kept inside the screen.
+     */
+    fun place(
+        petX: Int,
+        petY: Int,
+        petW: Int,
+        petH: Int,
+        bubbleW: Int,
+        bubbleH: Int,
+        gap: Int,
+        screenW: Int,
+        screenH: Int,
+        topInset: Int
+    ): OverlayPlacement {
+        val spaceAbove = petY - gap - topInset
+        val spaceBelow = screenH - (petY + petH + gap)
+        val above = bubbleH <= spaceAbove || (bubbleH > spaceBelow && spaceAbove >= spaceBelow)
+        val bubbleY = if (above) petY - gap - bubbleH else petY + petH + gap
+        val bubbleX = (petX + petW / 2 - bubbleW / 2).coerceIn(0, max(0, screenW - bubbleW))
+        val windowX = min(petX, bubbleX)
+        val windowY = min(petY, bubbleY)
+        return OverlayPlacement(
+            windowX = windowX,
+            windowY = windowY,
+            petOffsetX = petX - windowX,
+            petOffsetY = petY - windowY,
+            bubbleOffsetX = bubbleX - windowX,
+            bubbleOffsetY = bubbleY - windowY,
+            bubbleAbove = above
+        )
     }
 }
 
