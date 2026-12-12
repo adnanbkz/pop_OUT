@@ -124,6 +124,25 @@ export async function normalizeSheet(file: Blob, manifest: PetManifest): Promise
   });
 }
 
+/** Bytes to base64, in chunks so a large image doesn't overflow the call stack. */
+export function bytesToBase64(bytes: Uint8Array): string {
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(binary);
+}
+
+/** The bytes and type inside a data: URL. Uses the browser's fast decoder where it has one. */
+export function dataUrlBytes(url: string): { type: string; bytes: Uint8Array } {
+  const type = /^data:([^;,]+)/.exec(url)?.[1] ?? 'image/png';
+  const b64 = url.slice(url.indexOf(',') + 1);
+  const fast = (Uint8Array as unknown as { fromBase64?: (text: string) => Uint8Array }).fromBase64;
+  if (fast) return { type, bytes: fast(b64) };
+  const binary = atob(b64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return { type, bytes };
+}
+
 export function validateManifest(raw: unknown): PetManifest {
   const m = raw as PetManifest;
   const ok =

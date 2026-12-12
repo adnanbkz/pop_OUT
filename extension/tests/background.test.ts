@@ -384,3 +384,16 @@ test('milestones reached outside the browser notify; with the browser in front t
   assert.equal(fake.log.notified.length, 1);
   assert.match(fake.log.notified[0], /50%/);
 });
+
+// ---------- EXT-15: pages can't tell pop_OUT is installed ----------
+
+test('the built-in pet travels inside the message, not as a link to an extension file', async () => {
+  const fake = await bootBackground({ url: YOUTUBE });
+  await fake.send({ type: 'test-pop' });
+  await fake.settle();
+  const sheet = fake.log.injected.at(-1)?.sheetUrl ?? '';
+  assert.match(sheet, /^data:image\/png;base64,iVBORw0KGgo/, 'a PNG, inline');
+  const { readFileSync } = await import('node:fs');
+  const png = readFileSync(new URL('../pets/pip/sprites.png', import.meta.url));
+  assert.equal(Buffer.from(sheet.split(',')[1], 'base64').equals(png), true, 'byte for byte');
+});

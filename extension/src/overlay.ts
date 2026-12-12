@@ -2,7 +2,7 @@
 // It draws inside a closed Shadow DOM so the page's CSS can't break it
 // (and it can't break the page). When the bubble closes, it removes itself.
 import { t } from './shared/i18n';
-import { safeFps, spriteKeyframes, spriteStyle } from './shared/pets';
+import { dataUrlBytes, safeFps } from './shared/pets';
 import type { Command, PopMessage } from './shared/types';
 
 declare global {
@@ -40,7 +40,6 @@ button.ghost { background: #eee; color: #111; }
   button.ghost { background: #374151; color: #f9fafb; }
 }
 @media (prefers-reduced-motion: reduce) { .wrap, .wrap.out { animation: none; } }
-${spriteKeyframes}
 `;
 
 let host: HTMLElement | null = null;
@@ -60,51 +59,78 @@ function close(): void {
   setTimeout(() => el.remove(), 260);
 }
 
-/** Built-in pets: extension URLs are allowed on every page, so plain CSS animation works. */
-function cssPet(msg: PopMessage, size: number): HTMLElement {
-  const el = document.createElement('div');
-  el.setAttribute('style', spriteStyle(msg.pet.manifest, msg.pet.sheetUrl, msg.mood, size));
-  return el;
-}
+/**
+ * The pet's picture arrives inside the message as a data: URL (see inlineSheet in background.ts).
+ * Some pages forbid loading such images (a strict "img-src" Content Security Policy), so we turn
+ * the data into bytes ourselves and draw the frames on a <canvas>: no URL is ever loaded, so the
+ * page's rules don't apply.
+ */
+
+/** The last decoded row of frames, so a pet that pops out again on this page isn't decoded again. */
+let cachedRow: { sheetUrl: string; row: number; px: number; bitmap: ImageBitmap } | null = null;
 
 /**
- * Imported pets are stored as data: URLs, and some pages forbid loading those
- * images (a strict "img-src" Content Security Policy). So we turn the data into
- * bytes ourselves and draw the frames on a <canvas>: no URL is ever loaded, so
- * the page's rules don't apply. The frame timer (6 fps for standard pets, never above MAX_FPS) only runs while the pet is visible.
+ * Decode only the row of the mood we need, already scaled to the size we draw. A whole sheet
+ * at full size would take about 5 MB of memory for as long as the page is open; one row at
+ * 96 px is under 1 MB.
  */
+async function rowBitmap(msg: PopMessage, px: number): Promise<ImageBitmap> {
+  const m = msg.pet.manifest;
+  const row = m.rows[msg.mood] ?? 0;
+  const c = cachedRow;
+  if (c && c.sheetUrl === msg.pet.sheetUrl && c.row === row && c.px === px) return c.bitmap;
+  const { type, bytes } = dataUrlBytes(msg.pet.sheetUrl);
+  const bitmap = await createImageBitmap(
+    new Blob([bytes as BlobPart], { type }),
+    0,
+    row * m.frameHeight,
+    m.frameWidth * m.frames,
+    m.frameHeight,
+    { resizeWidth: px * m.frames, resizeHeight: px, resizeQuality: 'high' },
+  );
+  cachedRow?.bitmap.close();
+  cachedRow = { sheetUrl: msg.pet.sheetUrl, row, px, bitmap };
+  return bitmap;
+}
+
+/** The frame timer (6 fps for standard pets, never above MAX_FPS) only runs while the pet is visible. */
 function canvasPet(msg: PopMessage, size: number): HTMLElement {
   const m = msg.pet.manifest;
   const ratio = window.devicePixelRatio || 1;
+  const px = Math.round(size * ratio);
   const canvas = document.createElement('canvas');
-  canvas.width = size * ratio;
-  canvas.height = size * ratio;
+  canvas.width = px;
+  canvas.height = px;
   canvas.style.width = canvas.style.height = `${size}px`;
   const ctx = canvas.getContext('2d')!;
-  const [, b64] = msg.pet.sheetUrl.split(',', 2);
-  const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
-  const row = m.rows[msg.mood] ?? 0;
   const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const myId = popId;
-  createImageBitmap(new Blob([bytes], { type: 'image/png' })).then((sheet) => {
-    // Closed or replaced while the image was decoding: don't start a timer.
-    if (myId !== popId) return;
-    let frame = 0;
-    let timer: number | undefined;
-    const draw = () => {
-      // The page removed the pop-up (or it closed): stop drawing instead of burning CPU.
-      if (!canvas.isConnected) {
-        clearInterval(timer);
-        return;
-      }
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.drawImage(sheet, frame * m.frameWidth, row * m.frameHeight, m.frameWidth, m.frameHeight, 0, 0, canvas.width, canvas.height);
-      frame = (frame + 1) % m.frames;
-    };
-    draw();
-    if (still) return;
-    timer = frameTimer = window.setInterval(draw, 1000 / safeFps(m.fps)); // capped: old imports may ask for any fps
-  });
+  rowBitmap(msg, px)
+    .then((frames) => {
+      // Closed or replaced while the image was decoding: don't start a timer.
+      if (myId !== popId) return;
+      // Measured on the bitmap: a browser that ignores the resize options still lines up.
+      const fw = frames.width / m.frames;
+      const fh = frames.height;
+      let frame = 0;
+      let timer: number | undefined;
+      const draw = () => {
+        // The page removed the pop-up (or it closed): stop drawing instead of burning CPU.
+        if (!canvas.isConnected) {
+          clearInterval(timer);
+          return;
+        }
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(frames, frame * fw, 0, fw, fh, 0, 0, canvas.width, canvas.height);
+        frame = (frame + 1) % m.frames;
+      };
+      draw();
+      if (still) return;
+      timer = frameTimer = window.setInterval(draw, 1000 / safeFps(m.fps)); // capped: old imports may ask for any fps
+    })
+    .catch(() => {
+      // A picture that can't be decoded: the bubble still works without the pet.
+    });
   return canvas;
 }
 
@@ -148,7 +174,7 @@ function show(msg: PopMessage): void {
   }
   bubble.append(p, row);
 
-  const pet = msg.pet.sheetUrl.startsWith('data:') ? canvasPet(msg, 96) : cssPet(msg, 96);
+  const pet = canvasPet(msg, 96);
   pet.className = 'pet';
   pet.title = 'pop_OUT';
   pet.onclick = close;

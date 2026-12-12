@@ -4,8 +4,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadSource } from './helpers/load-source.ts';
 
-const { MAX_FPS, PetImportError, importErrorText, manifestFor, safeFps, spriteStyle, validateManifest } =
-  await loadSource<typeof import('../src/shared/pets.ts')>('src/shared/pets.ts');
+const pets = await loadSource<typeof import('../src/shared/pets.ts')>('src/shared/pets.ts');
+const { MAX_FPS, PetImportError, importErrorText, manifestFor, safeFps, spriteStyle, validateManifest } = pets;
 
 test('safeFps clamps to 1..MAX_FPS and keeps normal values', () => {
   assert.equal(safeFps(6), 6);
@@ -43,4 +43,12 @@ test('a full storage gets a friendly message instead of "kQuotaBytes"', () => {
   assert.doesNotMatch(text, /kQuota/);
   assert.match(text, /no room left/);
   assert.match(importErrorText(new Error('QuotaExceededError: storage.local'), 'es'), /No queda espacio/);
+});
+
+test('bytes survive the trip through a data: URL', () => {
+  const { bytesToBase64, dataUrlBytes } = pets;
+  const bytes = new Uint8Array(200_000).map((_, i) => (i * 7919) % 256); // larger than one chunk
+  const { type, bytes: back } = dataUrlBytes(`data:image/webp;base64,${bytesToBase64(bytes)}`);
+  assert.equal(type, 'image/webp');
+  assert.deepEqual(back, bytes);
 });

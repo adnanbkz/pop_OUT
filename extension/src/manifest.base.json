@@ -12,6 +12,5 @@
   },
   "options_ui": { "page": "options/options.html", "open_in_tab": true },
   "permissions": ["storage", "tabs", "alarms", "idle", "scripting", "notifications"],
-  "host_permissions": ["<all_urls>"],
-  "web_accessible_resources": [{ "resources": ["pets/*"], "matches": ["<all_urls>"] }]
+  "host_permissions": ["<all_urls>"]
 }

@@ -11,8 +11,9 @@
 import { react, type Event } from './shared/brain';
 import { alarmPlan, forgetSites, newSession, nudgeStep, step, type AlarmPlan, type Context, FOREVER } from './shared/engine';
 import { hostOf } from './shared/match';
+import { bytesToBase64 } from './shared/pets';
 import { getPet, getSession, getSettings, saveSession } from './shared/storage';
-import type { Command, PopMessage, Session, Settings, Status } from './shared/types';
+import type { Command, PopMessage, Session, Settings, Status, StoredPet } from './shared/types';
 
 /** The once-a-minute alarm of older versions. Cleared on update. */
 const LEGACY_TICK = 'tick';
@@ -146,9 +147,29 @@ async function syncAlarms(before: AlarmPlan | null, session: Session | null): Pr
  * would only be read after the drawing ended. Drawing never touches the session, so it's safe
  * to let it finish on its own.
  */
+/** The last built-in sheet sent to a page, already turned into a data: URL. */
+let inlined: { url: string; data: string } | null = null;
+
+/**
+ * Pages get the pet's picture inside the message, never as a link to a file of the extension.
+ * Files that pages may load would let any website check whether pop_OUT is installed, so the
+ * manifest exposes none (no web_accessible_resources). The background can read its own files.
+ */
+async function inlineSheet(pet: StoredPet): Promise<StoredPet> {
+  if (pet.sheetUrl.startsWith('data:')) return pet; // imported pets are stored this way already
+  if (inlined?.url !== pet.sheetUrl) {
+    const bytes = new Uint8Array(await (await fetch(pet.sheetUrl)).arrayBuffer());
+    const type = pet.sheetUrl.endsWith('.webp') ? 'image/webp' : 'image/png';
+    inlined = { url: pet.sheetUrl, data: `data:${type};base64,${bytesToBase64(bytes)}` };
+  }
+  return { ...pet, sheetUrl: inlined.data };
+}
+
 async function pop(settings: Settings, ctx: Pick<TabContext, 'tabId' | 'windowFocused'>, event: Event): Promise<void> {
   const reaction = react(event, settings.lang);
-  const pet = await getPet(settings.petId);
+  const stored = await getPet(settings.petId);
+  // If the picture can't be read, the bubble still shows, just without the pet.
+  const pet = await inlineSheet(stored).catch(() => stored);
   const msg: PopMessage = { type: 'pop', ...reaction, pet, lang: settings.lang };
   // With the browser in the background (Work and Project count time spent in other apps),
   // a pet drawn on the page can't be seen. The goal and the milestones are worth

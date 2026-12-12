@@ -70,7 +70,7 @@ export class FakeBrowser {
     alarmsCreated: [] as { name: string; when: number; at: number }[],
     alarmsCleared: [] as { name: string; at: number }[],
     writes: 0,
-    injected: [] as { tabId: number; text: string; mood: string; autoHide: number }[],
+    injected: [] as { tabId: number; text: string; mood: string; autoHide: number; sheetUrl: string }[],
     notified: [] as string[],
     idleIntervals: [] as number[],
     optionsOpened: 0,
@@ -130,8 +130,9 @@ export class FakeBrowser {
       },
       tabs: {
         query: async () => [{ ...self.tab }],
-        sendMessage: async (tabId: number, msg: { text: string; mood: string; autoHide: number }) => {
-          self.log.injected.push({ tabId, text: msg.text, mood: msg.mood, autoHide: msg.autoHide });
+        sendMessage: async (tabId: number, msg: { text: string; mood: string; autoHide: number; pet: { sheetUrl: string } }) => {
+          const { text, mood, autoHide } = msg;
+          self.log.injected.push({ tabId, text, mood, autoHide, sheetUrl: msg.pet.sheetUrl });
         },
         onActivated: fakeEvent(),
         onUpdated: fakeEvent(),
@@ -263,8 +264,10 @@ export async function bootBackground(opts: BootOptions = {}): Promise<FakeBrowse
   const g = globalThis as any;
   g.chrome = fake.chrome;
   g.navigator ??= { language: 'en' };
+  const file = (url: string) => readFileSync(`${extensionDir}${url.replace('ext://', '')}`);
   g.fetch = async (url: string) => ({
-    json: async () => JSON.parse(readFileSync(`${extensionDir}${url.replace('ext://', '')}`, 'utf8')),
+    json: async () => JSON.parse(file(url).toString('utf8')),
+    arrayBuffer: async () => new Uint8Array(file(url)).buffer,
   });
   Date.now = () => fake.now;
   new Function(code)();

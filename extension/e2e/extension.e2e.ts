@@ -76,6 +76,14 @@ before(async () => {
     const host = new URL(route.request().url()).hostname;
     if (/(^|\.)github\.com$/.test(host)) return route.fulfill({ contentType: 'text/html', body: fakePage('Fake GitHub') });
     if (/(^|\.)youtube\.com$/.test(host)) return route.fulfill({ contentType: 'text/html', body: fakePage('Fake YouTube') });
+    // A page that forbids every image, like some banking sites: the pet must still be drawn.
+    if (host === 'strict.example') {
+      return route.fulfill({
+        contentType: 'text/html',
+        headers: { 'content-security-policy': "img-src 'none'" },
+        body: fakePage('Strict page'),
+      });
+    }
     return route.abort(); // nothing else, ever
   });
   ctx.on('serviceworker', (sw) => void stubIdle(sw).catch(() => {}));
@@ -127,6 +135,36 @@ test('the popup falls back to the first preset when the last one was deleted', a
   await popup.click('#incognitoHide');
   assert.equal(await popup.isVisible('#incognitoTip'), false);
   await popup.close();
+});
+
+// EXT-15: pets/* used to be readable by every website, which could then tell pop_OUT was installed.
+test('websites cannot detect pop_OUT, and the pet still draws on a strict page', async () => {
+  const page = await open('https://strict.example/');
+  const probeResult = await page.evaluate(async (id) => {
+    const fetched = await fetch(`chrome-extension://${id}/pets/pip/pet.json`).then(
+      () => 'loaded',
+      () => 'blocked',
+    );
+    const image = await new Promise((done) => {
+      const img = new Image();
+      img.onload = () => done('loaded');
+      img.onerror = () => done('blocked');
+      img.src = `chrome-extension://${id}/pets/pip/sprites.png`;
+    });
+    return { fetched, image };
+  }, extId);
+  assert.deepEqual(probeResult, { fetched: 'blocked', image: 'blocked' });
+
+  await page.bringToFront();
+  const petArea = { x: 1200 - 20 - 96, y: 800 - 20 - 96, width: 96, height: 96 };
+  const before = await page.screenshot({ clip: petArea });
+  await probe.evaluate(() => chrome.runtime.sendMessage({ type: 'test-pop' }));
+  await waitFor('the pet', () => page.evaluate(() => !!document.querySelector('pop-out-pet')), Boolean);
+  await sleep(1_000); // the pop-in animation and the picture decoding
+  const after = await page.screenshot({ clip: petArea });
+  assert.equal(before.equals(after), false, 'something was drawn where the pet goes');
+  await page.keyboard.press('Escape');
+  await page.close();
 });
 
 // EXT-13: the built-in presets used to read "Work / Study / Project" in the Spanish popup.

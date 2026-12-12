@@ -47,6 +47,8 @@ test('every build ships the en and es descriptions the manifest points to', (con
   for (const target of ['chrome', 'firefox']) {
     const dir = join(temp, 'dist', target);
     const manifest = JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8'));
+    // EXT-15: an exposed file lets any website detect the extension, so none is exposed.
+    assert.equal(manifest.web_accessible_resources, undefined);
     assert.equal(manifest.default_locale, 'en');
     const wanted = [...JSON.stringify(manifest).matchAll(/__MSG_(\w+)__/g)].map((m) => m[1]);
     assert.ok(wanted.includes('extDescription'));
