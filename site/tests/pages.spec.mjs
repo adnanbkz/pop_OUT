@@ -1,10 +1,26 @@
 // The site and the demo link to each other, in the repository and once published on GitHub Pages.
 import { test, expect } from '@playwright/test';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
 import { buildPages, leavesFolder } from './build-pages.mjs';
 import { checkLinks } from './links.mjs';
 
-test('the published folder has no broken local link, asset or #fragment (SIT-14)', async ({}, testInfo) => {
-  const out = buildPages(testInfo.outputPath('_site'));
+// The build copies site/ into its output, and Node refuses to copy a folder into itself. Playwright's
+// output folder is site/tests/test-results by default (as in CI), which is inside site/, so the
+// test builds go to the system's temp folder instead and are removed afterwards.
+const built = [];
+function tempSite() {
+  const out = join(mkdtempSync(join(tmpdir(), 'popout-pages-')), '_site');
+  built.push(dirname(out));
+  return out;
+}
+test.afterAll(() => {
+  for (const dir of built) rmSync(dir, { recursive: true, force: true });
+});
+
+test('the published folder has no broken local link, asset or #fragment (SIT-14)', async () => {
+  const out = buildPages(tempSite());
   expect(checkLinks(out).broken).toEqual([]);
 });
 
@@ -16,8 +32,8 @@ test('the build refuses links that would leave the published folder (SIT-14)', (
   expect(leavesFolder('<a href="../../x.html">', true)).toBe(true);
 });
 
-test('published: the demo leads to the site downloads and back (SIT-14)', async ({ page }, testInfo) => {
-  const out = buildPages(testInfo.outputPath('_site'));
+test('published: the demo leads to the site downloads and back (SIT-14)', async ({ page }) => {
+  const out = buildPages(tempSite());
   await page.goto(`file://${out}/demo/index.html`);
   await page.locator('.takeaway .primary').click();
   await page.waitForURL(/\/index\.html(\?[^#]*)?#download$/);
