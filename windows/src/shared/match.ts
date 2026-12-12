@@ -30,30 +30,21 @@ const NEUTRAL_PROCS = new Set([
   'screenclippinghost.exe',
   'snippingtool.exe',
   'taskmgr.exe',
+  'systemsettings.exe',
   'dwm.exe',
   'textinputhost.exe',
   'pop-out-windows.exe',
   'pop_out.exe',
 ]);
 
-const NEUTRAL_EXPLORER_TITLES = new Set([
-  '',
-  'program manager',
-  'task switching',
-  'start',
-  'inicio',
-  'search',
-  'búsqueda',
-  'rechercher',
-  '搜索',
-  'بحث',
-  'windows shell experience host',
-]);
+/** Title of the Settings app when Windows hosts it in ApplicationFrameHost.exe (older builds). */
+const SETTINGS_TITLES = new Set(['settings', 'configuración', 'paramètres', '设置', 'الإعدادات']);
 
 const NEUTRAL_BROWSER_TITLE_PATTERNS = [
   /^new tab$/i,
   /^nueva pestaña$/i,
   /^新标签页$/i,
+  /^新建标签页$/i,
   /^nouvel onglet$/i,
   /^علامة تبويب جديدة$/i,
   /^inprivate$/i,
@@ -123,38 +114,104 @@ const FRIENDLY_APP_NAMES: Record<string, string> = {
   'zen.exe': 'Zen Browser',
 };
 
+/** A well-known site, recognized from how it names itself in tab titles. */
+interface KnownSite {
+  /** Readable name for nudges and stats. */
+  label: string;
+  /** How the site names itself in a tab title, lowercase ("Video - YouTube", "GitHub - owner/repo"). */
+  names: string[];
+  /** Its domains, for preset entries like "youtube.com" and tabs whose title is just the address. */
+  domains: string[];
+  /** A trailing title part that names the site by itself (Reddit's "Post : r/rust"). */
+  lastPart?: RegExp;
+  /** Rare: text that identifies the site wherever it appears in the title. */
+  anywhere?: RegExp;
+}
+
 /** Well-known sites extracted cleanly from browser window titles for readable nudges & stats. */
-const KNOWN_SITES: Array<[RegExp, string]> = [
-  [/\byoutube\b/i, 'YouTube'],
-  [/\bnetflix\b/i, 'Netflix'],
-  [/\btwitch\b/i, 'Twitch'],
-  [/\breddit\b/i, 'Reddit'],
-  [/\binstagram\b/i, 'Instagram'],
-  [/\btiktok\b/i, 'TikTok'],
-  [/\bfacebook\b/i, 'Facebook'],
-  [/\b(?:twitter|x\.com|home \/ x|\/ x)\b/i, 'X'],
-  [/\bdisney\+/i, 'Disney+'],
-  [/\bprime video\b/i, 'Prime Video'],
-  [/\bgithub\b/i, 'GitHub'],
-  [/\bgitlab\b/i, 'GitLab'],
-  [/\bstack overflow\b/i, 'Stack Overflow'],
-  [/\bmdn\b|developer\.mozilla/i, 'MDN'],
-  [/\bgoogle docs\b|docs\.google/i, 'Google Docs'],
-  [/\bgoogle sheets\b/i, 'Google Sheets'],
-  [/\bgoogle slides\b/i, 'Google Slides'],
-  [/\bgoogle calendar\b/i, 'Google Calendar'],
-  [/\bgmail\b|mail\.google/i, 'Gmail'],
-  [/\bnotion\b/i, 'Notion'],
-  [/\bfigma\b/i, 'Figma'],
-  [/\blinear\b/i, 'Linear'],
-  [/\bwikipedia\b/i, 'Wikipedia'],
-  [/\bkhan academy\b/i, 'Khan Academy'],
-  [/\bcoursera\b/i, 'Coursera'],
-  [/\bclaude\b/i, 'Claude'],
-  [/\bchatgpt\b/i, 'ChatGPT'],
-  [/\bdeepl\b/i, 'DeepL'],
-  [/\blocalhost\b|127\.0\.0\.1/i, 'localhost'],
+const KNOWN_SITES: KnownSite[] = [
+  { label: 'YouTube', names: ['youtube'], domains: ['youtube.com', 'youtu.be'] },
+  { label: 'Netflix', names: ['netflix'], domains: ['netflix.com'] },
+  { label: 'Twitch', names: ['twitch'], domains: ['twitch.tv'] },
+  { label: 'Reddit', names: ['reddit'], domains: ['reddit.com', 'redd.it'], lastPart: /^r\/[a-z0-9_]+$/ },
+  { label: 'Instagram', names: ['instagram'], domains: ['instagram.com'] },
+  { label: 'TikTok', names: ['tiktok'], domains: ['tiktok.com'] },
+  { label: 'Facebook', names: ['facebook'], domains: ['facebook.com', 'fb.com'] },
+  { label: 'X', names: ['x', 'twitter'], domains: ['x.com', 'twitter.com'] },
+  { label: 'Disney+', names: ['disney+'], domains: ['disneyplus.com'] },
+  { label: 'Prime Video', names: ['prime video', 'amazon prime video'], domains: ['primevideo.com'] },
+  { label: 'GitHub', names: ['github'], domains: ['github.com'] },
+  { label: 'GitLab', names: ['gitlab'], domains: ['gitlab.com'] },
+  { label: 'Stack Overflow', names: ['stack overflow'], domains: ['stackoverflow.com'] },
+  { label: 'MDN', names: ['mdn', 'mdn web docs'], domains: ['developer.mozilla.org'] },
+  { label: 'Google Docs', names: ['google docs'], domains: ['docs.google.com'] },
+  { label: 'Google Sheets', names: ['google sheets'], domains: [] },
+  { label: 'Google Slides', names: ['google slides'], domains: [] },
+  { label: 'Google Drive', names: ['google drive'], domains: ['drive.google.com'] },
+  { label: 'Google Meet', names: ['google meet'], domains: ['meet.google.com'] },
+  { label: 'Google Calendar', names: ['google calendar'], domains: ['calendar.google.com'] },
+  { label: 'Gmail', names: ['gmail'], domains: ['mail.google.com'] },
+  { label: 'Notion', names: ['notion'], domains: ['notion.so', 'notion.site'] },
+  { label: 'Figma', names: ['figma'], domains: ['figma.com'] },
+  { label: 'Linear', names: ['linear'], domains: ['linear.app'] },
+  { label: 'Jira', names: ['jira'], domains: [] },
+  { label: 'Canva', names: ['canva'], domains: ['canva.com'] },
+  { label: 'LinkedIn', names: ['linkedin'], domains: ['linkedin.com'] },
+  { label: 'Wikipedia', names: ['wikipedia'], domains: ['wikipedia.org'] },
+  { label: 'Khan Academy', names: ['khan academy'], domains: ['khanacademy.org'] },
+  { label: 'Coursera', names: ['coursera'], domains: ['coursera.org'] },
+  { label: 'Duolingo', names: ['duolingo'], domains: ['duolingo.com'] },
+  { label: 'Claude', names: ['claude'], domains: ['claude.ai'] },
+  { label: 'ChatGPT', names: ['chatgpt'], domains: ['chatgpt.com', 'chat.openai.com'] },
+  { label: 'Gemini', names: ['gemini', 'google gemini'], domains: ['gemini.google.com'] },
+  { label: 'DeepL', names: ['deepl', 'deepl translate', 'deepl translator'], domains: ['deepl.com'] },
+  { label: 'localhost', names: ['localhost'], domains: [], anywhere: /\blocalhost\b|\b127\.0\.0\.1\b/ },
 ];
+
+/**
+ * Edge puts the profile name before " - Microsoft Edge" once there is more than one profile:
+ * "Page - Work - Microsoft Edge". These are Edge's default names in our 5 languages.
+ */
+const EDGE_DEFAULT_PROFILE =
+  /^(?:personal|personnel|work|trabajo|travail|professionnel|个人|工作|شخصي|عمل|العمل|(?:profile|perfil|profil|配置文件|个人资料|ملف التعريف)\s*\d+|guest|invitado|invité|访客|ضيف|\[?inprivate\]?)$/i;
+
+/** Custom Edge profile names seen next to a New Tab page ("New tab - Adnan - Microsoft Edge"). Memory only. */
+const learnedEdgeProfiles = new Set<string>();
+
+/** Test hook: forget the Edge profile names learned so far. */
+export function forgetLearnedBrowserProfiles(): void {
+  learnedEdgeProfiles.clear();
+}
+
+/** Separators sites put between the page and their own name. */
+const SITE_SPLIT = /\s+[-–—|•·:/]\s+/;
+/** Separators used to pick a short label for an unknown site. */
+const LABEL_SPLIT = /\s+[|–—\-·•]\s+/;
+const CJK = /[\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff\uac00-\ud7af]/;
+
+/** Lowercase letters and digits only, so "Stack Overflow", "stack-overflow" and "stackoverflow" compare equal. */
+function compact(text: string): string {
+  return text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+}
+
+function isWordChar(ch: string | undefined): boolean {
+  return ch !== undefined && /[\p{L}\p{N}_]/u.test(ch);
+}
+
+/** True when `needle` appears in `haystack` as whole words ("rust" is in "The Rust Book", not in "trust"). */
+function containsWord(haystack: string, needle: string): boolean {
+  if (!needle) return false;
+  // Chinese and Japanese don't put spaces between words, so any occurrence counts.
+  if (CJK.test(needle)) return haystack.includes(needle);
+  const needStart = isWordChar(needle[0]);
+  const needEnd = isWordChar(needle[needle.length - 1]);
+  for (let i = haystack.indexOf(needle); i >= 0; i = haystack.indexOf(needle, i + 1)) {
+    const okStart = !needStart || !isWordChar(haystack[i - 1]);
+    const okEnd = !needEnd || !isWordChar(haystack[i + needle.length]);
+    if (okStart && okEnd) return true;
+  }
+  return false;
+}
 
 export function normalizeEntry(raw: string): string {
   return raw
@@ -174,27 +231,60 @@ export function isBrowserProcess(proc: string): boolean {
   return BROWSER_PROCS.has(normalizeProcess(proc));
 }
 
-/** Strip browser suffix (including Edge's U+200B zero-width space) to get the clean page title. */
+const BROWSER_SUFFIXES = [
+  // Chrome may add the profile after its name: "Page - Google Chrome - Work".
+  /\s+[-–—]\s+google chrome(?:\s+[-–—]\s+[^-–—]{1,40})?$/i,
+  /\s+[-–—]\s+microsoft\s*edge$/i,
+  /\s+[-–—]\s+mozilla firefox$/i,
+  /\s+[-–—]\s+brave$/i,
+  /\s+[-–—]\s+opera(?:\s+gx)?$/i,
+  /\s+[-–—]\s+vivaldi$/i,
+  /\s+[-–—]\s+arc$/i,
+  /\s+[-–—]\s+zen browser$/i,
+];
+
+const EDGE_SUFFIX = /\s+[-–—]\s+microsoft\s*edge$/i;
+
+/** Edge's "Page and 3 more pages" (window with several tabs), in our 5 languages. */
+const MORE_PAGES = [
+  /\s+and\s+\d+\s+more\s+pages?$/i,
+  /\s+y\s+\d+\s+páginas?\s+más$/i,
+  /\s+et\s+\d+\s+autres?\s+pages?$/i,
+  /\s*和另外\s*\d+\s*个页面$/,
+  /\s+و\s*\d+\s+صفحات?\s+أخرى$/,
+];
+
+function isNeutralTabTitle(text: string): boolean {
+  return NEUTRAL_BROWSER_TITLE_PATTERNS.some((re) => re.test(text));
+}
+
+/** Drop Edge's profile segment ("Page - Work"), learning custom names from New Tab pages. */
+function stripEdgeProfile(rest: string): string {
+  const parts = rest.split(/\s+[-–—]\s+/);
+  if (parts.length < 2) return rest;
+  const last = parts[parts.length - 1].trim();
+  const page = parts.slice(0, -1).join(' - ');
+  // "New tab - Adnan": a New Tab page has no site name, so the last part can only be the profile.
+  if (parts.length === 2 && isNeutralTabTitle(page.replace(MORE_PAGES[0], '').trim()) && last) {
+    if (learnedEdgeProfiles.size < 8) learnedEdgeProfiles.add(last.toLowerCase());
+    return page;
+  }
+  if (EDGE_DEFAULT_PROFILE.test(last) || learnedEdgeProfiles.has(last.toLowerCase())) return page;
+  return rest;
+}
+
+/** Strip browser suffix (including Edge's U+200B zero-width space and profile name) to get the clean page title. */
 export function cleanBrowserTitle(title: string): string {
   let clean = title.replace(/\u200b/g, '').trim();
-  const suffixes = [
-    /\s+[-–—]\s+google chrome$/i,
-    /\s+[-–—]\s+microsoft\s*edge$/i,
-    /\s+[-–—]\s+mozilla firefox$/i,
-    /\s+[-–—]\s+brave$/i,
-    /\s+[-–—]\s+opera(?:\s+gx)?$/i,
-    /\s+[-–—]\s+vivaldi$/i,
-    /\s+[-–—]\s+arc$/i,
-    /\s+[-–—]\s+zen browser$/i,
-    /\s+[-–—]\s+personal\s+[-–—]\s+microsoft\s*edge$/i,
-    /\s+[-–—]\s+work\s+[-–—]\s+microsoft\s*edge$/i,
-  ];
-  for (const re of suffixes) {
+  const isEdge = EDGE_SUFFIX.test(clean);
+  for (const re of BROWSER_SUFFIXES) {
     clean = clean.replace(re, '').trim();
   }
-  // Edge sometimes shows "Page - Profile - Microsoft Edge" or "and 5 more pages"
-  clean = clean.replace(/\s+and\s+\d+\s+more\s+pages?$/i, '').trim();
-  clean = clean.replace(/\s+y\s+\d+\s+páginas?\s+más$/i, '').trim();
+  // The profile comes right before " - Microsoft Edge", so strip it before "and N more pages".
+  if (isEdge) clean = stripEdgeProfile(clean).trim();
+  for (const re of MORE_PAGES) {
+    clean = clean.replace(re, '').trim();
+  }
   // Remove leading notification counts like "(3) YouTube"
   clean = clean.replace(/^\(\d+\+?\)\s*/, '').trim();
   return clean;
@@ -206,19 +296,159 @@ export function isNeutralWindow(win: ActiveWindow): boolean {
   if (!proc) return true;
   if (NEUTRAL_PROCS.has(proc)) return true;
 
+  // File Explorer (folders, the desktop, the taskbar, Alt-Tab) is a tool, not a distraction.
+  if (proc === 'explorer.exe') return true;
   const titleLower = win.windowTitle.replace(/\u200b/g, '').trim().toLowerCase();
-  if (proc === 'explorer.exe' && NEUTRAL_EXPLORER_TITLES.has(titleLower)) {
-    return true;
-  }
-  if (proc === 'applicationframehost.exe' && !titleLower) {
+  if (proc === 'applicationframehost.exe' && (!titleLower || SETTINGS_TITLES.has(titleLower))) {
     return true;
   }
   if (isBrowserProcess(proc)) {
     const clean = cleanBrowserTitle(win.windowTitle);
     if (!clean) return true;
-    if (NEUTRAL_BROWSER_TITLE_PATTERNS.some((re) => re.test(clean))) return true;
+    if (isNeutralTabTitle(clean)) return true;
   }
   return false;
+}
+
+/** The parts of a tab title that can name the site: the first and the last. */
+interface TitleParts {
+  first: string;
+  last: string;
+  multi: boolean;
+}
+
+function titleParts(cleanLower: string): TitleParts {
+  const segs = cleanLower.split(SITE_SPLIT).map((x) => x.trim()).filter(Boolean);
+  if (segs.length === 0) return { first: '', last: '', multi: false };
+  return { first: segs[0], last: segs[segs.length - 1], multi: segs.length > 1 };
+}
+
+function sameName(part: string, name: string): boolean {
+  return part === name || (compact(name).length > 0 && compact(part) === compact(name));
+}
+
+/** "Instagram photos and videos", "Netflix Official Site": a site's own tagline at the end. */
+function startsWithSiteName(parts: TitleParts, name: string): boolean {
+  // Short names like "x" would match too much ("X Corp blog").
+  return parts.multi && name.length >= 4 && parts.last.startsWith(`${name} `);
+}
+
+/**
+ * True when the title names this site where sites put their name: at the end ("Video - YouTube",
+ * "Name • Instagram photos and videos"), alone ("Netflix"), or first ("GitHub - owner/repo").
+ * A page that only mentions the name elsewhere ("ytdl-org/youtube-dl - GitHub") does not count.
+ */
+function titleNamesSite(parts: TitleParts, name: string): boolean {
+  if (!name || !parts.last) return false;
+  if (sameName(parts.last, name) || startsWithSiteName(parts, name)) return true;
+  if (sameName(parts.first, name)) return true;
+  // A one-part title that starts with the site: "DeepL Translate: The world's most accurate translator".
+  if (!parts.multi && parts.first.startsWith(`${name}:`)) return true;
+  return false;
+}
+
+/** Host name when a title part is just an address ("youtube.com/watch?v=…", shown for pages without a title). */
+function hostOfTitlePart(part: string): string | null {
+  const m = /^(?:https?:\/\/)?([a-z0-9.-]+\.[a-z]{2,})(?::\d+)?(?:[/?#]\S*)?$/.exec(part);
+  return m ? m[1].replace(/^www\./, '') : null;
+}
+
+function hostMatches(host: string, domain: string): boolean {
+  return host === domain || host.endsWith(`.${domain}`);
+}
+
+function detectSite(cleanLower: string): KnownSite | null {
+  const parts = titleParts(cleanLower);
+  if (!parts.last) return null;
+  // The site part at the end wins: "ytdl-org/youtube-dl - GitHub" is GitHub, not YouTube.
+  for (const site of KNOWN_SITES) {
+    if (site.names.some((n) => sameName(parts.last, n) || startsWithSiteName(parts, n))) return site;
+    if (site.lastPart?.test(parts.last)) return site;
+  }
+  for (const part of [parts.last, parts.first]) {
+    const host = hostOfTitlePart(part);
+    if (!host) continue;
+    const site = KNOWN_SITES.find((s) => s.domains.some((d) => hostMatches(host, d)));
+    if (site) return site;
+  }
+  for (const site of KNOWN_SITES) {
+    if (site.names.some((n) => titleNamesSite(parts, n))) return site;
+  }
+  return KNOWN_SITES.find((s) => s.anywhere?.test(cleanLower)) ?? null;
+}
+
+/** The known site a preset entry stands for ("youtube", "youtube.com", "stackoverflow", "twitter"), if any. */
+function siteForEntry(rule: string): KnownSite | null {
+  if (!rule || rule.endsWith('.exe')) return null;
+  const host = rule.split(/[/?#]/)[0];
+  if (host.includes('.')) {
+    const byDomain = KNOWN_SITES.find((s) =>
+      s.domains.some((d) => hostMatches(host, d) || d.startsWith(`${host}.`)),
+    );
+    if (byDomain) return byDomain;
+  }
+  const c = compact(rule);
+  if (!c) return null;
+  return KNOWN_SITES.find((s) => s.names.some((n) => compact(n) === c)) ?? null;
+}
+
+/** "marca.com" → "marca", "bbc.co.uk" → "bbc": the part of a domain that names the site. */
+function domainName(host: string): string {
+  const labels = host.split('.').filter(Boolean);
+  labels.pop();
+  if (labels.length > 1 && ['co', 'com', 'org', 'net', 'gov', 'ac', 'edu'].includes(labels[labels.length - 1])) {
+    labels.pop();
+  }
+  const name = labels[labels.length - 1] ?? '';
+  return name.length >= 3 && !['www', 'app', 'web', 'docs', 'mail'].includes(name) ? name : '';
+}
+
+/**
+ * Does a browser tab match a preset site entry?
+ * - Allowed entries are generous: the site itself, or the words anywhere in the title.
+ * - Blocked entries are strict, because they minimize the window: only the site itself
+ *   (its name where sites put it, or its address), never a page that merely mentions it.
+ */
+function browserEntryMatches(
+  cleanLower: string,
+  site: KnownSite | null,
+  rawRule: string,
+  mode: 'allow' | 'block',
+): boolean {
+  const rule = normalizeEntry(rawRule);
+  if (!rule || rule.endsWith('.exe')) return false;
+  const known = siteForEntry(rule);
+  if (known) {
+    if (site === known) return true;
+    if (mode === 'block') return false;
+  }
+  const host = rule.split(/[/?#]/)[0];
+  const isDomain = host.includes('.') && !/\s/.test(host);
+  const name = isDomain ? domainName(host) : rule;
+  if (mode === 'allow') {
+    return containsWord(cleanLower, rule) || (isDomain && containsWord(cleanLower, name));
+  }
+  const parts = titleParts(cleanLower);
+  for (const part of [parts.last, parts.first]) {
+    const titleHost = hostOfTitlePart(part);
+    if (titleHost && isDomain && hostMatches(titleHost, host)) return true;
+  }
+  return titleNamesSite(parts, name) || (parts.multi && containsWord(parts.last, name));
+}
+
+/** Readable app name for a desktop window ("VS Code", a Store app's title, or "Spotify"). */
+function desktopAppName(proc: string, title: string): string {
+  // UWP apps hosted inside ApplicationFrameHost.exe use their window title as app name
+  if (proc === 'applicationframehost.exe' && title.trim()) {
+    const t = title.trim();
+    return t.length > 32 ? t.slice(0, 31).trimEnd() + '…' : t;
+  }
+  if (FRIENDLY_APP_NAMES[proc]) return FRIENDLY_APP_NAMES[proc];
+  if (proc) {
+    const bare = proc.replace(/\.exe$/i, '');
+    return bare.charAt(0).toUpperCase() + bare.slice(1);
+  }
+  return title.trim() || 'Windows';
 }
 
 /** Produce a concise, readable label for what the user is currently looking at. */
@@ -226,12 +456,11 @@ export function friendlyTarget(win: ActiveWindow): string {
   const proc = normalizeProcess(win.processName);
   if (isBrowserProcess(proc)) {
     const clean = cleanBrowserTitle(win.windowTitle);
-    for (const [re, name] of KNOWN_SITES) {
-      if (re.test(clean)) return name;
-    }
+    const site = detectSite(clean.toLowerCase());
+    if (site) return site.label;
     if (clean) {
       // Take the last segment after " - " or " | " if short, else truncate nicely
-      const segments = clean.split(/\s+[|–—-]\s+/).filter(Boolean);
+      const segments = clean.split(LABEL_SPLIT).filter(Boolean);
       const best = segments.length > 1 && segments[segments.length - 1].length <= 28
         ? segments[segments.length - 1]
         : clean;
@@ -239,45 +468,24 @@ export function friendlyTarget(win: ActiveWindow): string {
     }
     return FRIENDLY_APP_NAMES[proc] ?? proc.replace(/\.exe$/i, '');
   }
-
-  // UWP apps hosted inside ApplicationFrameHost.exe use their window title as app name
-  if (proc === 'applicationframehost.exe' && win.windowTitle.trim()) {
-    const t = win.windowTitle.trim();
-    return t.length > 32 ? t.slice(0, 31).trimEnd() + '…' : t;
-  }
-
-  if (FRIENDLY_APP_NAMES[proc]) return FRIENDLY_APP_NAMES[proc];
-  if (proc) {
-    const bare = proc.replace(/\.exe$/i, '');
-    return bare.charAt(0).toUpperCase() + bare.slice(1);
-  }
-  return win.windowTitle.trim() || 'Windows';
+  return desktopAppName(proc, win.windowTitle);
 }
 
-function matchesAppRule(proc: string, titleLower: string, rawRule: string): boolean {
+/**
+ * Does a desktop window match an app entry? "steam.exe" matches the process (or another exe of
+ * the same app, like steamwebhelper.exe); a name like "discord" or "Calculator" matches the app's
+ * name. Window titles are never searched: "youtube_api.py - Visual Studio Code" is VS Code.
+ */
+function desktopEntryMatches(proc: string, appName: string, rawRule: string): boolean {
   const rule = normalizeEntry(rawRule);
   if (!rule) return false;
-  const procNoExt = proc.replace(/\.exe$/, '');
-  const ruleNoExt = rule.replace(/\.exe$/, '');
-  if (proc === rule || procNoExt === ruleNoExt) return true;
-  // Also allow matching UWP apps or friendly names via window title
-  if (titleLower && ruleNoExt.length >= 2 && titleLower.includes(ruleNoExt)) return true;
-  return false;
-}
-
-function matchesKeyword(haystackLower: string, rawRule: string): boolean {
-  const rule = normalizeEntry(rawRule);
-  if (!rule) return false;
-  if (haystackLower.includes(rule)) return true;
-  // Also match domain root if user typed "github.com" and browser title says "GitHub"
-  const dotIdx = rule.indexOf('.');
-  if (dotIdx > 2) {
-    const root = rule.slice(0, dotIdx);
-    if (root !== 'docs' && root !== 'mail' && root !== 'app' && haystackLower.includes(root)) {
-      return true;
-    }
+  if (rule.endsWith('.exe')) {
+    if (proc === rule) return true;
+    const sameApp = FRIENDLY_APP_NAMES[rule];
+    return sameApp !== undefined && sameApp === FRIENDLY_APP_NAMES[proc];
   }
-  return false;
+  const c = compact(rule);
+  return c.length > 0 && (c === compact(proc.replace(/\.exe$/, '')) || c === compact(appName));
 }
 
 export type WindowVerdict = 'focus' | 'distracted' | 'neutral';
@@ -293,41 +501,42 @@ export function evaluateActiveWindow(
   }
 
   const proc = normalizeProcess(win.processName);
-  const titleLower = win.windowTitle.replace(/\u200b/g, '').toLowerCase();
   const targetLower = target.toLowerCase();
 
-  // 1. User clicked "Allow this session" for this target/app
+  // 1. User clicked "Allow this session" for this target (a site, a page or an app).
   if (
     tempAllowed.some((allowed) => {
       const a = normalizeEntry(allowed);
-      return a && (a === targetLower || a === proc || matchesAppRule(proc, titleLower, a));
+      return a !== '' && (a === targetLower || a === proc);
     })
   ) {
     return { verdict: 'focus', target, explicitlyBlocked: false };
   }
 
-  // 2. Explicit "Always distracting" blocklist takes priority
-  for (const blocked of preset.blockedKeywords) {
-    if (matchesAppRule(proc, titleLower, blocked) || matchesKeyword(`${titleLower} ${targetLower}`, blocked)) {
-      return { verdict: 'distracted', target, explicitlyBlocked: true };
-    }
-  }
-
-  // 3. Browser window: match tab title against browserKeywords
+  // 2. Browser tab: blocked sites first (an allowed word like "rust" must not let a YouTube video
+  //    through), then allowed sites, then the preset's rule for everything else.
   if (isBrowserProcess(proc)) {
     const cleanLower = cleanBrowserTitle(win.windowTitle).toLowerCase();
-    const combined = `${cleanLower} ${targetLower}`;
-    if (preset.browserKeywords.some((kw) => matchesKeyword(combined, kw))) {
+    const site = detectSite(cleanLower);
+    for (const blocked of preset.blockedKeywords) {
+      const rule = normalizeEntry(blocked);
+      if (rule === proc || browserEntryMatches(cleanLower, site, blocked, 'block')) {
+        return { verdict: 'distracted', target, explicitlyBlocked: true };
+      }
+    }
+    if (preset.browserKeywords.some((kw) => browserEntryMatches(cleanLower, site, kw, 'allow'))) {
       return { verdict: 'focus', target, explicitlyBlocked: false };
     }
     return { verdict: preset.allowUnknownBrowsers ? 'focus' : 'distracted', target, explicitlyBlocked: false };
   }
 
-  // 4. Desktop app: match process name or title against preset.apps
-  if (preset.apps.some((appRule) => matchesAppRule(proc, titleLower, appRule))) {
+  // 3. Desktop app: an app the user allowed wins, even if it is also on the blocked list.
+  if (preset.apps.some((appRule) => desktopEntryMatches(proc, target, appRule))) {
     return { verdict: 'focus', target, explicitlyBlocked: false };
   }
-
+  if (preset.blockedKeywords.some((blocked) => desktopEntryMatches(proc, target, blocked))) {
+    return { verdict: 'distracted', target, explicitlyBlocked: true };
+  }
   return { verdict: 'distracted', target, explicitlyBlocked: false };
 }
 
