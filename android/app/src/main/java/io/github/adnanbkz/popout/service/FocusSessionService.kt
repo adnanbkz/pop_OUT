@@ -19,6 +19,7 @@ import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
 import io.github.adnanbkz.popout.MainActivity
 import io.github.adnanbkz.popout.R
+import io.github.adnanbkz.popout.core.Confirmations
 import io.github.adnanbkz.popout.core.FocusEngine
 import io.github.adnanbkz.popout.core.I18n
 import io.github.adnanbkz.popout.core.NoticeAction
@@ -51,6 +52,9 @@ class FocusSessionService : LifecycleService() {
 
     private var schedulerJob: Job? = null
     private var lastNotifKey: String? = null
+    // The notification's End was tapped once and waits for a second tap (see ACTION_END_TAP).
+    private var endArmed = false
+    private var disarmJob: Job? = null
     private var receiverRegistered = false
     private var watchingSession = false
 
@@ -101,12 +105,25 @@ class FocusSessionService : LifecycleService() {
                 }
                 return START_NOT_STICKY
             }
+            ACTION_END_TAP -> {
+                // The notification's "End Session". The shade is the easiest place for a stray tap
+                // and a notification button can't be held, so the first tap only turns it into
+                // "Tap again to end" for a few seconds; that button sends ACTION_STOP.
+                if (!AppRuntime.session.value.active) {
+                    stopSchedulerAndService()
+                    return START_NOT_STICKY
+                }
+                val result = if (watchingSession) START_STICKY else beginSession()
+                armNotificationEnd()
+                return result
+            }
             ACTION_BREAK, ACTION_RESUME -> {
                 // From the notification's buttons.
                 if (!AppRuntime.session.value.active) {
                     stopSchedulerAndService()
                     return START_NOT_STICKY
                 }
+                disarmNotificationEnd()
                 if (intent.action == ACTION_BREAK) AppRuntime.startBreak5m() else AppRuntime.endBreak()
                 return if (watchingSession) START_STICKY else beginSession()
             }
@@ -142,6 +159,8 @@ class FocusSessionService : LifecycleService() {
     override fun onDestroy() {
         schedulerJob?.cancel()
         schedulerJob = null
+        disarmJob?.cancel()
+        disarmJob = null
         unregisterScreenReceiver()
         AppRuntime.flushPersistedState()
         AppRuntime.onSessionServiceGone()
@@ -269,11 +288,32 @@ class FocusSessionService : LifecycleService() {
         }
     }
 
+    /** Shows "Tap again to end" on the notification, and goes back to "End Session" after a while. */
+    private fun armNotificationEnd() {
+        endArmed = true
+        refreshSessionNotification()
+        disarmJob?.cancel()
+        // One delayed step, not a loop: it runs once, then the job is done.
+        disarmJob = lifecycleScope.launch {
+            delay(Confirmations.NOTIFICATION_END_WINDOW_MS)
+            disarmJob = null
+            disarmNotificationEnd()
+        }
+    }
+
+    private fun disarmNotificationEnd() {
+        disarmJob?.cancel()
+        disarmJob = null
+        if (!endArmed) return
+        endArmed = false
+        refreshSessionNotification()
+    }
+
     /** Re-posts the ongoing notification only when what it shows has changed. */
     private fun refreshSessionNotification() {
         val s = AppRuntime.session.value
         if (!s.active) return
-        val notice = SessionNotices.of(s, SystemClock.elapsedRealtime(), System.currentTimeMillis())
+        val notice = SessionNotices.of(s, SystemClock.elapsedRealtime(), System.currentTimeMillis(), endArmed)
         val key = "${notice.key}|${s.tracking}|${FocusShieldVpnService.status.value.vpnActive}|${AppRuntime.state.value.settings.lang}"
         if (key == lastNotifKey) return
         lastNotifKey = key
@@ -307,6 +347,9 @@ class FocusSessionService : LifecycleService() {
     private fun stopSchedulerAndService() {
         schedulerJob?.cancel()
         schedulerJob = null
+        disarmJob?.cancel()
+        disarmJob = null
+        endArmed = false
         lastNotifKey = null
         stopForeground(STOP_FOREGROUND_REMOVE)
         FocusTileService.requestUpdate(this)
@@ -319,7 +362,8 @@ class FocusSessionService : LifecycleService() {
         lang = AppRuntime.state.value.settings.lang,
         vpnActive = FocusShieldVpnService.status.value.vpnActive,
         nowElapsedMs = SystemClock.elapsedRealtime(),
-        nowWallMs = System.currentTimeMillis()
+        nowWallMs = System.currentTimeMillis(),
+        endArmed = endArmed
     )
 
     /** [shieldApp] is set for App Shield: tapping then opens pop_OUT's "back to focus" card. */
@@ -351,6 +395,7 @@ class FocusSessionService : LifecycleService() {
     companion object {
         const val ACTION_START = "io.github.adnanbkz.popout.session.START"
         const val ACTION_STOP = "io.github.adnanbkz.popout.session.STOP"
+        const val ACTION_END_TAP = "io.github.adnanbkz.popout.session.END_TAP"
         const val ACTION_WAKE = "io.github.adnanbkz.popout.session.WAKE"
         const val ACTION_BREAK = "io.github.adnanbkz.popout.session.BREAK"
         const val ACTION_RESUME = "io.github.adnanbkz.popout.session.RESUME"
@@ -420,6 +465,7 @@ class FocusSessionService : LifecycleService() {
 /**
  * The ongoing session notification: task and minutes left, a progress bar, and Break (or Resume)
  * and End buttons. During a break Android counts the break down by itself. Tapping opens pop_OUT.
+ * End takes two taps ([endArmed] is the state between them).
  */
 internal object SessionNotification {
 
@@ -429,9 +475,10 @@ internal object SessionNotification {
         lang: Lang,
         vpnActive: Boolean,
         nowElapsedMs: Long,
-        nowWallMs: Long
+        nowWallMs: Long,
+        endArmed: Boolean = false
     ): Notification {
-        val notice = SessionNotices.of(session, nowElapsedMs, nowWallMs)
+        val notice = SessionNotices.of(session, nowElapsedMs, nowWallMs, endArmed)
         val timeText = "${notice.remainingMin} ${I18n.t(lang, "focus_minutes")}"
         val taskTitle = session.task.ifBlank { I18n.t(lang, "nav_focus") }
 
@@ -471,7 +518,8 @@ internal object SessionNotification {
             val (label, serviceAction, requestCode) = when (action) {
                 NoticeAction.BREAK -> Triple(I18n.t(lang, "focus_break_5m"), FocusSessionService.ACTION_BREAK, 4)
                 NoticeAction.RESUME -> Triple(I18n.t(lang, "focus_end_break"), FocusSessionService.ACTION_RESUME, 5)
-                NoticeAction.END -> Triple(I18n.t(lang, "focus_stop"), FocusSessionService.ACTION_STOP, 1)
+                NoticeAction.END -> Triple(I18n.t(lang, "focus_stop"), FocusSessionService.ACTION_END_TAP, 1)
+                NoticeAction.CONFIRM_END -> Triple(I18n.t(lang, "notif_end_confirm"), FocusSessionService.ACTION_STOP, 6)
             }
             val pending = PendingIntent.getService(
                 context,

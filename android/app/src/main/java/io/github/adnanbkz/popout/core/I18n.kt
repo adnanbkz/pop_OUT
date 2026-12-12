@@ -246,7 +246,8 @@ object I18n {
         "history_deleted" to "Focus history deleted",
         "a11y_week_summary" to "Last 7 days: {time} of focus on {n} of 7 days",
         "qs_tile_start" to "Tap to focus",
-        "notif_on_break" to "On a break. The focus timer is paused."
+        "notif_on_break" to "On a break. The focus timer is paused.",
+        "notif_end_confirm" to "Tap again to end"
     )
 
     private val es: Map<String, String> = mapOf(
@@ -483,7 +484,8 @@ object I18n {
         "history_deleted" to "Historial de foco borrado",
         "a11y_week_summary" to "Últimos 7 días: {time} de foco en {n} de 7 días",
         "qs_tile_start" to "Toca para enfocarte",
-        "notif_on_break" to "En pausa. El temporizador de foco está detenido."
+        "notif_on_break" to "En pausa. El temporizador de foco está detenido.",
+        "notif_end_confirm" to "Toca otra vez para terminar"
     )
 
     private val zh: Map<String, String> = mapOf(
@@ -720,7 +722,8 @@ object I18n {
         "history_deleted" to "专注记录已删除",
         "a11y_week_summary" to "近 7 天：{n} 天共专注 {time}",
         "qs_tile_start" to "点按开始专注",
-        "notif_on_break" to "休息中，专注计时已暂停。"
+        "notif_on_break" to "休息中，专注计时已暂停。",
+        "notif_end_confirm" to "再点一次即结束"
     )
 
     private val ar: Map<String, String> = mapOf(
@@ -957,7 +960,8 @@ object I18n {
         "history_deleted" to "تم حذف سجل التركيز",
         "a11y_week_summary" to "آخر 7 أيام: {time} من التركيز في {n} من 7 أيام",
         "qs_tile_start" to "اضغط للتركيز",
-        "notif_on_break" to "في استراحة. مؤقّت التركيز متوقف."
+        "notif_on_break" to "في استراحة. مؤقّت التركيز متوقف.",
+        "notif_end_confirm" to "اضغط مرة أخرى للإنهاء"
     )
 
     private val fr: Map<String, String> = mapOf(
@@ -1194,7 +1198,8 @@ object I18n {
         "history_deleted" to "Historique de focus supprimé",
         "a11y_week_summary" to "7 derniers jours : {time} de focus sur {n} jours sur 7",
         "qs_tile_start" to "Touchez pour vous concentrer",
-        "notif_on_break" to "En pause. Le minuteur de focus est arrêté."
+        "notif_on_break" to "En pause. Le minuteur de focus est arrêté.",
+        "notif_end_confirm" to "Touchez encore pour terminer"
     )
 
     private val tables: Map<Lang, Map<String, String>> = mapOf(

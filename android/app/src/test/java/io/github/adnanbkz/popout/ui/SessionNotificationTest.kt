@@ -6,6 +6,7 @@ import androidx.core.app.NotificationCompat
 import androidx.test.core.app.ApplicationProvider
 import io.github.adnanbkz.popout.model.FocusSession
 import io.github.adnanbkz.popout.model.Lang
+import io.github.adnanbkz.popout.service.FocusSessionService
 import io.github.adnanbkz.popout.service.SessionNotification
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -13,6 +14,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /** The ongoing notification as Android receives it. */
@@ -25,6 +27,23 @@ class SessionNotificationTest {
 
     private fun actionTitles(n: Notification) = (0 until NotificationCompat.getActionCount(n)).map {
         NotificationCompat.getAction(n, it)!!.title.toString()
+    }
+
+    /** The service action each button sends. */
+    private fun actionIntents(n: Notification) = (0 until NotificationCompat.getActionCount(n)).map {
+        shadowOf(NotificationCompat.getAction(n, it)!!.actionIntent).savedIntent.action
+    }
+
+    @Test
+    fun oneTapOnEndOnlyArmsItAndTheSecondButtonEnds() {
+        // The review's repro: one tap on the notification's End ended the session at once.
+        val n = SessionNotification.build(context, running, Lang.EN, vpnActive = false, nowElapsedMs = 0L, nowWallMs = 0L)
+        assertEquals(FocusSessionService.ACTION_END_TAP, actionIntents(n)[1])
+        val armed = SessionNotification.build(context, running, Lang.EN, false, 0L, 0L, endArmed = true)
+        assertEquals(listOf("5m Break", "Tap again to end"), actionTitles(armed))
+        assertEquals(listOf(FocusSessionService.ACTION_BREAK, FocusSessionService.ACTION_STOP), actionIntents(armed))
+        val armedFr = SessionNotification.build(context, running, Lang.FR, false, 0L, 0L, endArmed = true)
+        assertEquals("Touchez encore pour terminer", actionTitles(armedFr)[1])
     }
 
     @Test

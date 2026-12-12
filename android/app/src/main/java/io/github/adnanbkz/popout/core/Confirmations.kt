@@ -15,6 +15,12 @@ object Confirmations {
     fun holdConfirmed(heldMs: Long): Boolean = heldMs >= HOLD_TO_END_MS
 
     /**
+     * A notification button can't be held, so its "End Session" takes two taps: the first turns
+     * it into "Tap again to end" for this long, then it goes back.
+     */
+    const val NOTIFICATION_END_WINDOW_MS = 5_000L
+
+    /**
      * "Restore Shield Now" also ends a running session, so then it asks first. With nothing
      * running it only clears a stuck VPN, which is harmless, so it acts at once.
      */

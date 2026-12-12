@@ -37,6 +37,16 @@ class SessionNoticeTest {
     }
 
     @Test
+    fun endAsksForASecondTapOnceArmed() {
+        val armed = SessionNotices.of(running, 0L, 0L, endArmed = true)
+        assertEquals(listOf(NoticeAction.BREAK, NoticeAction.CONFIRM_END), armed.actions)
+        // Arming (and going back) changes the buttons, so the notification is re-posted.
+        assertNotEquals(SessionNotices.of(running, 0L, 0L).key, armed.key)
+        val onBreak = running.copy(breakUntilElapsedMs = 60_000L)
+        assertEquals(listOf(NoticeAction.RESUME, NoticeAction.CONFIRM_END), SessionNotices.of(onBreak, 0L, 0L, endArmed = true).actions)
+    }
+
+    @Test
     fun theSameMinuteDoesNotRepostTheNotification() {
         val a = SessionNotices.of(running.copy(focusedSec = 600), 0L, 0L)
         val b = SessionNotices.of(running.copy(focusedSec = 620), 0L, 0L)
