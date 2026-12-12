@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.SystemClock
+import androidx.annotation.VisibleForTesting
 import io.github.adnanbkz.popout.MainActivity
 import io.github.adnanbkz.popout.core.AppCatalog
 import io.github.adnanbkz.popout.core.CompanionBrain
@@ -123,7 +124,6 @@ object AppRuntime {
         // Follow the phone's language (or Android's per-app setting) from the very first screen.
         val synced = loaded.copy(settings = languageSynced(appCtx, loaded.settings), runningSession = null)
         _state.value = synced
-        if (synced.settings != loaded.settings) persistNow()
         // A session that was running when the app was killed (or the phone restarted) carries on.
         loaded.runningSession?.takeIf { it.active }?.let { saved ->
             val now = now()
@@ -131,7 +131,23 @@ object AppRuntime {
             _session.value = FocusEngine.restoreSession(saved, now, sameBoot)
             restoredSessionPending = true
         }
+        // Only after the session is back: a save also writes the running session, so saving the
+        // new language before this point wrote "no session" and could lose it.
+        if (synced.settings != loaded.settings) persistNow()
         initialized = true
+    }
+
+    /** Tests only: forget everything, as if the process had just started. */
+    @VisibleForTesting
+    internal fun resetForTest() {
+        initialized = false
+        store = null
+        writer = null
+        appContext = null
+        restoredSessionPending = false
+        _state.value = PersistedState(presets = AppCatalog.defaultPresets())
+        _session.value = FocusSession()
+        _overlayMessage.value = null
     }
 
     fun now(): TimePoint = TimePoint(System.currentTimeMillis(), SystemClock.elapsedRealtime())
