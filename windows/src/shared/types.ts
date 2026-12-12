@@ -265,7 +265,7 @@ export interface OverlayPayload {
   /** When true, pet walks smoothly across the monitor toward center before showing its message bubble. */
   walkIn?: boolean;
   /** Bubble category for visual tinting & behavior. */
-  kind?: 'nudge' | 'motivate' | 'milestone' | 'done' | 'back' | 'breakOver';
+  kind?: 'nudge' | 'motivate' | 'milestone' | 'done' | 'back' | 'breakOver' | 'hello';
 }
 
 export interface PersistedState {
@@ -283,6 +283,8 @@ export interface PersistedState {
   historyFormat?: 2;
   /** The last few tasks started, newest first, to start again in one click (see recent.ts). */
   recentTasks?: RecentTask[];
+  /** The one-time "I started with Windows, I'm in the tray" message was shown. */
+  trayHelloShown?: boolean;
 }
 
 /** A task the user ran before: what they typed, with which preset, for how long. */

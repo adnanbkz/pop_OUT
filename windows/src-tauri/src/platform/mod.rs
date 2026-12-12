@@ -185,6 +185,24 @@ pub fn watch_user_return(enabled: bool) {
     }
 }
 
+/// Added to the "start with Windows" command, so a launch at sign-in starts quietly in the tray
+/// instead of opening the main window over whatever the user is doing.
+pub const AUTOSTART_ARG: &str = "--autostart";
+
+/// The command saved under HKCU\...\Run: the quoted path to pop_OUT plus AUTOSTART_ARG.
+pub fn autostart_command(exe: &str) -> String {
+    format!("\"{exe}\" {AUTOSTART_ARG}")
+}
+
+/// True when Windows started this copy at sign-in (the Run entry above).
+pub fn is_autostart_launch<I, S>(args: I) -> bool
+where
+    I: IntoIterator<Item = S>,
+    S: AsRef<str>,
+{
+    args.into_iter().skip(1).any(|a| a.as_ref() == AUTOSTART_ARG)
+}
+
 pub fn get_autostart() -> bool {
     #[cfg(windows)]
     {
@@ -266,6 +284,18 @@ pub fn enforce_window_shield(expected_process: &str, close_app: bool) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_launch_at_sign_in_is_recognised_and_starts_quietly() {
+        assert_eq!(
+            autostart_command("C:\\Program Files\\pop_OUT\\pop_OUT.exe"),
+            "\"C:\\Program Files\\pop_OUT\\pop_OUT.exe\" --autostart"
+        );
+        assert!(is_autostart_launch(["pop_OUT.exe", "--autostart"]));
+        assert!(!is_autostart_launch(["pop_OUT.exe"]));
+        assert!(!is_autostart_launch(["--autostart"]), "the program path itself never counts");
+        assert!(!is_autostart_launch(["pop_OUT.exe", "--autostart-now"]));
+    }
 
     #[test]
     fn full_screen_presentation_and_lock_screen_count_as_busy() {

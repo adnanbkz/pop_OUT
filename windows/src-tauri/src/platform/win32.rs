@@ -704,8 +704,8 @@ pub fn set_autostart(enabled: bool) -> bool {
 
         if enabled {
             if let Ok(exe) = std::env::current_exe() {
-                let quoted = format!("\"{}\"", exe.to_string_lossy());
-                let wide = to_wide_null(&quoted);
+                let command = super::autostart_command(&exe.to_string_lossy());
+                let wide = to_wide_null(&command);
                 let byte_len = (wide.len() * std::mem::size_of::<u16>()) as u32;
                 let _ = RegSetValueExW(
                     hkey,

@@ -40,6 +40,7 @@ import {
   watchUserReturn,
   setCompactWindowMode,
   setMinimizeToTrayPref,
+  launchedAtLogin,
   setGlobalHotkeys,
   setWindowsAutostart,
   showPetOverlay,
@@ -567,7 +568,9 @@ async function triggerOverlayEvent(event: BrainEvent, opts: BubbleOptions = {}):
             ? 'back'
             : event.kind === 'breakOver'
               ? 'breakOver'
-              : 'nudge';
+              : event.kind === 'trayHello'
+                ? 'hello'
+                : 'nudge';
 
   const payload: OverlayPayload = {
     text: reaction.text,
@@ -912,6 +915,17 @@ function renderHotkeySettings(): void {
   $('hotkeysHint').textContent = mods ? t(lang, 'hotkeysOnHint', { mods }) : t(lang, 'hotkeysOffHint');
   $('hotkeysTaken').hidden = refusedHotkeys.length === 0;
   $('hotkeysTaken').textContent = refusedHotkeys.length ? t(lang, 'hotkeysTaken', { keys: refusedHotkeys.join(', ') }) : '';
+}
+
+/**
+ * Started with Windows, the main window stays in the tray. The first time, the pet says where
+ * pop_OUT is (clicking the pet opens the window); after that it starts silently.
+ */
+async function sayStartedQuietly(): Promise<void> {
+  if (state.trayHelloShown || !(await launchedAtLogin())) return;
+  state.trayHelloShown = true;
+  await persist();
+  await triggerOverlayEvent({ kind: 'trayHello' });
 }
 
 /** Ctrl+Alt+(Shift+)B: close whatever the pet is saying; a walking pet goes home. */
@@ -2946,6 +2960,9 @@ async function init(): Promise<void> {
 
   if (isTauriEnv()) {
     state.settings.launchAtStartup = await getWindowsAutostart();
+    // Rewrite the entry so it carries --autostart (older versions saved it without, and an
+    // update can move the .exe).
+    if (state.settings.launchAtStartup) void setWindowsAutostart(true);
     await setMinimizeToTrayPref(state.settings.minimizeToTray);
     // Only when the user turned them on (Settings, Keyboard shortcuts).
     if (state.settings.hotkeys !== 'off') void applyHotkeys();
@@ -3033,6 +3050,8 @@ async function init(): Promise<void> {
     startSessionTickLoop();
     syncTray(Date.now(), true);
   }
+
+  if (isTauriEnv()) void sayStartedQuietly();
 }
 
 void init();

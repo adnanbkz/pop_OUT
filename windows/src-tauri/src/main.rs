@@ -178,6 +178,12 @@ async fn set_hotkeys(mode: String) -> Vec<String> {
         .unwrap_or_default()
 }
 
+/// True when Windows started pop_OUT at sign-in, so the page knows the window stayed hidden.
+#[tauri::command]
+fn launched_at_login() -> bool {
+    platform::is_autostart_launch(std::env::args())
+}
+
 #[tauri::command]
 fn get_autostart() -> bool {
     platform::get_autostart()
@@ -273,8 +279,11 @@ fn main() {
         // Registered first: launching pop_OUT again (Start menu, autostart plus a manual start)
         // hands over to the running copy, which comes to the front, and the new process exits.
         // Two copies would each have a tray icon, hooks and pet, and overwrite each other's state.
-        .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
-            tray::show_main_window(app);
+        .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
+            // Another sign-in launch while already running: stay in the tray.
+            if !platform::is_autostart_launch(&argv) {
+                tray::show_main_window(app);
+            }
         }))
         .manage(AppPrefs {
             minimize_to_tray: AtomicBool::new(true),
@@ -283,6 +292,12 @@ fn main() {
         .manage(lifecycle::ExitGate::default())
         .setup(|app| {
             tray::init_tray(app.handle())?;
+
+            // The main window starts hidden (tauri.conf.json). Started by hand: show it now.
+            // Started with Windows: stay in the tray; the page says so once (see app.ts).
+            if !platform::is_autostart_launch(std::env::args()) {
+                tray::show_main_window(app.handle());
+            }
 
             // Start zero-polling Win32 foreground & browser-tab event monitor
             let handle = app.handle().clone();
@@ -363,6 +378,7 @@ fn main() {
             reset_pet_position,
             overlay_action,
             set_hotkeys,
+            launched_at_login,
             update_tray,
             get_autostart,
             set_autostart,

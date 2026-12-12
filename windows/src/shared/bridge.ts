@@ -367,6 +367,12 @@ export function trayLabels(lang: Lang, isPaused: boolean, recent: string[], hotk
   };
 }
 
+/** True when Windows started pop_OUT at sign-in (the main window stayed hidden in the tray). */
+export async function launchedAtLogin(): Promise<boolean> {
+  if (!isTauriEnv()) return false;
+  return invoke<boolean>('launched_at_login').catch(() => false);
+}
+
 export async function setWindowsAutostart(enabled: boolean): Promise<boolean> {
   if (!isTauriEnv()) return enabled;
   return invoke<boolean>('set_autostart', { enabled }).catch(() => false);
