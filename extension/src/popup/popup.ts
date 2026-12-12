@@ -45,7 +45,16 @@ async function drawPet(): Promise<void> {
 
 function render(): void {
   const lang = settings.lang;
-  $('setup').hidden = !!session;
+  const setup = $('setup');
+  const showSetup = !session;
+  if (showSetup && setup.hidden) {
+    setup.hidden = false;
+    // The form is revealed by script, so the HTML autofocus never applied. Focus the task
+    // field each time the form appears (on open, and after Stop) so you can type right away.
+    $('task').focus();
+  } else if (!showSetup) {
+    setup.hidden = true;
+  }
   $('running').hidden = !session || session.done;
   $('done').hidden = !session?.done;
 

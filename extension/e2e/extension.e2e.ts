@@ -336,10 +336,13 @@ test('a session: focus, nudge, welcome back, pause, resume, goal on time, stop',
   const fun = await open(YOUTUBE);
   const popup = await open(`chrome-extension://${extId}/popup/popup.html`);
   await popup.waitForSelector('#setup:not([hidden])');
-  await popup.fill('#task', 'Fix the login bug');
+  // EXT-20: the task field has the focus, so you can type and press Enter straight away.
+  assert.equal(await popup.evaluate(() => document.activeElement?.id), 'task');
+  await popup.keyboard.type('Fix the login bug'); // no click first
+  assert.equal(await popup.inputValue('#task'), 'Fix the login bug');
   await popup.selectOption('#preset', 'project');
   await popup.fill('#goal', '1');
-  await popup.click('#setup button[type=submit]');
+  await popup.keyboard.press('Enter');
   await popup.waitForSelector('#running:not([hidden])');
 
   await work.bringToFront();
@@ -377,5 +380,7 @@ test('a session: focus, nudge, welcome back, pause, resume, goal on time, stop',
   await popup.click('#newBtn');
   s = await waitFor('stopped', state, (v) => v.session === null);
   assert.equal(s.badge, '');
+  await popup.waitForSelector('#setup:not([hidden])');
+  assert.equal(await popup.evaluate(() => document.activeElement?.id), 'task', 'ready for the next task');
   assert.deepEqual(pageErrors, []);
 });
