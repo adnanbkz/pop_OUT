@@ -17,6 +17,24 @@ final class NotificationManager: ObservableObject {
         }
     }
 
+    /// The buttons on the "goal reached" and "rest is over" alerts, in the app's language.
+    /// "5-min break" works without opening the app; "Another round" opens it to start.
+    func registerNextStepButtons(lang: Lang) {
+        let rest = UNNotificationAction(
+            identifier: SessionAlert.breakActionId,
+            title: I18n.t(lang, "notif_action_break"),
+            options: []
+        )
+        let again = UNNotificationAction(
+            identifier: SessionAlert.againActionId,
+            title: I18n.t(lang, "notif_action_again"),
+            options: [.foreground]
+        )
+        center.setNotificationCategories([
+            UNNotificationCategory(identifier: SessionAlert.nextStepCategory, actions: [rest, again], intentIdentifiers: [], options: [])
+        ])
+    }
+
     func requestAuthorization() {
         center.requestAuthorization(options: [.alert, .sound, .badge]) { [weak self] granted, _ in
             Task { @MainActor in
@@ -28,20 +46,25 @@ final class NotificationManager: ObservableObject {
     /// Replaces the pending session alerts with these. Requests are added even before the
     /// permission status has loaded; iOS drops them on its own when notifications are off.
     func replaceSessionAlerts(_ alerts: [SessionAlert], nowMs: Int64) {
-        cancelAllSessionNotifications()
+        center.removePendingNotificationRequests(withIdentifiers: SessionAlert.Kind.allCases.map(\.rawValue))
         for alert in alerts {
             let content = UNMutableNotificationContent()
             content.title = alert.title
             content.body = alert.body
             content.sound = .default
+            if alert.offersNextStep {
+                content.categoryIdentifier = SessionAlert.nextStepCategory
+            }
             let afterSec = max(1, TimeInterval(alert.fireAtMs - nowMs) / 1_000)
             let trigger = UNTimeIntervalNotificationTrigger(timeInterval: afterSec, repeats: false)
             center.add(UNNotificationRequest(identifier: alert.id, content: content, trigger: trigger))
         }
     }
 
-    func cancelAllSessionNotifications() {
-        center.removePendingNotificationRequests(withIdentifiers: SessionAlert.Kind.allCases.map(\.rawValue))
+    /// Cancels the running session's alerts. A pending "rest is over" reminder stays, so
+    /// opening the app during that rest (even after iOS closed it) doesn't silence it.
+    func cancelSessionAlerts() {
+        center.removePendingNotificationRequests(withIdentifiers: SessionAlert.sessionKinds.map(\.rawValue))
     }
 
     /// Clears delivered session alerts from Notification Center when a new session starts.

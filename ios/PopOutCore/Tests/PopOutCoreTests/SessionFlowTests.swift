@@ -21,7 +21,7 @@ private struct FakePhone {
             case .clearShield: shield = nil
             case .scheduleAlerts(let alerts):
                 pendingAlerts = Dictionary(uniqueKeysWithValues: alerts.map { ($0.id, $0) })
-            case .cancelAlerts: pendingAlerts = [:]
+            case .cancelAlerts: pendingAlerts = pendingAlerts.filter { $0.value.kind == .restOver }
             case .removeDeliveredAlerts: break
             case .startLiveActivity(let s):
                 liveActivity = s
@@ -405,6 +405,20 @@ final class SessionFlowTests: XCTestCase {
         XCTAssertEqual(rest?.offersNextStep, true)
     }
 
+    func testRestReminderSurvivesARelaunchUntilTheNextSession() {
+        var h = Harness()
+        h.send(.start(task: "Essay", durationMin: 25, presetId: "code"), atMs: t0)
+        h.send(.background, atMs: t0 + minute)
+        h.send(.notificationBreak, atMs: t0 + 26 * minute)
+        // iOS closes the app during the rest and the user opens it again.
+        h.killAndRelaunch(atMs: t0 + 28 * minute)
+        XCTAssertEqual(h.phone.pendingAlerts["popout_rest_over"]?.fireAtMs, t0 + 31 * minute)
+        h.send(.stop, atMs: t0 + 28 * minute)
+        XCTAssertNotNil(h.phone.pendingAlerts["popout_rest_over"], "lifting shields isn't about the rest")
+        h.send(.start(task: "Next", durationMin: 25, presetId: "code"), atMs: t0 + 29 * minute)
+        XCTAssertNil(h.phone.pendingAlerts["popout_rest_over"], "a new session replaces the reminder")
+    }
+
     func testAnotherRoundStartsTheSameSessionAgain() {
         var h = Harness()
         h.send(.start(task: "Essay", durationMin: 45, presetId: "study"), atMs: t0)
@@ -435,6 +449,15 @@ final class SessionFlowTests: XCTestCase {
         XCTAssertEqual(alerts.map(\.kind), [.milestone, .done])
         XCTAssertEqual(alerts.map(\.offersNextStep), [false, true])
         XCTAssertEqual(alerts.last?.title, "Objetivo logrado")
+    }
+
+    func testAlertButtonsMapToSessionEvents() {
+        XCTAssertEqual(SessionAlert.event(forAction: SessionAlert.breakActionId), .notificationBreak)
+        XCTAssertEqual(SessionAlert.event(forAction: SessionAlert.againActionId), .notificationAgain)
+        XCTAssertNil(SessionAlert.event(forAction: "com.apple.UNNotificationDefaultActionIdentifier"))
+        XCTAssertTrue(SessionAlert.showsWhileAppIsOpen(id: SessionAlert.Kind.restOver.rawValue))
+        XCTAssertFalse(SessionAlert.showsWhileAppIsOpen(id: SessionAlert.Kind.done.rawValue))
+        XCTAssertFalse(SessionAlert.showsWhileAppIsOpen(id: "something_else"))
     }
 
     func testProjectedEndAccountsForTheBreak() {

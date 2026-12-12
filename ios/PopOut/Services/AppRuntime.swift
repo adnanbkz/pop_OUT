@@ -36,6 +36,7 @@ final class AppRuntime: ObservableObject {
         notifications.refreshStatus()
         screenTime.refreshStatus()
         liveActivity.refreshAvailability()
+        notifications.registerNextStepButtons(lang: state.settings.lang)
         // Restores a session iOS ended in the background, or cleans up after one that was lost.
         send(.launch)
         // Granting Screen Time or notifications mid-session shields the apps and schedules the
@@ -99,6 +100,9 @@ final class AppRuntime: ObservableObject {
         transform(&state.settings)
         saveNow()
         let after = state.settings
+        if before.lang != after.lang {
+            notifications.registerNextStepButtons(lang: after.lang)
+        }
         // The Live Activity and alerts show the pet and the language, so they follow changes.
         if before.petId != after.petId || before.lang != after.lang || before.liveActivityEnabled != after.liveActivityEnabled {
             send(.refresh)
@@ -123,6 +127,17 @@ final class AppRuntime: ObservableObject {
         saveNow()
         if session.active && session.presetId == id {
             send(.refresh)
+        }
+    }
+
+    /// A tap on a session alert or one of its buttons ("5-min break", "Another round").
+    func handleNotificationResponse(actionId: String) {
+        if let event = SessionAlert.event(forAction: actionId) {
+            if event == .notificationAgain { selectedTab = .focus }
+            send(event)
+        } else {
+            // A plain tap opens the app on the session.
+            selectedTab = .focus
         }
     }
 
@@ -259,7 +274,7 @@ final class AppRuntime: ObservableObject {
         case .scheduleAlerts(let alerts):
             notifications.replaceSessionAlerts(alerts, nowMs: currentEpochMs())
         case .cancelAlerts:
-            notifications.cancelAllSessionNotifications()
+            notifications.cancelSessionAlerts()
         case .removeDeliveredAlerts:
             notifications.removeDeliveredSessionNotifications()
         case .startLiveActivity(let snapshot):

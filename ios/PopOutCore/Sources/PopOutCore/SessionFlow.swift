@@ -35,6 +35,8 @@ public enum SessionCommand: Equatable, Sendable {
     case clearShield
     /// Replaces every pending session alert with these.
     case scheduleAlerts([SessionAlert])
+    /// Cancels the running session's pending alerts. The reminder at the end of an
+    /// after-session rest stays: it belongs to no session.
     case cancelAlerts
     /// Removes delivered session alerts, whose buttons would act on an old session.
     case removeDeliveredAlerts
@@ -105,9 +107,27 @@ public struct SessionAlert: Equatable, Sendable {
     public var title: String
     public var body: String
 
+    /// The alerts of a running session; `cancelAlerts` removes only these.
+    public static let sessionKinds: [Kind] = [.milestone, .done, .breakOver]
+
     public var id: String { kind.rawValue }
     /// The end of a session and the end of the rest after it offer the next step.
     public var offersNextStep: Bool { kind == .done || kind == .restOver }
+
+    /// The session event for a button on an alert; nil for a plain tap on the alert itself.
+    public static func event(forAction actionId: String) -> SessionEvent? {
+        switch actionId {
+        case breakActionId: return .notificationBreak
+        case againActionId: return .notificationAgain
+        default: return nil
+        }
+    }
+
+    /// While pop_OUT is open the screen already shows the session (and the pet speaks), so only
+    /// the end-of-rest reminder, which nothing on screen shows, appears as a banner.
+    public static func showsWhileAppIsOpen(id: String) -> Bool {
+        Kind(rawValue: id) == .restOver
+    }
 
     public init(kind: Kind, fireAtMs: Int64, title: String, body: String) {
         self.kind = kind

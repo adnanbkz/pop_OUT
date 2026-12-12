@@ -1,23 +1,55 @@
 import PopOutCore
 import SwiftUI
+import UIKit
+import UserNotifications
 
 @main
 struct PopOutApp: App {
-    @StateObject private var runtime = AppRuntime()
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
         WindowGroup {
-            RootContainerView(runtime: runtime)
+            RootContainerView(runtime: appDelegate.runtime)
                 // initial: true, so a launch straight into the foreground starts the clock too.
                 .onChange(of: scenePhase, initial: true) { _, phase in
-                    runtime.handleScenePhaseChange(phase)
+                    appDelegate.runtime.handleScenePhaseChange(phase)
                 }
                 // Tapping the Live Activity opens popout://focus.
                 .onOpenURL { url in
-                    if url.scheme == "popout" { runtime.selectedTab = .focus }
+                    if url.scheme == "popout" { appDelegate.runtime.selectedTab = .focus }
                 }
         }
+    }
+}
+
+/// Owns the runtime and answers taps on session alerts. iOS may launch pop_OUT in the background
+/// just to handle "5-min break", before any window exists, and it creates the app delegate first.
+@MainActor
+final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
+    let runtime = AppRuntime()
+
+    func application(
+        _ application: UIApplication,
+        didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
+    ) -> Bool {
+        // Set before launch finishes, or a button tap that launched the app is lost.
+        UNUserNotificationCenter.current().delegate = self
+        return true
+    }
+
+    func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        willPresent notification: UNNotification
+    ) async -> UNNotificationPresentationOptions {
+        SessionAlert.showsWhileAppIsOpen(id: notification.request.identifier) ? [.banner, .sound] : []
+    }
+
+    func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        didReceive response: UNNotificationResponse
+    ) async {
+        runtime.handleNotificationResponse(actionId: response.actionIdentifier)
     }
 }
 
