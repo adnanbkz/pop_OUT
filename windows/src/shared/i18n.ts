@@ -215,7 +215,7 @@ const en = {
   soundEnabled: 'Gentle offline chimes for nudges & milestones',
   minimizeToTray: 'Keep running in Windows system tray when closing window',
   launchAtStartup: 'Start pop_OUT automatically when Windows starts',
-  privacyBadge: '100% local · Zero network calls · Event-driven Win32 (~0% CPU)',
+  privacyBadge: '100% local · Zero network calls · Event-driven Win32',
 
   // Overlay actions
   ok: 'Got it',
@@ -509,7 +509,7 @@ const zh: Record<Key, string> = {
   soundEnabled: '提醒与达成里程碑时播放轻柔本地提示音',
   minimizeToTray: '关闭窗口时保留在 Windows 系统托盘后台运行',
   launchAtStartup: '随 Windows 开机自动启动 pop_OUT',
-  privacyBadge: '100% 本地运行 · 零网络请求 · Win32 事件驱动（近 0% CPU）',
+  privacyBadge: '100% 本地运行 · 零网络请求 · Win32 事件驱动',
 
   ok: '知道了',
   stateRestoredBackup: '保存的数据已损坏，pop_OUT 已载入上一份完好的副本。',
@@ -799,7 +799,7 @@ const es: Record<Key, string> = {
   soundEnabled: 'Sonidos suaves locales para avisos y logros',
   minimizeToTray: 'Seguir en la bandeja del sistema al cerrar la ventana',
   launchAtStartup: 'Iniciar pop_OUT automáticamente con Windows',
-  privacyBadge: '100% local · Cero conexiones · Eventos nativos Win32 (~0% CPU)',
+  privacyBadge: '100% local · Cero conexiones · Eventos nativos Win32',
 
   ok: 'Entendido',
   stateRestoredBackup: 'Tus datos guardados estaban dañados, así que pop_OUT cargó la última copia buena.',
@@ -1089,7 +1089,7 @@ const ar: Record<Key, string> = {
   soundEnabled: 'نغمات محلية هادئة للتنبيهات والإنجازات',
   minimizeToTray: 'الاستمرار في شريط نظام Windows عند إغلاق النافذة',
   launchAtStartup: 'تشغيل pop_OUT تلقائياً عند بدء Windows',
-  privacyBadge: 'محلي 100% · صفر اتصالات شبكة · أحداث Win32 الأصلية (~0% معالج)',
+  privacyBadge: 'محلي 100% · صفر اتصالات شبكة · أحداث Win32 الأصلية',
 
   ok: 'حسناً',
   stateRestoredBackup: 'كانت بياناتك المحفوظة تالفة، لذا حمّل pop_OUT آخر نسخة سليمة.',
@@ -1379,7 +1379,7 @@ const fr: Record<Key, string> = {
   soundEnabled: 'Sons doux hors ligne pour les rappels et jalons',
   minimizeToTray: 'Rester dans la barre système à la fermeture',
   launchAtStartup: 'Lancer pop_OUT automatiquement au démarrage de Windows',
-  privacyBadge: '100% local · Zéro réseau · Événements Win32 natifs (~0% CPU)',
+  privacyBadge: '100% local · Zéro réseau · Événements Win32 natifs',
 
   ok: 'Compris',
   stateRestoredBackup: 'Tes données enregistrées étaient abîmées : pop_OUT a chargé la dernière copie intacte.',

@@ -283,12 +283,6 @@ export async function dismissPetBubble(showId?: number | null): Promise<void> {
   window.dispatchEvent(new CustomEvent('popout:preview-bubble-dismiss'));
 }
 
-export async function hidePetOverlay(): Promise<void> {
-  if (isTauriEnv()) {
-    await invoke('hide_overlay');
-  }
-}
-
 export async function resetDesktopPetPosition(corner: OverlayCorner, petSize: PetSize): Promise<PetPosition | null> {
   if (isTauriEnv()) {
     return invoke<PetPosition | null>('reset_pet_position', { corner, petSize }).catch(() => null);

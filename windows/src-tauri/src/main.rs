@@ -138,14 +138,6 @@ fn reset_pet_position(
 }
 
 #[tauri::command]
-fn hide_overlay(
-    app: AppHandle,
-    overlay_state: State<'_, Mutex<OverlayState>>,
-) -> Result<(), String> {
-    overlay::hide_overlay_window(&app, &overlay_state)
-}
-
-#[tauri::command]
 fn overlay_action(app: AppHandle, action: String, target: Option<String>) -> Result<(), String> {
     if action == "open-main" {
         tray::show_main_window(&app);
@@ -351,7 +343,6 @@ fn main() {
             dismiss_overlay_bubble,
             set_overlay_expanded,
             reset_pet_position,
-            hide_overlay,
             overlay_action,
             update_tray,
             get_autostart,

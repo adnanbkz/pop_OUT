@@ -60,3 +60,11 @@ test('every icon-only button gets a translated name', () => {
     assert.ok(fromCode.some((id) => tag.includes(`id="${id}"`)), `untranslated: ${tag.slice(0, 80)}`);
   }
 });
+
+test('no unmeasured CPU claims in the app, the installer or the README', () => {
+  const conf = readFileSync(new URL('../src-tauri/tauri.conf.json', import.meta.url), 'utf8');
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+  for (const lang of LANGS) assert.doesNotMatch(DICT[lang].privacyBadge, /CPU|معالج/, lang);
+  assert.doesNotMatch(conf, /near-zero CPU/);
+  assert.doesNotMatch(readme, /~0% CPU|Zero-polling|15 unit tests|3 curated themes/);
+});

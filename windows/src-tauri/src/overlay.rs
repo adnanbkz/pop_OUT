@@ -910,25 +910,6 @@ pub fn dismiss_bubble(
     Ok(())
 }
 
-pub fn hide_overlay_window(
-    app: &AppHandle,
-    state_lock: &Mutex<OverlayState>,
-) -> Result<(), String> {
-    if let Ok(mut st) = state_lock.lock() {
-        st.walk_gen.fetch_add(1, Ordering::SeqCst);
-        st.expanded = false;
-        st.always_visible = false;
-        st.away_from_home = false;
-        st.bubble.open = false;
-        st.bubble.walking = false;
-        st.applied = None;
-    }
-    if let Some(win) = app.get_webview_window("overlay") {
-        win.hide().map_err(|e| format!("hide overlay failed: {e}"))?;
-    }
-    Ok(())
-}
-
 /// Monitors were added, removed or rearranged: put the pet back on a screen if it was left off
 /// one. A walk in progress is left alone (it ends by re-laying out anyway).
 pub fn relayout_after_display_change(app: &AppHandle, state_lock: &Mutex<OverlayState>) {

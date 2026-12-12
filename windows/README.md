@@ -2,14 +2,14 @@
 
 **A tiny, 100% local, native Windows 10/11 focus companion that pulls you out of autopilot.**
 
-Built with **Tauri 2 + native Win32 APIs (`windows-sys`)**, `pop_OUT for Windows` watches which Windows app or browser tab you are actually using — without polling loops, without a server, and without sending a single byte off your PC.
+Built with **Tauri 2 + native Win32 APIs (`windows-sys`)**, `pop_OUT for Windows` watches which Windows app or browser tab you are actually using — event-driven, without a server, and without sending a single byte off your PC.
 
 ---
 
 ## Highlights
 
-- **Zero-polling native Win32 tracking (~0% CPU):**
-  Uses `SetWinEventHook` (`EVENT_SYSTEM_FOREGROUND` + an `EVENT_OBJECT_NAMECHANGE` hook that listens only to the app in front and moves with it) on a sleeping Win32 message thread, so title changes in background apps never wake `pop_OUT` up. Windows notifies `pop_OUT` the instant you switch apps (e.g. `Code.exe` → `Discord.exe`) or switch tabs in Edge, Chrome, Firefox, Brave, Opera, or Arc.
+- **Event-driven native Win32 tracking:**
+  Uses `SetWinEventHook` (`EVENT_SYSTEM_FOREGROUND` + an `EVENT_OBJECT_NAMECHANGE` hook that listens only to the app in front and moves with it) on a sleeping Win32 message thread, so title changes in background apps never wake `pop_OUT` up. Windows notifies `pop_OUT` the instant you switch apps (e.g. `Code.exe` → `Discord.exe`) or switch tabs in Edge, Chrome, Firefox, Brave, Opera, or Arc. There is no polling loop: during a session `pop_OUT` only wakes for its own deadlines (the end of your grace period, the next idle check, a break ending, your goal), plus a 1-second clock while its window is on screen. Between sessions nothing runs, and the desktop pet holds still. (CPU use hasn't been measured on Windows yet, so we don't quote a number.)
 - **Native idle detection:** Uses Win32 `GetLastInputInfo` to automatically pause your focus timer when you step away from keyboard/mouse.
 - **Transparent always-on-top floating pet overlay:**
   When you stay off-track past your grace period, your animated companion (**Pip**, **Miso**, **Ollie**, or your own AI-generated 2D pet) pops out cleanly above the Windows taskbar without stealing keyboard focus — with *"I'm back on it"*, *"5 min break"*, and *"Allow once"* buttons.
@@ -19,10 +19,12 @@ Built with **Tauri 2 + native Win32 APIs (`windows-sys`)**, `pop_OUT for Windows
   Uses Win32 `EnumWindows` so you can add currently open Windows apps to any focus preset in one click.
 - **5 major world languages (excluding Hindi):**
   **English (`en`)**, **简体中文 (`zh`)**, **Español (`es`)**, **العربية (`ar`, full RTL layout)**, and **Français (`fr`)** — including the Windows NSIS installer language selector and system tray menu.
-- **3 curated themes + Auto Windows theme:**
-  Obsidian Dark, Cozy Paper Light, and Midnight Forest (plus automatic Windows Light/Dark matching).
+- **6 themes + Match Windows:**
+  Obsidian Dark, Cozy Paper, Midnight Forest, Sakura Dusk, Butter Cream and Botanical Matcha (plus automatic Windows light/dark matching). Small text meets WCAG AA contrast (4.5:1) in every theme.
 - **100% local insights:**
-  Daily focus minutes, 7-day chart, focus streak, and most frequent autopilot detours stored atomically in `%APPDATA%\io.github.adnanbkz.popout\state.json`. Zero cloud, zero accounts, zero analytics.
+  Daily focus minutes, 7-day chart, focus streak, and most frequent autopilot detours stored atomically in `%APPDATA%\io.github.adnanbkz.popout\state.json`. Detours are counted by app (`discord.exe`) or well-known site (YouTube); other pages are counted together as "Other websites". Window and tab titles are never saved. Zero cloud, zero accounts, zero analytics.
+- **Accessible:**
+  The pet's window never takes keyboard focus, so a nudge is also shown in the main window (as an alert) and can be answered from the tray menu. The status is announced to screen readers, and with Windows animations turned off the pet doesn't walk across the screen.
 
 ---
 
@@ -96,9 +98,11 @@ windows/
 │   │   ├── match.ts        # Windows .exe + browser tab title matcher
 │   │   ├── pets.ts         # v1 sprite format, AI prompt generator, 12 FPS safety cap
 │   │   ├── engine.ts       # Pure, deterministic session state machine & 7-day insights
+│   │   ├── evaluation.ts   # Runs session checks one at a time (sleep guard, Instant Shield)
 │   │   ├── sound.ts        # Offline Web Audio gentle chimes (0 KB assets)
 │   │   └── bridge.ts       # Tauri v2 invoke/event bridge (+ browser preview fallback)
-│   ├── ui/                 # Custom Fluent titlebar, 5 views, 3 themes, compact bar
+│   ├── ui/                 # Custom Fluent titlebar, 5 views, 6 themes, compact bar
+│   │   └── preview-pet.ts  # Stand-in pet for the browser preview (never loaded by the app)
 │   └── overlay/            # Transparent always-on-top corner pet window
 ├── src-tauri/
 │   ├── src/
@@ -113,7 +117,7 @@ windows/
 │   ├── capabilities/       # Tauri v2 strict local-only capability
 │   ├── nsis/hooks.nsh      # Uninstaller removes a leftover Network Block
 │   └── tauri.conf.json     # Main + overlay windows, strict CSP, NSIS/MSI bundle
-└── tests/                  # 15 unit tests (matcher, 5-lang i18n/brain, engine, pets)
+└── tests/                  # Unit tests (`npm test`): matcher, engine, 5-language i18n, pets, contrast…
 ```
 
 > **Note on collaboration:** This folder lives under `windows/` so it does not conflict with `desktop/` in PR #6 (`codex/linux-desktop`). `src-tauri/src/platform/win32.rs` and `src/shared/` are kept cleanly decoupled so Linux, macOS, and Windows can later share a single unified `desktop/` codebase.
