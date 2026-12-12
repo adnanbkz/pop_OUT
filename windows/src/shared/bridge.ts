@@ -179,6 +179,31 @@ export async function saveActiveSession(session: Session | null): Promise<void> 
   }
 }
 
+// ==================== SYSTEM NOTIFICATIONS (sleep/wake, user back) ====================
+
+/** The PC is about to sleep; `at` is when Windows said so. */
+export async function onPowerSuspend(cb: (at: number) => void): Promise<UnlistenFn> {
+  if (!isTauriEnv()) return () => {};
+  return listen<number>('power-suspend', (e) => cb(e.payload));
+}
+
+export async function onPowerResume(cb: (at: number) => void): Promise<UnlistenFn> {
+  if (!isTauriEnv()) return () => {};
+  return listen<number>('power-resume', (e) => cb(e.payload));
+}
+
+/** The user moved the mouse after being idle, or unlocked the PC. */
+export async function onUserReturned(cb: () => void): Promise<UnlistenFn> {
+  if (!isTauriEnv()) return () => {};
+  return listen('user-returned', () => cb());
+}
+
+/** Ask Windows for a one-shot "mouse moved" notice; only wanted while the session is idle. */
+export async function watchUserReturn(enabled: boolean): Promise<void> {
+  if (!isTauriEnv()) return;
+  await invoke('watch_user_return', { enabled }).catch(() => {});
+}
+
 /** Rust is about to quit (tray Quit, window closed): save, then call exitReady(). */
 export async function onAppExiting(cb: () => void): Promise<UnlistenFn> {
   if (!isTauriEnv()) return () => {};

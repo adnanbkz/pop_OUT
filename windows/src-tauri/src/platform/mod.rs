@@ -121,6 +121,46 @@ where
     }
 }
 
+/// OS notifications pop_OUT reacts to. Windows pushes all of them; nothing polls.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(not(windows), allow(dead_code))]
+pub enum SystemEvent {
+    /// The PC is about to sleep or hibernate (ms timestamp).
+    Suspend(u64),
+    /// The PC woke up (ms timestamp).
+    Resume(u64),
+    /// The user is back: moved the mouse after being idle, or unlocked the session.
+    UserReturned,
+    /// Windows is shutting down or signing out. The handler may block briefly to save.
+    EndSession,
+}
+
+pub fn start_system_monitor<F>(on_event: F)
+where
+    F: Fn(SystemEvent) + Send + Sync + 'static,
+{
+    #[cfg(windows)]
+    {
+        win32::start_system_monitor(on_event);
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = on_event;
+    }
+}
+
+/// While a session is idle, ask to be told (once) when the mouse moves again.
+pub fn watch_user_return(enabled: bool) {
+    #[cfg(windows)]
+    {
+        win32::watch_user_return(enabled);
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = enabled;
+    }
+}
+
 pub fn get_autostart() -> bool {
     #[cfg(windows)]
     {

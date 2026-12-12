@@ -266,6 +266,15 @@ export function evaluateTick(
   const targetChanged = nextStatus === 'distracted' && nextTarget !== s.currentTarget;
   const goalMs = s.goalMin * 60_000;
 
+  // Back from idle: nothing was banked while idle, but the user has certainly been active since
+  // their last input, so count that slice. (Usually ~0: the mouse, unlock and window events
+  // report a return within a second; this covers a keyboard-only return in the same window.)
+  if (prevStatus === 'idle' && nextStatus === 'focus' && win) {
+    const activeMs = Math.min(win.idleSeconds * 1000, now - prevSession.lastTick);
+    s = creditFocus(s, now - activeMs, activeMs);
+  }
+  s.idleChecks = nextStatus === 'idle' && prevStatus === 'idle' ? (s.idleChecks ?? 0) + 1 : 0;
+
   if (nextStatus !== prevStatus || targetChanged) {
     // Remember a nudge across hops. Alt-Tab, the taskbar or a break pass through a neutral,
     // idle or paused status on the way back to work; without this the 'back' event (which also
@@ -355,6 +364,9 @@ export function secondsUntilNudge(session: Session, settings: Settings, now: num
   return Math.max(0, Math.ceil((session.lastNudgeAt + repeatMs - now) / 1000));
 }
 
+/** Fallback idle re-checks: 30 s, 60 s, then every 2 min (bounds the time a keyboard-only return can go uncounted). */
+export const IDLE_RECHECK_MS = [30_000, 60_000, 120_000];
+
 export interface ScheduledDeadline {
   delayMs: number;
   checkIdle: boolean;
@@ -397,8 +409,10 @@ export function nextDeadlineMs(
   }
 
   if (session.status === 'idle') {
-    // Low-frequency check only while idle so returning to the same app without switching windows resumes.
-    return { delayMs: 30_000, checkIdle: true };
+    // Windows reports a return by mouse, unlock or window switch as an event. This slow check
+    // is only the fallback for typing in the same window, so it backs off while nobody is there.
+    const step = IDLE_RECHECK_MS[Math.min(session.idleChecks ?? 0, IDLE_RECHECK_MS.length - 1)];
+    return { delayMs: step, checkIdle: true };
   }
 
   if (session.status === 'focus') {

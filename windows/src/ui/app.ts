@@ -26,6 +26,9 @@ import {
   loadPersistedState,
   onActiveWindowChanged,
   onAppExiting,
+  onPowerResume,
+  onPowerSuspend,
+  onUserReturned,
   onOverlayAction,
   onPetMoved,
   onTrayCommand,
@@ -33,6 +36,7 @@ import {
   resetDesktopPetPosition,
   saveActiveSession,
   savePersistedState,
+  watchUserReturn,
   setCompactWindowMode,
   setMinimizeToTrayPref,
   setWindowsAutostart,
@@ -54,6 +58,7 @@ import {
   restoreSession,
   resumeSession,
   secondsUntilNudge,
+  skipUnobservedTime,
 } from '../shared/engine.ts';
 import { applyDirection, LANGUAGES, t, type Key } from '../shared/i18n.ts';
 import { defaultPresets, normalizeEntry } from '../shared/match.ts';
@@ -126,6 +131,10 @@ let shieldNoticeTimer: number | undefined;
 /** One-off notice shown above the views until the user dismisses it. */
 let appNotice: { key: Key; vars?: Record<string, string | number> } | null = null;
 let lastSessionSaveAt = 0;
+/** Set when Windows says the PC is going to sleep; the first evaluation after waking skips that time. */
+let asleepSince: number | null = null;
+/** Whether the one-shot "mouse moved" watch is armed (only while the session is idle). */
+let watchingReturn = false;
 /** Between event-driven checkpoints (status changes, nudges, pauses) save at most once a minute. */
 const SESSION_CHECKPOINT_MS = 60_000;
 
@@ -877,6 +886,14 @@ function scheduleNextSessionDeadline(): void {
   }, next.delayMs);
 }
 
+/** Arm the "user is back" watch only while idle, so nothing listens to the mouse otherwise. */
+function syncReturnWatch(): void {
+  const want = Boolean(session && !session.done && session.status === 'idle');
+  if (want === watchingReturn) return;
+  watchingReturn = want;
+  void watchUserReturn(want);
+}
+
 function startSessionTickLoop(): void {
   scheduleNextSessionDeadline();
   startVisualClockLoop();
@@ -888,11 +905,17 @@ function stopSessionTickLoop(): void {
     sessionDeadlineTimer = undefined;
   }
   stopVisualClockLoop();
+  syncReturnWatch();
 }
 
 async function runEvaluationStep(fromOsEvent: boolean, checkIdle = false): Promise<void> {
   if (!session) return;
   const now = Date.now();
+  if (asleepSince !== null) {
+    // First look after a wake (whichever event comes first): the sleep was not watched.
+    asleepSince = null;
+    session = skipUnobservedTime(session, now);
+  }
   const before = session;
 
   if (!isTauriEnv()) {
@@ -945,6 +968,7 @@ async function runEvaluationStep(fromOsEvent: boolean, checkIdle = false): Promi
     renderShieldControls();
     renderPresetDeleteState();
   } else {
+    syncReturnWatch();
     saveSessionCheckpoint(
       out.events.length > 0 ||
         before.status !== session.status ||
@@ -1037,6 +1061,7 @@ function handleTogglePause(): void {
     closeOpenNudge();
   }
   saveSessionCheckpoint(true);
+  syncReturnWatch();
   scheduleNextSessionDeadline();
   renderFocusView();
   syncTray(now, true);
@@ -1052,6 +1077,7 @@ function handleBreak5(): void {
   stopAmbient();
   closeOpenNudge();
   saveSessionCheckpoint(true);
+  syncReturnWatch();
   scheduleNextSessionDeadline();
   renderFocusView();
   syncTray(now, true);
@@ -1093,8 +1119,8 @@ async function handleEndSession(force = false): Promise<void> {
     await bankIntoHistory(session, false, now);
     renderInsights();
   }
-  stopSessionTickLoop();
   session = null;
+  stopSessionTickLoop();
   renderPresetDeleteState();
   renderShieldControls();
   renderFocusView();
@@ -2899,6 +2925,20 @@ async function init(): Promise<void> {
     await onPetMoved((pos) => {
       state.settings.petPosition = pos;
       void persist();
+    });
+    await onPowerSuspend((at) => {
+      if (!session || session.done) return;
+      // Keep the minutes up to the moment the PC went to sleep, and save them.
+      session = checkpointSession(session, state.settings, at);
+      asleepSince = at;
+      saveSessionCheckpoint(true);
+    });
+    await onPowerResume(() => {
+      if (!session || session.done) return;
+      void runEvaluationStep(false, true);
+    });
+    await onUserReturned(() => {
+      if (session && !session.done && session.status === 'idle') void runEvaluationStep(false, true);
     });
     await onAppExiting(async () => {
       // Quitting: bank the minutes up to now so the next launch resumes (or banks) them.

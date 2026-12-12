@@ -349,3 +349,51 @@ test('restore keeps a pause paused, banks an old session, and ignores junk or al
   assert.deepEqual(restoreSession({ task: 'x' }, t0), { session: null, bank: null });
   assert.deepEqual(restoreSession('garbage', t0), { session: null, bank: null });
 });
+
+test('idle re-check backs off while nobody is there, and resets once they are back', () => {
+  const settings = defaultSettings('en'); // idle after 5 min
+  const t0 = 1_700_000_000_000;
+  let s = createSession('project', 'Away', 50, t0);
+  s = evaluateTick(s, settings, win('Code.exe', 'VS Code'), t0).session;
+  let at = t0 + 5 * 60_000;
+  s = evaluateTick(s, settings, win('Code.exe', 'VS Code', 300), at).session;
+  assert.equal(s.status, 'idle');
+  const delays: number[] = [];
+  for (let i = 0; i < 5; i++) {
+    const next = nextDeadlineMs(s, settings, win('Code.exe', 'VS Code', 300), at);
+    assert.ok(next?.checkIdle);
+    delays.push(next.delayMs);
+    at += next.delayMs;
+    s = evaluateTick(s, settings, win('Code.exe', 'VS Code', (at - t0) / 1000), at).session;
+    assert.equal(s.status, 'idle');
+  }
+  assert.deepEqual(delays, [30_000, 60_000, 120_000, 120_000, 120_000]);
+
+  s = evaluateTick(s, settings, win('Code.exe', 'VS Code', 0), at + 1_000).session;
+  assert.equal(s.status, 'focus');
+  assert.equal(s.idleChecks, 0);
+});
+
+test('coming back from idle counts the time since the last input as focus', () => {
+  const settings = defaultSettings('en');
+  const t0 = 1_700_000_000_000;
+  let s = createSession('project', 'Back at it', 50, t0);
+  s = evaluateTick(s, settings, win('Code.exe', 'VS Code'), t0).session;
+  s = evaluateTick(s, settings, win('Code.exe', 'VS Code', 300), t0 + 5 * 60_000).session;
+  assert.equal(s.status, 'idle');
+  const idleBanked = s.focusedMs;
+
+  // Next fallback check 30 s later: typing again, last key 3 s ago.
+  const back = t0 + 5 * 60_000 + 30_000;
+  s = evaluateTick(s, settings, win('Code.exe', 'VS Code', 3), back).session;
+  assert.equal(s.status, 'focus');
+  assert.equal(s.focusedMs, idleBanked + 3_000);
+  // Never more than the time since the last check.
+  let s2 = createSession('project', 'x', 50, t0);
+  s2 = evaluateTick(s2, settings, win('Code.exe', 'VS Code'), t0).session;
+  s2 = evaluateTick(s2, settings, win('Code.exe', 'VS Code', 300), t0 + 5 * 60_000).session;
+  const banked2 = s2.focusedMs;
+  s2 = evaluateTick(s2, settings, win('Code.exe', 'VS Code', 200), t0 + 5 * 60_000 + 1_000).session;
+  assert.equal(s2.status, 'focus');
+  assert.equal(s2.focusedMs, banked2 + 1_000);
+});

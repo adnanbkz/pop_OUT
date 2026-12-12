@@ -167,6 +167,8 @@ export interface Session {
   done: boolean;
   /** Copy of the preset taken at start, so deleting it mid-session can't leave the session stuck. */
   presetSnapshot?: Preset;
+  /** Idle checks in a row with nobody back yet; spaces out the fallback check (see nextDeadlineMs). */
+  idleChecks?: number;
   /** True after a nudge when the user left the distraction through a neutral, idle or paused stop
    *  (Alt-Tab, taskbar, a break): the next return to work still gets its "welcome back". */
   pendingBack?: boolean;

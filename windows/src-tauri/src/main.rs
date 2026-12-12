@@ -9,7 +9,7 @@ mod tray;
 
 use overlay::{ExpandedLayout, OverlayState, PetPosition};
 use platform::shield::{ShieldApplyResult, ShieldPlan, ShieldStatus};
-use platform::{ActiveWindowInfo, RunningAppInfo};
+use platform::{ActiveWindowInfo, RunningAppInfo, SystemEvent};
 use serde::Serialize;
 use serde_json::Value;
 use std::sync::{
@@ -74,6 +74,11 @@ fn exit_ready(gate: State<'_, lifecycle::ExitGate>) {
 #[tauri::command]
 fn get_active_window() -> ActiveWindowInfo {
     platform::query_active_window()
+}
+
+#[tauri::command]
+fn watch_user_return(enabled: bool) {
+    platform::watch_user_return(enabled);
 }
 
 #[tauri::command]
@@ -260,6 +265,21 @@ fn main() {
                 let _ = handle.emit_to("main", "win-active-changed", info);
             });
 
+            // Sleep/wake, shutdown and "user is back" notifications (no polling).
+            let handle = app.handle().clone();
+            platform::start_system_monitor(move |event| match event {
+                SystemEvent::Suspend(at) => {
+                    let _ = handle.emit_to("main", "power-suspend", at);
+                }
+                SystemEvent::Resume(at) => {
+                    let _ = handle.emit_to("main", "power-resume", at);
+                }
+                SystemEvent::UserReturned => {
+                    let _ = handle.emit_to("main", "user-returned", ());
+                }
+                SystemEvent::EndSession => lifecycle::save_before_shutdown(&handle),
+            });
+
             Ok(())
         })
         .on_window_event(|window, event| match event {
@@ -291,6 +311,7 @@ fn main() {
             save_session,
             exit_ready,
             get_active_window,
+            watch_user_return,
             list_running_apps,
             sync_desktop_pet,
             show_overlay,

@@ -6,34 +6,44 @@
 //   title changes (e.g. switching browser tabs in Edge, Chrome, Firefox, or Brave).
 // - GetLastInputInfo queries system-wide keyboard/mouse idle duration in microseconds.
 // - HKCU\Software\Microsoft\Windows\CurrentVersion\Run manages optional launch at startup.
+// - A hidden window receives sleep/wake, sign-out/shutdown and unlock notifications, and,
+//   only while a session is idle, a one-shot hook reports the first real mouse move.
 
 use super::shield::is_protected_process;
-use super::{basename_from_path, now_millis, ActiveWindowInfo, RunningAppInfo};
+use super::{basename_from_path, now_millis, ActiveWindowInfo, RunningAppInfo, SystemEvent};
+use std::cell::Cell;
 use std::ffi::OsString;
 use std::os::windows::ffi::OsStringExt;
 use std::ptr::{null, null_mut};
 use std::sync::{
-    atomic::{AtomicIsize, Ordering},
+    atomic::{AtomicBool, AtomicIsize, AtomicU32, Ordering},
     mpsc, OnceLock,
 };
 use std::thread;
-use windows_sys::Win32::Foundation::{BOOL, CloseHandle, ERROR_SUCCESS, HWND, LPARAM};
+use windows_sys::Win32::Foundation::{BOOL, CloseHandle, ERROR_SUCCESS, HWND, LPARAM, LRESULT, WPARAM};
+use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows_sys::Win32::System::RemoteDesktop::{
+    WTSRegisterSessionNotification, NOTIFY_FOR_THIS_SESSION,
+};
 use windows_sys::Win32::System::Registry::{
     RegCloseKey, RegDeleteValueW, RegOpenKeyExW, RegQueryValueExW, RegSetValueExW, HKEY,
     HKEY_CURRENT_USER, KEY_QUERY_VALUE, KEY_SET_VALUE, REG_SZ,
 };
 use windows_sys::Win32::System::SystemInformation::GetTickCount;
 use windows_sys::Win32::System::Threading::{
-    OpenProcess, QueryFullProcessImageNameW, PROCESS_QUERY_LIMITED_INFORMATION,
+    GetCurrentThreadId, OpenProcess, QueryFullProcessImageNameW, PROCESS_QUERY_LIMITED_INFORMATION,
 };
 use windows_sys::Win32::UI::Accessibility::{SetWinEventHook, UnhookWinEvent, HWINEVENTHOOK};
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    DispatchMessageW, EnumWindows, GetForegroundWindow, GetMessageW, GetWindowTextLengthW,
-    GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindow, IsWindowVisible, PostMessageW,
-    SetForegroundWindow, ShowWindow, TranslateMessage, EVENT_OBJECT_NAMECHANGE,
-    EVENT_SYSTEM_FOREGROUND, MSG, OBJID_WINDOW, SW_MINIMIZE, SW_RESTORE, WINEVENT_OUTOFCONTEXT,
-    WM_CLOSE,
+    CreateWindowExW, DefWindowProcW, DispatchMessageW, EnumWindows, GetForegroundWindow,
+    GetMessageW, GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId, IsIconic,
+    IsWindow, IsWindowVisible, PostMessageW, PostThreadMessageW, RegisterClassW,
+    SetForegroundWindow, ShowWindow, TranslateMessage, EVENT_OBJECT_LOCATIONCHANGE,
+    EVENT_OBJECT_NAMECHANGE, EVENT_SYSTEM_FOREGROUND, MSG, OBJID_CURSOR, OBJID_WINDOW,
+    PBT_APMRESUMEAUTOMATIC, PBT_APMSUSPEND, SW_MINIMIZE, SW_RESTORE, WINEVENT_OUTOFCONTEXT,
+    WM_APP, WM_CLOSE, WM_POWERBROADCAST, WM_QUERYENDSESSION, WM_WTSSESSION_CHANGE, WNDCLASSW,
+    WS_OVERLAPPED, WTS_SESSION_UNLOCK,
 };
 
 const RUN_SUBKEY: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\Run";
@@ -285,6 +295,175 @@ where
             }
         })
         .ok();
+}
+
+// ==================== SYSTEM NOTIFICATIONS ====================
+
+type SystemCallback = Box<dyn Fn(SystemEvent) + Send + Sync>;
+static SYSTEM_CB: OnceLock<SystemCallback> = OnceLock::new();
+static SYSTEM_THREAD_ID: AtomicU32 = AtomicU32::new(0);
+/// Set while the one-shot mouse hook is armed, so only the first real move reports a return.
+static RETURN_ARMED: AtomicBool = AtomicBool::new(false);
+const WM_APP_WATCH_RETURN: u32 = WM_APP + 1;
+
+thread_local! {
+    // Lives on the system-monitor thread, which installs and removes the hook.
+    static RETURN_HOOK: Cell<HWINEVENTHOOK> = const { Cell::new(null_mut()) };
+}
+
+fn emit_system(ev: SystemEvent) {
+    if let Some(cb) = SYSTEM_CB.get() {
+        cb(ev);
+    }
+}
+
+unsafe extern "system" fn system_wnd_proc(
+    hwnd: HWND,
+    msg: u32,
+    wparam: WPARAM,
+    lparam: LPARAM,
+) -> LRESULT {
+    match msg {
+        WM_QUERYENDSESSION => {
+            // Shutdown or sign-out: the callback waits (briefly) for the UI to save the session.
+            emit_system(SystemEvent::EndSession);
+            return 1;
+        }
+        WM_POWERBROADCAST => {
+            match wparam as u32 {
+                PBT_APMSUSPEND => emit_system(SystemEvent::Suspend(now_millis())),
+                PBT_APMRESUMEAUTOMATIC => emit_system(SystemEvent::Resume(now_millis())),
+                _ => {}
+            }
+            return 1;
+        }
+        WM_WTSSESSION_CHANGE => {
+            if wparam as u32 == WTS_SESSION_UNLOCK {
+                emit_system(SystemEvent::UserReturned);
+            }
+            return 0;
+        }
+        _ => {}
+    }
+    DefWindowProcW(hwnd, msg, wparam, lparam)
+}
+
+/// Install (or remove) the one-shot "mouse moved" hook. Runs on the system-monitor thread.
+unsafe fn set_return_hook(on: bool) {
+    RETURN_HOOK.with(|slot| {
+        let cur = slot.get();
+        if on {
+            if cur.is_null() {
+                slot.set(SetWinEventHook(
+                    EVENT_OBJECT_LOCATIONCHANGE,
+                    EVENT_OBJECT_LOCATIONCHANGE,
+                    null_mut(),
+                    Some(return_event_proc),
+                    0,
+                    0,
+                    WINEVENT_OUTOFCONTEXT,
+                ));
+            }
+            RETURN_ARMED.store(true, Ordering::SeqCst);
+        } else {
+            RETURN_ARMED.store(false, Ordering::SeqCst);
+            if !cur.is_null() {
+                UnhookWinEvent(cur);
+                slot.set(null_mut());
+            }
+        }
+    });
+}
+
+unsafe extern "system" fn return_event_proc(
+    _hook: HWINEVENTHOOK,
+    _event: u32,
+    _hwnd: HWND,
+    id_object: i32,
+    _id_child: i32,
+    _event_thread: u32,
+    _event_time: u32,
+) {
+    // Only the mouse pointer: other objects move all the time (animations, video players).
+    if id_object != OBJID_CURSOR {
+        return;
+    }
+    // Programs can move the pointer too; only real input resets Windows' idle clock.
+    if query_idle_seconds() > 1 {
+        return;
+    }
+    if !RETURN_ARMED.swap(false, Ordering::SeqCst) {
+        return;
+    }
+    // One-shot: remove the hook from the message loop rather than from inside its own callback.
+    PostThreadMessageW(GetCurrentThreadId(), WM_APP_WATCH_RETURN, 0, 0);
+    emit_system(SystemEvent::UserReturned);
+}
+
+/// Start the hidden window that receives sleep/wake, shutdown and unlock notifications.
+pub fn start_system_monitor<F>(on_event: F)
+where
+    F: Fn(SystemEvent) + Send + Sync + 'static,
+{
+    if SYSTEM_CB.set(Box::new(on_event)).is_err() {
+        return;
+    }
+    thread::Builder::new()
+        .name("pop-out-win-system".into())
+        .spawn(|| unsafe {
+            let class_name = to_wide_null("popOUTSystemMonitor");
+            let instance = GetModuleHandleW(null());
+            let wc = WNDCLASSW {
+                lpfnWndProc: Some(system_wnd_proc),
+                hInstance: instance,
+                lpszClassName: class_name.as_ptr(),
+                ..std::mem::zeroed()
+            };
+            RegisterClassW(&wc);
+            // Never shown. A hidden top-level window (unlike a message-only one) receives the
+            // broadcasts we need: sleep/wake and end-of-session.
+            let hwnd = CreateWindowExW(
+                0,
+                class_name.as_ptr(),
+                class_name.as_ptr(),
+                WS_OVERLAPPED,
+                0,
+                0,
+                0,
+                0,
+                null_mut(),
+                null_mut(),
+                instance,
+                null(),
+            );
+            if !hwnd.is_null() {
+                WTSRegisterSessionNotification(hwnd, NOTIFY_FOR_THIS_SESSION);
+            }
+            SYSTEM_THREAD_ID.store(GetCurrentThreadId(), Ordering::SeqCst);
+
+            // Sleeps inside GetMessageW at 0% CPU until Windows sends something.
+            let mut msg: MSG = std::mem::zeroed();
+            while GetMessageW(&mut msg, null_mut(), 0, 0) > 0 {
+                if msg.hwnd.is_null() && msg.message == WM_APP_WATCH_RETURN {
+                    set_return_hook(msg.wParam != 0);
+                    continue;
+                }
+                TranslateMessage(&msg);
+                DispatchMessageW(&msg);
+            }
+        })
+        .ok();
+}
+
+/// Arm or disarm the one-shot "user is back" mouse hook (only wanted while a session is idle,
+/// so nothing listens to mouse moves the rest of the time).
+pub fn watch_user_return(enabled: bool) {
+    let tid = SYSTEM_THREAD_ID.load(Ordering::SeqCst);
+    if tid != 0 {
+        unsafe {
+            PostThreadMessageW(tid, WM_APP_WATCH_RETURN, usize::from(enabled), 0);
+        }
+    }
 }
 
 unsafe extern "system" fn enum_windows_proc(hwnd: HWND, lparam: LPARAM) -> BOOL {
