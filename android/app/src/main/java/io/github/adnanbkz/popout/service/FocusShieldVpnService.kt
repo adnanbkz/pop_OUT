@@ -73,7 +73,7 @@ class FocusShieldVpnService : VpnService() {
         teardown()
 
         // Blocked apps win over IPs; see ShieldPlanner for why.
-        val plan = ShieldPlanner.plan(rawApps, rawIps, isInstalled = ::isInstalled)
+        val plan = ShieldPlanner.plan(rawApps, rawIps) { PermissionsHelper.isPackageInstalled(this, it) }
         val pfd = when (plan.mode) {
             ShieldMode.APPS -> buildPerAppOfflineBlackholeTun(plan.apps)
             ShieldMode.IPS -> buildSelectiveIpBlackholeTun(plan.ips)
@@ -100,13 +100,6 @@ class FocusShieldVpnService : VpnService() {
             isDaemon = true
             start()
         }
-    }
-
-    private fun isInstalled(pkg: String): Boolean = try {
-        packageManager.getApplicationInfo(pkg, 0)
-        true
-    } catch (_: Exception) {
-        false
     }
 
     /**

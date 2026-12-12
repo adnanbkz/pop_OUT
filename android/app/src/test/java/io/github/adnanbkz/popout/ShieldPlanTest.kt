@@ -51,11 +51,30 @@ class ShieldPlanTest {
         assertEquals(ShieldMode.OFF, ShieldPlanner.plan(listOf("com.android.systemui"), listOf("10.0.0.1")).mode)
     }
 
+    private val allInstalled: (String) -> Boolean = { true }
+
     @Test
     fun editorExplainsIgnoredIpsOnlyInFullShield() {
         val base = AppCatalog.defaultPresets().first().copy(blockApps = listOf(tiktok), blockIps = listOf("203.0.113.10"))
-        assertTrue(ShieldPlanner.ipsIgnored(base.copy(blockMode = BlockMode.STRICT_SHIELD)))
-        assertFalse(ShieldPlanner.ipsIgnored(base.copy(blockMode = BlockMode.SOFT_APP)))
-        assertFalse(ShieldPlanner.ipsIgnored(base.copy(blockMode = BlockMode.STRICT_SHIELD, blockApps = emptyList())))
+        assertTrue(ShieldPlanner.ipsIgnored(base.copy(blockMode = BlockMode.STRICT_SHIELD), allInstalled))
+        assertFalse(ShieldPlanner.ipsIgnored(base.copy(blockMode = BlockMode.SOFT_APP), allInstalled))
+        assertFalse(ShieldPlanner.ipsIgnored(base.copy(blockMode = BlockMode.STRICT_SHIELD, blockApps = emptyList()), allInstalled))
+    }
+
+    @Test
+    fun editorDoesNotCallIpsIgnoredWhenTheBlockedAppsAreNotOnThePhone() {
+        // The review's case: the blocked app was uninstalled later. Full Shield skips it and blocks
+        // the IPs for every app, so the editor must not say the IP list is ignored.
+        val preset = AppCatalog.defaultPresets().first().copy(
+            blockApps = listOf(tiktok),
+            blockIps = listOf("203.0.113.10"),
+            blockMode = BlockMode.STRICT_SHIELD
+        )
+        val notInstalled: (String) -> Boolean = { it != tiktok }
+        assertEquals(ShieldMode.IPS, ShieldPlanner.plan(preset.blockApps, preset.blockIps, notInstalled).mode)
+        assertFalse(ShieldPlanner.ipsIgnored(preset, notInstalled))
+        // One blocked app still on the phone: the apps win again and the note is right.
+        val withInstagram = preset.copy(blockApps = listOf(tiktok, instagram))
+        assertTrue(ShieldPlanner.ipsIgnored(withInstagram, notInstalled))
     }
 }

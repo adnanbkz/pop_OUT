@@ -421,10 +421,15 @@ fun PresetsScreen(
 
         // Blocked Public IPs / CIDR Chips Section (zero-INTERNET local VPN blackhole).
         // Say plainly when the list does nothing, instead of letting the user assume it works.
+        // Same installed-app check as Full Shield: if none of the blocked apps are on the phone,
+        // the shield does block the IPs. Re-checked when the app list reloads (screen re-opened).
+        val ipsIgnored = remember(activePreset.blockMode, activePreset.blockApps, activePreset.blockIps, installedApps) {
+            ShieldPlanner.ipsIgnored(activePreset) { PermissionsHelper.isPackageInstalled(context, it) }
+        }
         val ipNote = when {
             activePreset.blockIps.isEmpty() -> null
             activePreset.blockMode != BlockMode.STRICT_SHIELD -> tr("presets_ips_need_full_shield")
-            ShieldPlanner.ipsIgnored(activePreset) -> tr("shield_ips_ignored")
+            ipsIgnored -> tr("shield_ips_ignored")
             else -> null
         }
         TokenChipSection(

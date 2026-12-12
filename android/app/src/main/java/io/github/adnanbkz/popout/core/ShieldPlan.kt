@@ -52,8 +52,12 @@ object ShieldPlanner {
         }
     }
 
-    /** True when the profile editor should say that this profile's IP list isn't used. */
-    fun ipsIgnored(preset: Preset): Boolean =
+    /**
+     * True when the profile editor should say that this profile's IP list isn't used. Takes the
+     * same [isInstalled] check as the VPN (no default): blocked apps that aren't on the phone are
+     * skipped, and then the IPs *are* blocked, so the editor must not say otherwise.
+     */
+    fun ipsIgnored(preset: Preset, isInstalled: (String) -> Boolean): Boolean =
         preset.blockMode == BlockMode.STRICT_SHIELD &&
-            plan(preset.blockApps, preset.blockIps).ignoredIps.isNotEmpty()
+            plan(preset.blockApps, preset.blockIps, isInstalled).ignoredIps.isNotEmpty()
 }
