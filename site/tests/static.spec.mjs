@@ -35,19 +35,70 @@ test('the guard catches a remote font, a CDN script, a tracking pixel and a fetc
   expect(externalLoads('<link rel="canonical" href="https://adnanbkz.github.io/pop_OUT/">')).toEqual([]);
 });
 
+// Every way a file could keep something in the browser beyond the language choice. The privacy
+// policy promises exactly one "popout.lang" entry, so the only uses allowed are, character for
+// character, localStorage.getItem(LANG_KEY) and localStorage.setItem(LANG_KEY, …), with LANG_KEY
+// set once to 'popout.lang'. Anything else (another key, localStorage.x = …, localStorage['x'],
+// an alias such as `const s = localStorage`) is listed, so a new kind of write can't slip past.
+const OTHER_STORES = /sessionStorage|document\s*\.\s*cookie|cookieStore|indexedDB|\bcaches\b|serviceWorker|openDatabase|navigator\s*\.\s*storage|\bStorage\s*\.\s*prototype|Storage['"`]/g;
+function storageProblems(src) {
+  const problems = [];
+  const at = (i) => src.slice(Math.max(0, i - 20), i + 40).replace(/\s+/g, ' ');
+  for (const m of src.matchAll(/localStorage/g)) {
+    if (!/^localStorage\.(?:getItem\(LANG_KEY\)|setItem\(LANG_KEY,)/.test(src.slice(m.index))) problems.push(`localStorage used another way: …${at(m.index)}…`);
+  }
+  for (const m of src.matchAll(OTHER_STORES)) problems.push(`other browser storage: …${at(m.index)}…`);
+  if (/localStorage|LANG_KEY/.test(src)) {
+    const sets = [...src.matchAll(/\bLANG_KEY\s*=(?!=)/g)].length;
+    if (sets !== 1 || !src.includes("const LANG_KEY = 'popout.lang';")) problems.push("LANG_KEY must be set once, to 'popout.lang'");
+  }
+  return problems;
+}
+
 test('the site and the demo keep nothing but the language choice (SIT-12)', () => {
-  // The privacy policy promises exactly this: one "popout.lang" entry in the browser, nothing else.
+  let checked = 0;
   for (const folder of FOLDERS) {
     for (const file of listFiles(join(REPO_ROOT, folder), ['.html', '.js'])) {
       const src = readFileSync(file, 'utf8');
-      const name = relative(REPO_ROOT, file);
-      expect(src, name).not.toMatch(/sessionStorage|document\.cookie|indexedDB|caches\.open|serviceWorker/);
-      const writes = [...src.matchAll(/localStorage\.setItem\(\s*([^,]+),/g)].map((m) => m[1].trim());
-      if (!writes.length) continue;
-      expect(writes, name).toEqual(['LANG_KEY']);
-      expect(src, name).toContain("const LANG_KEY = 'popout.lang';");
+      if (src.includes('localStorage')) checked += 1;
+      expect(storageProblems(src), relative(REPO_ROOT, file)).toEqual([]);
     }
   }
+  // site/app.js and demo/demo.js both remember the language, so the check really looked at them.
+  expect(checked).toBe(2);
+});
+
+test('the storage guard catches every other way to keep something (SIT-12)', () => {
+  const lang = "const LANG_KEY = 'popout.lang';\n";
+  // Allowed: what the site and the demo do.
+  expect(storageProblems(`${lang}saved = localStorage.getItem(LANG_KEY);\nlocalStorage.setItem(LANG_KEY, currentLang);`)).toEqual([]);
+  expect(storageProblems('<p>Nothing is stored.</p>')).toEqual([]);
+  // Caught: another key, in any of its forms.
+  for (const bad of [
+    "localStorage.setItem('lastPet', 'kuma');",
+    "window.localStorage.setItem('lastPet', 'kuma');",
+    "localStorage.lastPet = 'kuma';",
+    "localStorage['lastPet'] = 'kuma';",
+    "const s = localStorage; s.setItem('lastPet', 'kuma');",
+    "let s; s = localStorage;",
+    "Object.assign(localStorage, { lastPet: 'kuma' });",
+    "localStorage.getItem('lastPet');",
+    "localStorage.setItem(LANG_KEY + '.pet', 'kuma');",
+    "window['local' + 'Storage'].setItem('lastPet', 'kuma');",
+    "Storage.prototype.setItem.call(window.localStorage, 'lastPet', 'kuma');",
+    "sessionStorage.setItem('x', 1);",
+    "document.cookie = 'pet=kuma';",
+    "cookieStore.set('pet', 'kuma');",
+    "indexedDB.open('popout');",
+    "caches.open('v1');",
+    "navigator.serviceWorker.register('sw.js');",
+    "navigator.storage.persist();",
+  ]) {
+    expect(storageProblems(`${lang}${bad}`), bad).not.toEqual([]);
+  }
+  // Caught: the key itself changed or reassigned.
+  expect(storageProblems("const LANG_KEY = 'popout.pet';\nlocalStorage.setItem(LANG_KEY, 'kuma');")).not.toEqual([]);
+  expect(storageProblems(`${lang}let other; LANG_KEY = 'pet';`)).not.toEqual([]);
 });
 
 test('the site checks also run when an app changes its pets (SIT-16)', () => {
