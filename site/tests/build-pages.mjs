@@ -6,8 +6,13 @@
 // One script for both the deploy workflow (.github/workflows/site.yml) and the tests
 // (pages.spec.mjs), so what we test is exactly what we publish. No dependencies.
 //
-//   node site/tests/build-pages.mjs _site
+//   node site/tests/build-pages.mjs          to look at it: builds into the system temp folder
+//   node site/tests/build-pages.mjs _site    what the Pages workflow runs, in its fresh checkout
+//
+// Locally, leave the folder out: the build then lands outside the repository, where a later
+// `git add -A` can't commit a whole copy of the site (about 1 MB of pictures) by accident.
 import { cpSync, existsSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { basename, dirname, extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -38,7 +43,7 @@ export function checkOutDir(out, repo = REPO) {
   const root = real(repo);
   const within = (child, parent) => child === parent || child.startsWith(parent + sep);
   const refuse = (why) => {
-    throw new Error(`Refusing to build into ${dir}: ${why}. Example: node site/tests/build-pages.mjs _site`);
+    throw new Error(`Refusing to build into ${dir}: ${why}. Leave the folder out to build into ${defaultOutDir()}`);
   };
   if (basename(dir) !== '_site') refuse('the output folder is deleted first, so it must be a folder named _site');
   if (within(root, dir)) refuse('it holds the repository');
@@ -46,6 +51,12 @@ export function checkOutDir(out, repo = REPO) {
     if (within(dir, join(root, source))) refuse(`it is inside ${source}/, which the build copies`);
   }
   return dir;
+}
+
+// Where a local build goes when no folder is given: outside the repository, so nothing can
+// commit it by accident.
+export function defaultOutDir() {
+  return join(tmpdir(), 'popout-pages', '_site');
 }
 
 export function buildPages(out) {
@@ -74,7 +85,7 @@ export function leavesFolder(text, inDemo) {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const out = resolve(process.argv[2] || '_site');
+  const out = resolve(process.argv[2] || defaultOutDir());
   try {
     buildPages(out);
   } catch (err) {
@@ -82,4 +93,9 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     process.exit(1);
   }
   console.log(`Pages folder ready: ${out}`);
+  // The Pages workflow builds into its own throwaway checkout; on a computer, a copy inside the
+  // repository could end up in a commit.
+  if (!process.env.CI && (real(out) + sep).startsWith(real(REPO) + sep)) {
+    console.log('It is inside the repository: delete it when you are done, so it is not committed.');
+  }
 }

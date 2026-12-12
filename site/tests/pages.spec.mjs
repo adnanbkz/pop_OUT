@@ -1,9 +1,10 @@
 // The site and the demo link to each other, in the repository and once published on GitHub Pages.
 import { test, expect } from '@playwright/test';
+import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { buildPages, checkOutDir, leavesFolder } from './build-pages.mjs';
+import { buildPages, checkOutDir, defaultOutDir, leavesFolder } from './build-pages.mjs';
 import { REPO_ROOT } from './helpers.mjs';
 import { checkLinks } from './links.mjs';
 
@@ -43,6 +44,26 @@ test('the build only writes into a folder named _site, away from the sources (SI
   // What the Pages workflow and these tests use.
   expect(() => checkOutDir(join(REPO_ROOT, '_site'))).not.toThrow();
   expect(() => checkOutDir(join(tmpdir(), 'popout-pages-x', '_site'))).not.toThrow();
+  // What a local build uses when no folder is given: outside the repository.
+  expect(() => checkOutDir(defaultOutDir())).not.toThrow();
+  expect(defaultOutDir().startsWith(REPO_ROOT)).toBe(false);
+});
+
+test('a local build with no folder given leaves nothing in the repository to commit (R2-2)', () => {
+  // Run the script as a person would, from the repository root, with its own temp folder.
+  const tmp = mkdtempSync(join(tmpdir(), 'popout-pages-'));
+  built.push(tmp);
+  const run = spawnSync(process.execPath, [join(REPO_ROOT, 'site/tests/build-pages.mjs')], {
+    cwd: REPO_ROOT,
+    env: { ...process.env, TMPDIR: tmp, CI: '' },
+    encoding: 'utf8',
+  });
+  expect(run.status, run.stderr).toBe(0);
+  const out = join(tmp, 'popout-pages', '_site');
+  expect(run.stdout).toContain(`Pages folder ready: ${out}`);
+  expect(run.stdout).not.toContain('inside the repository');
+  expect(existsSync(join(out, 'index.html'))).toBe(true);
+  expect(existsSync(join(out, 'demo', 'index.html'))).toBe(true);
 });
 
 test('a refused folder is left untouched (SIT-14)', () => {
