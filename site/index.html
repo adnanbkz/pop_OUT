@@ -66,7 +66,9 @@
           <img src="assets/icon.png" alt="" width="24" height="24" />
         </span>
         <span class="nav-brand-name">pop_OUT</span>
-        <span class="version-pill" data-i18n="betaPill">v0.3 beta</span>
+        <!-- The version lives only in the HTML (here and in the hero badge); translations add just the
+             word "beta". The release check (.github/scripts/check-versions.mjs) reads the version-pill span. -->
+        <span class="beta-pill"><span class="version-pill">v0.3</span> <span data-i18n="betaWord">beta</span></span>
       </a>
 
       <div class="nav-right">
@@ -109,7 +111,7 @@
           <span data-i18n="heroCtaOpen">100% Offline</span>
           <span class="mini-dark-tag">MIT</span>
           <!-- On phones the header has no room for the beta pill, so it shows here instead. -->
-          <span class="hero-beta" data-i18n="betaPill">v0.3 beta</span>
+          <span class="hero-beta"><span class="hero-version">v0.3</span> <span data-i18n="betaWord">beta</span></span>
         </p>
 
         <!-- LIVE INTERACTIVE DESKTOP SIMULATOR -->

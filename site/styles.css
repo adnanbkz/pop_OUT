@@ -277,7 +277,8 @@ section[id] {
   box-shadow: 0 3px 10px rgba(31, 27, 24, 0.16);
 }
 
-.version-pill {
+/* The version and the translated word "beta" share one pill (index.html keeps them in two spans). */
+.beta-pill {
   font-size: 0.72rem;
   font-weight: 600;
   color: var(--ink-muted);
@@ -1873,7 +1874,7 @@ section[id] {
 /* Phones: the logo, the pop_OUT name and all 5 language buttons must fit on one header row
  * (WCAG reflow). The beta pill moves into the hero badge line, still on the first screen. */
 @media (max-width: 440px) {
-  .version-pill {
+  .beta-pill {
     display: none;
   }
   .hero-beta {

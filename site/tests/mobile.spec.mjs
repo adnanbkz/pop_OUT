@@ -48,7 +48,7 @@ for (const width of [320, 360, 375, 390, 412, 440, 480, 768]) {
         const r = await page.evaluate(() => ({
           overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
           buttons: [...document.querySelectorAll('.lang-btn')].map((b) => b.getBoundingClientRect()).map((b) => [Math.floor(b.left), Math.ceil(b.right)]),
-          beta: [...document.querySelectorAll('[data-i18n="betaPill"]')].filter((el) => el.getBoundingClientRect().width > 0 && el.getBoundingClientRect().top < innerHeight).length,
+          beta: [...document.querySelectorAll('.beta-pill, .hero-beta')].filter((el) => el.getBoundingClientRect().width > 0 && el.getBoundingClientRect().top < innerHeight).length,
           vw: document.documentElement.clientWidth,
         }));
         expect(r.overflow, lang).toBeLessThanOrEqual(0);

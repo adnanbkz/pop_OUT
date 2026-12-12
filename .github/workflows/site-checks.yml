@@ -2,8 +2,9 @@ name: Site checks
 
 # Runs the website's checks (site/tests) on every change to the site or the demo, so problems
 # show up in the pull request instead of at release time:
-#  1. Ground rules, no browser needed: nothing loads from another host (fully local), and every
-#     local link, asset and #fragment exists in site/ and demo/.
+#  1. Ground rules, no browser needed: nothing loads from another host (fully local), every
+#     local link, asset and #fragment exists in site/ and demo/, and the release check
+#     (.github/scripts/check-versions.mjs) can still read the version the site shows.
 #  2. Browser smoke tests in headless Chromium: both pages in all 5 languages at desktop and
 #     phone sizes, no console errors, no external requests, accessibility, the Pages build and
 #     its links. Nothing here deploys or publishes; it only reads the repository.
@@ -16,12 +17,14 @@ on:
       - 'demo/**'
       - '.github/workflows/site.yml'
       - '.github/workflows/site-checks.yml'
+      - '.github/scripts/check-versions.mjs'
   pull_request:
     paths:
       - 'site/**'
       - 'demo/**'
       - '.github/workflows/site.yml'
       - '.github/workflows/site-checks.yml'
+      - '.github/scripts/check-versions.mjs'
   workflow_dispatch:
 
 permissions:
@@ -48,7 +51,7 @@ jobs:
           cache: npm
           cache-dependency-path: site/tests/package-lock.json
       - run: npm ci
-      - name: Ground rules (fully local, no broken links)
+      - name: Ground rules (fully local, no broken links, release version readable)
         run: npm run test:static
       - run: npx playwright install --with-deps chromium
       - name: Browser smoke tests and Pages link check
