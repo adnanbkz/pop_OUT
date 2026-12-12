@@ -1,7 +1,8 @@
 name: Site checks
 
-# Runs the website's checks (site/tests) on every change to the site or the demo, so problems
-# show up in the pull request instead of at release time:
+# Runs the website's checks (site/tests) on every change to the site or the demo, or to the pets
+# the apps ship (the site must not promise pets they don't have), so problems show up in the pull
+# request instead of at release time:
 #  1. Ground rules, no browser needed: nothing loads from another host (fully local), every
 #     local link, asset and #fragment exists in site/ and demo/, and the release check
 #     (.github/scripts/check-versions.mjs) can still read the version the site shows.
@@ -18,6 +19,10 @@ on:
       - '.github/workflows/site.yml'
       - '.github/workflows/site-checks.yml'
       - '.github/scripts/check-versions.mjs'
+      # The site tests compare the site's pet claims with the pets the apps ship.
+      - 'windows/public/pets/**'
+      - 'extension/pets/**'
+      - 'desktop/ui/**'
   pull_request:
     paths:
       - 'site/**'
@@ -25,6 +30,10 @@ on:
       - '.github/workflows/site.yml'
       - '.github/workflows/site-checks.yml'
       - '.github/scripts/check-versions.mjs'
+      # The site tests compare the site's pet claims with the pets the apps ship.
+      - 'windows/public/pets/**'
+      - 'extension/pets/**'
+      - 'desktop/ui/**'
   workflow_dispatch:
 
 permissions:

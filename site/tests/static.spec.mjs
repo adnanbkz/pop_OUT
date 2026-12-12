@@ -35,6 +35,17 @@ test('the guard catches a remote font, a CDN script, a tracking pixel and a fetc
   expect(externalLoads('<link rel="canonical" href="https://adnanbkz.github.io/pop_OUT/">')).toEqual([]);
 });
 
+test('the site checks also run when an app changes its pets (SIT-16)', () => {
+  // claims.spec and perf.spec read these folders, so a pet renamed or removed in an app must run them.
+  const yml = readFileSync(join(REPO_ROOT, '.github/workflows/site-checks.yml'), 'utf8');
+  const paths = (event) => yml.match(new RegExp(`\\n  ${event}:\\n[\\s\\S]*?paths:\\n((?:\\s+(?:- .*|#.*)\\n)+)`))[1];
+  for (const event of ['push', 'pull_request']) {
+    for (const path of ['site/**', 'demo/**', 'windows/public/pets/**', 'extension/pets/**', 'desktop/ui/**']) {
+      expect(paths(event), `${event}: ${path}`).toContain(`- '${path}'`);
+    }
+  }
+});
+
 for (const folder of FOLDERS) {
   test(`${folder}/: every local link, asset and #fragment exists`, () => {
     const { broken, external } = checkLinks(join(REPO_ROOT, folder));
