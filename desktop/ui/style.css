@@ -14,12 +14,18 @@ main { width: min(100% - 36px, 430px); margin: 0 auto; padding: 18px 0 22px; }
 header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .brand { font-size: 1.25rem; font-weight: 800; letter-spacing: -.05em; }
 .brand span, #remaining { color: var(--mint); }
+.today { margin-inline: auto; color: var(--muted); font-size: .82rem; text-align: center; }
 .clock { text-align: center; padding: 23px 10px 19px; }
-.clock img { display: block; margin-inline: auto; filter: drop-shadow(0 9px 16px #0a16169e); }
+/* Pip's sprite sheet: 4 frames across, one mood per row (idle, happy, alert, annoyed, celebrate). */
+.pip { width: 90px; height: 90px; margin-inline: auto; background: url(pip-sprites.png) 0 0 / 400% 500% no-repeat; filter: drop-shadow(0 9px 16px #0a16169e); }
+.pip[data-mood="happy"] { background-position-y: 25%; }
+.pip[data-mood="alert"] { background-position-y: 50%; }
+.pip[data-mood="annoyed"] { background-position-y: 75%; }
+.pip[data-mood="celebrate"] { background-position-y: 100%; }
 h1 { margin: 2px 0 0; font-size: 1.18rem; overflow-wrap: anywhere; }
 #remaining { display: block; font-size: clamp(3rem, 13vw, 4.25rem); letter-spacing: -.065em; line-height: 1.12; font-variant-numeric: tabular-nums; }
 #status, .note { color: var(--muted); margin: 8px 0 0; }
-[data-phase="paused"] #remaining { color: #ffd29c; }
+[data-phase="paused"] #remaining, [data-phase="idle"] #remaining { color: #ffd29c; }
 [data-phase="done"] #status { color: var(--mint); }
 form, #actions { display: grid; gap: 8px; padding: 14px; border: 1px solid var(--line); background: #182522; border-radius: 14px; }
 #actions { grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); }
@@ -35,6 +41,7 @@ form button { margin-top: 4px; }
 .secondary:hover { border-color: var(--mint); }
 :focus-visible { outline: 2px solid var(--mint); outline-offset: 3px; }
 .note { text-align: center; font-size: .82rem; margin-top: 16px; }
+.note.privacy, #summary { margin-top: 4px; }
 fieldset { margin: 0; min-width: 0; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px 10px; }
 legend { font-size: .88rem; font-weight: 650; }
 #picker-hint { margin: 0; color: var(--muted); font-size: .84rem; }
@@ -46,7 +53,11 @@ legend { font-size: .88rem; font-weight: 650; }
 [data-phase="distracted"] #remaining { color: #ffd29c; }
 [data-phase="distracted"] #status { color: #ffe0bb; }
 
-[data-phase="ready"] .clock { padding-block: 14px; }
-[data-phase="ready"] .clock img { width: 72px; height: 72px; }
+[data-phase="ready"] .clock { padding-block: 6px 12px; }
+[data-phase="ready"] .pip { width: 72px; height: 72px; }
 .reminder-field { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 12px; margin-top: 8px; }
+.reminder-field label { font-weight: 600; }
+details { border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
+details[open] { padding-bottom: 10px; }
+summary { cursor: pointer; font-size: .88rem; font-weight: 650; min-height: 24px; }
 .reminder-field select { font-size: .85rem; width: auto; padding: 5px 8px; }

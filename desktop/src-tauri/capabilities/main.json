@@ -1,6 +1,12 @@
 {
   "identifier": "main",
-  "description": "Receive active-application updates in the local window",
+  "description": "Receive active-app updates, show the time left in the window title, flag the window on a nudge, and save the session before the window closes",
   "windows": ["main"],
-  "permissions": ["core:event:allow-listen", "core:event:allow-unlisten"]
+  "permissions": [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "core:window:allow-set-title",
+    "core:window:allow-request-user-attention",
+    "core:window:allow-destroy"
+  ]
 }

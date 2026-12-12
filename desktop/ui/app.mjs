@@ -1,52 +1,26 @@
-import { readSettings, writeSettings } from './settings.mjs';
-import { appPhase, distraction } from './focus.mjs';
-import { createSession, pause, remaining, resume, status } from './timer.mjs';
-
-const copy = {
-  es: {
-    heading: 'Tu sesión de enfoque', task: 'Tarea', minutes: 'Duración en minutos',
-    placeholder: '¿En qué vas a trabajar?', start: 'Iniciar sesión', pause: 'Pausar',
-    resume: 'Reanudar', reset: 'Nueva sesión', ready: 'Ponle nombre a tu próxima tarea.',
-    running: 'Pip te acompaña mientras trabajas.', paused: 'Sesión en pausa.',
-    done: '¡Tiempo cumplido! Buen trabajo.', note: 'Temporizador manual · Todo se queda en este equipo',
-    apps: 'Aplicaciones de trabajo', picker: 'Abre una aplicación, vuelve aquí y añádela. Si dejas la lista vacía, el reloj es manual.',
-    add: 'Añadir', remove: 'Quitar', active: 'Aplicación activa',
-    waiting: 'Abre una aplicación de trabajo para que el reloj avance.',
-    distracted: 'El reloj está en pausa mientras estás fuera de tus aplicaciones de trabajo.',
-    nudged: 'Pip · ¿Volvemos a la tarea que elegiste?',
-    unavailable: 'Detección no disponible. El reloj está en pausa.',
-    manual: 'Temporizador manual · El escritorio no ofrece detección compatible',
-    automatic: 'Detección local en {backend} · Pip te avisa tras {seconds} s fuera de tus apps',
-    grace: 'Avisar tras', seconds10: '10 segundos', seconds30: '30 segundos', seconds60: '60 segundos',
-    language: 'English', switchLabel: 'Switch to English',
-  },
-  en: {
-    heading: 'Your focus session', task: 'Task', minutes: 'Duration in minutes',
-    placeholder: 'What are you working on?', start: 'Start session', pause: 'Pause',
-    resume: 'Resume', reset: 'New session', ready: 'Name your next task.',
-    running: 'Pip is here while you work.', paused: 'Session paused.',
-    done: 'Time’s up! Nice work.', note: 'Manual timer · Everything stays on this device',
-    apps: 'Work apps', picker: 'Open an app, come back here, and add it. Leave the list empty for a manual timer.',
-    add: 'Add', remove: 'Remove', active: 'Active app',
-    waiting: 'Open a work app to start counting.',
-    distracted: 'The timer is paused while you’re outside your work apps.',
-    nudged: 'Pip · Ready to get back to your task?',
-    unavailable: 'App detection is unavailable. The timer is paused.',
-    manual: 'Manual timer · App detection is unavailable on this desktop',
-    automatic: 'Local detection on {backend} · Pip nudges after {seconds}s outside your work apps',
-    grace: 'Remind me after', seconds10: '10 seconds', seconds30: '30 seconds', seconds60: '60 seconds',
-    language: 'Español', switchLabel: 'Cambiar a español',
-  },
-};
+import { copy, fill } from './i18n.mjs';
+import {
+  addToToday, dayKey, readSession, readSettings, readToday, writeSession, writeSettings,
+} from './settings.mjs';
+import { appPhase, distraction, footerNote, mood, nudged, sessionEffects } from './focus.mjs';
+import { createSession, pause, remaining, restoreSession, resume, status } from './timer.mjs';
+import { newStats, summaryText, trackStats, wholeMinutes } from './stats.mjs';
 
 const byId = (id) => document.getElementById(id);
 const form = byId('setup');
 const task = byId('task');
 const minutes = byId('minutes');
 const grace = byId('grace');
+const repeat = byId('repeat');
+const away = byId('away');
+const awayField = byId('away-field');
+const moreSettings = byId('more-settings');
+const nudgeFields = byId('nudge-fields');
 const clock = byId('remaining');
 const message = byId('status');
 const heading = byId('heading');
+const summary = byId('summary');
+const today = byId('today');
 const language = byId('language');
 const actions = byId('actions');
 const toggle = byId('toggle');
@@ -55,21 +29,48 @@ const activeApp = byId('active-app');
 const picker = byId('app-picker');
 const appList = byId('allowed-apps');
 const addApp = byId('add-app');
+const detection = byId('detection');
+const pip = byId('pip');
 const bridge = window.__TAURI__;
+const appWindow = bridge?.window?.getCurrentWindow?.();
+const attention = bridge?.window?.UserAttentionType?.Informational ?? 2;
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 const selectedApps = new Map();
 const settings = readSettings();
 minutes.value = String(settings.minutes);
 grace.value = String(settings.grace);
+repeat.value = String(settings.repeat);
+away.value = String(settings.away);
 
 let locale = settings.language ?? (navigator.language.startsWith('es') ? 'es' : 'en');
 let session = null;
 let taskName = '';
+let durationMs = 0;
+let stats = newStats();
+let finished = null;
 let tick;
+let phase = 'ready';
 let manuallyPaused = false;
+let restored = false;
+let hovered = false;
+// WebKitGTK can report document.hasFocus() as false while focused, so follow the window's
+// focus events instead. A new window normally starts focused.
+let windowFocused = true;
+let attentionRequested = false;
 let currentDistraction = null;
-let snapshot = { revision: -1, available: false, backend: null, active: null, lastExternal: null };
+let nudgeNotification = null;
+let windowTitle = 'pop_OUT';
+let savedState = '';
+let snapshot = {
+  revision: -1, available: false, backend: null, active: null, lastExternal: null,
+  idle: false, locked: false, idleAvailable: false,
+};
 let allowed = new Set();
 let savedBackend = null;
+
+function invoke(command, args) {
+  return bridge ? bridge.core.invoke(command, args) : Promise.reject(new Error('No Tauri bridge'));
+}
 
 function saveApps() {
   if (savedBackend) {
@@ -82,6 +83,9 @@ function updatePicker() {
   const labels = copy[locale];
   const candidate = snapshot.lastExternal;
   picker.hidden = !snapshot.available;
+  nudgeFields.hidden = !snapshot.available;
+  awayField.hidden = !snapshot.idleAvailable;
+  moreSettings.hidden = nudgeFields.hidden && awayField.hidden;
   byId('picker-hint').textContent = labels.picker;
   appList.setAttribute('aria-label', labels.apps);
   addApp.hidden = !candidate || selectedApps.has(candidate.toLowerCase());
@@ -99,21 +103,18 @@ function updatePicker() {
       selectedApps.delete(key);
       saveApps();
       updatePicker();
+      render();
       (addApp.hidden ? task : addApp).focus();
     });
     item.append(remove);
     appList.append(item);
   }
-  document.querySelector('.note[data-copy=note]').textContent = snapshot.available
-    ? labels.automatic.replace('{backend}', snapshot.backend === 'wayland' ? 'Wayland' : 'X11')
-      .replace('{seconds}', grace.value)
-    : labels.manual;
 }
 
 function applySnapshot(next) {
   if (next.revision <= snapshot.revision) return;
   const pickerChanged = next.available !== snapshot.available || next.lastExternal !== snapshot.lastExternal
-    || next.backend !== snapshot.backend;
+    || next.backend !== snapshot.backend || next.idleAvailable !== snapshot.idleAvailable;
   if (next.backend && savedBackend !== next.backend) {
     savedBackend = next.backend;
     selectedApps.clear();
@@ -130,6 +131,7 @@ addApp.addEventListener('click', () => {
   selectedApps.set(candidate.toLowerCase(), candidate);
   saveApps();
   updatePicker();
+  render();
   appList.lastElementChild.firstElementChild.focus();
 });
 
@@ -138,59 +140,173 @@ function format(ms) {
   return String(Math.floor(seconds / 60)).padStart(2, '0') + ':' + String(seconds % 60).padStart(2, '0');
 }
 
+function setText(element, text) {
+  if (element.textContent !== text) element.textContent = text;
+}
+
+// Pip plays a short animation when its mood changes and is still otherwise, so nothing
+// redraws while you work.
+const wiggle = [0, 33.333, 66.667, 100, 100]
+  .map((x) => ({ backgroundPositionX: x + '%', easing: 'steps(1, end)' }));
+
+function setMood(next) {
+  if (pip.dataset.mood === next) return;
+  pip.dataset.mood = next;
+  if (!reducedMotion.matches && !document.hidden && pip.animate) {
+    pip.animate(wiggle, { duration: 2000 / 3, iterations: 3 });
+  }
+}
+
+function sendNudge() {
+  const labels = copy[locale];
+  const text = { title: labels.notifyTitle, body: fill(labels.nudgeBody, { task: taskName }) };
+  // A repeat replaces the earlier notification instead of stacking a new one.
+  const earlier = nudgeNotification ?? Promise.resolve(0);
+  nudgeNotification = earlier
+    .then((replaces) => invoke('notify', { ...text, replaces }))
+    .catch(() => 0);
+  requestAttention(true);
+}
+
+// Highlights pop_OUT in the taskbar or dock until you come back to it.
+function requestAttention(wanted) {
+  if (wanted === attentionRequested) return;
+  attentionRequested = wanted;
+  appWindow?.requestUserAttention(wanted ? attention : null).catch(() => {});
+}
+
+function endNudge() {
+  const shown = nudgeNotification;
+  nudgeNotification = null;
+  // Back at work: the reminder is no longer true, so take it off the screen.
+  shown?.then((id) => id && invoke('close_notification', { id })).catch(() => {});
+  requestAttention(false);
+}
+
+function finish() {
+  const labels = copy[locale];
+  // The countdown only moves while you focus, so reaching zero means all of it was focus.
+  finished = { focusedMs: durationMs, drifts: stats.drifts, longestMs: stats.longestMs };
+  addToToday(dayKey(new Date()), durationMs);
+  writeSession(null);
+  savedState = '';
+  invoke('notify', {
+    title: labels.doneTitle,
+    body: fill(labels.doneBody, { task: taskName, minutes: wholeMinutes(durationMs) }),
+    replaces: 0,
+  }).catch(() => {});
+  requestAttention(true);
+}
+
+function saveSession(ms, force = false) {
+  if (!session || phase === 'done') return;
+  // Saved on phase changes and once a minute while counting, never every second.
+  const state = phase + ':' + Math.ceil(ms / 60_000);
+  if (state === savedState && !force) return;
+  savedState = state;
+  const streak = stats.streakFrom === null ? 0 : stats.streakFrom - ms;
+  writeSession({
+    task: taskName,
+    durationMs,
+    remainingMs: Math.max(1, Math.round(ms)),
+    allowed: [...allowed],
+    drifts: stats.drifts,
+    longestMs: Math.max(stats.longestMs, streak),
+  });
+}
+
 function render() {
   clearTimeout(tick);
   const now = performance.now();
-  let phase = 'ready';
+  const previous = phase;
+  phase = 'ready';
   if (session) {
     if (status(session, now) === 'done') {
       phase = 'done';
     } else {
       phase = manuallyPaused ? 'paused' : appPhase(snapshot, allowed);
-      session = phase === 'running' ? resume(session, now) : pause(session, now);
+      // The minutes without input before the idle signal were not focus either.
+      const excludeMs = phase === 'idle' && previous === 'running' && snapshot.idle
+        ? Number(away.value) * 60_000
+        : 0;
+      session = phase === 'running' ? resume(session, now) : pause(session, now, excludeMs);
     }
   }
-  currentDistraction = distraction(currentDistraction, phase, now, Number(grace.value) * 1000);
-  const nudge = phase === 'distracted' ? currentDistraction : null;
-  if (nudge && !nudge.notified && now >= nudge.deadline) {
-    nudge.notified = true;
-    bridge?.core.invoke('notify', {
-      title: 'Pip · pop_OUT',
-      body: locale === 'es' ? '¿Volvemos a la tarea que elegiste?' : 'Ready to get back to your task?',
-      replaces: 0,
-    }).catch(() => {});
-  }
   const ms = session ? remaining(session, now) : (minutes.valueAsNumber || 25) * 60_000;
-  const labels = copy[locale];
-  const time = format(Math.max(0, ms));
+  if (session) stats = trackStats(stats, previous, phase, ms);
+  if (sessionEffects(previous, phase).includes('done')) finish();
 
-  if (clock.textContent !== time) clock.textContent = time;
-  const statusText = nudge?.notified ? labels.nudged : labels[phase];
-  if (message.textContent !== statusText) message.textContent = statusText;
-  const title = session ? taskName : labels.heading;
-  if (heading.textContent !== title) heading.textContent = title;
-  activeApp.hidden = allowed.size === 0 || !snapshot.active || !session;
-  if (!activeApp.hidden) {
-    const text = labels.active + ' · ' + snapshot.active;
-    if (activeApp.textContent !== text) activeApp.textContent = text;
+  const before = currentDistraction;
+  currentDistraction = distraction(currentDistraction, phase, now, Number(grace.value) * 1000);
+  if (before?.notified && !currentDistraction?.notified) endNudge();
+  let nudge = phase === 'distracted' ? currentDistraction : null;
+  if (nudge && now >= nudge.deadline) {
+    currentDistraction = nudge = nudged(nudge, now, Number(repeat.value) * 1000);
+    sendNudge();
   }
+
+  const labels = copy[locale];
+  // Seconds only matter while you look at pop_OUT; otherwise it wakes once a minute.
+  const precise = !session || phase === 'done' || hovered || windowFocused;
+  const minutesLeft = Math.ceil(ms / 60_000);
+  setText(clock, precise ? format(Math.max(0, ms)) : fill(labels.minutesLeft, { minutes: minutesLeft }));
+  const statusText = nudge?.notified ? labels.nudged
+    : phase === 'paused' && restored ? labels.restored
+      : labels[phase];
+  setText(message, statusText);
+  setText(heading, session ? taskName : labels.heading);
+  activeApp.hidden = allowed.size === 0 || !snapshot.active || !session || phase === 'done';
+  if (!activeApp.hidden) setText(activeApp, labels.active + ' · ' + snapshot.active);
+
+  const note = phase === 'done' && finished ? summaryText(finished, labels, locale) : '';
+  summary.hidden = !note;
+  setText(summary, note);
+  const todayMinutes = phase === 'ready' ? wholeMinutes(readToday(dayKey(new Date()))) : 0;
+  today.hidden = todayMinutes === 0;
+  setText(today, todayMinutes ? fill(labels.today, { minutes: todayMinutes }) : '');
+
+  setText(detection, footerNote({
+    available: snapshot.available,
+    backend: snapshot.backend,
+    sessionActive: Boolean(session),
+    allowedCount: allowed.size,
+    selectedCount: selectedApps.size,
+    grace: grace.value,
+  }, labels));
   form.hidden = Boolean(session);
   actions.hidden = !session;
   toggle.hidden = phase === 'done';
-  toggle.textContent = manuallyPaused ? labels.resume : labels.pause;
+  setText(toggle, manuallyPaused ? labels.resume : labels.pause);
   document.body.dataset.phase = phase;
+  setMood(mood(phase, Boolean(nudge?.notified)));
+
+  // The taskbar shows the time left, so you can check it without switching to pop_OUT.
+  const title = session && phase !== 'done'
+    ? fill(labels.windowTitle, { minutes: minutesLeft, task: taskName })
+    : 'pop_OUT';
+  if (title !== windowTitle) {
+    windowTitle = title;
+    document.title = title;
+    appWindow?.setTitle(title).catch(() => {});
+  }
+  saveSession(ms);
 
   if (phase === 'running') {
-    // When minimized, only schedule the completion callback.
-    const delay = document.hidden ? ms : ms % 1000 || 1000;
-    tick = setTimeout(render, Math.max(1, delay));
+    const step = precise ? 1000 : 60_000;
+    tick = setTimeout(render, Math.max(1, ms % step || step));
   } else if (currentDistraction?.waitingUntil) {
     tick = setTimeout(render, Math.max(1, currentDistraction.waitingUntil - now));
-  } else if (nudge && !nudge.notified) {
+  } else if (nudge && Number.isFinite(nudge.deadline)) {
     tick = setTimeout(render, Math.max(1, nudge.deadline - now));
   } else if (phase === 'done' && document.activeElement === document.body) {
     reset.focus();
   }
+}
+
+// `required` rejects an empty task, but spaces alone pass it, so check the trimmed text.
+function updateTaskValidity() {
+  task.setCustomValidity(task.value.trim() ? '' : copy[locale].taskRequired);
+  if (task.validity.valid) task.removeAttribute('aria-invalid');
 }
 
 function translate() {
@@ -202,35 +318,56 @@ function translate() {
   task.placeholder = labels.placeholder;
   language.textContent = labels.language;
   language.setAttribute('aria-label', labels.switchLabel);
+  updateTaskValidity();
   updatePicker();
   render();
 }
 
+task.addEventListener('input', updateTaskValidity);
+task.addEventListener('invalid', () => {
+  task.setAttribute('aria-invalid', 'true');
+  setText(message, copy[locale].taskRequired);
+});
+
 form.addEventListener('submit', (event) => {
   event.preventDefault();
+  updateTaskValidity();
+  if (!task.reportValidity()) return;
   taskName = task.value.trim();
-  if (!taskName) {
-    task.focus();
-    return;
-  }
   settings.minutes = minutes.valueAsNumber;
   writeSettings(settings);
   allowed = snapshot.available ? new Set(selectedApps.keys()) : new Set();
   manuallyPaused = false;
-  session = createSession(minutes.valueAsNumber * 60_000, performance.now());
+  restored = false;
+  durationMs = minutes.valueAsNumber * 60_000;
+  stats = newStats();
+  finished = null;
+  savedState = '';
+  session = createSession(durationMs, performance.now());
   render();
   toggle.focus();
 });
 
 toggle.addEventListener('click', () => {
   manuallyPaused = !manuallyPaused;
+  restored = false;
   render();
 });
 
 reset.addEventListener('click', () => {
+  const now = performance.now();
+  if (session && status(session, now) !== 'done') {
+    // Count the focus of a session you end early too.
+    addToToday(dayKey(new Date()), durationMs - remaining(session, now));
+  }
   session = null;
   allowed = new Set();
   manuallyPaused = false;
+  restored = false;
+  stats = newStats();
+  finished = null;
+  writeSession(null);
+  savedState = '';
   render();
   task.focus();
 });
@@ -246,16 +383,66 @@ minutes.addEventListener('input', render);
 grace.addEventListener('change', () => {
   settings.grace = Number(grace.value);
   writeSettings(settings);
-  updatePicker();
+  render();
 });
-document.addEventListener('visibilitychange', render);
+repeat.addEventListener('change', () => {
+  settings.repeat = Number(repeat.value);
+  writeSettings(settings);
+});
+away.addEventListener('change', () => {
+  settings.away = Number(away.value);
+  writeSettings(settings);
+  invoke('set_away_minutes', { minutes: settings.away }).catch(() => {});
+});
+document.addEventListener('visibilitychange', () => {
+  render();
+  if (session) saveSession(remaining(session, performance.now()), true);
+});
+window.addEventListener('focus', () => {
+  windowFocused = true;
+  requestAttention(false);
+  render();
+});
+window.addEventListener('blur', () => {
+  windowFocused = false;
+  render();
+});
+document.documentElement.addEventListener('mouseenter', () => {
+  hovered = true;
+  render();
+});
+document.documentElement.addEventListener('mouseleave', () => {
+  hovered = false;
+  render();
+});
+
+const saved = readSession();
+if (saved) {
+  // Come back paused: the time while pop_OUT was closed was not tracked.
+  taskName = saved.task;
+  durationMs = saved.durationMs;
+  allowed = new Set(saved.allowed);
+  stats = { ...newStats(), drifts: saved.drifts, longestMs: saved.longestMs };
+  session = restoreSession(saved.remainingMs);
+  manuallyPaused = true;
+  restored = true;
+}
 
 translate();
 
 if (bridge) {
   // Subscribe before reading the initial value and ignore snapshots older than a received event.
   bridge.event.listen('active-app', ({ payload }) => applySnapshot(payload))
-    .then(() => bridge.core.invoke('focus_snapshot'))
+    .then(() => invoke('focus_snapshot'))
     .then(applySnapshot)
     .catch(() => {});
+  invoke('set_away_minutes', { minutes: settings.away }).catch(() => {});
+  // Save the exact time left when the window closes; minute-by-minute saves cover crashes.
+  appWindow?.onCloseRequested(() => {
+    try {
+      if (session) saveSession(remaining(session, performance.now()), true);
+    } catch {
+      // Closing must never be blocked.
+    }
+  }).catch(() => {});
 }

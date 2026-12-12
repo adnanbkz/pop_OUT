@@ -11,13 +11,15 @@
   <main>
     <header>
       <span class="brand">pop<span>_</span>OUT</span>
+      <span id="today" class="today" hidden></span>
       <button id="language" type="button" class="secondary" aria-label="Switch to English">English</button>
     </header>
     <section class="clock" aria-labelledby="heading">
-      <img src="pip.png" alt="" width="90" height="90">
+      <div id="pip" class="pip" data-mood="idle" aria-hidden="true"></div>
       <h1 id="heading">Tu sesión de enfoque</h1>
       <strong id="remaining" aria-live="off">25:00</strong>
       <p id="status" role="status">Ponle nombre a tu próxima tarea.</p>
+      <p id="summary" class="note" hidden></p>
       <p id="active-app" class="note" hidden></p>
     </section>
     <form id="setup">
@@ -30,22 +32,45 @@
         <p id="picker-hint"></p>
         <ul id="allowed-apps" aria-label="Aplicaciones de trabajo"></ul>
         <button id="add-app" type="button" class="secondary" hidden></button>
-        <div class="reminder-field">
-          <label for="grace" data-copy="grace">Avisar tras</label>
-          <select id="grace">
-            <option value="10" data-copy="seconds10">10 segundos</option>
-            <option value="30" data-copy="seconds30" selected>30 segundos</option>
-            <option value="60" data-copy="seconds60">60 segundos</option>
+      </fieldset>
+      <details id="more-settings" hidden>
+        <summary data-copy="moreSettings">Más ajustes</summary>
+        <div id="nudge-fields">
+          <div class="reminder-field">
+            <label for="grace" data-copy="grace">Avisar tras</label>
+            <select id="grace">
+              <option value="10" data-copy="seconds10">10 segundos</option>
+              <option value="30" data-copy="seconds30" selected>30 segundos</option>
+              <option value="60" data-copy="seconds60">60 segundos</option>
+            </select>
+          </div>
+          <div class="reminder-field">
+            <label for="repeat" data-copy="repeat">Volver a avisar</label>
+            <select id="repeat">
+              <option value="0" data-copy="repeatOff">Nunca</option>
+              <option value="120" data-copy="repeat2" selected>Cada 2 minutos</option>
+              <option value="300" data-copy="repeat5">Cada 5 minutos</option>
+            </select>
+          </div>
+        </div>
+        <div id="away-field" class="reminder-field">
+          <label for="away" data-copy="away">Pausar si me ausento</label>
+          <select id="away">
+            <option value="2" data-copy="away2">2 minutos</option>
+            <option value="5" data-copy="away5" selected>5 minutos</option>
+            <option value="10" data-copy="away10">10 minutos</option>
+            <option value="15" data-copy="away15">15 minutos</option>
           </select>
         </div>
-      </fieldset>
+      </details>
       <button class="primary" type="submit" data-copy="start">Iniciar sesión</button>
     </form>
     <div id="actions" hidden>
       <button class="primary" id="toggle" type="button">Pausar</button>
       <button class="secondary" id="reset" type="button" data-copy="reset">Nueva sesión</button>
     </div>
-    <p class="note" data-copy="note">Temporizador manual · Todo se queda en este equipo</p>
+    <p id="detection" class="note">Temporizador manual · El escritorio no ofrece detección compatible</p>
+    <p class="note privacy" data-copy="privacy">Todo se queda en este equipo</p>
   </main>
 </body>
 </html>
