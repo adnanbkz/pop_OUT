@@ -9,7 +9,8 @@ struct PopOutApp: App {
     var body: some Scene {
         WindowGroup {
             RootContainerView(runtime: runtime)
-                .onChange(of: scenePhase) { _, phase in
+                // initial: true, so a launch straight into the foreground starts the clock too.
+                .onChange(of: scenePhase, initial: true) { _, phase in
                     runtime.handleScenePhaseChange(phase)
                 }
         }

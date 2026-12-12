@@ -259,7 +259,7 @@ struct PresetsView: View {
         )
         .onChange(of: showFamilyPicker) { _, presented in
             if !presented {
-                runtime.screenTime.saveSelection()
+                runtime.shieldSelectionChanged()
             }
         }
         #endif

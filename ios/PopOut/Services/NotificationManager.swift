@@ -25,63 +25,27 @@ final class NotificationManager: ObservableObject {
         }
     }
 
-    func scheduleSessionDeadlines(
-        lang: Lang,
-        task: String,
-        petName: String,
-        remainingSec: Int
-    ) {
+    /// Replaces the pending session alerts with these. Requests are added even before the
+    /// permission status has loaded; iOS drops them on its own when notifications are off.
+    func replaceSessionAlerts(_ alerts: [SessionAlert], nowMs: Int64) {
         cancelAllSessionNotifications()
-        guard authorized, remainingSec > 5 else { return }
-
-        // Schedule 50% milestone notification when session >= 10 minutes
-        if remainingSec >= 600 {
-            let halfSec = TimeInterval(remainingSec / 2)
-            let line = CompanionBrain.react(
-                lang: lang,
-                kind: .milestone,
-                task: task,
-                mins: max(1, (remainingSec / 2) / 60),
-                pct: 50,
-                pet: petName
-            )
-            scheduleOneShot(id: "popout_milestone_50", title: line.title, body: line.body, afterSec: halfSec)
+        for alert in alerts {
+            let content = UNMutableNotificationContent()
+            content.title = alert.title
+            content.body = alert.body
+            content.sound = .default
+            let afterSec = max(1, TimeInterval(alert.fireAtMs - nowMs) / 1_000)
+            let trigger = UNTimeIntervalNotificationTrigger(timeInterval: afterSec, repeats: false)
+            center.add(UNNotificationRequest(identifier: alert.id, content: content, trigger: trigger))
         }
-
-        // Schedule exact session completion notification
-        let doneLine = CompanionBrain.react(
-            lang: lang,
-            kind: .done,
-            task: task,
-            mins: max(1, remainingSec / 60),
-            pct: 100,
-            pet: petName
-        )
-        scheduleOneShot(id: "popout_session_done", title: doneLine.title, body: doneLine.body, afterSec: TimeInterval(remainingSec))
-    }
-
-    func scheduleBreakEnd(lang: Lang, task: String, petName: String, breakSec: Int) {
-        cancelAllSessionNotifications()
-        guard authorized, breakSec > 5 else { return }
-        let line = CompanionBrain.react(lang: lang, kind: .firm, app: I18n.t(lang, "focus_on_break"), task: task, pet: petName)
-        scheduleOneShot(id: "popout_break_end", title: line.title, body: line.body, afterSec: TimeInterval(breakSec))
     }
 
     func cancelAllSessionNotifications() {
-        center.removePendingNotificationRequests(withIdentifiers: [
-            "popout_milestone_50",
-            "popout_session_done",
-            "popout_break_end"
-        ])
+        center.removePendingNotificationRequests(withIdentifiers: SessionAlert.Kind.allCases.map(\.rawValue))
     }
 
-    private func scheduleOneShot(id: String, title: String, body: String, afterSec: TimeInterval) {
-        let content = UNMutableNotificationContent()
-        content.title = title
-        content.body = body
-        content.sound = .default
-        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(1, afterSec), repeats: false)
-        let request = UNNotificationRequest(identifier: id, content: content, trigger: trigger)
-        center.add(request)
+    /// Clears delivered session alerts from Notification Center when a new session starts.
+    func removeDeliveredSessionNotifications() {
+        center.removeDeliveredNotifications(withIdentifiers: SessionAlert.Kind.allCases.map(\.rawValue))
     }
 }

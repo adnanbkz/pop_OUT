@@ -241,11 +241,13 @@ struct FocusView: View {
         let progress = session.durationSec > 0 ? Double(session.focusedSec) / Double(session.durationSec) : 0
         let nowMs = Int64(Date().timeIntervalSince1970 * 1000)
         let onBreak = session.breakUntilMs > nowMs
-        let shieldOn = runtime.screenTime.shieldActive || runtime.activePreset.blockMode != .gentle
+        // The running session's own profile, even if another one is selected in Profiles.
+        let preset = runtime.sessionPreset
+        let shieldOn = runtime.screenTime.shieldActive || preset.blockMode != .gentle
 
         VStack(spacing: 14) {
             HStack {
-                Text(runtime.localizedPresetTitle(runtime.activePreset))
+                Text(runtime.localizedPresetTitle(preset))
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(palette.textPrimary)
                     .padding(.horizontal, 12)

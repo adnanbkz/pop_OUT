@@ -27,12 +27,15 @@ final class AppRuntime: ObservableObject {
 
     private var lastDiskFlushAt: Date = .distantPast
     private var tickTimer: Timer?
+    private var isForeground = false
 
     init() {
         self.state = store.load(systemLang: Lang.fromPreferred(Locale.preferredLanguages))
         notifications.refreshStatus()
         screenTime.refreshStatus()
         liveActivity.refreshAvailability()
+        // Restores a session iOS ended in the background, or cleans up after one that was lost.
+        send(.launch)
         #if DEBUG
         applyLaunchArgumentsIfPresent()
         #endif
@@ -46,8 +49,14 @@ final class AppRuntime: ObservableObject {
         allPets.first(where: { $0.id == state.settings.petId }) ?? AppCatalog.builtInPets[0]
     }
 
+    /// The profile selected in the app (for editing and for the next session).
     var activePreset: Preset {
         state.presets.first(where: { $0.id == state.activePresetId }) ?? state.presets[0]
+    }
+
+    /// The profile the running session uses, which may differ from the selected one.
+    var sessionPreset: Preset {
+        SessionFlow.sessionPreset(state: state, session: session)
     }
 
     var insights: InsightsSummary {
@@ -65,14 +74,26 @@ final class AppRuntime: ObservableObject {
     }
 
     func updateSettings(_ transform: (inout Settings) -> Void) {
+        let before = state.settings
         transform(&state.settings)
         saveNow()
+        let after = state.settings
+        // The Live Activity and alerts show the pet and the language, so they follow changes.
+        if before.petId != after.petId || before.lang != after.lang || before.liveActivityEnabled != after.liveActivityEnabled {
+            send(.refresh)
+        }
     }
 
+    /// Selects a profile to edit and to use for the next session. A running session keeps its own.
     func selectPreset(_ id: String) {
         guard state.presets.contains(where: { $0.id == id }) else { return }
         state.activePresetId = id
         saveNow()
+    }
+
+    /// Moves the running session to another profile (and selects it).
+    func switchSessionPreset(_ id: String) {
+        send(.switchPreset(id))
     }
 
     func updatePreset(_ id: String, _ transform: (inout Preset) -> Void) {
@@ -80,8 +101,14 @@ final class AppRuntime: ObservableObject {
         transform(&state.presets[idx])
         saveNow()
         if session.active && session.presetId == id {
-            screenTime.applyShield(mode: state.presets[idx].blockMode)
+            send(.refresh)
         }
+    }
+
+    /// The apps picked for Screen Time changed: a running session shields the new ones.
+    func shieldSelectionChanged() {
+        screenTime.saveSelection()
+        send(.refresh)
     }
 
     func createPreset(name: String, iconKey: String, accentHex: UInt32) {
@@ -122,44 +149,12 @@ final class AppRuntime: ObservableObject {
     }
 
     func startFocusSession(task: String, durationMin: Int) {
-        let nowMs = currentEpochMs()
-        let preset = activePreset
-        session = FocusEngine.startSession(task: task, presetId: preset.id, durationMin: durationMin, nowMs: nowMs)
-        notice = nil
-
-        screenTime.applyShield(mode: preset.blockMode)
-        notifications.scheduleSessionDeadlines(
-            lang: state.settings.lang,
-            task: session.task,
-            petName: activePet.name,
-            remainingSec: session.durationSec
-        )
-        if state.settings.liveActivityEnabled {
-            liveActivity.start(
-                taskName: session.task.isEmpty ? I18n.t(state.settings.lang, "nav_focus") : session.task,
-                presetName: localizedPresetTitle(preset),
-                goalSec: session.durationSec,
-                remainingSec: session.durationSec,
-                shieldActive: screenTime.shieldActive || preset.blockMode != .gentle,
-                pet: activePet
-            )
-        }
-        startForegroundClock()
+        send(.start(task: task, durationMin: durationMin, presetId: activePreset.id))
         triggerHaptic(.medium)
     }
 
     func stopFocusSession() {
-        stopForegroundClock()
-        if session.active {
-            reconcileNow(allowLargeGap: true)
-            let stopped = FocusEngine.stopSessionEarly(session, nowMs: currentEpochMs())
-            session = stopped
-            state.lastSessionSummary = stopped.completedSummary
-            saveNow()
-        }
-        screenTime.clearShield()
-        notifications.cancelAllSessionNotifications()
-        liveActivity.end()
+        send(.stop)
         triggerHaptic(.medium)
     }
 
@@ -169,97 +164,39 @@ final class AppRuntime: ObservableObject {
     }
 
     func startBreak5m() {
-        guard session.active else { return }
-        reconcileNow(allowLargeGap: true)
-        let nowMs = currentEpochMs()
-        session = FocusEngine.startBreak(session, nowMs: nowMs, breakMinutes: 5)
-        screenTime.clearShield()
-        notifications.scheduleBreakEnd(
-            lang: state.settings.lang,
-            task: session.task,
-            petName: activePet.name,
-            breakSec: 300
-        )
-        liveActivity.update(
-            remainingSec: 300,
-            isOnBreak: true,
-            shieldActive: false,
-            pet: activePet
-        )
-        saveNow()
+        send(.startBreak(minutes: 5))
         triggerHaptic(.light)
     }
 
     func endBreak() {
-        guard session.active else { return }
-        // A break that already ran out is resumed by reconcileNow, with its focus time counted.
-        reconcileNow(allowLargeGap: true)
-        let nowMs = currentEpochMs()
-        guard session.active, session.breakUntilMs > nowMs else { return }
-        session = FocusEngine.endBreak(session, nowMs: nowMs)
-        resumeAfterBreak()
+        send(.endBreak)
         triggerHaptic(.light)
     }
 
-    /// Puts back what a break turned off: shields, the session alerts and the focus countdown.
-    private func resumeAfterBreak() {
-        let rem = max(1, session.durationSec - session.focusedSec)
-        screenTime.applyShield(mode: activePreset.blockMode)
-        notifications.scheduleSessionDeadlines(
-            lang: state.settings.lang,
-            task: session.task,
-            petName: activePet.name,
-            remainingSec: rem
-        )
-        liveActivity.update(
-            remainingSec: rem,
-            isOnBreak: false,
-            shieldActive: screenTime.shieldActive || activePreset.blockMode != .gentle,
-            pet: activePet
-        )
-        saveNow()
-    }
-
     func emergencyLiftAllShields() {
-        screenTime.clearShield()
-        notifications.cancelAllSessionNotifications()
-        liveActivity.end()
-        if session.active {
-            stopFocusSession()
-        }
+        send(.stop)
         triggerHaptic(.medium)
     }
 
     func handleScenePhaseChange(_ phase: ScenePhase) {
         switch phase {
         case .active:
+            isForeground = true
             notifications.refreshStatus()
             screenTime.refreshStatus()
             liveActivity.refreshAvailability()
-            if session.active {
-                reconcileNow(allowLargeGap: true)
-                startForegroundClock()
-            }
+            send(.foreground)
         case .inactive, .background:
-            // Stop foreground UI timer cleanly when backgrounded (zero background CPU!)
-            stopForegroundClock()
-            if session.active {
-                reconcileNow(allowLargeGap: true)
-            }
-            saveNow()
+            // The on-screen clock stops; time away is counted from timestamps on return.
+            isForeground = false
+            send(.background)
         @unknown default:
             break
         }
     }
 
     func localizedPresetTitle(_ preset: Preset) -> String {
-        switch preset.id {
-        case "code": return I18n.t(state.settings.lang, "preset_code")
-        case "work": return I18n.t(state.settings.lang, "preset_work")
-        case "study": return I18n.t(state.settings.lang, "preset_study")
-        case "writing": return I18n.t(state.settings.lang, "preset_writing")
-        default: return preset.name
-        }
+        preset.localizedTitle(state.settings.lang)
     }
 
     func triggerHaptic(_ style: UIImpactFeedbackGenerator.FeedbackStyle) {
@@ -273,66 +210,84 @@ final class AppRuntime: ObservableObject {
         UISelectionFeedbackGenerator().selectionChanged()
     }
 
-    private func startForegroundClock() {
-        stopForegroundClock()
-        guard session.active else { return }
-        tickTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
-            Task { @MainActor in
-                self?.reconcileNow(allowLargeGap: false)
+    // MARK: - Session flow
+
+    /// Runs one event through the session rules in PopOutCore and carries out the result.
+    private func send(_ event: SessionEvent) {
+        let step = SessionFlow.handle(event, state: state, session: session, world: currentWorld())
+        // Publishing only real changes keeps SwiftUI from redrawing for nothing.
+        if step.state != state { state = step.state }
+        if step.session != session { session = step.session }
+        for command in step.commands {
+            perform(command)
+        }
+        updateForegroundClock()
+    }
+
+    private func perform(_ command: SessionCommand) {
+        switch command {
+        case .applyShield(let mode):
+            screenTime.applyShield(mode: mode)
+        case .clearShield:
+            screenTime.clearShield()
+        case .scheduleAlerts(let alerts):
+            notifications.replaceSessionAlerts(alerts, nowMs: currentEpochMs())
+        case .cancelAlerts:
+            notifications.cancelAllSessionNotifications()
+        case .removeDeliveredAlerts:
+            notifications.removeDeliveredSessionNotifications()
+        case .startLiveActivity(let snapshot):
+            liveActivity.start(snapshot)
+        case .updateLiveActivity(let snapshot):
+            liveActivity.show(snapshot)
+        case .endLiveActivity(let final):
+            liveActivity.end(final: final)
+        case .scheduleShieldRelease, .cancelShieldRelease:
+            break
+        case .showNotice(let newNotice):
+            notice = newNotice
+        case .clearNotice:
+            notice = nil
+        case .celebrate:
+            if state.settings.hapticsEnabled {
+                UINotificationFeedbackGenerator().notificationOccurred(.success)
             }
+        case .save:
+            saveNow()
         }
     }
 
-    private func stopForegroundClock() {
-        tickTimer?.invalidate()
-        tickTimer = nil
+    private func currentWorld() -> SessionWorld {
+        SessionWorld(
+            nowMs: currentEpochMs(),
+            petId: activePet.id,
+            petName: activePet.name,
+            shieldAuthorized: screenTime.authorized,
+            shieldSelectionCount: screenTime.selectedNativeCount
+        )
     }
 
-    private func reconcileNow(allowLargeGap: Bool) {
-        guard session.active else {
-            stopForegroundClock()
+    private func tick() {
+        send(.tick)
+        // Ticks don't save on their own; once a minute is enough because time is counted from
+        // timestamps, so a crash loses nothing.
+        if Date().timeIntervalSince(lastDiskFlushAt) >= 60 {
+            saveNow()
+        }
+    }
+
+    /// The 1-second clock runs only while a session runs and the app is on screen.
+    private func updateForegroundClock() {
+        guard session.active && isForeground else {
+            tickTimer?.invalidate()
+            tickTimer = nil
             return
         }
-        let nowMs = currentEpochMs()
-        let result = FocusEngine.evaluateTick(
-            session: session,
-            settings: state.settings,
-            petName: activePet.name,
-            nowMs: nowMs,
-            allowLargeBackgroundGap: allowLargeGap
-        )
-        session = result.session
-
-        // Each credited second goes to the day it happened, not the day the app noticed it.
-        let credits = FocusEngine.splitByDay(fromMs: result.creditedFromMs, seconds: result.addedFocusedSec)
-        state.stats = FocusEngine.addFocusToStats(state.stats, credits: credits)
-
-        var forceSave = false
-        for eff in result.effects {
-            switch eff {
-            case .showNotice(let n):
-                notice = n
-                forceSave = true
-            case .breakEnded:
-                if session.active { resumeAfterBreak() }
-            case .sessionCompleted(let sum, let n):
-                notice = n
-                let doneDay = Date(timeIntervalSince1970: TimeInterval(sum.completedAtMs) / 1_000)
-                state.stats = FocusEngine.recordSessionCompleted(state.stats, dateKey: FocusEngine.dateKey(for: doneDay))
-                state.lastSessionSummary = sum
-                screenTime.clearShield()
-                notifications.cancelAllSessionNotifications()
-                liveActivity.end()
-                stopForegroundClock()
-                forceSave = true
-                if state.settings.hapticsEnabled {
-                    UINotificationFeedbackGenerator().notificationOccurred(.success)
-                }
+        guard tickTimer == nil else { return }
+        tickTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
+            Task { @MainActor in
+                self?.tick()
             }
-        }
-
-        if forceSave || Date().timeIntervalSince(lastDiskFlushAt) >= 60 {
-            saveNow()
         }
     }
 
@@ -387,7 +342,7 @@ final class AppRuntime: ObservableObject {
             s.focusedSec = 540
             s.lastTickAtMs = nowMs
             session = s
-            startForegroundClock()
+            updateForegroundClock()
         }
     }
     #endif

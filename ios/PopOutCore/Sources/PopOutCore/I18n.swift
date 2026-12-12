@@ -124,7 +124,16 @@ public enum I18n {
         "hours_short": "h",
         "pet_default_name": "Pet {n}",
         "preset_default_name": "My Profile",
-        "nudge_app_fallback": "that app"
+        "nudge_app_fallback": "that app",
+        "break_over": "Break's over",
+        "rest_over_body": "{pet} is ready when you are.",
+        "notif_action_break": "5-min break",
+        "notif_action_again": "Another round",
+        "shield_off_setup": "Shield off · Set up",
+        "shield_off_pick_apps": "Shield off · Pick apps",
+        "session_switch_title": "Use {name} for this session?",
+        "session_switch_confirm": "Switch session",
+        "session_switch_edit_only": "Edit without switching"
     ]
 
     private static let es: [String: String] = [
@@ -250,7 +259,16 @@ public enum I18n {
         "hours_short": "h",
         "pet_default_name": "Mascota {n}",
         "preset_default_name": "Mi Perfil",
-        "nudge_app_fallback": "esa app"
+        "nudge_app_fallback": "esa app",
+        "break_over": "Se acabó la pausa",
+        "rest_over_body": "{pet} está listo cuando tú lo estés.",
+        "notif_action_break": "Pausa de 5 min",
+        "notif_action_again": "Otra ronda",
+        "shield_off_setup": "Escudo inactivo · Configurar",
+        "shield_off_pick_apps": "Escudo inactivo · Elegir apps",
+        "session_switch_title": "¿Usar {name} en esta sesión?",
+        "session_switch_confirm": "Cambiar la sesión",
+        "session_switch_edit_only": "Editar sin cambiar"
     ]
 
     private static let zh: [String: String] = [
@@ -376,7 +394,16 @@ public enum I18n {
         "hours_short": "小时",
         "pet_default_name": "宠物 {n}",
         "preset_default_name": "我的模式",
-        "nudge_app_fallback": "那个应用"
+        "nudge_app_fallback": "那个应用",
+        "break_over": "休息结束",
+        "rest_over_body": "{pet} 已经准备好了，随时开始。",
+        "notif_action_break": "休息5分钟",
+        "notif_action_again": "再来一轮",
+        "shield_off_setup": "护盾未开启 · 去设置",
+        "shield_off_pick_apps": "护盾未开启 · 选择应用",
+        "session_switch_title": "本次专注改用「{name}」？",
+        "session_switch_confirm": "切换本次专注",
+        "session_switch_edit_only": "仅编辑，不切换"
     ]
 
     private static let ar: [String: String] = [
@@ -502,7 +529,16 @@ public enum I18n {
         "hours_short": "س",
         "pet_default_name": "رفيق {n}",
         "preset_default_name": "ملفي",
-        "nudge_app_fallback": "ذلك التطبيق"
+        "nudge_app_fallback": "ذلك التطبيق",
+        "break_over": "انتهت الاستراحة",
+        "rest_over_body": "{pet} جاهز متى كنت جاهزاً.",
+        "notif_action_break": "استراحة 5 دقائق",
+        "notif_action_again": "جولة أخرى",
+        "shield_off_setup": "الدرع متوقف · إعداد",
+        "shield_off_pick_apps": "الدرع متوقف · اختر التطبيقات",
+        "session_switch_title": "استخدام {name} لهذه الجلسة؟",
+        "session_switch_confirm": "تبديل الجلسة",
+        "session_switch_edit_only": "تعديل دون تبديل"
     ]
 
     private static let fr: [String: String] = [
@@ -628,7 +664,16 @@ public enum I18n {
         "hours_short": "h",
         "pet_default_name": "Compagnon {n}",
         "preset_default_name": "Mon Profil",
-        "nudge_app_fallback": "cette app"
+        "nudge_app_fallback": "cette app",
+        "break_over": "Pause terminée",
+        "rest_over_body": "{pet} est prêt quand vous l'êtes.",
+        "notif_action_break": "Pause de 5 min",
+        "notif_action_again": "Encore une session",
+        "shield_off_setup": "Bouclier inactif · Configurer",
+        "shield_off_pick_apps": "Bouclier inactif · Choisir des apps",
+        "session_switch_title": "Utiliser {name} pour cette session ?",
+        "session_switch_confirm": "Changer la session",
+        "session_switch_edit_only": "Modifier sans changer"
     ]
 
     private static let tables: [Lang: [String: String]] = [

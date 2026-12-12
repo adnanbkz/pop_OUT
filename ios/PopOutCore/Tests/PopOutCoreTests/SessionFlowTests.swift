@@ -1,0 +1,436 @@
+import XCTest
+@testable import PopOutCore
+
+/// Plays the part of the iPhone: carries out the flow's commands and remembers what is on.
+/// Only `saved` survives the app being killed; shields, alerts and Live Activities live in iOS.
+private struct FakePhone {
+    var shield: BlockMode?
+    var pendingAlerts: [String: SessionAlert] = [:]
+    var liveActivity: LiveActivitySnapshot?
+    var liveActivityStarts = 0
+    var endedLiveActivity: LiveActivitySnapshot?
+    var releaseWindow: ShieldReleaseWindow?
+    var notice: OverlayNotice?
+    var celebrations = 0
+    var saved: PersistedState?
+
+    mutating func apply(_ step: SessionStep) {
+        for command in step.commands {
+            switch command {
+            case .applyShield(let mode): shield = mode
+            case .clearShield: shield = nil
+            case .scheduleAlerts(let alerts):
+                pendingAlerts = Dictionary(uniqueKeysWithValues: alerts.map { ($0.id, $0) })
+            case .cancelAlerts: pendingAlerts = [:]
+            case .removeDeliveredAlerts: break
+            case .startLiveActivity(let s):
+                liveActivity = s
+                liveActivityStarts += 1
+            case .updateLiveActivity(let s): liveActivity = s
+            case .endLiveActivity(let final):
+                endedLiveActivity = final
+                liveActivity = nil
+            case .scheduleShieldRelease(let window): releaseWindow = window
+            case .cancelShieldRelease: releaseWindow = nil
+            case .showNotice(let n): notice = n
+            case .clearNotice: notice = nil
+            case .celebrate: celebrations += 1
+            case .save: saved = step.state
+            }
+        }
+    }
+
+    /// What iOS does on its own while time passes: the Screen Time monitor lifts the shields at
+    /// the end of its window, and due alerts are delivered.
+    mutating func letTimePass(until nowMs: Int64) {
+        if let window = releaseWindow, window.endMs <= nowMs {
+            shield = nil
+            releaseWindow = nil
+        }
+        pendingAlerts = pendingAlerts.filter { $0.value.fireAtMs > nowMs }
+    }
+}
+
+private struct Harness {
+    var state: PersistedState
+    var session = FocusSession()
+    var phone = FakePhone()
+    var authorized = true
+    var selectedApps = 3
+    var calendar: Calendar
+
+    init(state: PersistedState = PersistedState()) {
+        self.state = state
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(secondsFromGMT: 0)!
+        calendar = cal
+    }
+
+    @discardableResult
+    mutating func send(_ event: SessionEvent, atMs nowMs: Int64) -> SessionStep {
+        phone.letTimePass(until: nowMs)
+        let world = SessionWorld(
+            nowMs: nowMs, petId: "pip", petName: "Pip",
+            shieldAuthorized: authorized, shieldSelectionCount: selectedApps, calendar: calendar
+        )
+        let step = SessionFlow.handle(event, state: state, session: session, world: world)
+        state = step.state
+        session = step.session
+        phone.apply(step)
+        return step
+    }
+
+    /// iOS ends the app: only what was saved comes back.
+    mutating func killAndRelaunch(atMs nowMs: Int64) -> SessionStep {
+        state = phone.saved ?? PersistedState()
+        session = FocusSession()
+        phone.notice = nil
+        return send(.launch, atMs: nowMs)
+    }
+}
+
+private let minute: Int64 = 60_000
+/// 2026-06-10 09:00 UTC, so stats land on a known day.
+private let t0: Int64 = 1_781_082_000_000
+
+final class SessionFlowTests: XCTestCase {
+
+    // MARK: - IOS-05: the running session is saved and restored
+
+    func testPersistedStateRoundTripsActiveSession() throws {
+        var session = FocusEngine.startSession(task: "Essay", presetId: "study", durationMin: 45, nowMs: t0)
+        session.focusedSec = 300
+        session.breakUntilMs = t0 + 10 * minute
+        let state = PersistedState(activePresetId: "study", activeSession: session)
+        let decoded = StateCodec.decode(try StateCodec.encode(state))
+        XCTAssertEqual(decoded.activeSession, session)
+        XCTAssertEqual(decoded, state)
+    }
+
+    func testOnlyARunningSessionIsRestoredFromTheFile() throws {
+        var finished = FocusEngine.startSession(task: "", presetId: "code", durationMin: 25, nowMs: t0)
+        finished.active = false
+        let decoded = StateCodec.decode(try StateCodec.encode(PersistedState(activeSession: finished)))
+        XCTAssertNil(decoded.activeSession)
+        XCTAssertNil(StateCodec.decode(Data("{}".utf8)).activeSession, "older files have no session")
+    }
+
+    func testStartingSavesTheSessionAndTurnsEverythingOn() {
+        var h = Harness()
+        let step = h.send(.start(task: "Essay", durationMin: 25, presetId: "code"), atMs: t0)
+        XCTAssertTrue(h.session.active)
+        XCTAssertEqual(h.phone.saved?.activeSession, h.session, "saved right away, not only on backgrounding")
+        XCTAssertEqual(h.phone.shield, .softApp)
+        XCTAssertEqual(h.phone.pendingAlerts["popout_session_done"]?.fireAtMs, t0 + 25 * minute)
+        XCTAssertEqual(h.phone.pendingAlerts["popout_milestone_50"]?.fireAtMs, t0 + 750_000)
+        XCTAssertEqual(h.phone.liveActivityStarts, 1)
+        XCTAssertEqual(h.phone.liveActivity?.endsAtMs, t0 + 25 * minute)
+        XCTAssertEqual(h.phone.releaseWindow?.endMs, t0 + 25 * minute)
+        XCTAssertTrue(step.commands.contains(.removeDeliveredAlerts))
+    }
+
+    func testRelaunchAfterKillContinuesWithTheTimeThatPassed() {
+        var h = Harness()
+        h.send(.start(task: "Essay", durationMin: 25, presetId: "code"), atMs: t0)
+        h.send(.background, atMs: t0 + minute)
+
+        let step = h.killAndRelaunch(atMs: t0 + 10 * minute)
+        XCTAssertTrue(h.session.active)
+        XCTAssertEqual(h.session.task, "Essay")
+        XCTAssertEqual(h.session.focusedSec, 600)
+        XCTAssertEqual(h.state.stats["2026-06-10"]?.focusedSec, 600)
+        XCTAssertEqual(h.phone.shield, .softApp)
+        XCTAssertEqual(h.phone.liveActivity?.endsAtMs, t0 + 25 * minute)
+        XCTAssertEqual(h.phone.liveActivityStarts, 1, "the old Live Activity is adopted, not doubled")
+        XCTAssertTrue(step.commands.contains { if case .updateLiveActivity = $0 { return true }; return false })
+    }
+
+    func testRelaunchAfterTheGoalCompletesTheSessionAndCleansUp() {
+        var h = Harness()
+        h.send(.start(task: "Essay", durationMin: 25, presetId: "code"), atMs: t0)
+        h.send(.background, atMs: t0 + minute)
+
+        let step = h.killAndRelaunch(atMs: t0 + 2 * 60 * minute)
+        XCTAssertFalse(h.session.active)
+        XCTAssertTrue(h.session.completed)
+        XCTAssertEqual(h.state.lastSessionSummary?.reachedGoal, true)
+        XCTAssertEqual(h.state.lastSessionSummary?.completedAtMs, t0 + 25 * minute)
+        XCTAssertEqual(h.state.stats["2026-06-10"]?.focusedSec, 1_500)
+        XCTAssertEqual(h.state.stats["2026-06-10"]?.sessionsCompleted, 1)
+        XCTAssertNil(h.phone.shield)
+        XCTAssertTrue(h.phone.pendingAlerts.isEmpty)
+        XCTAssertNil(h.phone.liveActivity)
+        XCTAssertEqual(h.phone.endedLiveActivity?.isDone, true, "ends on a done state, not at 0:00")
+        XCTAssertNil(h.phone.releaseWindow)
+        XCTAssertNil(h.phone.saved?.activeSession)
+        XCTAssertNotNil(h.phone.notice, "the pet's done message is shown on the completion card")
+        XCTAssertFalse(step.commands.contains(.celebrate), "no haptic just for opening the app")
+    }
+
+    func testLaunchWithoutASessionRemovesWhatALostSessionLeftBehind() {
+        var h = Harness()
+        h.phone.shield = .strictShield
+        h.phone.pendingAlerts = ["popout_session_done": SessionAlert(kind: .done, fireAtMs: t0 + minute, title: "", body: "")]
+        h.phone.liveActivity = LiveActivitySnapshot(
+            taskName: "", goalSec: 1_500, presetName: "", endsAtMs: t0, focusEndsAtMs: t0, isOnBreak: false,
+            isDone: false, shieldActive: true, petId: "pip", petName: "Pip", doneText: "", breakText: "", breakOverText: ""
+        )
+        let step = h.send(.launch, atMs: t0)
+        XCTAssertEqual(step.commands, [.clearShield, .cancelAlerts, .endLiveActivity(final: nil), .cancelShieldRelease])
+        XCTAssertNil(h.phone.shield)
+        XCTAssertTrue(h.phone.pendingAlerts.isEmpty)
+        XCTAssertNil(h.phone.liveActivity)
+    }
+
+    // MARK: - IOS-06: shields are lifted at the end even if the app never comes back
+
+    func testScreenTimeLiftsShieldsAtTheGoalWhileTheAppIsAway() {
+        var h = Harness()
+        h.send(.start(task: "", durationMin: 25, presetId: "code"), atMs: t0)
+        h.send(.background, atMs: t0 + minute)
+        h.phone.letTimePass(until: t0 + 25 * minute)
+        XCTAssertNil(h.phone.shield)
+    }
+
+    func testReleaseWindowIsAtLeastFifteenMinutesAndEndsOnTime() {
+        let long = ShieldReleaseWindow.ending(at: t0 + 45 * minute, nowMs: t0)
+        XCTAssertEqual(long, ShieldReleaseWindow(startMs: t0, endMs: t0 + 45 * minute))
+        let short = ShieldReleaseWindow.ending(at: t0 + 5 * minute, nowMs: t0)
+        XCTAssertEqual(short?.endMs, t0 + 5 * minute)
+        XCTAssertEqual(short?.startMs, t0 - 10 * minute, "starts in the past to reach 15 minutes")
+        XCTAssertNil(ShieldReleaseWindow.ending(at: t0, nowMs: t0))
+    }
+
+    func testNoReleaseIsScheduledWhenNothingIsShielded() {
+        var h = Harness()
+        h.authorized = false
+        h.send(.start(task: "", durationMin: 25, presetId: "code"), atMs: t0)
+        XCTAssertNil(h.phone.releaseWindow)
+        XCTAssertEqual(h.phone.liveActivity?.shieldActive, false)
+    }
+
+    // MARK: - IOS-08: a break that runs out on its own resumes everything
+
+    func testBreakEndingInTheBackgroundResumesShieldsAlertsAndLiveActivity() {
+        var h = Harness()
+        h.send(.start(task: "Essay", durationMin: 25, presetId: "code"), atMs: t0)
+        h.send(.foreground, atMs: t0 + 10 * minute)
+        h.send(.startBreak(minutes: 5), atMs: t0 + 10 * minute)
+        XCTAssertNil(h.phone.shield, "shields are lifted for the break")
+        XCTAssertEqual(h.phone.liveActivity?.isOnBreak, true)
+        XCTAssertEqual(h.phone.liveActivity?.endsAtMs, t0 + 15 * minute)
+        XCTAssertEqual(h.phone.liveActivity?.focusEndsAtMs, t0 + 30 * minute)
+        XCTAssertEqual(h.phone.pendingAlerts["popout_break_end"]?.fireAtMs, t0 + 15 * minute)
+        XCTAssertEqual(h.phone.pendingAlerts["popout_session_done"]?.fireAtMs, t0 + 30 * minute,
+                       "the goal alert stays scheduled across the break")
+        XCTAssertNil(h.phone.releaseWindow)
+        h.send(.background, atMs: t0 + 10 * minute + 500)
+
+        // Back at 20:00: the break ended at 15:00, so 5 more minutes of focus count.
+        h.send(.foreground, atMs: t0 + 20 * minute)
+        XCTAssertEqual(h.session.focusedSec, 900)
+        XCTAssertEqual(h.session.breakUntilMs, 0)
+        XCTAssertEqual(h.phone.shield, .softApp)
+        XCTAssertEqual(h.phone.liveActivity?.isOnBreak, false)
+        XCTAssertEqual(h.phone.liveActivity?.endsAtMs, t0 + 30 * minute)
+        XCTAssertEqual(h.phone.pendingAlerts["popout_session_done"]?.fireAtMs, t0 + 30 * minute)
+        XCTAssertEqual(h.phone.releaseWindow?.endMs, t0 + 30 * minute)
+    }
+
+    func testBreakEndingWhileOnScreenResumesOnTheNextTick() {
+        var h = Harness()
+        h.send(.start(task: "", durationMin: 25, presetId: "code"), atMs: t0)
+        h.send(.startBreak(minutes: 5), atMs: t0 + minute)
+        h.send(.tick, atMs: t0 + 5 * minute)
+        XCTAssertNil(h.phone.shield)
+        h.send(.tick, atMs: t0 + 6 * minute + 1_000)
+        XCTAssertEqual(h.phone.shield, .softApp)
+        XCTAssertEqual(h.phone.liveActivity?.isOnBreak, false)
+    }
+
+    func testDoneAlertCountsTheWholeGoalAfterResume() {
+        var h = Harness()
+        h.send(.start(task: "Essay", durationMin: 25, presetId: "code"), atMs: t0)
+        h.send(.foreground, atMs: t0 + 20 * minute)
+        h.send(.startBreak(minutes: 5), atMs: t0 + 20 * minute)
+        h.send(.endBreak, atMs: t0 + 22 * minute)
+        let done = h.phone.pendingAlerts["popout_session_done"]
+        XCTAssertEqual(done?.fireAtMs, t0 + 27 * minute)
+        XCTAssertTrue(done?.body.contains("25") == true, "says 25 minutes, not the 5 that were left: \(done?.body ?? "")")
+        XCTAssertNil(h.phone.pendingAlerts["popout_milestone_50"], "halfway was already passed")
+    }
+
+    func testResumeAfterTheBreakAlreadyRanOutKeepsTheFocusSinceItsEnd() {
+        var h = Harness()
+        h.send(.start(task: "", durationMin: 25, presetId: "code"), atMs: t0)
+        h.send(.startBreak(minutes: 5), atMs: t0)
+        h.send(.endBreak, atMs: t0 + 8 * minute)
+        XCTAssertEqual(h.session.focusedSec, 180, "3 minutes since the break ended at 5:00")
+        XCTAssertEqual(h.phone.shield, .softApp)
+    }
+
+    // MARK: - IOS-10: the running session keeps its own profile
+
+    func testSelectingAnotherProfileDoesNotChangeTheRunningSession() {
+        var h = Harness()
+        h.send(.start(task: "", durationMin: 25, presetId: "code"), atMs: t0)
+        h.state.activePresetId = "writing"                      // picked in Profiles to edit it
+        h.send(.startBreak(minutes: 5), atMs: t0 + minute)
+        h.send(.endBreak, atMs: t0 + 2 * minute)
+        XCTAssertEqual(h.phone.shield, .softApp, "still Code's shield, not Writing's Nudge")
+        XCTAssertEqual(h.phone.liveActivity?.presetName, "Code")
+        XCTAssertEqual(SessionFlow.sessionPreset(state: h.state, session: h.session).id, "code")
+    }
+
+    func testSwitchPresetMovesTheRunningSession() {
+        var h = Harness()
+        h.send(.start(task: "", durationMin: 25, presetId: "code"), atMs: t0)
+        h.send(.switchPreset("writing"), atMs: t0 + minute)
+        XCTAssertEqual(h.session.presetId, "writing")
+        XCTAssertEqual(h.state.activePresetId, "writing")
+        XCTAssertNil(h.phone.shield, "Writing only nudges")
+        XCTAssertEqual(h.phone.liveActivity?.presetName, "Writing")
+        XCTAssertNil(h.phone.releaseWindow)
+        XCTAssertEqual(h.phone.saved?.activeSession?.presetId, "writing")
+    }
+
+    func testSessionPresetFallsBackWhenItsProfileIsGone() {
+        var state = PersistedState()
+        state.activePresetId = "study"
+        let session = FocusEngine.startSession(task: "", presetId: "deleted", durationMin: 25, nowMs: t0)
+        XCTAssertEqual(SessionFlow.sessionPreset(state: state, session: session).id, "study")
+    }
+
+    // MARK: - IOS-11: the shield is only "on" when it really is
+
+    func testShieldStatus() {
+        XCTAssertEqual(ShieldStatus.resolve(mode: .softApp, authorized: false, selectedCount: 0), .needsPermission)
+        XCTAssertEqual(ShieldStatus.resolve(mode: .strictShield, authorized: false, selectedCount: 3), .needsPermission)
+        XCTAssertEqual(ShieldStatus.resolve(mode: .softApp, authorized: true, selectedCount: 0), .noAppsSelected)
+        XCTAssertEqual(ShieldStatus.resolve(mode: .strictShield, authorized: true, selectedCount: 3), .active)
+        XCTAssertEqual(ShieldStatus.resolve(mode: .gentle, authorized: true, selectedCount: 3), .off)
+        XCTAssertEqual(ShieldStatus.resolve(mode: .gentle, authorized: false, selectedCount: 0), .off)
+    }
+
+    func testLiveActivityShowsTheShieldOnlyWhenAppsAreReallyShielded() {
+        var h = Harness()
+        h.selectedApps = 0
+        h.send(.start(task: "", durationMin: 25, presetId: "code"), atMs: t0)
+        XCTAssertEqual(h.phone.liveActivity?.shieldActive, false)
+        h.selectedApps = 2
+        h.send(.refresh, atMs: t0 + minute)
+        XCTAssertEqual(h.phone.liveActivity?.shieldActive, true)
+        h.send(.startBreak(minutes: 5), atMs: t0 + 2 * minute)
+        XCTAssertEqual(h.phone.liveActivity?.shieldActive, false, "nothing is shielded during a break")
+    }
+
+    // MARK: - IOS-25: the pet speaks, then goes back to idle
+
+    func testMilestoneMessageShowsForAFewSecondsThenThePetRelaxes() {
+        var h = Harness()
+        h.send(.start(task: "Essay", durationMin: 4, presetId: "code"), atMs: t0)
+        h.send(.tick, atMs: t0 + minute)                       // 25%
+        let notice = try? XCTUnwrap(h.phone.notice)
+        XCTAssertEqual(notice?.title, "25% done")
+        XCTAssertEqual(CompanionPresence.visibleNotice(notice, nowMs: t0 + minute + 5_000), notice)
+        XCTAssertEqual(CompanionPresence.runningMood(notice: notice, onBreak: false, nowMs: t0 + minute + 5_000), .celebrate)
+        XCTAssertNil(CompanionPresence.visibleNotice(notice, nowMs: t0 + minute + 6_000))
+        XCTAssertEqual(CompanionPresence.runningMood(notice: notice, onBreak: false, nowMs: t0 + minute + 30_000), .idle)
+        XCTAssertEqual(CompanionPresence.runningMood(notice: nil, onBreak: true, nowMs: t0), .happy)
+    }
+
+    // MARK: - Stop
+
+    func testStoppingCleansUpAndForgetsTheSession() {
+        var h = Harness()
+        h.send(.start(task: "", durationMin: 25, presetId: "code"), atMs: t0)
+        h.send(.stop, atMs: t0 + 5 * minute)
+        XCTAssertFalse(h.session.active)
+        XCTAssertEqual(h.state.lastSessionSummary?.reachedGoal, false)
+        XCTAssertEqual(h.state.lastSessionSummary?.focusedSec, 300)
+        XCTAssertNil(h.phone.shield)
+        XCTAssertTrue(h.phone.pendingAlerts.isEmpty)
+        XCTAssertNil(h.phone.liveActivity)
+        XCTAssertNil(h.phone.endedLiveActivity, "ended at once, with no done state")
+        XCTAssertNil(h.phone.releaseWindow)
+        XCTAssertNil(h.phone.saved?.activeSession)
+        XCTAssertEqual(h.killAndRelaunch(atMs: t0 + 6 * minute).session.active, false)
+    }
+
+    func testStopWithNothingRunningStillLiftsEverything() {
+        var h = Harness()
+        h.phone.shield = .softApp
+        h.send(.stop, atMs: t0)
+        XCTAssertNil(h.phone.shield)
+    }
+
+    func testCompletingOnScreenCelebratesOnce() {
+        var h = Harness()
+        h.send(.start(task: "", durationMin: 1, presetId: "code"), atMs: t0)
+        h.send(.tick, atMs: t0 + minute)
+        h.send(.tick, atMs: t0 + minute + 1_000)
+        XCTAssertEqual(h.phone.celebrations, 1)
+        XCTAssertEqual(h.state.stats["2026-06-10"]?.sessionsCompleted, 1)
+    }
+
+    func testNoLiveActivityWhenTurnedOff() {
+        var h = Harness()
+        h.state.settings.liveActivityEnabled = false
+        h.send(.start(task: "", durationMin: 25, presetId: "code"), atMs: t0)
+        XCTAssertNil(h.phone.liveActivity)
+        XCTAssertEqual(h.phone.liveActivityStarts, 0)
+    }
+
+    // MARK: - IOS-UP-07: buttons on the session alert
+
+    func testFiveMinuteBreakButtonAfterTheGoalRemindsWhenTheRestIsOver() {
+        var h = Harness()
+        h.send(.start(task: "Essay", durationMin: 25, presetId: "code"), atMs: t0)
+        h.send(.background, atMs: t0 + minute)
+        h.send(.notificationBreak, atMs: t0 + 26 * minute)
+        XCTAssertFalse(h.session.active)
+        let rest = h.phone.pendingAlerts["popout_rest_over"]
+        XCTAssertEqual(rest?.fireAtMs, t0 + 31 * minute)
+        XCTAssertEqual(rest?.title, "Break's over")
+        XCTAssertEqual(rest?.offersNextStep, true)
+    }
+
+    func testAnotherRoundStartsTheSameSessionAgain() {
+        var h = Harness()
+        h.send(.start(task: "Essay", durationMin: 45, presetId: "study"), atMs: t0)
+        h.state.activePresetId = "code"
+        h.send(.notificationAgain, atMs: t0 + 50 * minute)
+        XCTAssertTrue(h.session.active)
+        XCTAssertEqual(h.session.task, "Essay")
+        XCTAssertEqual(h.session.presetId, "study")
+        XCTAssertEqual(h.session.durationSec, 45 * 60)
+        XCTAssertEqual(h.session.startedAtMs, t0 + 50 * minute)
+        XCTAssertEqual(h.state.stats["2026-06-10"]?.sessionsCompleted, 1, "the first one still counts")
+        XCTAssertEqual(h.phone.liveActivityStarts, 2)
+    }
+
+    func testAlertButtonsDoNotDisturbASessionThatIsStillRunning() {
+        var h = Harness()
+        h.send(.start(task: "", durationMin: 25, presetId: "code"), atMs: t0)
+        let started = h.session.startedAtMs
+        h.send(.notificationAgain, atMs: t0 + minute)
+        XCTAssertEqual(h.session.startedAtMs, started)
+        h.send(.notificationBreak, atMs: t0 + 2 * minute)
+        XCTAssertEqual(h.session.breakUntilMs, t0 + 7 * minute, "acts like the in-app break button")
+    }
+
+    func testAlertsCarryTheirCategoryFlags() {
+        let session = FocusEngine.startSession(task: "", presetId: "code", durationMin: 25, nowMs: t0)
+        let alerts = SessionFlow.alerts(for: session, lang: .es, petName: "Pip", nowMs: t0)
+        XCTAssertEqual(alerts.map(\.kind), [.milestone, .done])
+        XCTAssertEqual(alerts.map(\.offersNextStep), [false, true])
+        XCTAssertEqual(alerts.last?.title, "Objetivo logrado")
+    }
+
+    func testProjectedEndAccountsForTheBreak() {
+        var session = FocusEngine.startSession(task: "", presetId: "code", durationMin: 25, nowMs: t0)
+        XCTAssertEqual(FocusEngine.projectedEndMs(session), t0 + 25 * minute)
+        session = FocusEngine.startBreak(session, nowMs: t0 + 5 * minute, breakMinutes: 5)
+        XCTAssertEqual(FocusEngine.projectedEndMs(session), t0 + 35 * minute)
+    }
+}

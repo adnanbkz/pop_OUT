@@ -138,6 +138,16 @@ public struct Preset: Codable, Equatable, Sendable, Identifiable {
     }
 }
 
+extension Preset {
+    /// The built-in profiles are shown in the app's language; the user's own keep their name.
+    public func localizedTitle(_ lang: Lang) -> String {
+        switch id {
+        case "code", "work", "study", "writing": return I18n.t(lang, "preset_\(id)")
+        default: return name
+        }
+    }
+}
+
 public enum PetArtStyle: String, CaseIterable, Codable, Sendable, Identifiable {
     case cozy
     case pixel
@@ -417,6 +427,9 @@ public struct PersistedState: Codable, Equatable, Sendable {
     public var customPets: [PetDescriptor]
     public var stats: [String: DailyStat]
     public var lastSessionSummary: SessionSummary?
+    /// The running session, so it survives iOS ending the app in the background. Nil when idle.
+    /// Optional, so files written before it existed still load.
+    public var activeSession: FocusSession?
 
     public init(
         settings: Settings = Settings(),
@@ -424,7 +437,8 @@ public struct PersistedState: Codable, Equatable, Sendable {
         activePresetId: String = "code",
         customPets: [PetDescriptor] = [],
         stats: [String: DailyStat] = [:],
-        lastSessionSummary: SessionSummary? = nil
+        lastSessionSummary: SessionSummary? = nil,
+        activeSession: FocusSession? = nil
     ) {
         self.settings = settings
         self.presets = presets
@@ -432,6 +446,7 @@ public struct PersistedState: Codable, Equatable, Sendable {
         self.customPets = customPets
         self.stats = stats
         self.lastSessionSummary = lastSessionSummary
+        self.activeSession = activeSession
     }
 
     // Reads whatever it can. A missing or broken part falls back to its default, and one broken
@@ -452,6 +467,9 @@ public struct PersistedState: Codable, Equatable, Sendable {
         }
         stats = days
         lastSessionSummary = c.lenient(.lastSessionSummary, nil)
+        // Only a session that is still running is worth restoring.
+        let saved: FocusSession? = c.lenient(.activeSession, nil)
+        activeSession = (saved?.active == true) ? saved : nil
     }
 }
 
