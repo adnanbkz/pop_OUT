@@ -492,6 +492,7 @@
     </div>
   </footer>
 
-  <script type="module" src="app.js"></script>
+  <!-- Classic deferred script, not a module: modules are blocked on file://, and app.js has no imports. -->
+  <script defer src="app.js"></script>
 </body>
 </html>

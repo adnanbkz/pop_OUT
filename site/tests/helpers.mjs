@@ -1,0 +1,50 @@
+// Shared helpers for the site tests.
+import { fileURLToPath } from 'node:url';
+import { resolve } from 'node:path';
+
+export const LANGS = ['en', 'es', 'zh', 'ar', 'fr'];
+export const REPO_ROOT = resolve(fileURLToPath(new URL('../..', import.meta.url)));
+export const SITE = '/site/index.html';
+
+// Collects page errors, console errors and any request that leaves this machine.
+export function watch(page) {
+  const seen = { errors: [], external: [] };
+  page.on('pageerror', (e) => seen.errors.push(e.message));
+  page.on('console', (m) => m.type() === 'error' && seen.errors.push(m.text()));
+  page.on('request', (r) => {
+    const u = new URL(r.url());
+    const local = u.protocol === 'file:' || u.protocol === 'data:' || u.protocol === 'blob:' || ['127.0.0.1', 'localhost'].includes(u.hostname);
+    if (!local) seen.external.push(r.url());
+  });
+  return seen;
+}
+
+export async function setLang(page, lang) {
+  await page.click(`.lang-btn[data-lang="${lang}"]`);
+  await page.waitForFunction((l) => document.documentElement.lang === l, lang);
+}
+
+// The site's translation table. app.js is a classic script, so its top-level const is reachable by name.
+export function readI18n(page) {
+  return page.evaluate(() => I18N); // eslint-disable-line no-undef
+}
+
+// WCAG 2.x contrast ratio between two CSS colours given as rgb()/rgba() strings or #hex.
+export function contrastRatio(fg, bg) {
+  const parse = (c) => {
+    if (c.startsWith('#')) {
+      const h = c.slice(1);
+      return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
+    }
+    return c.match(/[\d.]+/g).slice(0, 3).map(Number);
+  };
+  const lum = (rgb) => {
+    const [r, g, b] = rgb.map((v) => {
+      const s = v / 255;
+      return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const [a, b] = [lum(parse(fg)), lum(parse(bg))].sort((x, y) => y - x);
+  return (a + 0.05) / (b + 0.05);
+}

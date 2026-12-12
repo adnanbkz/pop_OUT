@@ -1,0 +1,47 @@
+name: Site checks
+
+# Runs the website's browser checks (site/tests) on every change to the site or the demo,
+# so problems show up in the pull request instead of at release time.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'site/**'
+      - 'demo/**'
+      - '.github/workflows/site.yml'
+      - '.github/workflows/site-checks.yml'
+  pull_request:
+    paths:
+      - 'site/**'
+      - 'demo/**'
+      - '.github/workflows/site.yml'
+      - '.github/workflows/site-checks.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: site-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: site/tests
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: site/tests/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm test

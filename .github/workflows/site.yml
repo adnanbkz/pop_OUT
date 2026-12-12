@@ -33,9 +33,11 @@ jobs:
           persist-credentials: false
       - name: Put the demo inside the site
         # In the repository the site links to ../demo/; on the web the demo lives at /demo/.
+        # site/tests/ holds the local browser checks; they are not part of the website.
         run: |
           mkdir _site
           cp -R site/. _site/
+          rm -rf _site/tests
           cp -R demo _site/demo
           sed -i 's#\.\./demo/#demo/#g' _site/*.html
           if grep -rn '\.\./' _site --include='*.html'; then echo 'A link still leaves the site folder.'; exit 1; fi
