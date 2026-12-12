@@ -105,7 +105,8 @@ async function rowBitmap(msg: PopMessage, px: number, myId: number): Promise<Ima
     row * m.frameHeight,
     m.frameWidth * m.frames,
     m.frameHeight,
-    { resizeWidth: px * m.frames, resizeHeight: px, resizeQuality: 'high' },
+    // Pixel art keeps hard edges; anything else is scaled smoothly.
+    { resizeWidth: px * m.frames, resizeHeight: px, resizeQuality: m.pixelated ? 'pixelated' : 'high' },
   );
   // A newer pop-up replaced this one while it was decoding: leave the cache (and the
   // picture the newer one may be drawing) alone.
@@ -128,6 +129,7 @@ function canvasPet(msg: PopMessage, size: number): HTMLElement {
   canvas.height = px;
   canvas.style.width = canvas.style.height = `${size}px`;
   const ctx = canvas.getContext('2d')!;
+  ctx.imageSmoothingEnabled = !m.pixelated; // in case the browser ignored the resize above
   const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const myId = popId;
   rowBitmap(msg, px, myId)

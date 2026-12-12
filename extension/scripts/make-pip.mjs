@@ -1,10 +1,11 @@
 // Draws the placeholder pet "Pip" as SVG and renders it to the standard
 // sprite sheet (4 frames x 5 moods, 256 px cells) plus the toolbar icons.
-// Run: npm run pets   (uses Playwright's Chromium only as an SVG -> PNG renderer)
+// Run: npm run pets   (uses Playwright's Chromium only as an SVG -> PNG renderer, and cwebp
+// to store the sheet as a lossless WebP; see to-webp.mjs)
 import { createRequire } from 'node:module';
-// Playwright is not a project dependency: install it globally (npm i -g playwright) to regenerate Pip.
 const { chromium } = createRequire(import.meta.url)('playwright');
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { writeLosslessWebp } from './to-webp.mjs';
 
 const S = 256;
 const FRAMES = 4;
@@ -110,11 +111,13 @@ const page = await browser.newPage();
 async function render(svg, w, h, out) {
   await page.setViewportSize({ width: w, height: h });
   await page.setContent(`<html><body style="margin:0;background:transparent">${svg}</body></html>`);
-  writeFileSync(out, await page.screenshot({ omitBackground: true, clip: { x: 0, y: 0, width: w, height: h } }));
+  const png = await page.screenshot({ omitBackground: true, clip: { x: 0, y: 0, width: w, height: h } });
+  if (out.endsWith('.webp')) writeLosslessWebp(png, out);
+  else writeFileSync(out, png);
 }
 mkdirSync('pets/pip', { recursive: true });
 mkdirSync('icons', { recursive: true });
-await render(sheetSvg(), S * FRAMES, S * MOODS.length, 'pets/pip/sprites.png');
+await render(sheetSvg(), S * FRAMES, S * MOODS.length, 'pets/pip/sprites.webp');
 for (const size of [16, 32, 48, 128]) await render(iconSvg(size), size, size, `icons/icon-${size}.png`);
 await browser.close();
 writeFileSync(
@@ -125,7 +128,7 @@ writeFileSync(
       id: 'pip',
       name: 'Pip',
       author: 'pop_OUT',
-      sheet: 'sprites.png',
+      sheet: 'sprites.webp',
       frameWidth: S,
       frameHeight: S,
       frames: FRAMES,

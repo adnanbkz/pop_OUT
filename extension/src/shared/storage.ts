@@ -1,7 +1,7 @@
 // Thin wrapper around chrome.storage.local (on-device only, never synced).
 import { detectLang } from './i18n';
 import { customPetId } from './pets';
-import type { PetManifest, Preset, Session, Settings, StoredPet } from './types';
+import type { PetManifest, PetStyle, Preset, Session, Settings, StoredPet } from './types';
 
 export const DEFAULT_PRESETS: Preset[] = [
   {
@@ -57,19 +57,31 @@ export async function saveSession(session: Session | null): Promise<void> {
 }
 
 /**
- * Folders in /pets that ship inside the extension. The selection id is the one in each pet.json:
- * "pip", "pop_miso", "pop_ollie". Ids with "_" can't clash with imported pets (see customPetId).
+ * The pets that ship inside the extension, in /pets/<dir>, in the order Settings shows them (the
+ * same ten as the website and the other apps). `id` is the one in each pet.json, kept here too so
+ * showing one pet reads one pet.json. Ids with "_" can't clash with imported pets (see customPetId).
  */
-export const BUILTIN_PET_DIRS = ['pip', 'miso', 'ollie'];
+export const BUILTIN_PETS: { id: string; dir: string; style: PetStyle }[] = [
+  { id: 'pip', dir: 'pip', style: 'cozy' },
+  { id: 'pop_miso', dir: 'miso', style: 'cozy' },
+  { id: 'pop_ollie', dir: 'ollie', style: 'cozy' },
+  { id: 'pop_boba', dir: 'boba', style: 'cozy' },
+  { id: 'pop_kero', dir: 'kero', style: 'cozy' },
+  { id: 'pop_bitty', dir: 'bitty', style: 'pixel' },
+  { id: 'pop_byte', dir: 'byte', style: 'pixel' },
+  { id: 'pop_nori', dir: 'nori', style: 'pixel' },
+  { id: 'pop_kuma', dir: 'kuma', style: 'studio' },
+  { id: 'pop_axo', dir: 'axo', style: 'studio' },
+];
 
-async function getBuiltinPets(): Promise<StoredPet[]> {
-  return await Promise.all(
-    BUILTIN_PET_DIRS.map(async (dir) => {
-      const res = await fetch(chrome.runtime.getURL(`pets/${dir}/pet.json`));
-      const manifest = (await res.json()) as PetManifest;
-      return { manifest, sheetUrl: chrome.runtime.getURL(`pets/${dir}/${manifest.sheet}`), builtin: true };
-    }),
-  );
+async function builtinPet({ dir, style }: (typeof BUILTIN_PETS)[number]): Promise<StoredPet> {
+  const res = await fetch(chrome.runtime.getURL(`pets/${dir}/pet.json`));
+  const manifest = (await res.json()) as PetManifest;
+  return { manifest, sheetUrl: chrome.runtime.getURL(`pets/${dir}/${manifest.sheet}`), builtin: true, style };
+}
+
+function getBuiltinPets(): Promise<StoredPet[]> {
+  return Promise.all(BUILTIN_PETS.map(builtinPet));
 }
 
 // Imported pets: a small index of their pet.json under "petIndex", and each picture under its own
@@ -115,22 +127,21 @@ export async function getPets(): Promise<StoredPet[]> {
   return [...builtin, ...custom, ...leftovers];
 }
 
-/** The pet to show, reading only its own picture. Falls back to Pip if it's gone. */
+/** The pet to show, reading only its own pet.json or picture. Falls back to Pip if it's gone. */
 export async function getPet(id: string): Promise<StoredPet> {
-  const builtin = await getBuiltinPets();
-  const found = builtin.find((p) => p.manifest.id === id);
-  if (found) return found;
+  const def = BUILTIN_PETS.find((p) => p.id === id);
+  if (def) return builtinPet(def);
   const manifest = (await readIndex()).find((m) => m.id === id);
   if (manifest) {
     const key = sheetKey(id);
     const { [key]: sheetUrl } = await chrome.storage.local.get(key);
     if (typeof sheetUrl === 'string') return { manifest, sheetUrl, builtin: false };
   }
-  return builtin[0];
+  return builtinPet(BUILTIN_PETS[0]);
 }
 
 export async function addCustomPet(pet: StoredPet): Promise<void> {
-  const builtinIds = (await getBuiltinPets()).map((p) => p.manifest.id);
+  const builtinIds = BUILTIN_PETS.map((p) => p.id);
   const manifest = { ...pet.manifest, id: customPetId(pet.manifest.id, builtinIds) };
   const index = await readIndex();
   // The picture first: if storage is full this throws and nothing else has changed.

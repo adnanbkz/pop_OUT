@@ -52,3 +52,15 @@ test('bytes survive the trip through a data: URL', () => {
   assert.equal(type, 'image/webp');
   assert.deepEqual(back, bytes);
 });
+
+// EXT-U3: the pixel-art pets (Bitty, Byte, Nori) must keep their hard edges when scaled down.
+test('pixel-art pets are drawn pixelated, the others smooth', () => {
+  assert.match(spriteStyle({ ...manifestFor('Bitty'), pixelated: true }, 'x.webp', 'idle', 96), /image-rendering:pixelated/);
+  assert.doesNotMatch(spriteStyle(manifestFor('Kuma'), 'x.webp', 'idle', 96), /image-rendering/);
+});
+
+test('an imported pet.json can ask for pixel art, but only with true', () => {
+  assert.equal(validateManifest({ ...manifestFor('Px'), pixelated: true }).pixelated, true);
+  assert.equal(validateManifest({ ...manifestFor('Px'), pixelated: 'yes' }).pixelated, undefined);
+  assert.equal(validateManifest(manifestFor('Plain')).pixelated, undefined);
+});

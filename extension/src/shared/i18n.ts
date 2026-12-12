@@ -102,6 +102,12 @@ const en = {
   welcomeTest: 'Meet your pet with a test pop-up.',
   welcomeStart: 'Click the pop_OUT icon, write your task and press Start.',
   welcomeDone: 'Got it',
+  petStyleLabel: 'Style',
+  petStyleAll: 'All',
+  petStyleCozy: 'Cozy',
+  petStylePixel: 'Pixel 16-bit',
+  petStyleStudio: 'Studio 2D',
+  petStyleCustom: 'Yours',
   addToPreset: 'Add {site} to {preset}',
 } as const;
 
@@ -207,6 +213,12 @@ const es: Record<Key, string> = {
   welcomeTest: 'Conoce a tu mascota con un pop-up de prueba.',
   welcomeStart: 'Pulsa el icono de pop_OUT, escribe tu tarea y dale a Empezar.',
   welcomeDone: 'Entendido',
+  petStyleLabel: 'Estilo',
+  petStyleAll: 'Todas',
+  petStyleCozy: 'Cozy',
+  petStylePixel: 'Pixel 16-bit',
+  petStyleStudio: 'Studio 2D',
+  petStyleCustom: 'Tuya',
   addToPreset: 'Añadir {site} a {preset}',
 };
 
@@ -237,13 +249,16 @@ export function detectLang(): Lang {
   return (navigator.language || 'en').toLowerCase().startsWith('es') ? 'es' : 'en';
 }
 
-/** Fill every [data-i18n] / [data-i18n-placeholder] element in a page. */
+/** Fill every [data-i18n] / [data-i18n-placeholder] / [data-i18n-label] (aria-label) element in a page. */
 export function applyI18n(root: ParentNode, lang: Lang): void {
   root.querySelectorAll<HTMLElement>('[data-i18n]').forEach((el) => {
     el.textContent = t(lang, el.dataset.i18n as Key);
   });
   root.querySelectorAll<HTMLInputElement>('[data-i18n-placeholder]').forEach((el) => {
     el.placeholder = t(lang, el.dataset.i18nPlaceholder as Key);
+  });
+  root.querySelectorAll<HTMLElement>('[data-i18n-label]').forEach((el) => {
+    el.setAttribute('aria-label', t(lang, el.dataset.i18nLabel as Key));
   });
   document.documentElement.lang = lang;
 }

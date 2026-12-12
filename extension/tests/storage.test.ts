@@ -71,3 +71,24 @@ test('a pop-up with an imported pet reads the settings and that one picture', as
   assert.equal(fake.log.injected.at(-1)?.sheetUrl, picture('B'));
   assert.equal(fake.log.reads.includes('pet:alpha'), false);
 });
+
+// EXT-U3: ten built-in pets now. Showing one must still read just its own pet.json.
+test('the selected built-in pet is read on its own, with its style', async () => {
+  useFake();
+  const fetched: string[] = [];
+  const g = globalThis as any;
+  const plain = g.fetch;
+  g.fetch = async (url: string) => (fetched.push(url), plain(url));
+  const kuma = await storage.getPet('pop_kuma');
+  assert.equal(kuma.manifest.name, 'Kuma');
+  assert.equal(kuma.style, 'studio');
+  assert.equal(kuma.sheetUrl, 'ext://pets/kuma/sprites.webp');
+  assert.deepEqual(fetched, ['ext://pets/kuma/pet.json']);
+
+  const all = await storage.getPets();
+  assert.equal(all.length, 10);
+  assert.deepEqual(
+    all.filter((p) => p.style === 'pixel').map((p) => [p.manifest.name, p.manifest.pixelated]),
+    [['Bitty', true], ['Byte', true], ['Nori', true]],
+  );
+});

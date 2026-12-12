@@ -92,14 +92,21 @@ export interface PetManifest {
   frameHeight: number;
   frames: number;
   fps: number;
+  /** Pixel art: scaled with hard edges, never blurred. */
+  pixelated?: boolean;
   rows: Record<Mood, number>;
 }
+
+/** The three art styles of the built-in pets, as on the website and the other apps. */
+export type PetStyle = 'cozy' | 'pixel' | 'studio';
 
 export interface StoredPet {
   manifest: PetManifest;
   /** Data URL (imported pets) or extension URL (built-in pets). */
   sheetUrl: string;
   builtin: boolean;
+  /** Built-in pets only. */
+  style?: PetStyle;
 }
 
 /** Messages sent from the popup / overlay to the background. */

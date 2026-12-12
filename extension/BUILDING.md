@@ -14,6 +14,9 @@ check it against the source.
   file's part. The Chrome package is minified.
 - There is no remote code, no obfuscation and no code downloaded or evaluated at run time. The
   extension makes no network requests.
+- The ten built-in pets in `pets/` are copied as they are: each is a `pet.json` and a sprite sheet
+  stored as **lossless WebP** (the same pixels as the original PNG, a fraction of the size). They
+  are made with `npm run pets` and `cwebp` from libwebp, which a rebuild does not need.
 - The extension has **no runtime dependencies**. Everything in `package.json` is a build or test
   tool: `esbuild` and `typescript` build it, `@types/chrome` holds type definitions, and
   `addons-linter` and `playwright` only run checks.

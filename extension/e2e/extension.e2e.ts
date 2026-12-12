@@ -228,7 +228,7 @@ test('websites cannot detect pop_OUT, and the pet still draws on a strict page',
       const img = new Image();
       img.onload = () => done('loaded');
       img.onerror = () => done('blocked');
-      img.src = `chrome-extension://${id}/pets/pip/sprites.png`;
+      img.src = `chrome-extension://${id}/pets/pip/sprites.webp`;
     });
     return { fetched, image };
   }, extId);
@@ -336,6 +336,32 @@ test('an imported 1024×1280 sheet is stored as a small WebP with 192 px cells',
   // Clean up through the page, which also checks Remove deletes the picture.
   await opt.locator('.petCard', { hasText: 'Blobby' }).locator('button.danger').click();
   await waitFor('the removal', () => probe.evaluate(() => chrome.storage.local.getBytesInUse('pet:blobby')), (n) => n === 0);
+  await opt.close();
+});
+
+// EXT-U3: ten companions in three styles, like the website and the other apps.
+test('Settings shows all ten pets, filtered by style, pixel art kept sharp', async () => {
+  const opt = await open(`chrome-extension://${extId}/options/options.html`);
+  await opt.waitForSelector('.petCard');
+  const names = () => opt.$$eval('.petCard .name', (els) => els.map((e) => e.textContent));
+  assert.deepEqual(await names(), ['Pip', 'Miso', 'Ollie', 'Boba', 'Kero', 'Bitty', 'Byte', 'Nori', 'Kuma', 'Axo']);
+  // Every sheet decodes in the browser at its full size (they ship as lossless WebP).
+  const sizes = await opt.evaluate(async () => {
+    const urls = [...document.querySelectorAll<HTMLElement>('.petCard > div')].map((d) => /url\("(.+?)"\)/.exec(d.style.backgroundImage)![1]);
+    return Promise.all(urls.map(async (u) => {
+      const bmp = await createImageBitmap(await (await fetch(u)).blob());
+      return `${bmp.width}×${bmp.height}`;
+    }));
+  });
+  assert.deepEqual(new Set(sizes), new Set(['1024×1280']));
+
+  await opt.getByRole('button', { name: 'Pixel 16-bit' }).click();
+  await waitFor('the pixel pets', names, (v) => v.join() === 'Bitty,Byte,Nori');
+  assert.equal(await opt.getAttribute('#petStyles button[aria-pressed="true"]', 'aria-pressed'), 'true');
+  const rendering = await opt.$$eval('.petCard > div', (els) => els.map((e) => getComputedStyle(e).imageRendering));
+  assert.deepEqual(rendering, ['pixelated', 'pixelated', 'pixelated']);
+  await opt.getByRole('button', { name: 'Studio 2D' }).click();
+  await waitFor('the studio pets', names, (v) => v.join() === 'Kuma,Axo');
   await opt.close();
 });
 

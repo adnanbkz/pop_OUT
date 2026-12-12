@@ -392,10 +392,10 @@ test('the built-in pet travels inside the message, not as a link to an extension
   await fake.send({ type: 'test-pop' });
   await fake.settle();
   const sheet = fake.log.injected.at(-1)?.sheetUrl ?? '';
-  assert.match(sheet, /^data:image\/png;base64,iVBORw0KGgo/, 'a PNG, inline');
+  assert.match(sheet, /^data:image\/webp;base64,UklGR/, 'a WebP, inline');
   const { readFileSync } = await import('node:fs');
-  const png = readFileSync(new URL('../pets/pip/sprites.png', import.meta.url));
-  assert.equal(Buffer.from(sheet.split(',')[1], 'base64').equals(png), true, 'byte for byte');
+  const webp = readFileSync(new URL('../pets/pip/sprites.webp', import.meta.url));
+  assert.equal(Buffer.from(sheet.split(',')[1], 'base64').equals(webp), true, 'byte for byte');
 });
 
 // ---------- EXT-09: the keyboard can reach the pet ----------

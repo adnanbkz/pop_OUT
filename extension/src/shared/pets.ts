@@ -127,6 +127,8 @@ export async function normalizeSheet(file: Blob, manifest: PetManifest): Promise
   const frameHeight = Math.max(1, Math.round(manifest.frameHeight * scale));
   const canvas = new OffscreenCanvas(frameWidth * manifest.frames, frameHeight * rows);
   const ctx = canvas.getContext('2d')!;
+  // Pixel art is shrunk with hard edges, like it's drawn; anything else smoothly.
+  ctx.imageSmoothingEnabled = !manifest.pixelated;
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
   bitmap.close();
@@ -173,7 +175,8 @@ export function validateManifest(raw: unknown): PetManifest {
     m.rows &&
     MOODS.every((mood) => Number.isInteger(m.rows[mood]));
   if (!ok) throw new PetImportError('badPetJson');
-  return { ...m, format: 1, id: slug(m.id), fps: safeFps(m.fps) };
+  // pixelated only ever means true: any other value is dropped (undefined isn't stored).
+  return { ...m, format: 1, id: slug(m.id), fps: safeFps(m.fps), pixelated: m.pixelated === true || undefined };
 }
 
 /**
@@ -194,6 +197,8 @@ export function spriteStyle(m: PetManifest, sheetUrl: string, mood: Mood, size: 
     `--pop-w:${-size * m.frames}px`,
     `--pop-y:${-row * size}px`,
     `animation:pop-sprite ${dur}s steps(${m.frames}) infinite`,
+    // Pixel art keeps its hard edges when it's scaled; smoothing would blur every pixel.
+    ...(m.pixelated ? ['image-rendering:pixelated'] : []),
   ].join(';');
 }
 

@@ -14,7 +14,7 @@ import {
   validateManifest,
 } from '../shared/pets';
 import { addCustomPet, getPets, getSettings, removeCustomPet, saveSettings } from '../shared/storage';
-import type { Command, Preset, Settings } from '../shared/types';
+import type { Command, PetStyle, Preset, Settings, StoredPet } from '../shared/types';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 let settings: Settings;
@@ -192,10 +192,32 @@ function bindPresets(): void {
 
 // ---------- pets ----------
 
+const STYLE_LABELS: Record<PetStyle, Key> = { cozy: 'petStyleCozy', pixel: 'petStylePixel', studio: 'petStyleStudio' };
+/** The style chip picked above the pets. Not saved: it's only a way to browse. */
+let petFilter: PetStyle | 'all' = 'all';
+
+function styleChips(): void {
+  const lang = settings.lang;
+  const chips = (['all', 'cozy', 'pixel', 'studio'] as const).map((id) => {
+    const chip = el('button', { type: 'button', textContent: t(lang, id === 'all' ? 'petStyleAll' : STYLE_LABELS[id]) });
+    chip.setAttribute('aria-pressed', String(petFilter === id));
+    chip.onclick = () => {
+      petFilter = id;
+      void renderPets();
+    };
+    return chip;
+  });
+  $('petStyles').replaceChildren(...chips);
+}
+
+/** Your own pets have no style, so they show under every chip, like in the other apps. */
+const shownWith = (pet: StoredPet) => petFilter === 'all' || !pet.builtin || pet.style === petFilter;
+
 async function renderPets(): Promise<void> {
   const lang = settings.lang;
+  styleChips();
   const pets = await getPets();
-  const cards = pets.map((pet) => {
+  const cards = pets.filter(shownWith).map((pet) => {
     const active = pet.manifest.id === settings.petId;
     const sprite = el('div');
     sprite.setAttribute('style', spriteStyle(pet.manifest, pet.sheetUrl, active ? 'happy' : 'idle', 96));
@@ -207,7 +229,15 @@ async function renderPets(): Promise<void> {
       await saveSettings(settings);
       await renderPets();
     };
-    const card = el('div', { className: 'petCard' + (active ? ' active' : '') }, sprite, el('span', { className: 'name', textContent: pet.manifest.name }), use);
+    const style = t(lang, pet.style ? STYLE_LABELS[pet.style] : 'petStyleCustom');
+    const card = el(
+      'div',
+      { className: 'petCard' + (active ? ' active' : '') },
+      sprite,
+      el('span', { className: 'name', textContent: pet.manifest.name }),
+      el('span', { className: 'style', textContent: style }),
+      use,
+    );
     if (!pet.builtin) {
       const del = el('button', { className: 'danger', textContent: t(lang, 'remove') });
       del.setAttribute('aria-label', `${del.textContent} ${pet.manifest.name}`);

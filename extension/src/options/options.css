@@ -43,6 +43,10 @@ button.danger { color: var(--bad); }
 .petCard { border: 1px solid var(--line); border-radius: 12px; padding: 10px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .petCard.active { border-color: var(--ok); box-shadow: 0 0 0 2px color-mix(in srgb, var(--ok) 30%, transparent); }
 .petCard .name { font-weight: 600; }
+.petCard .style { font-size: 12px; color: var(--muted); margin-top: -6px; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+.chips button { padding: 4px 12px; font-size: 13px; }
+.chips button[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
 pre { white-space: pre-wrap; max-height: 180px; overflow: auto; font-size: 12px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
 .shortcuts { display: grid; grid-template-columns: 1fr auto; gap: 6px 16px; margin: 0 0 8px; font-size: 13px; }
 .shortcuts dt { color: var(--fg); }
