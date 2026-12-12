@@ -89,3 +89,98 @@ test.describe('in-page jumps', () => {
     expect(await gap(page, '#pets .section-title')).toBeGreaterThanOrEqual(8);
   });
 });
+
+test.describe('simulator by keyboard and screen reader (SIT-06)', () => {
+  const hearts = (page) => page.locator('.heart-pop').count();
+
+  test('Enter and Space on the pet pat it, like a click', async ({ page }) => {
+    await page.goto(SITE);
+    await page.focus('#desktopPetBtn');
+    await page.keyboard.press('Enter');
+    await expect.poll(() => hearts(page)).toBeGreaterThan(0);
+    await expect(page.locator('#petBubbleText')).toHaveText('Purrr! ♥');
+    await expect.poll(() => hearts(page), { timeout: 3000 }).toBe(0);
+    await page.keyboard.press('Space');
+    await expect.poll(() => hearts(page)).toBeGreaterThan(0);
+  });
+
+  test('a mouse click pats once, not twice', async ({ page }) => {
+    await page.goto(SITE);
+    await page.click('#desktopPetBtn');
+    await page.waitForTimeout(150);
+    expect(await hearts(page)).toBe(4);
+  });
+
+  test('dock buttons are named after their app, with the unread count in words', async ({ page }) => {
+    await page.goto(SITE);
+    await expect(page.locator('[data-dock-app="youtube"]')).toHaveAccessibleName('YouTube, 1 unread');
+    await expect(page.locator('[data-dock-app="discord"]')).toHaveAccessibleName('Discord, 3 unread');
+    await expect(page.locator('[data-dock-app="code"]')).toHaveAccessibleName('VS Code');
+    await page.click('[data-dock-app="youtube"]');
+    await expect(page.locator('[data-dock-app="youtube"]')).toHaveAccessibleName('YouTube');
+    await expect(page.locator('[data-dock-app="youtube"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('[data-dock-app="code"]')).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  test('a nudge opened from the keyboard takes focus, and focus comes back to the dock', async ({ page }) => {
+    await page.goto(SITE);
+    await page.focus('[data-dock-app="youtube"]');
+    await page.keyboard.press('Enter');
+    await expect.poll(() => page.evaluate(() => document.activeElement.id), { timeout: 3000 }).toBe('bubbleBackBtn');
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#petBubble')).toBeHidden();
+    expect(await page.evaluate(() => document.activeElement.dataset.dockApp)).toBe('code');
+    // Shield it: the buttons disappear, focus must not fall back to the top of the page.
+    await page.focus('[data-dock-app="discord"]');
+    await page.keyboard.press('Enter');
+    await expect.poll(() => page.evaluate(() => document.activeElement.id), { timeout: 3000 }).toBe('bubbleBackBtn');
+    await page.keyboard.press('Tab');
+    expect(await page.evaluate(() => document.activeElement.id)).toBe('bubbleShieldBtn');
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#petBubbleActions')).toBeHidden();
+    expect(await page.evaluate(() => document.activeElement.dataset.dockApp)).toBe('code');
+  });
+
+  test('a mouse click on a distraction does not steal focus', async ({ page }) => {
+    await page.goto(SITE);
+    await page.click('[data-dock-app="youtube"]');
+    await expect(page.locator('#bubbleBackBtn')).toBeVisible();
+    expect(await page.evaluate(() => document.activeElement.id)).not.toBe('bubbleBackBtn');
+  });
+
+  test('nudges are read out on phones too, and the island no longer announces "pop_OUT"', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(SITE);
+    await expect(page.locator('#dynamicIsland')).not.toHaveAttribute('role', 'status');
+    await expect(page.locator('#dynamicIsland')).not.toHaveAttribute('aria-live', /./);
+    const live = page.locator('#simAnnouncer');
+    await expect(live).toHaveAttribute('role', 'status');
+    await page.click('[data-dock-app="youtube"]');
+    await expect(live).toContainText('Hey! YouTube?');
+    expect(await live.evaluate((el) => el.checkVisibility())).toBe(true);
+  });
+
+  test('language, filter, pet and dock buttons expose which one is selected', async ({ page }) => {
+    await page.goto(SITE);
+    await expect(page.locator('.lang-btn[aria-pressed="true"]')).toHaveCount(1);
+    await page.click('.lang-btn[data-lang="fr"]');
+    await expect(page.locator('.lang-btn[aria-pressed="true"]')).toHaveAttribute('data-lang', 'fr');
+    await page.click('[data-showcase-mood="happy"]');
+    await expect(page.locator('[data-showcase-mood][aria-pressed="true"]')).toHaveAttribute('data-showcase-mood', 'happy');
+    await page.click('[data-showcase-style="pixel"]');
+    await expect(page.locator('[data-showcase-style][aria-pressed="true"]')).toHaveAttribute('data-showcase-style', 'pixel');
+    await page.click('[data-pick-pet="byte"]');
+    await expect(page.locator('[data-pick-pet][aria-pressed="true"]')).toHaveAttribute('data-pick-pet', 'byte');
+    await expect(page.locator('[data-dock-app][aria-pressed="true"]')).toHaveCount(1);
+  });
+
+  test('language buttons are named in their own language', async ({ page }) => {
+    await page.goto(SITE);
+    const names = { en: 'English', es: 'Español', zh: '中文', ar: 'العربية', fr: 'Français' };
+    for (const [lang, name] of Object.entries(names)) {
+      const btn = page.locator(`.lang-btn[data-lang="${lang}"]`);
+      await expect(btn).toHaveAccessibleName(name);
+      await expect(btn).toHaveAttribute('lang', lang);
+    }
+  });
+});

@@ -29,11 +29,12 @@
         </nav>
 
         <div class="lang-switcher" role="group" aria-label="Language">
-          <button type="button" class="lang-btn active" data-lang="en">EN</button>
-          <button type="button" class="lang-btn" data-lang="es">ES</button>
-          <button type="button" class="lang-btn" data-lang="zh">中</button>
-          <button type="button" class="lang-btn" data-lang="ar">ع</button>
-          <button type="button" class="lang-btn" data-lang="fr">FR</button>
+          <!-- Each button is named in its own language, so a screen reader says "Español", not "ES". -->
+          <button type="button" class="lang-btn active" data-lang="en" lang="en" aria-label="English" aria-pressed="true">EN</button>
+          <button type="button" class="lang-btn" data-lang="es" lang="es" aria-label="Español" aria-pressed="false">ES</button>
+          <button type="button" class="lang-btn" data-lang="zh" lang="zh" aria-label="中文" aria-pressed="false">中</button>
+          <button type="button" class="lang-btn" data-lang="ar" lang="ar" aria-label="العربية" aria-pressed="false">ع</button>
+          <button type="button" class="lang-btn" data-lang="fr" lang="fr" aria-label="Français" aria-pressed="false">FR</button>
         </div>
 
         <a href="#download" class="nav-cta" data-i18n="navDownload">Download</a>
@@ -95,7 +96,7 @@
                 <span class="status-word" id="simStatusLabel" data-i18n="simFocusing">Focus</span>
               </div>
 
-              <div class="dynamic-island" id="dynamicIsland" role="status" aria-live="polite">
+              <div class="dynamic-island" id="dynamicIsland">
                 <span class="island-dot" id="islandDot" aria-hidden="true"></span>
                 <span class="island-text" id="islandText">pop_OUT</span>
               </div>
@@ -212,33 +213,33 @@
 
             <!-- Frosted Bottom App Dock -->
             <div class="os-dock" role="toolbar" aria-label="Desktop apps">
-              <button type="button" class="dock-item active" data-dock-app="code" title="VS Code">
+              <button type="button" class="dock-item active" data-dock-app="code" title="VS Code" aria-label="VS Code" aria-pressed="true">
                 <span class="dock-icon icon-code">
                   <svg viewBox="0 0 24 24" width="26" height="26" fill="none" aria-hidden="true"><path d="M17.5 3.5 9.2 11.4 5.3 8.4 3.5 9.7v4.6l1.8 1.3 3.9-3 8.3 7.9 3-1.5V5l-3-1.5Zm0 4.5v8l-4.6-4 4.6-4Z" fill="#fff"/></svg>
                 </span>
                 <span class="dock-dot" aria-hidden="true"></span>
               </button>
 
-              <button type="button" class="dock-item" data-dock-app="figma" title="Figma">
+              <button type="button" class="dock-item" data-dock-app="figma" title="Figma" aria-label="Figma" aria-pressed="false">
                 <span class="dock-icon icon-figma">
                   <svg viewBox="0 0 24 24" width="24" height="24" fill="none" aria-hidden="true"><path d="M9 3h3v6H9a3 3 0 0 1 0-6Z" fill="#F24E1E"/><path d="M12 3h3a3 3 0 0 1 0 6h-3V3Z" fill="#FF7262"/><path d="M12 9h3a3 3 0 1 1 0 6h-3V9Z" fill="#1ABCFE"/><path d="M9 9h3v6H9a3 3 0 0 1 0-6Z" fill="#A259FF"/><path d="M9 15h3v3a3 3 0 1 1-3-3Z" fill="#0ACF83"/></svg>
                 </span>
                 <span class="dock-dot" aria-hidden="true"></span>
               </button>
 
-              <button type="button" class="dock-item" data-dock-app="youtube" title="YouTube">
+              <button type="button" class="dock-item" data-dock-app="youtube" title="YouTube" aria-label="YouTube, 1 unread" aria-pressed="false">
                 <span class="dock-icon icon-youtube">
                   <svg viewBox="0 0 24 24" width="26" height="26" fill="none" aria-hidden="true"><rect x="2" y="5.5" width="20" height="13" rx="4" fill="#fff"/><path d="m10 9.2 5.2 2.8L10 14.8V9.2Z" fill="#EF4444"/></svg>
                 </span>
-                <span class="dock-badge" id="ytBadge">1</span>
+                <span class="dock-badge" id="ytBadge" aria-hidden="true">1</span>
                 <span class="dock-dot" aria-hidden="true"></span>
               </button>
 
-              <button type="button" class="dock-item" data-dock-app="discord" title="Discord">
+              <button type="button" class="dock-item" data-dock-app="discord" title="Discord" aria-label="Discord, 3 unread" aria-pressed="false">
                 <span class="dock-icon icon-discord">
                   <svg viewBox="0 0 24 24" width="24" height="24" fill="#fff" aria-hidden="true"><path d="M19.3 5.8a15.3 15.3 0 0 0-3.8-1.2l-.5 1a14 14 0 0 0-6 0l-.5-1a15.3 15.3 0 0 0-3.8 1.2C2.3 9.4 1.6 13 2 16.5a15.5 15.5 0 0 0 4.7 2.4l1-1.6a10 10 0 0 1-1.6-.8l.4-.3a11 11 0 0 0 11 0l.4.3c-.5.3-1 .6-1.6.8l1 1.6a15.5 15.5 0 0 0 4.7-2.4c.5-4-.8-7.5-2.7-10.7ZM8.8 14.3c-.9 0-1.6-.8-1.6-1.8s.7-1.8 1.6-1.8 1.6.8 1.6 1.8-.7 1.8-1.6 1.8Zm6.4 0c-.9 0-1.6-.8-1.6-1.8s.7-1.8 1.6-1.8 1.6.8 1.6 1.8-.7 1.8-1.6 1.8Z"/></svg>
                 </span>
-                <span class="dock-badge" id="dcBadge">3</span>
+                <span class="dock-badge" id="dcBadge" aria-hidden="true">3</span>
                 <span class="dock-dot" aria-hidden="true"></span>
               </button>
 
@@ -252,6 +253,8 @@
             </div>
           </div>
 
+          <!-- Screen readers hear the pet here. It stays rendered on phones, where the island is hidden. -->
+          <p class="visually-hidden" id="simAnnouncer" role="status" aria-live="polite"></p>
           <p class="interactive-hint" data-i18n="psstHint">▸ Psst… click YouTube, toggle Shield, or drag the pet!</p>
         </div>
       </div>
@@ -264,23 +267,23 @@
           <h2 class="section-title" data-i18n="petsTitle">10 pets on Windows. Pip everywhere.</h2>
           <div class="segmented-controls">
             <div class="seg-group" role="group" aria-label="Art style">
-              <button type="button" class="seg-btn active" data-showcase-style="all" data-i18n="styleAll">All</button>
-              <button type="button" class="seg-btn" data-showcase-style="cozy" data-i18n="styleCozy">Cozy</button>
-              <button type="button" class="seg-btn" data-showcase-style="pixel" data-i18n="stylePixel">Pixel 16-bit</button>
-              <button type="button" class="seg-btn" data-showcase-style="studio" data-i18n="styleStudio">Studio 2D</button>
+              <button type="button" class="seg-btn active" data-showcase-style="all" aria-pressed="true" data-i18n="styleAll">All</button>
+              <button type="button" class="seg-btn" data-showcase-style="cozy" aria-pressed="false" data-i18n="styleCozy">Cozy</button>
+              <button type="button" class="seg-btn" data-showcase-style="pixel" aria-pressed="false" data-i18n="stylePixel">Pixel 16-bit</button>
+              <button type="button" class="seg-btn" data-showcase-style="studio" aria-pressed="false" data-i18n="styleStudio">Studio 2D</button>
             </div>
             <div class="seg-group mood-seg" role="group" aria-label="Mood">
-              <button type="button" class="seg-btn active" data-showcase-mood="idle" data-i18n="moodIdle">Idle</button>
-              <button type="button" class="seg-btn" data-showcase-mood="happy" data-i18n="moodHappy">Happy</button>
-              <button type="button" class="seg-btn" data-showcase-mood="alert" data-i18n="moodAlert">Alert</button>
-              <button type="button" class="seg-btn" data-showcase-mood="annoyed" data-i18n="moodAnnoyed">Grumpy</button>
-              <button type="button" class="seg-btn" data-showcase-mood="celebrate" data-i18n="moodCelebrate">Party</button>
+              <button type="button" class="seg-btn active" data-showcase-mood="idle" aria-pressed="true" data-i18n="moodIdle">Idle</button>
+              <button type="button" class="seg-btn" data-showcase-mood="happy" aria-pressed="false" data-i18n="moodHappy">Happy</button>
+              <button type="button" class="seg-btn" data-showcase-mood="alert" aria-pressed="false" data-i18n="moodAlert">Alert</button>
+              <button type="button" class="seg-btn" data-showcase-mood="annoyed" aria-pressed="false" data-i18n="moodAnnoyed">Grumpy</button>
+              <button type="button" class="seg-btn" data-showcase-mood="celebrate" aria-pressed="false" data-i18n="moodCelebrate">Party</button>
             </div>
           </div>
         </div>
 
         <div class="pets-shelf">
-          <button type="button" class="pet-pedestal selected" data-style="cozy" data-pick-pet="pip">
+          <button type="button" class="pet-pedestal selected" data-style="cozy" data-pick-pet="pip" aria-pressed="true">
             <span class="pet-sprite shelf-sprite" data-pet="pip" data-mood="idle"></span>
             <span class="pedestal-shadow" aria-hidden="true"></span>
             <strong>Pip</strong>
@@ -288,7 +291,7 @@
             <span class="where pet-where" data-where="all"><span data-i18n="whereAll">Every platform</span></span>
           </button>
 
-          <button type="button" class="pet-pedestal" data-style="cozy" data-pick-pet="miso">
+          <button type="button" class="pet-pedestal" data-style="cozy" data-pick-pet="miso" aria-pressed="false">
             <span class="pet-sprite shelf-sprite" data-pet="miso" data-mood="idle"></span>
             <span class="pedestal-shadow" aria-hidden="true"></span>
             <strong>Miso</strong>
@@ -296,7 +299,7 @@
             <span class="where pet-where" data-where="win-browser"><span>Windows</span><span data-i18n="dlBrowser">Browser</span></span>
           </button>
 
-          <button type="button" class="pet-pedestal" data-style="cozy" data-pick-pet="ollie">
+          <button type="button" class="pet-pedestal" data-style="cozy" data-pick-pet="ollie" aria-pressed="false">
             <span class="pet-sprite shelf-sprite" data-pet="ollie" data-mood="idle"></span>
             <span class="pedestal-shadow" aria-hidden="true"></span>
             <strong>Ollie</strong>
@@ -304,7 +307,7 @@
             <span class="where pet-where" data-where="win-browser"><span>Windows</span><span data-i18n="dlBrowser">Browser</span></span>
           </button>
 
-          <button type="button" class="pet-pedestal" data-style="cozy" data-pick-pet="boba">
+          <button type="button" class="pet-pedestal" data-style="cozy" data-pick-pet="boba" aria-pressed="false">
             <span class="pet-sprite shelf-sprite" data-pet="boba" data-mood="idle"></span>
             <span class="pedestal-shadow" aria-hidden="true"></span>
             <strong>Boba</strong>
@@ -312,7 +315,7 @@
             <span class="where pet-where" data-where="win"><span>Windows</span></span>
           </button>
 
-          <button type="button" class="pet-pedestal" data-style="cozy" data-pick-pet="kero">
+          <button type="button" class="pet-pedestal" data-style="cozy" data-pick-pet="kero" aria-pressed="false">
             <span class="pet-sprite shelf-sprite" data-pet="kero" data-mood="idle"></span>
             <span class="pedestal-shadow" aria-hidden="true"></span>
             <strong>Kero</strong>
@@ -320,7 +323,7 @@
             <span class="where pet-where" data-where="win"><span>Windows</span></span>
           </button>
 
-          <button type="button" class="pet-pedestal" data-style="pixel" data-pick-pet="bitty">
+          <button type="button" class="pet-pedestal" data-style="pixel" data-pick-pet="bitty" aria-pressed="false">
             <span class="pet-sprite shelf-sprite" data-pet="bitty" data-mood="idle"></span>
             <span class="pedestal-shadow" aria-hidden="true"></span>
             <strong>Bitty</strong>
@@ -328,7 +331,7 @@
             <span class="where pet-where" data-where="win"><span>Windows</span></span>
           </button>
 
-          <button type="button" class="pet-pedestal" data-style="pixel" data-pick-pet="byte">
+          <button type="button" class="pet-pedestal" data-style="pixel" data-pick-pet="byte" aria-pressed="false">
             <span class="pet-sprite shelf-sprite" data-pet="byte" data-mood="idle"></span>
             <span class="pedestal-shadow" aria-hidden="true"></span>
             <strong>Byte</strong>
@@ -336,7 +339,7 @@
             <span class="where pet-where" data-where="win"><span>Windows</span></span>
           </button>
 
-          <button type="button" class="pet-pedestal" data-style="pixel" data-pick-pet="nori">
+          <button type="button" class="pet-pedestal" data-style="pixel" data-pick-pet="nori" aria-pressed="false">
             <span class="pet-sprite shelf-sprite" data-pet="nori" data-mood="idle"></span>
             <span class="pedestal-shadow" aria-hidden="true"></span>
             <strong>Nori</strong>
@@ -344,7 +347,7 @@
             <span class="where pet-where" data-where="win"><span>Windows</span></span>
           </button>
 
-          <button type="button" class="pet-pedestal" data-style="studio" data-pick-pet="kuma">
+          <button type="button" class="pet-pedestal" data-style="studio" data-pick-pet="kuma" aria-pressed="false">
             <span class="pet-sprite shelf-sprite" data-pet="kuma" data-mood="idle"></span>
             <span class="pedestal-shadow" aria-hidden="true"></span>
             <strong>Kuma</strong>
@@ -352,7 +355,7 @@
             <span class="where pet-where" data-where="win"><span>Windows</span></span>
           </button>
 
-          <button type="button" class="pet-pedestal" data-style="studio" data-pick-pet="axo">
+          <button type="button" class="pet-pedestal" data-style="studio" data-pick-pet="axo" aria-pressed="false">
             <span class="pet-sprite shelf-sprite" data-pet="axo" data-mood="idle"></span>
             <span class="pedestal-shadow" aria-hidden="true"></span>
             <strong>Axo</strong>

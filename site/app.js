@@ -83,6 +83,7 @@ const I18N = {
     noteLinux: 'Detects apps on X11 and Sway; manual timer on GNOME/KDE Wayland',
     noteBrowser: 'Chrome, Edge, Brave: Load unpacked. Firefox: temporary add-on for now',
     linkInstall: 'Install guide',
+    dockUnread: '{n} unread',
   },
   es: {
     dir: 'ltr',
@@ -165,6 +166,7 @@ const I18N = {
     noteLinux: 'Detecta apps en X11 y Sway; temporizador manual en GNOME/KDE Wayland',
     noteBrowser: 'Chrome, Edge, Brave: Cargar descomprimida. Firefox: complemento temporal por ahora',
     linkInstall: 'Guía de instalación',
+    dockUnread: '{n} sin leer',
   },
   zh: {
     dir: 'ltr',
@@ -247,6 +249,7 @@ const I18N = {
     noteLinux: '在 X11 和 Sway 上自动识别应用；GNOME/KDE Wayland 上需手动计时',
     noteBrowser: 'Chrome、Edge、Brave：加载已解压的扩展程序。Firefox：暂为临时附加组件',
     linkInstall: '安装指南',
+    dockUnread: '{n} 条未读',
   },
   ar: {
     dir: 'rtl',
@@ -329,6 +332,7 @@ const I18N = {
     noteLinux: 'يكتشف التطبيقات على X11 وSway؛ المؤقّت يدوي على GNOME/KDE Wayland',
     noteBrowser: 'Chrome وEdge وBrave: تحميل الإضافة غير المضغوطة. Firefox: إضافة مؤقتة حالياً',
     linkInstall: 'دليل التثبيت',
+    dockUnread: 'رسائل غير مقروءة: {n}',
   },
   fr: {
     dir: 'ltr',
@@ -411,6 +415,7 @@ const I18N = {
     noteLinux: 'Détecte les apps sur X11 et Sway ; minuteur manuel sur GNOME/KDE Wayland',
     noteBrowser: 'Chrome, Edge, Brave : Charger l’extension non empaquetée. Firefox : module temporaire pour l’instant',
     linkInstall: 'Guide d’installation',
+    dockUnread: '{n} en attente',
   },
 };
 
@@ -458,6 +463,9 @@ let tickInterval;
 let clockTimer;
 let simTimersOn = false;
 let simStartedOnce = false;
+let usingKeyboard = false;
+let announceTimer;
+let pendingAnnouncement = '';
 
 function detectLang() {
   const nav = (navigator.language || 'en').toLowerCase();
@@ -499,9 +507,44 @@ function applyLanguage(lang) {
 
   document.querySelectorAll('.lang-btn').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.lang === currentLang);
+    btn.setAttribute('aria-pressed', String(btn.dataset.lang === currentLang));
   });
 
+  labelDock();
   syncSimulatorLabels();
+}
+
+// Dock buttons are named after their app. Their red badges are hidden from screen readers
+// (a bare "1" or "3" would become the button's name), so the count goes into the name instead.
+function labelDock() {
+  document.querySelectorAll('[data-dock-app]').forEach((btn) => {
+    const badge = btn.querySelector('.dock-badge');
+    const name = btn.title;
+    const unread = badge && !badge.hidden ? `, ${tr('dockUnread').replace('{n}', badge.textContent.trim())}` : '';
+    btn.setAttribute('aria-label', name + unread);
+  });
+}
+
+// One polite live region for the whole simulator. Messages that arrive together (island + bubble)
+// are read as one sentence; clearing first makes a repeated message ("Purrr!") be read again.
+function announce(text) {
+  const live = document.getElementById('simAnnouncer');
+  if (!live || !text) return;
+  pendingAnnouncement = pendingAnnouncement ? `${pendingAnnouncement} ${text}` : text;
+  live.textContent = '';
+  clearTimeout(announceTimer);
+  announceTimer = window.setTimeout(() => {
+    live.textContent = pendingAnnouncement;
+    pendingAnnouncement = '';
+  }, 80);
+}
+
+// When a bubble button that has keyboard focus is about to disappear, move focus to the dock
+// (the app we're going back to) instead of letting it drop to the top of the page.
+function keepFocusOutOf(el) {
+  if (!el || !el.contains(document.activeElement)) return;
+  const target = APPS[currentApp].distracted ? lastFocusApp : currentApp;
+  document.querySelector(`[data-dock-app="${target}"]`)?.focus();
 }
 
 // ==================== LIVE INTERACTIVE DESKTOP SIMULATOR ====================
@@ -587,6 +630,7 @@ function pulseIsland(text, tone = 'focus', ms = 2600) {
   island.dataset.tone = tone;
   label.textContent = text;
   island.classList.add('expanded');
+  announce(text);
   islandTimer = window.setTimeout(() => {
     island.classList.remove('expanded');
     island.dataset.tone = 'focus';
@@ -602,10 +646,20 @@ function showPetBubble(text, { actions = false, duration = 2600, kind = 'nudge' 
   clearTimeout(bubbleTimer);
   bubble.dataset.kind = kind;
   p.textContent = text;
+  if (!actions) keepFocusOutOf(acts);
   acts.hidden = !actions;
   bubble.hidden = false;
+  // The periodic quotes stay silent for screen readers; everything the visitor caused is read out.
+  if (kind !== 'motivate') announce(text);
+  // A keyboard user who opened a distraction gets focus on "Back to work", so the nudge's
+  // buttons are one key away (they come before the dock in the page, out of Tab's reach).
+  const stage = document.getElementById('desktopStage');
+  if (actions && usingKeyboard && stage && stage.contains(document.activeElement)) {
+    document.getElementById('bubbleBackBtn')?.focus();
+  }
   if (duration > 0) {
     bubbleTimer = window.setTimeout(() => {
+      keepFocusOutOf(bubble);
       bubble.hidden = true;
     }, duration);
   }
@@ -614,7 +668,9 @@ function showPetBubble(text, { actions = false, duration = 2600, kind = 'nudge' 
 function hidePetBubble() {
   clearTimeout(bubbleTimer);
   const bubble = document.getElementById('petBubble');
-  if (bubble) bubble.hidden = true;
+  if (!bubble) return;
+  keepFocusOutOf(bubble);
+  bubble.hidden = true;
 }
 
 function spawnDust(facingLeft) {
@@ -810,6 +866,7 @@ function openSimApp(appId) {
   });
   document.querySelectorAll('[data-dock-app]').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.dockApp === appId);
+    btn.setAttribute('aria-pressed', String(btn.dataset.dockApp === appId));
   });
 
   if (appId === 'youtube') {
@@ -820,6 +877,7 @@ function openSimApp(appId) {
     const b = document.getElementById('dcBadge');
     if (b) b.hidden = true;
   }
+  labelDock();
 
   syncSimulatorLabels();
 
@@ -947,6 +1005,7 @@ function selectPet(petId, { pat = false } = {}) {
 
   document.querySelectorAll('[data-pick-pet]').forEach((card) => {
     card.classList.toggle('selected', card.dataset.pickPet === petId);
+    card.setAttribute('aria-pressed', String(card.dataset.pickPet === petId));
   });
 
   if (pat) patDesktopPet();
@@ -1008,6 +1067,12 @@ function initDesktopPetDrag() {
     if (moved) userPetSpot = { left: parseFloat(pet.style.left), top: parseFloat(pet.style.top) };
     else patDesktopPet();
   });
+
+  // Enter and Space fire a click with detail 0 and no pointer events, so the keyboard can pat too.
+  // Mouse and touch clicks (detail >= 1) were already handled by pointerup above.
+  btn.addEventListener('click', (e) => {
+    if (e.detail === 0) patDesktopPet();
+  });
 }
 
 // ==================== PET SHELF FILTERS ====================
@@ -1018,12 +1083,14 @@ function setShowcaseMood(mood) {
   });
   document.querySelectorAll('[data-showcase-mood]').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.showcaseMood === mood);
+    btn.setAttribute('aria-pressed', String(btn.dataset.showcaseMood === mood));
   });
 }
 
 function setShowcaseStyle(style) {
   document.querySelectorAll('[data-showcase-style]').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.showcaseStyle === style);
+    btn.setAttribute('aria-pressed', String(btn.dataset.showcaseStyle === style));
   });
   document.querySelectorAll('.pet-pedestal').forEach((card) => {
     const cardStyle = card.dataset.style || 'all';
@@ -1077,6 +1144,10 @@ function pauseSpritesOffscreen() {
 function init() {
   applyLanguage(currentLang);
   updateClock();
+
+  // Remember how the visitor is moving around, so only keyboard users get focus moved for them.
+  document.addEventListener('keydown', () => { usingKeyboard = true; }, true);
+  document.addEventListener('pointerdown', () => { usingKeyboard = false; }, true);
 
   // Language switcher
   document.querySelectorAll('.lang-btn').forEach((btn) => {
