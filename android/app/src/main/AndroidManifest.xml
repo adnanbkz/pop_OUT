@@ -55,6 +55,18 @@
                 android:value="Runs the user's active focus timer, local UsageStats monitor, and draggable floating companion pet overlay." />
         </service>
 
+        <!-- Quick Settings tile: session state at a glance; a tap opens the app. -->
+        <service
+            android:name=".service.FocusTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_stat_pet"
+            android:label="@string/qs_tile_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
         <service
             android:name=".service.FocusShieldVpnService"
             android:exported="false"

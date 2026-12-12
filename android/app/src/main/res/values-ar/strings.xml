@@ -5,4 +5,5 @@
     <string name="notif_channel_session_desc">يعرض مؤقّت التركيز المباشر أثناء الجلسة.</string>
     <string name="notif_channel_nudge">تنبيهات الرفيق</string>
     <string name="notif_channel_nudge_desc">تنبيهات لطيفة عندما تنتقل إلى تطبيق مُلهٍ.</string>
+    <string name="qs_tile_label">تركيز pop_OUT</string>
 </resources>

@@ -244,7 +244,9 @@ object I18n {
         "delete_history_body" to "This deletes your daily focus time, streak, last session summary and the list of distracting apps you opened. Profiles, pets and settings stay. This can't be undone.",
         "delete_history_confirm" to "Delete",
         "history_deleted" to "Focus history deleted",
-        "a11y_week_summary" to "Last 7 days: {time} of focus on {n} of 7 days"
+        "a11y_week_summary" to "Last 7 days: {time} of focus on {n} of 7 days",
+        "qs_tile_start" to "Tap to focus",
+        "notif_on_break" to "On a break. The focus timer is paused."
     )
 
     private val es: Map<String, String> = mapOf(
@@ -479,7 +481,9 @@ object I18n {
         "delete_history_body" to "Esto borra tu tiempo de foco diario, tu racha, el resumen de la última sesión y la lista de apps de distracción que abriste. Los perfiles, las mascotas y los ajustes se quedan. No se puede deshacer.",
         "delete_history_confirm" to "Borrar",
         "history_deleted" to "Historial de foco borrado",
-        "a11y_week_summary" to "Últimos 7 días: {time} de foco en {n} de 7 días"
+        "a11y_week_summary" to "Últimos 7 días: {time} de foco en {n} de 7 días",
+        "qs_tile_start" to "Toca para enfocarte",
+        "notif_on_break" to "En pausa. El temporizador de foco está detenido."
     )
 
     private val zh: Map<String, String> = mapOf(
@@ -714,7 +718,9 @@ object I18n {
         "delete_history_body" to "这会删除你的每日专注时长、连续天数、上次专注总结，以及你打开过的分心应用列表。配置、宠物和设置会保留。此操作无法撤销。",
         "delete_history_confirm" to "删除",
         "history_deleted" to "专注记录已删除",
-        "a11y_week_summary" to "近 7 天：{n} 天共专注 {time}"
+        "a11y_week_summary" to "近 7 天：{n} 天共专注 {time}",
+        "qs_tile_start" to "点按开始专注",
+        "notif_on_break" to "休息中，专注计时已暂停。"
     )
 
     private val ar: Map<String, String> = mapOf(
@@ -949,7 +955,9 @@ object I18n {
         "delete_history_body" to "سيحذف هذا وقت تركيزك اليومي وسلسلتك وملخص آخر جلسة وقائمة التطبيقات المشتتة التي فتحتها. تبقى الملفات الشخصية والرفاق والإعدادات. لا يمكن التراجع عن ذلك.",
         "delete_history_confirm" to "حذف",
         "history_deleted" to "تم حذف سجل التركيز",
-        "a11y_week_summary" to "آخر 7 أيام: {time} من التركيز في {n} من 7 أيام"
+        "a11y_week_summary" to "آخر 7 أيام: {time} من التركيز في {n} من 7 أيام",
+        "qs_tile_start" to "اضغط للتركيز",
+        "notif_on_break" to "في استراحة. مؤقّت التركيز متوقف."
     )
 
     private val fr: Map<String, String> = mapOf(
@@ -1184,7 +1192,9 @@ object I18n {
         "delete_history_body" to "Cela supprime votre temps de focus quotidien, votre série, le résumé de la dernière session et la liste des apps de distraction ouvertes. Les profils, les pets et les réglages restent. C'est irréversible.",
         "delete_history_confirm" to "Supprimer",
         "history_deleted" to "Historique de focus supprimé",
-        "a11y_week_summary" to "7 derniers jours : {time} de focus sur {n} jours sur 7"
+        "a11y_week_summary" to "7 derniers jours : {time} de focus sur {n} jours sur 7",
+        "qs_tile_start" to "Touchez pour vous concentrer",
+        "notif_on_break" to "En pause. Le minuteur de focus est arrêté."
     )
 
     private val tables: Map<Lang, Map<String, String>> = mapOf(
