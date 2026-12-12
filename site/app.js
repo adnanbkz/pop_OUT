@@ -1067,12 +1067,15 @@ function openSimApp(appId) {
         showPetBubble('nudgeShielded', { actions: false, duration: 2200, kind: 'nudge' });
         shieldTimer = window.setTimeout(() => {
           if (win) win.classList.add('minimizing');
-          window.setTimeout(() => {
+          // Kept in shieldTimer too, so any app switch (or reaching the goal) while the window
+          // shrinks cancels the Shield's own switch instead of starting a new session after it.
+          shieldTimer = window.setTimeout(() => {
             openSimApp(lastFocusApp);
             if (sprite) sprite.dataset.mood = 'happy';
             spawnHearts();
             window.setTimeout(() => {
-              if (sprite && !APPS[currentApp].distracted) sprite.dataset.mood = 'idle';
+              // Only end the happy hop: a goal reached meanwhile keeps its party mood.
+              if (sprite && sprite.dataset.mood === 'happy' && !APPS[currentApp].distracted) sprite.dataset.mood = 'idle';
             }, 1400);
           }, 360);
         }, 520);
@@ -1087,7 +1090,8 @@ function openSimApp(appId) {
   } else {
     hidePetBubble();
     walkPetTo('rest', () => {
-      if (sprite && !APPS[currentApp].distracted) sprite.dataset.mood = 'idle';
+      // Reaching the goal also sends the pet home; its party mood outlasts the walk.
+      if (sprite && !APPS[currentApp].distracted && !goalDone) sprite.dataset.mood = 'idle';
       scheduleNextMotivation(9000);
     });
   }

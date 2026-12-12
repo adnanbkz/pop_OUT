@@ -53,6 +53,67 @@ test('reaching the goal pauses the quotes until the next session (R1-1)', async 
   await expect(bubble).toHaveAttribute('data-kind', 'motivate');
 });
 
+test.describe('the party mood lasts as long as the goal message (R1-1)', () => {
+  const mood = (page) => page.getAttribute('#desktopPetSprite', 'data-mood');
+
+  // The goal message shows for 2.8 s; at 1.5 s the pet must still be celebrating, at 3 s it rests.
+  async function expectParty(page) {
+    const i18n = await readI18n(page);
+    await page.clock.runFor(1_500);
+    await expect(page.locator('#petBubbleText')).toHaveText(i18n.en.nudgeGoal);
+    expect(await mood(page)).toBe('celebrate');
+    await page.clock.runFor(1_500);
+    expect(await mood(page)).toBe('idle');
+    await expect(page.locator('#simTimer')).toHaveText('00:00');
+    await expect(page.locator('#simStatusLabel')).toHaveText(i18n.en.simDone);
+  }
+
+  // Time only moves when the test says so, so each step lands at a known point of the animations.
+  test.beforeEach(async ({ page }) => {
+    const start = new Date('2026-12-01T09:00:00');
+    await page.clock.install({ time: start });
+    await page.goto(SITE);
+    await page.clock.pauseAt(new Date(start.getTime() + 1_000));
+  });
+
+  test('when the goal is reached during the YouTube nudge', async ({ page }) => {
+    await page.click('[data-dock-app="youtube"]');
+    await page.clock.runFor(1_000); // the pet walks to the middle and asks to go back
+    await expect(page.locator('#bubbleBackBtn')).toBeVisible();
+    // Reaching the goal goes back to work first, so the pet starts its walk home.
+    await page.click('#dockCelebrateBtn');
+    await expectParty(page);
+  });
+
+  test('when the goal is reached while the pet walks home after "Back to work"', async ({ page }) => {
+    await page.click('[data-dock-app="youtube"]');
+    await page.clock.runFor(1_000);
+    await page.click('#bubbleBackBtn');
+    await page.clock.runFor(200);
+    await page.click('#dockCelebrateBtn');
+    await expectParty(page);
+  });
+
+  test('when the goal is reached just after the Shield sends the visitor back', async ({ page }) => {
+    await page.click('#shieldToggleBtn');
+    await page.click('[data-dock-app="youtube"]');
+    // Walk (0.84 s), a short "Blocked!" (0.52 s), the window shrinks (0.36 s), then back to work.
+    await page.clock.runFor(1_900);
+    await expect(page.locator('#simWindow')).toHaveAttribute('data-app', 'code');
+    await page.click('#dockCelebrateBtn');
+    await expectParty(page);
+  });
+
+  test('when the goal is reached while the Shield is closing YouTube', async ({ page }) => {
+    await page.click('#shieldToggleBtn');
+    await page.click('[data-dock-app="youtube"]');
+    await page.clock.runFor(1_500); // the window is shrinking, the Shield has not switched yet
+    await expect(page.locator('#simWindow')).toHaveClass(/minimizing/);
+    await page.click('#dockCelebrateBtn');
+    await expectParty(page);
+  });
+});
+
 test('the countdown celebrates at zero instead of silently wrapping (SIT-17)', async ({ page }) => {
   await page.goto(SITE);
   const i18n = await readI18n(page);
