@@ -258,10 +258,18 @@ object StateCodec {
     }
 }
 
-class LocalStore(private val context: Context) {
+/**
+ * Reads and writes the app's single state file. [dir] is the app's private files folder; tests pass
+ * a temporary folder instead (with no [context], which is only needed to import sprites).
+ */
+class LocalStore internal constructor(
+    private val dir: File,
+    private val context: Context?
+) {
+    constructor(context: Context) : this(context.filesDir, context)
 
-    private val stateFile: File get() = File(context.filesDir, "popout_state_v1.json")
-    private val customPetsDir: File get() = File(context.filesDir, "custom_pets").apply { mkdirs() }
+    private val stateFile: File get() = File(dir, "popout_state_v1.json")
+    private val customPetsDir: File get() = File(dir, "custom_pets").apply { mkdirs() }
 
     @Synchronized
     fun load(): PersistedState {
@@ -276,7 +284,7 @@ class LocalStore(private val context: Context) {
     @Synchronized
     fun save(state: PersistedState) {
         try {
-            val tmp = File(context.filesDir, "popout_state_v1.json.tmp")
+            val tmp = File(dir, "popout_state_v1.json.tmp")
             tmp.writeText(StateCodec.encode(state), Charsets.UTF_8)
             if (!tmp.renameTo(stateFile)) {
                 stateFile.writeText(StateCodec.encode(state), Charsets.UTF_8)
@@ -290,8 +298,9 @@ class LocalStore(private val context: Context) {
     fun customSpriteFile(fileName: String): File = File(customPetsDir, fileName)
 
     fun importCustomSprite(uri: Uri, name: String): PetDescriptor? {
+        val ctx = context ?: return null
         return try {
-            val rawBitmap = context.contentResolver.openInputStream(uri)?.use { stream ->
+            val rawBitmap = ctx.contentResolver.openInputStream(uri)?.use { stream ->
                 BitmapFactory.decodeStream(stream)
             } ?: return null
 

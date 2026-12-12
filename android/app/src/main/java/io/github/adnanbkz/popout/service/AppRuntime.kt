@@ -8,6 +8,7 @@ import io.github.adnanbkz.popout.core.AppCatalog
 import io.github.adnanbkz.popout.core.CompanionBrain
 import io.github.adnanbkz.popout.core.FocusEngine
 import io.github.adnanbkz.popout.core.ShieldValidator
+import io.github.adnanbkz.popout.data.LatestOnlyWriter
 import io.github.adnanbkz.popout.data.LocalStore
 import io.github.adnanbkz.popout.model.AppThemeMode
 import io.github.adnanbkz.popout.model.BlockMode
@@ -20,13 +21,11 @@ import io.github.adnanbkz.popout.model.PetDescriptor
 import io.github.adnanbkz.popout.model.PetSize
 import io.github.adnanbkz.popout.model.Preset
 import io.github.adnanbkz.popout.model.Settings
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
 import java.io.File
 import java.util.UUID
 
@@ -36,9 +35,11 @@ import java.util.UUID
  */
 object AppRuntime {
 
-    private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    // One background lane for disk writes, so saves always land in order.
+    private val diskExecutor = Dispatchers.IO.limitedParallelism(1).asExecutor()
 
     private var store: LocalStore? = null
+    private var writer: LatestOnlyWriter<PersistedState>? = null
     private var appContext: Context? = null
     private var overlay: FloatingPetOverlay? = null
     private var initialized = false
@@ -63,6 +64,7 @@ object AppRuntime {
         appContext = appCtx
         val localStore = LocalStore(appCtx)
         store = localStore
+        writer = LatestOnlyWriter(diskExecutor) { snapshot -> localStore.save(snapshot) }
         _state.value = localStore.load()
         initialized = true
     }
@@ -95,10 +97,7 @@ object AppRuntime {
 
     private fun flushStateAsync(snapshot: PersistedState) {
         lastDiskFlushMs = System.currentTimeMillis()
-        val s = store ?: return
-        ioScope.launch {
-            s.save(snapshot)
-        }
+        writer?.submit(snapshot)
     }
 
     fun updateSettings(transform: (Settings) -> Settings) {

@@ -36,6 +36,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -411,6 +412,8 @@ private fun TimingSliderRow(
     onChanged: (Int) -> Unit
 ) {
     val palette = LocalPopOutPalette.current
+    // While dragging, only this local value changes; the setting is saved once, when the finger lifts.
+    var dragValue by remember(value) { mutableFloatStateOf(value.toFloat().coerceIn(range.start, range.endInclusive)) }
     Column {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -418,14 +421,18 @@ private fun TimingSliderRow(
         ) {
             Text(text = label, style = MaterialTheme.typography.bodyMedium, color = palette.textSecondary)
             Text(
-                text = "$value$unit",
+                text = "${dragValue.roundToInt()}$unit",
                 style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
                 color = palette.accent
             )
         }
         Slider(
-            value = value.toFloat().coerceIn(range.start, range.endInclusive),
-            onValueChange = { onChanged(it.roundToInt()) },
+            value = dragValue,
+            onValueChange = { dragValue = it },
+            onValueChangeFinished = {
+                val rounded = dragValue.roundToInt()
+                if (rounded != value) onChanged(rounded)
+            },
             valueRange = range,
             colors = SliderDefaults.colors(
                 thumbColor = palette.accent,
