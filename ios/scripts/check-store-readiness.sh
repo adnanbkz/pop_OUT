@@ -78,6 +78,14 @@ for lang in en es zh-Hans ar fr; do
   fi
 done
 
+# An empty launch colour shows a white screen before the dark default theme appears.
+launch_color="$(plutil -extract UILaunchScreen.UIColorName raw "$APP/Info.plist" 2>/dev/null)"
+if [ -n "$launch_color" ] && [ -d "$IOS_DIR/PopOut/Assets.xcassets/$launch_color.colorset" ]; then
+  pass "launch screen uses the $launch_color colour"
+else
+  fail "UILaunchScreen.UIColorName must name a colour set in Assets.xcassets"
+fi
+
 if [ "$problems" -gt 0 ]; then
   echo "$problems problem(s) found."
   exit 1
