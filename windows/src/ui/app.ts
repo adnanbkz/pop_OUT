@@ -91,6 +91,7 @@ import { Evaluator, type EvaluationResult } from '../shared/evaluation.ts';
 import { prefersReducedMotion, shouldWalkIn } from '../shared/motion.ts';
 import { mayShowScheduledMotivation, wantsMotivationTimer } from '../shared/motivation.ts';
 import { needsBusyCheck, planBubble, releaseHeld } from '../shared/quiet.ts';
+import { MAX_TRAY_RECENT, recentToStart, rememberTask, shortTask } from '../shared/recent.ts';
 import { keepNudgeMirror, type NudgeMirror } from '../shared/nudge.ts';
 import { createPetSyncer, fmtClock, petTimer } from '../shared/petsync.ts';
 import { buildShieldPlan, validateIpOrCidr } from '../shared/shield.ts';
@@ -848,8 +849,12 @@ function syncTray(now: number, force = false): void {
   if (!force && now - lastTraySync < 15_000) return;
   lastTraySync = now;
   const lang = state.settings.lang;
+  // With nothing running, the tray offers the last few tasks to start again in one click.
+  const recent = (state.recentTasks ?? [])
+    .slice(0, MAX_TRAY_RECENT)
+    .map((r) => t(lang, 'trayStartRecent', { task: shortTask(r.task), min: r.goalMin }));
   if (!session) {
-    void updateTrayState(`pop_OUT · ${t(lang, 'tagline')}`, lang, false, false);
+    void updateTrayState(`pop_OUT · ${t(lang, 'tagline')}`, lang, false, false, false, recent);
     return;
   }
   const live = liveFocusedMs(session, now, state.settings.idleMinutes);
@@ -858,13 +863,46 @@ function syncTray(now: number, force = false): void {
   const tip = session.done
     ? `pop_OUT · ${statusTxt}`
     : `pop_OUT · ${leftMin}${t(lang, 'minutesShort')} ${t(lang, 'remainingLabel')} · ${statusTxt}`;
-  void updateTrayState(tip, lang, session.status === 'paused', !session.done, nudgeMirror !== null);
+  void updateTrayState(
+    tip,
+    lang,
+    session.status === 'paused',
+    !session.done,
+    nudgeMirror !== null,
+    session.done ? recent : [],
+  );
+}
+
+/** Tray "Start “Report” · 25 min": the same task, preset and length as last time. */
+async function handleStartRecent(index: number): Promise<void> {
+  if (shieldBusy !== null || (session && !session.done)) return;
+  const saved = state.recentTasks?.[index];
+  const next = saved ? recentToStart(saved, state.settings.presets) : null;
+  if (!next) return;
+  if (session) await handleEndSession(true);
+  selectedPresetId = next.presetId;
+  $<HTMLInputElement>('taskInput').value = next.task;
+  $<HTMLInputElement>('goalInput').value = String(next.goalMin);
+  renderPresetPills();
+  await startNewSession(next.task, next.presetId, next.goalMin);
+}
+
+/** The task box suggests recent tasks (the browser's own autocomplete list, nothing sent anywhere). */
+function renderRecentTaskList(): void {
+  const options = (state.recentTasks ?? []).map((r) => {
+    const opt = document.createElement('option');
+    opt.value = r.task;
+    return opt;
+  });
+  $('recentTaskList').replaceChildren(...options);
 }
 
 async function startNewSession(task: string, presetId: string, goalMin: number): Promise<void> {
   const now = Date.now();
   state.lastPresetId = presetId;
   state.lastGoalMin = goalMin;
+  state.recentTasks = rememberTask(state.recentTasks, { task, presetId, goalMin });
+  renderRecentTaskList();
   await persist();
 
   if (state.settings.ambientSound !== 'off') {
@@ -2666,6 +2704,10 @@ function bindEvents(): void {
     btn.classList.remove('confirming');
     btn.textContent = t(state.settings.lang, 'clearHistory');
     state.history = [];
+    // Recent tasks are history too: "Reset local history" forgets them.
+    state.recentTasks = [];
+    renderRecentTaskList();
+    syncTray(Date.now(), true);
     await persist();
     renderInsights();
     renderSidebarCompanion();
@@ -2822,6 +2864,7 @@ async function init(): Promise<void> {
 
   selectedPresetId = state.lastPresetId || state.settings.presets[0]?.id || '';
   $<HTMLInputElement>('goalInput').value = String(state.lastGoalMin || 25);
+  renderRecentTaskList();
   document.querySelectorAll<HTMLButtonElement>('.dur-chip').forEach((chip) => {
     chip.classList.toggle('active', Number(chip.dataset.min) === (state.lastGoalMin || 25));
   });
@@ -2843,6 +2886,7 @@ async function init(): Promise<void> {
       if (cmd === 'restore-shield') void handleRestoreOsShield();
       if (cmd === 'dismiss-nudge') answerNudge();
       if (cmd === 'break5') handleBreak5();
+      if (cmd.startsWith('start:')) void handleStartRecent(Number(cmd.slice('start:'.length)));
     });
     await onOverlayAction((ev) => {
       // Answered on the pet: the copy in the main window and the tray goes too.

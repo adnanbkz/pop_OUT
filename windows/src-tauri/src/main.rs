@@ -160,6 +160,7 @@ fn update_tray(
         has_session,
         is_paused: is_paused.unwrap_or(false),
         has_nudge: has_nudge.unwrap_or(false),
+        recent: labels.recent.len().min(tray::MAX_RECENT),
     };
     tray::update_tray_state(&app, &tooltip, &labels, state)
 }

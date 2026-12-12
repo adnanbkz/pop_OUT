@@ -6,6 +6,7 @@ import { getCurrentWindow } from '@tauri-apps/api/window';
 import { defaultSettings, sessionForDisk } from './engine.ts';
 import { t } from './i18n.ts';
 import { prefersReducedMotion } from './motion.ts';
+import { cleanRecentTasks } from './recent.ts';
 import type {
   ActiveWindow,
   DesktopPetState,
@@ -124,6 +125,7 @@ function mergeState(base: PersistedState, saved: Partial<PersistedState>): Persi
     },
     customPets: Array.isArray(saved.customPets) ? saved.customPets : base.customPets,
     history: Array.isArray(saved.history) ? saved.history : base.history,
+    recentTasks: cleanRecentTasks(saved.recentTasks),
   };
 }
 
@@ -328,6 +330,7 @@ export async function updateTrayState(
   isPaused: boolean,
   hasSession: boolean,
   hasNudge = false,
+  recent: string[] = [],
 ): Promise<void> {
   if (!isTauriEnv()) return;
   await invoke('update_tray', {
@@ -341,6 +344,7 @@ export async function updateTrayState(
       dismissNudge: t(lang, 'trayDismissNudge'),
       break5: t(lang, 'trayBreak5'),
       quit: t(lang, 'trayQuit'),
+      recent,
     },
     hasSession,
     isPaused,
@@ -463,7 +467,15 @@ export async function onActiveWindowChanged(cb: (win: ActiveWindow) => void): Pr
   return listen<ActiveWindow>('win-active-changed', (e) => cb(e.payload));
 }
 
-export type TrayCommand = 'toggle-pause' | 'test-pop' | 'toggle-pet' | 'restore-shield' | 'dismiss-nudge' | 'break5';
+export type TrayCommand =
+  | 'toggle-pause'
+  | 'test-pop'
+  | 'toggle-pet'
+  | 'restore-shield'
+  | 'dismiss-nudge'
+  | 'break5'
+  /** Start recent task n again (see recent.ts). */
+  | `start:${number}`;
 
 export async function onTrayCommand(cb: (cmd: TrayCommand) => void): Promise<UnlistenFn> {
   if (!isTauriEnv()) return () => {};

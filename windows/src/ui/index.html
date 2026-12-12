@@ -202,12 +202,15 @@
               <input
                 id="taskInput"
                 aria-labelledby="focusHeading"
+                list="recentTaskList"
                 type="text"
                 maxlength="90"
                 required
                 autocomplete="off"
                 data-i18n-placeholder="taskPlaceholder"
               />
+              <!-- Filled with the last few tasks (recent.ts), kept on this PC only. -->
+              <datalist id="recentTaskList"></datalist>
               <kbd class="cmd-kbd" data-i18n="shortcutHint">Enter</kbd>
             </div>
 

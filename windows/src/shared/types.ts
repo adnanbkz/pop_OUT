@@ -275,4 +275,13 @@ export interface PersistedState {
   lastBankedSessionStart?: number;
   /** 2 = distraction stats never hold window titles (older history was scrubbed once on load). */
   historyFormat?: 2;
+  /** The last few tasks started, newest first, to start again in one click (see recent.ts). */
+  recentTasks?: RecentTask[];
+}
+
+/** A task the user ran before: what they typed, with which preset, for how long. */
+export interface RecentTask {
+  task: string;
+  presetId: string;
+  goalMin: number;
 }
