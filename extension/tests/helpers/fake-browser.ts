@@ -25,7 +25,7 @@ function fakeEvent(): FakeEvent {
   };
 }
 
-export type OptionalApi = 'idle' | 'notifications' | 'windows';
+export type OptionalApi = 'idle' | 'notifications' | 'windows' | 'commands';
 
 export interface BootOptions {
   /** Remove these APIs, like Safari (idle, notifications) or Firefox for Android (windows). */
@@ -74,6 +74,8 @@ export class FakeBrowser {
     reads: [] as string[],
     injected: [] as { tabId: number; text: string; mood: string; autoHide: number; sheetUrl: string }[],
     notified: [] as string[],
+    /** Messages sent to tabs that aren't a pop-up, e.g. the keyboard shortcut. */
+    tabMessages: [] as { tabId: number; msg: unknown }[],
     idleIntervals: [] as number[],
     optionsOpened: 0,
   };
@@ -136,7 +138,8 @@ export class FakeBrowser {
       },
       tabs: {
         query: async () => [{ ...self.tab }],
-        sendMessage: async (tabId: number, msg: { text: string; mood: string; autoHide: number; pet: { sheetUrl: string } }) => {
+        sendMessage: async (tabId: number, msg: { type: string; text: string; mood: string; autoHide: number; pet: { sheetUrl: string } }) => {
+          if (msg.type !== 'pop') return void self.log.tabMessages.push({ tabId, msg });
           const { text, mood, autoHide } = msg;
           self.log.injected.push({ tabId, text, mood, autoHide, sheetUrl: msg.pet.sheetUrl });
         },
@@ -158,6 +161,9 @@ export class FakeBrowser {
           if (!self.blockInjection) return Promise.resolve();
           return new Promise<void>((r) => (self.#releaseInjection = r));
         },
+      },
+      commands: {
+        onCommand: fakeEvent(),
       },
       notifications: {
         create: (o: { message: string }) => void self.log.notified.push(o.message),

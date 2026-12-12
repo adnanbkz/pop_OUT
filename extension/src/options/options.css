@@ -37,3 +37,4 @@ button.danger { color: var(--bad); }
 .petCard.active { border-color: var(--ok); box-shadow: 0 0 0 2px color-mix(in srgb, var(--ok) 30%, transparent); }
 .petCard .name { font-weight: 600; }
 pre { white-space: pre-wrap; max-height: 180px; overflow: auto; font-size: 12px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
+#keyboardHelp { margin-top: 10px; }

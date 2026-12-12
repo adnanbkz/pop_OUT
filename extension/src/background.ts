@@ -13,7 +13,7 @@ import { alarmPlan, forgetSites, newSession, nudgeStep, step, type AlarmPlan, ty
 import { hostOf } from './shared/match';
 import { bytesToBase64 } from './shared/pets';
 import { getPet, getSession, getSettings, saveSession } from './shared/storage';
-import type { Command, PopMessage, Session, Settings, Status, StoredPet } from './shared/types';
+import type { Command, PopMessage, Session, Settings, Status, StoredPet, TabMessage } from './shared/types';
 
 /** The once-a-minute alarm of older versions. Cleared on update. */
 const LEGACY_TICK = 'tick';
@@ -24,6 +24,7 @@ const LEGACY_TICK = 'tick';
 const idleApi = chrome.idle as typeof chrome.idle | undefined;
 const notifyApi = chrome.notifications as typeof chrome.notifications | undefined;
 const windowsApi = chrome.windows as typeof chrome.windows | undefined;
+const commandsApi = chrome.commands as typeof chrome.commands | undefined;
 
 // ---------- what is the user looking at right now? ----------
 
@@ -357,4 +358,13 @@ chrome.tabs.onUpdated.addListener((_id, info, tab) => {
   if (tab.active && info.url) void evaluate();
 });
 windowsApi?.onFocusChanged.addListener(() => void evaluate());
+// The keyboard shortcut that moves to the pet's buttons (see focusBubble in overlay.ts).
+commandsApi?.onCommand.addListener((command) => {
+  if (command !== 'focus-pet') return;
+  void chrome.tabs.query({ active: true, lastFocusedWindow: true }).then(async ([tab]) => {
+    if (tab?.id === undefined) return;
+    const msg: TabMessage = { type: 'focus-pet' };
+    await chrome.tabs.sendMessage(tab.id, msg).catch(() => undefined); // no pet on this page
+  });
+});
 idleApi?.onStateChanged.addListener(() => void evaluate());

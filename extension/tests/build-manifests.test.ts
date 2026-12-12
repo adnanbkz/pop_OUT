@@ -52,6 +52,8 @@ test('every build ships the en and es descriptions the manifest points to', (con
     assert.equal(manifest.default_locale, 'en');
     const wanted = [...JSON.stringify(manifest).matchAll(/__MSG_(\w+)__/g)].map((m) => m[1]);
     assert.ok(wanted.includes('extDescription'));
+    assert.ok(wanted.includes('focusPetCommand'), 'the shortcut has a translated description');
+    assert.equal(manifest.commands['focus-pet'].suggested_key.default, 'Alt+Shift+P');
     for (const locale of ['en', 'es']) {
       const file = join(dir, '_locales', locale, 'messages.json');
       assert.ok(existsSync(file), `${target}: ${locale} messages`);

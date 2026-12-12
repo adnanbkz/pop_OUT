@@ -12,5 +12,11 @@
   },
   "options_ui": { "page": "options/options.html", "open_in_tab": true },
   "permissions": ["storage", "tabs", "alarms", "idle", "scripting", "notifications"],
-  "host_permissions": ["<all_urls>"]
+  "host_permissions": ["<all_urls>"],
+  "commands": {
+    "focus-pet": {
+      "suggested_key": { "default": "Alt+Shift+P" },
+      "description": "__MSG_focusPetCommand__"
+    }
+  }
 }

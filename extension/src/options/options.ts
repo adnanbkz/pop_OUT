@@ -208,6 +208,17 @@ function renderAll(): void {
   void renderPets();
   updatePrompt();
   void showIncognitoTip();
+  void showKeyboardHelp();
+}
+
+/** The real shortcut (people can change it in the browser), or how to get one. */
+async function showKeyboardHelp(): Promise<void> {
+  const help = $('keyboardHelp');
+  const commands = await chrome.commands?.getAll?.().catch(() => undefined);
+  help.hidden = !commands;
+  if (!commands) return; // this browser has no extension shortcuts
+  const key = commands.find((c) => c.name === 'focus-pet')?.shortcut;
+  help.textContent = key ? tf(settings.lang, 'keyboardHelp', { key }) : t(settings.lang, 'keyboardHelpNoKey');
 }
 
 async function showIncognitoTip(): Promise<void> {

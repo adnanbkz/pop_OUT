@@ -115,3 +115,6 @@ export interface PopMessage {
   /** Auto-hide after this many seconds (0 = stay until closed). */
   autoHide: number;
 }
+
+/** Every message the background sends to a tab. "focus-pet" is the keyboard shortcut. */
+export type TabMessage = PopMessage | { type: 'focus-pet' };

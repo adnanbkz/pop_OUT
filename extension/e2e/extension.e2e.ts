@@ -63,6 +63,16 @@ async function open(url: string): Promise<Page> {
   return page;
 }
 
+/** The page's accessibility tree, as a screen reader gets it (closed shadow roots included). */
+async function axNodes(page: Page): Promise<{ role: string; name: string }[]> {
+  const cdp = await ctx.newCDPSession(page);
+  const { nodes } = (await cdp.send('Accessibility.getFullAXTree')) as {
+    nodes: { ignored: boolean; role?: { value: string }; name?: { value: string } }[];
+  };
+  await cdp.detach();
+  return nodes.filter((n) => !n.ignored).map((n) => ({ role: n.role?.value ?? '', name: n.name?.value ?? '' }));
+}
+
 before(async () => {
   profile = mkdtempSync(join(tmpdir(), 'pop-out-e2e-'));
   ctx = await chromium.launchPersistentContext(profile, {
@@ -167,6 +177,41 @@ test('websites cannot detect pop_OUT, and the pet still draws on a strict page',
   await page.close();
 });
 
+// EXT-09: the nudge used to be silent for screen readers and last in the page's tab order.
+test('screen readers hear the nudge, and the keyboard reaches it without losing its place', async () => {
+  const page = await open('https://www.youtube.com/watch?v=a11y');
+  await page.bringToFront();
+  await page.evaluate(() => {
+    const field = document.createElement('input');
+    field.id = 'comment';
+    document.body.append(field);
+    field.focus();
+  });
+  await probe.evaluate(() => chrome.runtime.sendMessage({ type: 'test-pop' }));
+  await waitFor('the pet', () => page.evaluate(() => !!document.querySelector('pop-out-pet')), Boolean);
+  await sleep(500); // the spoken text goes in just after the bubble appears
+  assert.equal(await page.evaluate(() => document.activeElement?.id), 'comment', 'the bubble does not take the focus');
+
+  const nodes = await axNodes(page);
+  const dialog = nodes.find((n) => n.role === 'alertdialog');
+  assert.ok(dialog && dialog.name.length > 10, `an alert dialog named by the message: ${JSON.stringify(dialog)}`);
+  const buttons = nodes.filter((n) => n.role === 'button').map((n) => n.name);
+  assert.ok(buttons.includes("I'm on it") && buttons.includes('5 min break'), buttons.join(', '));
+  assert.equal(nodes.filter((n) => n.role === 'StaticText' && n.name === dialog.name).length, 1, 'the message is read once');
+
+  // The shortcut's message (the browser's own key handling can't be driven from a test).
+  const sw = ctx.serviceWorkers()[0];
+  await sw.evaluate(async () => {
+    const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+    await chrome.tabs.sendMessage(tab.id!, { type: 'focus-pet' });
+  });
+  assert.equal(await page.evaluate(() => document.activeElement?.tagName), 'POP-OUT-PET', 'focus moved to the bubble');
+  await page.keyboard.press('Enter'); // "I'm on it"
+  await waitFor('the bubble to close', () => page.evaluate(() => !document.querySelector('pop-out-pet')), Boolean);
+  assert.equal(await page.evaluate(() => document.activeElement?.id), 'comment', 'focus went back to the field');
+  await page.close();
+});
+
 // EXT-14: the Kuma sheet (a 949 KB PNG) used to take 1.3 MB of storage; the 8th import filled it.
 test('an imported 1024×1280 sheet is stored as a small WebP with 192 px cells', async () => {
   const opt = await open(`chrome-extension://${extId}/options/options.html`);
@@ -267,6 +312,9 @@ test('a session: focus, nudge, welcome back, pause, resume, goal on time, stop',
   s = await waitFor('focus again', state, (v) => v.session?.status === 'focus');
   assert.equal(s.session.totalNudges, 1);
   await waitFor('welcome back', () => work.evaluate(() => !!document.querySelector('pop-out-pet')), Boolean);
+  await sleep(300);
+  const status = (await axNodes(work)).find((n) => n.role === 'status');
+  assert.ok(status, 'welcome back is a polite status for screen readers');
 
   await popup.click('#pauseBtn');
   s = await waitFor('paused', state, (v) => v.session?.status === 'paused');

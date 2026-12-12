@@ -397,3 +397,21 @@ test('the built-in pet travels inside the message, not as a link to an extension
   const png = readFileSync(new URL('../pets/pip/sprites.png', import.meta.url));
   assert.equal(Buffer.from(sheet.split(',')[1], 'base64').equals(png), true, 'byte for byte');
 });
+
+// ---------- EXT-09: the keyboard can reach the pet ----------
+
+test('the keyboard shortcut asks the active tab to move to the pet', async () => {
+  const fake = await bootBackground({ url: YOUTUBE });
+  fake.chrome.commands.onCommand.fire('focus-pet');
+  await fake.settle();
+  assert.deepEqual(fake.log.tabMessages, [{ tabId: 1, msg: { type: 'focus-pet' } }]);
+  fake.chrome.commands.onCommand.fire('something-else');
+  await fake.settle();
+  assert.equal(fake.log.tabMessages.length, 1);
+});
+
+test('a browser without keyboard shortcuts still runs the timer', async () => {
+  const fake = await bootBackground({ missing: ['commands'] });
+  assert.deepEqual(await start(fake), { ok: true });
+  assert.equal(fake.session.status, 'focus');
+});

@@ -76,6 +76,9 @@ const en = {
   storageFull: "There's no room left for another pet. Remove one you don't use and try again.",
   sheetTooBig: 'This picture has too much detail to store. Try one with a plain transparent background.',
   importFailed: "Couldn't add the pet.",
+  keyboardHelp: 'Keyboard: when your pet pops out, {key} moves to its buttons and Esc closes it.',
+  keyboardHelpNoKey:
+    "Keyboard: Esc closes your pet's bubble. To reach its buttons, give pop_OUT a shortcut in your browser's extension shortcuts.",
 } as const;
 
 export type Key = keyof typeof en;
@@ -154,6 +157,9 @@ const es: Record<Key, string> = {
   storageFull: 'No queda espacio para otra mascota. Quita una que no uses y vuelve a intentarlo.',
   sheetTooBig: 'Esta imagen tiene demasiado detalle para guardarla. Prueba con una de fondo transparente liso.',
   importFailed: 'No se pudo añadir la mascota.',
+  keyboardHelp: 'Teclado: cuando aparece tu mascota, {key} te lleva a sus botones y Esc la cierra.',
+  keyboardHelpNoKey:
+    'Teclado: Esc cierra el bocadillo de tu mascota. Para llegar a sus botones, dale un atajo a pop_OUT en los atajos de extensiones del navegador.',
 };
 
 const dict: Record<Lang, Record<Key, string>> = { en, es };
