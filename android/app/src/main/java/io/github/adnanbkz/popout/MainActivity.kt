@@ -2,6 +2,7 @@ package io.github.adnanbkz.popout
 
 import android.Manifest
 import android.content.Intent
+import android.content.res.Configuration
 import android.net.VpnService
 import android.os.Build
 import android.os.Bundle
@@ -135,6 +136,15 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         refreshPermissions()
+        // The phone's language, or pop_OUT's language in Android's settings, may have changed meanwhile.
+        AppRuntime.syncLanguage(this)
+    }
+
+    // Language changes are handled here instead of rebuilding the screen (the UI's text comes from
+    // the app's own tables), so the open tab and anything being typed are kept.
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        AppRuntime.syncLanguage(this)
     }
 
     private fun refreshPermissions() {

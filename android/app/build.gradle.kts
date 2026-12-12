@@ -98,6 +98,14 @@ android {
         error += setOf("IconColors", "MonochromeLauncherIcon")
     }
 
+    // Every install keeps all five languages: the app (and Android 13+'s per-app setting) can switch
+    // to a language that isn't the phone's, and the translated strings are only a few kilobytes.
+    bundle {
+        language {
+            enableSplit = false
+        }
+    }
+
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"

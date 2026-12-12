@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="vpn_service_name">Escudo de Foco de pop_OUT</string>
+    <string name="notif_channel_session">Sesión de foco activa</string>
+    <string name="notif_channel_session_desc">Muestra tu temporizador de foco mientras hay una sesión en curso.</string>
+    <string name="notif_channel_nudge">Avisos de tu mascota</string>
+    <string name="notif_channel_nudge_desc">Avisos suaves cuando te desvías a una app que distrae.</string>
+</resources>

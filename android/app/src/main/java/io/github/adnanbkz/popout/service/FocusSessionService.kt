@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ServiceInfo
+import android.content.res.Configuration
 import android.os.Build
 import android.os.PowerManager
 import android.os.SystemClock
@@ -64,14 +65,22 @@ class FocusSessionService : LifecycleService() {
                         armDeadlineScheduler()
                     }
                 }
+                // The phone's language changed: the notification follows (when the app follows the phone).
+                Intent.ACTION_LOCALE_CHANGED -> AppRuntime.syncLanguage(this@FocusSessionService)
             }
         }
+    }
+
+    // Android's per-app language changed while a session runs (Android 13+).
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        AppRuntime.syncLanguage(this)
     }
 
     override fun onCreate() {
         super.onCreate()
         AppRuntime.ensureInit(this)
-        ensureChannels()
+        ensureChannels(this)
         registerScreenReceiver()
     }
 
@@ -144,6 +153,7 @@ class FocusSessionService : LifecycleService() {
             addAction(Intent.ACTION_SCREEN_OFF)
             addAction(Intent.ACTION_SCREEN_ON)
             addAction(Intent.ACTION_USER_PRESENT)
+            addAction(Intent.ACTION_LOCALE_CHANGED)
         }
         ContextCompat.registerReceiver(
             this,
@@ -343,27 +353,6 @@ class FocusSessionService : LifecycleService() {
         nm.notify(NOTIF_ID_NUDGE, notif)
     }
 
-    private fun ensureChannels() {
-        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        val sessionCh = NotificationChannel(
-            CHANNEL_SESSION,
-            getString(R.string.notif_channel_session),
-            NotificationManager.IMPORTANCE_LOW
-        ).apply {
-            description = getString(R.string.notif_channel_session_desc)
-            setShowBadge(false)
-        }
-        val nudgeCh = NotificationChannel(
-            CHANNEL_NUDGE,
-            getString(R.string.notif_channel_nudge),
-            NotificationManager.IMPORTANCE_HIGH
-        ).apply {
-            description = getString(R.string.notif_channel_nudge_desc)
-        }
-        nm.createNotificationChannel(sessionCh)
-        nm.createNotificationChannel(nudgeCh)
-    }
-
     companion object {
         const val ACTION_START = "io.github.adnanbkz.popout.session.START"
         const val ACTION_STOP = "io.github.adnanbkz.popout.session.STOP"
@@ -375,6 +364,32 @@ class FocusSessionService : LifecycleService() {
         private const val CHANNEL_NUDGE = "popout_companion_nudge"
         private const val NOTIF_ID_SESSION = 1001
         private const val NOTIF_ID_NUDGE = 1002
+
+        /**
+         * Creates the notification channels, or renames them after a language change, so Android's
+         * notification settings list them in the app's language.
+         */
+        fun ensureChannels(context: Context) {
+            val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            val res = AppLanguage.localized(context, AppRuntime.state.value.settings.lang)
+            val sessionCh = NotificationChannel(
+                CHANNEL_SESSION,
+                res.getString(R.string.notif_channel_session),
+                NotificationManager.IMPORTANCE_LOW
+            ).apply {
+                description = res.getString(R.string.notif_channel_session_desc)
+                setShowBadge(false)
+            }
+            val nudgeCh = NotificationChannel(
+                CHANNEL_NUDGE,
+                res.getString(R.string.notif_channel_nudge),
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = res.getString(R.string.notif_channel_nudge_desc)
+            }
+            nm.createNotificationChannel(sessionCh)
+            nm.createNotificationChannel(nudgeCh)
+        }
 
         fun start(context: Context) {
             val intent = Intent(context, FocusSessionService::class.java).apply {

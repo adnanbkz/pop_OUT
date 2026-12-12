@@ -31,6 +31,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.adnanbkz.popout.core.FocusEngine
 import io.github.adnanbkz.popout.core.InsightsSummary
+import io.github.adnanbkz.popout.core.LanguageResolver
+import io.github.adnanbkz.popout.ui.theme.LocalLang
 import io.github.adnanbkz.popout.ui.theme.LocalPopOutPalette
 import io.github.adnanbkz.popout.ui.theme.tr
 import kotlin.math.max
@@ -38,6 +40,7 @@ import kotlin.math.max
 @Composable
 fun InsightsScreen(insights: InsightsSummary) {
     val palette = LocalPopOutPalette.current
+    val lang = LocalLang.current
     val scroll = rememberScrollState()
 
     Column(
@@ -145,7 +148,7 @@ fun InsightsScreen(insights: InsightsSummary) {
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = pt.dayShort,
+                                text = LanguageResolver.shortDay(pt.date.dayOfWeek, lang),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = if (isToday) palette.accent else palette.textMuted
                             )

@@ -10,6 +10,7 @@ import io.github.adnanbkz.popout.core.CompanionBrain
 import io.github.adnanbkz.popout.core.FocusEngine
 import io.github.adnanbkz.popout.core.I18n
 import io.github.adnanbkz.popout.core.ForegroundChange
+import io.github.adnanbkz.popout.core.LanguageResolver
 import io.github.adnanbkz.popout.core.PresetRules
 import io.github.adnanbkz.popout.core.ShieldValidator
 import io.github.adnanbkz.popout.core.TickEffect
@@ -110,7 +111,10 @@ object AppRuntime {
         bootCount = ForegroundTracker.bootCount(appCtx)
         trackingAllowed = PermissionsHelper.hasUsageStatsPermission(appCtx)
         val loaded = localStore.load()
-        _state.value = loaded.copy(runningSession = null)
+        // Follow the phone's language (or Android's per-app setting) from the very first screen.
+        val synced = loaded.copy(settings = languageSynced(appCtx, loaded.settings), runningSession = null)
+        _state.value = synced
+        if (synced.settings != loaded.settings) persistNow()
         // A session that was running when the app was killed (or the phone restarted) carries on.
         loaded.runningSession?.takeIf { it.active }?.let { saved ->
             val now = now()
@@ -184,7 +188,38 @@ object AppRuntime {
         refreshOverlayIfVisible()
     }
 
-    fun setLanguage(lang: Lang) = updateSettings { it.copy(lang = lang) }
+    private fun languageSynced(context: Context, settings: Settings): Settings =
+        LanguageResolver.sync(settings, AppLanguage.platformTag(context), AppLanguage.deviceTags(context))
+
+    /**
+     * Re-reads the phone's languages and Android's per-app language; called when pop_OUT comes back
+     * to the screen and when Android says the language changed. Saves only if something changed.
+     */
+    fun syncLanguage(context: Context) {
+        ensureInit(context)
+        val before = _state.value.settings
+        val after = languageSynced(context.applicationContext, before)
+        if (after == before) return
+        updateSettings { languageSynced(context.applicationContext, it) }
+        if (after.lang != before.lang) onLanguageChanged(context.applicationContext)
+    }
+
+    /** The user picked a language in the app; null means "follow the phone". */
+    fun setLanguage(choice: Lang?) {
+        val ctx = appContext ?: return
+        val before = _state.value.settings.lang
+        updateSettings {
+            LanguageResolver.choose(it, choice, AppLanguage.deviceTags(ctx), AppLanguage.platformSupported)
+        }
+        AppLanguage.pushToPlatform(ctx, _state.value.settings.langSystemTag)
+        if (_state.value.settings.lang != before) onLanguageChanged(ctx)
+    }
+
+    /** Text Android shows for pop_OUT outside the app follows the new language too. */
+    private fun onLanguageChanged(context: Context) {
+        FocusSessionService.ensureChannels(context)
+        if (_session.value.active) FocusSessionService.nudgeWake(context)
+    }
 
     fun setTheme(theme: AppThemeMode) = updateSettings { it.copy(theme = theme) }
 

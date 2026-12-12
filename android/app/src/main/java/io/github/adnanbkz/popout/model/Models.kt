@@ -2,12 +2,23 @@ package io.github.adnanbkz.popout.model
 
 import io.github.adnanbkz.popout.core.ShieldMode
 
-enum class Lang(val code: String, val nativeName: String, val isRtl: Boolean) {
-    EN("en", "English", false),
-    ZH("zh", "中文", false),
-    ES("es", "Español", false),
-    AR("ar", "العربية", true),
-    FR("fr", "Français", false);
+/**
+ * [localeTag] is what Android's per-app language setting stores (and what dates are formatted
+ * with). [latinScript] is false for scripts that break apart with the tight letter spacing used
+ * on Latin headlines (Arabic letters join, Chinese has no letter spacing at all).
+ */
+enum class Lang(
+    val code: String,
+    val nativeName: String,
+    val isRtl: Boolean,
+    val localeTag: String,
+    val latinScript: Boolean
+) {
+    EN("en", "English", false, "en", true),
+    ZH("zh", "中文", false, "zh-Hans", false),
+    ES("es", "Español", false, "es", true),
+    AR("ar", "العربية", true, "ar", false),
+    FR("fr", "Français", false, "fr", true);
 
     companion object {
         fun fromCode(code: String?): Lang =
@@ -102,7 +113,15 @@ data class PetDescriptor(
 )
 
 data class Settings(
+    /** The language the app shows right now (worked out from [langAuto] and the phone's languages). */
     val lang: Lang = Lang.EN,
+    /** True (the default) to follow the phone's language; false once the user picks one. */
+    val langAuto: Boolean = true,
+    /**
+     * The per-app language Android held the last time we looked ("" for none). If it differs now,
+     * the user changed it in Android's settings, and that choice wins (see LanguageResolver).
+     */
+    val langSystemTag: String = "",
     val theme: AppThemeMode = AppThemeMode.OBSIDIAN,
     val petId: String = "pip",
     val graceSec: Int = 8,

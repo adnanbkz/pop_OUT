@@ -16,10 +16,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -50,6 +53,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.core.net.toUri
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -69,7 +75,7 @@ import kotlin.math.roundToInt
 fun SettingsScreen(
     state: PersistedState,
     permissions: PermissionSnapshot,
-    onSetLanguage: (Lang) -> Unit,
+    onSetLanguage: (Lang?) -> Unit,
     onSetTheme: (AppThemeMode) -> Unit,
     onUpdateSettings: ((Settings) -> Settings) -> Unit,
     onRequestOverlayPermission: () -> Unit,
@@ -98,7 +104,7 @@ fun SettingsScreen(
             color = palette.textPrimary
         )
 
-        // 5 World Languages (EN, ZH, ES, AR RTL, FR)
+        // "Device language" (the default) plus the 5 languages: EN, ZH, ES, AR (RTL), FR.
         Surface(
             shape = RoundedCornerShape(20.dp),
             color = palette.surface,
@@ -112,35 +118,47 @@ fun SettingsScreen(
                 Text(
                     text = tr("settings_language"),
                     style = MaterialTheme.typography.titleMedium,
-                    color = palette.textPrimary
+                    color = palette.textPrimary,
+                    modifier = Modifier.semantics { heading() }
                 )
+                val choices: List<Pair<Lang?, String>> =
+                    listOf<Pair<Lang?, String>>(null to tr("settings_lang_device")) + Lang.entries.map { it to it.nativeName }
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.selectableGroup()
                 ) {
-                    Lang.entries.forEach { lang ->
-                        val active = state.settings.lang == lang
+                    choices.forEach { (lang, label) ->
+                        val active = if (lang == null) state.settings.langAuto else !state.settings.langAuto && state.settings.lang == lang
                         Surface(
                             shape = CircleShape,
                             color = if (active) palette.accent else palette.surfaceElevated,
                             border = BorderStroke(1.dp, if (active) palette.accent else palette.border),
                             modifier = Modifier
-                                .height(40.dp)
+                                .heightIn(min = 48.dp)
                                 .clip(CircleShape)
-                                .clickable { onSetLanguage(lang) }
+                                .selectable(selected = active, role = Role.RadioButton) { onSetLanguage(lang) }
                         ) {
                             Box(
                                 modifier = Modifier.padding(horizontal = 16.dp),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
-                                    text = lang.nativeName,
+                                    text = label,
                                     style = MaterialTheme.typography.labelLarge,
                                     color = if (active) palette.onAccent else palette.textPrimary
                                 )
                             }
                         }
                     }
+                }
+                if (state.settings.langAuto) {
+                    // Says which language "Device language" turned out to be.
+                    Text(
+                        text = tr("settings_lang_device_hint").replace("{lang}", state.settings.lang.nativeName),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = palette.textMuted
+                    )
                 }
             }
         }

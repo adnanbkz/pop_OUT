@@ -35,6 +35,8 @@ object StateCodec {
             "settings",
             JSONObject().apply {
                 put("lang", s.lang.code)
+                put("langAuto", s.langAuto)
+                put("langSystemTag", s.langSystemTag)
                 put("theme", s.theme.id)
                 put("petId", s.petId)
                 put("graceSec", s.graceSec)
@@ -205,8 +207,13 @@ object StateCodec {
             val root = JSONObject(raw)
             val sObj = root.optJSONObject("settings")
             val settings = if (sObj != null) {
+                val lang = Lang.fromCode(sObj.optString("lang", "en"))
                 Settings(
-                    lang = Lang.fromCode(sObj.optString("lang", "en")),
+                    lang = lang,
+                    // Older files have no "langAuto". English was their default, so English means
+                    // "never picked" and now follows the phone; any other language was picked.
+                    langAuto = if (sObj.has("langAuto")) sObj.optBoolean("langAuto", true) else lang == Lang.EN,
+                    langSystemTag = sObj.optString("langSystemTag", ""),
                     theme = AppThemeMode.fromId(sObj.optString("theme", "obsidian")),
                     petId = sObj.optString("petId", "pip").ifBlank { "pip" },
                     graceSec = sObj.optInt("graceSec", 8).coerceIn(2, 60),

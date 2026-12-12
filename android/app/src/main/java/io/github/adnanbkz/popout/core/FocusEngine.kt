@@ -49,9 +49,10 @@ data class TickResult(
     val addedFocusedSec: Int
 )
 
+/** One day of the chart. The weekday name is formatted by the UI, in the app's language. */
 data class DayBarPoint(
     val dateKey: String,
-    val dayShort: String,
+    val date: LocalDate,
     val focusedSec: Int,
     val sessions: Int
 )
@@ -769,10 +770,9 @@ object FocusEngine {
             st?.distractions?.forEach { (app, c) ->
                 distractAgg[app] = (distractAgg[app] ?: 0) + c
             }
-            val shortLabel = d.dayOfWeek.name.take(2).lowercase().replaceFirstChar { it.uppercaseChar() }
             bars += DayBarPoint(
                 dateKey = key,
-                dayShort = shortLabel,
+                date = d,
                 focusedSec = sec,
                 sessions = st?.sessionsCompleted ?: 0
             )

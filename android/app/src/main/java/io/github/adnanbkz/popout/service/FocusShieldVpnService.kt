@@ -6,6 +6,7 @@ import android.net.VpnService
 import android.os.ParcelFileDescriptor
 import android.system.ErrnoException
 import android.system.OsConstants
+import io.github.adnanbkz.popout.R
 import io.github.adnanbkz.popout.core.ShieldMode
 import io.github.adnanbkz.popout.core.ShieldPlanner
 import io.github.adnanbkz.popout.core.ShieldValidator
@@ -119,7 +120,7 @@ class FocusShieldVpnService : VpnService() {
             val hasIpv6 = ipRoutes.any { it.isIpv6 }
 
             val builder = Builder()
-                .setSession("pop_OUT Focus Shield")
+                .setSession(sessionName())
                 .setMtu(1500)
                 .setBlocking(true)
 
@@ -162,7 +163,7 @@ class FocusShieldVpnService : VpnService() {
     private fun buildPerAppOfflineBlackholeTun(blockedApps: List<String>): ParcelFileDescriptor? {
         return try {
             val builder = Builder()
-                .setSession("pop_OUT Focus Shield")
+                .setSession(sessionName())
                 .setMtu(1500)
                 .setBlocking(true)
                 .addAddress(TUN_IPV4_LOCAL, 30)
@@ -227,6 +228,10 @@ class FocusShieldVpnService : VpnService() {
         readerThread = null
         _status.value = ShieldRuntimeStatus(vpnActive = false)
     }
+
+    /** The name Android shows for the VPN, in the app's language. */
+    private fun sessionName(): String =
+        AppLanguage.localized(this, AppRuntime.state.value.settings.lang).getString(R.string.vpn_service_name)
 
     companion object {
         const val ACTION_START = "io.github.adnanbkz.popout.vpn.START"

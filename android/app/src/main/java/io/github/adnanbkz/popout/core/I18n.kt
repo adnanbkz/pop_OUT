@@ -207,7 +207,9 @@ object I18n {
         "presets_delete_confirm_title" to "Delete “{name}”?",
         "presets_delete_confirm_body" to "Its app lists, IP list and shield level are removed. This can't be undone.",
         "settings_restore_confirm_title" to "End the session and restore?",
-        "settings_restore_confirm_body" to "This turns Full Shield off and ends your focus session now. Use it if an app or your connection seems stuck."
+        "settings_restore_confirm_body" to "This turns Full Shield off and ends your focus session now. Use it if an app or your connection seems stuck.",
+        "settings_lang_device" to "Device language",
+        "settings_lang_device_hint" to "Following your phone: {lang}"
     )
 
     private val es: Map<String, String> = mapOf(
@@ -405,7 +407,9 @@ object I18n {
         "presets_delete_confirm_title" to "¿Eliminar «{name}»?",
         "presets_delete_confirm_body" to "Se eliminan sus listas de apps, su lista de IP y su nivel de escudo. No se puede deshacer.",
         "settings_restore_confirm_title" to "¿Terminar la sesión y restaurar?",
-        "settings_restore_confirm_body" to "Esto apaga el Escudo Total y termina tu sesión de foco ahora. Úsalo si una app o tu conexión parecen bloqueadas."
+        "settings_restore_confirm_body" to "Esto apaga el Escudo Total y termina tu sesión de foco ahora. Úsalo si una app o tu conexión parecen bloqueadas.",
+        "settings_lang_device" to "Idioma del dispositivo",
+        "settings_lang_device_hint" to "Según tu teléfono: {lang}"
     )
 
     private val zh: Map<String, String> = mapOf(
@@ -603,7 +607,9 @@ object I18n {
         "presets_delete_confirm_title" to "删除“{name}”？",
         "presets_delete_confirm_body" to "它的应用列表、IP 列表和护盾级别都会被删除。此操作无法撤销。",
         "settings_restore_confirm_title" to "结束专注并恢复？",
-        "settings_restore_confirm_body" to "这会关闭全面护盾并立即结束本次专注。当某个应用或网络连接似乎卡住时使用。"
+        "settings_restore_confirm_body" to "这会关闭全面护盾并立即结束本次专注。当某个应用或网络连接似乎卡住时使用。",
+        "settings_lang_device" to "跟随手机",
+        "settings_lang_device_hint" to "当前跟随手机：{lang}"
     )
 
     private val ar: Map<String, String> = mapOf(
@@ -801,7 +807,9 @@ object I18n {
         "presets_delete_confirm_title" to "حذف «{name}»؟",
         "presets_delete_confirm_body" to "ستُحذف قوائم التطبيقات وقائمة عناوين IP ومستوى الدرع الخاصة به. لا يمكن التراجع عن ذلك.",
         "settings_restore_confirm_title" to "إنهاء الجلسة والاستعادة؟",
-        "settings_restore_confirm_body" to "سيؤدي هذا إلى إيقاف الدرع الشامل وإنهاء جلسة التركيز الآن. استخدمه إذا بدا أن تطبيقًا أو اتصالك عالق."
+        "settings_restore_confirm_body" to "سيؤدي هذا إلى إيقاف الدرع الشامل وإنهاء جلسة التركيز الآن. استخدمه إذا بدا أن تطبيقًا أو اتصالك عالق.",
+        "settings_lang_device" to "لغة الجهاز",
+        "settings_lang_device_hint" to "حسب لغة هاتفك: {lang}"
     )
 
     private val fr: Map<String, String> = mapOf(
@@ -999,7 +1007,9 @@ object I18n {
         "presets_delete_confirm_title" to "Supprimer « {name} » ?",
         "presets_delete_confirm_body" to "Ses listes d'apps, sa liste d'IP et son niveau de bouclier sont supprimés. C'est irréversible.",
         "settings_restore_confirm_title" to "Terminer la session et rétablir ?",
-        "settings_restore_confirm_body" to "Cela coupe le Bouclier Total et termine votre session de focus maintenant. À utiliser si une app ou votre connexion semble bloquée."
+        "settings_restore_confirm_body" to "Cela coupe le Bouclier Total et termine votre session de focus maintenant. À utiliser si une app ou votre connexion semble bloquée.",
+        "settings_lang_device" to "Langue de l'appareil",
+        "settings_lang_device_hint" to "Suit votre téléphone : {lang}"
     )
 
     private val tables: Map<Lang, Map<String, String>> = mapOf(
