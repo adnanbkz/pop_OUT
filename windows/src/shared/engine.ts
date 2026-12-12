@@ -72,8 +72,13 @@ export function createSession(presetId: string, task: string, goalMin: number, n
   };
 }
 
-export function pauseSession(session: Session, minutes: number | null, now: number): Session {
-  const banked = bankTime(session, now);
+export function pauseSession(
+  session: Session,
+  minutes: number | null,
+  now: number,
+  idleMinutes = DEFAULT_IDLE_MINUTES,
+): Session {
+  const banked = bankTime(session, now, 0, idleMinutes);
   return {
     ...banked,
     status: 'paused',
@@ -104,9 +109,31 @@ export function allowTargetInSession(session: Session, target: string): Session 
   };
 }
 
-function bankTime(session: Session, now: number, excludeInactiveMs = 0): Session {
+const DEFAULT_IDLE_MINUTES = 5;
+
+/**
+ * Longest gap between two evaluations that can still be real, watched activity.
+ * While focused or distracted the app always has an idle check scheduled at most
+ * idleMinutes away, so a longer gap means the PC slept (or the app was frozen):
+ * nobody saw that time, so it must not count. The extra 90 s absorbs late timers.
+ */
+export function maxObservedGapMs(idleMinutes: number): number {
+  return Math.max(1, idleMinutes) * 60_000 + 90_000;
+}
+
+function bankTime(
+  session: Session,
+  now: number,
+  excludeInactiveMs = 0,
+  idleMinutes = DEFAULT_IDLE_MINUTES,
+): Session {
   const rawDelta = Math.max(0, now - session.lastTick);
   const delta = Math.max(0, rawDelta - Math.max(0, excludeInactiveMs));
+  if (delta > maxObservedGapMs(idleMinutes)) {
+    // Longer than anything we could have watched: the PC slept or the app was frozen.
+    // Skip the whole span rather than guess how much of it was work.
+    return { ...session, lastTick: now };
+  }
   if (session.status === 'focus') {
     return { ...creditFocus(session, session.lastTick, delta), lastTick: now };
   }
@@ -162,11 +189,12 @@ export function evaluateTick(
     return { session: prevSession, events: [], justCompleted: false, shieldIntercept: null, recordAllowed: false };
   }
 
-  // Exclude idle/suspended time before banking focus or distraction time so waking
-  // Windows from sleep or inactivity never inflates focusedMs or falsely completes a session.
+  // Exclude idle time (no input past the threshold) before banking, and skip gaps longer than
+  // any deadline we schedule (sleep/suspend). Waking the PC must never count the night as focus,
+  // whichever path (timer or OS window event) runs the first evaluation after wake.
   const idleThresholdSec = Math.max(1, settings.idleMinutes) * 60;
   const excludeInactiveMs = win && win.idleSeconds >= idleThresholdSec ? win.idleSeconds * 1000 : 0;
-  let s = bankTime(prevSession, now, excludeInactiveMs);
+  let s = bankTime(prevSession, now, excludeInactiveMs, settings.idleMinutes);
   const events: BrainEvent[] = [];
 
   // Auto-resume timed breaks (e.g. 5-minute break finished)
@@ -318,12 +346,21 @@ export function nextDeadlineMs(
     return { delayMs: Math.max(250, session.pausedUntil - now), checkIdle: false };
   }
 
+  const idleThresholdMs = Math.max(1, settings.idleMinutes) * 60_000;
+  const lastIdleMs = Math.max(0, (win?.idleSeconds ?? 0) * 1000);
+  // Focus and distraction both keep an idle check within idleMinutes. That notices a user who
+  // walked away (no endless nudges to an empty chair) and bounds the gap maxObservedGapMs relies on.
+  const remainingToIdle = Math.max(1_000, idleThresholdMs - lastIdleMs);
+
   if (session.status === 'distracted') {
     const waitMs =
       session.lastNudgeAt === null
         ? session.since + Math.max(5, settings.graceSeconds) * 1000 - now
         : session.lastNudgeAt + Math.max(15, settings.nudgeRepeatSeconds) * 1000 - now;
-    return { delayMs: Math.max(250, waitMs), checkIdle: false };
+    const nudgeIn = Math.max(250, waitMs);
+    return nudgeIn <= remainingToIdle
+      ? { delayMs: nudgeIn, checkIdle: false }
+      : { delayMs: remainingToIdle, checkIdle: true };
   }
 
   if (session.status === 'idle') {
@@ -333,15 +370,11 @@ export function nextDeadlineMs(
 
   if (session.status === 'focus') {
     const goalMs = session.goalMin * 60_000;
-    const live = liveFocusedMs(session, now);
+    const live = liveFocusedMs(session, now, settings.idleMinutes);
     const remainingToGoal = Math.max(250, goalMs - live);
     const nextMsIdx = session.lastMilestone + 1;
     const nextMilestoneTarget = nextMsIdx <= 3 ? (goalMs * nextMsIdx) / 4 : goalMs;
     const remainingToMilestone = Math.max(250, nextMilestoneTarget - live);
-
-    const idleThresholdMs = Math.max(1, settings.idleMinutes) * 60_000;
-    const lastIdleMs = Math.max(0, (win?.idleSeconds ?? 0) * 1000);
-    const remainingToIdle = Math.max(1_000, idleThresholdMs - lastIdleMs);
 
     const soonest = Math.min(remainingToGoal, remainingToMilestone, remainingToIdle);
     return { delayMs: soonest, checkIdle: soonest === remainingToIdle };
@@ -350,10 +383,27 @@ export function nextDeadlineMs(
   return null;
 }
 
-export function liveFocusedMs(session: Session, now: number): number {
+export function liveFocusedMs(session: Session, now: number, idleMinutes = DEFAULT_IDLE_MINUTES): number {
   if (session.done) return session.goalMin * 60_000;
-  const extra = session.status === 'focus' ? Math.max(0, now - session.lastTick) : 0;
+  const gap = Math.max(0, now - session.lastTick);
+  // Same rule as banking: right after a wake, don't show the sleep as focus.
+  const extra = session.status === 'focus' && gap <= maxObservedGapMs(idleMinutes) ? gap : 0;
   return Math.min(session.goalMin * 60_000, session.focusedMs + extra);
+}
+
+/**
+ * Bank time up to `at` without re-evaluating the window. Used just before the PC sleeps or
+ * the app quits, so the minutes up to that moment are kept and saved.
+ */
+export function checkpointSession(session: Session, settings: Settings, at: number): Session {
+  if (session.done || at <= session.lastTick) return session;
+  return bankTime(session, at, 0, settings.idleMinutes);
+}
+
+/** After a wake from sleep: the time since the last bank was not watched, so count none of it. */
+export function skipUnobservedTime(session: Session, now: number): Session {
+  if (session.done || now <= session.lastTick) return session;
+  return { ...session, lastTick: now };
 }
 
 export function focusScorePercent(session: Session): number {

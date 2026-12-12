@@ -2,16 +2,20 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   allowTargetInSession,
+  checkpointSession,
   computeInsights,
   createSession,
   defaultSettings,
   evaluateTick,
   focusScorePercent,
+  liveFocusedMs,
+  maxObservedGapMs,
   mergeSessionIntoHistory,
   nextDeadlineMs,
   pauseSession,
   resumeSession,
   secondsUntilNudge,
+  skipUnobservedTime,
 } from '../src/shared/engine.ts';
 import type { ActiveWindow } from '../src/shared/types.ts';
 
@@ -164,4 +168,63 @@ test('schedules exact event-driven deadlines without background polling', () => 
   assert.ok(distDl);
   assert.equal(distDl.delayMs, 20_000);
   assert.equal(distDl.checkIdle, false);
+});
+
+test('wake from sleep does not bank sleeping time, even when a window event runs first', () => {
+  // Woken by a key press: Windows reports almost no idle time, so only the gap length shows the sleep.
+  const settings = { ...defaultSettings('en'), idleMinutes: 5 };
+  const t0 = 1_700_000_000_000;
+  let s = createSession('project', 'Night shift', 50, t0);
+  s = evaluateTick(s, settings, win('Code.exe', 'main.rs - Visual Studio Code', 0), t0).session;
+  assert.equal(s.status, 'focus');
+
+  const out = evaluateTick(s, settings, win('LockApp.exe', '', 2), t0 + 8 * 3_600_000);
+  assert.equal(out.justCompleted, false);
+  assert.equal(out.session.done, false);
+  assert.ok(out.session.focusedMs <= settings.idleMinutes * 60_000 + 60_000);
+  assert.equal(out.session.focusedMs, 0);
+  // The live clock doesn't flash the sleep as focus before the next evaluation either.
+  assert.equal(liveFocusedMs(s, t0 + 8 * 3_600_000, settings.idleMinutes), 0);
+  // Pausing straight after waking doesn't bank the night.
+  assert.equal(pauseSession(s, null, t0 + 8 * 3_600_000, settings.idleMinutes).focusedMs, 0);
+});
+
+test('normal deadlines and late timers stay inside the watched-gap bound', () => {
+  const settings = { ...defaultSettings('en'), idleMinutes: 5 };
+  const t0 = 1_700_000_000_000;
+  let s = createSession('project', 'Steady', 50, t0);
+  s = evaluateTick(s, settings, win('Code.exe', 'VS Code', 0), t0).session;
+  const dl = nextDeadlineMs(s, settings, win('Code.exe', 'VS Code', 0), t0);
+  assert.ok(dl && dl.delayMs <= 5 * 60_000);
+  // A background timer that fires a minute late still counts in full.
+  const late = t0 + dl.delayMs + 60_000;
+  assert.ok(late - t0 <= maxObservedGapMs(settings.idleMinutes));
+  s = evaluateTick(s, settings, win('Code.exe', 'VS Code', 1), late).session;
+  assert.equal(s.focusedMs, dl.delayMs + 60_000);
+});
+
+test('distracted sessions keep an idle check so nudges stop for an empty chair', () => {
+  const settings = { ...defaultSettings('en'), graceSeconds: 30, nudgeRepeatSeconds: 600, idleMinutes: 2 };
+  const t0 = 1_700_000_000_000;
+  let s = createSession('project', 'Read', 25, t0);
+  s = evaluateTick(s, settings, win('Discord.exe', 'Discord', 0), t0).session;
+  s = evaluateTick(s, settings, win('Discord.exe', 'Discord', 0), t0 + 31_000).session;
+  assert.equal(s.totalNudges, 1);
+  // Next nudge is 10 min away, but the idle check (2 min) comes first.
+  const dl = nextDeadlineMs(s, settings, win('Discord.exe', 'Discord', 0), t0 + 31_000);
+  assert.ok(dl);
+  assert.equal(dl.checkIdle, true);
+  assert.equal(dl.delayMs, 2 * 60_000);
+});
+
+test('checkpoint before sleep keeps the minutes up to that moment, resume skips the sleep', () => {
+  const settings = { ...defaultSettings('en'), idleMinutes: 5 };
+  const t0 = 1_700_000_000_000;
+  let s = createSession('project', 'Lid closes', 50, t0);
+  s = evaluateTick(s, settings, win('Code.exe', 'VS Code', 0), t0).session;
+  s = checkpointSession(s, settings, t0 + 3 * 60_000);
+  assert.equal(s.focusedMs, 3 * 60_000);
+  s = skipUnobservedTime(s, t0 + 3 * 3_600_000);
+  s = evaluateTick(s, settings, win('Code.exe', 'VS Code', 0), t0 + 3 * 3_600_000 + 10_000).session;
+  assert.equal(s.focusedMs, 3 * 60_000 + 10_000);
 });

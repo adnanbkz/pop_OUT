@@ -98,7 +98,6 @@ let compactMode = false;
 let stopConfirmUntil = 0;
 let clearConfirmUntil = 0;
 let sessionDeadlineTimer: number | undefined;
-let scheduledDeadlineAt = 0;
 let visualClockTimer: number | undefined;
 let motivationTimer: number | undefined;
 let lastTraySync = 0;
@@ -261,7 +260,7 @@ function buildDesktopPetState(now: number): DesktopPetState {
   const hasSession = Boolean(session && !session.done);
   let timerText = '';
   if (session) {
-    const live = liveFocusedMs(session, now);
+    const live = liveFocusedMs(session, now, state.settings.idleMinutes);
     const goal = session.goalMin * 60_000;
     timerText = session.done ? '✓' : fmtClock(Math.max(0, goal - live));
   }
@@ -813,21 +812,16 @@ function scheduleNextSessionDeadline(): void {
     clearTimeout(sessionDeadlineTimer);
     sessionDeadlineTimer = undefined;
   }
-  scheduledDeadlineAt = 0;
   if (!session || session.done) return;
 
   const now = Date.now();
   const next = nextDeadlineMs(session, state.settings, latestWindow, now);
   if (!next) return;
 
-  scheduledDeadlineAt = now + next.delayMs;
+  // A timer that fires late after sleep needs no special case here: the engine itself skips
+  // any gap longer than the deadlines it schedules (see maxObservedGapMs).
   sessionDeadlineTimer = window.setTimeout(() => {
     sessionDeadlineTimer = undefined;
-    const firedAt = Date.now();
-    // If Windows slept/suspended far past the scheduled deadline, avoid banking asleep time.
-    if (session && scheduledDeadlineAt > 0 && firedAt - scheduledDeadlineAt > 30_000) {
-      session = { ...session, lastTick: firedAt };
-    }
     void runEvaluationStep(false, next.checkIdle);
   }, next.delayMs);
 }
@@ -842,7 +836,6 @@ function stopSessionTickLoop(): void {
     clearTimeout(sessionDeadlineTimer);
     sessionDeadlineTimer = undefined;
   }
-  scheduledDeadlineAt = 0;
   stopVisualClockLoop();
 }
 
@@ -918,7 +911,7 @@ function syncTray(now: number, force = false): void {
     void updateTrayState(`pop_OUT · ${t(lang, 'tagline')}`, lang, false, false);
     return;
   }
-  const live = liveFocusedMs(session, now);
+  const live = liveFocusedMs(session, now, state.settings.idleMinutes);
   const leftMin = Math.max(0, Math.ceil((session.goalMin * 60_000 - live) / 60_000));
   const statusTxt = session.done ? t(lang, 'doneTitle') : t(lang, `status_${session.status}` as Key);
   const tip = session.done
@@ -972,7 +965,7 @@ function handleTogglePause(): void {
       setAmbientSound(state.settings.ambientSound, state.settings.ambientVolume);
     }
   } else {
-    session = pauseSession(session, null, now);
+    session = pauseSession(session, null, now, state.settings.idleMinutes);
     stopAmbient();
   }
   scheduleNextSessionDeadline();
@@ -983,7 +976,7 @@ function handleTogglePause(): void {
 function handleBreak5(): void {
   if (!session || session.done) return;
   const now = Date.now();
-  session = pauseSession(session, 5, now);
+  session = pauseSession(session, 5, now, state.settings.idleMinutes);
   stopAmbient();
   scheduleNextSessionDeadline();
   renderFocusView();
@@ -1156,7 +1149,7 @@ function renderFocusView(): void {
   } else {
     pill.hidden = false;
     pill.dataset.status = session.done ? 'focus' : session.status;
-    const live = liveFocusedMs(session, now);
+    const live = liveFocusedMs(session, now, state.settings.idleMinutes);
     const goal = session.goalMin * 60_000;
     pill.textContent = session.done ? t(lang, 'doneTitle') : fmtClock(Math.max(0, goal - live));
   }
@@ -1182,7 +1175,7 @@ function renderFocusView(): void {
     return;
   }
 
-  const live = liveFocusedMs(session, now);
+  const live = liveFocusedMs(session, now, state.settings.idleMinutes);
   const goal = session.goalMin * 60_000;
   const ratio = Math.min(1, live / goal);
 
@@ -1283,7 +1276,7 @@ function renderCompactBar(now: number, pet: StoredPet | undefined): void {
     $('compactPauseBtn').hidden = true;
   } else {
     dot.dataset.status = session.done ? 'focus' : session.status;
-    const live = liveFocusedMs(session, now);
+    const live = liveFocusedMs(session, now, state.settings.idleMinutes);
     const goal = session.goalMin * 60_000;
     $('compactTime').textContent = session.done ? '✓' : fmtClock(Math.max(0, goal - live));
     $('compactSub').textContent = session.currentTarget
@@ -2606,8 +2599,13 @@ function bindEvents(): void {
     await persist();
   };
   $<HTMLInputElement>('idleInput').onchange = async (e) => {
-    state.settings.idleMinutes = Math.max(1, Math.min(60, Number((e.target as HTMLInputElement).value) || 5));
+    const next = Math.max(1, Math.min(60, Number((e.target as HTMLInputElement).value) || 5));
+    // Bank the running session under the old threshold first: its pending deadline was planned
+    // with it, and a shorter threshold would otherwise read that wait as an unwatched gap.
+    if (session && !session.done) await runEvaluationStep(false, true);
+    state.settings.idleMinutes = next;
     await persist();
+    if (session && !session.done) scheduleNextSessionDeadline();
   };
   document.querySelectorAll<HTMLButtonElement>('.corner-btn').forEach((btn) => {
     btn.onclick = async () => {
