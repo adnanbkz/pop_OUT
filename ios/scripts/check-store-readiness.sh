@@ -1,7 +1,7 @@
 #!/bin/bash
 # Checks the things App Store Connect rejects on upload, so CI finds them first.
 # Usage: ios/scripts/check-store-readiness.sh path/to/PopOut.app
-# Uses only tools that ship with macOS (plutil, sips). Exits 1 and lists every problem.
+# Uses only tools that ship with macOS (plutil, PlistBuddy, sips). Exits 1 and lists every problem.
 set -uo pipefail
 
 APP="${1:?usage: check-store-readiness.sh path/to/PopOut.app}"
@@ -45,6 +45,16 @@ if [ "$declares_defaults" = yes ]; then
   pass "app declares UserDefaults with reason CA92.1"
 else
   fail "app privacy manifest does not declare UserDefaults with reason CA92.1"
+fi
+
+# Screen Time shielding only authorizes on a device when the app is signed with Family Controls.
+ENTITLEMENTS="$IOS_DIR/PopOut/PopOut.entitlements"
+PBXPROJ="$IOS_DIR/PopOut.xcodeproj/project.pbxproj"
+if [ "$(/usr/libexec/PlistBuddy -c "Print :com.apple.developer.family-controls" "$ENTITLEMENTS" 2>/dev/null)" = "true" ] \
+    && [ "$(grep -c 'CODE_SIGN_ENTITLEMENTS = PopOut/PopOut.entitlements;' "$PBXPROJ")" -eq 2 ]; then
+  pass "app is signed with the Family Controls entitlement (Debug and Release)"
+else
+  fail "PopOut.entitlements must enable family-controls and both app configurations must use it"
 fi
 
 if [ "$problems" -gt 0 ]; then

@@ -26,4 +26,20 @@ xcodebuild -project ios/PopOut.xcodeproj \
   build
 ```
 
-Open `ios/PopOut.xcodeproj` in Xcode, select your Apple Development Team under *Signing & Capabilities* (and add the **Family Controls** capability when deploying Screen Time shielding to a physical iPhone), and press **Run**.
+Open `ios/PopOut.xcodeproj` in Xcode and press **Run** to use the Simulator. No Apple team is needed for that.
+
+## Signing for a real iPhone
+
+The repository carries no Apple team, so forks and CI build without one.
+
+1. Copy `ios/Config/Signing.local.xcconfig.example` to `ios/Config/Signing.local.xcconfig` and set
+   `DEVELOPMENT_TEAM` to your Team ID. The file is git-ignored.
+2. The app already asks for the **Family Controls** capability in `PopOut/PopOut.entitlements`, which
+   Screen Time shielding needs. Development builds on your own iPhone work with any paid developer account.
+3. TestFlight and the App Store also need Apple to approve the **Family Controls (Distribution)**
+   entitlement for `io.github.adnanbkz.popout`. Request it from the Apple Developer site; approval is manual.
+
+## Store checks
+
+`ios/scripts/check-store-readiness.sh path/to/PopOut.app` checks the things App Store Connect rejects on upload,
+such as an icon with an alpha channel or a missing privacy manifest. CI runs it on the Release build.

@@ -83,6 +83,8 @@
 		5788B021FE3971B022318575 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "PopOutWidgets/Info.plist"; sourceTree = "<group>"; };
 		B23B2DC9CCAFE2C3C9F28CCD /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = "PopOut/PrivacyInfo.xcprivacy"; sourceTree = "<group>"; };
 		7B3866FF0EE37B5AC3FF9D67 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = "PopOutWidgets/PrivacyInfo.xcprivacy"; sourceTree = "<group>"; };
+		1FDAF000DFD10E6B6B0E4690 /* PopOut.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "PopOut/PopOut.entitlements"; sourceTree = "<group>"; };
+		C135327284D7AB6B87509CD3 /* Signing.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = "Config/Signing.xcconfig"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -107,6 +109,7 @@
 		3C9D7F1ECE6B1C2C05B9A223 = {
 			isa = PBXGroup;
 			children = (
+				C135327284D7AB6B87509CD3 /* Signing.xcconfig */,
 				FDBDEEC77EA1DB023A30F615 /* PopOut */,
 				086ABDA395593A2F24BF8EBA /* PopOutWidgets */,
 				5ADE8A4128725EB9150C196B /* Products */,
@@ -142,6 +145,7 @@
 				971BD4FBEBD84213E15D59BC,
 				40EC02C1BC319B85F98C16C2,
 				B23B2DC9CCAFE2C3C9F28CCD,
+				1FDAF000DFD10E6B6B0E4690,
 			);
 			name = PopOut;
 			sourceTree = "<group>";
@@ -300,6 +304,7 @@
 /* Begin XCBuildConfiguration section */
 		F64BD0253F8E84C28779DEA8 /* Debug */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = C135327284D7AB6B87509CD3 /* Signing.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ENABLE_MODULES = YES;
@@ -319,6 +324,7 @@
 		};
 		CA96A018E4A4736A7CB9AABE /* Release */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = C135327284D7AB6B87509CD3 /* Signing.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ENABLE_MODULES = YES;
@@ -339,6 +345,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = PopOut/PopOut.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -364,6 +371,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = PopOut/PopOut.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = NO;
