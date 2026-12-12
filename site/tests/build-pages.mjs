@@ -7,8 +7,8 @@
 // (pages.spec.mjs), so what we test is exactly what we publish. No dependencies.
 //
 //   node site/tests/build-pages.mjs _site
-import { cpSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { extname, join, resolve, sep } from 'node:path';
+import { cpSync, existsSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { basename, dirname, extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const REPO = resolve(fileURLToPath(new URL('../..', import.meta.url)));
@@ -18,7 +18,38 @@ function listFiles(dir) {
   return readdirSync(dir, { withFileTypes: true }).flatMap((d) => (d.isDirectory() ? listFiles(join(dir, d.name)) : [join(dir, d.name)]));
 }
 
+// The real path (symlinks followed, letter case as on disk), so "Site/_site" or a link can't sneak
+// past checkOutDir. Parts that don't exist yet are kept as given.
+function real(path) {
+  const missing = [];
+  let head = resolve(path);
+  while (!existsSync(head) && dirname(head) !== head) {
+    missing.unshift(basename(head));
+    head = dirname(head);
+  }
+  return join(realpathSync.native(head), ...missing);
+}
+
+// buildPages() deletes its output folder first, so it only accepts a dedicated build folder: one
+// named _site, outside site/ and demo/, that doesn't hold the repository. A slip such as
+// `node site/tests/build-pages.mjs site` must stop here instead of deleting the sources.
+export function checkOutDir(out, repo = REPO) {
+  const dir = real(out);
+  const root = real(repo);
+  const within = (child, parent) => child === parent || child.startsWith(parent + sep);
+  const refuse = (why) => {
+    throw new Error(`Refusing to build into ${dir}: ${why}. Example: node site/tests/build-pages.mjs _site`);
+  };
+  if (basename(dir) !== '_site') refuse('the output folder is deleted first, so it must be a folder named _site');
+  if (within(root, dir)) refuse('it holds the repository');
+  for (const source of ['site', 'demo']) {
+    if (within(dir, join(root, source))) refuse(`it is inside ${source}/, which the build copies`);
+  }
+  return dir;
+}
+
 export function buildPages(out) {
+  checkOutDir(out);
   const tests = join(REPO, 'site', 'tests');
   rmSync(out, { recursive: true, force: true });
   // site/tests/ holds these checks; it is not part of the website.
@@ -44,6 +75,11 @@ export function leavesFolder(text, inDemo) {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const out = resolve(process.argv[2] || '_site');
-  buildPages(out);
+  try {
+    buildPages(out);
+  } catch (err) {
+    console.error(err.message);
+    process.exit(1);
+  }
   console.log(`Pages folder ready: ${out}`);
 }

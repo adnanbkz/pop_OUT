@@ -1,9 +1,10 @@
 // The site and the demo link to each other, in the repository and once published on GitHub Pages.
 import { test, expect } from '@playwright/test';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { buildPages, leavesFolder } from './build-pages.mjs';
+import { buildPages, checkOutDir, leavesFolder } from './build-pages.mjs';
+import { REPO_ROOT } from './helpers.mjs';
 import { checkLinks } from './links.mjs';
 
 // The build copies site/ into its output, and Node refuses to copy a folder into itself. Playwright's
@@ -30,6 +31,28 @@ test('the build refuses links that would leave the published folder (SIT-14)', (
   expect(leavesFolder('<a href="../index.html#download">', true)).toBe(false);
   expect(leavesFolder('<a href="../site/index.html">', true)).toBe(true);
   expect(leavesFolder('<a href="../../x.html">', true)).toBe(true);
+});
+
+test('the build only writes into a folder named _site, away from the sources (SIT-14)', () => {
+  // checkOutDir only looks at the path; nothing is deleted here.
+  for (const bad of ['.', 'site', 'demo', 'site/assets', 'site/_site', 'demo/_site', 'site/tests/test-results/_site', '..']) {
+    expect(() => checkOutDir(join(REPO_ROOT, bad)), bad).toThrow(/Refusing/);
+  }
+  // A folder named _site that holds the repository.
+  expect(() => checkOutDir('/work/_site', '/work/_site/pop_OUT')).toThrow(/holds the repository/);
+  // What the Pages workflow and these tests use.
+  expect(() => checkOutDir(join(REPO_ROOT, '_site'))).not.toThrow();
+  expect(() => checkOutDir(join(tmpdir(), 'popout-pages-x', '_site'))).not.toThrow();
+});
+
+test('a refused folder is left untouched (SIT-14)', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'popout-pages-'));
+  built.push(dir);
+  const work = join(dir, 'site');
+  mkdirSync(work);
+  writeFileSync(join(work, 'unsaved.txt'), 'work in progress');
+  expect(() => buildPages(work)).toThrow(/Refusing/);
+  expect(existsSync(join(work, 'unsaved.txt'))).toBe(true);
 });
 
 test('published: the demo leads to the site downloads and back (SIT-14)', async ({ page }) => {
