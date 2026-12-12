@@ -1,12 +1,20 @@
 // Page weight and loading: the first screen must be fast on a slow phone connection.
 import { test, expect } from '@playwright/test';
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { REPO_ROOT, SITE } from './helpers.mjs';
+import { REPO_ROOT, SITE, subfolders } from './helpers.mjs';
 
-const PETS = readdirSync(join(REPO_ROOT, 'windows/public/pets'));
+const PETS = subfolders(join(REPO_ROOT, 'windows/public/pets'));
 const isSheet = (url) => /\/assets\/pets\/[^/]+\/sprites\./.test(url);
 const petOf = (url) => url.match(/\/assets\/pets\/([^/]+)\//)[1];
+
+test('the pet list counts folders only, not stray files like .DS_Store (SIT-05)', ({}, testInfo) => {
+  // Finder drops a .DS_Store into folders it opens; git ignores it, so it can sit there unseen.
+  const dir = testInfo.outputPath('pets');
+  mkdirSync(join(dir, 'pip'), { recursive: true });
+  writeFileSync(join(dir, '.DS_Store'), '');
+  expect(subfolders(dir)).toEqual(['pip']);
+});
 
 test('every pet has a 1024×1280 WebP sheet and no PNG copy (SIT-05)', async ({ page }) => {
   await page.goto(SITE);

@@ -1,10 +1,16 @@
 // Shared helpers for the site tests.
+import { readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
 
 export const LANGS = ['en', 'es', 'zh', 'ar', 'fr'];
 export const REPO_ROOT = resolve(fileURLToPath(new URL('../..', import.meta.url)));
 export const SITE = '/site/index.html';
+
+// The folders inside a folder (one per pet), skipping stray files such as macOS's .DS_Store.
+export function subfolders(dir) {
+  return readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
+}
 
 // Collects page errors, console errors and any request that leaves this machine.
 export function watch(page) {

@@ -1,11 +1,11 @@
 // What the site promises must match what the downloadable apps actually ship.
 import { test, expect } from '@playwright/test';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { LANGS, REPO_ROOT, SITE, readI18n, setLang } from './helpers.mjs';
+import { LANGS, REPO_ROOT, SITE, readI18n, setLang, subfolders } from './helpers.mjs';
 
 const html = readFileSync(join(REPO_ROOT, 'site/index.html'), 'utf8');
-const dirs = (p) => readdirSync(join(REPO_ROOT, p), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
+const dirs = (p) => subfolders(join(REPO_ROOT, p));
 const windowsPets = dirs('windows/public/pets');
 const extensionPets = dirs('extension/pets');
 // The Linux app shows Pip from desktop/ui/pip.png (or, later, a pets folder).
