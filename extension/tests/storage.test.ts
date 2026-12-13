@@ -49,6 +49,104 @@ test('pets saved by older versions move to one key each, and nothing is lost', a
   assert.deepEqual((fake.store.petIndex as { id: string }[]).map((m) => m.id), ['alpha', 'bravo']);
 });
 
+const customOnes = (pets: { manifest: { id: string }; sheetUrl: string; builtin: boolean }[]) =>
+  pets.filter((p) => !p.builtin).map((p) => [p.manifest.id, p.sheetUrl]);
+
+/** Every write fails, like a disk that is full or a browser that is closing, until it returns true. */
+function refuseWrites(fake: FakeBrowser): { allow: () => void } {
+  const local = fake.chrome.storage.local;
+  const set = local.set;
+  let refusing = true;
+  local.set = async (obj: Record<string, unknown>) => {
+    if (refusing) throw new Error('Resource::kQuotaBytes quota exceeded');
+    return set(obj);
+  };
+  return { allow: () => (refusing = false) };
+}
+
+// Codex review on PR #18: moving a picture used to copy it first and shorten the old list after,
+// so for a moment storage needed room for it twice. With less room than one picture the move
+// failed, and the selected pet turned into Pip on every pop-up while Settings still listed it.
+test('upgrading with less free space than one picture moves every pet and keeps the chosen one', async () => {
+  const fake = useFake();
+  fake.store.customPets = [pet('alpha'), pet('bravo')];
+  fake.quotaBytes = fake.bytesInUse() + 100; // 100 bytes free; one picture is 100 KB
+  const shown = await storage.getPet('bravo');
+  assert.equal(shown.manifest.id, 'bravo', 'not Pip');
+  assert.equal(shown.sheetUrl, picture('B'));
+  assert.equal(fake.store.customPets, undefined, 'the old list is gone');
+  assert.equal(fake.store['pet:alpha'], picture('A'));
+  assert.equal(fake.store['pet:bravo'], picture('B'));
+  assert.deepEqual((fake.store.petIndex as { id: string }[]).map((m) => m.id), ['alpha', 'bravo']);
+  assert.ok(fake.bytesInUse() <= fake.quotaBytes);
+});
+
+test('if storage refuses every write, old pets still show everywhere, and move once it accepts', async () => {
+  const fake = useFake();
+  fake.store.customPets = [pet('alpha'), pet('bravo')];
+  const before = structuredClone(fake.store);
+  const writes = refuseWrites(fake);
+  assert.equal((await storage.getPet('bravo')).sheetUrl, picture('B'), 'the pop-up and the popup still show it');
+  assert.equal((await storage.getPet('alpha')).sheetUrl, picture('A'));
+  assert.deepEqual(customOnes(await storage.getPets()), [['alpha', picture('A')], ['bravo', picture('B')]], 'Settings lists each once');
+  assert.deepEqual(fake.store, before, 'nothing half-moved');
+
+  writes.allow(); // the next pop-up tries again
+  assert.equal((await storage.getPet('bravo')).sheetUrl, picture('B'));
+  assert.equal(fake.store.customPets, undefined);
+  assert.deepEqual((fake.store.petIndex as { id: string }[]).map((m) => m.id), ['alpha', 'bravo']);
+});
+
+test('a browser closed in the middle of the move loses no pet and never shows Pip instead', async () => {
+  const fake = useFake();
+  fake.store.customPets = [pet('alpha'), pet('bravo'), pet('charlie')];
+  const local = fake.chrome.storage.local;
+  const set = local.set;
+  let writes = 0;
+  local.set = async (obj: Record<string, unknown>) => {
+    if (++writes > 1) throw new Error('the browser is closing');
+    return set(obj);
+  };
+  await storage.getPet('alpha'); // the first write goes through, then the browser closes
+  for (const [id, letter] of [['alpha', 'A'], ['bravo', 'B'], ['charlie', 'C']]) {
+    assert.equal((await storage.getPet(id)).sheetUrl, picture(letter), `${id} still shows`);
+    assert.equal(
+      Object.keys(fake.store).filter((k) => k === `pet:${id}`).length +
+        ((fake.store.customPets as { manifest: { id: string } }[]).filter((p) => p.manifest.id === id).length),
+      1,
+      `${id} is stored exactly once`,
+    );
+  }
+  assert.deepEqual(customOnes(await storage.getPets()).map(([id]) => id), ['alpha', 'bravo', 'charlie']);
+
+  local.set = set; // the browser starts again
+  await storage.getPets();
+  assert.equal(fake.store.customPets, undefined, 'the move finished');
+  assert.deepEqual((fake.store.petIndex as { id: string }[]).map((m) => m.id), ['alpha', 'bravo', 'charlie']);
+});
+
+// The old list keeps the copy it had; a pet imported again with the same name is the newer one.
+test('a pet still waiting in the old list never replaces a newer import with the same name', async () => {
+  const fake = useFake();
+  fake.store.customPets = [pet('alpha'), { ...pet('bravo'), sheetUrl: 'data:image/webp;base64,OLD' }];
+  fake.store.petIndex = [manifestFor('bravo')];
+  fake.store['pet:bravo'] = picture('B');
+  assert.equal((await storage.getPet('bravo')).sheetUrl, picture('B'));
+  assert.equal(fake.store['pet:bravo'], picture('B'));
+  assert.equal(fake.store.customPets, undefined);
+  assert.deepEqual((fake.store.petIndex as { id: string }[]).map((m) => m.id).sort(), ['alpha', 'bravo']);
+});
+
+test('an import that does not fit changes nothing, not even a stray picture', async () => {
+  const fake = useFake();
+  await storage.addCustomPet(pet('alpha'));
+  const before = structuredClone(fake.store);
+  // Room for the picture under its key, but not for its index entry too.
+  fake.quotaBytes = fake.bytesInUse() + Buffer.byteLength('pet:bravo') + JSON.stringify(picture('B')).length;
+  await assert.rejects(storage.addCustomPet(pet('bravo')), /quota/i);
+  assert.deepEqual(fake.store, before);
+});
+
 test('removing a pet deletes its picture', async () => {
   const fake = useFake();
   await storage.addCustomPet(pet('alpha'));

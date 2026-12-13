@@ -57,9 +57,17 @@ async function backgroundBundle(): Promise<string> {
   return bundle;
 }
 
+/** Bytes one stored item takes, counted like Chrome: the key plus the value written as JSON. */
+const itemBytes = (key: string, value: unknown) => Buffer.byteLength(key) + Buffer.byteLength(JSON.stringify(value) ?? '');
+
 export class FakeBrowser {
   now = 1_700_000_000_000;
   store: Record<string, unknown> = {};
+  /**
+   * Room in storage.local, like Chrome's 10 MB. A write that would go over it fails as a whole
+   * (nothing of it is saved), with Chrome's message. Removing never needs room.
+   */
+  quotaBytes = Infinity;
   alarms = new Map<string, Alarm>();
   /** The active tab. Other open tabs (see openTab) wait in `tabs`. */
   tab = { id: 1, url: 'https://github.com/adnanbkz/pop_OUT', active: true, windowId: 1 };
@@ -119,6 +127,9 @@ export class FakeBrowser {
             return out;
           },
           async set(obj: Record<string, unknown>) {
+            let used = self.bytesInUse();
+            for (const [k, v] of Object.entries(obj)) used += itemBytes(k, v) - (k in self.store ? itemBytes(k, self.store[k]) : 0);
+            if (used > self.quotaBytes) throw new Error('Resource::kQuotaBytes quota exceeded');
             self.log.writes += 1;
             const changes: Record<string, unknown> = {};
             for (const [k, v] of Object.entries(obj)) {
@@ -233,6 +244,11 @@ export class FakeBrowser {
 
   get session(): any {
     return this.store.session;
+  }
+
+  /** What storage.local holds, in bytes, counted like Chrome (see quotaBytes). */
+  bytesInUse(): number {
+    return Object.entries(this.store).reduce((sum, [k, v]) => sum + itemBytes(k, v), 0);
   }
 
   /** When an alarm will ring, or undefined if it isn't set. */
