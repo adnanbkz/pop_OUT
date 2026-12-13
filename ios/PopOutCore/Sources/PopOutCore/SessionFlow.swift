@@ -612,8 +612,14 @@ private struct Flow {
 
         case .notificationAgain:
             reconcile(allowLargeGap: true)
-            guard !session.active, let last = state.lastSessionSummary else { return }
-            start(task: last.task, durationMin: max(1, last.goalSec / 60), presetId: last.presetId)
+            guard !session.active else { return }
+            if let last = state.lastSessionSummary {
+                start(task: last.task, durationMin: max(1, last.goalSec / 60), presetId: last.presetId)
+            } else {
+                // The last session was erased with the statistics after its alert arrived. The
+                // button still starts a round: the selected profile at the last length.
+                start(task: "", durationMin: state.settings.lastDurationMin, presetId: state.activePresetId)
+            }
         }
     }
 

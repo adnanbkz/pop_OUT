@@ -574,6 +574,22 @@ final class SessionFlowTests: XCTestCase {
         XCTAssertEqual(h.phone.liveActivityStarts, 2)
     }
 
+    // "Reset statistics" erases the last session too; the goal alert can still be in
+    // Notification Center, and its button used to do nothing at all.
+    func testAnotherRoundStillStartsAfterTheStatsWereErased() {
+        var h = Harness()
+        h.send(.start(task: "Essay", durationMin: 50, presetId: "study"), atMs: t0)
+        h.send(.foreground, atMs: t0 + 50 * minute)
+        h.state.lastSessionSummary = nil
+        h.state.stats = [:]
+        h.state.activePresetId = "work"
+        h.send(.notificationAgain, atMs: t0 + 55 * minute)
+        XCTAssertTrue(h.session.active)
+        XCTAssertEqual(h.session.presetId, "work", "the selected profile")
+        XCTAssertEqual(h.session.durationSec, 50 * 60, "the last length")
+        XCTAssertEqual(h.session.task, "", "the erased task name doesn't come back")
+    }
+
     func testAlertButtonsDoNotDisturbASessionThatIsStillRunning() {
         var h = Harness()
         h.send(.start(task: "", durationMin: 25, presetId: "code"), atMs: t0)

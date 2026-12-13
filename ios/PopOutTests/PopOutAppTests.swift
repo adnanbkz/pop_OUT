@@ -398,6 +398,11 @@ final class AppRuntimeTests: XCTestCase {
         XCTAssertNil(runtime.lastSessionSummary)
         let reloaded = AppRuntime(store: LocalStore(directory: directory))
         XCTAssertTrue(reloaded.stats.isEmpty, "erased from the saved file too")
+
+        // An old goal alert's "Another round" still starts a session.
+        runtime.handleNotificationResponse(actionId: SessionAlert.againActionId)
+        XCTAssertTrue(runtime.session.active)
+        runtime.stopFocusSession()
     }
 
     // MARK: - IOS-20: pet pictures stay small in memory
