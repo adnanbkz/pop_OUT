@@ -261,6 +261,41 @@ test('a profile name that looks like an address is still learned: profile "j.doe
   forgetLearnedBrowserProfiles();
 });
 
+// Sites title a page "New tab" now and then: a YouTube search for "new tab" is "new tab - YouTube".
+// In an Edge window with no profile name, that taught "youtube" as a profile, and every later
+// YouTube page lost its site (final review, WIN-06): no block, no Instant Shield.
+test('a site page titled "New tab - YouTube" does not unblock YouTube in Edge', () => {
+  for (const [lang, title] of [['en', 'new tab - YouTube'], ['fr', 'Nouvel onglet - YouTube']] as const) {
+    forgetLearnedBrowserProfiles();
+    const [project] = defaultPresets(lang);
+    const edge = (t: string) => win({ processName: 'msedge.exe', windowTitle: `${t} - Microsoft\u200b Edge` });
+    const check = (t: string) => evaluateActiveWindow(edge(t), project);
+
+    // The New Tab page is still trusted as one (neutral).
+    assert.equal(check(title).verdict, 'neutral', lang);
+    // Afterwards YouTube keeps its name: still blocked, and the Shield still tucks it away.
+    const lofi = check('lofi - YouTube');
+    assert.equal(lofi.verdict, 'distracted', lang);
+    assert.equal(lofi.explicitlyBlocked, true, lang);
+    assert.equal(lofi.statsKey, 'YouTube', lang);
+    assert.equal(friendlyTarget(edge('lofi - YouTube')), 'YouTube', 'the nudge names the site, not the video');
+    const session = createSession('project', 'Ship it', 25, 1000, project);
+    const out = evaluateTick(session, defaultSettings(lang), { ...edge('lofi - YouTube'), timestamp: 2000 }, 2000);
+    assert.notEqual(out.shieldIntercept, null, lang);
+  }
+  forgetLearnedBrowserProfiles();
+});
+
+test('an allowed site with a page titled "New tab" keeps counting as that site', () => {
+  forgetLearnedBrowserProfiles();
+  const [project] = defaultPresets('en');
+  const preset = { ...project, browserKeywords: [...project.browserKeywords, 'contoso'] };
+  const edge = (t: string) => win({ processName: 'msedge.exe', windowTitle: `${t} - Microsoft\u200b Edge` });
+  assert.equal(evaluateActiveWindow(edge('New tab - Contoso'), preset).verdict, 'neutral');
+  assert.equal(evaluateActiveWindow(edge('Team calendar - Contoso'), preset).verdict, 'focus');
+  forgetLearnedBrowserProfiles();
+});
+
 test('a name longer than a profile name is never learned from a New Tab page', () => {
   forgetLearnedBrowserProfiles();
   const [project] = defaultPresets('en');

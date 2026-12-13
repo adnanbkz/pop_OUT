@@ -41,8 +41,9 @@ const NEUTRAL_PROCS = new Set([
 const SETTINGS_TITLES = new Set(['settings', 'configuración', 'paramètres', '设置', 'الإعدادات']);
 
 /**
- * Edge's own New Tab page in our 5 languages. Unlike "Settings" or "Extensions", no website uses
- * these as a page title, so the part after them can only be the Edge profile.
+ * Edge's own New Tab page in our 5 languages. Unlike "Settings" or "Extensions", sites hardly ever
+ * use these as a page title, so the part after them is taken for the Edge profile. Hardly ever is
+ * not never (a YouTube search for "new tab" is "new tab - YouTube"): see stripEdgeProfile.
  */
 const NEW_TAB_TITLE_PATTERNS = [
   /^new tab$/i,
@@ -327,8 +328,8 @@ function stripEdgeProfile(rest: string, reserved: ReservedNames): string {
   if (EDGE_DEFAULT_PROFILE.test(last)) return page;
   if (parts.length === 2) {
     const inner = withoutMorePages(page);
-    // "New tab - Adnan": only Edge's own New Tab page has this title and it names no site, so the
-    // last part is the profile, whatever it is ("Claude", "Contoso", "j.doe"). Trusted as is.
+    // "New tab - Adnan": Edge's own New Tab page names no site, so the last part is the profile,
+    // whatever it is ("Claude", "Contoso", "j.doe"). Trusted as is.
     if (NEW_TAB_TITLE_PATTERNS.some((re) => re.test(inner))) {
       if (last && last.length <= MAX_PROFILE_NAME) learnEdgeProfile(last.toLowerCase());
       return page;
@@ -337,9 +338,14 @@ function stripEdgeProfile(rest: string, reserved: ReservedNames): string {
     // ("Settings - Twitch"): it never teaches a name, and a known or listed site keeps its name.
     if (isNeutralTabTitle(inner) && couldBeEdgeProfile(last, reserved)) return page;
   }
-  // A learned name is always stripped, even one that is also a site's name: otherwise every page
-  // in that profile's windows ("lofi - YouTube - Claude") would be read as that site.
-  if (learnedEdgeProfiles.has(last.toLowerCase())) return page;
+  if (!learnedEdgeProfiles.has(last.toLowerCase())) return rest;
+  // A learned name is stripped, even one that is also a site's name: otherwise every page in that
+  // profile's windows ("lofi - YouTube - Claude") would be read as that site. But a site can title
+  // its own page "New tab" too ("new tab - YouTube", in a window with no profile name), so a name
+  // that could be a site (a well-known one, a listed one, an address) only goes when two or more
+  // parts are left before it (a page and its site, as in "lofi - YouTube - Claude"). A two-part
+  // "lofi - YouTube" keeps its site, so it stays blocked and the Shield still sees it.
+  if (parts.length > 2 || couldBeEdgeProfile(last, reserved)) return page;
   return rest;
 }
 
