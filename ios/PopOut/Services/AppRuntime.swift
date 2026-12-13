@@ -523,11 +523,15 @@ final class AppRuntime {
                 let offset = idx - 6
                 if let d = cal.date(byAdding: .day, value: offset, to: today) {
                     let key = FocusEngine.dateKey(for: d, calendar: cal)
+                    let completed = max(1, m / 25)
+                    let stopped = idx % 3 == 0 ? 1 : 0
                     stats[key] = DailyStat(
                         dateKey: key,
                         focusedSec: m * 60,
-                        sessionsCompleted: max(1, m / 25),
-                        sessionsStopped: idx % 3 == 0 ? 1 : 0
+                        sessionsCompleted: completed,
+                        sessionsStopped: stopped,
+                        endedSessions: completed + stopped,
+                        endedSessionsFocusedSec: m * 60
                     )
                 }
             }

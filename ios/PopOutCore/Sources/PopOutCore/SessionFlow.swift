@@ -678,7 +678,11 @@ private struct Flow {
     private mutating func complete(summary: SessionSummary, notice: OverlayNotice, celebrate: Bool) {
         state.lastSessionSummary = summary
         let doneDay = Date(timeIntervalSince1970: TimeInterval(summary.completedAtMs) / 1_000)
-        state.stats = FocusEngine.recordSessionCompleted(state.stats, dateKey: FocusEngine.dateKey(for: doneDay, calendar: world.calendar))
+        state.stats = FocusEngine.recordSessionCompleted(
+            state.stats,
+            dateKey: FocusEngine.dateKey(for: doneDay, calendar: world.calendar),
+            focusedSec: summary.focusedSec
+        )
         commands.append(.showNotice(notice))
         commands.append(.clearShield)
         commands.append(.cancelAlerts)

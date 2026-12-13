@@ -403,6 +403,12 @@ public struct DailyStat: Codable, Equatable, Sendable {
     public var blocks: Int
     /// Sessions ended before their goal (with at least a minute of focus).
     public var sessionsStopped: Int
+    /// Sessions that ended this day (reached or stopped) and their whole focus time, for the
+    /// average session length. `focusedSec` can't be used for that: it also holds the running
+    /// session's time and the time of sessions stopped within a minute, which aren't counted.
+    /// Days saved before these existed have 0 here and are left out of the average.
+    public var endedSessions: Int
+    public var endedSessionsFocusedSec: Int
 
     public init(
         dateKey: String,
@@ -410,7 +416,9 @@ public struct DailyStat: Codable, Equatable, Sendable {
         sessionsCompleted: Int = 0,
         distractions: [String: Int] = [:],
         blocks: Int = 0,
-        sessionsStopped: Int = 0
+        sessionsStopped: Int = 0,
+        endedSessions: Int = 0,
+        endedSessionsFocusedSec: Int = 0
     ) {
         self.dateKey = dateKey
         self.focusedSec = focusedSec
@@ -418,6 +426,8 @@ public struct DailyStat: Codable, Equatable, Sendable {
         self.distractions = distractions
         self.blocks = blocks
         self.sessionsStopped = sessionsStopped
+        self.endedSessions = endedSessions
+        self.endedSessionsFocusedSec = endedSessionsFocusedSec
     }
 
     // dateKey may be empty here; PersistedState fills it from the dictionary key.
@@ -429,6 +439,8 @@ public struct DailyStat: Codable, Equatable, Sendable {
         distractions = c.lenient(.distractions, [:])
         blocks = c.lenient(.blocks, 0)
         sessionsStopped = c.lenient(.sessionsStopped, 0)
+        endedSessions = c.lenient(.endedSessions, 0)
+        endedSessionsFocusedSec = c.lenient(.endedSessionsFocusedSec, 0)
     }
 }
 

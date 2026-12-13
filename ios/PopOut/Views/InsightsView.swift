@@ -89,10 +89,13 @@ struct InsightsView: View {
                             .scaledFont(14, weight: .regular)
                             .foregroundStyle(palette.textMuted)
                     } else {
-                        InsightRow(
-                            label: I18n.t(lang, "insights_avg_session"),
-                            value: FocusEngine.formatCompactMinutes(insights.averageSessionSec, lang: lang)
-                        )
+                        // Only finished sessions have a length; the running one joins when it ends.
+                        if let average = insights.averageSessionSec {
+                            InsightRow(
+                                label: I18n.t(lang, "insights_avg_session"),
+                                value: FocusEngine.formatCompactMinutes(average, lang: lang)
+                            )
+                        }
                         InsightRow(
                             label: I18n.t(lang, "insights_goals_reached"),
                             value: I18n.t(lang, "insights_x_of_y")

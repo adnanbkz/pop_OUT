@@ -484,7 +484,28 @@ final class SessionFlowTests: XCTestCase {
         let insights = FocusEngine.computeInsights(stats: h.state.stats, today: today, calendar: h.calendar)
         XCTAssertEqual(insights.weekSessions, 2)
         XCTAssertEqual(insights.weekCompleted, 1)
-        XCTAssertEqual(insights.averageSessionSec, (10 * 60 + 5 * 60 + 20) / 2)
+        // The 20 seconds of the mistaken start aren't in the average either.
+        XCTAssertEqual(insights.averageSessionSec, (10 * 60 + 5 * 60) / 2)
+    }
+
+    // The running session's minutes used to be divided among the finished ones: one 25-minute
+    // session plus 20 minutes into the next showed an average of 45 minutes.
+    func testTheAverageCountsOnlyFinishedSessions() {
+        var h = Harness()
+        h.send(.start(task: "", durationMin: 25, presetId: "code"), atMs: t0)
+        h.send(.foreground, atMs: t0 + 25 * minute)
+        h.send(.start(task: "", durationMin: 25, presetId: "code"), atMs: t0 + 30 * minute)
+        h.send(.foreground, atMs: t0 + 50 * minute)
+        XCTAssertTrue(h.session.active)
+
+        let today = Date(timeIntervalSince1970: TimeInterval(t0) / 1_000)
+        var insights = FocusEngine.computeInsights(stats: h.state.stats, today: today, calendar: h.calendar)
+        XCTAssertEqual(insights.weekFocusedSec, 45 * 60, "the running session's time still shows in the totals")
+        XCTAssertEqual(insights.averageSessionSec, 25 * 60)
+
+        h.send(.stop, atMs: t0 + 50 * minute)
+        insights = FocusEngine.computeInsights(stats: h.state.stats, today: today, calendar: h.calendar)
+        XCTAssertEqual(insights.averageSessionSec, (25 + 20) * 60 / 2)
     }
 
     func testStopWithNothingRunningStillLiftsEverything() {

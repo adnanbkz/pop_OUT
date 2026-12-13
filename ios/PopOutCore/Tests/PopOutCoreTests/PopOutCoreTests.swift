@@ -190,9 +190,11 @@ final class PopOutCoreTests: XCTestCase {
         let d2 = FocusEngine.dateKey(for: cal.date(byAdding: .day, value: -2, to: today)!, calendar: cal)
 
         let stats: [String: DailyStat] = [
-            d0: DailyStat(dateKey: d0, focusedSec: 1500, sessionsCompleted: 1, distractions: ["YouTube": 2], blocks: 3),
-            d1: DailyStat(dateKey: d1, focusedSec: 1800, sessionsCompleted: 2, distractions: ["YouTube": 1], blocks: 1),
-            d2: DailyStat(dateKey: d2, focusedSec: 900, sessionsCompleted: 1)
+            d0: DailyStat(dateKey: d0, focusedSec: 1500, sessionsCompleted: 1, distractions: ["YouTube": 2], blocks: 3,
+                          endedSessions: 1, endedSessionsFocusedSec: 1500),
+            d1: DailyStat(dateKey: d1, focusedSec: 1800, sessionsCompleted: 2, distractions: ["YouTube": 1], blocks: 1,
+                          endedSessions: 2, endedSessionsFocusedSec: 1800),
+            d2: DailyStat(dateKey: d2, focusedSec: 900, sessionsCompleted: 1, endedSessions: 1, endedSessionsFocusedSec: 900)
         ]
         let summary = FocusEngine.computeInsights(stats: stats, today: today, calendar: cal)
         XCTAssertEqual(summary.streakDays, 3)
@@ -210,13 +212,37 @@ final class PopOutCoreTests: XCTestCase {
     func testInsightsWithoutSessionsHaveNoAverage() {
         let summary = FocusEngine.computeInsights(stats: [:])
         XCTAssertEqual(summary.weekSessions, 0)
-        XCTAssertEqual(summary.averageSessionSec, 0)
+        XCTAssertNil(summary.averageSessionSec)
     }
 
     func testOlderStatsWithoutStoppedSessionsStillLoad() throws {
         let day = try JSONDecoder().decode(DailyStat.self, from: Data(#"{"focusedSec":600,"sessionsCompleted":2}"#.utf8))
         XCTAssertEqual(day.sessionsStopped, 0)
         XCTAssertEqual(day.sessionsCompleted, 2)
+        XCTAssertEqual(day.endedSessions, 0)
+        XCTAssertEqual(day.endedSessionsFocusedSec, 0)
+    }
+
+    // Days saved by an older version know their focus time but not how it split into sessions
+    // (stopped ones weren't counted), so they stay out of the average instead of inflating it.
+    func testDaysFromAnOlderVersionStayOutOfTheAverage() {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(secondsFromGMT: 0)!
+        let today = cal.date(from: DateComponents(year: 2026, month: 6, day: 10, hour: 12))!
+        let d0 = FocusEngine.dateKey(for: today, calendar: cal)
+        let d1 = FocusEngine.dateKey(for: cal.date(byAdding: .day, value: -1, to: today)!, calendar: cal)
+        let stats: [String: DailyStat] = [
+            d1: DailyStat(dateKey: d1, focusedSec: 5400, sessionsCompleted: 1),
+            d0: DailyStat(dateKey: d0, focusedSec: 1200, sessionsCompleted: 1, endedSessions: 1, endedSessionsFocusedSec: 1200)
+        ]
+        let summary = FocusEngine.computeInsights(stats: stats, today: today, calendar: cal)
+        XCTAssertEqual(summary.weekSessions, 2)
+        XCTAssertEqual(summary.weekFocusedSec, 6600)
+        XCTAssertEqual(summary.averageSessionSec, 1200)
+
+        let onlyOld = FocusEngine.computeInsights(stats: [d1: stats[d1]!], today: today, calendar: cal)
+        XCTAssertEqual(onlyOld.weekSessions, 1)
+        XCTAssertNil(onlyOld.averageSessionSec, "no average rather than a wrong one")
     }
 
     func testStateCodecRoundTripsAndHandlesCorruption() throws {

@@ -63,10 +63,14 @@ public struct InsightsSummary: Equatable, Sendable {
     /// Sessions in the last 7 days: reached their goal, and all (reached or ended early).
     public var weekCompleted: Int = 0
     public var weekSessions: Int = 0
+    /// Sessions that ended in the last 7 days with their length known, and that length in total.
+    public var weekEndedSessions: Int = 0
+    public var weekEndedSessionsFocusedSec: Int = 0
 
-    /// Focus time per session over the last 7 days; 0 without sessions.
-    public var averageSessionSec: Int {
-        weekSessions > 0 ? weekFocusedSec / weekSessions : 0
+    /// How long a finished session lasted on average over the last 7 days. Nil when no session
+    /// with a known length ended in that time (the running one isn't finished yet).
+    public var averageSessionSec: Int? {
+        weekEndedSessions > 0 ? weekEndedSessionsFocusedSec / weekEndedSessions : nil
     }
 
     public static func == (lhs: InsightsSummary, rhs: InsightsSummary) -> Bool {
@@ -78,6 +82,8 @@ public struct InsightsSummary: Equatable, Sendable {
         lhs.bars == rhs.bars &&
         lhs.weekCompleted == rhs.weekCompleted &&
         lhs.weekSessions == rhs.weekSessions &&
+        lhs.weekEndedSessions == rhs.weekEndedSessions &&
+        lhs.weekEndedSessionsFocusedSec == rhs.weekEndedSessionsFocusedSec &&
         lhs.topDistractions.count == rhs.topDistractions.count &&
         zip(lhs.topDistractions, rhs.topDistractions).allSatisfy { $0.0 == $1.0 && $0.1 == $1.1 }
     }
@@ -307,19 +313,25 @@ public enum FocusEngine {
         credits.reduce(stats) { addFocusToStats($0, dateKey: $1.dateKey, addedSec: $1.seconds) }
     }
 
+    /// A session reached its goal. Its whole focus time goes to the day it ended, for the
+    /// average session length.
     public static func recordSessionCompleted(
         _ stats: [String: DailyStat],
-        dateKey: String
+        dateKey: String,
+        focusedSec: Int
     ) -> [String: DailyStat] {
         var out = stats
         var cur = out[dateKey] ?? DailyStat(dateKey: dateKey)
         cur.sessionsCompleted += 1
+        cur.endedSessions += 1
+        cur.endedSessionsFocusedSec += max(0, focusedSec)
         out[dateKey] = cur
         return out
     }
 
     /// A session ended before its goal. Very short ones (under a minute of focus) aren't
-    /// counted, so a start tapped by mistake doesn't lower the share of goals reached.
+    /// counted, so a start tapped by mistake doesn't lower the share of goals reached or the
+    /// average length.
     public static func recordSessionStopped(
         _ stats: [String: DailyStat],
         dateKey: String,
@@ -329,6 +341,8 @@ public enum FocusEngine {
         var out = stats
         var cur = out[dateKey] ?? DailyStat(dateKey: dateKey)
         cur.sessionsStopped += 1
+        cur.endedSessions += 1
+        cur.endedSessionsFocusedSec += focusedSec
         out[dateKey] = cur
         return out
     }
@@ -383,6 +397,8 @@ public enum FocusEngine {
         var weekBlocks = 0
         var weekCompleted = 0
         var weekStopped = 0
+        var weekEnded = 0
+        var weekEndedFocused = 0
         var distractAgg: [String: Int] = [:]
 
         for offset in stride(from: 6, through: 0, by: -1) {
@@ -394,6 +410,8 @@ public enum FocusEngine {
             weekBlocks += st?.blocks ?? 0
             weekCompleted += st?.sessionsCompleted ?? 0
             weekStopped += st?.sessionsStopped ?? 0
+            weekEnded += st?.endedSessions ?? 0
+            weekEndedFocused += st?.endedSessionsFocusedSec ?? 0
             if let dists = st?.distractions {
                 for (app, c) in dists {
                     distractAgg[app, default: 0] += c
@@ -420,6 +438,8 @@ public enum FocusEngine {
         )
         summary.weekCompleted = weekCompleted
         summary.weekSessions = weekCompleted + weekStopped
+        summary.weekEndedSessions = weekEnded
+        summary.weekEndedSessionsFocusedSec = weekEndedFocused
         return summary
     }
 
@@ -433,7 +453,10 @@ public enum FocusEngine {
     private static func shownValues(_ stats: [String: DailyStat]) -> [String: [Int]] {
         var out: [String: [Int]] = [:]
         for (key, day) in stats {
-            let values = [day.focusedSec / 60, day.sessionsCompleted, day.sessionsStopped, day.blocks, day.distractions.values.reduce(0, +)]
+            let values = [
+                day.focusedSec / 60, day.sessionsCompleted, day.sessionsStopped, day.blocks,
+                day.distractions.values.reduce(0, +), day.endedSessions, day.endedSessionsFocusedSec / 60
+            ]
             if values.contains(where: { $0 != 0 }) { out[key] = values }
         }
         return out
