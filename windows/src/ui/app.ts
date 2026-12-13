@@ -416,14 +416,15 @@ let openNudge: { id: number | null } | null = null;
  * taskbar, paused, or ended the session). Nudges don't auto-close quickly, so without this the
  * pet could stay in the middle of the screen. Rust ignores the id if that bubble is gone.
  */
-/** The nudge went out as a Windows notification (the pet is hidden); it's taken back the same way. */
-let nudgeToastOpen = false;
-/** What the nudge notification on screen is about, for its buttons. */
+/**
+ * The nudge notification on screen (the pet is hidden): a distraction nudge or an Instant Shield
+ * one, which share the same notification. What it is about (for its buttons), and whether it is
+ * up, so it's taken back the same way.
+ */
 const nudgeToast = new NudgeToastMemory();
 
 function closeOpenNudge(): void {
-  if (nudgeToastOpen) {
-    nudgeToastOpen = false;
+  if (nudgeToast.isOpen()) {
     nudgeToast.removed();
     void hideWindowsToast('nudge');
   }
@@ -435,7 +436,6 @@ function closeOpenNudge(): void {
 
 /** Take every pop_OUT notification away (quitting, or Windows is shutting down). */
 async function clearWindowsToasts(): Promise<void> {
-  nudgeToastOpen = false;
   nudgeToast.removed();
   await Promise.all([hideWindowsToast('nudge'), hideWindowsToast('news')]);
 }
@@ -577,7 +577,7 @@ async function triggerOverlayEvent(event: BrainEvent, opts: BubbleOptions = {}):
     return;
   }
   // The nudge came as a Windows notification: "welcome back" just takes it away (no pop-out).
-  if (event.kind === 'back' && nudgeToastOpen) {
+  if (event.kind === 'back' && nudgeToast.isOpen()) {
     answerNudge();
     return;
   }
@@ -627,9 +627,9 @@ async function triggerOverlayEvent(event: BrainEvent, opts: BubbleOptions = {}):
       !state.settings.soundEnabled,
     ));
   const showId = asToast ? null : await showPetOverlay(payload);
+  // A distraction or Shield notification stays up until the user is back, answers, pauses or stops.
   if (asToast) nudgeToast.shown(toastTag, reaction);
   // Any new bubble replaces the previous one; only a distraction nudge needs closing later.
-  if (asToast && toastTag === 'nudge') nudgeToastOpen = event.kind === 'distracted';
   openNudge = event.kind === 'distracted' && !asToast ? { id: showId } : null;
   if (event.kind === 'distracted') {
     setNudgeMirror({

@@ -40,15 +40,31 @@ export function toastButtons(reaction: Reaction, lang: Lang): ToastButton[] {
  */
 export class NudgeToastMemory {
   private target: string | null = null;
+  private open = false;
 
-  /** A notification went up. Good news is a separate notification and leaves the nudge alone. */
+  /**
+   * A notification went up. A distraction nudge and a Shield one ("tucked YouTube away") share
+   * the nudge notification, so either one is up until taken away. Good news is a separate
+   * notification and leaves the nudge alone.
+   */
   shown(tag: ToastTag, reaction: Reaction): void {
-    if (tag === 'nudge') this.target = reaction.allowTarget;
+    if (tag !== 'nudge') return;
+    this.target = reaction.allowTarget;
+    this.open = true;
   }
 
   /** The nudge notification was taken away (answered, back on track, quitting). */
   removed(): void {
     this.target = null;
+    this.open = false;
+  }
+
+  /**
+   * A nudge notification is up: going back to work, answering, pausing or stopping takes it away
+   * (and "welcome back" doesn't make the hidden pet pop out instead).
+   */
+  isOpen(): boolean {
+    return this.open;
   }
 
   /** What "Allow this session" on the nudge notification allows, if anything. */

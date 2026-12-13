@@ -64,3 +64,33 @@ test('"Allow this session" on a notification allows what that notification named
   memory.removed();
   assert.equal(memory.allowTarget(), null);
 });
+
+test('an Instant Shield notification is a nudge too: it stays known until taken away', () => {
+  const memory = new NudgeToastMemory();
+  assert.equal(memory.isOpen(), false, 'nothing shown yet');
+  // Good news alone is not a nudge.
+  memory.shown('news', react({ kind: 'milestone', percent: 50, leftMin: 12, task: 'Report' }, 'en', () => 0));
+  assert.equal(memory.isOpen(), false);
+
+  // The Shield tucks YouTube away with the pet hidden. Going back to work must take this
+  // notification away (not leave it in Action Center and pop the hidden pet out instead).
+  const youtube = react({ kind: 'blocked', target: 'YouTube', task: 'Report' }, 'en', () => 0);
+  memory.shown(toastTagFor('blocked', false) ?? 'news', youtube);
+  assert.equal(memory.isOpen(), true);
+
+  // Also when it replaced a distraction nudge.
+  memory.removed();
+  const reddit = react(
+    { kind: 'distracted', target: 'Reddit', task: 'Report', streakNudges: 0, visits: 1, focusedMin: 5 },
+    'en',
+    () => 0,
+  );
+  memory.shown('nudge', reddit);
+  memory.shown('nudge', youtube);
+  assert.equal(memory.isOpen(), true);
+  memory.shown('news', react({ kind: 'done', task: 'Report', goalMin: 25 }, 'en', () => 0));
+  assert.equal(memory.isOpen(), true, 'good news leaves the nudge up');
+
+  memory.removed();
+  assert.equal(memory.isOpen(), false);
+});
