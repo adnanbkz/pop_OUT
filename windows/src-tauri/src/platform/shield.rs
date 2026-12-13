@@ -8,6 +8,7 @@
 //    added or removed, every other byte is kept as is (any encoding). A hosts file that can't be
 //    read, or is UTF-16, is never written. The new file is written next to the old one and swapped
 //    in, with a copy of the previous version kept as `hosts.pop_out.bak` until the block is removed.
+//    When a change fails, that copy is deleted only if the hosts file is back as it was.
 // 3. Exact Firewall rule isolation: creates only named outbound rules prefixed `pop_OUT_Shield_IPs_`
 //    using discrete `netsh` argv arrays (zero shell interpolation, zero `name=all` deletion).
 // 4. Self-elevation: runs its own `.exe --apply-shield` / `--clear-shield` via native Win32
@@ -21,7 +22,8 @@
 use crate::platform::now_millis;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
-use std::fs;
+use std::fs::{self, File};
+use std::io::{self, Write};
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -394,41 +396,89 @@ pub fn rewrite_hosts_content(existing: &[u8], domains: &[String]) -> Result<Vec<
 
 /// Replace `path` with `updated` without ever leaving it half-written: save a copy of the old
 /// content, write the new content to a temporary file in the same folder, then swap it in.
-/// If what landed on disk is not what we wrote, the old content is put back.
+/// If what landed on disk is not what we wrote, the old content is put back the same way.
 pub fn replace_file_safely(
     path: &Path,
     original: &[u8],
     updated: &[u8],
     backup: &Path,
 ) -> Result<(), String> {
+    replace_file_safely_with(path, original, updated, backup, |from, to| {
+        fs::rename(from, to)
+    })
+}
+
+/// `rename` is fs::rename, except in tests that make it fail or land the wrong bytes.
+fn replace_file_safely_with(
+    path: &Path,
+    original: &[u8],
+    updated: &[u8],
+    backup: &Path,
+    mut rename: impl FnMut(&Path, &Path) -> io::Result<()>,
+) -> Result<(), String> {
     let dir = path
         .parent()
         .ok_or_else(|| "the hosts file has no folder".to_string())?;
-    fs::write(backup, original).map_err(|e| {
-        format!("could not save a copy of the hosts file ({e}); it was left untouched")
-    })?;
+    if let Err(e) = write_synced(backup, original) {
+        // The hosts file was not touched, and a partly written copy is of no use.
+        let _ = fs::remove_file(backup);
+        return Err(format!(
+            "could not save a copy of the hosts file ({e}); it was left untouched"
+        ));
+    }
     let tmp = dir.join(HOSTS_TEMP_NAME);
-    if let Err(e) = fs::write(&tmp, updated) {
-        let _ = fs::remove_file(&tmp);
-        return Err(format!(
-            "could not write the new hosts file ({e}); it was left untouched"
+    if let Err(e) = swap_in(&tmp, path, updated, &mut rename) {
+        return Err(after_failed_change(
+            path,
+            original,
+            backup,
+            &format!("could not write the new hosts file ({e})"),
         ));
     }
-    if let Err(e) = fs::rename(&tmp, path) {
-        let _ = fs::remove_file(&tmp);
-        return Err(format!(
-            "could not replace the hosts file ({e}); it was left untouched"
-        ));
+    if fs::read(path).is_ok_and(|now| now == updated) {
+        return Ok(());
     }
-    match fs::read(path) {
-        Ok(now) if now == updated => Ok(()),
-        _ => {
-            let _ = fs::write(path, original);
-            Err(
-                "the hosts file did not save correctly, so the previous version was put back"
-                    .to_string(),
-            )
-        }
+    let _ = swap_in(&tmp, path, original, &mut rename);
+    Err(after_failed_change(
+        path,
+        original,
+        backup,
+        "the hosts file did not save correctly",
+    ))
+}
+
+/// Write `bytes` to the file at `path` and flush it to disk before going on.
+fn write_synced(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    let mut file = File::create(path)?;
+    file.write_all(bytes)?;
+    file.sync_all()
+}
+
+/// Put `bytes` in place of `path` through the temp file `tmp`, which never stays behind.
+fn swap_in(
+    tmp: &Path,
+    path: &Path,
+    bytes: &[u8],
+    rename: &mut impl FnMut(&Path, &Path) -> io::Result<()>,
+) -> io::Result<()> {
+    let res = write_synced(tmp, bytes).and_then(|()| rename(tmp, path));
+    if res.is_err() {
+        let _ = fs::remove_file(tmp);
+    }
+    res
+}
+
+/// A change failed. The copy of the previous hosts file is deleted only when the file on disk is
+/// known to hold that previous content again; otherwise the copy is the way back, so it stays and
+/// the message says where it is.
+fn after_failed_change(path: &Path, original: &[u8], backup: &Path, what: &str) -> String {
+    if fs::read(path).is_ok_and(|now| now == original) {
+        let _ = fs::remove_file(backup);
+        format!("{what}; the hosts file was left as it was")
+    } else {
+        format!(
+            "{what}, and the hosts file may not be as it was: its previous version is next to it as {HOSTS_BACKUP_NAME}"
+        )
     }
 }
 
@@ -1254,6 +1304,77 @@ mod tests {
         // Cleaning an unreadable file is an error, never a write.
         assert!(clean_hosts_file(&dir.join("nope")).is_err());
         assert!(!dir.join("nope").exists());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    fn held(_: &Path, _: &Path) -> io::Result<()> {
+        Err(io::Error::new(
+            io::ErrorKind::PermissionDenied,
+            "held by another program",
+        ))
+    }
+
+    /// A swap that "works" but leaves other bytes in place of the file.
+    fn garble(from: &Path, to: &Path) -> io::Result<()> {
+        fs::write(to, b"\0garbled")?;
+        fs::remove_file(from)
+    }
+
+    // Final review round 2 (F-3): hosts.pop_out.bak was written first, and stayed next to the hosts
+    // file when the temp write, the swap or the check after it failed, even with the hosts file
+    // untouched. It goes now, but only when the hosts file is known to be as it was.
+    #[test]
+    fn a_failed_hosts_change_keeps_the_copy_only_when_it_is_needed() {
+        let dir = temp_dir("failed-swap");
+        let hosts = dir.join("hosts");
+        let backup = dir.join(HOSTS_BACKUP_NAME);
+        let tmp = dir.join(HOSTS_TEMP_NAME);
+        let orig: &[u8] = b"127.0.0.1 my-dev.test\r\n";
+        let new = rewrite_hosts_content(orig, &yt()).unwrap();
+        fs::write(&hosts, orig).unwrap();
+
+        // The temp file can't be written (a folder is in its place): hosts untouched, no copy.
+        fs::create_dir_all(tmp.join("x")).unwrap();
+        let err = update_hosts_file(&hosts, &yt()).unwrap_err();
+        assert!(err.contains("left as it was"), "{err}");
+        assert_eq!(fs::read(&hosts).unwrap(), orig);
+        assert!(!backup.exists());
+        fs::remove_dir_all(&tmp).unwrap();
+
+        // The swap fails (antivirus holding the file): same.
+        assert!(replace_file_safely_with(&hosts, orig, &new, &backup, held).is_err());
+        assert_eq!(fs::read(&hosts).unwrap(), orig);
+        assert!(!backup.exists());
+        assert!(!tmp.exists());
+
+        // Other bytes landed, and putting the old ones back worked: no copy either.
+        let mut swaps = 0;
+        let garbles_once = |from: &Path, to: &Path| {
+            swaps += 1;
+            if swaps == 1 {
+                garble(from, to)
+            } else {
+                fs::rename(from, to)
+            }
+        };
+        let err = replace_file_safely_with(&hosts, orig, &new, &backup, garbles_once).unwrap_err();
+        assert!(err.contains("left as it was"), "{err}");
+        assert_eq!(fs::read(&hosts).unwrap(), orig);
+        assert!(!backup.exists());
+        assert!(!tmp.exists());
+
+        // Putting them back failed too: the hosts file is damaged, so the copy stays as the way
+        // back, and the message says where it is.
+        let err = replace_file_safely_with(&hosts, orig, &new, &backup, garble).unwrap_err();
+        assert!(err.contains(HOSTS_BACKUP_NAME), "{err}");
+        assert_eq!(fs::read(&backup).unwrap(), orig);
+        assert!(!tmp.exists());
+
+        // A change that works keeps the copy while the block is on, as before.
+        fs::write(&hosts, orig).unwrap();
+        update_hosts_file(&hosts, &yt()).unwrap();
+        assert_eq!(fs::read(&hosts).unwrap(), new);
+        assert_eq!(fs::read(&backup).unwrap(), orig);
         let _ = fs::remove_dir_all(&dir);
     }
 
