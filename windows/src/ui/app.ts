@@ -625,7 +625,9 @@ function narrowedShieldPlan(): ShieldPlan | null {
  * block stays exactly as it was until the session ends, and the banner says so.
  */
 async function narrowOsShieldToPreset(): Promise<void> {
-  if (!narrowedShieldPlan()) return;
+  // While Windows is still busy (the Start prompt, say), the block it ends up with is only known
+  // afterwards: queue the check behind it rather than decide now.
+  if (shieldBusy === null && !narrowedShieldPlan()) return;
   const res = await runShieldOp('updating', async () => {
     // Worked out again when its turn comes: a change queued before it may already have done it.
     const plan = narrowedShieldPlan();
