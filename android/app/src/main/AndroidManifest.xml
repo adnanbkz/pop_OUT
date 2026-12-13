@@ -24,8 +24,12 @@
         </intent>
     </queries>
 
+    <!-- No backups and no copy to a new phone: allowBackup (and backup_rules) cover Android 8-11,
+         and the data extraction rules cover Android 12+, where allowBackup only stops cloud backup. -->
     <application
         android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
         android:enableOnBackInvokedCallback="true"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
