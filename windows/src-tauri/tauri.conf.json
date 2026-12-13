@@ -20,7 +20,7 @@
         "decorations": false,
         "shadow": true,
         "center": true,
-        "visible": true
+        "visible": false
       },
       {
         "label": "overlay",
@@ -54,10 +54,14 @@
     "license": "MIT",
     "category": "Productivity",
     "shortDescription": "Local focus companion that pulls you out of autopilot",
-    "longDescription": "pop_OUT for Windows is an open-source, 100% local focus companion. It uses native Win32 events to track your active Windows apps and browser tabs with near-zero CPU, and pops your animated pet out whenever you drift into autopilot.",
+    "longDescription": "pop_OUT for Windows is an open-source, 100% local focus companion. It uses native Win32 events (no polling loop) to track your active Windows apps and browser tabs, and pops your animated pet out whenever you drift into autopilot.",
     "windows": {
       "webviewInstallMode": {
         "type": "downloadBootstrapper"
+      },
+      "wix": {
+        "fragmentPaths": ["wix/uninstall-cleanup.wxs"],
+        "componentRefs": ["PopOutUninstallCleanup"]
       },
       "nsis": {
         "installMode": "currentUser",
@@ -68,7 +72,8 @@
           "Arabic",
           "French"
         ],
-        "displayLanguageSelector": true
+        "displayLanguageSelector": true,
+        "installerHooks": "nsis/hooks.nsh"
       }
     }
   }

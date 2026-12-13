@@ -29,7 +29,7 @@
         <span class="tb-pet-dot" aria-hidden="true"></span>
         <span data-i18n="desktopPetPill">Desktop Pet</span>
       </button>
-      <button type="button" class="tb-lang" id="quickLangBtn" aria-label="Language"></button>
+      <button type="button" class="tb-lang" id="quickLangBtn" aria-label="Language" data-i18n-aria="languageLabel"></button>
       <button type="button" class="tb-btn" id="compactBtn" aria-label="Compact mode" title="Compact mode">
         <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
           <rect x="2" y="4" width="12" height="8" rx="4" />
@@ -63,7 +63,7 @@
       <span class="compact-sub" id="compactSub">pop_OUT</span>
     </div>
     <div class="compact-controls">
-      <button type="button" class="icon-pill" id="compactPauseBtn" aria-label="Pause">
+      <button type="button" class="icon-pill" id="compactPauseBtn" aria-label="Pause" data-i18n-aria="pause">
         <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor"><rect x="4" y="3" width="3" height="10" rx="1"/><rect x="9" y="3" width="3" height="10" rx="1"/></svg>
       </button>
       <button type="button" class="icon-pill" id="expandBtn" aria-label="Expand">
@@ -76,7 +76,7 @@
 
   <!-- Spatial Desktop App Shell: Translucent Mica Sidebar + Atmospheric Stage -->
   <div class="app-shell" id="appShell">
-    <aside class="sidebar" aria-label="Main navigation">
+    <aside class="sidebar" aria-label="Main navigation" data-i18n-aria="ariaMainNav">
       <nav class="nav-list">
         <button type="button" class="nav-tab active" data-tab="focus">
           <span class="nav-icon">
@@ -144,6 +144,24 @@
         <button type="button" class="btn-solid sm" id="shieldRecoveryBtn" data-i18n="shieldRecoveryBtn"></button>
       </div>
 
+      <!-- One-off notices (e.g. saved data was recovered). Same look as the banner above. -->
+      <div class="shield-recovery-banner" id="appNoticeBanner" data-kind="info" role="status" hidden>
+        <div class="shield-recovery-left">
+          <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="7.6"/><path d="M10 9v4.6M10 6.4h.01"/></svg>
+          <span id="appNoticeText"></span>
+        </div>
+        <button type="button" class="btn-solid sm" id="appNoticeOkBtn" data-i18n="ok"></button>
+      </div>
+
+      <!-- The pet's nudge, here too: the pet's window never takes keyboard focus. -->
+      <div class="shield-recovery-banner nudge-banner" id="nudgeBanner" role="alert" tabindex="-1" hidden>
+        <div class="shield-recovery-left">
+          <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.2 8.2a4.8 4.8 0 0 1 9.6 0c0 4.4 1.8 5.6 1.8 5.6H3.4s1.8-1.2 1.8-5.6Z"/><path d="M8.4 16.6a1.8 1.8 0 0 0 3.2 0"/></svg>
+          <span id="nudgeBannerText"></span>
+        </div>
+        <div class="nudge-banner-actions" id="nudgeBannerActions"></div>
+      </div>
+
       <!-- ==================== VIEW 1: FOCUS ==================== -->
       <section class="view active" id="view-focus">
         <!-- Setup State -->
@@ -161,7 +179,7 @@
               </div>
               <div class="hero-copy">
                 <span class="pet-speech-pill" id="setupGreeting">Ready when you are ✨</span>
-                <h1 class="hero-title" data-i18n="focusHeading">What are you focusing on?</h1>
+                <h1 class="hero-title" id="focusHeading" data-i18n="focusHeading">What are you focusing on?</h1>
                 <p class="hero-sub" data-i18n="tagline">Break out of autopilot</p>
               </div>
             </div>
@@ -183,12 +201,16 @@
               </span>
               <input
                 id="taskInput"
+                aria-labelledby="focusHeading"
+                list="recentTaskList"
                 type="text"
                 maxlength="90"
                 required
                 autocomplete="off"
                 data-i18n-placeholder="taskPlaceholder"
               />
+              <!-- Filled with the last few tasks (recent.ts), kept on this PC only. -->
+              <datalist id="recentTaskList"></datalist>
               <kbd class="cmd-kbd" data-i18n="shortcutHint">Enter</kbd>
             </div>
 
@@ -212,7 +234,7 @@
                   <button type="button" class="dur-chip" data-min="60">60m</button>
                   <button type="button" class="dur-chip" data-min="90">90m</button>
                   <label class="dur-custom">
-                    <input id="goalInput" type="number" min="1" max="600" value="25" aria-label="Minutes" />
+                    <input id="goalInput" type="number" min="1" max="600" value="25" aria-label="Minutes" data-i18n-aria="ariaGoalMinutes" />
                     <span data-i18n="minutesShort">min</span>
                   </label>
                 </div>
@@ -304,7 +326,7 @@
                   </g>
                 </svg>
                 <div class="ring-center">
-                  <span class="status-badge" id="runStatusBadge"></span>
+                  <span class="status-badge" id="runStatusBadge" role="status" aria-live="polite"></span>
                   <strong class="clock-big" id="runTime">00:00</strong>
                   <span class="clock-left" id="runLeft"></span>
                 </div>
@@ -368,6 +390,18 @@
               </div>
             </div>
 
+            <!-- How the session went, start to finish (timeline.ts): a thin bar and its legend. -->
+            <div class="done-recap" id="doneRecap" hidden>
+              <span class="done-recap-title" data-i18n="recapTitle">How the session went</span>
+              <div class="done-recap-bar" id="doneRecapBar" aria-hidden="true"></div>
+              <div class="done-recap-legend">
+                <span class="recap-key" data-kind="focus"><i aria-hidden="true"></i><span id="doneRecapFocus"></span></span>
+                <span class="recap-key" data-kind="drift"><i aria-hidden="true"></i><span id="doneRecapDrift"></span></span>
+                <span class="recap-key" data-kind="away"><i aria-hidden="true"></i><span id="doneRecapAway"></span></span>
+              </div>
+              <p class="done-recap-detour" id="doneRecapDetour" hidden></p>
+            </div>
+
             <button type="button" class="cta-primary" id="newSessionBtn" data-i18n="newSession"></button>
           </div>
         </div>
@@ -397,7 +431,7 @@
           <div class="glass-card profile-header-card">
             <div class="profile-header-top">
               <div class="emoji-picker-wrap">
-                <button type="button" class="profile-emoji-btn" id="activePresetEmojiBtn" aria-label="Choose icon">🚀</button>
+                <button type="button" class="profile-emoji-btn" id="activePresetEmojiBtn" aria-label="Choose icon" data-i18n-aria="ariaChooseIcon">🚀</button>
                 <div class="emoji-popover" id="emojiPopover" hidden></div>
               </div>
               <div class="profile-title-col">
@@ -420,7 +454,7 @@
                 <h3 data-i18n="sectionAppsTitle">Allowed Windows apps</h3>
                 <span class="count-pill" id="appsCountPill">0</span>
               </div>
-              <button type="button" class="plus-fab" id="openAddAppsBtn" aria-label="Add app">
+              <button type="button" class="plus-fab" id="openAddAppsBtn" aria-label="Add app" data-i18n-aria="ariaAddApp">
                 <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M8 3v10M3 8h10"/></svg>
                 <span data-i18n="addItemLabel">Add</span>
               </button>
@@ -436,7 +470,7 @@
                 <h3 data-i18n="sectionSitesTitle">Allowed websites & tabs</h3>
                 <span class="count-pill" id="sitesCountPill">0</span>
               </div>
-              <button type="button" class="plus-fab" id="openAddSitesBtn" aria-label="Add site">
+              <button type="button" class="plus-fab" id="openAddSitesBtn" aria-label="Add site" data-i18n-aria="ariaAddSite">
                 <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M8 3v10M3 8h10"/></svg>
                 <span data-i18n="addItemLabel">Add</span>
               </button>
@@ -453,7 +487,7 @@
                 </span>
                 <h3 data-i18n="shieldCardTitle">Focus Shield</h3>
                 <span class="shield-live-pill" id="shieldLivePill"></span>
-                <span class="shield-safe-badge" id="shieldSafetyTip" tabindex="0" aria-label="Safety info">
+                <span class="shield-safe-badge" id="shieldSafetyTip" tabindex="0" aria-label="Safety info" data-i18n-aria="ariaSafetyInfo">
                   <svg viewBox="0 0 18 18" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="8" width="10" height="7.5" rx="2"/><path d="M6.5 8V5.8a2.5 2.5 0 0 1 5 0V8"/></svg>
                 </span>
               </div>
@@ -500,7 +534,7 @@
                 <h3 data-i18n="sectionBlockedTitle">Always distracting</h3>
                 <span class="count-pill bad" id="blockedCountPill">0</span>
               </div>
-              <button type="button" class="plus-fab bad" id="openAddBlockedBtn" aria-label="Add distraction">
+              <button type="button" class="plus-fab bad" id="openAddBlockedBtn" aria-label="Add distraction" data-i18n-aria="ariaAddDistraction">
                 <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M8 3v10M3 8h10"/></svg>
                 <span data-i18n="addItemLabel">Add</span>
               </button>
@@ -516,7 +550,7 @@
                 <h3 data-i18n="sectionIpsTitle">Blocked IPs & CIDR ranges (Firewall)</h3>
                 <span class="count-pill ips" id="ipsCountPill">0</span>
               </div>
-              <button type="button" class="plus-fab ips" id="openAddIpBtn" aria-label="Add IP">
+              <button type="button" class="plus-fab ips" id="openAddIpBtn" aria-label="Add IP" data-i18n-aria="addIpLabel">
                 <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M8 3v10M3 8h10"/></svg>
                 <span data-i18n="addIpLabel">Add IP</span>
               </button>
@@ -675,7 +709,7 @@
           </label>
           <form class="mot-phrase-form" id="motPhraseForm">
             <input id="motPhraseInput" type="text" maxlength="110" autocomplete="off" data-i18n-placeholder="motCustomPlaceholder" />
-            <button type="submit" class="plus-fab" aria-label="Add phrase">
+            <button type="submit" class="plus-fab" aria-label="Add phrase" data-i18n-aria="ariaAddPhrase">
               <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M8 3v10M3 8h10"/></svg>
               <span data-i18n="addItemLabel">Add</span>
             </button>
@@ -702,7 +736,10 @@
         <div class="glass-card">
           <h3 data-i18n="windowsSection">Windows experience</h3>
           <label class="setting-toggle">
-            <span data-i18n="desktopPetToggle"></span>
+            <span class="setting-row-copy">
+              <span data-i18n="desktopPetToggle"></span>
+              <span class="view-sub" data-i18n="desktopPetHiddenHint"></span>
+            </span>
             <input id="desktopPetToggle" type="checkbox" class="fluent-switch" />
           </label>
           <div class="setting-row">
@@ -734,6 +771,14 @@
             <span data-i18n="launchAtStartup"></span>
             <input id="autostartToggle" type="checkbox" class="fluent-switch" />
           </label>
+          <div class="setting-row hotkey-row">
+            <div class="setting-row-copy">
+              <strong id="hotkeysTitle" data-i18n="hotkeysTitle">Keyboard shortcuts</strong>
+              <span class="view-sub" id="hotkeysHint"></span>
+              <span class="view-sub hotkeys-taken" id="hotkeysTaken" role="status" hidden></span>
+            </div>
+            <div class="size-pills" id="hotkeyPills" role="group" aria-labelledby="hotkeysTitle"></div>
+          </div>
           <div class="setting-row shield-restore-row">
             <div class="setting-row-copy">
               <strong data-i18n="settingsShieldRestoreTitle">Emergency block restore</strong>
@@ -762,7 +807,7 @@
             <span class="modal-sub" id="addModalProfileBadge"></span>
           </div>
         </div>
-        <button type="button" class="modal-close-btn" id="closeAddModalBtn" aria-label="Close">×</button>
+        <button type="button" class="modal-close-btn" id="closeAddModalBtn" aria-label="Close" data-i18n-aria="closeWindow">×</button>
       </div>
 
       <div class="modal-search-wrap">
@@ -807,7 +852,7 @@
     <form class="modal-sheet sm" id="newPresetForm">
       <div class="modal-head">
         <h3 id="newPresetTitle" data-i18n="modalNewPresetTitle">Create new focus profile</h3>
-        <button type="button" class="modal-close-btn" id="closeNewPresetBtn" aria-label="Close">×</button>
+        <button type="button" class="modal-close-btn" id="closeNewPresetBtn" aria-label="Close" data-i18n-aria="closeWindow">×</button>
       </div>
       <div class="new-preset-body">
         <span class="field-label" data-i18n="modalNewPresetEmoji">Choose an icon</span>
@@ -835,7 +880,7 @@
             <span class="modal-sub" id="addIpProfileBadge"></span>
           </div>
         </div>
-        <button type="button" class="modal-close-btn" id="closeAddIpModalBtn" aria-label="Close">×</button>
+        <button type="button" class="modal-close-btn" id="closeAddIpModalBtn" aria-label="Close" data-i18n-aria="closeWindow">×</button>
       </div>
       <div class="new-preset-body">
         <p class="view-sub" data-i18n="modalAddIpDesc"></p>

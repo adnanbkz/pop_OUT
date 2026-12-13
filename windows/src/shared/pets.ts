@@ -1,6 +1,7 @@
 // Pet format v1 helpers shared with pop_OUT browser extension.
 // Includes MAX_FPS = 12 cap and built-in ID collision protection (pip, pop_miso, pop_ollie).
-import type { Mood, PetArtStyle, PetManifest, StoredPet } from './types';
+import { t } from './i18n.ts';
+import type { Lang, Mood, PetArtStyle, PetManifest, StoredPet } from './types';
 
 export const MOODS: Mood[] = ['idle', 'happy', 'alert', 'annoyed', 'celebrate'];
 export const FRAME = 256;
@@ -55,6 +56,31 @@ export function safeCustomPetId(rawId: string): string {
   return base;
 }
 
+/** A pet import problem; the app shows it in the user's language (see importErrorText). */
+export class PetImportError extends Error {
+  readonly code: 'badManifest' | 'badSize' | 'unreadable';
+  readonly params: Record<string, number>;
+
+  constructor(code: PetImportError['code'], params: Record<string, number> = {}) {
+    super(code);
+    this.name = 'PetImportError';
+    this.code = code;
+    this.params = params;
+  }
+}
+
+/** What to tell the user when an import fails, in their language. */
+export function importErrorText(lang: Lang, err: unknown): string {
+  if (err instanceof PetImportError) {
+    const key =
+      err.code === 'badManifest' ? 'importBadManifest' : err.code === 'badSize' ? 'importBadSize' : 'importUnreadable';
+    return t(lang, key, err.params);
+  }
+  // pet.json that isn't JSON at all.
+  if (err instanceof SyntaxError) return t(lang, 'importBadManifest');
+  return err instanceof Error ? err.message : String(err);
+}
+
 export function manifestFor(name: string): PetManifest {
   return {
     format: 1,
@@ -82,7 +108,7 @@ export function validateManifest(raw: unknown): PetManifest {
     m.rows &&
     MOODS.every((mood) => Number.isInteger(m.rows[mood]) && m.rows[mood] >= 0);
   if (!ok) {
-    throw new Error('Invalid pet.json — use the template from the prompt generator.');
+    throw new PetImportError('badManifest');
   }
   return {
     ...m,
@@ -121,7 +147,9 @@ ${JSON.stringify(manifestFor(name), null, 2)}`;
 }
 
 export async function normalizeSheet(file: Blob, manifest: PetManifest): Promise<string> {
-  const bitmap = await createImageBitmap(file);
+  const bitmap = await createImageBitmap(file).catch(() => {
+    throw new PetImportError('unreadable');
+  });
   try {
     const rows = Math.max(...Object.values(manifest.rows)) + 1;
     const wantW = manifest.frameWidth * manifest.frames;
@@ -129,15 +157,20 @@ export async function normalizeSheet(file: Blob, manifest: PetManifest): Promise
     const ratio = bitmap.width / bitmap.height;
     const wantRatio = wantW / wantH;
     if (Math.abs(ratio - wantRatio) / wantRatio > 0.05) {
-      throw new Error(
-        `Image is ${bitmap.width}×${bitmap.height}, expected a ${wantW}×${wantH} grid (${manifest.frames}×${rows}).`,
-      );
+      throw new PetImportError('badSize', {
+        w: bitmap.width,
+        h: bitmap.height,
+        ew: wantW,
+        eh: wantH,
+        cols: manifest.frames,
+        rows,
+      });
     }
     const canvas = document.createElement('canvas');
     canvas.width = wantW;
     canvas.height = wantH;
     const ctx = canvas.getContext('2d');
-    if (!ctx) throw new Error('Canvas unavailable.');
+    if (!ctx) throw new PetImportError('unreadable');
     ctx.drawImage(bitmap, 0, 0, wantW, wantH);
     return canvas.toDataURL('image/png');
   } finally {

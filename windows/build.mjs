@@ -27,6 +27,11 @@ const opts = {
   outdir,
   bundle: true,
   format: 'esm',
+  // The browser-preview pet (src/ui/preview-pet.ts) is loaded with import() only outside Tauri,
+  // so it becomes its own file the real app never loads. Code both windows use goes in a shared
+  // chunk instead of being copied into each.
+  splitting: true,
+  chunkNames: 'chunks/[name]-[hash]',
   platform: 'browser',
   target: ['edge116', 'chrome116'],
   minify: !watch,

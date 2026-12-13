@@ -34,6 +34,12 @@
   --bad-soft: rgba(251, 113, 133, 0.15);
   --warn: #fbbf24;
   --warn-soft: rgba(251, 191, 36, 0.16);
+  /* Text in these colours (chips, counts, links). Light themes darken them for 4.5:1 contrast;
+     dark themes use the colours as they are. */
+  --accent-ink: var(--accent);
+  --ok-ink: var(--ok);
+  --bad-ink: var(--bad);
+  --warn-ink: var(--warn);
   --shadow-card: 0 18px 42px rgba(0, 0, 0, 0.38), var(--specular);
   --orb-1: rgba(94, 234, 212, 0.16);
   --orb-2: rgba(56, 189, 248, 0.12);
@@ -55,7 +61,8 @@
   --bg-input: #f6f4ee;
   --fg: #131926;
   --fg-soft: #374151;
-  --muted: #64748b;
+  /* Darker than before (#64748b) so small grey text reaches 4.5:1 on every background. */
+  --muted: #546175;
   --border: rgba(15, 23, 42, 0.085);
   --border-strong: rgba(15, 23, 42, 0.16);
   --specular: inset 0 1px 0 rgba(255, 255, 255, 0.95);
@@ -70,6 +77,10 @@
   --bad-soft: rgba(225, 29, 72, 0.1);
   --warn: #d97706;
   --warn-soft: rgba(217, 119, 6, 0.12);
+  --accent-ink: #096c63;
+  --ok-ink: #046c4c;
+  --bad-ink: #b4173a;
+  --warn-ink: #945104;
   --shadow-card: 0 12px 30px rgba(15, 23, 42, 0.07), var(--specular);
   --orb-1: rgba(13, 148, 136, 0.13);
   --orb-2: rgba(245, 158, 11, 0.09);
@@ -180,6 +191,10 @@
   --bad-soft: rgba(229, 98, 65, 0.13);
   --warn: #958500;
   --warn-soft: rgba(240, 223, 114, 0.35);
+  --accent-ink: #0b4aff;
+  --ok-ink: #387238;
+  --bad-ink: #b63919;
+  --warn-ink: #716500;
   --shadow-card: 0 12px 28px rgba(38, 26, 19, 0.08), var(--specular);
   --orb-1: rgba(240, 223, 114, 0.32);
   --orb-2: rgba(34, 91, 255, 0.1);
@@ -202,7 +217,8 @@
   --bg-input: #e7ecdc;
   --fg: #3e481d;
   --fg-soft: #5a6b2a;
-  --muted: #707e46;
+  /* Darker than before (#707e46) so small grey text reaches 4.5:1 on the sidebar. */
+  --muted: #596437;
   --border: rgba(62, 72, 29, 0.11);
   --border-strong: rgba(62, 72, 29, 0.2);
   --specular: inset 0 1px 0 rgba(255, 255, 255, 0.94);
@@ -217,6 +233,10 @@
   --bad-soft: rgba(177, 0, 0, 0.1);
   --warn: #836700;
   --warn-soft: rgba(242, 192, 0, 0.22);
+  --accent-ink: var(--accent);
+  --ok-ink: #346800;
+  --bad-ink: var(--bad);
+  --warn-ink: #715900;
   --shadow-card: 0 12px 28px rgba(18, 20, 14, 0.07), var(--specular);
   --orb-1: rgba(146, 175, 106, 0.24);
   --orb-2: rgba(46, 107, 90, 0.1);
@@ -364,7 +384,7 @@ body.compact-mode .app-shell {
 }
 
 .accent-us {
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 .title-pill {
@@ -373,20 +393,20 @@ body.compact-mode .app-shell {
   padding: 2px 9px;
   border-radius: 999px;
   background: var(--ok-soft);
-  color: var(--ok);
+  color: var(--ok-ink);
   border: 1px solid color-mix(in srgb, var(--ok) 28%, transparent);
   font-variant-numeric: tabular-nums;
 }
 
 .title-pill[data-status="distracted"] {
   background: var(--bad-soft);
-  color: var(--bad);
+  color: var(--bad-ink);
   border-color: color-mix(in srgb, var(--bad) 32%, transparent);
 }
 
 .title-pill[data-status="paused"] {
   background: var(--warn-soft);
-  color: var(--warn);
+  color: var(--warn-ink);
   border-color: color-mix(in srgb, var(--warn) 32%, transparent);
 }
 
@@ -403,7 +423,7 @@ body.compact-mode .app-shell {
   padding: 2px 8px;
   border-radius: 999px;
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-ink);
   border: 1px solid color-mix(in srgb, var(--accent) 26%, transparent);
 }
 
@@ -438,7 +458,7 @@ body.compact-mode .app-shell {
 .tb-pet-toggle.active {
   background: var(--accent-soft);
   border-color: color-mix(in srgb, var(--accent) 45%, transparent);
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 .tb-pet-dot {
@@ -607,7 +627,7 @@ body.compact-mode .app-shell {
 .icon-pill:hover {
   background: var(--bg-card-hover);
   border-color: var(--accent);
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 /* ==================== SPATIAL SIDEBAR + MAIN STAGE ==================== */
@@ -685,7 +705,7 @@ body.compact-mode .app-shell {
 }
 
 .nav-tab.active .nav-icon {
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 .nav-label {
@@ -990,7 +1010,7 @@ body.compact-mode .app-shell {
   border-radius: 999px;
   border: 1px solid color-mix(in srgb, var(--bad) 32%, transparent);
   background: transparent;
-  color: var(--bad);
+  color: var(--bad-ink);
   font-size: 13px;
   font-weight: 700;
   cursor: pointer;
@@ -1016,14 +1036,14 @@ body.compact-mode .app-shell {
 
 .mini-chip-btn:hover {
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-ink);
   border-color: var(--accent);
 }
 
 .saved-toast {
   font-size: 12.5px;
   font-weight: 700;
-  color: var(--ok);
+  color: var(--ok-ink);
 }
 
 /* ==================== FOCUS VIEW: LIVING PET SANCTUARY HERO ==================== */
@@ -1137,7 +1157,7 @@ body.compact-mode .app-shell {
   border-radius: 999px;
   background: var(--accent-soft);
   border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent);
-  color: var(--accent);
+  color: var(--accent-ink);
   font-size: 11.5px;
   font-weight: 700;
 }
@@ -1201,7 +1221,7 @@ body.compact-mode .app-shell {
   padding: 2px 7px;
   border-radius: 999px;
   background: var(--warn-soft);
-  color: var(--warn);
+  color: var(--warn-ink);
   font-variant-numeric: tabular-nums;
 }
 
@@ -1235,7 +1255,7 @@ body.compact-mode .app-shell {
 }
 
 .cmd-icon {
-  color: var(--accent);
+  color: var(--accent-ink);
   display: grid;
   place-items: center;
   flex: none;
@@ -1416,7 +1436,7 @@ body.compact-mode .app-shell {
 .dur-chip.active {
   background: var(--accent-soft);
   border-color: var(--accent);
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 .dur-custom {
@@ -1482,7 +1502,7 @@ body.compact-mode .app-shell {
 .amb-chip.active {
   background: var(--accent-soft);
   border-color: var(--accent);
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 .start-hint {
@@ -1586,7 +1606,7 @@ body.compact-mode .app-shell {
 .radar-countdown {
   font-size: 12px;
   font-weight: 800;
-  color: var(--bad);
+  color: var(--bad-ink);
   font-variant-numeric: tabular-nums;
 }
 
@@ -1794,17 +1814,17 @@ body.compact-mode .app-shell {
 
 .session-hero[data-status="focus"] .status-badge {
   background: var(--ok-soft);
-  color: var(--ok);
+  color: var(--ok-ink);
 }
 
 .session-hero[data-status="distracted"] .status-badge {
   background: var(--bad-soft);
-  color: var(--bad);
+  color: var(--bad-ink);
 }
 
 .session-hero[data-status="paused"] .status-badge {
   background: var(--warn-soft);
-  color: var(--warn);
+  color: var(--warn-ink);
 }
 
 .clock-big {
@@ -1920,7 +1940,7 @@ body.compact-mode .app-shell {
 
 .sim-chip.active {
   border-color: var(--accent);
-  color: var(--accent);
+  color: var(--accent-ink);
   background: var(--accent-soft);
 }
 
@@ -1957,7 +1977,7 @@ body.compact-mode .app-shell {
 .celebrate-pill {
   background: var(--warn-soft);
   border-color: color-mix(in srgb, var(--warn) 35%, transparent);
-  color: var(--warn);
+  color: var(--warn-ink);
 }
 
 .done-card h2 {
@@ -1971,7 +1991,7 @@ body.compact-mode .app-shell {
   margin: 6px 0 4px;
   font-size: 16px;
   font-weight: 700;
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 .done-sub {
@@ -2264,18 +2284,18 @@ body.compact-mode .app-shell {
   padding: 2px 8px;
   border-radius: 999px;
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-ink);
   font-variant-numeric: tabular-nums;
 }
 
 .count-pill.bad {
   background: var(--bad-soft);
-  color: var(--bad);
+  color: var(--bad-ink);
 }
 
 .count-pill.ips {
   background: var(--warn-soft);
-  color: var(--warn);
+  color: var(--warn-ink);
 }
 
 .plus-fab {
@@ -2286,7 +2306,7 @@ body.compact-mode .app-shell {
   border-radius: 999px;
   border: 1px solid color-mix(in srgb, var(--accent) 42%, transparent);
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-ink);
   font-size: 12.5px;
   font-weight: 800;
   cursor: pointer;
@@ -2303,7 +2323,7 @@ body.compact-mode .app-shell {
 .plus-fab.bad {
   border-color: color-mix(in srgb, var(--bad) 42%, transparent);
   background: var(--bad-soft);
-  color: var(--bad);
+  color: var(--bad-ink);
 }
 
 .plus-fab.bad:hover {
@@ -2315,7 +2335,7 @@ body.compact-mode .app-shell {
 .plus-fab.ips {
   border-color: color-mix(in srgb, var(--warn) 42%, transparent);
   background: var(--warn-soft);
-  color: var(--warn);
+  color: var(--warn-ink);
 }
 
 .plus-fab.ips:hover {
@@ -2434,7 +2454,7 @@ body.compact-mode .app-shell {
 
 .item-remove-btn:hover {
   background: var(--bad-soft);
-  color: var(--bad);
+  color: var(--bad-ink);
 }
 
 .visual-list-empty {
@@ -2573,7 +2593,7 @@ body.compact-mode .app-shell {
 .modal-search-wrap:focus-within {
   border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 .modal-search-wrap input {
@@ -2596,7 +2616,7 @@ body.compact-mode .app-shell {
   border-radius: 12px;
   border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-ink);
   font-size: 13px;
   font-weight: 700;
   text-align: start;
@@ -2696,7 +2716,7 @@ body.compact-mode .app-shell {
 .cat-pill.active {
   background: var(--accent-soft);
   border-color: var(--accent);
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 .catalog-grid {
@@ -2913,7 +2933,7 @@ body.compact-mode .app-shell {
 
 .size-pill.active {
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 /* ==================== PETS COLLECTOR SHOWCASE ==================== */
@@ -2966,7 +2986,7 @@ body.compact-mode .app-shell {
 .mood-pill.active {
   background: var(--accent-soft);
   border-color: var(--accent);
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 .pets-grid {
@@ -3034,12 +3054,13 @@ body.compact-mode .app-shell {
   padding: 3px 8px;
   border-radius: 999px;
   background: var(--track);
-  color: var(--muted);
+  /* 10px text: --muted was just under 4.5:1 on the dark themes. */
+  color: var(--fg-soft);
 }
 
 .pet-card.active .pet-badge {
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 .pet-name {
@@ -3124,7 +3145,7 @@ body.compact-mode .app-shell {
 .file-drop input::file-selector-button:hover {
   border-color: var(--accent);
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 .import-msg {
@@ -3238,7 +3259,7 @@ body.compact-mode .app-shell {
 
 .bar-col.today .bar-val,
 .bar-col.today .bar-day {
-  color: var(--accent);
+  color: var(--accent-ink);
   font-weight: 800;
 }
 
@@ -3268,7 +3289,7 @@ body.compact-mode .app-shell {
 }
 
 .dist-meta span:last-child {
-  color: var(--bad);
+  color: var(--bad-ink);
   font-variant-numeric: tabular-nums;
 }
 
@@ -3325,11 +3346,11 @@ body.compact-mode .app-shell {
 .lang-card.active {
   background: var(--accent-soft);
   border-color: var(--accent);
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 .lang-card.active small {
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 /* Mini Architectural Theme Preview Cards */
@@ -3497,7 +3518,7 @@ body.compact-mode .app-shell {
 }
 
 .mot-phrase-chip button:hover {
-  color: var(--bad);
+  color: var(--bad-ink);
 }
 
 .setting-row,
@@ -3621,7 +3642,7 @@ body.compact-mode .app-shell {
   border-radius: 15px;
   border: 1px solid color-mix(in srgb, var(--ok) 30%, var(--border));
   background: var(--ok-soft);
-  color: var(--ok);
+  color: var(--ok-ink);
   display: flex;
   align-items: center;
   gap: 10px;
@@ -3873,12 +3894,14 @@ html[dir="rtl"] .preview-qmenu {
 }
 
 .preview-qmenu button.danger {
-  color: var(--bad);
+  color: var(--bad-ink);
 }
 
 /* ==================== FOCUS SHIELD & IP FIREWALL UI ==================== */
 
+/* Buttons set their own display, which would otherwise beat the hidden attribute. */
 .shield-recovery-banner[hidden],
+.shield-recovery-banner button[hidden],
 .session-shield-pill[hidden],
 .shield-close-row[hidden],
 .ip-validation-pill[hidden] {
@@ -3906,6 +3929,37 @@ html[dir="rtl"] .preview-qmenu {
   background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 14%, var(--bg-card-strong)), var(--bg-card));
 }
 
+.nudge-banner-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  flex: 0 1 auto;
+}
+
+/* With four answers the buttons drop below the text instead of squeezing it into a column. */
+.nudge-banner {
+  flex-wrap: wrap;
+}
+
+.nudge-banner .shield-recovery-left {
+  flex: 1 1 260px;
+}
+
+.nudge-banner .nudge-banner-actions {
+  margin-inline-start: auto;
+}
+
+.nudge-banner:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.btn-soft.sm {
+  padding: 6px 12px;
+  font-size: 12px;
+}
+
 .shield-recovery-left {
   display: flex;
   align-items: center;
@@ -3915,11 +3969,11 @@ html[dir="rtl"] .preview-qmenu {
 
 .shield-recovery-left svg {
   flex: none;
-  color: var(--warn);
+  color: var(--warn-ink);
 }
 
 .shield-recovery-banner[data-kind="info"] .shield-recovery-left svg {
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 .btn-solid.sm {
@@ -3944,13 +3998,13 @@ html[dir="rtl"] .preview-qmenu {
   border-radius: 999px;
   font-size: 11.5px;
   font-weight: 700;
-  color: var(--ok);
+  color: var(--ok-ink);
   background: color-mix(in srgb, var(--ok) 13%, var(--bg-card-strong));
   border: 1px solid color-mix(in srgb, var(--ok) 32%, transparent);
 }
 
 .session-shield-pill[data-mode="strict"] {
-  color: var(--warn);
+  color: var(--warn-ink);
   background: color-mix(in srgb, var(--warn) 14%, var(--bg-card-strong));
   border-color: color-mix(in srgb, var(--warn) 36%, transparent);
 }
@@ -3977,7 +4031,7 @@ html[dir="rtl"] .preview-qmenu {
   border-radius: 999px;
   display: grid;
   place-items: center;
-  color: var(--ok);
+  color: var(--ok-ink);
   background: color-mix(in srgb, var(--ok) 12%, transparent);
   border: 1px solid color-mix(in srgb, var(--ok) 28%, transparent);
   cursor: help;
@@ -4004,7 +4058,7 @@ html[dir="rtl"] .preview-qmenu {
   display: grid;
   place-items: center;
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-ink);
   border: 1px solid color-mix(in srgb, var(--accent) 34%, transparent);
   flex: none;
 }
@@ -4021,14 +4075,14 @@ html[dir="rtl"] .preview-qmenu {
 
 .shield-live-pill[data-state="window"] {
   background: color-mix(in srgb, var(--ok) 14%, transparent);
-  color: var(--ok);
+  color: var(--ok-ink);
   border-color: color-mix(in srgb, var(--ok) 32%, transparent);
 }
 
 .shield-live-pill[data-state="network"],
 .shield-live-pill[data-state="armed"] {
   background: color-mix(in srgb, var(--warn) 16%, transparent);
-  color: var(--warn);
+  color: var(--warn-ink);
   border-color: color-mix(in srgb, var(--warn) 38%, transparent);
 }
 
@@ -4101,13 +4155,13 @@ html[dir="rtl"] .preview-qmenu {
 }
 
 .sm-orb.shield {
-  color: var(--ok);
+  color: var(--ok-ink);
   background: color-mix(in srgb, var(--ok) 14%, var(--bg-card-strong));
   border-color: color-mix(in srgb, var(--ok) 34%, transparent);
 }
 
 .sm-orb.strict {
-  color: var(--warn);
+  color: var(--warn-ink);
   background: color-mix(in srgb, var(--warn) 14%, var(--bg-card-strong));
   border-color: color-mix(in srgb, var(--warn) 34%, transparent);
 }
@@ -4122,17 +4176,18 @@ html[dir="rtl"] .preview-qmenu {
 
 .shield-mode-card .sm-badge.soft {
   background: color-mix(in srgb, var(--accent-2) 14%, transparent);
-  color: var(--accent-2);
+  /* Mixed with the text colour: darker on light themes, lighter on dark ones (4.5:1 both ways). */
+  color: color-mix(in srgb, var(--accent-2) 70%, var(--fg));
 }
 
 .shield-mode-card .sm-badge.safe {
   background: color-mix(in srgb, var(--ok) 15%, transparent);
-  color: var(--ok);
+  color: var(--ok-ink);
 }
 
 .shield-mode-card .sm-badge.net {
   background: color-mix(in srgb, var(--warn) 16%, transparent);
-  color: var(--warn);
+  color: var(--warn-ink);
 }
 
 .shield-close-row {
@@ -4165,7 +4220,7 @@ html[dir="rtl"] .preview-qmenu {
 .shield-safety-strip svg {
   flex: none;
   margin-top: 1px;
-  color: var(--ok);
+  color: var(--ok-ink);
 }
 
 .shield-safety-strip.compact {
@@ -4197,13 +4252,13 @@ html[dir="rtl"] .preview-qmenu {
 }
 
 .ip-validation-pill[data-state="ok"] {
-  color: var(--ok);
+  color: var(--ok-ink);
   background: color-mix(in srgb, var(--ok) 11%, transparent);
   border-color: color-mix(in srgb, var(--ok) 32%, transparent);
 }
 
 .ip-validation-pill[data-state="error"] {
-  color: var(--bad);
+  color: var(--bad-ink);
   background: color-mix(in srgb, var(--bad) 11%, transparent);
   border-color: color-mix(in srgb, var(--bad) 32%, transparent);
 }
@@ -4289,4 +4344,120 @@ html[dir="rtl"] .preview-qmenu {
     animation-duration: 0.001ms !important;
     transition-duration: 0.001ms !important;
   }
+}
+
+/* Window in the background: everything that loops holds still until it's back (app.ts syncStill). */
+:root[data-still] *,
+:root[data-still] *::before,
+:root[data-still] *::after {
+  animation-play-state: paused !important;
+}
+
+/* Insights: teach the preset from a detour ("Block" / "It's work"). */
+.dist-teach {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.dist-teach .mini-chip-btn[aria-pressed="true"] {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  border-color: var(--accent);
+  cursor: default;
+}
+
+.dist-teach-hint {
+  margin: 0 0 2px;
+  font-size: 12.5px;
+}
+
+/* Goal reached: how the session went (focus, off track, breaks and away), start to finish. */
+.done-recap {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin: -6px 0 18px;
+  text-align: start;
+}
+
+.done-recap-title {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.done-recap-bar {
+  display: flex;
+  height: 8px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--track);
+}
+
+.done-recap-bar span {
+  height: 100%;
+  min-width: 2px;
+}
+
+.done-recap-bar span[data-kind="focus"],
+.recap-key[data-kind="focus"] i {
+  background: var(--accent);
+}
+
+.done-recap-bar span[data-kind="drift"],
+.recap-key[data-kind="drift"] i {
+  background: var(--bad);
+}
+
+.done-recap-bar span[data-kind="away"],
+.recap-key[data-kind="away"] i {
+  background: var(--border-strong);
+}
+
+.done-recap-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fg-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.recap-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.recap-key i {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+}
+
+.done-recap-detour {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* Settings: global keyboard shortcuts (opt-in). */
+.hotkey-row {
+  flex-wrap: wrap;
+  gap: 10px 14px;
+}
+
+.hotkey-row .setting-row-copy {
+  flex: 1 1 240px;
+}
+
+.hotkey-row .size-pills {
+  flex: none;
+}
+
+.hotkeys-taken {
+  color: var(--warn-ink);
+  font-weight: 600;
 }
