@@ -35,16 +35,16 @@ Built with **Tauri 2 + native Win32 APIs (`windows-sys`)**, `pop_OUT for Windows
 
 ---
 
-## Network Block (Strict mode): what it changes and how to undo it
+## Network Block: what it changes and how to undo it
 
-In **Strict** mode, `pop_OUT` also blocks your preset's distracting sites for the whole PC while a session runs. Windows asks for admin rights (UAC) when the session starts and again when it ends. If you allow one of those sites during the session (**Always allow** on a nudge, or **It's work** in Insights), Windows asks once more, to take that site out of the block; if you say no, the block stays as it was until the session ends.
+In **Network Block** mode, `pop_OUT` also blocks your preset's distracting sites for the whole PC while a session runs. Windows asks for admin rights (UAC) when the session starts and again when it ends. If you allow one of those sites during the session (**Always allow** on a nudge, or **It's work** in Insights), Windows asks once more, to take that site out of the block; if you say no, the block stays as it was until the session ends.
 
 What it changes, and nothing else:
 - **Hosts file** (`C:\Windows\System32\drivers\etc\hosts`): one block of lines between `# >>> pop_OUT Focus Shield START (auto-cleaned)` and `# <<< pop_OUT Focus Shield END`. Everything else in the file is kept byte for byte. If the file can't be read (or is saved as UTF-16), `pop_OUT` leaves it alone and tells you. A copy of the previous version is kept next to it as `hosts.pop_out.bak` while the block is on.
 - **Windows Defender Firewall**: outbound block rules named `pop_OUT_Shield_IPs_0`, `pop_OUT_Shield_IPs_1`, … (only when a preset lists IP addresses).
 - A note of what is active, `shield_receipt.json`, in `%APPDATA%\io.github.adnanbkz.popout`.
 
-It is removed when the session ends, when you switch away from Strict mode, with **Restore all blocks** (Presets or Settings) or **Restore blocked sites & IPs** (tray menu), and when you quit from the tray (open `pop_OUT` again within the hour and it picks the session back up: if the block was on when you quit, Windows asks to turn it back on, and when `pop_OUT` starts with Windows its window opens first to say why; if you had declined or removed the block, it doesn't ask). After a crash, a forced shutdown or a restart, `pop_OUT` removes it the next time it opens, unless it picks that same session back up; then the block stays until the session ends. Uninstalling removes it too, with the setup `.exe` or the `.msi` (Windows asks for admin rights only if a block is still on).
+It is removed when the session ends, when you switch away from Network Block, with **Restore all blocks** (Presets or Settings) or **Restore blocked sites & IPs** (tray menu), and when you quit from the tray (open `pop_OUT` again within the hour and it picks the session back up: if the block was on when you quit, Windows asks to turn it back on, and when `pop_OUT` starts with Windows its window opens first to say why; if you had declined or removed the block, it doesn't ask). After a crash, a forced shutdown or a restart, `pop_OUT` removes it the next time it opens, unless it picks that same session back up; then the block stays until the session ends. Uninstalling removes it too, with the setup `.exe` or the `.msi` (Windows asks for admin rights only if a block is still on).
 
 **Without opening the app**, run this in a terminal (Windows asks for admin rights once):
 
