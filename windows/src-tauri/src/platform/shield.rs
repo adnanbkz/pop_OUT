@@ -38,7 +38,7 @@ const HOSTS_TEMP_NAME: &str = "hosts.pop_out.tmp";
 /// Unused since the backup moved next to the hosts file; deleted when found.
 #[cfg_attr(not(windows), allow(dead_code))]
 const OLD_APPDATA_BACKUP: &str = "hosts.pop_out.backup";
-#[cfg(windows)]
+/// The plan the app hands to its admin helper (`--apply-shield`); deleted as soon as it is read.
 const PENDING_PLAN_FILE: &str = "shield_pending_plan.json";
 /// Tauri's app data folder name (%APPDATA%\<identifier>), for the command-line cleanup.
 #[cfg(windows)]
@@ -491,6 +491,24 @@ fn write_receipt(data_dir: &Path, receipt: &ShieldReceipt) -> Result<(), String>
 /// folder. They list blocked sites and are never read again, so they go when the app starts.
 pub fn remove_leftover_files(data_dir: &Path) {
     let _ = fs::remove_file(data_dir.join(RECEIPT_TEMP_FILE));
+    // Left when pop_OUT was closed while Windows was still asking for admin rights.
+    let _ = fs::remove_file(data_dir.join(PENDING_PLAN_FILE));
+}
+
+/// The admin helper's half of the hand-over: read the plan the app wrote, and delete the file
+/// right away. It lists the blocked sites and programs, and nothing needs it after this; the app
+/// deletes it too, but not when it was closed while Windows was still asking. Only pop_OUT's own
+/// plan file is deleted, never another file named on the command line.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn take_pending_plan(plan_path: &Path) -> Option<ShieldPlan> {
+    let raw = fs::read_to_string(plan_path).ok();
+    if plan_path
+        .file_name()
+        .is_some_and(|name| name == PENDING_PLAN_FILE)
+    {
+        let _ = fs::remove_file(plan_path);
+    }
+    serde_json::from_str(&raw?).ok()
 }
 
 /// What is really still blocked, from the receipt and the hosts file as it is now (`None` when
@@ -885,6 +903,7 @@ mod win_impl {
                     quote_arg(&plan_path.to_string_lossy())
                 ))
             });
+        // The helper deletes it once read; this covers a declined prompt (the helper never ran).
         let _ = fs::remove_file(&plan_path);
         finish(data_dir, res, "OS shield applied")
     }
@@ -993,18 +1012,13 @@ pub fn maybe_handle_cli_shield_args() -> Option<i32> {
     {
         let code = match command {
             CliCommand::Invalid => 2,
-            CliCommand::Apply(data_dir, plan_path) => {
-                let plan: Option<ShieldPlan> = fs::read_to_string(&plan_path)
-                    .ok()
-                    .and_then(|raw| serde_json::from_str(&raw).ok());
-                match plan {
-                    None => 2,
-                    Some(plan) => match win_impl::apply_in_process(&data_dir, &plan) {
-                        Ok(()) => 0,
-                        Err(_) => 4,
-                    },
-                }
-            }
+            CliCommand::Apply(data_dir, plan_path) => match take_pending_plan(&plan_path) {
+                None => 2,
+                Some(plan) => match win_impl::apply_in_process(&data_dir, &plan) {
+                    Ok(()) => 0,
+                    Err(_) => 4,
+                },
+            },
             CliCommand::ClearElevated(data_dir) => match win_impl::clear_in_process(&data_dir) {
                 Ok(()) => 0,
                 Err(_) => 5,
@@ -1272,6 +1286,43 @@ mod tests {
         .unwrap();
         remove_leftover_files(&dir);
         assert!(!dir.join(RECEIPT_TEMP_FILE).exists());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    // Final review round 2 (F-2): shield_pending_plan.json (blocked domains, IPs, programs) was
+    // deleted only by the app after the admin helper returned. Closing pop_OUT during the UAC
+    // prompt left it for good.
+    #[test]
+    fn the_admin_helper_deletes_the_plan_once_read() {
+        let dir = temp_dir("plan");
+        let plan_path = dir.join(PENDING_PLAN_FILE);
+        fs::write(
+            &plan_path,
+            r#"{"domains":["youtube.com"],"ips":["198.51.100.14"],"blockedApps":["steam.exe"],"expiresAtMs":5}"#,
+        )
+        .unwrap();
+        let plan = take_pending_plan(&plan_path).expect("a readable plan");
+        assert_eq!(plan.domains, vec!["youtube.com"]);
+        assert_eq!(plan.blocked_apps, vec!["steam.exe"]);
+        assert!(!plan_path.exists(), "deleted right after reading");
+
+        // A damaged plan is deleted too, and nothing is applied.
+        fs::write(&plan_path, r#"{"domains":"#).unwrap();
+        assert!(take_pending_plan(&plan_path).is_none());
+        assert!(!plan_path.exists());
+        assert!(take_pending_plan(&plan_path).is_none(), "already gone");
+
+        // Any other file named on the command line is never deleted.
+        let other = dir.join("notes.json");
+        fs::write(&other, r#"{"domains":[]}"#).unwrap();
+        assert!(take_pending_plan(&other).is_some());
+        assert!(other.exists());
+
+        // A plan left by an app closed during the prompt goes when the app starts.
+        fs::write(&plan_path, r#"{"domains":["youtube.com"]}"#).unwrap();
+        remove_leftover_files(&dir);
+        assert!(!plan_path.exists());
+        assert!(other.exists());
         let _ = fs::remove_dir_all(&dir);
     }
 
