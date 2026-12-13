@@ -87,19 +87,27 @@ the same symbols (`src/shared/shortcuts.ts`).
 |---|---|---|
 | Open pop_OUT | Alt+Shift+O | Control+Shift+O |
 | Pause or resume the timer | Alt+Shift+K | Control+Shift+K |
-| Move to the pet's buttons when it pops out | Alt+Shift+G | Control+Shift+G |
+| Move to the pet's buttons when it pops out | Alt+Shift+J | Control+Shift+J |
 
 Why these keys:
 
 - A browser never gives an extension a key it uses itself: the suggestion is silently left
   unset. Chrome and Edge on Windows and Linux use Alt+Shift with A, B, C, D, I, N, P, R, T, W, X
   and Z (Alt+Shift+P is "Create new tab group"), and ChromeOS keeps I, L, M, N, P, S and V for
-  the system. Firefox has no Alt+Shift shortcuts. O, K and G are free in all of them;
+  the system. Firefox has no Alt+Shift shortcuts. O, K and J are free in all of them;
   `tests/build-manifests.test.ts` checks it.
 - On a Mac, Option (or Option+Shift) with a letter types a character, like "Ø" for
   Option+Shift+O, so a shortcut there would stop people typing it. Control+Shift types nothing,
   and neither Chrome nor Firefox uses it with a letter (Firefox's Control shortcuts on a Mac are
   M, U, X and Z, without Shift).
+- An extension's shortcut reaches the browser before the web page, so while pop_OUT is installed
+  no page sees those keys. The keys therefore also avoid what pages and text fields commonly use:
+  on a Mac, Control+Shift with A, B, E, F, N, P or V extends the selection in text fields, and VS
+  Code for the web (vscode.dev, github.dev) uses Control+Shift with A, E, G (Source Control), M, Q
+  and R. That is why the third shortcut is J ("jump to your pet") and not G. Off a Mac, VS Code
+  uses Alt+Shift with A, C, D, F, H, I, O and R. Alt+Shift+O has opened pop_OUT since v0.1 and
+  stays, so on Windows and Linux it takes VS Code's "Organize Imports" key while pop_OUT is
+  installed; anyone who needs it can give pop_OUT another key. The tests check the rest.
 - If the keys are still taken (by another extension, or by a later browser version), that
   shortcut stays unset. Settings then says "not set" in the warning colour and how to choose
   other keys.

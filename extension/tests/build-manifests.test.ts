@@ -59,7 +59,7 @@ test('every build ships the descriptions the manifest points to, in all five lan
     const suggested = (name: string) => manifest.commands[name].suggested_key;
     assert.deepEqual(suggested('_execute_action'), { default: 'Alt+Shift+O', mac: 'MacCtrl+Shift+O' });
     assert.deepEqual(suggested('toggle-pause'), { default: 'Alt+Shift+K', mac: 'MacCtrl+Shift+K' });
-    assert.deepEqual(suggested('focus-pet'), { default: 'Alt+Shift+G', mac: 'MacCtrl+Shift+G' });
+    assert.deepEqual(suggested('focus-pet'), { default: 'Alt+Shift+J', mac: 'MacCtrl+Shift+J' });
     for (const platform of ['default', 'mac']) {
       const keys = Object.values(manifest.commands).map((c: any) => c.suggested_key?.[platform]).filter(Boolean);
       assert.equal(new Set(keys).size, keys.length, `${platform}: no two shortcuts share a key`);
@@ -101,6 +101,36 @@ test('every suggested shortcut is one the browsers really give the extension, on
     // On a Mac, Option(+Shift)+letter types a character (Option+Shift+O is "Ø", and "Ó" on a Polish
     // keyboard): a shortcut on it would stop people typing it. Control+Shift types nothing.
     assert.match(mac, /^MacCtrl\+Shift\+[A-Z]$/, `${name}: ${mac}`);
+  }
+});
+
+// An extension's shortcut reaches the browser before the web page does, so while pop_OUT is
+// installed a page never sees those keys. "Move to your pet's buttons" was Control+Shift+G on a Mac,
+// which is "Show Source Control" in VS Code for the web (vscode.dev and github.dev, one click away
+// from github.com, a site in the default Project preset). So a Mac key must not be one of:
+// - the Mac's own text-editing keys: in every text field, Control+Shift with these letters extends
+//   the selection (AppKit's StandardKeyBinding.dict: ^A ^B ^E ^F ^N ^P ^V with Shift);
+// - VS Code's Control+Shift+letter keys on a Mac (its default keybindings, 1.149: A and E select
+//   to the start and end of the line, G shows Source Control, M makes Tab move the focus, Q steps
+//   back in the views list, R is Refactor).
+// Off a Mac, VS Code uses Alt+Shift with A C D F H I O R (Windows and Linux together). O ("Open
+// pop_OUT") has been pop_OUT's key since v0.1 and stays, so in VS Code for the web Shift+Alt+O
+// ("Organize Imports") is taken while pop_OUT is installed (BUILDING.md says so); the other two
+// keys must stay off that list.
+test('no suggested shortcut takes keys that web pages and text fields commonly use', () => {
+  const manifest = JSON.parse(readFileSync(new URL('../src/manifest.base.json', import.meta.url), 'utf8'));
+  const letter = (key: string) => key.slice(-1);
+  const macTextEditing = 'A B E F N P V'.split(' ');
+  const vsCodeMac = 'A E G M Q R'.split(' ');
+  const vsCodeElsewhere = 'A C D F H I O R'.split(' ');
+  const keptSinceV01 = new Set(['_execute_action']); // Alt+Shift+O, "Open pop_OUT"
+  for (const [name, command] of Object.entries<any>(manifest.commands)) {
+    const { default: key, mac } = command.suggested_key;
+    assert.ok(!macTextEditing.includes(letter(mac)), `${name}: ${mac} would stop Mac users selecting text`);
+    assert.ok(!vsCodeMac.includes(letter(mac)), `${name}: ${mac} is a VS Code shortcut on a Mac`);
+    if (!keptSinceV01.has(name)) {
+      assert.ok(!vsCodeElsewhere.includes(letter(key)), `${name}: ${key} is a VS Code shortcut on Windows and Linux`);
+    }
   }
 });
 

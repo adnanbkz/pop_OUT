@@ -22,7 +22,7 @@
       "description": "__MSG_togglePauseCommand__"
     },
     "focus-pet": {
-      "suggested_key": { "default": "Alt+Shift+G", "mac": "MacCtrl+Shift+G" },
+      "suggested_key": { "default": "Alt+Shift+J", "mac": "MacCtrl+Shift+J" },
       "description": "__MSG_focusPetCommand__"
     }
   }

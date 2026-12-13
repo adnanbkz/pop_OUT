@@ -74,7 +74,7 @@ function close(): void {
 }
 
 /**
- * The keyboard shortcut (Alt+Shift+G by default, Control+Shift+G on a Mac) jumps to the bubble's
+ * The keyboard shortcut (Alt+Shift+J by default, Control+Shift+J on a Mac) jumps to the bubble's
  * buttons. The bubble never takes the focus by itself: it would steal the keys from someone typing
  * on the page.
  */

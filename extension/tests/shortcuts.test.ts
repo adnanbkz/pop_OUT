@@ -18,7 +18,7 @@ test("Firefox's words for the Mac keys are shown as the keys' symbols", () => {
 
 test('on a Mac, Firefox shows the same keys as Chrome for each suggested shortcut', () => {
   const shown = Object.values<any>(manifest.commands).map((c) => shortcutText(c.suggested_key.mac, true));
-  assert.deepEqual(shown, ['⌃⇧O', '⌃⇧K', '⌃⇧G'], 'what Chrome shows on a Mac (see the e2e test)');
+  assert.deepEqual(shown, ['⌃⇧O', '⌃⇧K', '⌃⇧J'], 'what Chrome shows on a Mac (see the e2e test)');
 });
 
 test('what Chrome and Edge report, and every shortcut off a Mac, is shown as it is', () => {

@@ -166,7 +166,7 @@ test('Settings lists the keyboard shortcuts and where to change them', async () 
   // by "Create new tab group" on Linux and Windows, so it stayed unset there). A Mac writes the
   // keys with its own symbols, and uses Control+Shift: Option+Shift types characters there.
   const mac = process.platform === 'darwin';
-  assert.deepEqual(await keys(), mac ? ['⌃⇧O', '⌃⇧K', '⌃⇧G'] : ['Alt+Shift+O', 'Alt+Shift+K', 'Alt+Shift+G']);
+  assert.deepEqual(await keys(), mac ? ['⌃⇧O', '⌃⇧K', '⌃⇧J'] : ['Alt+Shift+O', 'Alt+Shift+K', 'Alt+Shift+J']);
   assert.equal(await opt.isVisible('#shortcutUnset'), false);
   assert.equal(await opt.isVisible('#changeShortcuts'), true);
 
@@ -196,12 +196,12 @@ test('Settings lists the keyboard shortcuts and where to change them', async () 
       getAll: async () => [
         { name: '_execute_action', shortcut: 'MacCtrl+Shift+O' },
         { name: 'toggle-pause', shortcut: 'MacCtrl+Shift+K' },
-        { name: 'focus-pet', shortcut: 'MacCtrl+Shift+G' },
+        { name: 'focus-pet', shortcut: 'MacCtrl+Shift+J' },
       ],
     });
   });
   await opt.selectOption('#lang', 'en'); // draws the page again
-  await waitFor('the Mac keys', keys, (k) => k.join(' ') === '⌃⇧O ⌃⇧K ⌃⇧G');
+  await waitFor('the Mac keys', keys, (k) => k.join(' ') === '⌃⇧O ⌃⇧K ⌃⇧J');
   assert.equal(await opt.isVisible('#shortcutUnset'), false);
   await opt.close();
   await probe.evaluate((settings) => chrome.storage.local.set({ settings }), initial.settings);
