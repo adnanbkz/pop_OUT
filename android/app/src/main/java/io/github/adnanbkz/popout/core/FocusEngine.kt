@@ -275,12 +275,21 @@ object FocusEngine {
 
     private fun matchesAny(pkg: String, patterns: List<String>): Boolean {
         for (raw in patterns) {
-            val token = raw.trim().lowercase().trim('.')
+            val token = packageToken(raw)
             if (token.isEmpty()) continue
             if (matchesPackage(pkg, token)) return true
         }
         return false
     }
+
+    private fun packageToken(raw: String): String = raw.trim().lowercase().trim('.')
+
+    /**
+     * Whether App Shield has anything to send the user back from: the profile blocks (not just
+     * nudges) and lists at least one app. With an empty list no app is ever [AppCategory.BLOCKED].
+     */
+    fun blocksAnyApp(preset: Preset): Boolean =
+        preset.blockMode != BlockMode.GENTLE && preset.blockApps.any { packageToken(it).isNotEmpty() }
 
     private fun normalize(pkg: String?): String? = pkg?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
 

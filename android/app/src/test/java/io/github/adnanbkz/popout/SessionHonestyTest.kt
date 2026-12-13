@@ -23,16 +23,44 @@ class SessionHonestyTest {
         assertFalse(SessionHonesty.mustAskBeforeStart(hasUsageAccess = true))
     }
 
+    // The built-in Code profile blocks TikTok and Instagram.
+    private val code = AppCatalog.defaultPresets().first { it.id == "code" }
+    private fun code(mode: BlockMode) = code.copy(blockMode = mode)
+
     @Test
     fun shieldOnIsNeverShownWhenItCannotWork() {
+        assertTrue(code.blockApps.isNotEmpty())
         // App Shield needs to see apps and to draw over them.
-        assertTrue(SessionHonesty.shieldOn(tracked, BlockMode.SOFT_APP, canDrawOverlays = true, vpnActive = false))
-        assertFalse(SessionHonesty.shieldOn(timerOnly, BlockMode.SOFT_APP, canDrawOverlays = true, vpnActive = false))
-        assertFalse(SessionHonesty.shieldOn(tracked, BlockMode.SOFT_APP, canDrawOverlays = false, vpnActive = false))
+        assertTrue(SessionHonesty.shieldOn(tracked, code(BlockMode.SOFT_APP), canDrawOverlays = true, vpnActive = false))
+        assertFalse(SessionHonesty.shieldOn(timerOnly, code(BlockMode.SOFT_APP), canDrawOverlays = true, vpnActive = false))
+        assertFalse(SessionHonesty.shieldOn(tracked, code(BlockMode.SOFT_APP), canDrawOverlays = false, vpnActive = false))
         // Nudge mode never claims a shield.
-        assertFalse(SessionHonesty.shieldOn(tracked, BlockMode.GENTLE, canDrawOverlays = true, vpnActive = false))
+        assertFalse(SessionHonesty.shieldOn(tracked, code(BlockMode.GENTLE), canDrawOverlays = true, vpnActive = false))
         // The network shield works on its own, even in a timer-only session.
-        assertTrue(SessionHonesty.shieldOn(timerOnly, BlockMode.STRICT_SHIELD, canDrawOverlays = false, vpnActive = true))
+        assertTrue(SessionHonesty.shieldOn(timerOnly, code(BlockMode.STRICT_SHIELD), canDrawOverlays = false, vpnActive = true))
+    }
+
+    @Test
+    fun shieldOnIsNotShownWhenTheProfileBlocksNothing() {
+        // The review's repro: a Code profile in App Shield mode with every blocked app removed
+        // still showed the green "Shield On", though no app could ever be blocked.
+        val nothingBlocked = code.copy(blockApps = emptyList(), blockIps = emptyList())
+        for (mode in listOf(BlockMode.SOFT_APP, BlockMode.STRICT_SHIELD)) {
+            assertFalse(
+                "$mode with nothing to block",
+                SessionHonesty.shieldOn(tracked, nothingBlocked.copy(blockMode = mode), canDrawOverlays = true, vpnActive = false)
+            )
+        }
+        // Blank leftovers from editing are not apps either (the shield ignores them too).
+        val blanks = code.copy(blockApps = listOf("", "  ", "."))
+        assertFalse(SessionHonesty.shieldOn(tracked, blanks, canDrawOverlays = true, vpnActive = false))
+        // Full Shield with only IPs: just the network shield blocks, so only its state counts.
+        val ipsOnly = nothingBlocked.copy(blockMode = BlockMode.STRICT_SHIELD, blockIps = listOf("203.0.113.7"))
+        assertFalse(SessionHonesty.shieldOn(tracked, ipsOnly, canDrawOverlays = true, vpnActive = false))
+        assertTrue(SessionHonesty.shieldOn(tracked, ipsOnly, canDrawOverlays = true, vpnActive = true))
+        // One real app is enough.
+        val one = nothingBlocked.copy(blockApps = listOf("com.instagram.android"))
+        assertTrue(SessionHonesty.shieldOn(tracked, one, canDrawOverlays = true, vpnActive = false))
     }
 
     @Test

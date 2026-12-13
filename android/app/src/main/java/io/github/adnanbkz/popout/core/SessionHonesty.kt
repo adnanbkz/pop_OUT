@@ -1,7 +1,7 @@
 package io.github.adnanbkz.popout.core
 
-import io.github.adnanbkz.popout.model.BlockMode
 import io.github.adnanbkz.popout.model.FocusSession
+import io.github.adnanbkz.popout.model.Preset
 
 /**
  * What the app may honestly claim about a session. Kept pure so the rules are unit-tested.
@@ -15,13 +15,14 @@ object SessionHonesty {
     fun mustAskBeforeStart(hasUsageAccess: Boolean): Boolean = !hasUsageAccess
 
     /**
-     * "Shield On" only when something really blocks: the network shield is up, or App Shield can
-     * both see the app in front (tracking) and show itself over it (overlay permission).
+     * "Shield On" only when something really blocks: the network shield is up, or App Shield has
+     * apps to block in [preset], can see the app in front (tracking) and can show itself over it
+     * (overlay permission). A profile whose block list is empty blocks nothing, so no shield.
      */
     fun shieldOn(
         session: FocusSession,
-        blockMode: BlockMode,
+        preset: Preset,
         canDrawOverlays: Boolean,
         vpnActive: Boolean
-    ): Boolean = vpnActive || (session.tracking && blockMode != BlockMode.GENTLE && canDrawOverlays)
+    ): Boolean = vpnActive || (session.tracking && FocusEngine.blocksAnyApp(preset) && canDrawOverlays)
 }

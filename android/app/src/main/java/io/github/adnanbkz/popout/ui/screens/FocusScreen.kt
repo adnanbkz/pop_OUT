@@ -673,7 +673,7 @@ private fun RunningFocusContent(
                 // Only claim protection that really works; without Usage Access say it's a plain timer.
                 val shieldOn = SessionHonesty.shieldOn(
                     session = session,
-                    blockMode = preset.blockMode,
+                    preset = preset,
                     canDrawOverlays = canDrawOverlays,
                     vpnActive = shieldStatus.vpnActive
                 )
