@@ -351,6 +351,10 @@ object AppRuntime {
      */
     fun deleteHistory(done: (Boolean) -> Unit = {}) {
         updatePersisted(flushNow = true) { FocusEngine.withoutHistory(it) }
+        // A finished session's card on the Focus screen and the end-of-session notice repeat the
+        // last summary (task and minutes), so they go too. A running session is left alone.
+        if (_session.value.completedSummary != null) resetCompletedSession()
+        appContext?.let { FocusSessionService.clearDoneNotice(it) }
         val w = writer ?: return done(false)
         w.afterWrites { ok -> mainScope.launch { done(ok) } }
     }

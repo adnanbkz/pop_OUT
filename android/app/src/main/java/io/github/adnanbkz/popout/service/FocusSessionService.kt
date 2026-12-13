@@ -428,6 +428,15 @@ class FocusSessionService : LifecycleService() {
         }
 
         /**
+         * Removes the end-of-session notice. It can repeat the last session summary ("You put in
+         * 25m on Essay"), so "Delete focus history" removes it along with the summary.
+         */
+        fun clearDoneNotice(context: Context) {
+            val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            nm.cancel(NOTIF_ID_DONE)
+        }
+
+        /**
          * Creates the notification channels, or renames them after a language change, so Android's
          * notification settings list them in the app's language.
          */
