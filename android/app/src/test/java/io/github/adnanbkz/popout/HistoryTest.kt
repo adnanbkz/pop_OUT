@@ -1,9 +1,11 @@
 package io.github.adnanbkz.popout
 
 import io.github.adnanbkz.popout.core.FocusEngine
+import io.github.adnanbkz.popout.core.I18n
 import io.github.adnanbkz.popout.data.LocalStore
 import io.github.adnanbkz.popout.data.StateCodec
 import io.github.adnanbkz.popout.model.DailyStat
+import io.github.adnanbkz.popout.model.Lang
 import io.github.adnanbkz.popout.model.SessionSummary
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -85,5 +87,24 @@ class HistoryTest {
         // Today and 2 days ago; 30 seconds (5 days ago) doesn't count as a focused day.
         assertEquals(2, insights.activeDaysThisWeek)
         assertNull(FocusEngine.computeInsights(emptyMap(), today).bestDay)
+    }
+
+    @Test
+    fun settingsPrivacyTextSaysOldDaysGoWhenPopOutOpens() {
+        // There is no background job: old days go when pop_OUT opens (load and onResume). The
+        // text in Settings must promise exactly that, in every language, not a silent "automatically".
+        val whenOld = mapOf(
+            Lang.EN to "older days are deleted the next time you open pop_OUT",
+            Lang.ES to "los días más antiguos se borran la próxima vez que abres pop_OUT",
+            Lang.ZH to "更早的记录会在你下次打开 pop_OUT 时删除",
+            Lang.AR to "تُحذف الأيام الأقدم في المرة التالية التي تفتح فيها pop_OUT",
+            Lang.FR to "les jours plus anciens sont supprimés la prochaine fois que vous ouvrez pop_OUT"
+        )
+        assertEquals(Lang.entries.toSet(), whenOld.keys)
+        for ((lang, phrase) in whenOld) {
+            val body = I18n.t(lang, "settings_privacy_body")
+            assertTrue("${lang.code}: $body", body.contains(FocusEngine.HISTORY_DAYS.toString()))
+            assertTrue("${lang.code}: $body", body.contains(phrase))
+        }
     }
 }
