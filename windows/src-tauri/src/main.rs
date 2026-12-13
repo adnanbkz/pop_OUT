@@ -50,6 +50,16 @@ fn save_state(app: AppHandle, json: String) -> Result<(), String> {
     storage::write_state_atomic(&dir, &json)
 }
 
+/// Save after a deletion (history reset, pet removed, preset deleted): no older copy keeps it.
+#[tauri::command]
+fn save_state_forgetting(app: AppHandle, json: String) -> Result<(), String> {
+    let dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| format!("app_data_dir failed: {e}"))?;
+    storage::write_state_forgetting_old_copies(&dir, &json)
+}
+
 #[tauri::command]
 fn load_session(app: AppHandle) -> Result<Option<String>, String> {
     let dir = app
@@ -400,6 +410,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             load_state,
             save_state,
+            save_state_forgetting,
             load_session,
             save_session,
             exit_ready,

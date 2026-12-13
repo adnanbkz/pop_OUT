@@ -146,6 +146,31 @@ export async function savePersistedState(state: PersistedState): Promise<void> {
   }
 }
 
+/**
+ * Save right after the user deleted something (statistics, recent tasks, a pet, a preset).
+ * A plain save keeps the previous state.json as state.json.bak, so the deleted data would stay
+ * on disk; this one leaves no older copy behind (the backup and any damaged copies kept aside).
+ */
+export async function savePersistedStateForgetting(state: PersistedState): Promise<void> {
+  const json = JSON.stringify(state);
+  if (isTauriEnv()) {
+    await invoke('save_state_forgetting', { json });
+    return;
+  }
+  try {
+    localStorage.setItem(LOCAL_STORAGE_KEY, json);
+    // The preview's damaged copies, kept aside by loadPersistedState.
+    const aside: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key?.startsWith(`${LOCAL_STORAGE_KEY}_corrupt_`)) aside.push(key);
+    }
+    for (const key of aside) localStorage.removeItem(key);
+  } catch {
+    // Ignore quota errors in preview mode
+  }
+}
+
 // ==================== RUNNING SESSION CHECKPOINT ====================
 
 const SESSION_STORAGE_KEY = 'pop_out_windows_preview_session_v1';

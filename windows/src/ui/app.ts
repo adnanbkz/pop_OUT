@@ -37,6 +37,7 @@ import {
   resetDesktopPetPosition,
   saveActiveSession,
   savePersistedState,
+  savePersistedStateForgetting,
   watchUserReturn,
   setCompactWindowMode,
   setMinimizeToTrayPref,
@@ -208,6 +209,14 @@ function setPetEl(el: HTMLElement, pet: StoredPet, mood: Mood, size: number): vo
 
 async function persist(): Promise<void> {
   await savePersistedState(state);
+}
+
+/**
+ * Save right after the user deleted something. A plain save keeps the previous state.json as a
+ * backup, so the deleted data would stay on disk; this one leaves no older copy behind.
+ */
+async function persistForgetting(): Promise<void> {
+  await savePersistedStateForgetting(state);
 }
 
 /**
@@ -1438,8 +1447,9 @@ function activeEditorPreset(): Preset | undefined {
   return state.settings.presets.find((p) => p.id === activePresetEditorId);
 }
 
-async function autoSavePresets(): Promise<void> {
-  await persist();
+/** `forgetting`: something was deleted, so no older copy of the presets may stay on disk. */
+async function autoSavePresets(forgetting = false): Promise<void> {
+  await (forgetting ? persistForgetting() : persist());
   renderPresetPills();
   const toast = $('presetsSavedToast');
   toast.hidden = false;
@@ -2237,7 +2247,8 @@ function renderPetsView(): void {
         lastDrawnSetupKey = '';
         lastDrawnRunKey = '';
         lastDrawnSidebarKey = '';
-        await persist();
+        // The pet's pictures must not stay behind in the backup copy.
+        await persistForgetting();
         renderPetsView();
         renderFocusView();
       };
@@ -2691,7 +2702,7 @@ function bindEvents(): void {
     state.settings.presets = state.settings.presets.filter((x) => x.id !== p.id);
     activePresetEditorId = state.settings.presets[0]?.id ?? '';
     renderPresetsView();
-    await autoSavePresets();
+    await autoSavePresets(true);
   };
 
   $('openAddAppsBtn').onclick = () => void openAddItemModal('apps');
@@ -2855,10 +2866,11 @@ function bindEvents(): void {
     state.recentTasks = [];
     renderRecentTaskList();
     syncTray(Date.now(), true);
-    await persist();
+    // No older copy (state.json.bak, a damaged file kept aside) may keep what was just deleted.
+    await persistForgetting();
     renderInsights();
     renderSidebarCompanion();
-  pushDesktopPetSync();
+    pushDesktopPetSync();
   };
 
   $<HTMLInputElement>('graceInput').onchange = async (e) => {

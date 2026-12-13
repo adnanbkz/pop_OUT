@@ -9,6 +9,10 @@ function installLocalStorage(initial: Record<string, string>): Map<string, strin
     getItem: (k: string) => store.get(k) ?? null,
     setItem: (k: string, v: string) => void store.set(k, String(v)),
     removeItem: (k: string) => void store.delete(k),
+    key: (i: number) => [...store.keys()][i] ?? null,
+    get length() {
+      return store.size;
+    },
   };
   return store;
 }
@@ -83,4 +87,43 @@ test('a failed network-block call reports the real block state, not "nothing blo
   } finally {
     delete (globalThis as { window?: unknown }).window;
   }
+});
+
+// Reset local history, Remove pet and Delete preset (final review round 1): one plain save kept
+// the deleted data in the previous copy. These saves must leave no older copy behind.
+test('a save after a deletion asks for the save that drops the old copies', async () => {
+  const calls: Array<[string, unknown]> = [];
+  (globalThis as { window?: unknown }).window = {
+    __TAURI_INTERNALS__: {
+      invoke: async (cmd: string, args: unknown) => {
+        calls.push([cmd, args]);
+      },
+    },
+  };
+  try {
+    const { savePersistedState, savePersistedStateForgetting } = await import('../src/shared/bridge.ts');
+    const state = { ...defaultPersistedState(), history: [] };
+    await savePersistedState(state);
+    await savePersistedStateForgetting(state);
+    assert.deepEqual(
+      calls.map(([cmd]) => cmd),
+      ['save_state', 'save_state_forgetting'],
+    );
+    assert.deepEqual(calls[1][1], { json: JSON.stringify(state) });
+  } finally {
+    delete (globalThis as { window?: unknown }).window;
+  }
+});
+
+test('in the preview, a save after a deletion also drops the damaged copies kept aside', async () => {
+  const { savePersistedStateForgetting } = await import('../src/shared/bridge.ts');
+  const store = installLocalStorage({
+    [KEY]: '{"version":1,"recentTasks":[{"task":"Secret project X"}]}',
+    [`${KEY}_corrupt_1797170246395`]: '{"version":1,"recentTasks":[{"task":"Secret project X"}',
+    pop_out_windows_preview_session_v1: '{"task":"now"}',
+  });
+  const state = { ...defaultPersistedState(), recentTasks: [] };
+  await savePersistedStateForgetting(state);
+  assert.equal(store.get(KEY), JSON.stringify(state));
+  assert.deepEqual([...store.keys()].sort(), [KEY, 'pop_out_windows_preview_session_v1'].sort());
 });

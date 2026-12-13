@@ -7,6 +7,7 @@
 // - The previous good state.json is kept as state.json.bak. If state.json can't be read
 //   as JSON, it is moved aside as state.corrupt-<time>.json (never silently overwritten)
 //   and the backup is used instead.
+// - After a deletion, the save leaves no older copy behind (write_state_forgetting_old_copies).
 use serde::Serialize;
 use std::fs::{self, File};
 use std::io::{ErrorKind, Write};
@@ -112,6 +113,42 @@ pub fn write_state_atomic(dir: &Path, json: &str) -> Result<(), String> {
         let _ = fs::rename(&main, dir.join(BACKUP_FILE));
     }
     write_file_atomic(dir, STATE_FILE, json)
+}
+
+/// Save right after the user deleted something (statistics, recent tasks, a pet, a preset).
+/// A normal save turns the old state.json into the backup, so the deleted data would stay on
+/// disk, and a damaged state.json would even load it again. Here no older copy is left: the
+/// backup gets the new state too, and damaged copies kept aside earlier are deleted.
+pub fn write_state_forgetting_old_copies(dir: &Path, json: &str) -> Result<(), String> {
+    // state.json first: if the app stops halfway, the new state is already the one that loads.
+    write_file_atomic(dir, STATE_FILE, json)?;
+    write_file_atomic(dir, BACKUP_FILE, json)?;
+    remove_corrupt_copies(dir)
+}
+
+/// "state.corrupt-<digits>.json", the name set_aside_corrupt gives a damaged state.json.
+fn is_corrupt_copy(name: &str) -> bool {
+    name.strip_prefix("state.corrupt-")
+        .and_then(|rest| rest.strip_suffix(".json"))
+        .is_some_and(|stamp| !stamp.is_empty() && stamp.bytes().all(|b| b.is_ascii_digit()))
+}
+
+fn remove_corrupt_copies(dir: &Path) -> Result<(), String> {
+    let entries = match fs::read_dir(dir) {
+        Ok(entries) => entries,
+        Err(e) if e.kind() == ErrorKind::NotFound => return Ok(()),
+        Err(e) => return Err(format!("list data folder failed: {e}")),
+    };
+    let mut result = Ok(());
+    for entry in entries.flatten() {
+        if is_corrupt_copy(&entry.file_name().to_string_lossy()) {
+            // Keep going after a failure, so one locked file doesn't keep the others.
+            if let Err(e) = fs::remove_file(entry.path()) {
+                result = Err(format!("remove damaged copy failed: {e}"));
+            }
+        }
+    }
+    result
 }
 
 /// The saved running session, if there is a readable one. A damaged checkpoint is deleted:
@@ -240,6 +277,74 @@ mod tests {
         fs::write(dir.join(SESSION_FILE), "{\"task\":").expect("damage");
         assert_eq!(read_session(&dir), None);
         assert!(!dir.join(SESSION_FILE).exists());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    fn corrupt_copies(dir: &Path) -> Vec<String> {
+        fs::read_dir(dir)
+            .expect("list")
+            .filter_map(|e| e.ok())
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .filter(|name| is_corrupt_copy(name))
+            .collect()
+    }
+
+    // Reset local history, Remove pet and Delete preset (final review round 1): a normal save
+    // left the deleted data in state.json.bak, and a damaged state.json loaded it back.
+    #[test]
+    fn a_save_after_a_deletion_leaves_no_old_copy_anywhere() {
+        let dir = temp_dir("forget");
+        let before = r#"{"version":1,"history":[{"date":"2026-12-12","focusedMs":3000000,"distractions":{"YouTube":4}}],"recentTasks":[{"task":"Secret project X"}],"customPets":[{"manifest":{"id":"mycat"}}]}"#;
+        let after = r#"{"version":1,"history":[],"recentTasks":[],"customPets":[]}"#;
+        write_state_atomic(&dir, before).expect("write 1");
+        write_state_atomic(&dir, before).expect("write 2");
+        // A damaged state.json kept aside earlier, cut short but still holding the data.
+        fs::write(
+            dir.join("state.corrupt-1797170246395.json"),
+            &before[..before.len() - 3],
+        )
+        .expect("kept aside");
+        assert_eq!(corrupt_copies(&dir).len(), 1);
+        // Files that only look alike are not pop_OUT's damaged copies and stay.
+        fs::write(dir.join("state.corrupt-notes.txt"), "mine").expect("unrelated");
+        fs::write(dir.join("shield.json"), "{}").expect("unrelated");
+
+        write_state_forgetting_old_copies(&dir, after).expect("forgetting save");
+
+        assert_eq!(fs::read_to_string(state_path(&dir)).ok().as_deref(), Some(after));
+        assert_eq!(
+            fs::read_to_string(dir.join(BACKUP_FILE)).ok().as_deref(),
+            Some(after)
+        );
+        assert_eq!(corrupt_copies(&dir), Vec::<String>::new());
+        assert!(dir.join("state.corrupt-notes.txt").exists());
+        assert!(dir.join("shield.json").exists());
+        for entry in fs::read_dir(&dir).expect("list").filter_map(|e| e.ok()) {
+            let text = fs::read_to_string(entry.path()).unwrap_or_default();
+            assert!(
+                !text.contains("Secret project X") && !text.contains("mycat"),
+                "{:?} still holds deleted data",
+                entry.file_name()
+            );
+        }
+
+        // A damaged state.json can't bring the deleted data back.
+        fs::write(state_path(&dir), "{trunc").expect("damage after");
+        let loaded = read_state(&dir);
+        assert_eq!(loaded.json.as_deref(), Some(after));
+        assert_eq!(loaded.recovery.as_deref(), Some("restoredBackup"));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_forgetting_save_works_on_a_first_run_too() {
+        let dir = temp_dir("forget_first");
+        write_state_forgetting_old_copies(&dir, r#"{"version":1}"#).expect("save");
+        assert_eq!(read_state(&dir).json.as_deref(), Some(r#"{"version":1}"#));
+        assert!(is_corrupt_copy("state.corrupt-1797170246395.json"));
+        assert!(!is_corrupt_copy("state.corrupt-.json"));
+        assert!(!is_corrupt_copy("state.corrupt-12.json.bak"));
+        assert!(!is_corrupt_copy("state.json"));
         let _ = fs::remove_dir_all(&dir);
     }
 
