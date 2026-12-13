@@ -169,9 +169,27 @@ const KNOWN_SITES: KnownSite[] = [
   { label: 'GitLab', names: ['gitlab'], domains: ['gitlab.com'] },
   { label: 'Stack Overflow', names: ['stack overflow'], domains: ['stackoverflow.com'] },
   { label: 'MDN', names: ['mdn', 'mdn web docs'], domains: ['developer.mozilla.org'] },
-  { label: 'Google Docs', names: ['google docs'], domains: ['docs.google.com'] },
-  { label: 'Google Sheets', names: ['google sheets'], domains: [] },
-  { label: 'Google Slides', names: ['google slides'], domains: [] },
+  // Google's apps end their titles in the user's language ("Notes - Documentos de Google").
+  {
+    label: 'Google Docs',
+    names: ['google docs', 'documentos de google', 'google 文档', 'مستندات google'],
+    domains: ['docs.google.com'],
+  },
+  {
+    label: 'Google Sheets',
+    names: ['google sheets', 'hojas de cálculo de google', 'google 表格', 'جداول بيانات google'],
+    domains: [],
+  },
+  {
+    label: 'Google Slides',
+    names: ['google slides', 'presentaciones de google', 'google 幻灯片', 'العروض التقديمية من google'],
+    domains: [],
+  },
+  {
+    label: 'Google Forms',
+    names: ['google forms', 'formularios de google', 'google 表单', 'نماذج google'],
+    domains: [],
+  },
   { label: 'Google Drive', names: ['google drive'], domains: ['drive.google.com'] },
   { label: 'Google Meet', names: ['google meet'], domains: ['meet.google.com'] },
   { label: 'Google Calendar', names: ['google calendar'], domains: ['calendar.google.com'] },
@@ -213,6 +231,27 @@ const MAX_PROFILE_NAME = 40;
 export function forgetLearnedBrowserProfiles(): void {
   learnedEdgeProfiles.clear();
 }
+
+/**
+ * How search engines end a results page's title in our 5 languages ("lofi - Google Search", Bing's
+ * "lofi - Search"), compacted. Not sites pop_OUT names in stats, but a search can be for anything
+ * ("lofi - YouTube"), so such an ending is never an Edge profile.
+ */
+const SEARCH_TITLE_ENDINGS = new Set(
+  [
+    'google search',
+    'buscar con google',
+    'recherche google',
+    'google 搜索',
+    'بحث google',
+    'bing',
+    'search',
+    'buscar',
+    'recherche',
+    '搜索',
+    'بحث',
+  ].map(compact),
+);
 
 /** Separators sites put between the page and their own name. */
 const SITE_SPLIT = /\s+[-–—|•·:/]\s+/;
@@ -322,16 +361,24 @@ function listNames(preset: Preset): ReservedNames {
 }
 
 /**
- * Could the last part of "Settings - X" be an Edge profile name? Not when it names a well-known
- * site ("YouTube"), is an address, or is on the preset's lists: sites title pages "Settings" too,
- * and taking the site's name for a profile would let a blocked site slip through.
+ * True when a title part names a site: a well-known one ("YouTube", "Documentos de Google"), a
+ * search engine, or one on the preset's lists.
+ */
+function namesSite(part: string, reserved: ReservedNames): boolean {
+  const lower = part.toLowerCase();
+  const c = compact(lower);
+  return siteForEntry(normalizeEntry(lower)) !== null || SEARCH_TITLE_ENDINGS.has(c) || reserved.all.has(c);
+}
+
+/**
+ * Could the last part of "Settings - X" be an Edge profile name? Not when it names a site or is an
+ * address: sites title pages "Settings" too, and taking the site's name for a profile would let a
+ * blocked site slip through.
  */
 function couldBeEdgeProfile(name: string, reserved: ReservedNames): boolean {
   const lower = name.toLowerCase();
-  const c = compact(lower);
-  if (!c || lower.length > MAX_PROFILE_NAME) return false;
-  if (hostOfTitlePart(lower) || siteForEntry(normalizeEntry(lower))) return false;
-  return !reserved.all.has(c);
+  if (!compact(lower) || lower.length > MAX_PROFILE_NAME) return false;
+  return !hostOfTitlePart(lower) && !namesSite(lower, reserved);
 }
 
 /**
@@ -400,10 +447,20 @@ function stripEdgeProfile(rest: string, reserved: ReservedNames): string {
   }
   if (!learnedEdgeProfiles.has(last.toLowerCase())) {
     // Not learned yet: pop_OUT learns a name from a New Tab page, and none may have been in front
-    // since it started. "lofi - YouTube - Adnan" (or "- Claude"): a blocked or distraction site
-    // right before the last part means the last part is the profile. Left on, it hid YouTube: no
-    // block, no Instant Shield. Two parts stay as they are: "YouTube - Wikipedia" is Wikipedia.
-    if (parts.length > 2 && namesDistraction(parts[parts.length - 2], reserved)) return page;
+    // since it started. "lofi - YouTube - Adnan": a blocked or distraction site right before the
+    // last part means the last part is the profile. Left on, it hid YouTube: no block, no Instant
+    // Shield. But Edge adds no profile name when there is only one profile, which is most people's,
+    // so a last part that names a site is that site: "Video script - YouTube - Google Docs" is a
+    // document. A profile named after a site ("lofi - YouTube - Claude") waits for a New Tab page,
+    // like "YouTube - Claude" does. Two parts stay as they are: "YouTube - Wikipedia" is Wikipedia.
+    if (
+      parts.length > 2 &&
+      last.length <= MAX_PROFILE_NAME &&
+      !namesSite(last, reserved) &&
+      namesDistraction(parts[parts.length - 2], reserved)
+    ) {
+      return page;
+    }
     return rest;
   }
   // A learned name is stripped, even one that is also a site's name: otherwise every page in that

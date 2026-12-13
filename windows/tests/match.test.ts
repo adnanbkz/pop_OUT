@@ -449,9 +449,9 @@ test('allowed site keywords match whole words, in any language', () => {
 });
 
 // Profile names are learned from Edge's New Tab page, so right after pop_OUT starts none is known
-// (final review round 1): "lofi beats - YouTube - Adnan" was read as a site called "Adnan", and
-// "lofi beats - YouTube - Claude" as Claude (focus): no block, no Instant Shield. A blocked or
-// distraction site right before the last part is enough to know the last part is the profile.
+// (final review round 1): "lofi beats - YouTube - Adnan" was read as a site called "Adnan": no
+// block, no Instant Shield. A blocked or distraction site right before a last part that could be a
+// profile name is enough to know the last part is the profile.
 test('a custom Edge profile keeps blocked sites blocked before any New Tab page was seen', () => {
   const more = { en: ' and 2 more pages', fr: ' et 2 autres pages', es: ' y 2 páginas más', zh: ' 和另外 2 个页面', ar: ' و 2 صفحات أخرى' };
   for (const lang of ['en', 'fr', 'es', 'zh', 'ar'] as const) {
@@ -459,10 +459,9 @@ test('a custom Edge profile keeps blocked sites blocked before any New Tab page 
     const edge = (t: string) => win({ processName: 'msedge.exe', windowTitle: `${t} - Microsoft\u200b Edge` });
     const blocked: Array<[string, string]> = [
       ['lofi beats - YouTube - Adnan', 'YouTube'],
-      ['lofi beats - YouTube - Claude', 'YouTube'],
-      ['(2) lofi beats - YouTube - Claude', 'YouTube'],
+      ['(2) lofi beats - YouTube - Adnan', 'YouTube'],
       [`lofi beats - YouTube${more[lang]} - Adnan`, 'YouTube'],
-      ['Rick Astley - Never Gonna Give You Up - YouTube - GitHub', 'YouTube'],
+      ['Rick Astley - Never Gonna Give You Up - YouTube - Adnan', 'YouTube'],
       ['Ninja - Twitch - Adnan', 'Twitch'],
       ['Settings - Twitch - Adnan', 'Twitch'],
       ['Why is my build slow? - r/rust - Adnan', 'Reddit'],
@@ -488,5 +487,85 @@ test('a custom Edge profile keeps blocked sites blocked before any New Tab page 
     assert.equal(wiki.statsKey, 'Wikipedia', lang);
     assert.equal(wiki.explicitlyBlocked, false, lang);
   }
+  forgetLearnedBrowserProfiles();
+});
+
+// With a single profile, which is most people's, Edge adds no profile name at all (round 2,
+// L1-3). "Video script - YouTube - Google Docs" is a document called "Video script - YouTube": it
+// was read as YouTube, blocked, and the Instant Shield minimized the user's own work. A last part
+// that names a site (a well-known one, in any of our languages, a search engine, or one on the
+// preset's lists) is never taken for an unlearned profile.
+test('a work document that mentions YouTube is not taken for YouTube in a single-profile Edge', () => {
+  const edge = (t: string) => win({ processName: 'msedge.exe', windowTitle: `${t} - Microsoft\u200b Edge` });
+  const intercepted = (preset: ReturnType<typeof defaultPresets>[number], lang: 'en' | 'es' | 'fr' | 'zh' | 'ar', t: string) => {
+    const session = createSession(preset.id, 'Plan the channel', 25, 1000, preset);
+    return evaluateTick(session, defaultSettings(lang), { ...edge(t), timestamp: 2000 }, 2000).shieldIntercept !== null;
+  };
+  for (const lang of ['en', 'es', 'fr', 'zh', 'ar'] as const) {
+    const presets = defaultPresets(lang);
+    const byId = (id: string) => presets.find((p) => p.id === id)!;
+    // Allowed work sites stay work.
+    const focus: Array<[string, string]> = [
+      ['writing', 'Video script - YouTube - Google Docs'],
+      ['study', 'Video script - YouTube - Google Docs'],
+      ['writing', 'Channel plan - YouTube - Notion'],
+      ['work', 'Content calendar - YouTube - Google Sheets'],
+      ['work', 'Sponsorship deck - Twitch - Notion'],
+      ['writing', 'Guion del vídeo - YouTube - Documentos de Google'],
+      ['writing', '视频脚本 - YouTube - Google 文档'],
+      ['writing', 'نص الفيديو - YouTube - مستندات Google'],
+      // A default profile name still goes: the page before it is the same document.
+      ['writing', 'Video script - YouTube - Google Docs - Personal'],
+    ];
+    for (const [id, title] of focus) {
+      forgetLearnedBrowserProfiles();
+      const label = `${lang} ${id}: ${title}`;
+      const res = evaluateActiveWindow(edge(title), byId(id));
+      assert.equal(res.verdict, 'focus', label);
+      assert.equal(res.explicitlyBlocked, false, label);
+      assert.equal(intercepted(byId(id), lang, title), false, label);
+    }
+    // In every preset, a document or a search is never taken for the blocked site it mentions.
+    for (const preset of presets) {
+      for (const title of [
+        'Content calendar - YouTube - Google Sheets',
+        'Sponsorship deck - Twitch - Google Slides',
+        'Signup form - Netflix - Google Forms',
+        'Hoja de ideas - YouTube - Hojas de cálculo de Google',
+        'lofi - YouTube - Google Search',
+        'lofi - YouTube - Buscar con Google',
+        'lofi - YouTube - Recherche Google',
+        'lofi - YouTube - Search',
+        'Video script - YouTube - Claude',
+      ]) {
+        forgetLearnedBrowserProfiles();
+        const label = `${lang} ${preset.id}: ${title}`;
+        assert.equal(evaluateActiveWindow(edge(title), preset).explicitlyBlocked, false, label);
+        assert.equal(intercepted(preset, lang, title), false, label);
+      }
+    }
+  }
+  forgetLearnedBrowserProfiles();
+});
+
+// The price of the test above: a profile named after a site ("Claude", "GitHub") can't be told from
+// that site's own page until Edge's New Tab page has been in front once, the same as "YouTube -
+// Claude" (see the README). After that, the profile is learned and YouTube is blocked again.
+test('a profile named after a site is recognized once its New Tab page has been seen', () => {
+  forgetLearnedBrowserProfiles();
+  const [project] = defaultPresets('en');
+  const edge = (t: string) => win({ processName: 'msedge.exe', windowTitle: `${t} - Microsoft\u200b Edge` });
+  assert.equal(evaluateActiveWindow(edge('lofi beats - YouTube - Claude'), project).statsKey, '');
+  assert.equal(evaluateActiveWindow(edge('New tab - Claude'), project).verdict, 'neutral');
+  for (const title of ['lofi beats - YouTube - Claude', '(2) lofi beats - YouTube - Claude']) {
+    const res = evaluateActiveWindow(edge(title), project);
+    assert.equal(res.explicitlyBlocked, true, title);
+    assert.equal(res.statsKey, 'YouTube', title);
+  }
+  forgetLearnedBrowserProfiles();
+  assert.equal(evaluateActiveWindow(edge('New tab - GitHub'), project).verdict, 'neutral');
+  const rick = evaluateActiveWindow(edge('Rick Astley - Never Gonna Give You Up - YouTube - GitHub'), project);
+  assert.equal(rick.explicitlyBlocked, true);
+  assert.equal(rick.statsKey, 'YouTube');
   forgetLearnedBrowserProfiles();
 });
