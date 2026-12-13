@@ -37,6 +37,26 @@ export function recentToStart(recent: RecentTask, presets: Preset[]): RecentTask
   return { task: recent.task.trim(), presetId: preset.id, goalMin: Math.max(1, Math.min(600, Math.round(recent.goalMin) || 25)) };
 }
 
+/**
+ * Point whatever still names a missing preset (the last one used, recent tasks) at the first preset
+ * left. A custom preset's id is made from its name ("acme-job-hunt-…"), so after Delete preset the
+ * old id would keep that name in the saved file. Starting a recent task already falls back to the
+ * first preset (recentToStart), so nothing changes for the user.
+ */
+export function withoutMissingPresets<T extends { lastPresetId: string; recentTasks?: RecentTask[] }>(
+  saved: T,
+  presets: Preset[],
+): T {
+  const ids = new Set(presets.map((p) => p.id));
+  const fallback = presets[0]?.id ?? '';
+  const keep = (id: string) => (ids.has(id) ? id : fallback);
+  return {
+    ...saved,
+    lastPresetId: keep(saved.lastPresetId),
+    recentTasks: saved.recentTasks?.map((r) => ({ ...r, presetId: keep(r.presetId) })),
+  };
+}
+
 /** A task name short enough for a menu line. */
 export function shortTask(task: string, max = 32): string {
   const clean = task.trim().replace(/\s+/g, ' ');

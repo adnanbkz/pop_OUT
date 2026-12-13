@@ -100,7 +100,7 @@ import { Evaluator, type EvaluationResult } from '../shared/evaluation.ts';
 import { prefersReducedMotion, shouldWalkIn } from '../shared/motion.ts';
 import { mayShowScheduledMotivation, wantsMotivationTimer } from '../shared/motivation.ts';
 import { needsBusyCheck, planBubble, releaseHeld } from '../shared/quiet.ts';
-import { MAX_TRAY_RECENT, recentToStart, rememberTask, shortTask } from '../shared/recent.ts';
+import { MAX_TRAY_RECENT, recentToStart, rememberTask, shortTask, withoutMissingPresets } from '../shared/recent.ts';
 import { recapOf, topDetour } from '../shared/timeline.ts';
 import { HOTKEY_MODES, hotkeyModifiers, refusedCombos } from '../shared/hotkeys.ts';
 import { NudgeToastMemory, toastButtons, toastTagFor, type NudgeCloseReason } from '../shared/toast.ts';
@@ -2702,6 +2702,8 @@ function bindEvents(): void {
     if (!p) return;
     if (session && !session.done && session.presetId === p.id) return;
     state.settings.presets = state.settings.presets.filter((x) => x.id !== p.id);
+    // Its id holds its name: the last preset used and recent tasks must not keep it on disk.
+    state = withoutMissingPresets(state, state.settings.presets);
     activePresetEditorId = state.settings.presets[0]?.id ?? '';
     renderPresetsView();
     await autoSavePresets(true);

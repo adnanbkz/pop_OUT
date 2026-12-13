@@ -7,7 +7,7 @@ import { defaultSettings, sessionForDisk } from './engine.ts';
 import { t } from './i18n.ts';
 import { prefersReducedMotion } from './motion.ts';
 import { cleanHotkeyMode, hotkeyCombo, withHotkey } from './hotkeys.ts';
-import { cleanRecentTasks } from './recent.ts';
+import { cleanRecentTasks, withoutMissingPresets } from './recent.ts';
 import type { ToastButton, ToastTag } from './toast.ts';
 import type {
   ActiveWindow,
@@ -106,6 +106,12 @@ export async function loadPersistedState(): Promise<LoadedPersistedState> {
 }
 
 function mergeState(base: PersistedState, saved: Partial<PersistedState>): PersistedState {
+  // A file saved before Delete preset cleaned up after itself can still name a deleted preset.
+  const merged = mergeSaved(base, saved);
+  return withoutMissingPresets(merged, merged.settings.presets);
+}
+
+function mergeSaved(base: PersistedState, saved: Partial<PersistedState>): PersistedState {
   const savedSettings =
     saved.settings && typeof saved.settings === 'object' && !Array.isArray(saved.settings) ? saved.settings : undefined;
   const rawPresets =
