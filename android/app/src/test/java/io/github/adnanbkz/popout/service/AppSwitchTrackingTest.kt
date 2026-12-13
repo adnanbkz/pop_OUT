@@ -4,6 +4,7 @@ import android.app.AppOpsManager
 import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
 import android.content.Context
+import android.os.Looper
 import android.os.Process
 import androidx.test.core.app.ApplicationProvider
 import io.github.adnanbkz.popout.core.FocusEngine
@@ -18,6 +19,7 @@ import io.github.adnanbkz.popout.model.FocusSession
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -147,5 +149,50 @@ class AppSwitchTrackingTest {
         assertEquals(AppCategory.DISTRACT, session().currentCategory)
         checksFor(60_000)
         assertEquals(300, session().focusedSec)
+    }
+
+    // --- Codex P2 on PR #21: "Allow once" tapped over pop_OUT was dropped before the user went back ---
+
+    @Test
+    fun allowOnceTappedAfterAppShieldLetsTheUserBackIntoThatApp() {
+        launchWith(startedOnPopOut())
+        advance(1_000)
+        open(tiktok)
+        advance(5_000)
+        assertTrue(tick().effects.any { it is TickEffect.EnforceAppShield })
+        // App Shield brings pop_OUT to the front, and the user taps "Allow once" on the pet.
+        advance(1_000)
+        open(self)
+        advance(2_000)
+        allowOnce(tiktok)
+        assertEquals(self, session().currentPkg)
+
+        // Back to TikTok: allowed this time.
+        advance(2_000)
+        open(tiktok)
+        advance(5_000)
+        val back = tick()
+        assertFalse(back.effects.any { it is TickEffect.EnforceAppShield })
+        assertEquals(AppCategory.ALLOW, session().currentCategory)
+
+        // Leaving TikTok uses the permission up; the next visit is shielded again.
+        advance(3_000)
+        open(self)
+        advance(2_000)
+        open(tiktok)
+        advance(5_000)
+        assertTrue(tick().effects.any { it is TickEffect.EnforceAppShield })
+        assertEquals(AppCategory.BLOCKED, session().currentCategory)
+    }
+
+    /** The pet's "Allow once" button: banks the time first on a background read, then grants. */
+    private fun allowOnce(pkg: String) {
+        AppRuntime.allowOnce(pkg)
+        val deadline = System.currentTimeMillis() + 5_000
+        while (session().allowOncePkg != pkg && System.currentTimeMillis() < deadline) {
+            shadowOf(Looper.getMainLooper()).idle()
+            Thread.sleep(5)
+        }
+        assertEquals(pkg, session().allowOncePkg)
     }
 }

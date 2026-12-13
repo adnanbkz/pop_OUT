@@ -111,6 +111,53 @@ class FocusEngineTest {
     }
 
     @Test
+    fun allowOnceGrantedFromAnotherScreenWaitsUntilTheUserOpensThatApp() {
+        // App Shield sent the user to pop_OUT; "Allow once" was tapped there (Codex P2 on PR #21).
+        var session = FocusEngine.startSession("Code", preset.id, durationMin = 25, now = at(0L))
+        session = FocusEngine.allowOnce(session, tiktok)
+        assertEquals(ShieldValidator.SELF_PACKAGE, session.currentPkg)
+
+        // A detour through the home screen first: the permission is still there for TikTok.
+        val launcher = "com.google.android.apps.nexuslauncher"
+        val inTikTok = FocusEngine.evaluateTick(
+            session, preset, settings, "Pip", null, null, true, at(5_000L),
+            changes = listOf(ForegroundChange(launcher, 1_000L), ForegroundChange(tiktok, 3_000L))
+        )
+        assertFalse(inTikTok.effects.any { it is TickEffect.EnforceAppShield })
+        assertEquals(AppCategory.ALLOW, inTikTok.session.currentCategory)
+        assertEquals(tiktok, inTikTok.session.allowOncePkg)
+
+        // Leaving TikTok uses it up: back in TikTok later, App Shield steps in again.
+        val again = FocusEngine.evaluateTick(
+            inTikTok.session, preset, settings, "Pip", null, null, true, at(10_000L),
+            changes = listOf(ForegroundChange(launcher, 6_000L), ForegroundChange(tiktok, 8_000L))
+        )
+        assertEquals(null, again.session.allowOncePkg)
+        assertTrue(again.effects.any { it is TickEffect.EnforceAppShield })
+    }
+
+    @Test
+    fun allowOnceSurvivesAnUnwatchedGapOnlyIfTheUserIsInThatApp() {
+        val granted = FocusEngine.allowOnce(
+            FocusEngine.startSession("Code", preset.id, durationMin = 25, now = at(0L)), tiktok
+        )
+        // Longer than the idle pause: a gap, judged only by the app in front at its end.
+        val inTikTok = FocusEngine.evaluateTick(
+            granted, preset, settings, "Pip", null, null, true, at(300_000L),
+            changes = listOf(ForegroundChange(tiktok, 10_000L))
+        )
+        assertEquals(tiktok, inTikTok.session.allowOncePkg)
+        assertEquals(AppCategory.ALLOW, inTikTok.session.currentCategory)
+
+        // Elsewhere after a gap: pop_OUT can't tell whether TikTok was used, so the permission goes.
+        val elsewhere = FocusEngine.evaluateTick(
+            granted, preset, settings, "Pip", null, null, true, at(300_000L),
+            changes = listOf(ForegroundChange(youtube, 10_000L))
+        )
+        assertEquals(null, elsewhere.session.allowOncePkg)
+    }
+
+    @Test
     fun breakSuppressesNudgesAndFocusBanking() {
         var session = FocusEngine.startSession("Read", preset.id, durationMin = 25, now = at(0L))
         session = FocusEngine.startBreak(session, now = at(5_000L), breakMinutes = 5)

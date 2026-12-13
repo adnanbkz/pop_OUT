@@ -182,6 +182,7 @@ object FocusEngine {
             focusCarryMs = 0
         )
 
+    /** Lets [packageName] count as allowed until the user has opened it and then left it. */
     fun allowOnce(session: FocusSession, packageName: String): FocusSession =
         session.copy(
             allowOncePkg = packageName.lowercase(),
@@ -334,11 +335,14 @@ object FocusEngine {
             var paused = pauseForGap(session, now)
             val latest = normalize(changes.lastOrNull()?.pkg)
             if (tracking && latest != null && latest != normalize(session.currentPkg)) {
+                // "Allow once" stays only if the user is in that app now; anywhere else they may
+                // have used it while we weren't watching.
+                val allowOnce = session.allowOncePkg?.lowercase()?.takeIf { it == latest }
                 paused = paused.copy(
                     currentPkg = latest,
                     currentAppLabel = foregroundLabel?.takeIf { it.isNotBlank() } ?: AppCatalog.labelFor(latest),
-                    currentCategory = classifyPackage(latest, preset, null),
-                    allowOncePkg = null,
+                    currentCategory = classifyPackage(latest, preset, allowOnce),
+                    allowOncePkg = allowOnce,
                     lastNudgeElapsedMs = null,
                     nudgeCountForCurrentPkg = 0
                 )
@@ -348,8 +352,10 @@ object FocusEngine {
 
         // 1. Walk the window app by app and add up the on-task time.
         var pkg = normalize(session.currentPkg)
+        // "Allow once" can be granted while another app is in front (the pet's button over pop_OUT,
+        // where App Shield sent the user), so it waits for the user to open that app. It ends only
+        // when they leave it, below.
         var allowOnce = session.allowOncePkg?.lowercase()
-        if (allowOnce != null && pkg != null && pkg != allowOnce) allowOnce = null
         var switchedAt: Long? = null
         var onTaskMs = 0L
 
@@ -369,7 +375,7 @@ object FocusEngine {
                 val at = rawAt.coerceIn(segStart, windowEnd)
                 onTaskMs += onTaskMsIn(pkg, preset, allowOnce, segStart, at, creditFrom)
                 // Leaving the app that was allowed once ends that permission.
-                if (allowOnce != null && p != allowOnce) allowOnce = null
+                if (allowOnce != null && pkg == allowOnce) allowOnce = null
                 pkg = p
                 segStart = at
                 switchedAt = at

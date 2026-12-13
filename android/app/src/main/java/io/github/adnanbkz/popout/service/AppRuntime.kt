@@ -507,7 +507,10 @@ object AppRuntime {
         appContext?.let { FocusSessionService.nudgeWake(it) }
     }
 
-    /** Lets [packageName] count as allowed until the user leaves it; earlier time is banked first. */
+    /**
+     * Lets [packageName] count as allowed until the user has gone back to it and left it again;
+     * earlier time is banked first.
+     */
     fun allowOnce(packageName: String) {
         val ctx = appContext ?: return
         bankThen(ctx) { cur, now, changes, tracking ->
