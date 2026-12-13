@@ -22,7 +22,7 @@ This policy covers every pop_OUT app: the browser extension, the Windows and Lin
   - your settings, presets and imported pets, the preset and length you used last, and whether you closed the welcome card and the incognito tip;
   - the session in progress: task name, goal and time. While it runs, it also keeps the names of the distracting sites you open and how many times, so the pet can point out a site you keep going back to; the sites you allowed for this session only; and which tab you last worked in (its number only, never what's in it), for "Take me back";
   - daily totals for the popup's 7-day chart: focus time, sessions, goals reached, nudges and comebacks. Numbers only, never site names or tasks.
-- **For how long:** the site names, the sites allowed for the session and the work tab are deleted when you reach the goal or stop. Stopping deletes the session; a finished session is deleted the next time the browser starts. Daily totals are kept for 14 days, and older days are dropped automatically.
+- **For how long:** the site names, the sites allowed for the session and the work tab are deleted when you reach the goal or stop. Stopping deletes the session; a finished session is deleted the next time the browser starts. Daily totals are kept for 14 days; older days are dropped when the browser starts, when you open the popup or when a session ends.
 - **To delete it:** Settings → General → **Delete daily totals** deletes the totals. Removing the extension deletes everything it saved.
 - **Permissions:**
   - *Tabs* and *site access*: to see the active tab's address and to draw your pet on the page.
@@ -161,7 +161,7 @@ Esta política cubre todas las apps de pop_OUT: la extensión del navegador, las
   - tus ajustes, presets y mascotas importadas, el preset y la duración que usaste la última vez, y si cerraste la tarjeta de bienvenida y el aviso de incógnito;
   - la sesión en curso: tarea, objetivo y tiempo. Mientras dura, también guarda los nombres de las webs que te distraen y cuántas veces las abres, para que la mascota te avise de una a la que vuelves una y otra vez; las webs que permitiste solo para esta sesión; y en qué pestaña trabajaste por última vez (solo su número, nunca lo que contiene), para «Llévame de vuelta»;
   - totales diarios para la gráfica de 7 días del popup: tiempo de foco, sesiones, objetivos cumplidos, avisos y regresos. Solo números, nunca nombres de webs ni tareas.
-- **Durante cuánto tiempo:** los nombres de webs, las webs permitidas en la sesión y la pestaña de trabajo se borran al cumplir el objetivo o al parar. Al parar se borra la sesión; una sesión terminada se borra la próxima vez que se abre el navegador. Los totales diarios se guardan 14 días, y los días más antiguos se borran solos.
+- **Durante cuánto tiempo:** los nombres de webs, las webs permitidas en la sesión y la pestaña de trabajo se borran al cumplir el objetivo o al parar. Al parar se borra la sesión; una sesión terminada se borra la próxima vez que se abre el navegador. Los totales diarios se guardan 14 días; los días más antiguos se borran al abrir el navegador, al abrir el popup o al terminar una sesión.
 - **Para borrarlo:** Ajustes → General → **Borrar totales diarios** borra los totales. Al quitar la extensión se borra todo lo que guardó.
 - **Permisos:**
   - *Pestañas* y *acceso a sitios*: para ver la dirección de la pestaña activa y dibujar tu mascota en la página.
