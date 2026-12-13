@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { react, type BrainEvent } from '../src/shared/brain.ts';
+import { defaultSettings } from '../src/shared/engine.ts';
 import { detectLang, DICT, isRtl, LANGUAGES } from '../src/shared/i18n.ts';
 import type { Lang } from '../src/shared/types.ts';
 
@@ -70,4 +71,24 @@ test('brain produces valid mood and zero unreplaced placeholders across all 5 la
   const tired = react(events[3], 'ar', () => 0);
   assert.equal(tired.mood, 'alert');
   assert.ok(tired.text.includes('55'));
+});
+
+test('motivational bubbles support all 5 languages, custom user phrases, and small default pet', () => {
+  const defaults = defaultSettings('es');
+  assert.equal(defaults.petSize, 'sm');
+  assert.equal(defaults.motivationIntervalMin, 15);
+  assert.equal(defaults.walkOnDistraction, true);
+  assert.deepEqual(defaults.motivationPhrases, []);
+
+  for (const lang of ['en', 'zh', 'es', 'ar', 'fr'] as Lang[]) {
+    const r = react({ kind: 'motivate' }, lang, () => 0.1);
+    assert.equal(r.mood, 'happy');
+    assert.equal(r.offerBreak, false);
+    assert.ok(r.autoHide > 0);
+    assert.ok(r.text.length > 0);
+  }
+
+  const custom = react({ kind: 'motivate', customPhrases: ['  Ship it today!  '] }, 'en', () => 0);
+  assert.equal(custom.text, 'Ship it today!');
+  assert.equal(custom.mood, 'happy');
 });

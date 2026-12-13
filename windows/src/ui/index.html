@@ -660,6 +660,29 @@
           <div class="theme-grid" id="themeGrid"></div>
         </div>
 
+        <div class="glass-card" id="motivationCard">
+          <div class="list-section-head">
+            <h3 data-i18n="motivationSection">Motivational bubbles</h3>
+            <button type="button" class="mini-chip-btn" id="motivateNowBtn" data-i18n="motNowBtn">Say one now</button>
+          </div>
+          <div class="setting-row">
+            <span data-i18n="motivationFreqLabel">Motivational phrases</span>
+            <div class="size-pills" id="motFreqPills"></div>
+          </div>
+          <label class="setting-toggle">
+            <span data-i18n="walkOnDistractionToggle">Walk across screen when I get distracted</span>
+            <input id="walkDistractionToggle" type="checkbox" class="fluent-switch" />
+          </label>
+          <form class="mot-phrase-form" id="motPhraseForm">
+            <input id="motPhraseInput" type="text" maxlength="110" autocomplete="off" data-i18n-placeholder="motCustomPlaceholder" />
+            <button type="submit" class="plus-fab" aria-label="Add phrase">
+              <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M8 3v10M3 8h10"/></svg>
+              <span data-i18n="addItemLabel">Add</span>
+            </button>
+          </form>
+          <div class="mot-phrase-list" id="motPhraseList"></div>
+        </div>
+
         <div class="glass-card">
           <h3 data-i18n="timingSection">Timing & detection</h3>
           <label class="setting-row">

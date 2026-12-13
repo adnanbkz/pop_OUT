@@ -1,15 +1,18 @@
-// Anchor-preserving, freely draggable Windows desktop pet window manager.
+// Anchor-preserving, freely draggable Windows desktop pet window manager
+// with smooth walk-across-the-screen distraction animations.
 //
-// Solves the classic desktop-pet click-through bug:
-// - While the pet is chilling on your desktop, the transparent Tauri window is shrunk
-//   tightly around the pet's exact footprint (e.g. 134x148 logical px), so it never
-//   blocks clicks elsewhere on your desktop and is ALWAYS 100% reliably draggable.
-// - When the pet pops a speech bubble or right-click mini menu, the window expands
-//   inward toward the center of your monitor while keeping the pet anchored at the
-//   EXACT same screen pixel (anchor_x, anchor_y).
+// - While the pet chills on your desktop, the transparent Tauri window stays small and tight
+//   around the pet's exact footprint (e.g. 104x118 logical px), never blocking desktop clicks.
+// - Periodic motivational bubbles expand cleanly inward from the resting corner.
+// - When you stray to a distraction (walkIn: true), the pet smoothly walks across the monitor
+//   from its edge/corner into the center spotlight, delivers its message bubble, and walks
+//   smoothly back home once you return to work.
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::sync::Mutex;
+use std::sync::{
+    atomic::{AtomicU64, Ordering},
+    Arc, Mutex,
+};
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, Position, Size};
 
@@ -47,6 +50,12 @@ pub struct ExpandedLayout {
     pub vertical: VerticalAnchor,
 }
 
+#[derive(Debug, Clone, Serialize)]
+struct WalkStateEvent {
+    walking: bool,
+    facing: String,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct WindowPlacement {
     pub x: i32,
@@ -61,11 +70,14 @@ pub struct OverlayState {
     pub always_visible: bool,
     pub expanded: bool,
     pub anchor: Option<PetPosition>,
+    pub home_anchor: Option<PetPosition>,
+    pub away_from_home: bool,
     pub corner: String,
     pub pet_size: String,
     pub side: BubbleSide,
     pub vertical: VerticalAnchor,
     pub suppress_until: Option<Instant>,
+    pub walk_gen: Arc<AtomicU64>,
 }
 
 impl Default for OverlayState {
@@ -74,26 +86,29 @@ impl Default for OverlayState {
             always_visible: true,
             expanded: false,
             anchor: None,
+            home_anchor: None,
+            away_from_home: false,
             corner: "bottom-right".into(),
-            pet_size: "md".into(),
+            pet_size: "sm".into(),
             side: BubbleSide::Left,
             vertical: VerticalAnchor::Bottom,
             suppress_until: None,
+            walk_gen: Arc::new(AtomicU64::new(0)),
         }
     }
 }
 
 pub fn compact_logical_size(pet_size: &str) -> (u32, u32) {
     match pet_size {
-        "sm" => (116, 128),
-        "lg" => (160, 174),
-        _ => (136, 150),
+        "sm" => (104, 118),
+        "lg" => (156, 170),
+        _ => (132, 146),
     }
 }
 
 pub fn expanded_logical_size(pet_size: &str) -> (u32, u32) {
     let (cw, ch) = compact_logical_size(pet_size);
-    (cw + 306, ch.max(182))
+    (cw + 312, ch.max(184))
 }
 
 fn scaled_size((lw, lh): (u32, u32), scale: f64) -> (u32, u32) {
@@ -123,6 +138,54 @@ pub fn compute_default_anchor(
         _ => (wa_bottom - ch - margin_px).max(work_area.y),
     };
     PetPosition { x, y }
+}
+
+/// Spotlight destination near the center of the monitor where the pet walks to
+/// deliver a distraction intervention.
+pub fn compute_walk_target(
+    work_area: Rect,
+    start_anchor: PetPosition,
+    compact_px: (u32, u32),
+) -> PetPosition {
+    let cw = compact_px.0 as i32;
+    let ch = compact_px.1 as i32;
+    let wa_right = work_area.x + work_area.width as i32;
+    let wa_bottom = work_area.y + work_area.height as i32;
+    let mid_x = work_area.x + (work_area.width as i32) / 2;
+
+    // Position the pet just past center so the pet + inward message bubble frame the middle of the screen.
+    let target_x = if start_anchor.x + cw / 2 >= mid_x {
+        mid_x + cw / 2
+    } else {
+        mid_x - (cw * 3) / 2
+    };
+    let target_y = work_area.y + ((work_area.height as i32) * 58) / 100 - ch / 2;
+
+    PetPosition {
+        x: target_x.clamp(work_area.x + 16, (wa_right - cw - 16).max(work_area.x)),
+        y: target_y.clamp(work_area.y + 40, (wa_bottom - ch - 24).max(work_area.y)),
+    }
+}
+
+pub fn ease_out_cubic(t: f64) -> f64 {
+    let clamped = t.clamp(0.0, 1.0);
+    1.0 - (1.0 - clamped).powi(3)
+}
+
+pub fn interpolate_walk_points(
+    start: PetPosition,
+    end: PetPosition,
+    steps: usize,
+) -> Vec<PetPosition> {
+    let count = steps.max(1);
+    let mut out = Vec::with_capacity(count);
+    for i in 1..=count {
+        let p = ease_out_cubic(i as f64 / count as f64);
+        let x = (f64::from(start.x) + f64::from(end.x - start.x) * p).round() as i32;
+        let y = (f64::from(start.y) + f64::from(end.y - start.y) * p).round() as i32;
+        out.push(PetPosition { x, y });
+    }
+    out
 }
 
 /// Compute exact physical window rect so the pet remains glued to `anchor`
@@ -262,12 +325,15 @@ fn apply_layout(
             .anchor
             .unwrap_or_else(|| compute_default_anchor(work_area, compact_px, margin, &st.corner));
         st.anchor = Some(anchor);
+        if st.home_anchor.is_none() {
+            st.home_anchor = Some(anchor);
+        }
         st.expanded = expanded;
 
         let p = compute_window_rect(work_area, anchor, compact_px, expanded_px, expanded);
         st.side = p.side;
         st.vertical = p.vertical;
-        st.suppress_until = Some(Instant::now() + Duration::from_millis(180));
+        st.suppress_until = Some(Instant::now() + Duration::from_millis(200));
         (p, force_show || st.always_visible)
     };
 
@@ -311,7 +377,7 @@ pub fn sync_desktop_pet(
     let pet_size = pet_state
         .get("petSize")
         .and_then(|v| v.as_str())
-        .unwrap_or("md")
+        .unwrap_or("sm")
         .to_string();
     let saved_pos = pet_state.get("petPosition").and_then(|p| {
         Some(PetPosition {
@@ -329,6 +395,7 @@ pub fn sync_desktop_pet(
         st.pet_size = pet_size;
         if st.anchor.is_none() {
             st.anchor = saved_pos;
+            st.home_anchor = saved_pos;
         }
         st.expanded
     };
@@ -356,6 +423,11 @@ pub fn show_overlay_bubble(
     state_lock: &Mutex<OverlayState>,
     mut payload: Value,
 ) -> Result<(), String> {
+    let walk_in = payload
+        .get("walkIn")
+        .and_then(|v| v.as_bool())
+        .unwrap_or(false);
+
     if let Ok(mut st) = state_lock.lock() {
         if let Some(corner) = payload.get("corner").and_then(|v| v.as_str()) {
             st.corner = corner.to_string();
@@ -365,20 +437,144 @@ pub fn show_overlay_bubble(
         }
     }
 
-    let layout = apply_layout(app, state_lock, true, true)?;
-    if let Some(obj) = payload.as_object_mut() {
-        obj.insert(
-            "bubbleSide".into(),
-            serde_json::to_value(layout.side).unwrap_or(Value::String("left".into())),
-        );
-        obj.insert(
-            "vertical".into(),
-            serde_json::to_value(layout.vertical).unwrap_or(Value::String("bottom".into())),
-        );
+    let win = app
+        .get_webview_window("overlay")
+        .ok_or_else(|| "overlay window not found".to_string())?;
+    let (work_area, scale) = current_work_area(&win);
+    let margin = (20.0 * scale).round() as i32;
+
+    if !walk_in {
+        let layout = apply_layout(app, state_lock, true, true)?;
+        if let Some(obj) = payload.as_object_mut() {
+            obj.insert(
+                "bubbleSide".into(),
+                serde_json::to_value(layout.side).unwrap_or(Value::String("left".into())),
+            );
+            obj.insert(
+                "vertical".into(),
+                serde_json::to_value(layout.vertical).unwrap_or(Value::String("bottom".into())),
+            );
+        }
+        app.emit_to("overlay", "pop-show", payload)
+            .map_err(|e| format!("emit pop-show failed: {e}"))?;
+        return Ok(());
     }
 
-    app.emit_to("overlay", "pop-show", payload)
-        .map_err(|e| format!("emit pop-show failed: {e}"))?;
+    // Compute smooth walk path from resting corner/edge into the center spotlight.
+    let (start_anchor, target_anchor, compact_px, walk_gen, my_gen) = {
+        let mut st = state_lock
+            .lock()
+            .map_err(|_| "overlay state poisoned".to_string())?;
+        let compact_px = scaled_size(compact_logical_size(&st.pet_size), scale);
+        let cur = st
+            .anchor
+            .unwrap_or_else(|| compute_default_anchor(work_area, compact_px, margin, &st.corner));
+        if !st.away_from_home {
+            st.home_anchor = Some(cur);
+        }
+        let home = st.home_anchor.unwrap_or(cur);
+        let target = compute_walk_target(work_area, home, compact_px);
+        st.anchor = Some(cur);
+        st.away_from_home = true;
+        st.expanded = false;
+        st.suppress_until = Some(Instant::now() + Duration::from_millis(900));
+        let next_gen = st.walk_gen.fetch_add(1, Ordering::SeqCst) + 1;
+        (cur, target, compact_px, Arc::clone(&st.walk_gen), next_gen)
+    };
+
+    let distance = (target_anchor.x - start_anchor.x)
+        .abs()
+        .max((target_anchor.y - start_anchor.y).abs());
+    if distance < 24 {
+        let layout = apply_layout(app, state_lock, true, true)?;
+        if let Some(obj) = payload.as_object_mut() {
+            obj.insert(
+                "bubbleSide".into(),
+                serde_json::to_value(layout.side).unwrap_or(Value::String("left".into())),
+            );
+            obj.insert(
+                "vertical".into(),
+                serde_json::to_value(layout.vertical).unwrap_or(Value::String("bottom".into())),
+            );
+        }
+        app.emit_to("overlay", "pop-show", payload)
+            .map_err(|e| format!("emit pop-show failed: {e}"))?;
+        return Ok(());
+    }
+
+    let _ = win.set_shadow(false);
+    let _ = win.set_always_on_top(true);
+    let _ = win.set_size(Size::Physical(PhysicalSize {
+        width: compact_px.0,
+        height: compact_px.1,
+    }));
+    let _ = win.set_position(Position::Physical(PhysicalPosition {
+        x: start_anchor.x,
+        y: start_anchor.y,
+    }));
+    let _ = win.show();
+
+    let facing = if target_anchor.x < start_anchor.x {
+        "left".to_string()
+    } else {
+        "right".to_string()
+    };
+    let _ = app.emit_to(
+        "overlay",
+        "pet-walk-state",
+        WalkStateEvent {
+            walking: true,
+            facing,
+        },
+    );
+
+    let points = interpolate_walk_points(start_anchor, target_anchor, 36);
+    let app_handle = app.clone();
+    std::thread::spawn(move || {
+        for pt in points {
+            if walk_gen.load(Ordering::SeqCst) != my_gen {
+                return;
+            }
+            if let Some(w) = app_handle.get_webview_window("overlay") {
+                if let Ok(mut st) = app_handle.state::<Mutex<OverlayState>>().lock() {
+                    st.suppress_until = Some(Instant::now() + Duration::from_millis(250));
+                }
+                let _ = w.set_position(Position::Physical(PhysicalPosition { x: pt.x, y: pt.y }));
+            }
+            std::thread::sleep(Duration::from_millis(16));
+        }
+
+        if walk_gen.load(Ordering::SeqCst) != my_gen {
+            return;
+        }
+
+        let state_ref = app_handle.state::<Mutex<OverlayState>>();
+        if let Ok(mut st) = state_ref.lock() {
+            st.anchor = Some(target_anchor);
+        }
+        let _ = app_handle.emit_to(
+            "overlay",
+            "pet-walk-state",
+            WalkStateEvent {
+                walking: false,
+                facing: "center".into(),
+            },
+        );
+        if let Ok(layout) = apply_layout(&app_handle, &state_ref, true, true) {
+            if let Some(obj) = payload.as_object_mut() {
+                obj.insert(
+                    "bubbleSide".into(),
+                    serde_json::to_value(layout.side).unwrap_or(Value::String("left".into())),
+                );
+                obj.insert(
+                    "vertical".into(),
+                    serde_json::to_value(layout.vertical).unwrap_or(Value::String("bottom".into())),
+                );
+            }
+            let _ = app_handle.emit_to("overlay", "pop-show", payload);
+        }
+    });
+
     Ok(())
 }
 
@@ -391,7 +587,87 @@ pub fn set_expanded(
 }
 
 pub fn dismiss_bubble(app: &AppHandle, state_lock: &Mutex<OverlayState>) -> Result<(), String> {
-    let _ = apply_layout(app, state_lock, false, false)?;
+    let should_walk_back = state_lock
+        .lock()
+        .map(|st| st.away_from_home && st.home_anchor.is_some())
+        .unwrap_or(false);
+    let _ = apply_layout(app, state_lock, false, should_walk_back)?;
+
+    let walk_back = {
+        let mut st = state_lock
+            .lock()
+            .map_err(|_| "overlay state poisoned".to_string())?;
+        if st.away_from_home {
+            if let (Some(cur), Some(home)) = (st.anchor, st.home_anchor) {
+                let next_gen = st.walk_gen.fetch_add(1, Ordering::SeqCst) + 1;
+                let keep_visible = st.always_visible;
+                st.suppress_until = Some(Instant::now() + Duration::from_millis(850));
+                Some((cur, home, Arc::clone(&st.walk_gen), next_gen, keep_visible))
+            } else {
+                st.away_from_home = false;
+                None
+            }
+        } else {
+            None
+        }
+    };
+
+    if let Some((cur, home, walk_gen, my_gen, keep_visible)) = walk_back {
+        let facing = if home.x < cur.x {
+            "left".to_string()
+        } else {
+            "right".to_string()
+        };
+        let _ = app.emit_to(
+            "overlay",
+            "pet-walk-state",
+            WalkStateEvent {
+                walking: true,
+                facing,
+            },
+        );
+        let points = interpolate_walk_points(cur, home, 32);
+        let app_handle = app.clone();
+        std::thread::spawn(move || {
+            for pt in points {
+                if walk_gen.load(Ordering::SeqCst) != my_gen {
+                    return;
+                }
+                if let Some(w) = app_handle.get_webview_window("overlay") {
+                    if let Ok(mut st) = app_handle.state::<Mutex<OverlayState>>().lock() {
+                        st.suppress_until = Some(Instant::now() + Duration::from_millis(250));
+                    }
+                    let _ =
+                        w.set_position(Position::Physical(PhysicalPosition { x: pt.x, y: pt.y }));
+                }
+                std::thread::sleep(Duration::from_millis(16));
+            }
+
+            if walk_gen.load(Ordering::SeqCst) != my_gen {
+                return;
+            }
+            let state_ref = app_handle.state::<Mutex<OverlayState>>();
+            if let Ok(mut st) = state_ref.lock() {
+                st.anchor = Some(home);
+                st.away_from_home = false;
+                st.suppress_until = Some(Instant::now() + Duration::from_millis(200));
+            }
+            let _ = app_handle.emit_to(
+                "overlay",
+                "pet-walk-state",
+                WalkStateEvent {
+                    walking: false,
+                    facing: "center".into(),
+                },
+            );
+            if !keep_visible {
+                if let Some(w) = app_handle.get_webview_window("overlay") {
+                    let _ = w.hide();
+                }
+            }
+        });
+    }
+
     Ok(())
 }
 
@@ -400,8 +676,10 @@ pub fn hide_overlay_window(
     state_lock: &Mutex<OverlayState>,
 ) -> Result<(), String> {
     if let Ok(mut st) = state_lock.lock() {
+        st.walk_gen.fetch_add(1, Ordering::SeqCst);
         st.expanded = false;
         st.always_visible = false;
+        st.away_from_home = false;
     }
     if let Some(win) = app.get_webview_window("overlay") {
         win.hide().map_err(|e| format!("hide overlay failed: {e}"))?;
@@ -419,9 +697,12 @@ pub fn reset_pet_position(
         let mut st = state_lock
             .lock()
             .map_err(|_| "overlay state poisoned".to_string())?;
+        st.walk_gen.fetch_add(1, Ordering::SeqCst);
         st.corner = corner;
         st.pet_size = pet_size;
         st.anchor = None;
+        st.home_anchor = None;
+        st.away_from_home = false;
         st.expanded
     };
     let _ = apply_layout(app, state_lock, expanded, false)?;
@@ -460,7 +741,10 @@ pub fn handle_overlay_moved(
             st.side,
             st.vertical,
         );
+        st.walk_gen.fetch_add(1, Ordering::SeqCst);
         st.anchor = Some(anchor);
+        st.home_anchor = Some(anchor);
+        st.away_from_home = false;
         Some(anchor)
     };
 
@@ -481,10 +765,9 @@ mod tests {
             width: 1920,
             height: 1032,
         };
-        let compact = (136, 150);
-        let expanded = (442, 182);
+        let compact = (132, 146);
+        let expanded = (444, 184);
 
-        // Pet placed on RIGHT half -> bubble opens LEFT, pet's right edge stays identical!
         let right_anchor = PetPosition { x: 1700, y: 820 };
         let p_right = compute_window_rect(wa, right_anchor, compact, expanded, true);
         assert_eq!(p_right.side, BubbleSide::Left);
@@ -492,7 +775,6 @@ mod tests {
         assert_eq!(p_right.x + p_right.width as i32, right_anchor.x + compact.0 as i32);
         assert_eq!(p_right.y + p_right.height as i32, right_anchor.y + compact.1 as i32);
 
-        // Roundtrip drag conversion recovers exact anchor
         let back = anchor_from_window_pos(
             PetPosition { x: p_right.x, y: p_right.y },
             compact,
@@ -503,7 +785,6 @@ mod tests {
         );
         assert_eq!(back, right_anchor);
 
-        // Pet placed on LEFT half -> bubble opens RIGHT, pet's left edge stays identical!
         let left_anchor = PetPosition { x: 80, y: 820 };
         let p_left = compute_window_rect(wa, left_anchor, compact, expanded, true);
         assert_eq!(p_left.side, BubbleSide::Right);
@@ -520,8 +801,33 @@ mod tests {
             height: 1032,
         };
         let top_anchor = PetPosition { x: 1600, y: 12 };
-        let p = compute_window_rect(wa, top_anchor, (136, 150), (442, 182), true);
+        let p = compute_window_rect(wa, top_anchor, (104, 118), (416, 184), true);
         assert_eq!(p.vertical, VerticalAnchor::Top);
         assert_eq!(p.y, 12);
+    }
+
+    #[test]
+    fn walks_from_corner_toward_screen_center_with_smooth_eased_waypoints() {
+        let wa = Rect {
+            x: 0,
+            y: 0,
+            width: 1920,
+            height: 1032,
+        };
+        let compact = (104, 118);
+        let corner = compute_default_anchor(wa, compact, 20, "bottom-right");
+        let target = compute_walk_target(wa, corner, compact);
+
+        assert!(target.x < corner.x, "should walk left from right corner toward center");
+        assert!(target.x >= wa.x + 16 && target.x <= wa.width as i32 - compact.0 as i32);
+        assert!(target.y < corner.y, "should walk up from bottom corner into mid focal band");
+
+        let pts = interpolate_walk_points(corner, target, 20);
+        assert_eq!(pts.len(), 20);
+        assert_eq!(*pts.last().unwrap(), target);
+        // Ease-out cubic covers > 50% of distance by halfway point
+        let mid_progress =
+            f64::from(corner.x - pts[9].x) / f64::from(corner.x - target.x);
+        assert!(mid_progress > 0.75);
     }
 }

@@ -79,6 +79,9 @@ function mergeState(base: PersistedState, saved: Partial<PersistedState>): Persi
     settings: {
       ...base.settings,
       ...(saved.settings ?? {}),
+      motivationPhrases: Array.isArray(saved.settings?.motivationPhrases)
+        ? saved.settings.motivationPhrases
+        : base.settings.motivationPhrases,
       presets,
     },
     customPets: Array.isArray(saved.customPets) ? saved.customPets : base.customPets,
@@ -177,7 +180,7 @@ export async function setOverlayExpanded(expanded: boolean): Promise<{ side: 'le
 }
 
 export async function sendOverlayAction(
-  action: 'dismiss' | 'break5' | 'allow-once' | 'open-main' | 'toggle-pause' | 'reset-pos' | 'hide-pet',
+  action: 'dismiss' | 'break5' | 'allow-once' | 'open-main' | 'toggle-pause' | 'reset-pos' | 'hide-pet' | 'motivate-now',
   target?: string | null,
 ): Promise<void> {
   if (isTauriEnv()) {
@@ -327,13 +330,13 @@ export async function onTrayCommand(
 
 export async function onOverlayAction(
   cb: (ev: {
-    action: 'dismiss' | 'break5' | 'allow-once' | 'open-main' | 'toggle-pause' | 'reset-pos' | 'hide-pet';
+    action: 'dismiss' | 'break5' | 'allow-once' | 'open-main' | 'toggle-pause' | 'reset-pos' | 'hide-pet' | 'motivate-now';
     target: string | null;
   }) => void,
 ): Promise<UnlistenFn> {
   if (!isTauriEnv()) return () => {};
   return listen<{
-    action: 'dismiss' | 'break5' | 'allow-once' | 'open-main' | 'toggle-pause' | 'reset-pos' | 'hide-pet';
+    action: 'dismiss' | 'break5' | 'allow-once' | 'open-main' | 'toggle-pause' | 'reset-pos' | 'hide-pet' | 'motivate-now';
     target: string | null;
   }>('overlay-action', (e) => cb(e.payload));
 }

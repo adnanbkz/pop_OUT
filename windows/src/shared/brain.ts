@@ -9,6 +9,7 @@ export type BrainEvent =
   | { kind: 'back'; task: string; leftMin: number }
   | { kind: 'milestone'; percent: number; leftMin: number; task: string }
   | { kind: 'done'; task: string; goalMin: number }
+  | { kind: 'motivate'; customPhrases?: string[] }
   | { kind: 'test'; target: string; task: string };
 
 export interface Reaction {
@@ -19,7 +20,7 @@ export interface Reaction {
   autoHide: number;
 }
 
-type Pools = Record<'gentle' | 'firm' | 'repeat' | 'tired' | 'blocked' | 'back' | 'milestone' | 'done' | 'test', string[]>;
+type Pools = Record<'gentle' | 'firm' | 'repeat' | 'tired' | 'blocked' | 'back' | 'milestone' | 'done' | 'motivate' | 'test', string[]>;
 
 const phrases: Record<Lang, Pools> = {
   en: {
@@ -57,6 +58,14 @@ const phrases: Record<Lang, Pools> = {
     done: [
       'You did it! {goalMin} min of real focus on "{task}".',
       'Goal reached! "{task}" — {goalMin} focused minutes.',
+    ],
+    motivate: [
+      'You’re in the zone ✨ Keep rolling!',
+      'One focused block at a time — you’ve got this.',
+      'Quiet consistency beats frantic multitasking.',
+      'Deep work looks great on you. Keep going!',
+      'Small steps right now become big wins later.',
+      'Stay steady — future you is already grateful ♥',
     ],
     test: [
       'Hi! When you drift to {target}, I\'ll pop out here to pull you back to "{task}".',
@@ -98,6 +107,13 @@ const phrases: Record<Lang, Pools> = {
       '太厉害了！你在“{task}”上真正专注了 {goalMin} 分钟。',
       '目标达成！“{task}”已完成 {goalMin} 分钟深度专注。',
     ],
+    motivate: [
+      '状态超棒 ✨ 继续保持这份心流！',
+      '一次专注做好一件事，你已经很厉害了。',
+      '稳稳推进，每一分钟都在积累成果。',
+      '安静专注的节奏最有效率，加油！',
+      '现在的每一小步，都是未来的大突破 ♥',
+    ],
     test: [
       '嗨！如果你切到 {target} 走神了，我会从这里探头提醒你回到“{task}”。',
     ],
@@ -137,6 +153,14 @@ const phrases: Record<Lang, Pools> = {
     done: [
       '¡Lo lograste! {goalMin} min de foco real en "{task}".',
       '¡Objetivo cumplido! "{task}": {goalMin} minutos en foco.',
+    ],
+    motivate: [
+      '¡Vas en racha ✨ sigue así!',
+      'Un paso a la vez — lo estás haciendo genial.',
+      'Qué buen ritmo de foco llevas ahora mismo.',
+      'Cada minuto enfocado suma más de lo que parece.',
+      'Respira hondo y sigue construyendo ♥',
+      'Constancia tranquila > prisa sin rumbo.',
     ],
     test: [
       '¡Hola! Si te desvías a {target}, saldré aquí para traerte de vuelta a "{task}".',
@@ -178,6 +202,13 @@ const phrases: Record<Lang, Pools> = {
       'أحسنت! {goalMin} دقيقة من التركيز الحقيقي على "{task}".',
       'تحقق الهدف! "{task}": {goalMin} دقيقة من التركيز.',
     ],
+    motivate: [
+      'أنت في قمة تركيزك ✨ واصل!',
+      'خطوة مركّزة واحدة في كل مرة — أنت قادر عليها.',
+      'إيقاع رائع! استمر في هذا التقدم الهادئ.',
+      'كل دقيقة تركيز حقيقي تصنع فرقاً كبيراً.',
+      'عمل ممتاز — مستقبلك يشكرك الآن ♥',
+    ],
     test: [
       'مرحباً! عندما تنجرف نحو {target}، سأظهر هنا لأعيدك إلى "{task}".',
     ],
@@ -217,6 +248,13 @@ const phrases: Record<Lang, Pools> = {
     done: [
       'Bravo ! {goalMin} min de vraie concentration sur « {task} ».',
       'Objectif atteint ! « {task} » : {goalMin} minutes en focus.',
+    ],
+    motivate: [
+      'Tu es dans ta zone ✨ Continue comme ça !',
+      'Un pas à la fois — tu gères super bien.',
+      'Super rythme de focus, garde le cap !',
+      'Chaque minute concentrée compte vraiment.',
+      'La constance tranquille gagne toujours ♥',
     ],
     test: [
       'Coucou ! Si tu dérives vers {target}, j’apparais ici pour te ramener sur « {task} ».',
@@ -293,6 +331,11 @@ export function react(event: BrainEvent, lang: Lang, rand: () => number = Math.r
       return { text: fill(pick(p.milestone, rand), event), mood: 'happy', offerBreak: false, allowTarget: null, autoHide: 5 };
     case 'done':
       return { text: fill(pick(p.done, rand), event), mood: 'celebrate', offerBreak: false, allowTarget: null, autoHide: 10 };
+    case 'motivate': {
+      const custom = (event.customPhrases ?? []).map((s) => s.trim()).filter(Boolean);
+      const pool = custom.length > 0 ? custom : p.motivate;
+      return { text: pick(pool, rand), mood: 'happy', offerBreak: false, allowTarget: null, autoHide: 7 };
+    }
     case 'test':
       return { text: fill(pick(p.test, rand), event), mood: 'alert', offerBreak: true, allowTarget: null, autoHide: 0 };
   }
