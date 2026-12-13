@@ -385,6 +385,16 @@ final class AppRuntimeTests: XCTestCase {
         XCTAssertTrue(AppRuntime(store: LocalStore(directory: directory)).customPets.isEmpty, "saved")
     }
 
+    func testImportedPetsNeverShareAName() throws {
+        let runtime = launch()
+        runtime.updateSettings { $0.lang = .en }
+        for _ in 0..<3 { runtime.importCustomSprite(data: png(width: 256, height: 320)) }
+        XCTAssertEqual(runtime.customPets.map(\.name), ["Pet 1", "Pet 2", "Pet 3"])
+        runtime.deleteCustomPet(try XCTUnwrap(runtime.customPets.first { $0.name == "Pet 2" }).id)
+        runtime.importCustomSprite(data: png(width: 256, height: 320))
+        XCTAssertEqual(runtime.customPets.map(\.name), ["Pet 1", "Pet 3", "Pet 2"])
+    }
+
     func testResetStatisticsErasesTheHistory() {
         let runtime = launch()
         runtime.startFocusSession(task: "", durationMin: 25)

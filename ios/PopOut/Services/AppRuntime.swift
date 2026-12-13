@@ -294,9 +294,11 @@ final class AppRuntime {
     /// Adds a picked picture as a pet and selects it. Returns why it can't, if it can't.
     @discardableResult
     func importCustomSprite(data: Data) -> LocalStore.SpriteImportError? {
-        // Imported pets are numbered in the app's language ("Mascota 2").
-        let name = I18n.t(settings.lang, "pet_default_name")
-            .replacingOccurrences(of: "{n}", with: String(customPets.count + 1))
+        // Imported pets are numbered in the app's language ("Mascota 2"), never twice the same.
+        let name = PetDescriptor.nextImportedName(
+            template: I18n.t(settings.lang, "pet_default_name"),
+            takenNames: customPets.map(\.name)
+        )
         switch store.importCustomSprite(data: data, name: name) {
         case .failure(let error):
             return error

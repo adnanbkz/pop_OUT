@@ -200,6 +200,20 @@ public struct PetDescriptor: Codable, Equatable, Sendable, Identifiable {
     }
 }
 
+extension PetDescriptor {
+    /// The name for a newly imported pet: the template ("Pet {n}") with the smallest number no
+    /// pet uses yet. Counting pets instead gave two "Pet 3" after deleting "Pet 2".
+    public static func nextImportedName(template: String, takenNames: [String]) -> String {
+        let taken = Set(takenNames)
+        // One of the first taken.count + 1 numbers is always free.
+        for n in 1...(taken.count + 1) {
+            let name = template.replacingOccurrences(of: "{n}", with: String(n))
+            if !taken.contains(name) { return name }
+        }
+        return template.replacingOccurrences(of: "{n}", with: String(taken.count + 1))
+    }
+}
+
 public struct Settings: Codable, Equatable, Sendable {
     public var lang: Lang
     public var theme: AppThemeMode

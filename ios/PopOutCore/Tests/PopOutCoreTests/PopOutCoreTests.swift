@@ -104,6 +104,17 @@ final class PopOutCoreTests: XCTestCase {
         XCTAssertEqual(named.body, "iMovie can wait. Back to Essay?")
     }
 
+    func testAnImportedPetGetsTheSmallestFreeNumber() {
+        let template = "Pet {n}"
+        XCTAssertEqual(PetDescriptor.nextImportedName(template: template, takenNames: []), "Pet 1")
+        XCTAssertEqual(PetDescriptor.nextImportedName(template: template, takenNames: ["Pet 1", "Pet 2"]), "Pet 3")
+        // Pets 1, 2 and 3 imported, then 2 deleted: the next one is Pet 2, not a second Pet 3.
+        XCTAssertEqual(PetDescriptor.nextImportedName(template: template, takenNames: ["Pet 1", "Pet 3"]), "Pet 2")
+        // Names from another language or renamed pets don't use up numbers.
+        XCTAssertEqual(PetDescriptor.nextImportedName(template: "Mascota {n}", takenNames: ["Pet 1", "Kitsune"]), "Mascota 1")
+        XCTAssertEqual(PetDescriptor.nextImportedName(template: "Pet", takenNames: ["Pet"]), "Pet", "no number to change")
+    }
+
     func testDefaultNamesAreTranslatedAndNumbered() {
         for lang in Lang.allCases {
             XCTAssertTrue(I18n.t(lang, "pet_default_name").contains("{n}"), lang.rawValue)
