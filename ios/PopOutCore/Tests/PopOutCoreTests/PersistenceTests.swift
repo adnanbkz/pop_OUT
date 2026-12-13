@@ -171,6 +171,30 @@ final class PersistenceTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: backups.first!), Data("broken 2".utf8))
     }
 
+    // An erase in the app (statistics, a profile, a pet) deletes the old copies too: they hold
+    // the same data in plain text, and nobody can open the app's folder on an iPhone.
+    func testRemovingBackupsDeletesEveryOldCopyAndKeepsTheFile() throws {
+        let store = StateFileStore(directory: try makeTempDirectory())
+        var secret = sampleState()
+        secret.lastSessionSummary = SessionSummary(
+            task: "SECRET TASK NAME", presetId: "code", focusedSec: 1_500, goalSec: 1_500,
+            distractCount: 0, blockedCount: 0, completedAtMs: 1, reachedGoal: true
+        )
+        let cutShort = try StateCodec.encode(secret).prefix(200)
+        for i in 0..<2 {
+            try cutShort.write(to: store.fileURL)
+            _ = store.load(now: Date(timeIntervalSince1970: 1_765_550_000 + Double(i) * 60)) { PersistedState() }
+        }
+        XCTAssertEqual(store.backupURLs().count, 2)
+        store.save(PersistedState())
+
+        store.removeBackups()
+        XCTAssertTrue(store.backupURLs().isEmpty)
+        let left = try FileManager.default.contentsOfDirectory(atPath: store.directory.path)
+        XCTAssertEqual(left, [StateFileStore.fileName], "only the current file is left")
+        XCTAssertEqual(store.load { sampleState() }, PersistedState())
+    }
+
     func testStoreLoadsFileMissingKeysWithoutBackingItUp() throws {
         let store = StateFileStore(directory: try makeTempDirectory())
         var json = try XCTUnwrap(JSONSerialization.jsonObject(with: StateCodec.encode(sampleState())) as? [String: Any])

@@ -45,6 +45,15 @@ public struct StateFileStore: Sendable {
             .map { directory.appendingPathComponent($0) }
     }
 
+    /// Deletes every backup. A backup is a whole old copy of the data (stats, task names,
+    /// profiles, pets), so when the user erases something the copies must go too, or the
+    /// erased data would stay on the phone where nobody can see or remove it.
+    public func removeBackups() {
+        for url in backupURLs() {
+            try? FileManager.default.removeItem(at: url)
+        }
+    }
+
     private func backUpUnreadableFile(now: Date) {
         let fm = FileManager.default
         let formatter = DateFormatter()

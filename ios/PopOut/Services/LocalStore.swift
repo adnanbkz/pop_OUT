@@ -38,11 +38,32 @@ final class LocalStore {
     func load(systemLang: Lang) -> PersistedState {
         var state = stateFile.load { PersistedState(settings: .firstLaunch(systemLang: systemLang)) }
         state.settings = state.settings.adoptingSystemLanguage(systemLang)
+        removeUnusedPetPictures(keeping: state.customPets)
         return state
     }
 
     func save(_ state: PersistedState) {
         stateFile.save(state)
+    }
+
+    /// Deletes the copies kept aside when the data file was damaged (see StateFileStore).
+    /// They hold the old stats, task names, profiles and pets, so every erase in the app
+    /// calls this: otherwise the erased data would stay on the phone until uninstall.
+    func removeDamagedCopies() {
+        stateFile.removeBackups()
+    }
+
+    /// Deletes pet pictures that no saved pet uses. That happens when a pet's entry in the data
+    /// file was damaged and dropped, when the whole file was set aside, or when the app stopped
+    /// between saving a picture and saving the pet. Pets doesn't list such a picture, so the
+    /// user could never delete it.
+    private func removeUnusedPetPictures(keeping pets: [PetDescriptor]) {
+        let dir = baseDirectory.appendingPathComponent("custom_pets", isDirectory: true)
+        guard let names = try? fm.contentsOfDirectory(atPath: dir.path) else { return }
+        let used = Set(pets.compactMap(\.customFileName))
+        for name in names where !used.contains(name) {
+            try? fm.removeItem(at: dir.appendingPathComponent(name))
+        }
     }
 
     /// Each profile's Screen Time picks (opaque tokens from Apple's picker), kept next to the

@@ -175,6 +175,13 @@ final class AppRuntime {
         store.save(state)
     }
 
+    /// Saves after the user erased something, and deletes the old copies of a damaged data
+    /// file too, which still hold what was just erased.
+    private func saveErasing() {
+        saveNow()
+        store.removeDamagedCopies()
+    }
+
     func updateSettings(_ transform: (inout Settings) -> Void) {
         let before = settings
         var after = settings
@@ -288,7 +295,7 @@ final class AppRuntime {
             activePresetId = presets.first?.id ?? "code"
         }
         screenTime.removePicks(presetId: id)
-        saveNow()
+        saveErasing()
     }
 
     /// Adds a picked picture as a pet and selects it. Returns why it can't, if it can't.
@@ -316,7 +323,7 @@ final class AppRuntime {
         customPets.removeAll { $0.id == id }
         if let fileName = pet.customFileName { store.deleteCustomSprite(fileName: fileName) }
         SpriteSheetCache.shared.evict(petId: id)
-        saveNow()
+        saveErasing()
         if settings.petId == id {
             updateSettings { $0.petId = AppCatalog.builtInPets[0].id }
         }
@@ -328,7 +335,7 @@ final class AppRuntime {
         exactStats = [:]
         stats = [:]
         lastSessionSummary = nil
-        saveNow()
+        saveErasing()
     }
 
     func startFocusSession(task: String, durationMin: Int) {

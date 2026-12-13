@@ -433,6 +433,92 @@ final class AppRuntimeTests: XCTestCase {
         runtime.stopFocusSession()
     }
 
+    // MARK: - Erasing leaves no copy behind
+
+    private var stateFile: StateFileStore { StateFileStore(directory: directory) }
+
+    /// Every file in the app's data folder whose bytes contain `text`.
+    private func filesContaining(_ text: String) -> [String] {
+        let needle = Data(text.utf8)
+        let files = FileManager.default.enumerator(at: directory, includingPropertiesForKeys: nil)?
+            .compactMap { $0 as? URL } ?? []
+        return files.filter { (try? Data(contentsOf: $0))?.range(of: needle) != nil }.map(\.lastPathComponent)
+    }
+
+    /// A launch after the data file was cut short (a crash while writing): the app sets the file
+    /// aside as a damaged copy, which still holds the old stats and the last task's name.
+    private func launchAfterTheFileWasDamaged() throws -> AppRuntime {
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        var old = PersistedState()
+        old.stats = ["2026-12-01": DailyStat(dateKey: "2026-12-01", focusedSec: 1_500, sessionsCompleted: 1)]
+        old.lastSessionSummary = SessionSummary(
+            task: "SECRET TASK NAME", presetId: "code", focusedSec: 1_500, goalSec: 1_500,
+            distractCount: 0, blockedCount: 0, completedAtMs: 1_764_590_000_000, reachedGoal: true
+        )
+        let data = try StateCodec.encode(old)
+        try data.prefix(data.count - 20).write(to: stateFile.fileURL)
+        let runtime = launch()
+        XCTAssertTrue(runtime.stats.isEmpty, "the damaged file was set aside")
+        XCTAssertEqual(stateFile.backupURLs().count, 1)
+        XCTAssertEqual(filesContaining("SECRET TASK NAME").count, 1)
+        return runtime
+    }
+
+    // Reset statistics used to leave the erased stats and task name in the damaged copy until
+    // pop_OUT was uninstalled.
+    func testResetStatisticsAlsoDeletesTheDamagedCopies() throws {
+        let runtime = try launchAfterTheFileWasDamaged()
+        runtime.resetStatistics()
+        XCTAssertTrue(stateFile.backupURLs().isEmpty)
+        XCTAssertEqual(filesContaining("SECRET TASK NAME"), [])
+        XCTAssertEqual(filesContaining("2026-12-01"), [])
+    }
+
+    func testDeletingAProfileAlsoDeletesTheDamagedCopies() throws {
+        let runtime = try launchAfterTheFileWasDamaged()
+        runtime.createPreset(name: "Gym", iconKey: "bolt", accentHex: 0x22C58B)
+        runtime.deletePreset(runtime.activePresetId)
+        XCTAssertTrue(stateFile.backupURLs().isEmpty)
+        XCTAssertEqual(filesContaining("SECRET TASK NAME"), [])
+    }
+
+    func testDeletingAPetAlsoDeletesTheDamagedCopies() throws {
+        let runtime = try launchAfterTheFileWasDamaged()
+        runtime.importCustomSprite(data: png(width: 256, height: 320))
+        runtime.deleteCustomPet(try XCTUnwrap(runtime.customPets.last).id)
+        XCTAssertTrue(stateFile.backupURLs().isEmpty)
+        XCTAssertEqual(filesContaining("SECRET TASK NAME"), [])
+    }
+
+    // A pet whose entry in the data file can't be read is dropped from Pets, so its picture
+    // could never be deleted from the app. It used to stay on the phone until uninstall.
+    func testPicturesNoPetUsesAreDeletedAtLaunch() throws {
+        let runtime = launch()
+        runtime.importCustomSprite(data: png(width: 256, height: 320))
+        runtime.importCustomSprite(data: png(width: 256, height: 320))
+        let kept = try XCTUnwrap(runtime.customPets.first)
+        let dropped = try XCTUnwrap(runtime.customPets.last)
+        let keptURL = try XCTUnwrap(runtime.customSpriteURL(for: kept))
+        let droppedURL = try XCTUnwrap(runtime.customSpriteURL(for: dropped))
+
+        // Break only the second pet's entry (no name): the rest of the file still loads.
+        var json = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: stateFile.fileURL)) as? [String: Any])
+        var pets = try XCTUnwrap(json["customPets"] as? [[String: Any]])
+        pets[1].removeValue(forKey: "name")
+        json["customPets"] = pets
+        try JSONSerialization.data(withJSONObject: json).write(to: stateFile.fileURL)
+
+        let relaunched = launch()
+        XCTAssertEqual(relaunched.customPets.map(\.id), [kept.id])
+        XCTAssertTrue(FileManager.default.fileExists(atPath: keptURL.path), "a listed pet keeps its picture")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: droppedURL.path))
+
+        // A file that can't be read at all is set aside: no pet is listed, so no picture stays.
+        try Data("{ not json".utf8).write(to: stateFile.fileURL)
+        XCTAssertTrue(launch().customPets.isEmpty)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: keptURL.path))
+    }
+
     // MARK: - IOS-20: pet pictures stay small in memory
 
     private func pngFile(width: Int, height: Int) throws -> URL {
