@@ -1,7 +1,7 @@
 // Safe, deterministic Focus Shield validator and plan builder.
 // Enforces hard safety guardrails so pop_OUT can NEVER block Windows core
 // processes, localhost, private LAN routers, or overly broad IP masks.
-import type { Preset, ShieldPlan } from './types.ts';
+import type { BlockMode, Preset, Session, ShieldPlan } from './types.ts';
 import { normalizeEntry, normalizeProcess } from './match.ts';
 
 /** Critical Windows / self processes that pop_OUT unconditionally refuses to minimize, close, or block. */
@@ -270,4 +270,31 @@ export function buildShieldPlan(preset: Preset, expiresAtMs: number): ShieldPlan
     blockedApps: [...appsSet].sort(),
     expiresAtMs,
   };
+}
+
+/** Extra time a plan stays valid past the session's goal (breaks, a slow last check). */
+export const SHIELD_PLAN_MARGIN_MS = 5 * 60_000;
+
+/** The network block for a Strict session, or null when the preset has nothing to block. */
+export function sessionShieldPlan(preset: Preset, now: number, leftMs: number): ShieldPlan | null {
+  const plan = buildShieldPlan(preset, now + Math.max(0, leftMs) + SHIELD_PLAN_MARGIN_MS);
+  return plan.domains.length > 0 || plan.ips.length > 0 ? plan : null;
+}
+
+/**
+ * Quitting from the tray removes the network block, but a session quit less than an hour ago is
+ * picked back up at the next launch. In Strict mode it needs its block again: the plan to turn
+ * back on, or null when nothing is needed (block still on after a crash or restart, another mode,
+ * no running session, goal already reached, nothing to block).
+ */
+export function restoredSessionShieldPlan(
+  session: Session | null,
+  blockMode: BlockMode,
+  osActive: boolean,
+  preset: Preset | undefined,
+  now: number,
+): ShieldPlan | null {
+  if (!session || session.done || blockMode !== 'strict' || osActive || !preset) return null;
+  const leftMs = session.goalMin * 60_000 - session.focusedMs;
+  return leftMs > 0 ? sessionShieldPlan(preset, now, leftMs) : null;
 }

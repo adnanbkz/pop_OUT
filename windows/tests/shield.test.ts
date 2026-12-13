@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { react } from '../src/shared/brain.ts';
-import { createSession, defaultSettings, evaluateTick } from '../src/shared/engine.ts';
+import { createSession, defaultSettings, evaluateTick, restoreSession } from '../src/shared/engine.ts';
 import { LANGUAGES } from '../src/shared/i18n.ts';
 import {
   buildShieldPlan,
   isProtectedDomain,
   isProtectedProcess,
+  restoredSessionShieldPlan,
+  SHIELD_PLAN_MARGIN_MS,
   validateIpOrCidr,
 } from '../src/shared/shield.ts';
 import { defaultPresets } from '../src/shared/match.ts';
@@ -172,4 +174,35 @@ test('companion brain produces clean blocked messages in all 5 languages', () =>
     assert.ok(!res.text.includes('{'), `Unreplaced placeholder in ${info.code}: ${res.text}`);
     assert.equal(res.allowTarget, 'Steam');
   }
+});
+
+test('a Strict session picked back up after Quit turns its network block back on', () => {
+  const [project] = defaultPresets('en');
+  const t0 = 1_000_000;
+  // Quit 10 minutes into a 25-minute Strict session (Quit removed the block), opened again 5 minutes later.
+  const saved = { ...createSession('project', 'Ship it', 25, t0, project), focusedMs: 10 * 60_000, lastTick: t0 + 10 * 60_000 };
+  const now = t0 + 15 * 60_000;
+  const { session } = restoreSession(saved, now);
+  assert.ok(session);
+
+  const plan = restoredSessionShieldPlan(session, 'strict', false, project, now);
+  assert.ok(plan, 'the block goes back on');
+  assert.ok(plan.domains.includes('youtube.com'));
+  // Valid until the 15 minutes still to go, plus the usual margin.
+  assert.equal(plan.expiresAtMs, now + 15 * 60_000 + SHIELD_PLAN_MARGIN_MS);
+
+  // A paused session keeps its block too, as it does on a normal break.
+  assert.ok(restoredSessionShieldPlan({ ...session, status: 'paused' }, 'strict', false, project, now));
+
+  // Nothing to do: the block survived (crash, restart), another mode, no session, goal reached,
+  // a finished session, or a preset with nothing to block.
+  assert.equal(restoredSessionShieldPlan(session, 'strict', true, project, now), null);
+  assert.equal(restoredSessionShieldPlan(session, 'shield', false, project, now), null);
+  assert.equal(restoredSessionShieldPlan(session, 'nudge', false, project, now), null);
+  assert.equal(restoredSessionShieldPlan(null, 'strict', false, project, now), null);
+  assert.equal(restoredSessionShieldPlan({ ...session, focusedMs: 25 * 60_000 }, 'strict', false, project, now), null);
+  assert.equal(restoredSessionShieldPlan({ ...session, done: true }, 'strict', false, project, now), null);
+  const nothingBlocked = { ...project, blockedKeywords: ['solitaire.exe'], blockedIps: [] };
+  assert.equal(restoredSessionShieldPlan(session, 'strict', false, nothingBlocked, now), null);
+  assert.equal(restoredSessionShieldPlan(session, 'strict', false, undefined, now), null);
 });

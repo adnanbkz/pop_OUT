@@ -43,7 +43,7 @@ What it changes, and nothing else:
 - **Windows Defender Firewall**: outbound block rules named `pop_OUT_Shield_IPs_0`, `pop_OUT_Shield_IPs_1`, … (only when a preset lists IP addresses).
 - A note of what is active, `shield_receipt.json`, in `%APPDATA%\io.github.adnanbkz.popout`.
 
-It is removed when the session ends, when you switch away from Strict mode, with **Restore all blocks** (Presets or Settings) or **Restore blocked sites & IPs** (tray menu), and when you quit from the tray. After a crash, a forced shutdown or a restart, `pop_OUT` removes it the next time it opens (unless it picks that same session back up; then the block stays until the session ends). Uninstalling with the setup `.exe` removes it too (the `.msi` uninstaller does not, so open the app or use the command below first).
+It is removed when the session ends, when you switch away from Strict mode, with **Restore all blocks** (Presets or Settings) or **Restore blocked sites & IPs** (tray menu), and when you quit from the tray (open `pop_OUT` again within the hour and it picks the session back up: Windows then asks to turn the block back on). After a crash, a forced shutdown or a restart, `pop_OUT` removes it the next time it opens, unless it picks that same session back up; then the block stays until the session ends. Uninstalling with the setup `.exe` removes it too (the `.msi` uninstaller does not, so open the app or use the command below first).
 
 **Without opening the app**, run this in a terminal (Windows asks for admin rights once):
 

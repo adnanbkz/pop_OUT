@@ -102,7 +102,7 @@ import { HOTKEY_MODES, hotkeyModifiers, refusedCombos } from '../shared/hotkeys.
 import { NudgeToastMemory, toastButtons, toastTagFor } from '../shared/toast.ts';
 import { keepNudgeMirror, type NudgeMirror } from '../shared/nudge.ts';
 import { createPetSyncer, fmtClock, petTimer } from '../shared/petsync.ts';
-import { buildShieldPlan, validateIpOrCidr } from '../shared/shield.ts';
+import { restoredSessionShieldPlan, sessionShieldPlan, validateIpOrCidr } from '../shared/shield.ts';
 import { playChime, setAmbientSound, stopAmbient } from '../shared/sound.ts';
 import type {
   ActiveWindow,
@@ -119,6 +119,7 @@ import type {
   RunningApp,
   Session,
   ShieldApplyResult,
+  ShieldPlan,
   ShieldStatus,
   StoredPet,
   Theme,
@@ -1041,18 +1042,8 @@ async function startNewSession(task: string, presetId: string, goalMin: number):
 
   if (state.settings.blockMode === 'strict') {
     const preset = state.settings.presets.find((p) => p.id === presetId);
-    if (preset) {
-      const plan = buildShieldPlan(preset, now + goalMin * 60_000 + 300_000);
-      if (plan.domains.length > 0 || plan.ips.length > 0) {
-        const res = await runShieldOp('applying', () => applyOsShield(plan));
-        if (!res.ok) {
-          // The Instant Shield (minimizing blocked windows) still works without admin rights.
-          showTemporaryShieldNotice(
-            t(state.settings.lang, res.cancelled ? 'shieldUacCancelled' : 'shieldApplyFailed'),
-          );
-        }
-      }
-    }
+    const plan = preset ? sessionShieldPlan(preset, now, goalMin * 60_000) : null;
+    if (plan) await turnOnOsShield(plan);
   }
 
   renderPresetDeleteState();
@@ -1784,6 +1775,15 @@ function runShieldOp(
   const next = shieldQueue.then(run, run);
   shieldQueue = next.catch(() => undefined);
   return next;
+}
+
+/** Turn the network block on for the running Strict session (Windows asks first) and say if it failed. */
+async function turnOnOsShield(plan: ShieldPlan): Promise<void> {
+  const res = await runShieldOp('applying', () => applyOsShield(plan));
+  if (!res.ok) {
+    // The Instant Shield (minimizing blocked windows) still works without admin rights.
+    showTemporaryShieldNotice(t(state.settings.lang, res.cancelled ? 'shieldUacCancelled' : 'shieldApplyFailed'));
+  }
 }
 
 /** True when the network block belongs to the running Strict session (so it should stay on). */
@@ -3092,6 +3092,17 @@ async function init(): Promise<void> {
     startSessionTickLoop();
     syncTray(Date.now(), true);
   }
+
+  // Quitting from the tray removed the network block. A Strict session picked back up (after the
+  // check above, which may have just finished it) needs it again, so Windows asks once more.
+  const blockAgain = restoredSessionShieldPlan(
+    session,
+    state.settings.blockMode,
+    shieldStatus.osActive,
+    session ? state.settings.presets.find((p) => p.id === session?.presetId) ?? session.presetSnapshot : undefined,
+    Date.now(),
+  );
+  if (blockAgain) void turnOnOsShield(blockAgain);
 
   if (isTauriEnv()) void sayStartedQuietly();
 }
