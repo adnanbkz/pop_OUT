@@ -117,7 +117,7 @@ object AppRuntime {
         appContext = appCtx
         val localStore = LocalStore(appCtx)
         store = localStore
-        writer = LatestOnlyWriter(diskExecutor) { snapshot -> localStore.save(snapshot) }
+        writer = LatestOnlyWriter(diskExecutor, localStore::save)
         bootCount = ForegroundTracker.bootCount(appCtx)
         trackingAllowed = PermissionsHelper.hasUsageStatsPermission(appCtx)
         val loaded = localStore.load()
@@ -344,9 +344,15 @@ object AppRuntime {
         }
     }
 
-    /** Settings → "Delete focus history". Profiles, pets and settings stay. */
-    fun deleteHistory() {
+    /**
+     * Settings → "Delete focus history". Profiles, pets and settings stay. [done] is called on the
+     * main thread once the deletion has reached the disk (true) or the write failed (false), so the
+     * screen never says "deleted" while the old file still holds the history.
+     */
+    fun deleteHistory(done: (Boolean) -> Unit = {}) {
         updatePersisted(flushNow = true) { FocusEngine.withoutHistory(it) }
+        val w = writer ?: return done(false)
+        w.afterWrites { ok -> mainScope.launch { done(ok) } }
     }
 
     fun cancelSpriteImport() {

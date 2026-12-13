@@ -1,5 +1,6 @@
 package io.github.adnanbkz.popout.ui
 
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -30,7 +31,7 @@ class HistoryUiTest {
     @get:Rule
     val rule = createComposeRule()
 
-    private fun showSettings(onDelete: () -> Unit) {
+    private fun showSettings(onDelete: ((Boolean) -> Unit) -> Unit) {
         rule.setContent {
             PopOutTheme(themeMode = AppThemeMode.OBSIDIAN, lang = Lang.EN) {
                 SettingsScreen(
@@ -53,7 +54,7 @@ class HistoryUiTest {
     @Test
     fun deletingHistoryAsksFirstAndCancelKeepsIt() {
         var deleted = 0
-        showSettings { deleted++ }
+        showSettings { done -> deleted++; done(true) }
         rule.onNodeWithText("Delete focus history").performScrollTo().performClick()
         rule.onNodeWithText("Delete focus history?").assertExists()
         rule.onNodeWithText("Cancel").performClick()
@@ -62,6 +63,38 @@ class HistoryUiTest {
         rule.onNodeWithText("Delete focus history").performScrollTo().performClick()
         rule.onNodeWithText("Delete").performClick()
         assertEquals(1, deleted)
+        rule.onNodeWithText("Focus history deleted").assertIsNotEnabled()
+    }
+
+    @Test
+    fun itSaysDeletedOnlyOnceTheDiskHasIt() {
+        var finish: ((Boolean) -> Unit)? = null
+        showSettings { done -> finish = done }
+        rule.onNodeWithText("Delete focus history").performScrollTo().performClick()
+        rule.onNodeWithText("Delete").performClick()
+
+        // Still writing: no "deleted" yet, and no second tap.
+        rule.onNodeWithText("Focus history deleted").assertDoesNotExist()
+        rule.onNodeWithText("Delete focus history").assertIsNotEnabled()
+
+        finish!!(true)
+        rule.onNodeWithText("Focus history deleted").assertIsNotEnabled()
+    }
+
+    @Test
+    fun aFailedDeletionSaysSoAndCanBeTriedAgain() {
+        var attempts = 0
+        showSettings { done -> attempts++; done(attempts > 1) }
+        rule.onNodeWithText("Delete focus history").performScrollTo().performClick()
+        rule.onNodeWithText("Delete").performClick()
+
+        rule.onNodeWithText("Focus history deleted").assertDoesNotExist()
+        rule.onNodeWithText("couldn't be deleted", substring = true).assertExists()
+
+        rule.onNodeWithText("Delete focus history").performScrollTo().assertIsEnabled().performClick()
+        rule.onNodeWithText("Delete").performClick()
+        assertEquals(2, attempts)
+        rule.onNodeWithText("couldn't be deleted", substring = true).assertDoesNotExist()
         rule.onNodeWithText("Focus history deleted").assertIsNotEnabled()
     }
 

@@ -55,9 +55,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.core.net.toUri
 import androidx.compose.ui.graphics.Color
@@ -73,6 +75,9 @@ import io.github.adnanbkz.popout.ui.theme.paletteFor
 import io.github.adnanbkz.popout.ui.theme.tr
 import kotlin.math.roundToInt
 
+/** Where "Delete focus history" stands: it reads "deleted" only after the disk has it. */
+private enum class HistoryDeletion { IDLE, WORKING, DONE, FAILED }
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
@@ -86,7 +91,8 @@ fun SettingsScreen(
     onRequestNotificationPermission: () -> Unit,
     onRequestVpnPermission: () -> Unit,
     onEmergencyRestore: () -> Unit,
-    onDeleteHistory: () -> Unit,
+    // Deletes the history and calls back with whether the deletion reached the disk.
+    onDeleteHistory: (done: (Boolean) -> Unit) -> Unit,
     sessionActive: Boolean = false
 ) {
     val palette = LocalPopOutPalette.current
@@ -95,7 +101,7 @@ fun SettingsScreen(
     var restoredBanner by remember { mutableStateOf(false) }
     var confirmRestore by remember { mutableStateOf(false) }
     var confirmDeleteHistory by remember { mutableStateOf(false) }
-    var historyDeleted by remember { mutableStateOf(false) }
+    var historyDeletion by remember { mutableStateOf(HistoryDeletion.IDLE) }
 
     Column(
         modifier = Modifier
@@ -437,22 +443,32 @@ fun SettingsScreen(
                         modifier = Modifier.size(14.dp)
                     )
                 }
-                // Asks first: this can't be undone.
+                // Asks first: this can't be undone. Says "deleted" only once the disk has it.
+                val canDelete = historyDeletion == HistoryDeletion.IDLE || historyDeletion == HistoryDeletion.FAILED
                 TextButton(
                     onClick = { confirmDeleteHistory = true },
-                    enabled = !historyDeleted,
+                    enabled = canDelete,
                     contentPadding = PaddingValues(horizontal = 0.dp, vertical = 4.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.DeleteOutline,
                         contentDescription = null,
-                        tint = if (historyDeleted) palette.textMuted else palette.danger,
+                        tint = if (canDelete) palette.danger else palette.textMuted,
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = tr(if (historyDeleted) "history_deleted" else "settings_delete_history"),
-                        color = if (historyDeleted) palette.textMuted else palette.danger
+                        text = tr(if (historyDeletion == HistoryDeletion.DONE) "history_deleted" else "settings_delete_history"),
+                        color = if (canDelete) palette.danger else palette.textMuted
+                    )
+                }
+                if (historyDeletion == HistoryDeletion.FAILED) {
+                    Text(
+                        text = tr("history_delete_failed"),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = palette.danger,
+                        // Read out by TalkBack as soon as it appears.
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
                     )
                 }
             }
@@ -473,8 +489,10 @@ fun SettingsScreen(
                 confirmButton = {
                     TextButton(onClick = {
                         confirmDeleteHistory = false
-                        onDeleteHistory()
-                        historyDeleted = true
+                        historyDeletion = HistoryDeletion.WORKING
+                        onDeleteHistory { ok ->
+                            historyDeletion = if (ok) HistoryDeletion.DONE else HistoryDeletion.FAILED
+                        }
                     }) {
                         Text(tr("delete_history_confirm"), color = palette.danger)
                     }

@@ -368,17 +368,25 @@ class LocalStore internal constructor(private val dir: File) {
         return loaded.copy(stats = pruned).also { save(it) }
     }
 
+    /**
+     * Writes [state] through a temporary file. Returns false if the disk refused (for example when
+     * it's full); the app keeps working, but a caller that promised a deletion can say it failed.
+     */
     @Synchronized
-    fun save(state: PersistedState) {
-        try {
-            val tmp = File(dir, "popout_state_v1.json.tmp")
-            tmp.writeText(StateCodec.encode(state), Charsets.UTF_8)
+    fun save(state: PersistedState): Boolean {
+        val tmp = File(dir, "popout_state_v1.json.tmp")
+        return try {
+            val text = StateCodec.encode(state)
+            tmp.writeText(text, Charsets.UTF_8)
             if (!tmp.renameTo(stateFile)) {
-                stateFile.writeText(StateCodec.encode(state), Charsets.UTF_8)
+                stateFile.writeText(text, Charsets.UTF_8)
                 tmp.delete()
             }
+            true
         } catch (_: Exception) {
-            // Keep UI responsive even if storage is momentarily constrained
+            // Don't leave a half-written copy of the state behind.
+            tmp.delete()
+            false
         }
     }
 
