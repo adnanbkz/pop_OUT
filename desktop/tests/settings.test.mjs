@@ -4,6 +4,8 @@ import {
   addToToday, dayKey, readSession, readSettings, readToday, todayTotal, untilNextDay, useStorage,
   writeSession, writeSettings,
 } from '../ui/settings.mjs';
+import { newStats, trackStats } from '../ui/stats.mjs';
+import { createSession, pause, remaining } from '../ui/timer.mjs';
 
 function memory() {
   const values = new Map();
@@ -110,6 +112,28 @@ test('a session in progress survives closing pop_OUT', () => {
   assert.equal(storage.values.size, 0);
 });
 
+test('a reopened session keeps its longest streak, even in fractions of a millisecond', () => {
+  // Streaks come from performance.now(), which may count in fractions of a millisecond.
+  const storage = memory();
+  const session = { ...running, durationMs: 25 * 60_000, remainingMs: 15 * 60_000, longestMs: 599_999.75 };
+  writeSession(session, storage);
+  assert.deepEqual(readSession(storage), session);
+  // The same from a real streak: started at 1234.56 ms, broken by a drift ten minutes later.
+  let timer = createSession(25 * 60_000, 1234.56);
+  let stats = trackStats(newStats(), 'ready', 'running', remaining(timer, 1234.56));
+  timer = pause(timer, 1234.56 + 10 * 60_000 + 0.25);
+  stats = trackStats(stats, 'running', 'distracted', remaining(timer, 0));
+  assert.ok(!Number.isInteger(stats.longestMs));
+  writeSession({ ...session, remainingMs: Math.round(remaining(timer, 0)), longestMs: stats.longestMs }, storage);
+  assert.equal(readSession(storage).longestMs, stats.longestMs);
+  // Still never longer than the session, and never negative or not a number.
+  const stored = (longestMs) => ({ getItem: () => JSON.stringify({ ...session, longestMs }) });
+  assert.equal(readSession(stored(30 * 60_000 + 0.5)).longestMs, 25 * 60_000);
+  for (const bad of [-0.5, Number.POSITIVE_INFINITY, null, '600000']) {
+    assert.equal(readSession(stored(bad)).longestMs, 0, String(bad));
+  }
+});
+
 test('damaged saved sessions are ignored instead of restoring nonsense', () => {
   const stored = (value) => ({ getItem: () => (typeof value === 'string' ? value : JSON.stringify(value)) });
   assert.equal(readSession(stored('{not json')), null);
@@ -146,6 +170,13 @@ test('only today’s focus total is kept; another day’s is deleted when read',
   damaged.setItem('today', '{not json');
   assert.equal(readToday('2026-12-13', damaged), 0);
   assert.equal(damaged.values.size, 0);
+  damaged.setItem('today', JSON.stringify({ day: '2026-12-13', ms: -1 }));
+  assert.equal(readToday('2026-12-13', damaged), 0);
+  assert.equal(damaged.values.size, 0);
+  // A total is a time, like a streak: a fraction of a millisecond doesn't make it damaged.
+  damaged.setItem('today', JSON.stringify({ day: '2026-12-13', ms: 60_000.5 }));
+  assert.equal(readToday('2026-12-13', damaged), 60_000.5);
+  assert.equal(damaged.values.size, 1);
 });
 
 test('the next day starts at local midnight', () => {

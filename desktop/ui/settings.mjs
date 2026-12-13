@@ -98,7 +98,10 @@ export function writeSettings(settings, storage) {
 }
 
 const isCount = (value) => Number.isInteger(value) && value >= 0;
-const isDuration = (value) => Number.isFinite(value) && value > 0 && value <= 180 * 60_000;
+// Times come from performance.now(), which may count in fractions of a millisecond, so a time
+// is any number from zero up, not only a whole one.
+const isTime = (value) => Number.isFinite(value) && value >= 0;
+const isDuration = (value) => isTime(value) && value > 0 && value <= 180 * 60_000;
 
 /**
  * The session in progress, so closing pop_OUT, a crash or a logout doesn't lose it.
@@ -117,7 +120,7 @@ export function readSession(storage) {
     remainingMs: saved.remainingMs,
     allowed: appIds(saved.allowed).map((id) => id.toLowerCase()),
     drifts: isCount(saved.drifts) ? saved.drifts : 0,
-    longestMs: isCount(saved.longestMs) ? Math.min(saved.longestMs, saved.durationMs) : 0,
+    longestMs: isTime(saved.longestMs) ? Math.min(saved.longestMs, saved.durationMs) : 0,
   };
 }
 
@@ -135,7 +138,7 @@ export function dayKey(date) {
 /** Focus time for one day. Only today's total is kept: any other day's is deleted when read. */
 export function readToday(day, storage) {
   const saved = read(todayKey, storage);
-  if (saved?.day === day && isCount(saved.ms)) return saved.ms;
+  if (saved?.day === day && isTime(saved.ms)) return saved.ms;
   if (isSaved(todayKey, storage)) write(todayKey, null, storage);
   return 0;
 }
