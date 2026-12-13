@@ -63,7 +63,7 @@ export const phrases: Record<Lang, Pools> = {
     ],
     done: [
       'You did it! {goalMin} min of real focus on "{task}". 🎉',
-      'Goal reached! "{task}": {goalMin} focused minutes.',
+      'Goal reached! "{task}": {goalMin} min of focus.',
     ],
   },
   zh: {
@@ -129,7 +129,7 @@ export const phrases: Record<Lang, Pools> = {
     ],
     done: [
       '¡Lo lograste! {goalMin} min de foco real en "{task}". 🎉',
-      '¡Objetivo cumplido! "{task}": {goalMin} minutos en foco.',
+      '¡Objetivo cumplido! "{task}": {goalMin} min en foco.',
     ],
   },
   ar: {
@@ -195,7 +195,7 @@ export const phrases: Record<Lang, Pools> = {
     ],
     done: [
       'Bravo ! {goalMin} min de vraie concentration sur « {task} ». 🎉',
-      'Objectif atteint ! « {task} » : {goalMin} minutes en focus.',
+      'Objectif atteint ! « {task} » : {goalMin} min de concentration.',
     ],
   }),
 };

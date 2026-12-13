@@ -119,3 +119,14 @@ test('Arabic phrases keep the site and the task in their own direction', () => {
   assert.ok(text.includes('\u20683\u2069'), 'the count too');
   assert.doesNotMatch(react(base, 'en', () => 0).text, /[\u2066-\u2069]/, 'English is left alone');
 });
+
+// A 1-minute goal used to read "1 focused minutes" in English. The goal lines
+// now use the short "min" unit in every language that has plural forms.
+test('goal lines never spell out a plural word next to the minute count', () => {
+  for (const lang of ['en', 'es', 'fr'] as const) {
+    for (let i = 0; i < 4; i += 1) {
+      const r = react({ kind: 'done', task: 'T', goalMin: 1 }, lang, () => i / 4);
+      assert.doesNotMatch(r.text, /\b1 (minutes|minutos|focused minutes)\b/, `${lang}: ${r.text}`);
+    }
+  }
+});
