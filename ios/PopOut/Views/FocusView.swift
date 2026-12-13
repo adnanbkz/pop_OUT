@@ -707,7 +707,6 @@ private struct CustomDurationSheet: View {
             }
             .pickerStyle(.wheel)
             .padding(.horizontal, 20)
-            .background(palette.surface.ignoresSafeArea())
             .navigationTitle(I18n.t(lang, "focus_custom_title"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -717,5 +716,8 @@ private struct CustomDurationSheet: View {
                 }
             }
         }
+        // The whole sheet, title bar included, takes the theme's color; a background on the
+        // wheel alone left a solid band inside the system's glass.
+        .presentationBackground(palette.surface)
     }
 }
