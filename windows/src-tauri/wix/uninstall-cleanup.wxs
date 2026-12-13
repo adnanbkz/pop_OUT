@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  pop_OUT .msi: uninstalling must not leave the Network Block behind (the setup .exe does the
+  same in nsis/hooks.nsh). If a session crashed or the PC restarted, the hosts entries and
+  firewall rules could otherwise stay with nothing left to remove them.
+
+  Before any file is removed, the uninstaller runs the app once with its uninstall-cleanup switch
+  (see ExeCommand; XML comments can't hold a double hyphen). It does nothing unless a block is
+  still active; only then does Windows ask for admin rights. Upgrades (the new version removes
+  the old one) keep the app, so they skip this. If it fails, the uninstall goes on anyway
+  (Return="ignore"), and the README explains how to remove a block by hand.
+
+  tauri.conf.json lists the component below in `componentRefs`: referencing it is what makes
+  WiX include this whole fragment, custom action included. "Path" is Tauri's id for the app's .exe.
+-->
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Fragment>
+    <DirectoryRef Id="INSTALLDIR">
+      <Component Id="PopOutUninstallCleanup" Guid="{47391F3A-CAA3-4992-92E3-AB45887A62EB}">
+        <CreateFolder />
+      </Component>
+    </DirectoryRef>
+
+    <CustomAction
+      Id="PopOutClearNetworkBlock"
+      FileKey="Path"
+      ExeCommand="--uninstall-cleanup"
+      Execute="immediate"
+      Impersonate="yes"
+      Return="ignore" />
+
+    <InstallExecuteSequence>
+      <Custom Action="PopOutClearNetworkBlock" Before="InstallInitialize">REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE</Custom>
+    </InstallExecuteSequence>
+  </Fragment>
+</Wix>

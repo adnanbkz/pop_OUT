@@ -103,7 +103,11 @@ export interface Settings {
   minimizeToTray: boolean;
   /** Register pop_OUT in HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run. */
   launchAtStartup: boolean;
+  /** Global keyboard shortcuts (P pause, B close the bubble, F start the last task). Off by default. */
+  hotkeys: HotkeyMode;
 }
+
+export type HotkeyMode = 'off' | 'ctrl-alt-shift' | 'ctrl-alt';
 
 /**
  * focus      = allowed app or allowed browser tab; focus timer advances
@@ -149,8 +153,10 @@ export interface Session {
   currentProcess: string;
   /** Raw window title. */
   currentTitle: string;
-  /** Visits per distracting app/page during this session. */
+  /** Visits per distraction during this session, under a privacy-safe name (see match.ts statsKey). */
   distractions: Record<string, number>;
+  /** Visits per exact target (may be a title fragment), for the live "N times" nudge. Memory only. */
+  targetVisits?: Record<string, number>;
   /** Number of distraction attempts actively intercepted by the Focus Shield. */
   shieldBlocks?: number;
   /** Apps/targets temporarily allowed for the remainder of this session. */
@@ -165,6 +171,28 @@ export interface Session {
   /** If set, break/pause ends at this timestamp (ms). Number.MAX_SAFE_INTEGER for indefinite pause. */
   pausedUntil: number | null;
   done: boolean;
+  /** Copy of the preset taken at start, so deleting it mid-session can't leave the session stuck. */
+  presetSnapshot?: Preset;
+  /** Idle checks in a row with nobody back yet; spaces out the fallback check (see nextDeadlineMs). */
+  idleChecks?: number;
+  /** True after a nudge when the user left the distraction through a neutral, idle or paused stop
+   *  (Alt-Tab, taskbar, a break): the next return to work still gets its "welcome back". */
+  pendingBack?: boolean;
+  /** Focused ms per local day (YYYY-MM-DD), so a session that crosses midnight is filed under both days. */
+  focusByDay?: Record<string, number>;
+  /** How the session went, stretch by stretch: [status, ms] (no apps or titles; see timeline.ts). */
+  timeline?: Array<[Status, number]>;
+  /**
+   * In session.json: the network block was on when this was saved. Quit removes it, so a resumed
+   * Strict session turns it back on only if it was on (not if the user declined or removed it).
+   */
+  networkBlockOn?: boolean;
+  /**
+   * Set by "Reset local history" during the session: the focus and nudges it had by then. They
+   * still count toward the goal and the summary, but are never added to the new history.
+   */
+  forgottenFocusMs?: number;
+  forgottenNudges?: number;
 }
 
 export interface DailyStat {
@@ -201,9 +229,19 @@ export interface StoredPet {
   style?: PetArtStyle;
 }
 
+/** Time left on the running session, as the desktop pet shows it (see petsync.ts). */
+export interface PetTimer {
+  /** Time left when the snapshot was made (or for good, while the clock is frozen). */
+  leftMs: number;
+  /** While focus time is counted: when the goal is reached if focus goes on. Null = frozen. */
+  endsAt: number | null;
+}
+
 export interface DesktopPetState {
   visible: boolean;
-  pet: StoredPet;
+  petId: string;
+  /** The pet and its image: sent only when it changed, since an imported image can be ~1 MB. */
+  pet?: StoredPet;
   mood: Mood;
   lang: Lang;
   theme: Exclude<Theme, 'auto'>;
@@ -211,13 +249,15 @@ export interface DesktopPetState {
   petSize: PetSize;
   petPosition: PetPosition | null;
   status: Status | 'ready';
-  timerText: string;
+  timer: PetTimer | null;
   hasSession: boolean;
   isPaused: boolean;
   soundEnabled: boolean;
 }
 
 export interface OverlayPayload {
+  /** Set by the Rust side on pop-show: the id to send back when this bubble closes. */
+  showId?: number;
   text: string;
   mood: Mood;
   pet: StoredPet;
@@ -226,15 +266,17 @@ export interface OverlayPayload {
   corner: OverlayCorner;
   petSize: PetSize;
   offerBreak: boolean;
-  /** When set, shows an "Allow once" action for this target. */
+  /** When set, shows an "Allow this session" action for this target (it stays allowed until the session ends). */
   allowTarget: string | null;
+  /** When set, also shows "Always allow in {preset}" with this label (adds it to the preset for good). */
+  alwaysAllowLabel?: string | null;
   /** Auto-hide bubble after this many seconds (0 = stay until dismissed). */
   autoHide: number;
   soundEnabled: boolean;
   /** When true, pet walks smoothly across the monitor toward center before showing its message bubble. */
   walkIn?: boolean;
   /** Bubble category for visual tinting & behavior. */
-  kind?: 'nudge' | 'motivate' | 'milestone' | 'done' | 'back';
+  kind?: 'nudge' | 'motivate' | 'milestone' | 'done' | 'back' | 'breakOver' | 'hello';
 }
 
 export interface PersistedState {
@@ -244,4 +286,21 @@ export interface PersistedState {
   history: DailyStat[];
   lastPresetId: string;
   lastGoalMin: number;
+  /** startedAt of the last session merged into history. The running session is saved in its own
+   *  small file; if the app stops between saving history and clearing that file, this prevents
+   *  counting it twice on the next launch. */
+  lastBankedSessionStart?: number;
+  /** 2 = distraction stats never hold window titles (older history was scrubbed once on load). */
+  historyFormat?: 2;
+  /** The last few tasks started, newest first, to start again in one click (see recent.ts). */
+  recentTasks?: RecentTask[];
+  /** The one-time "I started with Windows, I'm in the tray" message was shown. */
+  trayHelloShown?: boolean;
+}
+
+/** A task the user ran before: what they typed, with which preset, for how long. */
+export interface RecentTask {
+  task: string;
+  presetId: string;
+  goalMin: number;
 }

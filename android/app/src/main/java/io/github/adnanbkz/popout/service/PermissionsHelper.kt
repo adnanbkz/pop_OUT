@@ -144,6 +144,17 @@ object PermissionsHelper {
         }
     }
 
+    /**
+     * Whether [packageName] is on this phone (and visible to pop_OUT). Full Shield and the profile
+     * editor both use this one check, so the editor describes what the shield will really do.
+     */
+    fun isPackageInstalled(context: Context, packageName: String): Boolean = try {
+        context.packageManager.getApplicationInfo(packageName, 0)
+        true
+    } catch (_: Exception) {
+        false
+    }
+
     fun loadAppLabel(context: Context, packageName: String): String? {
         labelCache.get(packageName)?.let { return it }
         return try {

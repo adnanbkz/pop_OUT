@@ -5,6 +5,8 @@ export function normalizePattern(raw: string): string {
   let p = raw.trim().toLowerCase();
   if (!p) return '';
   p = p.replace(/^[a-z]+:\/\//, ''); // drop scheme
+  // "*.google.com" means google.com and its subdomains, which plain "google.com" already does.
+  p = p.replace(/^\*\./, '');
   p = p.replace(/^www\./, '');
   p = p.replace(/[?#].*$/, ''); // drop query/hash
   p = p.replace(/\/+$/, ''); // drop trailing slash
@@ -14,7 +16,12 @@ export function normalizePattern(raw: string): string {
 /** Pages that should never count as "distracted": new tab, settings, our own pages. */
 export function isNeutralUrl(url: string): boolean {
   if (!url) return true;
-  return !/^https?:\/\//i.test(url) && !/^file:\/\//i.test(url);
+  return !/^https?:\/\//i.test(url) && !isFileUrl(url);
+}
+
+/** A file opened from the computer (a PDF, a saved page): it has no site name. */
+export function isFileUrl(url: string): boolean {
+  return /^file:\/\//i.test(url);
 }
 
 export function hostOf(url: string): string {
@@ -25,9 +32,44 @@ export function hostOf(url: string): string {
   }
 }
 
+/** Split "localhost:3000" into host and port. Handles IPv6 like "[::1]:8080". */
+function splitPort(hostPart: string): { host: string; port: string } {
+  const m = /^(\[[^\]]*\]|[^:]*)(?::(\d+))?$/.exec(hostPart);
+  return m ? { host: m[1], port: m[2] ?? '' } : { host: hostPart, port: '' };
+}
+
+/** The address form the browser uses ("münchen.de" becomes "xn--mnchen-3ya.de"). */
+function asciiHost(host: string): string {
+  if (!host) return '';
+  try {
+    return new URL(`http://${host}/`).hostname;
+  } catch {
+    return host;
+  }
+}
+
+/** "My%20Notes" → "My Notes", so typed and copied paths compare the same way. */
+function decodePath(path: string): string {
+  try {
+    return decodeURIComponent(path);
+  } catch {
+    return path; // badly encoded: compare it as it is
+  }
+}
+
+/** The port a URL really uses: browsers leave the default one (80, 443) out of url.port. */
+function portOf(u: URL): string {
+  if (u.port) return u.port;
+  if (u.protocol === 'https:') return '443';
+  if (u.protocol === 'http:') return '80';
+  return '';
+}
+
 /**
- * "github.com" matches github.com and any subdomain (gist.github.com).
+ * "github.com" matches github.com and any subdomain (gist.github.com), on any port.
+ * "localhost:3000" only matches that port.
  * "docs.google.com/document" also requires the path to start with /document.
+ * "file:///Users/me/Study" (stored as "/users/me/study") matches local files in that folder.
  */
 export function matchesPattern(url: string, pattern: string): boolean {
   const p = normalizePattern(pattern);
@@ -40,15 +82,33 @@ export function matchesPattern(url: string, pattern: string): boolean {
   }
   const host = u.hostname.replace(/^www\./, '').toLowerCase();
   const slash = p.indexOf('/');
-  const pHost = slash === -1 ? p : p.slice(0, slash);
-  const pPath = slash === -1 ? '' : p.slice(slash);
-  const hostOk = host === pHost || host.endsWith('.' + pHost);
+  const split = splitPort(slash === -1 ? p : p.slice(0, slash));
+  const pHost = asciiHost(split.host);
+  const pPath = slash === -1 ? '' : decodePath(p.slice(slash));
+  const hostOk = host === pHost || (pHost !== '' && host.endsWith('.' + pHost));
   if (!hostOk) return false;
+  if (split.port && Number(split.port) !== Number(portOf(u))) return false;
   if (!pPath) return true;
-  const path = u.pathname.toLowerCase();
-  return path.startsWith(pPath);
+  return decodePath(u.pathname).toLowerCase().startsWith(pPath);
 }
 
 export function matchesAny(url: string, patterns: string[]): boolean {
   return patterns.some((p) => matchesPattern(url, p));
+}
+
+/**
+ * True when a pattern can never match anything, so Settings can warn about it:
+ * a "*" left in the middle ("docs.*.com"), spaces, or a port that isn't a number.
+ */
+export function isBrokenPattern(raw: string): boolean {
+  const p = normalizePattern(raw);
+  const hostPart = p.split('/', 1)[0];
+  if (!hostPart) return false; // empty, or a local folder (file:///…)
+  if (/[\s*]/.test(hostPart)) return true;
+  try {
+    new URL(`http://${hostPart}/`);
+    return false;
+  } catch {
+    return true;
+  }
 }

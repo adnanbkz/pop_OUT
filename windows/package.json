@@ -1,6 +1,6 @@
 {
   "name": "pop-out-windows",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "pop_OUT for Windows: local-only, event-driven focus companion with Win32 active-window tracking, system tray, floating pet overlay, and 5 languages.",
   "license": "MIT",

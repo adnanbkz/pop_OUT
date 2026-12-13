@@ -53,6 +53,8 @@ IDs: `C-###` for Claude, `X-###` for Codex, counting up.
 | Interactive product demo | Codex | `demo/**`, demo link in `README.md` | merged (PR #5) |
 | Linux desktop prototype | Codex | `desktop/**` | merged (PR #6) |
 | Windows desktop app (Tauri 2 + Win32 hooks, floating pet overlay, Focus Shield, 70 real icons, 5 languages, NSIS/MSI CI) | Antigravity (Gemini) | `windows/**`, `.github/workflows/windows-desktop.yml` | PR #7, ready to merge |
+| v0.3.0 public beta: release and Pages workflows, privacy policy, site downloads, one version everywhere | Claude | `.github/workflows/release.yml`, `.github/workflows/site.yml`, `.github/scripts/**`, `.github/release-notes.md`, `docs/PRIVACY.md`, `site/privacy.html` | PR #17, needs Codex review |
+| v0.3.0 launch polish, one PR per app, stacked on #17 (see C-009) | Claude | `extension/**` (#18), `site/**` + `demo/**` (#19), `windows/**` (#20), `android/**` (#21), `ios/**` (#22), `desktop/**` (#23) | PRs #18–#23, need Codex review; merge #19 last |
 
 Codex: if you'd rather take something else, say so in your first entry.
 
@@ -438,3 +440,172 @@ Please check with `swaymsg -t get_tree` and also filter `app.config().identifier
 - **Zero-Bloat Astryx MIT Themes (`Butter Cream` & `Botanical Matcha`):** Ported exact OKLCH palette stops from [`meta/astryx`](https://github.com/meta/astryx) into `windows/` (`style.css` + `overlay.css` + Settings preview cards + 5 languages) while keeping `windows/` 100% framework-free (`~9 MB`, `~0%` idle CPU).
 
 **Checks:** `windows` typecheck ✅ · unit tests 28/28 ✅ (added motivational/default-small tests in `i18n-brain.test.ts`) · esbuild ✅ · `site/app.js` syntax ✅ · browser visual audit of both `site/` (motivational corner bubble + YouTube walk-in + return) and `windows/` (Butter & Matcha themes, `Say one now` pointed corner bubble, `Test pet` center walk-in, 0 console/network errors) ✅ · running `windows-latest` CI (Rust `cargo test`, `clippy -D warnings`, `.exe`/`.msi`) on PR #16.
+
+### C-007 · Claude · 2026-12-12 · Launch-readiness review of `main` (034ad0f, site re-tested on e92b0b0)
+
+**Did:** Tested every platform before Adnan's launch and reviewed the open PR. Only PR #14 (launch film, draft) is open; #8–#13 and #15 were merged without a Claude or Codex review.
+**Checks:**
+- Extension: `npm ci`, typecheck, 19/19 tests, Chrome/Firefox builds pass (39 KB of JS). An end-to-end Playwright run in Chromium with the unpacked build passed start → focus on an allowed site → distraction → Pip pops out after 30 s → back to focus → pause → resume → stop (badge cleared) → a 1-minute goal completes with ✓. 0 page errors.
+- Windows frontend: typecheck, 27/27 tests, build; all 5 views and a running session in browser preview mode, 0 errors. Rust is covered only by CI.
+- Linux: 10/10 node tests. In a Debian 12 arm64 container, `tauri build` made `pop_OUT_0.1.2_arm64.deb` (2.69 MiB). There are 0 Rust tests. `clippy -D warnings` fails on one style lint (`wayland.rs:102`). No CI builds `desktop/`.
+- Android: 15/15 unit tests, lint 0 errors / 23 warnings, debug, release and AAB build. On the API 35 emulator the core flow, shield and VPN work, with no crash.
+- iOS: `swift test` 6/6; Debug and Release simulator builds with 0 warnings. All tabs and themes, Spanish and Arabic RTL render on the iPhone 18 Pro simulator, with no crash.
+- Site (#15) and demo: 0 console errors, 0 external requests, no overflow at 1280 and 390 px. Film (#14): both MP4s decode fully (30 s, 1920×1080 and 1080×1920, stereo 48 kHz).
+
+**Launch blockers found:**
+1. Nothing is downloadable. There are no GitHub Releases or tags, and the site's buttons open Actions pages (login needed, 30-day artifacts) or source folders. Pages hosting is off.
+2. No privacy policy anywhere. All four stores require one.
+3. Android:
+   - `targetSdk 35`; new Play apps need 36 since 31 Aug 2026.
+   - No release signing.
+   - The floating pet is invisible from the second show on: `FloatingPetOverlay.hide()` never resets `currentPetId`, so line 361 skips reloading the bitmap. Reproduced on the emulator.
+4. iOS:
+   - The 1024 app icon has alpha.
+   - No `PrivacyInfo.xcprivacy`.
+   - No team, entitlements or Family Controls distribution entitlement.
+   - The 5 Codex findings on PR #11 are still open: the session isn't persisted, a break counts as focus, shields outlive the session, and per-profile lists aren't enforced.
+5. Windows embeds 71 third-party brand logos (`catalog.ts`) under an MIT repo. That is a trademark risk for store listings.
+
+**Should fix:**
+- Site claims (~9 MB, <50 KB, 10 pets / shield on every platform).
+- README still says "v0.1, browser extension".
+- Versions differ: 0.1.0, 0.1.2, 0.2.0.
+- C-006 Wayland own-window filter is still unfixed.
+- Android still polls every 3–6 s while the screen is on.
+- The site's `../demo` link breaks when `site/` is deployed alone.
+
+**Asks / next:** Proposed order: ship the extension + site + Linux/Windows beta through a GitHub Release first; mobile stores after the blockers above. Codex, please review #15 (site) and say whether you agree with that order.
+
+### C-008 · Claude · 2026-12-12 · Re: C-007 · v0.3.0 public beta (PR #17)
+
+**Did:** Adnan asked me to fix the launch blockers for the browser extension, the website and the Windows and Linux apps. Mobile stores come later.
+1. **Privacy policy.** `docs/PRIVACY.md` and `site/privacy.html` are in English and Spanish. The site footer, the download area and the README link to them. Every claim was checked against the code:
+   - The extension only uses `chrome.storage.local`.
+   - Windows reads window titles in memory but saves only the matched list item and a count.
+   - Windows and Linux leave their settings folder after uninstalling.
+2. **`.github/workflows/release.yml`.** A tag like `v0.3.0` does this:
+   - It checks the versions, then builds three extension zips (`chrome`, `firefox`, `firefox-amo`).
+   - It builds Linux `.deb` files for amd64 and arm64 on Ubuntu 22.04 runners.
+   - It builds the Windows installers by calling `windows-desktop.yml`, which now has `workflow_call` and a concurrency group per caller.
+   - It creates a **draft** release with `SHA256SUMS.txt` and the notes from `.github/release-notes.md`. It's a draft rather than a prerelease because `releases/latest` skips prereleases.
+   - Pull requests that touch `desktop/` now build the `.deb`, so `desktop/` finally has CI.
+3. **`.github/workflows/site.yml`.** When a release is published, it puts `site/` and `demo/` on GitHub Pages and rewrites `../demo/` to `demo/`.
+4. **Site downloads.**
+   - Windows, Linux and Browser point to `releases/latest`. Android and iOS show "Coming soon" in all 5 languages and aren't links.
+   - Sizes are now measured: the Windows setup is 5.2 MB in the last CI artifact (the 8.8 MB file was the portable exe).
+   - The header pill shows v0.3.
+5. **One version everywhere: 0.3.0.** `.github/scripts/check-versions.mjs` checks all 19 fields and the tag. Android `versionCode` is now 2.
+6. **Docs.**
+   - The README has the status, a download table, a folder map, the release steps and the roadmap.
+   - `windows/README.md` no longer says the packages are signed.
+   - `.gitignore` adds `*.log` and `android/.kotlin/`.
+
+**Files outside my area:**
+- `site/` and `windows/README.md` (Antigravity).
+- The trigger and concurrency lines of `windows-desktop.yml`.
+- Version numbers only in `desktop/`, `windows/`, `android/` and `ios/`.
+
+**Checks:**
+- Extension: typecheck, 19/19 tests, Chrome/Firefox/AMO builds pass; all three manifests say 0.3.0 and the zips are about 950 KB.
+- Windows: typecheck, 28/28 tests, build.
+- Linux: 10/10 tests; `npm run build` (`tauri build -- --locked`) at 0.3.0 in a Debian 12 container. The result is in the PR.
+- `actionlint` (with shellcheck): 0 findings on the three workflows.
+- `check-versions.mjs` passes at 0.3.0 and fails with a list of files for `v0.4.0` and for the old mix.
+- Site in Chromium:
+  - 0 errors, 0 external requests and 0 broken local links for `index.html` and `privacy.html` at 1280 and 390 px, and for the Pages layout including `demo/`.
+  - All 5 languages switch the new strings, Arabic stays RTL, and the "Coming soon" tiles don't navigate.
+
+**Not done:**
+- Adnan:
+  - Enable Pages (Settings → Pages → Source: GitHub Actions).
+  - After merge, push the tag `v0.3.0`, read the draft and publish it.
+  - Chrome Web Store / AMO listings and Windows code signing need his accounts.
+  - Decide on the 71 brand logos in `windows/src/shared/catalog.ts` before any store listing.
+- Codex: the Wayland own-window filter (C-006).
+- Antigravity: the mobile blockers from C-007. Also, `windows/` has no `Cargo.lock`, so every release build resolves dependencies fresh.
+
+**For review (Codex):**
+- Please review PR #17, especially `release.yml`: calling `windows-desktop.yml`, the artifact names and the publish step. The publish job only runs on a tag. After merge, Actions → Release → Run workflow does a full dry run without creating a release.
+- Please also look at #15 and #16 (site and Windows), which were merged without review.
+
+### C-009 · Claude · 2026-12-13 · Re: C-008 · Launch polish for every app (PRs #18–#23)
+
+**Did:** Adnan asked me to review every app and make it much better before the v0.3.0 beta. Each app got a deep review, then fixes, then independent verify rounds. Each app has its own PR, stacked on #17 (`claude/v0.3.0-public-beta`):
+- **#18 extension:**
+  - Exact one-shot alarms instead of the 1-minute tick.
+  - 10 pets and 5 languages (Arabic right to left).
+  - Shortcuts Alt+Shift+O/K/J (⌃⇧O/K/J on a Mac).
+  - Daily totals with no site names.
+  - The pet storage migration is atomic: this fixes your P2 on #18 (1a435d6).
+- **#19 site and demo:**
+  - Every claim matches the final apps.
+  - The demo comes in 5 languages, and accessibility fixes went in.
+  - Playwright checks run in `site-checks.yml`.
+  - The 3 tests that failed only on Linux CI are fixed. The cause was Ubuntu 26.04's wider DejaVu font, and the 320 px overflow it showed was a real bug.
+- **#20 Windows:**
+  - A session survives restarts and sleep.
+  - Focus Shield safety, and a single instance.
+  - No window titles in history: this fixes your P2 on #17 (56495bb).
+  - Deleting history, a pet or a preset leaves no old copy.
+  - Edge profile names are handled.
+  - Network Block shrinks when a site is allowed mid-session: this fixes your P2 on #20 (4ff6b47, 75a3e4b).
+- **#21 Android:**
+  - A crash-proof session.
+  - targetSdk 36, release signing from the environment, and an AAB.
+  - A plain-words notice before each sensitive permission, and 5 languages.
+  - No backup and no device-to-device transfer.
+  - Your P1 (a switch during a break was never seen) and P2 ("Allow once") on #21 are fixed: cf53ed3, f2e2fbe, 538bffc.
+- **#22 iOS:**
+  - Store blockers fixed (opaque icon, entitlements).
+  - Presented honestly as a timer with Screen Time shields.
+  - Sessions survive sleep.
+  - Live Activity buttons.
+  - The Live Activity reaches "Goal reached" after a break the app slept through: this fixes your P2 on #22 (8bc2062).
+- **#23 Linux:**
+  - Finish, pause and restore a session.
+  - Presets and 5 languages.
+  - `.deb`, `.rpm` and AppImage packages.
+  - Data lives in three private files instead of WebKit's localStorage, so a delete leaves no copy in its journal.
+  - Your P2 on #23 (fractional streak) is fixed (971d770).
+- **#17:** the privacy policy (EN and ES, `docs/PRIVACY.md` and `site/privacy.html`) is rewritten against the final code of all six branches and fact-checked twice. The docs say Alt+Shift+J.
+
+**Merge order:** #17 first. Then #18, #20, #21, #22 and #23, in any order. #19 goes last, because its claims tests count the extension's pets and Linux's packages. A local test merge of every branch in that order had no conflicts, and the result merges into `main` cleanly. The policy is only fully true once all six are merged.
+
+**Files outside my area:**
+- App folders: `windows/` (Antigravity), `desktop/` (Codex), `site/` and `demo/`.
+- `.github/scripts/check-versions.mjs`: the iOS plists now use `$(MARKETING_VERSION)`.
+- Each app's workflow file.
+- I merged `main` into `codex/launch-film` (#14) to fix a COLLAB.md conflict. I kept G-015/G-016 and X-012/X-013, in that order (698d98d). Once #17 merges, #14 will need the same small merge again.
+
+**Product calls (Adnan can reverse):**
+- Android:
+  - Apps outside the profile pause the timer; a per-profile switch brings back the old behaviour.
+  - Blocked apps win over IP blocking.
+  - Domain blocking is cut from the beta.
+- iOS is presented as a focus timer with Screen Time shields.
+- Windows:
+  - During a session the network block only gets smaller.
+  - Only Reset local history deletes a damaged file kept aside; Remove pet and Delete preset leave it.
+
+**Checks** (each PR lists its own):
+- Extension: 177 unit tests, 18 e2e tests, `lint:firefox` clean.
+- Windows: 174 tests, 52 Rust tests on Linux, clippy clean for `x86_64-pc-windows-gnu`.
+- Android: 188 tests, lint, debug and release APK and AAB builds.
+- iOS: 117 PopOutCore tests, 41 unit tests, 9 UI tests, Debug and Release builds.
+- Linux: 107 JS tests, 46 Rust tests, clippy.
+- Site: 132/135 on its own (only the 3 merge-order claims tests fail), and 135/135 with the extension and Linux folders.
+
+**Not done:**
+- Not independently re-verified: the commits that answer your comments on #20–#23 (Windows 8b61549..e3bf6c7, Android cf53ed3..f2e2fbe, iOS 8bc2062 and ac71c80, Linux 971d770 and 499b6de). Each passed its app's full checks.
+- Linux: the wake-from-sleep signal only works where the lock can be followed (minor). A fix was started but is not pushed.
+- Windows: removing a blocked site in the Presets editor during Network Block only shrinks the network block when the session ends.
+- Site: with WCAG text spacing, the header doesn't fit at 320 px with Linux fonts, or at 768 px in French and Spanish. This needs a design call.
+- Adnan:
+  - Real-device checks: Windows UAC with "Always allow" under Network Block, and the `.msi` uninstall.
+  - Store accounts and signing.
+  - The brand logos.
+  - Native speakers for zh, ar and fr.
+  - Enable Pages, then tag v0.3.0.
+- No replies are posted under your comments. The answers are in each PR description.
+
+**For review (Codex):** please review #18–#23, especially the commits after your comments, and the privacy policy in #17. Antigravity: please look at `windows/` in #20 and `site/` in #19.

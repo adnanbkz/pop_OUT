@@ -10,6 +10,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -105,6 +106,8 @@ private val SakuraPalette = PopOutPalette(
 
 val LocalPopOutPalette = staticCompositionLocalOf { ObsidianPalette }
 val LocalLang = staticCompositionLocalOf { Lang.EN }
+/** True when the pet should keep still (the "Calm pet" setting, or Android's animations off). */
+val LocalReducedMotion = compositionLocalOf { false }
 
 fun paletteFor(mode: AppThemeMode, systemDark: Boolean): PopOutPalette = when (mode) {
     AppThemeMode.AUTO -> if (systemDark) ObsidianPalette else PaperPalette
@@ -167,10 +170,25 @@ private val PopOutTypography = Typography(
     )
 )
 
+/**
+ * The tight negative letter spacing suits Latin headlines but pulls Arabic letters apart and
+ * crowds Chinese characters, so those languages get normal spacing.
+ */
+internal fun typographyFor(lang: Lang): Typography {
+    if (lang.latinScript) return PopOutTypography
+    fun TextStyle.natural() = copy(letterSpacing = 0.sp)
+    return PopOutTypography.copy(
+        displayLarge = PopOutTypography.displayLarge.natural(),
+        headlineMedium = PopOutTypography.headlineMedium.natural(),
+        titleLarge = PopOutTypography.titleLarge.natural()
+    )
+}
+
 @Composable
 fun PopOutTheme(
     themeMode: AppThemeMode,
     lang: Lang,
+    reduceMotion: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val systemDark = isSystemInDarkTheme()
@@ -213,11 +231,12 @@ fun PopOutTheme(
     CompositionLocalProvider(
         LocalPopOutPalette provides palette,
         LocalLang provides lang,
+        LocalReducedMotion provides reduceMotion,
         LocalLayoutDirection provides layoutDir
     ) {
         MaterialTheme(
             colorScheme = colorScheme,
-            typography = PopOutTypography,
+            typography = typographyFor(lang),
             shapes = PopOutShapes,
             content = content
         )

@@ -22,6 +22,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -50,6 +53,8 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -67,11 +72,16 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.adnanbkz.popout.core.AppCatalog
 import io.github.adnanbkz.popout.core.I18n
+import io.github.adnanbkz.popout.core.ShieldPlanner
 import io.github.adnanbkz.popout.core.ShieldValidator
 import io.github.adnanbkz.popout.model.BlockMode
 import io.github.adnanbkz.popout.model.InstalledAppInfo
@@ -93,6 +103,9 @@ private enum class AppListTarget { ALLOW, DISTRACT, BLOCK }
 fun PresetsScreen(
     state: PersistedState,
     activePreset: Preset,
+    canDeleteActive: Boolean,
+    canDrawOverlays: Boolean,
+    onRequestOverlay: () -> Unit,
     onSelectPreset: (String) -> Unit,
     onUpdatePreset: (String, (Preset) -> Preset) -> Unit,
     onCreatePreset: (name: String, iconKey: String, accentHex: Long) -> Unit,
@@ -109,6 +122,7 @@ fun PresetsScreen(
     var showIpDialog by remember { mutableStateOf(false) }
     var showSafetyDialog by remember { mutableStateOf(false) }
     var showNewProfileDialog by remember { mutableStateOf(false) }
+    var confirmDelete by remember { mutableStateOf(false) }
 
     var installedApps by remember { mutableStateOf<List<InstalledAppInfo>>(emptyList()) }
     LaunchedEffect(Unit) {
@@ -140,10 +154,12 @@ fun PresetsScreen(
             Text(
                 text = tr("nav_presets"),
                 style = MaterialTheme.typography.headlineMedium,
-                color = palette.textPrimary
+                color = palette.textPrimary,
+                modifier = Modifier.semantics { heading() }
             )
-            if (state.presets.size > 1 && activePreset.id.startsWith("custom_")) {
-                IconButton(onClick = { onDeletePreset(activePreset.id) }) {
+            // The profile a running session uses can't be deleted (it would change the rules mid-session).
+            if (canDeleteActive && activePreset.id.startsWith("custom_")) {
+                IconButton(onClick = { confirmDelete = true }) {
                     Icon(
                         imageVector = Icons.Rounded.DeleteOutline,
                         contentDescription = tr("presets_delete"),
@@ -153,9 +169,44 @@ fun PresetsScreen(
             }
         }
 
+        if (confirmDelete) {
+            AlertDialog(
+                onDismissRequest = { confirmDelete = false },
+                containerColor = palette.surface,
+                title = {
+                    Text(
+                        text = tr("presets_delete_confirm_title").replace("{name}", localizedPresetName(activePreset)),
+                        color = palette.textPrimary
+                    )
+                },
+                text = {
+                    Text(
+                        text = tr("presets_delete_confirm_body"),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = palette.textSecondary
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        confirmDelete = false
+                        onDeletePreset(activePreset.id)
+                    }) {
+                        Text(tr("presets_delete"), color = palette.danger)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { confirmDelete = false }) {
+                        Text(tr("cancel"), color = palette.textSecondary)
+                    }
+                }
+            )
+        }
+
         // Horizontal Profile Switcher Strip + "+" New Profile Pill
         LazyRow(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .selectableGroup(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             contentPadding = PaddingValues(vertical = 2.dp)
         ) {
@@ -166,9 +217,9 @@ fun PresetsScreen(
                     color = if (selected) palette.accent else palette.surface,
                     border = BorderStroke(1.dp, if (selected) palette.accent else palette.border),
                     modifier = Modifier
-                        .height(44.dp)
+                        .height(48.dp)
                         .clip(CircleShape)
-                        .clickable {
+                        .selectable(selected = selected, role = Role.RadioButton) {
                             if (state.settings.hapticsEnabled) {
                                 haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             }
@@ -201,9 +252,9 @@ fun PresetsScreen(
                     color = palette.surfaceElevated,
                     border = BorderStroke(1.dp, palette.border),
                     modifier = Modifier
-                        .size(44.dp)
+                        .size(48.dp)
                         .clip(CircleShape)
-                        .clickable { showNewProfileDialog = true }
+                        .clickable(role = Role.Button) { showNewProfileDialog = true }
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
@@ -229,10 +280,8 @@ fun PresetsScreen(
                     style = MaterialTheme.typography.titleMedium,
                     color = palette.textPrimary
                 )
-                IconButton(
-                    onClick = { showSafetyDialog = true },
-                    modifier = Modifier.size(36.dp)
-                ) {
+                // Default IconButton size: a 48dp touch target.
+                IconButton(onClick = { showSafetyDialog = true }) {
                     Icon(
                         imageVector = Icons.Rounded.Info,
                         contentDescription = tr("shield_safety_title"),
@@ -243,7 +292,9 @@ fun PresetsScreen(
             }
 
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .selectableGroup(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 ShieldOrbTile(
@@ -267,6 +318,8 @@ fun PresetsScreen(
                             haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         }
                         onUpdatePreset(activePreset.id) { it.copy(blockMode = BlockMode.SOFT_APP) }
+                        // App Shield can't bring the user back without this permission.
+                        if (!canDrawOverlays) onRequestOverlay()
                     },
                     modifier = Modifier.weight(1f)
                 )
@@ -288,6 +341,38 @@ fun PresetsScreen(
             }
         }
 
+        // Without overlay permission App Shield falls back to a notification; say so, with the fix.
+        if (activePreset.blockMode != BlockMode.GENTLE && !canDrawOverlays) {
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = palette.warning.copy(alpha = 0.12f),
+                border = BorderStroke(1.dp, palette.warning.copy(alpha = 0.45f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.padding(start = 14.dp, top = 10.dp, bottom = 10.dp, end = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.WarningAmber,
+                        contentDescription = null,
+                        tint = palette.warning,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Text(
+                        text = tr("shield_needs_overlay"),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.textPrimary,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(onClick = onRequestOverlay) {
+                        Text(text = tr("perm_grant"), color = palette.accent)
+                    }
+                }
+            }
+        }
+
         // Visual Launchpad App Grids (3 columns with real Android app icons)
         VisualAppGridSection(
             title = tr("presets_allow_apps"),
@@ -295,9 +380,18 @@ fun PresetsScreen(
             tint = palette.accent,
             packages = activePreset.allowApps,
             resolveLabel = ::resolveLabel,
+            // With the honest default only these apps move the timer, so an empty list says so.
+            emptyHint = if (activePreset.countOtherApps) tr("presets_empty_apps") else tr("presets_allow_empty_strict"),
             onAdd = { pickerTarget = AppListTarget.ALLOW },
             onRemove = { pkg ->
                 onUpdatePreset(activePreset.id) { it.copy(allowApps = it.allowApps - pkg) }
+            }
+        )
+
+        CountOtherAppsRow(
+            checked = activePreset.countOtherApps,
+            onCheckedChange = { on ->
+                onUpdatePreset(activePreset.id) { it.copy(countOtherApps = on) }
             }
         )
 
@@ -325,13 +419,26 @@ fun PresetsScreen(
             }
         )
 
-        // Blocked Public IPs / CIDR Chips Section (zero-INTERNET local VPN blackhole)
+        // Blocked Public IPs / CIDR Chips Section (zero-INTERNET local VPN blackhole).
+        // Say plainly when the list does nothing, instead of letting the user assume it works.
+        // Same installed-app check as Full Shield: if none of the blocked apps are on the phone,
+        // the shield does block the IPs. Re-checked when the app list reloads (screen re-opened).
+        val ipsIgnored = remember(activePreset.blockMode, activePreset.blockApps, activePreset.blockIps, installedApps) {
+            ShieldPlanner.ipsIgnored(activePreset) { PermissionsHelper.isPackageInstalled(context, it) }
+        }
+        val ipNote = when {
+            activePreset.blockIps.isEmpty() -> null
+            activePreset.blockMode != BlockMode.STRICT_SHIELD -> tr("presets_ips_need_full_shield")
+            ipsIgnored -> tr("shield_ips_ignored")
+            else -> null
+        }
         TokenChipSection(
             title = tr("presets_block_ips"),
             icon = Icons.Rounded.Dns,
             tint = palette.danger,
             items = activePreset.blockIps,
             emptyHint = tr("presets_empty_ips"),
+            note = ipNote,
             onAdd = { showIpDialog = true },
             onRemove = { ip ->
                 onUpdatePreset(activePreset.id) { it.copy(blockIps = it.blockIps - ip) }
@@ -444,10 +551,11 @@ fun PresetsScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(14.dp))
-                                .clickable {
+                                // Adds or removes the app, so it reads as a checkbox: "YouTube, checked".
+                                .toggleable(value = isAdded, role = Role.Checkbox) {
                                     if (target == AppListTarget.BLOCK && ShieldValidator.isProtectedPackage(pkg)) {
                                         customError = I18n.t(lang, "err_protected_pkg")
-                                        return@clickable
+                                        return@toggleable
                                     }
                                     customError = null
                                     onUpdatePreset(activePreset.id) { p ->
@@ -596,7 +704,10 @@ fun PresetsScreen(
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth()
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.selectableGroup()
+                    ) {
                         icons.forEach { key ->
                             val picked = iconKey == key
                             Surface(
@@ -604,14 +715,14 @@ fun PresetsScreen(
                                 color = if (picked) palette.accentContainer else palette.surfaceElevated,
                                 border = BorderStroke(1.dp, if (picked) palette.accent else palette.border),
                                 modifier = Modifier
-                                    .size(40.dp)
+                                    .size(48.dp)
                                     .clip(CircleShape)
-                                    .clickable { iconKey = key }
+                                    .selectable(selected = picked, role = Role.RadioButton) { iconKey = key }
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
                                         imageVector = presetIconVector(key),
-                                        contentDescription = null,
+                                        contentDescription = presetIconLabel(key),
                                         tint = if (picked) palette.accent else palette.textSecondary,
                                         modifier = Modifier.size(18.dp)
                                     )
@@ -669,7 +780,7 @@ private fun ShieldOrbTile(
         modifier = modifier
             .height(98.dp)
             .clip(RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
     ) {
         Column(
             modifier = Modifier
@@ -690,7 +801,8 @@ private fun ShieldOrbTile(
             ) {
                 Icon(
                     imageVector = icon,
-                    contentDescription = label,
+                    // The label is right below; saying it twice only slows screen-reader users down.
+                    contentDescription = null,
                     tint = if (selected) palette.accent else palette.textSecondary,
                     modifier = Modifier.size(22.dp)
                 )
@@ -708,6 +820,52 @@ private fun ShieldOrbTile(
     }
 }
 
+/** Per-profile choice between the honest default and the old lenient rule (see Preset.countOtherApps). */
+@Composable
+private fun CountOtherAppsRow(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    val palette = LocalPopOutPalette.current
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = palette.surface,
+        border = BorderStroke(1.dp, palette.border),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
+                .padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = tr("presets_count_other_title"),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = palette.textPrimary
+                )
+                Text(
+                    text = if (checked) tr("presets_count_other_on") else tr("presets_count_other_off"),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.textSecondary
+                )
+            }
+            Switch(
+                checked = checked,
+                // The whole row toggles, so the switch itself stays a plain indicator.
+                onCheckedChange = null,
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = palette.onAccent,
+                    checkedTrackColor = palette.accent
+                )
+            )
+        }
+    }
+}
+
 @Composable
 private fun VisualAppGridSection(
     title: String,
@@ -715,6 +873,7 @@ private fun VisualAppGridSection(
     tint: Color,
     packages: List<String>,
     resolveLabel: (String) -> String,
+    emptyHint: String? = null,
     onAdd: () -> Unit,
     onRemove: (String) -> Unit
 ) {
@@ -754,34 +913,19 @@ private fun VisualAppGridSection(
                     }
                 }
 
-                Surface(
-                    shape = CircleShape,
-                    color = palette.accentContainer,
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(CircleShape)
-                        .clickable(onClick = onAdd)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Rounded.Add,
-                            contentDescription = tr("add"),
-                            tint = palette.accent,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                }
+                AddToListButton(listTitle = title, onAdd = onAdd)
             }
 
             if (packages.isEmpty()) {
                 Text(
-                    text = tr("presets_empty_apps"),
+                    text = emptyHint ?: tr("presets_empty_apps"),
                     style = MaterialTheme.typography.labelMedium,
                     color = palette.textMuted,
                     modifier = Modifier.padding(vertical = 4.dp)
                 )
             } else {
                 val rows = packages.chunked(3)
+                val removeTemplate = tr("a11y_remove_item")
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     rows.forEach { rowPkgs ->
                         Row(
@@ -789,44 +933,56 @@ private fun VisualAppGridSection(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             rowPkgs.forEach { pkg ->
+                                val appLabel = resolveLabel(pkg)
                                 Box(
                                     modifier = Modifier
                                         .weight(1f)
                                         .clip(RoundedCornerShape(14.dp))
                                         .background(palette.surfaceElevated)
-                                        .padding(top = 10.dp, bottom = 8.dp, start = 6.dp, end = 6.dp)
                                 ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .align(Alignment.TopEnd)
-                                            .size(20.dp)
-                                            .clip(CircleShape)
-                                            .background(palette.surface)
-                                            .clickable { onRemove(pkg) },
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Close,
-                                            contentDescription = null,
-                                            tint = palette.textMuted,
-                                            modifier = Modifier.size(12.dp)
-                                        )
-                                    }
-
                                     Column(
-                                        modifier = Modifier.fillMaxWidth(),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(top = 10.dp, bottom = 8.dp, start = 6.dp, end = 6.dp),
                                         horizontalAlignment = Alignment.CenterHorizontally,
                                         verticalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
                                         AppIconBadge(packageName = pkg, size = 40.dp)
                                         Text(
-                                            text = resolveLabel(pkg),
+                                            text = appLabel,
                                             style = MaterialTheme.typography.labelSmall,
                                             color = palette.textPrimary,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                             textAlign = TextAlign.Center
                                         )
+                                    }
+
+                                    // A 48dp touch target in the corner, drawn as the small round "x".
+                                    Box(
+                                        modifier = Modifier
+                                            .align(Alignment.TopEnd)
+                                            .size(48.dp)
+                                            .clip(RoundedCornerShape(topEnd = 14.dp))
+                                            .clickable(role = Role.Button) { onRemove(pkg) }
+                                            .semantics { contentDescription = removeTemplate.replace("{app}", appLabel) }
+                                            .padding(top = 6.dp, end = 6.dp),
+                                        contentAlignment = Alignment.TopEnd
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(20.dp)
+                                                .clip(CircleShape)
+                                                .background(palette.surface),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Close,
+                                                contentDescription = null,
+                                                tint = palette.textMuted,
+                                                modifier = Modifier.size(12.dp)
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -849,6 +1005,7 @@ private fun TokenChipSection(
     tint: Color,
     items: List<String>,
     emptyHint: String,
+    note: String? = null,
     onAdd: () -> Unit,
     onRemove: (String) -> Unit
 ) {
@@ -888,22 +1045,25 @@ private fun TokenChipSection(
                     }
                 }
 
-                Surface(
-                    shape = CircleShape,
-                    color = palette.accentContainer,
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(CircleShape)
-                        .clickable(onClick = onAdd)
+                AddToListButton(listTitle = title, onAdd = onAdd)
+            }
+
+            if (note != null) {
+                Row(
+                    verticalAlignment = Alignment.Top,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Rounded.Add,
-                            contentDescription = tr("add"),
-                            tint = palette.accent,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
+                    Icon(
+                        imageVector = Icons.Rounded.Info,
+                        contentDescription = null,
+                        tint = palette.warning,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        text = note,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.textSecondary
+                    )
                 }
             }
 
@@ -918,6 +1078,7 @@ private fun TokenChipSection(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    val removeTemplate = tr("a11y_remove_item")
                     items.forEach { token ->
                         Surface(
                             shape = CircleShape,
@@ -925,24 +1086,30 @@ private fun TokenChipSection(
                             border = BorderStroke(1.dp, palette.border)
                         ) {
                             Row(
-                                modifier = Modifier.padding(start = 12.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                modifier = Modifier.padding(start = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
                                     text = token,
                                     style = MaterialTheme.typography.labelMedium,
                                     color = palette.textPrimary
                                 )
-                                Icon(
-                                    imageVector = Icons.Rounded.Close,
-                                    contentDescription = null,
-                                    tint = palette.textMuted,
+                                // The whole end of the chip is the remove target (48dp), not just the "x".
+                                Box(
                                     modifier = Modifier
-                                        .size(16.dp)
+                                        .size(48.dp)
                                         .clip(CircleShape)
-                                        .clickable { onRemove(token) }
-                                )
+                                        .clickable(role = Role.Button) { onRemove(token) }
+                                        .semantics { contentDescription = removeTemplate.replace("{app}", token) },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Close,
+                                        contentDescription = null,
+                                        tint = palette.textMuted,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
                             }
                         }
                     }
@@ -1008,6 +1175,40 @@ private fun ValidatedInputDialog(
             }
         }
     )
+}
+
+/** The round "+" in a list header: 48dp to touch, and named after its list for screen readers. */
+@Composable
+private fun AddToListButton(listTitle: String, onAdd: () -> Unit) {
+    val palette = LocalPopOutPalette.current
+    val description = tr("a11y_add_to_list").replace("{list}", listTitle)
+    Surface(
+        shape = CircleShape,
+        color = palette.accentContainer,
+        modifier = Modifier
+            .size(48.dp)
+            .clip(CircleShape)
+            .clickable(role = Role.Button, onClick = onAdd)
+            .semantics { contentDescription = description }
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = Icons.Rounded.Add,
+                contentDescription = null,
+                tint = palette.accent,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun presetIconLabel(key: String): String = when (key) {
+    "code" -> tr("preset_code")
+    "work" -> tr("preset_work")
+    "study" -> tr("preset_study")
+    "writing" -> tr("preset_writing")
+    else -> tr("a11y_icon_bolt")
 }
 
 private fun toggleItem(list: List<String>, pkg: String): List<String> =

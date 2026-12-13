@@ -1,9 +1,12 @@
 // Draws the two non-character default pets, "Miso" (a cat) and "Ollie" (an owl),
 // as SVG and renders each to the standard sprite sheet (4 frames x 5 moods, 256 px cells).
-// Run: npm run pets   (redraws Pip too; uses Playwright's Chromium only as an SVG -> PNG renderer)
-// Playwright is not a project dependency: install it globally (npm i -g playwright) to regenerate.
+// Run: npm run pets   (redraws Pip too; uses Playwright's Chromium only as an SVG -> PNG renderer,
+// and cwebp to store each sheet as a lossless WebP; see to-webp.mjs)
+// The other seven pets (Boba … Axo) aren't drawn here: their sheets are copies of site/assets/pets,
+// stored the same way (see to-webp.mjs).
 import { createRequire } from 'node:module';
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { writeLosslessWebp } from './to-webp.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
 const S = 256;
@@ -174,9 +177,9 @@ for (const pet of PETS) {
   await page.setViewportSize({ width: w, height: h });
   await page.setContent(`<html><body style="margin:0;background:transparent">${sheetSvg(pet.frame)}</body></html>`);
   mkdirSync(`pets/${pet.dir}`, { recursive: true });
-  writeFileSync(`pets/${pet.dir}/sprites.png`, await page.screenshot({ omitBackground: true, clip: { x: 0, y: 0, width: w, height: h } }));
+  writeLosslessWebp(await page.screenshot({ omitBackground: true, clip: { x: 0, y: 0, width: w, height: h } }), `pets/${pet.dir}/sprites.webp`);
   const manifest = {
-    format: 1, id: pet.id, name: pet.name, author: 'pop_OUT', sheet: 'sprites.png',
+    format: 1, id: pet.id, name: pet.name, author: 'pop_OUT', sheet: 'sprites.webp',
     frameWidth: S, frameHeight: S, frames: FRAMES, fps: 6,
     rows: { idle: 0, happy: 1, alert: 2, annoyed: 3, celebrate: 4 },
   };

@@ -14,19 +14,32 @@ main { width: min(100% - 36px, 430px); margin: 0 auto; padding: 18px 0 22px; }
 header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .brand { font-size: 1.25rem; font-weight: 800; letter-spacing: -.05em; }
 .brand span, #remaining { color: var(--mint); }
+.today { margin-inline: auto; color: var(--muted); font-size: .82rem; text-align: center; }
+#language { width: auto; max-width: 11rem; min-height: 36px; padding: 6px 8px; font-size: .85rem; background: #253630; }
+#language:hover { border-color: var(--mint); }
+/* A narrow window puts today's total on a row of its own, so the language menu keeps its full name. */
+@media (max-width: 400px) {
+  header { flex-wrap: wrap; row-gap: 4px; }
+  .today { order: 1; flex-basis: 100%; }
+}
 .clock { text-align: center; padding: 23px 10px 19px; }
-.clock img { display: block; margin-inline: auto; filter: drop-shadow(0 9px 16px #0a16169e); }
+/* Pip's sprite sheet: 4 frames across, one mood per row (idle, happy, alert, annoyed, celebrate). */
+.pip { width: 90px; height: 90px; margin-inline: auto; background: url(pip-sprites.png) 0 0 / 400% 500% no-repeat; filter: drop-shadow(0 9px 16px #0a16169e); }
+.pip[data-mood="happy"] { background-position-y: 25%; }
+.pip[data-mood="alert"] { background-position-y: 50%; }
+.pip[data-mood="annoyed"] { background-position-y: 75%; }
+.pip[data-mood="celebrate"] { background-position-y: 100%; }
 h1 { margin: 2px 0 0; font-size: 1.18rem; overflow-wrap: anywhere; }
 #remaining { display: block; font-size: clamp(3rem, 13vw, 4.25rem); letter-spacing: -.065em; line-height: 1.12; font-variant-numeric: tabular-nums; }
 #status, .note { color: var(--muted); margin: 8px 0 0; }
-[data-phase="paused"] #remaining { color: #ffd29c; }
+[data-phase="paused"] #remaining, [data-phase="idle"] #remaining { color: #ffd29c; }
 [data-phase="done"] #status { color: var(--mint); }
 form, #actions { display: grid; gap: 8px; padding: 14px; border: 1px solid var(--line); background: #182522; border-radius: 14px; }
 #actions { grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); }
 label { font-size: .88rem; font-weight: 650; }
 input, button, select { font: inherit; border-radius: 8px; }
 input, select { width: 100%; padding: 8px 10px; background: #111c1a; color: inherit; border: 1px solid var(--line); }
-input[type="number"] { max-width: 7rem; }
+#minutes { max-width: 7rem; }
 button { min-height: 36px; border: 1px solid var(--line); padding: 7px 12px; cursor: pointer; font-weight: 650; }
 form button { margin-top: 4px; }
 .primary { color: #132821; background: var(--mint); }
@@ -35,18 +48,32 @@ form button { margin-top: 4px; }
 .secondary:hover { border-color: var(--mint); }
 :focus-visible { outline: 2px solid var(--mint); outline-offset: 3px; }
 .note { text-align: center; font-size: .82rem; margin-top: 16px; }
+.note.privacy, #summary { margin-top: 4px; }
 fieldset { margin: 0; min-width: 0; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px 10px; }
 legend { font-size: .88rem; font-weight: 650; }
 #picker-hint { margin: 0; color: var(--muted); font-size: .84rem; }
-#allowed-apps { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 0; padding: 0; }
-#allowed-apps:not(:empty) { margin-top: 6px; }
+.preset-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 8px; }
+.preset-row label { flex-basis: 100%; }
+.preset-row select, .preset-row input { flex: 1 1 8rem; width: auto; min-width: 0; }
+.preset-row button { margin-top: 0; min-height: 0; padding: 6px 10px; font-size: .85rem; }
+.app-chips { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 0; padding: 0; }
+.app-chips:not(:empty) { margin-top: 6px; }
 #add-app { font-size: .85rem; max-width: 100%; overflow-wrap: anywhere; }
-#allowed-apps button { overflow-wrap: anywhere; max-width: 100%; font-size: .85rem; }
+.app-chips button { display: inline-flex; align-items: center; gap: 6px; overflow-wrap: anywhere; max-width: 100%; font-size: .85rem; }
+.app-icon { flex: none; width: 16px; height: 16px; object-fit: contain; }
+/* Apps you can add are outlined; apps already in the preset are filled. */
+#open-apps button { background: transparent; border-style: dashed; color: var(--muted); }
+#open-apps button:hover { color: #eef6f3; }
+.picker-label { margin: 10px 0 0; color: var(--muted); font-size: .8rem; font-weight: 650; }
 #active-app { overflow-wrap: anywhere; }
 [data-phase="distracted"] #remaining { color: #ffd29c; }
 [data-phase="distracted"] #status { color: #ffe0bb; }
 
-[data-phase="ready"] .clock { padding-block: 14px; }
-[data-phase="ready"] .clock img { width: 72px; height: 72px; }
+[data-phase="ready"] .clock { padding-block: 6px 12px; }
+[data-phase="ready"] .pip { width: 72px; height: 72px; }
 .reminder-field { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 12px; margin-top: 8px; }
+.reminder-field label { font-weight: 600; }
+details { border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
+details[open] { padding-bottom: 10px; }
+summary { cursor: pointer; font-size: .88rem; font-weight: 650; min-height: 24px; }
 .reminder-field select { font-size: .85rem; width: auto; padding: 5px 8px; }
