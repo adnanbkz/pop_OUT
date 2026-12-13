@@ -7,7 +7,7 @@ The timer only moves while you're on the apps and sites that belong to that pres
 Drift to something else and your pet pops out to ask what happened. On Linux, Pip sends a desktop notification instead.
 
 - 🔒 **100% local.** No account, no server, no analytics. Everything stays on your device ([privacy policy](docs/PRIVACY.md)).
-- 🪶 **Light.** The browser extension has no background loop: the browser wakes it only when you switch tab, change page or go idle, or when something is due (the next minute of the timer, a nudge, the end of a break). Its code is about 185 KB, mostly texts in five languages; the part drawn into web pages is about 6 KB.
+- 🪶 **Light.** The browser extension has no background loop: the browser wakes it only when you switch tab, change page or go idle, or when something is due (the next minute of the timer, a nudge, the end of a break). Its code is about 190 KB, mostly texts in five languages; the part drawn into web pages is about 6 KB.
 - 🐾 **Pets.** Ten pets in three styles (Cozy, Pixel 16-bit, Studio 2D), from Pip the blob to Kuma the red panda, in the browser extension and the Windows, Android and iOS apps. Linux has Pip only for now. Add your own (not on Linux yet): pop_OUT writes the prompt for any image AI, you import the result.
 - 🌍 English, Chinese, Spanish, Arabic (right to left) and French in every app, the website and the demo.
 
@@ -82,7 +82,7 @@ Xcode opens a project. Press ▶ Run, then enable pop_OUT in Safari → Settings
 
 Edit presets, language, timings and pets in **Settings**.
 
-Keyboard: Alt+Shift+O opens pop_OUT, Alt+Shift+K pauses or resumes, and Alt+Shift+G moves to your pet's buttons when it pops out (Esc closes it). On a Mac use Control+Shift+O, K and G. You can change them in your browser's extension shortcuts.
+Keyboard: Alt+Shift+O opens pop_OUT, Alt+Shift+K pauses or resumes, and Alt+Shift+J moves to your pet's buttons when it pops out (Esc closes it). On a Mac use Control+Shift+O, K and J (⌃⇧O, ⌃⇧K, ⌃⇧J). You can change them in your browser's extension shortcuts; Settings says when one isn't set.
 
 ## How it works
 

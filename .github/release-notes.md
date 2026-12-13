@@ -22,7 +22,7 @@ Android and iOS aren't in this release. They will come through Google Play and t
 **Browser extension**
 - **Take me back** in the nudge returns you to your work tab in one click. The nudge can also allow a site for this session, and the popup can add it to your preset.
 - A summary when you reach your goal, and your last 7 days in the popup. Only numbers are kept, for 14 days, and **Delete daily totals** in Settings erases them.
-- Keyboard shortcuts: Alt+Shift+O opens pop_OUT, Alt+Shift+K pauses or resumes, and Alt+Shift+G moves to the pet's buttons when it pops out (Control+Shift+O, K and G on a Mac).
+- Keyboard shortcuts: Alt+Shift+O opens pop_OUT, Alt+Shift+K pauses or resumes, and Alt+Shift+J moves to the pet's buttons when it pops out (Control+Shift+O, K and J on a Mac). You can change them in your browser's extension shortcuts.
 - All ten pets, and the pet's message works with screen readers.
 - Time while your computer sleeps no longer counts as focus. Allowed sites can include a port (`localhost:3000`), `*.example.com` or a local folder.
 
@@ -32,14 +32,16 @@ Android and iOS aren't in this release. They will come through Google Play and t
 - The tray offers your last three tasks to start again. Started with Windows, pop_OUT waits in the tray.
 - During a presentation or a full-screen game or video, good news waits. With several monitors, the pet walks onto the one you're using.
 - Optional keyboard shortcuts (off by default), and Windows notifications when the desktop pet is hidden.
+- **Reset local history** deletes your statistics and recent tasks from every copy on disk right away. Removing a pet or a preset also takes it out of the backup copy right away.
 
 **Linux**
 - New `.rpm` and AppImage packages next to the `.deb`.
 - Named presets (Work, Study, Project or your own), a one-click chip for every open app, and apps shown by name and icon.
 - The timer pauses when you're away or the screen is locked, reminds you again while you stay distracted, and keeps your session paused if you close the app.
+- Your data is now in three small files that only your user account can read. An ended session is deleted at once, and only today's focus total is kept.
 
 **Android and iOS** (build from source)
-- Android: a session notification with a break and resume button, a Quick Settings tile, a Calm pet setting, and 90 days of focus history you can delete.
+- Android: a session notification with a break and resume button, a Quick Settings tile, a Calm pet setting, and 90 days of focus history you can delete. Nothing it keeps goes into a cloud backup or onto a new phone.
 - iOS: Break, Resume and End buttons on the Live Activity, text that follows your iPhone's text size, and VoiceOver labels on every control.
 
 ## Still beta, or missing

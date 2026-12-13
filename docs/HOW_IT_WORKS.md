@@ -103,7 +103,7 @@ If a page can't be drawn on (new tab, browser pages, extension stores), a system
 The pet's picture travels inside the message (the background reads its own files), so the extension exposes
 no files to web pages and a website can't detect it. The overlay draws the pet on a canvas, which also works on
 pages that forbid images, and its frame timer runs only while the pet is visible. For screen readers a nudge is an
-alert dialog and other messages are a polite status; Alt+Shift+G (Control+Shift+G on a Mac; changeable in the browser) moves to the bubble's
+alert dialog and other messages are a polite status; Alt+Shift+J (Control+Shift+J on a Mac; changeable in the browser) moves to the bubble's
 buttons and Esc closes it. When the browser is in the background, reaching the goal or a milestone also shows a
 system notification.
 
