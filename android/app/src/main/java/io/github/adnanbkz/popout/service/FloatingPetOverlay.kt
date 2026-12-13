@@ -121,9 +121,10 @@ class FloatingPetOverlay(
         onMain {
             currentPetName = pet.name
             if (!isAttached) {
-                createAndAttach(pet, customSpriteFile, size, x, y)
+                createAndAttach(pet, customSpriteFile, size, x, y, lang)
             } else {
                 updatePetAndSize(pet, customSpriteFile, size)
+                applyLayoutDirection(lang)
             }
             spriteView?.setCalm(calmPet)
             spriteView?.setMood(mood)
@@ -161,6 +162,7 @@ class FloatingPetOverlay(
         currentLang = lang
         onMain {
             val bubble = bubbleContainer ?: return@onMain
+            applyLayoutDirection(lang)
             spriteView?.setMood(msg.mood)
             bubbleTitleView?.text = msg.title
             bubbleBodyView?.text = msg.body
@@ -195,6 +197,17 @@ class FloatingPetOverlay(
             autoHideRunnable = runnable
             mainHandler.postDelayed(runnable, delayMs)
         }
+    }
+
+    /**
+     * The bubble reads in pop_OUT's own language, like the app's screens (see Theme.kt). Left to
+     * the system, it would follow the phone's language instead: before Android 13 an in-app
+     * language choice never reaches the system, so Arabic picked in pop_OUT on an English phone
+     * got a left-to-right bubble. Only the content flips; the window stays placed by LEFT/TOP.
+     * (The first direction is set in [createAndAttach]; this keeps it in step with the language.)
+     */
+    private fun applyLayoutDirection(lang: Lang) {
+        rootContainer?.layoutDirection = OverlayViews.layoutDirectionFor(lang)
     }
 
     fun hideBubble() {
@@ -247,13 +260,17 @@ class FloatingPetOverlay(
         customSpriteFile: File?,
         size: PetSize,
         startX: Int,
-        startY: Int
+        startY: Int,
+        lang: Lang
     ) {
         // The bubble and the pet are separate children placed by layoutAroundPet(), so showing the
         // bubble never moves the pet (it used to push it down and sideways).
         val container = FrameLayout(context).apply {
             clipChildren = false
             clipToPadding = false
+            // Before addView: a window whose root still "inherits" gets the phone's direction
+            // forced on it at its first layout, which would undo the app's language.
+            layoutDirection = OverlayViews.layoutDirectionFor(lang)
         }
 
         // Speech bubble (above the pet when there is room, otherwise below)
@@ -813,6 +830,10 @@ internal object SpriteSlot {
  */
 internal object OverlayViews {
     private const val MIN_TOUCH_DP = 48
+
+    /** Right-to-left for pop_OUT's right-to-left languages (Arabic), whatever the phone is set to. */
+    fun layoutDirectionFor(lang: Lang): Int =
+        if (lang.isRtl) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
 
     /**
      * A bubble action ("Got it", "Allow once"). The pill looks ~32dp tall, but the view is at least
