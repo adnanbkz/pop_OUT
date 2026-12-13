@@ -60,9 +60,30 @@ SOFTWARE.
 The .deb and .rpm packages use the GTK 3, WebKitGTK 4.1, GLib, libsoup and D-Bus libraries
 installed by your distribution, under their own licenses (mostly LGPL-2.1-or-later).
 
-The AppImage bundles copies of those libraries from Ubuntu 22.04 so it runs on other
-distributions. They are unmodified; their licenses and source code are available from Ubuntu
-(https://packages.ubuntu.com) and from each project.
+### In the AppImage
+
+The AppImage carries unmodified copies of those libraries, and of the ones they need, from
+Ubuntu 22.04, so it runs on other distributions. Most are under the GNU Lesser General Public
+License (LGPL) version 2 or 2.1 or later; the rest under their own, mostly permissive, licenses.
+Inside the AppImage (run it with `--appimage-extract` to unpack it):
+
+- `usr/share/doc/<package>/copyright` holds each library's copyright notice and license terms.
+- `usr/share/common-licenses/` holds the full license texts those notices point to, among them
+  `LGPL-2.1`, `LGPL-2`, `LGPL-3`, `GPL-2` and `GPL-3`.
+- `usr/lib/` holds the libraries themselves. pop_OUT loads them at run time, so you can replace
+  any of them with your own build: unpack the AppImage, swap the file and start `AppRun`.
+
+**Source code.** Each GitHub release that has an AppImage also has a
+`<AppImage name>.sources.txt` file next to it, at https://github.com/adnanbkz/pop_OUT/releases.
+It lists the exact Ubuntu source package and version of every library in that AppImage, with a
+link to its complete source code on Launchpad, Ubuntu's archive of every version it has
+published. The AppImage bundler copies a few small libraries and data files (such as GTK type
+libraries and settings schemas) without their `copyright` file; that list carries those notices
+at its end.
+
+The AppImage starts through the AppImage runtime (https://github.com/AppImage/type2-runtime,
+MIT), which includes libfuse (LGPL-2.1), squashfuse, zstd, zlib and musl. Run the AppImage with
+`--appimage-help` to see their licenses and where to get their source code.
 
 ## Pip
 

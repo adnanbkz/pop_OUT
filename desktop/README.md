@@ -42,7 +42,7 @@ Each release has three Linux packages, for 64-bit PCs (`amd64`/`x86_64`) and ARM
 
 - **Debian, Ubuntu, Linux Mint, Pop!_OS:** `pop_OUT_…_amd64.deb`. Install it with `sudo apt install ./pop_OUT_…_amd64.deb`.
 - **Fedora, openSUSE, RHEL:** `pop_OUT-…-1.x86_64.rpm`. Install it with `sudo dnf install ./pop_OUT-…-1.x86_64.rpm` (or `sudo zypper install` on openSUSE).
-- **Other distributions:** `pop_OUT_…_amd64.AppImage` runs without installing. Make it executable with `chmod +x pop_OUT_…_amd64.AppImage`, then open it. It is larger because it carries its own copy of GTK and WebKitGTK.
+- **Other distributions:** `pop_OUT_…_amd64.AppImage` runs without installing. Make it executable with `chmod +x pop_OUT_…_amd64.AppImage`, then open it. It is larger because it carries its own copy of GTK and WebKitGTK; the `.sources.txt` file next to it on the release page says where to get their source code.
 
 Then open **pop_OUT** from your app launcher. pop_OUT never checks for updates on its own (it makes no network requests), so download a new release to update. The packages install the MIT license, [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) (the license and copyright notices of every Rust library in the program) under `/usr/share/doc/pop-out/` (the .rpm puts the license in `/usr/share/licenses/pop-out/`).
 
@@ -64,3 +64,5 @@ npm run build
 When `src-tauri/Cargo.lock` changes, run `npm run licenses` (it needs cargo) and commit the new `THIRD_PARTY_LICENSES.md`. It copies each Rust library's license, copyright and NOTICE files from the crates cargo downloaded. `npm test` fails while the file lists different crates than `Cargo.lock`, and CI runs `npm run licenses -- --check` to catch any other difference.
 
 The build writes a `.deb`, an `.rpm` and an AppImage to `src-tauri/target/release/bundle/` (`deb/`, `rpm/` and `appimage/`). Each package works on the CPU architecture it was built on. Building the AppImage downloads Tauri's packaging tools from GitHub; the app itself never goes online.
+
+The AppImage carries unmodified copies of the build system's libraries, most of them under the LGPL. After `npm run build`, `npm run appimage-sources` checks that it also carries every license text their copyright notices name (from `src-tauri/packaging/common-licenses/`), and writes `<AppImage>.sources.txt` next to it: the exact source package and version of every bundled library, with a link to its source code. CI runs it and attaches the list to each release.

@@ -122,11 +122,23 @@ test('the release workflow publishes every Linux package', (t) => {
     return;
   }
   const text = readFileSync(workflow, 'utf8');
-  for (const kind of ['deb/*.deb', 'rpm/*.rpm', 'appimage/*.AppImage']) {
+  for (const kind of ['deb/*.deb', 'rpm/*.rpm', 'appimage/*.AppImage', 'appimage/*.sources.txt']) {
     assert.ok(text.includes('desktop/src-tauri/target/release/bundle/' + kind), kind);
   }
-  for (const name of ["'*.deb'", "'*.rpm'", "'*.AppImage'"]) {
+  for (const name of ["'*.deb'", "'*.rpm'", "'*.AppImage'", "'*.AppImage.sources.txt'"]) {
     assert.ok(text.includes('-name ' + name), name);
+  }
+  // The AppImage's LGPL libraries need their source offer: the list must be made after the build.
+  const build = text.indexOf('run: npm run build');
+  const sources = text.indexOf('run: npm run appimage-sources');
+  assert.ok(build > 0 && sources > build, 'npm run appimage-sources runs after npm run build');
+});
+
+test('the notices tell AppImage users where the licenses and the source code are', () => {
+  const notices = readFileSync(fromTauri('../THIRD_PARTY_NOTICES.md'), 'utf8');
+  const appImage = notices.split('### In the AppImage')[1].split('\n## ')[0];
+  for (const words of ['usr/share/common-licenses/', 'LGPL-2.1', '.sources.txt', 'https://github.com/adnanbkz/pop_OUT/releases', '--appimage-help']) {
+    assert.ok(appImage.includes(words), words);
   }
 });
 

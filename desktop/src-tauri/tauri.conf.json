@@ -63,7 +63,29 @@
         "files": {
           "/usr/share/doc/pop-out/LICENSE": "../LICENSE",
           "/usr/share/doc/pop-out/THIRD_PARTY_NOTICES.md": "../THIRD_PARTY_NOTICES.md",
-          "/usr/share/doc/pop-out/THIRD_PARTY_LICENSES.md": "../THIRD_PARTY_LICENSES.md"
+          "/usr/share/doc/pop-out/THIRD_PARTY_LICENSES.md": "../THIRD_PARTY_LICENSES.md",
+          "/usr/share/common-licenses/Apache-2.0": "packaging/common-licenses/Apache-2.0",
+          "/usr/share/common-licenses/Artistic": "packaging/common-licenses/Artistic",
+          "/usr/share/common-licenses/BSD": "packaging/common-licenses/BSD",
+          "/usr/share/common-licenses/CC0-1.0": "packaging/common-licenses/CC0-1.0",
+          "/usr/share/common-licenses/GFDL": "packaging/common-licenses/GFDL-1.3",
+          "/usr/share/common-licenses/GFDL-1.2": "packaging/common-licenses/GFDL-1.2",
+          "/usr/share/common-licenses/GFDL-1.3": "packaging/common-licenses/GFDL-1.3",
+          "/usr/share/common-licenses/GPL": "packaging/common-licenses/GPL-3",
+          "/usr/share/common-licenses/GPL-1": "packaging/common-licenses/GPL-1",
+          "/usr/share/common-licenses/GPL-1.0": "packaging/common-licenses/GPL-1",
+          "/usr/share/common-licenses/GPL-2": "packaging/common-licenses/GPL-2",
+          "/usr/share/common-licenses/GPL-2.0": "packaging/common-licenses/GPL-2",
+          "/usr/share/common-licenses/GPL-3": "packaging/common-licenses/GPL-3",
+          "/usr/share/common-licenses/GPL-3.0": "packaging/common-licenses/GPL-3",
+          "/usr/share/common-licenses/LGPL": "packaging/common-licenses/LGPL-3",
+          "/usr/share/common-licenses/LGPL-2": "packaging/common-licenses/LGPL-2",
+          "/usr/share/common-licenses/LGPL-2.0": "packaging/common-licenses/LGPL-2",
+          "/usr/share/common-licenses/LGPL-2.1": "packaging/common-licenses/LGPL-2.1",
+          "/usr/share/common-licenses/LGPL-3": "packaging/common-licenses/LGPL-3",
+          "/usr/share/common-licenses/LGPL-3.0": "packaging/common-licenses/LGPL-3",
+          "/usr/share/common-licenses/MPL-1.1": "packaging/common-licenses/MPL-1.1",
+          "/usr/share/common-licenses/MPL-2.0": "packaging/common-licenses/MPL-2.0"
         }
       }
     }

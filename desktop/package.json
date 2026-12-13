@@ -5,7 +5,8 @@
   "scripts": {
     "test": "node --test tests/*.test.mjs",
     "build": "tauri build -- --locked",
-    "licenses": "node scripts/third-party-licenses.mjs"
+    "licenses": "node scripts/third-party-licenses.mjs",
+    "appimage-sources": "node scripts/appimage-sources.mjs"
   },
   "devDependencies": {
     "@tauri-apps/cli": "2.13.0"
