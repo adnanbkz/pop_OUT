@@ -1,0 +1,14 @@
+{
+  "extDescription": {
+    "message": "一个小巧、完全本地运行的专注计时器。当你陷入自动驾驶模式时，你的伙伴会跳出来提醒你。",
+    "description": "扩展程序的说明，显示在浏览器的扩展程序列表和应用商店中。"
+  },
+  "focusPetCommand": {
+    "message": "伙伴弹出时，跳到它的按钮",
+    "description": "键盘快捷键的说明，显示在浏览器的扩展程序快捷键页面中。"
+  },
+  "togglePauseCommand": {
+    "message": "暂停或继续专注计时",
+    "description": "键盘快捷键的说明，显示在浏览器的扩展程序快捷键页面中。"
+  }
+}

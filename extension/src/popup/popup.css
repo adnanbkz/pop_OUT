@@ -1,12 +1,16 @@
 :root {
   --bg: #ffffff; --fg: #111827; --muted: #6b7280; --line: #e5e7eb; --accent: #111827; --accent-fg: #fff;
-  --ok: #16a34a; --bad: #dc2626; --warn: #ca8a04;
+  /* Darker green and amber than Tailwind's 600s: small status text needs 4.5:1 on white. */
+  --ok: #15803d; --bad: #dc2626; --warn: #a16207;
   color-scheme: light dark;
 }
 @media (prefers-color-scheme: dark) {
-  :root { --bg: #111827; --fg: #f9fafb; --muted: #9ca3af; --line: #374151; --accent: #f9fafb; --accent-fg: #111827; }
+  :root { --bg: #111827; --fg: #f9fafb; --muted: #9ca3af; --line: #374151; --accent: #f9fafb; --accent-fg: #111827;
+    --ok: #16a34a; --bad: #f87171; --warn: #ca8a04; }
 }
 * { box-sizing: border-box; }
+/* "hidden" must win over the display set by a class (button.wide is display: block). */
+[hidden] { display: none !important; }
 body { width: 300px; margin: 0; padding: 14px; background: var(--bg); color: var(--fg);
   font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
 header { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
@@ -14,12 +18,14 @@ h1 { font-size: 16px; margin: 0; }
 h2 { font-size: 16px; margin: 4px 0; text-align: center; }
 .status { margin: 0; font-size: 12px; color: var(--muted); }
 .status.focus { color: var(--ok); } .status.distracted { color: var(--bad); } .status.paused { color: var(--warn); }
+.reason { margin: 2px 0 0; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 label { display: block; margin-bottom: 10px; font-size: 12px; color: var(--muted); }
 input, select { display: block; width: 100%; margin-top: 4px; padding: 8px 10px; font: inherit; color: var(--fg);
   background: transparent; border: 1px solid var(--line); border-radius: 8px; }
 button { font: inherit; border: 1px solid var(--line); background: transparent; color: var(--fg);
   border-radius: 999px; padding: 8px 14px; cursor: pointer; }
 button.primary { width: 100%; background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+button.wide { display: block; width: 100%; margin: 0 0 10px; font-size: 13px; overflow-wrap: anywhere; }
 .buttons { display: flex; gap: 8px; justify-content: center; }
 .task { text-align: center; font-weight: 600; margin: 0 0 8px; overflow-wrap: anywhere; }
 .ring { position: relative; width: 150px; height: 150px; margin: 4px auto 12px; }
@@ -31,5 +37,21 @@ button.primary { width: 100%; background: var(--accent); color: var(--accent-fg)
 .ringText strong { font-size: 26px; font-variant-numeric: tabular-nums; }
 .ringText small { color: var(--muted); }
 .warn { font-size: 12px; color: var(--warn); }
+.tip { margin: 10px 0 0; font-size: 12px; color: var(--muted); }
+button.link { padding: 0; border: 0; border-radius: 0; font-size: 12px; color: var(--muted); text-decoration: underline; }
+button:disabled { opacity: .5; cursor: not-allowed; }
+.summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 4px 0 12px; text-align: center; }
+.summary div { border: 1px solid var(--line); border-radius: 10px; padding: 6px 4px; }
+.summary dt { font-size: 11px; color: var(--muted); }
+.summary dd { margin: 0; font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.week { margin: 14px 0 0; }
+.week figcaption { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+.bars { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; align-items: end; }
+.bar { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.bar span { width: 100%; height: 36px; display: flex; align-items: flex-end; }
+.bar i { display: block; width: 100%; min-height: 2px; border-radius: 3px; background: var(--line); }
+.bar i.some { background: var(--ok); }
+.bar small { font-size: 10px; color: var(--muted); }
+.bar.today small { color: var(--fg); font-weight: 600; }
 footer { margin-top: 12px; text-align: center; font-size: 12px; }
 footer a { color: var(--muted); }

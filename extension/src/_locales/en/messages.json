@@ -1,0 +1,14 @@
+{
+  "extDescription": {
+    "message": "A tiny, local-only focus timer. Your pet pops out when you slip into autopilot.",
+    "description": "Extension description shown in the browser's extension list and in the stores."
+  },
+  "focusPetCommand": {
+    "message": "Move to your pet's buttons when it pops out",
+    "description": "Keyboard shortcut description, shown in the browser's extension shortcuts page."
+  },
+  "togglePauseCommand": {
+    "message": "Pause or resume the focus timer",
+    "description": "Keyboard shortcut description, shown in the browser's extension shortcuts page."
+  }
+}

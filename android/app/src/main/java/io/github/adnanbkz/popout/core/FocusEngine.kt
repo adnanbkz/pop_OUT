@@ -5,14 +5,26 @@ import io.github.adnanbkz.popout.model.BlockMode
 import io.github.adnanbkz.popout.model.DailyStat
 import io.github.adnanbkz.popout.model.FocusSession
 import io.github.adnanbkz.popout.model.OverlayMessage
+import io.github.adnanbkz.popout.model.PersistedState
 import io.github.adnanbkz.popout.model.Preset
 import io.github.adnanbkz.popout.model.SessionSummary
 import io.github.adnanbkz.popout.model.Settings
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
+
+/**
+ * One reading of the two clocks. [wallMs] is the normal clock (dates, summaries, Android's usage
+ * events). [elapsedMs] is the monotonic clock: it never jumps when the user changes the time, so
+ * every duration in the engine is measured with it.
+ */
+data class TimePoint(val wallMs: Long, val elapsedMs: Long)
+
+/** The user brought [pkg] to the front at [atWallMs] (from Android's usage events). */
+data class ForegroundChange(val pkg: String, val atWallMs: Long)
 
 sealed interface TickEffect {
     data class ShowOverlay(val message: OverlayMessage) : TickEffect
@@ -38,9 +50,10 @@ data class TickResult(
     val addedFocusedSec: Int
 )
 
+/** One day of the chart. The weekday name is formatted by the UI, in the app's language. */
 data class DayBarPoint(
     val dateKey: String,
-    val dayShort: String,
+    val date: LocalDate,
     val focusedSec: Int,
     val sessions: Int
 )
@@ -52,24 +65,37 @@ data class InsightsSummary(
     val weekFocusedSec: Int,
     val weekBlocks: Int,
     val bars: List<DayBarPoint>,
-    val topDistractions: List<Pair<String, Int>>
+    val topDistractions: List<Pair<String, Int>>,
+    /** The day with the most focus in the kept history (at least a minute), or null. */
+    val bestDay: DayBarPoint? = null,
+    /** How many of the last 7 days had at least a minute of focus. */
+    val activeDaysThisWeek: Int = 0
 )
 
 object FocusEngine {
+
+    /** How often to look at the foreground app while on task. Shield modes react faster. */
+    const val GENTLE_CHECK_MS = 10_000L
+    const val SHIELD_CHECK_MS = 5_000L
+    /** While off task (or on a blocked app) check often enough to notice the user coming back. */
+    const val OFF_TASK_CHECK_MS = 5_000L
 
     fun startSession(
         task: String,
         presetId: String,
         durationMin: Int,
-        nowMs: Long
+        now: TimePoint,
+        tracking: Boolean = true
     ): FocusSession = FocusSession(
         active = true,
         task = task.trim(),
         presetId = presetId,
         durationSec = max(1, durationMin) * 60,
-        startedAtMs = nowMs,
+        startedAtMs = now.wallMs,
         focusedSec = 0,
-        lastTickAtMs = nowMs,
+        lastTickElapsedMs = now.elapsedMs,
+        lastTickWallMs = now.wallMs,
+        tracking = tracking,
         currentPkg = ShieldValidator.SELF_PACKAGE,
         currentAppLabel = "pop_OUT",
         currentCategory = AppCategory.SELF,
@@ -77,45 +103,139 @@ object FocusEngine {
         completedSummary = null
     )
 
-    fun stopSessionEarly(session: FocusSession, nowMs: Long): FocusSession {
-        val summary = SessionSummary(
-            task = session.task,
-            presetId = session.presetId,
-            focusedSec = session.focusedSec,
-            goalSec = session.durationSec,
-            distractCount = session.distractCount,
-            blockedCount = session.blockedCount,
-            completedAtMs = nowMs,
-            reachedGoal = session.focusedSec >= session.durationSec
-        )
+    /**
+     * Ends the session without reaching the goal. Call it on a session whose time was just banked
+     * (see [stopSession]); otherwise the seconds since the last tick would be lost.
+     */
+    fun stopSessionEarly(session: FocusSession, now: TimePoint): FocusSession {
+        val summary = summaryOf(session, session.focusedSec, now, session.focusedSec >= session.durationSec)
         return session.copy(
             active = false,
             completed = true,
             completedSummary = summary,
-            offTaskSinceMs = null,
+            offTaskSinceElapsedMs = null,
             allowOncePkg = null,
-            breakUntilMs = 0L
+            breakUntilElapsedMs = 0L
         )
     }
 
-    fun startBreak(session: FocusSession, nowMs: Long, breakMinutes: Int = 5): FocusSession =
+    /**
+     * Banks the time since the last tick, then ends the session. If that last bit of time reaches
+     * the goal, the session counts as completed (the result then carries [TickEffect.SessionCompleted]).
+     */
+    fun stopSession(
+        session: FocusSession,
+        preset: Preset,
+        settings: Settings,
+        petName: String,
+        now: TimePoint,
+        changes: List<ForegroundChange> = emptyList(),
+        tracking: Boolean = session.tracking,
+        screenInteractive: Boolean = true
+    ): TickResult {
+        if (!session.active) return TickResult(session, emptyList(), 0)
+        val banked = evaluateTick(
+            session, preset, settings, petName, null, null, screenInteractive, now,
+            changes = changes, tracking = tracking, quiet = true
+        )
+        if (!banked.session.active) return banked
+        return TickResult(stopSessionEarly(banked.session, now), banked.effects, banked.addedFocusedSec)
+    }
+
+    /** Starts a break on a session whose time was just banked (see [beginBreak]). */
+    fun startBreak(session: FocusSession, now: TimePoint, breakMinutes: Int = 5): FocusSession =
         session.copy(
-            breakUntilMs = nowMs + breakMinutes * 60_000L,
-            offTaskSinceMs = null,
-            lastNudgeAtMs = null,
+            breakUntilElapsedMs = now.elapsedMs + breakMinutes * 60_000L,
+            lastTickElapsedMs = now.elapsedMs,
+            lastTickWallMs = now.wallMs,
+            offTaskSinceElapsedMs = null,
+            lastNudgeElapsedMs = null,
             nudgeCountForCurrentPkg = 0
         )
 
-    fun endBreak(session: FocusSession, nowMs: Long): FocusSession =
-        session.copy(breakUntilMs = 0L, lastTickAtMs = nowMs)
+    /** Banks the focus time before the break, then starts it. */
+    fun beginBreak(
+        session: FocusSession,
+        preset: Preset,
+        settings: Settings,
+        petName: String,
+        now: TimePoint,
+        changes: List<ForegroundChange> = emptyList(),
+        tracking: Boolean = session.tracking,
+        breakMinutes: Int = 5
+    ): TickResult {
+        if (!session.active) return TickResult(session, emptyList(), 0)
+        val banked = evaluateTick(
+            session, preset, settings, petName, null, null, true, now,
+            changes = changes, tracking = tracking, quiet = true
+        )
+        if (!banked.session.active) return banked
+        return TickResult(startBreak(banked.session, now, breakMinutes), banked.effects, banked.addedFocusedSec)
+    }
 
+    /** Ends a break early. The break itself is never focus time. */
+    fun endBreak(session: FocusSession, now: TimePoint): FocusSession =
+        session.copy(
+            breakUntilElapsedMs = 0L,
+            lastTickElapsedMs = max(session.lastTickElapsedMs, now.elapsedMs),
+            lastTickWallMs = now.wallMs,
+            focusCarryMs = 0
+        )
+
+    /** Lets [packageName] count as allowed until the user has opened it and then left it. */
     fun allowOnce(session: FocusSession, packageName: String): FocusSession =
         session.copy(
             allowOncePkg = packageName.lowercase(),
-            offTaskSinceMs = null,
-            lastNudgeAtMs = null,
+            offTaskSinceElapsedMs = null,
+            lastNudgeElapsedMs = null,
             nudgeCountForCurrentPkg = 0
         )
+
+    /**
+     * The screen was off (or we otherwise couldn't watch): start counting again from [now] without
+     * crediting the time in between.
+     */
+    fun pauseForGap(session: FocusSession, now: TimePoint): FocusSession =
+        if (!session.active) session else session.copy(
+            lastTickElapsedMs = now.elapsedMs,
+            lastTickWallMs = now.wallMs,
+            focusCarryMs = 0,
+            offTaskSinceElapsedMs = null
+        )
+
+    /**
+     * True when a saved session was written during the current boot, so its monotonic timestamps
+     * are still meaningful. Uses Android's boot counter when known, else compares the two clocks.
+     */
+    fun isSameBoot(saved: FocusSession, now: TimePoint, currentBootCount: Int): Boolean {
+        if (saved.bootCount >= 0 && currentBootCount >= 0) return saved.bootCount == currentBootCount
+        if (now.elapsedMs < saved.lastTickElapsedMs) return false
+        val elapsedGap = now.elapsedMs - saved.lastTickElapsedMs
+        val wallGap = now.wallMs - saved.lastTickWallMs
+        return abs(wallGap - elapsedGap) < 60_000L
+    }
+
+    /**
+     * Brings back a session saved to disk after the app was killed or the phone restarted.
+     * Same boot: keep it as is; the next tick works out what the gap was worth (gaps longer than
+     * the idle pause are never credited). After a reboot the monotonic clock restarted, so the time
+     * the phone was off is never credited and a running break keeps its real end time.
+     */
+    fun restoreSession(saved: FocusSession, now: TimePoint, sameBoot: Boolean): FocusSession {
+        if (!saved.active || sameBoot) return saved
+        val wallGap = max(0L, now.wallMs - saved.lastTickWallMs)
+        val shift = now.elapsedMs - (saved.lastTickElapsedMs + wallGap)
+        val breakUntil = if (saved.breakUntilElapsedMs > 0L) saved.breakUntilElapsedMs + shift else 0L
+        return saved.copy(
+            lastTickElapsedMs = now.elapsedMs,
+            lastTickWallMs = now.wallMs,
+            focusCarryMs = 0,
+            breakUntilElapsedMs = if (breakUntil > now.elapsedMs) breakUntil else 0L,
+            offTaskSinceElapsedMs = null,
+            lastNudgeElapsedMs = null,
+            nudgeCountForCurrentPkg = 0
+        )
+    }
 
     fun classifyPackage(
         packageName: String?,
@@ -134,15 +254,58 @@ object FocusEngine {
         return AppCategory.NEUTRAL
     }
 
+    /**
+     * Whether time on an app of [category] moves the timer. Allowed apps and pop_OUT always do.
+     * An app that isn't in the profile (NEUTRAL, which includes the launcher, system screens,
+     * calls and keyboards) only counts when the profile opts in with [Preset.countOtherApps];
+     * otherwise it pauses the timer, without a nudge. Distractions and blocked apps never count.
+     */
+    fun earnsCredit(category: AppCategory, preset: Preset): Boolean = when (category) {
+        AppCategory.SELF, AppCategory.ALLOW -> true
+        AppCategory.NEUTRAL -> preset.countOtherApps
+        AppCategory.DISTRACT, AppCategory.BLOCKED -> false
+    }
+
+    /**
+     * A profile entry matches whole parts of a package name, so "com.google.android.apps.docs"
+     * covers "com.google.android.apps.docs.editors.sheets" and "youtube" covers
+     * "com.google.android.youtube", but "docs" no longer matches "com.example.googledocs".
+     */
+    internal fun matchesPackage(pkg: String, token: String): Boolean =
+        pkg == token || pkg.startsWith("$token.") || pkg.endsWith(".$token") || pkg.contains(".$token.")
+
     private fun matchesAny(pkg: String, patterns: List<String>): Boolean {
         for (raw in patterns) {
-            val token = raw.trim().lowercase()
+            val token = packageToken(raw)
             if (token.isEmpty()) continue
-            if (pkg == token || pkg.contains(token)) return true
+            if (matchesPackage(pkg, token)) return true
         }
         return false
     }
 
+    private fun packageToken(raw: String): String = raw.trim().lowercase().trim('.')
+
+    /**
+     * Whether App Shield has anything to send the user back from: the profile blocks (not just
+     * nudges) and lists at least one app. With an empty list no app is ever [AppCategory.BLOCKED].
+     */
+    fun blocksAnyApp(preset: Preset): Boolean =
+        preset.blockMode != BlockMode.GENTLE && preset.blockApps.any { packageToken(it).isNotEmpty() }
+
+    private fun normalize(pkg: String?): String? = pkg?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
+
+    /**
+     * Advances the session to [now].
+     *
+     * The time since the last tick is split at every app switch in [changes] (from Android's usage
+     * events), and only the parts that [earnsCredit] are credited. So checking less
+     * often doesn't make the timer less accurate. Without [changes], [foregroundPkg] is taken as the
+     * app in front for the whole window.
+     *
+     * [tracking] false means pop_OUT can't see apps (no Usage Access): every screen-on second counts
+     * and is remembered as unverified. [quiet] banks time without nudging (used right before a stop
+     * or a break).
+     */
     fun evaluateTick(
         session: FocusSession,
         preset: Preset,
@@ -151,66 +314,157 @@ object FocusEngine {
         foregroundPkg: String?,
         foregroundLabel: String?,
         screenInteractive: Boolean,
-        nowMs: Long
+        now: TimePoint,
+        changes: List<ForegroundChange> = emptyList(),
+        tracking: Boolean = session.tracking,
+        quiet: Boolean = false
     ): TickResult {
         if (!session.active) {
             return TickResult(session = session, effects = emptyList(), addedFocusedSec = 0)
         }
 
-        val effects = mutableListOf<TickEffect>()
-        val rawDeltaMs = max(0L, nowMs - session.lastTickAtMs)
-        val rawDeltaSec = (rawDeltaMs / 1000L).toInt()
-        val effectiveTickAt = if (rawDeltaSec > 0) session.lastTickAtMs + rawDeltaSec * 1000L else session.lastTickAtMs
+        val windowStart = session.lastTickElapsedMs
+        val windowEnd = now.elapsedMs
+        // A break is never focus time, even when it ended somewhere inside this window.
+        val creditFrom = max(windowStart, session.breakUntilElapsedMs)
+        val watchedMs = windowEnd - creditFrom
 
-        // Screen off or huge sleep/doze gap -> never bank idle/sleep time or fire nudges
-        if (!screenInteractive || rawDeltaSec > settings.idlePauseSec) {
-            val next = session.copy(
-                lastTickAtMs = nowMs,
-                offTaskSinceMs = null
-            )
-            return TickResult(session = next, effects = emptyList(), addedFocusedSec = 0)
+        // Screen off, a clock that ran backwards, or an unwatched gap longer than the idle pause
+        // (deep sleep, the app was killed): we can't know what happened, so none of it counts.
+        if (!screenInteractive || windowEnd < windowStart || watchedMs > settings.idlePauseSec * 1000L) {
+            var paused = pauseForGap(session, now)
+            val latest = normalize(changes.lastOrNull()?.pkg)
+            if (tracking && latest != null && latest != normalize(session.currentPkg)) {
+                // "Allow once" stays only if the user is in that app now; anywhere else they may
+                // have used it while we weren't watching.
+                val allowOnce = session.allowOncePkg?.lowercase()?.takeIf { it == latest }
+                paused = paused.copy(
+                    currentPkg = latest,
+                    currentAppLabel = foregroundLabel?.takeIf { it.isNotBlank() } ?: AppCatalog.labelFor(latest),
+                    currentCategory = classifyPackage(latest, preset, allowOnce),
+                    allowOncePkg = allowOnce,
+                    lastNudgeElapsedMs = null,
+                    nudgeCountForCurrentPkg = 0
+                )
+            }
+            return TickResult(session = paused.copy(tracking = tracking), effects = emptyList(), addedFocusedSec = 0)
         }
 
-        val normalizedPkg = foregroundPkg?.trim()?.lowercase() ?: session.currentPkg
-        val label = foregroundLabel?.takeIf { it.isNotBlank() }
-            ?: normalizedPkg?.let { AppCatalog.labelFor(it) }
-            ?: "pop_OUT"
+        // 1. Walk the window app by app and add up the on-task time.
+        var pkg = normalize(session.currentPkg)
+        // "Allow once" can be granted while another app is in front (the pet's button over pop_OUT,
+        // where App Shield sent the user), so it waits for the user to open that app. It ends only
+        // when they leave it, below.
+        var allowOnce = session.allowOncePkg?.lowercase()
+        var switchedAt: Long? = null
+        var onTaskMs = 0L
 
-        // Clear allowOnce as soon as user leaves the temporarily allowed package
-        val activeAllowOnce = if (
-            session.allowOncePkg != null &&
-            normalizedPkg != null &&
-            normalizedPkg != session.allowOncePkg.lowercase()
-        ) {
-            null
+        if (!tracking) {
+            onTaskMs = max(0L, watchedMs)
         } else {
-            session.allowOncePkg
+            val points: List<Pair<String?, Long>> = when {
+                changes.isNotEmpty() -> changes.map { c ->
+                    normalize(c.pkg) to windowEnd - (now.wallMs - c.atWallMs)
+                }
+                foregroundPkg != null -> listOf(normalize(foregroundPkg) to windowStart)
+                else -> emptyList()
+            }
+            var segStart = windowStart
+            for ((p, rawAt) in points) {
+                if (p == null || p == pkg) continue
+                val at = rawAt.coerceIn(segStart, windowEnd)
+                onTaskMs += onTaskMsIn(pkg, preset, allowOnce, segStart, at, creditFrom)
+                // Leaving the app that was allowed once ends that permission.
+                if (allowOnce != null && pkg == allowOnce) allowOnce = null
+                pkg = p
+                segStart = at
+                switchedAt = at
+            }
+            onTaskMs += onTaskMsIn(pkg, preset, allowOnce, segStart, windowEnd, creditFrom)
         }
 
-        val onBreak = session.breakUntilMs > nowMs
-        val category = classifyPackage(normalizedPkg, preset, activeAllowOnce)
-        val pkgChanged = normalizedPkg != session.currentPkg
+        // 2. Turn it into whole seconds, carrying the remainder to the next tick.
+        val remainingSec = max(0, session.durationSec - session.focusedSec)
+        val totalMs = session.focusCarryMs + onTaskMs
+        val creditSec = min((totalMs / 1000L).toInt(), remainingSec)
+        val carryMs = if (creditSec < remainingSec) (totalMs - creditSec * 1000L).toInt() else 0
+        val newFocusedSec = session.focusedSec + creditSec
 
-        // 1. Break mode: no focus credit, no nudges, no blocks
-        if (onBreak) {
-            val next = session.copy(
-                lastTickAtMs = effectiveTickAt,
-                allowOncePkg = activeAllowOnce,
-                currentPkg = normalizedPkg,
-                currentAppLabel = label,
-                currentCategory = category,
-                offTaskSinceMs = null
+        val category = if (tracking) classifyPackage(pkg, preset, allowOnce) else session.currentCategory
+        val label = foregroundLabel?.takeIf { it.isNotBlank() }
+            ?: session.currentAppLabel.takeIf { pkg == normalize(session.currentPkg) }
+            ?: pkg?.let { AppCatalog.labelFor(it) }
+            ?: "pop_OUT"
+        val pkgChanged = switchedAt != null
+        val nowEl = now.elapsedMs
+
+        val base = session.copy(
+            focusedSec = newFocusedSec,
+            focusCarryMs = carryMs,
+            untrackedSec = session.untrackedSec + if (tracking) 0 else creditSec,
+            lastTickElapsedMs = windowEnd,
+            lastTickWallMs = now.wallMs,
+            tracking = tracking,
+            allowOncePkg = allowOnce,
+            currentPkg = pkg,
+            currentAppLabel = label,
+            currentCategory = category
+        )
+        val effects = mutableListOf<TickEffect>()
+
+        // 3. Goal reached: completion wins over everything else.
+        if (newFocusedSec >= session.durationSec) {
+            val summary = summaryOf(base, newFocusedSec, now, reachedGoal = true)
+            val doneLine = CompanionBrain.react(
+                lang = settings.lang,
+                kind = CompanionBrain.EventKind.DONE,
+                task = session.task,
+                mins = max(1, newFocusedSec / 60),
+                pct = 100,
+                pet = petName,
+                variantSeed = (now.wallMs / 1000L).toInt()
             )
-            return TickResult(session = next, effects = emptyList(), addedFocusedSec = 0)
+            val doneMsg = OverlayMessage(
+                mood = doneLine.mood,
+                title = doneLine.title,
+                body = doneLine.body,
+                showActions = false,
+                createdAtMs = now.wallMs
+            )
+            effects += TickEffect.SessionCompleted(summary, doneMsg)
+            val completedSession = base.copy(
+                active = false,
+                allowOncePkg = null,
+                offTaskSinceElapsedMs = null,
+                nudgeCountForCurrentPkg = 0,
+                lastMilestone = 100,
+                breakUntilElapsedMs = 0L,
+                completed = true,
+                completedSummary = summary
+            )
+            return TickResult(session = completedSession, effects = effects, addedFocusedSec = creditSec)
         }
 
-        // 2. Blocked app enforcement (SOFT_APP or STRICT_SHIELD)
-        if (category == AppCategory.BLOCKED && normalizedPkg != null) {
-            val shouldThrottle = !pkgChanged &&
-                session.lastNudgeAtMs != null &&
-                (nowMs - session.lastNudgeAtMs) < 3_500L
+        val pct = if (session.durationSec > 0) (newFocusedSec * 100) / session.durationSec else 0
+        val milestoneTarget = when {
+            pct >= 75 && session.lastMilestone < 75 -> 75
+            pct >= 50 && session.lastMilestone < 50 -> 50
+            pct >= 25 && session.lastMilestone < 25 -> 25
+            else -> session.lastMilestone
+        }
 
-            if (!shouldThrottle) {
+        // 4. On a break: no nudges, no blocks.
+        if (session.isOnBreak(nowEl)) {
+            val next = base.copy(offTaskSinceElapsedMs = null, lastMilestone = milestoneTarget)
+            return TickResult(session = next, effects = emptyList(), addedFocusedSec = creditSec)
+        }
+
+        // 5. Blocked app enforcement (SOFT_APP or STRICT_SHIELD)
+        if (tracking && category == AppCategory.BLOCKED && pkg != null) {
+            val lastNudge = if (pkgChanged) null else session.lastNudgeElapsedMs
+            val shouldThrottle = lastNudge != null && (nowEl - lastNudge) < 3_500L
+
+            if (!quiet && !shouldThrottle) {
                 val line = CompanionBrain.react(
                     lang = settings.lang,
                     kind = CompanionBrain.EventKind.BLOCKED,
@@ -223,57 +477,51 @@ object FocusEngine {
                     mood = line.mood,
                     title = line.title,
                     body = line.body,
-                    pkg = normalizedPkg,
+                    pkg = pkg,
                     showActions = true,
-                    createdAtMs = nowMs
+                    createdAtMs = now.wallMs
                 )
                 effects += TickEffect.RecordBlock
-                effects += TickEffect.EnforceAppShield(
-                    packageName = normalizedPkg,
-                    appLabel = label,
-                    message = msg
-                )
-                val next = session.copy(
-                    lastTickAtMs = effectiveTickAt,
-                    allowOncePkg = activeAllowOnce,
-                    currentPkg = normalizedPkg,
-                    currentAppLabel = label,
-                    currentCategory = category,
+                effects += TickEffect.EnforceAppShield(packageName = pkg, appLabel = label, message = msg)
+                val next = base.copy(
                     blockedCount = session.blockedCount + 1,
-                    offTaskSinceMs = nowMs,
-                    lastNudgeAtMs = nowMs,
-                    nudgeCountForCurrentPkg = session.nudgeCountForCurrentPkg + 1
+                    offTaskSinceElapsedMs = switchedAt ?: nowEl,
+                    lastNudgeElapsedMs = nowEl,
+                    nudgeCountForCurrentPkg = (if (pkgChanged) 0 else session.nudgeCountForCurrentPkg) + 1,
+                    lastMilestone = milestoneTarget
                 )
-                return TickResult(session = next, effects = effects, addedFocusedSec = 0)
+                return TickResult(session = next, effects = effects, addedFocusedSec = creditSec)
             }
 
-            val next = session.copy(
-                lastTickAtMs = effectiveTickAt,
-                allowOncePkg = activeAllowOnce,
-                currentPkg = normalizedPkg,
-                currentAppLabel = label,
-                currentCategory = category
+            val next = base.copy(
+                offTaskSinceElapsedMs = if (pkgChanged) switchedAt else (session.offTaskSinceElapsedMs ?: nowEl),
+                lastNudgeElapsedMs = lastNudge,
+                nudgeCountForCurrentPkg = if (pkgChanged) 0 else session.nudgeCountForCurrentPkg,
+                lastMilestone = milestoneTarget
             )
-            return TickResult(session = next, effects = emptyList(), addedFocusedSec = 0)
+            return TickResult(session = next, effects = emptyList(), addedFocusedSec = creditSec)
         }
 
-        // 3. Distracting app -> grace delay + repeat nudges
-        if (category == AppCategory.DISTRACT && normalizedPkg != null) {
-            val offSince = if (pkgChanged || session.offTaskSinceMs == null) nowMs else session.offTaskSinceMs
-            val elapsedOffMs = nowMs - offSince
+        // 6. Distracting app -> grace delay + repeat nudges
+        if (tracking && category == AppCategory.DISTRACT && pkg != null) {
+            val offSince = when {
+                pkgChanged -> switchedAt ?: nowEl
+                else -> session.offTaskSinceElapsedMs ?: nowEl
+            }
+            val elapsedOffMs = nowEl - offSince
             val graceMs = max(1, settings.graceSec) * 1000L
             val repeatMs = max(10, settings.repeatSec) * 1000L
 
             var nextDistractCount = session.distractCount
-            var nextLastNudge = if (pkgChanged) null else session.lastNudgeAtMs
+            var nextLastNudge = if (pkgChanged) null else session.lastNudgeElapsedMs
             var nextNudgeCount = if (pkgChanged) 0 else session.nudgeCountForCurrentPkg
 
             val shouldFireFirst = nextNudgeCount == 0 && elapsedOffMs >= graceMs
             val shouldFireRepeat = nextNudgeCount > 0 &&
                 nextLastNudge != null &&
-                (nowMs - nextLastNudge) >= repeatMs
+                (nowEl - nextLastNudge) >= repeatMs
 
-            if (shouldFireFirst || shouldFireRepeat) {
+            if (!quiet && (shouldFireFirst || shouldFireRepeat)) {
                 val kind = when (nextNudgeCount) {
                     0 -> CompanionBrain.EventKind.GENTLE
                     1 -> CompanionBrain.EventKind.FIRM
@@ -292,41 +540,34 @@ object FocusEngine {
                         mood = line.mood,
                         title = line.title,
                         body = line.body,
-                        pkg = normalizedPkg,
+                        pkg = pkg,
                         showActions = true,
-                        createdAtMs = nowMs
+                        createdAtMs = now.wallMs
                     )
                 )
                 if (shouldFireFirst) {
                     nextDistractCount += 1
                     effects += TickEffect.RecordDistraction(label)
                 }
-                nextLastNudge = nowMs
+                nextLastNudge = nowEl
                 nextNudgeCount += 1
             }
 
-            val next = session.copy(
-                lastTickAtMs = effectiveTickAt,
-                allowOncePkg = activeAllowOnce,
-                currentPkg = normalizedPkg,
-                currentAppLabel = label,
-                currentCategory = category,
-                offTaskSinceMs = offSince,
-                lastNudgeAtMs = nextLastNudge,
+            val next = base.copy(
+                offTaskSinceElapsedMs = offSince,
+                lastNudgeElapsedMs = nextLastNudge,
                 nudgeCountForCurrentPkg = nextNudgeCount,
-                distractCount = nextDistractCount
+                distractCount = nextDistractCount,
+                lastMilestone = milestoneTarget
             )
-            return TickResult(session = next, effects = effects, addedFocusedSec = 0)
+            return TickResult(session = next, effects = effects, addedFocusedSec = creditSec)
         }
 
-        // 4. On-task (SELF, ALLOW, or NEUTRAL): credit focused time
+        // 7. On task, or paused on an app outside the profile (NEUTRAL): no nudge either way.
         val wasOffTaskWithNudge = session.currentCategory == AppCategory.DISTRACT &&
             session.nudgeCountForCurrentPkg > 0
 
-        val creditSec = min(rawDeltaSec, max(0, session.durationSec - session.focusedSec))
-        val newFocusedSec = session.focusedSec + creditSec
-
-        if (wasOffTaskWithNudge) {
+        if (!quiet && tracking && wasOffTaskWithNudge) {
             val backLine = CompanionBrain.react(
                 lang = settings.lang,
                 kind = CompanionBrain.EventKind.BACK,
@@ -341,66 +582,12 @@ object FocusEngine {
                     title = backLine.title,
                     body = backLine.body,
                     showActions = false,
-                    createdAtMs = nowMs
+                    createdAtMs = now.wallMs
                 )
             )
         }
 
-        // Check goal completion
-        if (newFocusedSec >= session.durationSec) {
-            val summary = SessionSummary(
-                task = session.task,
-                presetId = session.presetId,
-                focusedSec = newFocusedSec,
-                goalSec = session.durationSec,
-                distractCount = session.distractCount,
-                blockedCount = session.blockedCount,
-                completedAtMs = nowMs,
-                reachedGoal = true
-            )
-            val doneLine = CompanionBrain.react(
-                lang = settings.lang,
-                kind = CompanionBrain.EventKind.DONE,
-                task = session.task,
-                mins = max(1, newFocusedSec / 60),
-                pct = 100,
-                pet = petName,
-                variantSeed = (nowMs / 1000L).toInt()
-            )
-            val doneMsg = OverlayMessage(
-                mood = doneLine.mood,
-                title = doneLine.title,
-                body = doneLine.body,
-                showActions = false,
-                createdAtMs = nowMs
-            )
-            effects += TickEffect.SessionCompleted(summary, doneMsg)
-            val completedSession = session.copy(
-                active = false,
-                focusedSec = newFocusedSec,
-                lastTickAtMs = effectiveTickAt,
-                allowOncePkg = null,
-                currentPkg = normalizedPkg,
-                currentAppLabel = label,
-                currentCategory = category,
-                offTaskSinceMs = null,
-                nudgeCountForCurrentPkg = 0,
-                lastMilestone = 100,
-                completed = true,
-                completedSummary = summary
-            )
-            return TickResult(session = completedSession, effects = effects, addedFocusedSec = creditSec)
-        }
-
-        // Check 25 / 50 / 75% milestones
-        val pct = if (session.durationSec > 0) (newFocusedSec * 100) / session.durationSec else 0
-        val milestoneTarget = when {
-            pct >= 75 && session.lastMilestone < 75 -> 75
-            pct >= 50 && session.lastMilestone < 50 -> 50
-            pct >= 25 && session.lastMilestone < 25 -> 25
-            else -> session.lastMilestone
-        }
-        if (milestoneTarget > session.lastMilestone) {
+        if (!quiet && milestoneTarget > session.lastMilestone) {
             val line = CompanionBrain.react(
                 lang = settings.lang,
                 kind = CompanionBrain.EventKind.MILESTONE,
@@ -416,47 +603,84 @@ object FocusEngine {
                     title = line.title,
                     body = line.body,
                     showActions = false,
-                    createdAtMs = nowMs
+                    createdAtMs = now.wallMs
                 )
             )
         }
 
-        val next = session.copy(
-            focusedSec = newFocusedSec,
-            lastTickAtMs = effectiveTickAt,
-            allowOncePkg = activeAllowOnce,
-            currentPkg = normalizedPkg,
-            currentAppLabel = label,
-            currentCategory = category,
-            offTaskSinceMs = null,
+        val next = base.copy(
+            offTaskSinceElapsedMs = null,
+            lastNudgeElapsedMs = null,
             nudgeCountForCurrentPkg = 0,
             lastMilestone = milestoneTarget
         )
         return TickResult(session = next, effects = effects, addedFocusedSec = creditSec)
     }
 
+    private fun onTaskMsIn(
+        pkg: String?,
+        preset: Preset,
+        allowOnce: String?,
+        from: Long,
+        to: Long,
+        creditFrom: Long
+    ): Long {
+        val start = max(from, creditFrom)
+        if (to <= start) return 0L
+        return if (earnsCredit(classifyPackage(pkg, preset, allowOnce), preset)) to - start else 0L
+    }
+
+    private fun summaryOf(
+        session: FocusSession,
+        focusedSec: Int,
+        now: TimePoint,
+        reachedGoal: Boolean
+    ) = SessionSummary(
+        task = session.task,
+        presetId = session.presetId,
+        focusedSec = focusedSec,
+        goalSec = session.durationSec,
+        distractCount = session.distractCount,
+        blockedCount = session.blockedCount,
+        completedAtMs = now.wallMs,
+        reachedGoal = reachedGoal,
+        untrackedSec = session.untrackedSec
+    )
+
     /**
-     * Computes the exact next wake-up delay (in milliseconds) for the deadline-driven
-     * session service so it avoids wasteful 1-second polling while still hitting grace,
-     * repeat-nudge, break, milestone, and session-completion deadlines precisely.
+     * How long the session service may sleep before the next check (monotonic milliseconds).
+     * It wakes exactly at break ends, nudge deadlines, milestones, the goal and the moment the
+     * "N min left" text changes; otherwise it waits a few seconds between app checks. Accuracy
+     * doesn't depend on this, because each tick credits the window app by app.
      */
     fun nextWakeDelayMs(
         session: FocusSession,
         preset: Preset,
         settings: Settings,
-        hasUsageStatsPermission: Boolean,
-        nowMs: Long
+        nowElapsedMs: Long
     ): Long {
         if (!session.active) return 0L
 
-        val remainingGoalMs = max(1_000L, (session.durationSec - session.focusedSec) * 1_000L)
-
-        // During a timed break, sleep straight until the break ends
-        if (session.breakUntilMs > nowMs) {
-            return max(1_000L, session.breakUntilMs - nowMs)
+        // During a timed break, sleep straight until the break ends (breaks are never credited).
+        if (session.isOnBreak(nowElapsedMs)) {
+            return max(1_000L, session.breakUntilElapsedMs - nowElapsedMs)
         }
 
-        // Compute exact next milestone or goal deadline
+        // A window longer than the idle pause counts as a gap and earns nothing, so while time is
+        // being counted never sleep anywhere near that long.
+        val maxWatchedMs = max(1_000L, settings.idlePauseSec * 1_000L / 2)
+        return min(countingWakeDelayMs(session, preset, settings, nowElapsedMs), maxWatchedMs)
+    }
+
+    private fun countingWakeDelayMs(
+        session: FocusSession,
+        preset: Preset,
+        settings: Settings,
+        nowElapsedMs: Long
+    ): Long {
+
+        val remainingSec = max(0, session.durationSec - session.focusedSec)
+        val remainingGoalMs = max(1_000L, remainingSec * 1_000L - session.focusCarryMs)
         val nextMilestonePct = when {
             session.lastMilestone < 25 -> 25
             session.lastMilestone < 50 -> 50
@@ -464,37 +688,61 @@ object FocusEngine {
             else -> 100
         }
         val milestoneTargetSec = ((session.durationSec * nextMilestonePct) + 99) / 100
-        val milestoneDelayMs = max(1_000L, (milestoneTargetSec - session.focusedSec) * 1_000L)
-        var deadlineMs = min(remainingGoalMs, milestoneDelayMs)
+        val milestoneDelayMs = max(1_000L, (milestoneTargetSec - session.focusedSec) * 1_000L - session.focusCarryMs)
+        // The notification shows whole minutes left; wake when that number changes.
+        val minuteChangeMs = max(1_000L, (((remainingSec - 1) % 60) + 1) * 1_000L - session.focusCarryMs)
+        val deadlineMs = min(min(remainingGoalMs, milestoneDelayMs), minuteChangeMs)
 
-        // Without UsageStats access, no foreground app switches can be read — wake strictly on goal/milestone deadline!
-        if (!hasUsageStatsPermission) {
-            return min(deadlineMs, max(15_000L, settings.idlePauseSec * 500L))
-        }
+        // Timer only: there are no apps to watch, so only the deadlines matter.
+        if (!session.tracking) return deadlineMs
 
-        // If currently on a distracting app, wake at the exact grace or repeat-nudge deadline
-        if (session.currentCategory == AppCategory.DISTRACT && session.offTaskSinceMs != null) {
+        if (session.currentCategory == AppCategory.DISTRACT) {
+            val offSince = session.offTaskSinceElapsedMs ?: nowElapsedMs
             val graceMs = max(1, settings.graceSec) * 1_000L
             val repeatMs = max(10, settings.repeatSec) * 1_000L
             val nudgeDeadline = if (session.nudgeCountForCurrentPkg == 0) {
-                max(500L, (session.offTaskSinceMs + graceMs) - nowMs)
+                max(500L, (offSince + graceMs) - nowElapsedMs)
             } else {
-                val last = session.lastNudgeAtMs ?: nowMs
-                max(1_000L, (last + repeatMs) - nowMs)
+                val last = session.lastNudgeElapsedMs ?: nowElapsedMs
+                max(1_000L, (last + repeatMs) - nowElapsedMs)
             }
-            return min(deadlineMs, min(nudgeDeadline, 3_000L))
+            // Time doesn't move while off task, so the minute/goal deadlines don't apply.
+            return min(nudgeDeadline, OFF_TASK_CHECK_MS)
         }
+        if (session.currentCategory == AppCategory.BLOCKED) return OFF_TASK_CHECK_MS
 
-        // On-task with UsageStats enabled: use a low-power adaptive ceiling (no 1s busy loop)
-        val appCheckCeilingMs = when (preset.blockMode) {
-            BlockMode.GENTLE -> 6_000L
-            BlockMode.SOFT_APP, BlockMode.STRICT_SHIELD -> 3_000L
+        val appCheckMs = when (preset.blockMode) {
+            BlockMode.GENTLE -> GENTLE_CHECK_MS
+            BlockMode.SOFT_APP, BlockMode.STRICT_SHIELD -> SHIELD_CHECK_MS
         }
-        return min(deadlineMs, appCheckCeilingMs)
+        // Paused on an app outside the profile: no time moves, so only watch for the next switch.
+        if (!earnsCredit(session.currentCategory, preset)) return appCheckMs
+        return min(deadlineMs, appCheckMs)
     }
 
     fun dateKeyFor(nowMs: Long, zoneId: ZoneId = ZoneId.systemDefault()): String =
         Instant.ofEpochMilli(nowMs).atZone(zoneId).toLocalDate().toString()
+
+    /** Days of focus history kept on the phone, today included. Older days are deleted. */
+    const val HISTORY_DAYS = 90
+
+    /**
+     * Drops days older than [HISTORY_DAYS] (and unreadable keys). The history includes which
+     * distracting apps were opened each day, so it shouldn't grow forever. Returns the same map
+     * when nothing is dropped, so callers can tell whether to save.
+     */
+    fun pruneStats(stats: Map<String, DailyStat>, today: LocalDate): Map<String, DailyStat> {
+        val oldest = today.minusDays((HISTORY_DAYS - 1).toLong())
+        val kept = stats.filterKeys { key ->
+            val date = runCatching { LocalDate.parse(key) }.getOrNull()
+            date != null && !date.isBefore(oldest)
+        }
+        return if (kept.size == stats.size) stats else kept
+    }
+
+    /** "Delete focus history": daily totals, streak, distractions and the last summary go; the rest stays. */
+    fun withoutHistory(state: PersistedState): PersistedState =
+        state.copy(stats = emptyMap(), lastSessionSummary = null)
 
     fun addFocusToStats(
         stats: Map<String, DailyStat>,
@@ -563,10 +811,9 @@ object FocusEngine {
             st?.distractions?.forEach { (app, c) ->
                 distractAgg[app] = (distractAgg[app] ?: 0) + c
             }
-            val shortLabel = d.dayOfWeek.name.take(2).lowercase().replaceFirstChar { it.uppercaseChar() }
             bars += DayBarPoint(
                 dateKey = key,
-                dayShort = shortLabel,
+                date = d,
                 focusedSec = sec,
                 sessions = st?.sessionsCompleted ?: 0
             )
@@ -577,6 +824,15 @@ object FocusEngine {
             .take(5)
             .map { it.key to it.value }
 
+        val best = stats.values
+            .filter { it.focusedSec >= 60 }
+            .maxWithOrNull(compareBy<DailyStat> { it.focusedSec }.thenBy { it.dateKey })
+            ?.let { st ->
+                runCatching { LocalDate.parse(st.dateKey) }.getOrNull()?.let { date ->
+                    DayBarPoint(st.dateKey, date, st.focusedSec, st.sessionsCompleted)
+                }
+            }
+
         return InsightsSummary(
             todayFocusedSec = todayStat?.focusedSec ?: 0,
             todaySessions = todayStat?.sessionsCompleted ?: 0,
@@ -584,9 +840,19 @@ object FocusEngine {
             weekFocusedSec = weekFocused,
             weekBlocks = weekBlocks,
             bars = bars,
-            topDistractions = topDistractions
+            topDistractions = topDistractions,
+            bestDay = best,
+            activeDaysThisWeek = bars.count { it.focusedSec >= 60 }
         )
     }
+
+    /**
+     * The floating pet's pill: whole minutes left, rounded up, like the notification. The service
+     * wakes exactly when this changes, so the pill is always right without ticking every second
+     * (a mm:ss pill only refreshed every 10-60 s looked frozen).
+     */
+    fun formatPillMinutes(remainingSec: Int, minSuffix: String): String =
+        "${(remainingSec.coerceAtLeast(0) + 59) / 60} $minSuffix"
 
     fun formatDurationMmSs(totalSec: Int): String {
         val clamped = max(0, totalSec)

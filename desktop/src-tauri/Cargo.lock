@@ -2321,12 +2321,14 @@ dependencies = [
 
 [[package]]
 name = "pop-out-desktop"
-version = "0.1.2"
+version = "0.3.0"
 dependencies = [
+ "dbus",
  "serde",
  "tauri",
  "tauri-build",
  "wayland-client",
+ "wayland-protocols",
  "wayland-protocols-wlr",
  "x11rb",
 ]

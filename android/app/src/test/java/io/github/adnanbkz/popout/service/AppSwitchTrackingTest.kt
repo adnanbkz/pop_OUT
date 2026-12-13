@@ -1,0 +1,198 @@
+package io.github.adnanbkz.popout.service
+
+import android.app.AppOpsManager
+import android.app.usage.UsageEvents
+import android.app.usage.UsageStatsManager
+import android.content.Context
+import android.os.Looper
+import android.os.Process
+import androidx.test.core.app.ApplicationProvider
+import io.github.adnanbkz.popout.core.FocusEngine
+import io.github.adnanbkz.popout.core.ShieldValidator
+import io.github.adnanbkz.popout.core.TickEffect
+import io.github.adnanbkz.popout.core.TickResult
+import io.github.adnanbkz.popout.core.TimePoint
+import io.github.adnanbkz.popout.data.LocalStore
+import io.github.adnanbkz.popout.data.StateCodec
+import io.github.adnanbkz.popout.model.AppCategory
+import io.github.adnanbkz.popout.model.FocusSession
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+
+/**
+ * A running session played through the real checks: Android's usage events (through Robolectric's
+ * usage service), the window AppRuntime reads, and the engine. The test moves both clocks, so
+ * minutes pass in an instant.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class AppSwitchTrackingTest {
+
+    private val context = ApplicationProvider.getApplicationContext<Context>()
+    private val usage = shadowOf(context.getSystemService(UsageStatsManager::class.java))
+
+    private val self = ShieldValidator.SELF_PACKAGE
+    // In the default "Code" profile YouTube is a distraction and TikTok is blocked (App Shield).
+    private val youtube = "com.google.android.youtube"
+    private val tiktok = "com.zhiliaoapp.musically"
+
+    private var clock = TimePoint(wallMs = 1_800_000_000_000L, elapsedMs = 50_000_000L)
+
+    @Before
+    fun setUp() {
+        AppRuntime.resetForTest()
+        AppRuntime.clock = { clock }
+        // Usage Access granted, so the session watches apps.
+        shadowOf(context.getSystemService(AppOpsManager::class.java)).setMode(
+            AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), context.packageName, AppOpsManager.MODE_ALLOWED
+        )
+    }
+
+    @After
+    fun cleanUp() = AppRuntime.resetForTest()
+
+    private fun advance(ms: Long) {
+        clock = TimePoint(clock.wallMs + ms, clock.elapsedMs + ms)
+    }
+
+    /** The user brings [pkg] to the front now. */
+    private fun open(pkg: String) {
+        @Suppress("DEPRECATION")
+        usage.addEvent(pkg, clock.wallMs, UsageEvents.Event.MOVE_TO_FOREGROUND)
+    }
+
+    /** pop_OUT starts (or is brought back after being killed) with [session] running. */
+    private fun launchWith(session: FocusSession) {
+        LocalStore(context).save(StateCodec.defaultState().copy(runningSession = session))
+        AppRuntime.ensureInit(context)
+        assertTrue(AppRuntime.session.value.active)
+    }
+
+    private fun tick(): TickResult = runBlocking { AppRuntime.runTick(context)!! }
+
+    /** How long the session service would sleep now. */
+    private fun nextWake(): Long = FocusEngine.nextWakeDelayMs(
+        AppRuntime.session.value, AppRuntime.sessionPreset(), AppRuntime.state.value.settings, clock.elapsedMs
+    )
+
+    /** Runs the service's checks, each after the sleep it asks for, until [ms] have passed. */
+    private fun checksFor(ms: Long): List<TickResult> {
+        val results = mutableListOf<TickResult>()
+        val end = clock.elapsedMs + ms
+        while (clock.elapsedMs < end) {
+            advance(nextWake())
+            results += tick()
+        }
+        return results
+    }
+
+    private fun session() = AppRuntime.session.value
+
+    private fun startedOnPopOut(): FocusSession {
+        open(self)
+        advance(1_000)
+        return FocusEngine.startSession("Essay", "code", durationMin = 25, now = clock)
+    }
+
+    // --- Codex P1 on PR #21: a switch early in a break fell outside the events read at its end ---
+
+    @Test
+    fun aDistractionOpenedEarlyInABreakIsSeenWhenTheBreakEnds() {
+        launchWith(FocusEngine.startBreak(startedOnPopOut(), clock))
+        // The service sleeps through the whole 5-minute break, longer than the usual read-back.
+        assertEquals(300_000L, nextWake())
+
+        advance(10_000)
+        open(youtube)
+        advance(290_000)
+        tick()
+        assertEquals(youtube, session().currentPkg)
+        assertEquals(AppCategory.DISTRACT, session().currentCategory)
+
+        // The user stays on YouTube: no focus time, and the pet speaks up.
+        val later = checksFor(60_000)
+        assertEquals(0, session().focusedSec)
+        assertTrue(later.any { r -> r.effects.any { it is TickEffect.ShowOverlay } })
+        assertEquals(1, session().distractCount)
+    }
+
+    @Test
+    fun aBlockedAppOpenedEarlyInABreakIsShieldedWhenTheBreakEnds() {
+        launchWith(FocusEngine.startBreak(startedOnPopOut(), clock))
+        advance(10_000)
+        open(tiktok)
+        advance(290_000)
+        val atEnd = tick()
+        assertEquals(AppCategory.BLOCKED, session().currentCategory)
+        assertTrue(atEnd.effects.any { it is TickEffect.EnforceAppShield })
+        assertEquals(0, session().focusedSec)
+    }
+
+    @Test
+    fun anAppOpenedLongBeforeAGapIsStillTheOneInFront() {
+        // pop_OUT was killed a minute after the user opened YouTube, and comes back 20 minutes later.
+        launchWith(startedOnPopOut().copy(focusedSec = 300))
+        advance(60_000)
+        open(youtube)
+        advance(20 * 60_000L)
+        tick()
+        assertEquals(youtube, session().currentPkg)
+        assertEquals(AppCategory.DISTRACT, session().currentCategory)
+        checksFor(60_000)
+        assertEquals(300, session().focusedSec)
+    }
+
+    // --- Codex P2 on PR #21: "Allow once" tapped over pop_OUT was dropped before the user went back ---
+
+    @Test
+    fun allowOnceTappedAfterAppShieldLetsTheUserBackIntoThatApp() {
+        launchWith(startedOnPopOut())
+        advance(1_000)
+        open(tiktok)
+        advance(5_000)
+        assertTrue(tick().effects.any { it is TickEffect.EnforceAppShield })
+        // App Shield brings pop_OUT to the front, and the user taps "Allow once" on the pet.
+        advance(1_000)
+        open(self)
+        advance(2_000)
+        allowOnce(tiktok)
+        assertEquals(self, session().currentPkg)
+
+        // Back to TikTok: allowed this time.
+        advance(2_000)
+        open(tiktok)
+        advance(5_000)
+        val back = tick()
+        assertFalse(back.effects.any { it is TickEffect.EnforceAppShield })
+        assertEquals(AppCategory.ALLOW, session().currentCategory)
+
+        // Leaving TikTok uses the permission up; the next visit is shielded again.
+        advance(3_000)
+        open(self)
+        advance(2_000)
+        open(tiktok)
+        advance(5_000)
+        assertTrue(tick().effects.any { it is TickEffect.EnforceAppShield })
+        assertEquals(AppCategory.BLOCKED, session().currentCategory)
+    }
+
+    /** The pet's "Allow once" button: banks the time first on a background read, then grants. */
+    private fun allowOnce(pkg: String) {
+        AppRuntime.allowOnce(pkg)
+        val deadline = System.currentTimeMillis() + 5_000
+        while (session().allowOncePkg != pkg && System.currentTimeMillis() < deadline) {
+            shadowOf(Looper.getMainLooper()).idle()
+            Thread.sleep(5)
+        }
+        assertEquals(pkg, session().allowOncePkg)
+    }
+}

@@ -33,6 +33,8 @@ function copyStatic(dir, manifest) {
   cpSync('src/popup/popup.css', `${dir}/popup/popup.css`);
   cpSync('src/options/options.html', `${dir}/options/options.html`);
   cpSync('src/options/options.css', `${dir}/options/options.css`);
+  // The browser and the stores read the description and shortcut names from here (en, zh_CN, es, ar, fr).
+  cpSync('src/_locales', `${dir}/_locales`, { recursive: true });
   cpSync('icons', `${dir}/icons`, { recursive: true });
   cpSync('pets', `${dir}/pets`, { recursive: true });
   writeFileSync(`${dir}/manifest.json`, JSON.stringify(manifest, null, 2));
@@ -54,7 +56,9 @@ for (const target of targets) {
     bundle: true,
     format: 'iife',
     target: ['chrome116', 'firefox121', 'safari16'],
-    minify: !watch,
+    // Mozilla's reviewers read the code they approve, so the Add-ons package is bundled but
+    // not minified: names, layout and structure stay as in src/. See BUILDING.md.
+    minify: !watch && target !== 'firefox-amo',
     legalComments: 'none',
     logLevel: 'info',
   };

@@ -130,9 +130,9 @@ public enum CompanionBrain {
         let cleanTask = task.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             ? I18n.t(lang, "nav_focus")
             : task.trimmingCharacters(in: .whitespacesAndNewlines)
-        let cleanApp = app.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            ? "App"
-            : app.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedApp = app.trimmingCharacters(in: .whitespacesAndNewlines)
+        let appFallback = I18n.t(lang, "nudge_app_fallback")
+        let cleanApp = trimmedApp.isEmpty ? appFallback : trimmedApp
 
         let rawTitle = titles[lang]?[kind] ?? titles[.en]![kind]!
         let pool = bodies[lang]?[kind] ?? bodies[.en]![kind]!
@@ -140,12 +140,16 @@ public enum CompanionBrain {
         let rawBody = pool[idx]
 
         func fill(_ template: String) -> String {
-            template
+            let filled = template
                 .replacingOccurrences(of: "{app}", with: cleanApp)
                 .replacingOccurrences(of: "{task}", with: cleanTask)
                 .replacingOccurrences(of: "{mins}", with: String(mins))
                 .replacingOccurrences(of: "{pct}", with: String(pct))
                 .replacingOccurrences(of: "{pet}", with: pet)
+            // The fallback ("that app") is lowercase so it reads well mid-sentence;
+            // capitalize it when a line starts with it. Real app names are left as typed.
+            guard trimmedApp.isEmpty, filled.hasPrefix(appFallback) else { return filled }
+            return filled.prefix(1).uppercased() + filled.dropFirst()
         }
 
         return Line(mood: mood, title: fill(rawTitle), body: fill(rawBody))

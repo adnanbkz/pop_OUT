@@ -1,0 +1,264 @@
+// The timer's rules, as plain functions: no browser calls, no clock of their own.
+//
+// background.ts reads the browser (active tab, idle state, the time), asks these
+// functions what the session looks like now, then does what the answer says:
+// save it, set or clear alarms, show the pet. Because nothing here touches the
+// browser, tests can replay a whole session (hours of it, sleeps included)
+// with a fake clock in a few milliseconds.
+import type { Event } from './brain';
+import { hostOf, isFileUrl, isNeutralUrl, matchesAny } from './match';
+import type { Preset, PresetRules, Session, Settings, Status } from './types';
+
+/** Browsers don't fire an alarm sooner than 30 s after it is set (Chrome 120+ for published extensions). */
+export const MIN_ALARM_MS = 30_000;
+/** Extra time an alarm may need to wake the background on a busy machine. */
+export const LATE_MARGIN_MS = 30_000;
+/** While you stay on a distracting site, the pet comes back this often. */
+export const RENUDGE_MS = 2 * 60_000;
+/** An indefinite pause ("Pause" in the popup) is stored as this end time. */
+export const FOREVER = Number.MAX_SAFE_INTEGER;
+
+/** What the user is looking at right now, as read by background.ts. */
+export interface Context {
+  url: string;
+  windowFocused: boolean;
+  idle: boolean;
+  /** The active tab, when the browser says. */
+  tabId?: number;
+}
+
+export interface StepResult {
+  session: Session;
+  /** What the pet should say, in order. Usually empty. */
+  pops: Event[];
+}
+
+export function newSession(cmd: { task: string; goalMin: number }, preset: Preset, now: number): Session {
+  return {
+    presetId: preset.id,
+    task: cmd.task.trim() || '…',
+    goalMin: Math.max(1, Math.min(600, Math.round(cmd.goalMin) || 25)),
+    focusedMs: 0,
+    status: 'neutral',
+    since: now,
+    lastTick: now,
+    startedAt: now,
+    currentHost: '',
+    distractions: {},
+    streakNudges: 0,
+    totalNudges: 0,
+    comebacks: 0,
+    lastMilestone: 0,
+    pausedUntil: null,
+    done: false,
+    preset: { sites: [...preset.sites], countOutsideBrowser: preset.countOutsideBrowser },
+    nudgeAt: null,
+    checkAt: null,
+  };
+}
+
+/**
+ * The preset as it is in Settings now, so edits apply straight away.
+ * If it was deleted, the copy taken at start keeps the session working.
+ */
+export function rulesFor(session: Session, settings: Settings): PresetRules | undefined {
+  const live = settings.presets.find((p) => p.id === session.presetId);
+  return live ? { sites: [...live.sites], countOutsideBrowser: live.countOutsideBrowser } : session.preset;
+}
+
+/** A page of one of the allowed sites: where the work is. */
+export function isWorkUrl(url: string, rules: PresetRules | undefined): boolean {
+  return !!rules && !isNeutralUrl(url) && matchesAny(url, rules.sites);
+}
+
+export function decideStatus(session: Session, rules: PresetRules | undefined, ctx: Context, now: number): Status {
+  if (session.pausedUntil !== null && session.pausedUntil > now) return 'paused';
+  if (ctx.idle) return 'idle';
+  if (!rules) return 'neutral';
+  if (!ctx.windowFocused) return rules.countOutsideBrowser ? 'focus' : 'neutral';
+  if (isNeutralUrl(ctx.url)) return 'neutral';
+  const allowed = isWorkUrl(ctx.url, rules);
+  // A local file (a PDF, notes) has no site name. It counts when an allowed pattern names its
+  // folder; otherwise it's neutral, because pop_OUT can't tell a lecture PDF from a meme.
+  if (isFileUrl(ctx.url)) return allowed ? 'focus' : 'neutral';
+  return allowed ? 'focus' : 'distracted';
+}
+
+/**
+ * Focus time earned since the last check.
+ *
+ * While you're focused there is always an alarm due within about a minute (checkAt).
+ * If far more time than that has passed, the alarm couldn't ring: the computer was
+ * asleep or the browser was suspended. Then we only count up to the moment the alarm
+ * was due (the most you could have worked before the machine slept), never the hours
+ * of sleep.
+ */
+export function creditableMs(session: Session, now: number): number {
+  if (session.status !== 'focus') return 0;
+  const gap = Math.max(0, now - session.lastTick);
+  const due = session.checkAt != null ? Math.max(0, session.checkAt - session.lastTick) : 60_000;
+  // The browser may fire an alarm up to 30 s after it was set even if it was due sooner.
+  const latest = Math.max(due, MIN_ALARM_MS) + LATE_MARGIN_MS;
+  return gap <= latest ? gap : due;
+}
+
+/**
+ * When to look at the timer again: the moment the badge's "minutes left" drops,
+ * the next 25 % milestone, or the goal, whichever comes first. Only while focused:
+ * in every other status the timer stands still, so nothing needs to wake up.
+ */
+export function nextCheckAt(session: Session, now: number): number | null {
+  if (session.done || session.status !== 'focus') return null;
+  const goalMs = session.goalMin * 60_000;
+  const left = goalMs - session.focusedMs;
+  if (left <= 0) return now;
+  // In the last minute, aim straight at the goal. A check in between would push the next
+  // one 30 s further (the browser's minimum), and the goal would be reached late.
+  if (left <= 2 * MIN_ALARM_MS) return now + left;
+  const toMinute = left % 60_000 || 60_000;
+  const quarter = goalMs / 4;
+  const toMilestone = (Math.floor(session.focusedMs / quarter) + 1) * quarter - session.focusedMs;
+  return now + Math.min(toMinute, toMilestone);
+}
+
+/**
+ * The names of the distracting sites are only kept while the session runs, so the pet can say
+ * "that's 3 times on youtube.com". Once it's over they have no use, so they're wiped, and so
+ * are the sites allowed for this session only.
+ */
+export function forgetSites(session: Session): Session {
+  return { ...session, distractions: {}, currentHost: '', allowed: [] };
+}
+
+/** The preset's sites plus the ones allowed for this session only (the pet's "Allow" button). */
+export function withAllowed(rules: PresetRules | undefined, session: Session): PresetRules | undefined {
+  if (!rules || !session.allowed?.length) return rules;
+  return { ...rules, sites: [...rules.sites, ...session.allowed] };
+}
+
+/** Bring the session up to date with what the user is doing now. */
+export function step(prev: Session, settings: Settings, ctx: Context, now: number): StepResult {
+  const s = structuredClone(prev);
+  const pops: Event[] = [];
+  if (s.done) return { session: s, pops };
+  const goalMs = s.goalMin * 60_000;
+
+  // 1. Bank the focus time since the last check (never sleep time, see creditableMs).
+  s.focusedMs += creditableMs(s, now);
+  if (s.pausedUntil !== null && s.pausedUntil <= now) s.pausedUntil = null;
+
+  // 2. Work out the new status.
+  const rules = rulesFor(s, settings);
+  if (rules) s.preset = rules;
+  const allowedNow = withAllowed(rules, s);
+  const status = decideStatus(s, allowedNow, ctx, now);
+  const prevStatus = s.status;
+  const host = status === 'distracted' ? hostOf(ctx.url) : '';
+  // lastTick only matters while focused; leaving it alone otherwise means a tab switch
+  // while paused or away changes nothing, so nothing is written to storage.
+  if (prevStatus === 'focus' || status === 'focus') s.lastTick = now;
+  if (status !== prevStatus) s.since = now;
+
+  if (status === 'distracted') {
+    if (prevStatus !== 'distracted' || host !== s.currentHost) {
+      s.distractions[host] = (s.distractions[host] ?? 0) + 1;
+    }
+    // One grace period per streak. Hopping to another distracting site, or through
+    // a new tab, keeps the pending nudge instead of starting the countdown again.
+    if (s.nudgeAt == null) {
+      s.nudgeAt = now + Math.max(MIN_ALARM_MS, settings.graceSeconds * 1000);
+      s.streakNudges = 0;
+    }
+  } else if (status !== 'neutral') {
+    // Back on track, away or paused: the streak is over.
+    if (status === 'focus' && prevStatus !== 'focus' && s.streakNudges > 0) {
+      pops.push({ kind: 'back', task: s.task, leftMin: Math.ceil((goalMs - s.focusedMs) / 60_000) });
+      s.comebacks = (s.comebacks ?? 0) + 1;
+    }
+    s.nudgeAt = null;
+    s.streakNudges = 0;
+  }
+  // A new tab or browser page ("neutral") keeps the streak and its pending nudge as they are.
+  s.status = status;
+  s.currentHost = host;
+  // Remember where you work, so a nudge can take you back there. Only while you're looking at
+  // it: with the browser in the background, the active tab isn't the work (your editor is).
+  if (status === 'focus' && ctx.windowFocused && ctx.tabId !== undefined) {
+    s.workTab = { tabId: ctx.tabId };
+  } else if (status !== 'paused' && s.workTab && ctx.tabId === s.workTab.tabId && !isWorkUrl(ctx.url, allowedNow)) {
+    // The work tab itself moved on (github → youtube in the same tab): it isn't where the work is
+    // any more, so "Take me back" must not lead there. Read from the page, not the status, so
+    // stepping away from the work tab (idle) keeps it. Not during a pause, which writes nothing:
+    // background.ts checks the tab again before a nudge offers it anyway.
+    s.workTab = null;
+  }
+
+  // 3. Milestones and goal.
+  if (s.focusedMs >= goalMs) {
+    Object.assign(s, forgetSites(s));
+    s.workTab = null;
+    s.done = true;
+    s.focusedMs = goalMs;
+    s.nudgeAt = null;
+    s.pausedUntil = null;
+    pops.push({ kind: 'done', task: s.task, goalMin: s.goalMin });
+  } else if (status === 'focus') {
+    const milestone = Math.floor((s.focusedMs / goalMs) * 4); // 0..3
+    if (milestone > s.lastMilestone) {
+      s.lastMilestone = milestone;
+      pops.push({
+        kind: 'milestone',
+        percent: milestone * 25,
+        leftMin: Math.ceil((goalMs - s.focusedMs) / 60_000),
+        task: s.task,
+      });
+    }
+  }
+  s.checkAt = nextCheckAt(s, now);
+  return { session: s, pops };
+}
+
+/**
+ * The nudge alarm rang. Call it on the result of step(), so the status is fresh.
+ * Returns the pet's message if it's really time to pop out.
+ */
+export function nudgeStep(prev: Session, now: number): { session: Session; pop: Event | null } {
+  const s = structuredClone(prev);
+  if (s.done || s.status !== 'distracted') {
+    // Left before the grace period ended (or only reached a new tab): nothing to say.
+    // The streak is kept, so coming back to work still gets a "welcome back".
+    s.nudgeAt = null;
+    return { session: s, pop: null };
+  }
+  // 1 s of slack for clock adjustments; an alarm from an older nudge doesn't count.
+  if (s.nudgeAt == null || s.nudgeAt > now + 1000) return { session: s, pop: null };
+  const pop: Event = {
+    kind: 'distracted',
+    site: s.currentHost,
+    task: s.task,
+    streakNudges: s.streakNudges,
+    visits: s.distractions[s.currentHost] ?? 1,
+    focusedMin: Math.floor(s.focusedMs / 60_000),
+  };
+  s.streakNudges += 1;
+  s.totalNudges += 1;
+  s.nudgeAt = now + RENUDGE_MS;
+  return { session: s, pop };
+}
+
+/** Alarm end times a session needs. null = no alarm. */
+export interface AlarmPlan {
+  check: number | null;
+  nudge: number | null;
+  'break-end': number | null;
+}
+
+export function alarmPlan(session: Session | null): AlarmPlan {
+  const live = session && !session.done ? session : null;
+  const breakEnd = live?.pausedUntil ?? null;
+  return {
+    check: live?.checkAt ?? null,
+    nudge: live?.nudgeAt ?? null,
+    'break-end': breakEnd !== null && breakEnd < FOREVER ? breakEnd : null,
+  };
+}

@@ -1,0 +1,6 @@
+{
+  "buildCommand": "node site/tests/build-pages.mjs _site",
+  "outputDirectory": "_site",
+  "framework": null,
+  "trailingSlash": true
+}

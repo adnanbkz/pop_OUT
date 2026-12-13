@@ -1,6 +1,6 @@
 package io.github.adnanbkz.popout.ui.components
 
-import android.graphics.BitmapFactory
+import android.content.Context
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -23,7 +23,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -41,40 +43,82 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import io.github.adnanbkz.popout.core.AppCatalog
+import io.github.adnanbkz.popout.core.SpriteCadence
+import io.github.adnanbkz.popout.data.SpriteSheets
+import io.github.adnanbkz.popout.data.SpriteSource
 import io.github.adnanbkz.popout.model.Mood
 import io.github.adnanbkz.popout.model.PetDescriptor
 import io.github.adnanbkz.popout.service.AppRuntime
 import io.github.adnanbkz.popout.service.PermissionsHelper
 import io.github.adnanbkz.popout.ui.theme.LocalPopOutPalette
+import io.github.adnanbkz.popout.ui.theme.LocalReducedMotion
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
+import kotlinx.coroutines.withContext
 
+/**
+ * Android's animator duration scale (0 = animations off). Read again whenever the app comes back
+ * to the screen, since it can only change in Android's settings.
+ */
 @Composable
-fun rememberPetSpriteSheet(pet: PetDescriptor): ImageBitmap? {
+fun rememberAnimatorScale(): Float {
     val context = LocalContext.current
-    return remember(pet.id, pet.assetPath, pet.customFileName) {
-        try {
-            val bmp = if (pet.isBuiltIn && pet.assetPath != null) {
-                context.assets.open(pet.assetPath).use { BitmapFactory.decodeStream(it) }
-            } else {
-                val f = AppRuntime.customSpriteFile(pet)
-                if (f != null && f.exists()) BitmapFactory.decodeFile(f.absolutePath) else null
-            }
-            bmp?.asImageBitmap()
-        } catch (_: Exception) {
-            null
-        }
+    var scale by remember { mutableFloatStateOf(readAnimatorScale(context)) }
+    LifecycleResumeEffect(Unit) {
+        scale = readAnimatorScale(context)
+        onPauseOrDispose { }
     }
+    return scale
+}
+
+fun readAnimatorScale(context: Context): Float =
+    android.provider.Settings.Global.getFloat(
+        context.contentResolver,
+        android.provider.Settings.Global.ANIMATOR_DURATION_SCALE,
+        1f
+    )
+
+/**
+ * The pet's sprite sheet, decoded off the main thread just big enough for [displaySize] and shared
+ * with every other view of the same pet (see [SpriteSheets]). Null until it is ready.
+ */
+@Composable
+fun rememberPetSpriteSheet(pet: PetDescriptor, displaySize: Dp): ImageBitmap? {
+    val context = LocalContext.current.applicationContext
+    val framePx = with(LocalDensity.current) { displaySize.roundToPx() }
+    val source = remember(pet.id, pet.assetPath, pet.customFileName) {
+        SpriteSource.of(pet, AppRuntime.customSpriteFile(pet))
+    }
+    val bitmap by produceState(initialValue = source?.let { SpriteSheets.cached(it, framePx) }, source, framePx) {
+        if (source == null) {
+            value = null
+            return@produceState
+        }
+        value = SpriteSheets.cached(source, framePx)
+            ?: withContext(Dispatchers.IO) { SpriteSheets.load(context, source, framePx) }
+    }
+    return remember(bitmap) { bitmap?.asImageBitmap() }
 }
 
 /**
@@ -88,70 +132,70 @@ fun PetSpriteView(
     modifier: Modifier = Modifier,
     size: Dp = 116.dp,
     patTrigger: Int = 0,
-    onPat: (() -> Unit)? = null
+    onPat: (() -> Unit)? = null,
+    /** What a screen reader says for a tappable pet (its name); decorative pets stay silent. */
+    contentDescription: String? = null,
+    /** The action a screen reader announces for a tap ("Pat"). */
+    patLabel: String? = null
 ) {
-    val sheet = rememberPetSpriteSheet(pet)
+    val sheet = rememberPetSpriteSheet(pet, size)
     val palette = LocalPopOutPalette.current
     var frameCol by remember(pet.id) { mutableIntStateOf(0) }
     val bounceAnim = remember { Animatable(0f) }
     val heartProgress = remember { Animatable(1f) }
     val scope = rememberCoroutineScope()
 
-    LaunchedEffect(mood, pet.id) {
-        while (true) {
-            val frameDelay = when (mood) {
-                Mood.CELEBRATE -> 105L
-                Mood.HAPPY -> 125L
-                Mood.ALERT, Mood.ANNOYED -> 135L
-                Mood.IDLE -> 165L
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val reducedMotion = LocalReducedMotion.current
+    LaunchedEffect(mood, pet.id, lifecycleOwner, reducedMotion) {
+        // Animate only while the app is on screen: in the background this loop used to keep
+        // waking the phone several times a second.
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                val wait = SpriteCadence.delayAfterFrame(mood, frameCol, reducedMotion) ?: break
+                delay(wait)
+                frameCol = (frameCol + 1) % 4
             }
-            delay(frameDelay)
-            frameCol = (frameCol + 1) % 4
+        }
+    }
+
+    // A pat: bounce and rising hearts, or with reduced motion just the happy pose for a moment.
+    fun playPat(scope: CoroutineScope) {
+        if (reducedMotion) {
+            scope.launch {
+                heartProgress.snapTo(0f)
+                delay(SpriteCadence.STILL_PAT_MS)
+                heartProgress.snapTo(1f)
+            }
+            return
+        }
+        scope.launch {
+            bounceAnim.snapTo(0f)
+            bounceAnim.animateTo(1f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium))
+            bounceAnim.animateTo(0f, spring(Spring.DampingRatioNoBouncy, Spring.StiffnessMediumLow))
+        }
+        scope.launch {
+            heartProgress.snapTo(0f)
+            heartProgress.animateTo(1f, tween(720))
         }
     }
 
     LaunchedEffect(patTrigger) {
-        if (patTrigger > 0) {
-            launch {
-                bounceAnim.snapTo(0f)
-                bounceAnim.animateTo(
-                    1f,
-                    animationSpec = spring(
-                        dampingRatio = Spring.DampingRatioMediumBouncy,
-                        stiffness = Spring.StiffnessMedium
-                    )
-                )
-                bounceAnim.animateTo(
-                    0f,
-                    animationSpec = spring(
-                        dampingRatio = Spring.DampingRatioNoBouncy,
-                        stiffness = Spring.StiffnessMediumLow
-                    )
-                )
-            }
-            launch {
-                heartProgress.snapTo(0f)
-                heartProgress.animateTo(1f, animationSpec = tween(720))
-            }
-        }
+        if (patTrigger > 0) playPat(this)
     }
 
     val clickableMod = if (onPat != null) {
-        Modifier.clickable(
-            interactionSource = remember { MutableInteractionSource() },
-            indication = null
-        ) {
-            scope.launch {
-                bounceAnim.snapTo(0f)
-                bounceAnim.animateTo(1f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium))
-                bounceAnim.animateTo(0f, spring(Spring.DampingRatioNoBouncy, Spring.StiffnessMediumLow))
+        Modifier
+            .semantics { if (contentDescription != null) this.contentDescription = contentDescription }
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClickLabel = patLabel,
+                role = Role.Button
+            ) {
+                playPat(scope)
+                onPat()
             }
-            scope.launch {
-                heartProgress.snapTo(0f)
-                heartProgress.animateTo(1f, tween(720))
-            }
-            onPat()
-        }
     } else {
         Modifier
     }
@@ -191,7 +235,7 @@ fun PetSpriteView(
 
         // Crisp rising vector hearts on pat
         val hp = heartProgress.value
-        if (hp < 0.99f) {
+        if (hp < 0.99f && !reducedMotion) {
             val alpha = (1f - hp).coerceIn(0f, 1f)
             val heartColor = Color(0xFFF43F5E).copy(alpha = alpha)
             drawVectorHeart(
@@ -312,7 +356,9 @@ fun ChronometerRing(
 fun AppIconBadge(
     packageName: String,
     modifier: Modifier = Modifier,
-    size: Dp = 40.dp
+    size: Dp = 40.dp,
+    /** The app's name for screen readers; null (the usual case) when its name is already shown next to it. */
+    contentDescription: String? = null
 ) {
     val context = LocalContext.current
     val palette = LocalPopOutPalette.current
@@ -323,7 +369,7 @@ fun AppIconBadge(
     if (realIcon != null) {
         Image(
             bitmap = realIcon,
-            contentDescription = packageName,
+            contentDescription = contentDescription,
             modifier = modifier
                 .size(size)
                 .clip(RoundedCornerShape(11.dp))
@@ -336,7 +382,11 @@ fun AppIconBadge(
             modifier = modifier
                 .size(size)
                 .clip(RoundedCornerShape(11.dp))
-                .background(bg),
+                .background(bg)
+                // The monogram ("GH", ">_") means nothing read aloud; say the app's name or nothing.
+                .clearAndSetSemantics {
+                    if (contentDescription != null) this.contentDescription = contentDescription
+                },
             contentAlignment = Alignment.Center
         ) {
             Text(

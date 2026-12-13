@@ -6,6 +6,8 @@ use serde::{Deserialize, Serialize};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 pub mod shield;
+#[cfg(windows)]
+mod toast;
 
 #[cfg(windows)]
 mod win32;
@@ -34,6 +36,13 @@ pub fn now_millis() -> u64 {
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_millis() as u64)
         .unwrap_or(0)
+}
+
+/// Which process the window-title hook should listen to, given the app now in front:
+/// that app, or none when it is pop_OUT itself (its own titles don't matter) or unknown (0).
+#[cfg_attr(not(windows), allow(dead_code))]
+pub(crate) fn title_watch_pid(foreground_pid: u32, own_pid: u32) -> Option<u32> {
+    (foreground_pid != 0 && foreground_pid != own_pid).then_some(foreground_pid)
 }
 
 /// Extract the executable file name (e.g. "Code.exe") from a full Windows or Unix path.
@@ -121,6 +130,110 @@ where
     }
 }
 
+/// OS notifications pop_OUT reacts to. Windows pushes all of them; nothing polls.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(not(windows), allow(dead_code))]
+pub enum SystemEvent {
+    /// The PC is about to sleep or hibernate (ms timestamp).
+    Suspend(u64),
+    /// The PC woke up (ms timestamp).
+    Resume(u64),
+    /// The user is back: moved the mouse after being idle, or unlocked the session.
+    UserReturned,
+    /// Windows is shutting down or signing out. The handler may block briefly to save.
+    EndSession,
+    /// Monitors were added, removed, rearranged or changed resolution.
+    DisplayChanged,
+    /// One of the user's global shortcuts was pressed: the command it stands for (see hotkeys.rs).
+    Hotkey(&'static str),
+}
+
+pub fn start_system_monitor<F>(on_event: F)
+where
+    F: Fn(SystemEvent) + Send + Sync + 'static,
+{
+    #[cfg(windows)]
+    {
+        win32::start_system_monitor(on_event);
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = on_event;
+    }
+}
+
+/// Show a Windows notification (see notify.rs) that leaves Action Center at `expires_at` (Windows
+/// time) or on restart. False when Windows won't show one for pop_OUT (not installed with a Start
+/// menu shortcut, or notifications are off); the pet speaks then.
+pub fn show_toast<F>(app_id: &str, tag: &str, xml: &str, expires_at: i64, on_click: F) -> bool
+where
+    F: Fn(String) + Send + 'static,
+{
+    #[cfg(windows)]
+    {
+        toast::show(app_id, tag, xml, expires_at, on_click)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (app_id, tag, xml, expires_at, on_click);
+        false
+    }
+}
+
+/// Take a Windows notification away (screen and Action Center).
+pub fn remove_toast(app_id: &str, tag: &str) {
+    #[cfg(windows)]
+    {
+        toast::remove(app_id, tag);
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (app_id, tag);
+    }
+}
+
+/// Register the global shortcuts (None removes them). Returns a bit per shortcut Windows refused.
+pub fn set_hotkeys(modifiers: Option<u32>) -> u32 {
+    #[cfg(windows)]
+    {
+        win32::set_hotkeys(modifiers.unwrap_or(0))
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = modifiers;
+        0
+    }
+}
+
+pub fn watch_user_return(enabled: bool) {
+    #[cfg(windows)]
+    {
+        win32::watch_user_return(enabled);
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = enabled;
+    }
+}
+
+/// Added to the "start with Windows" command, so a launch at sign-in starts quietly in the tray
+/// instead of opening the main window over whatever the user is doing.
+pub const AUTOSTART_ARG: &str = "--autostart";
+
+/// The command saved under HKCU\...\Run: the quoted path to pop_OUT plus AUTOSTART_ARG.
+pub fn autostart_command(exe: &str) -> String {
+    format!("\"{exe}\" {AUTOSTART_ARG}")
+}
+
+/// True when Windows started this copy at sign-in (the Run entry above).
+pub fn is_autostart_launch<I, S>(args: I) -> bool
+where
+    I: IntoIterator<Item = S>,
+    S: AsRef<str>,
+{
+    args.into_iter().skip(1).any(|a| a.as_ref() == AUTOSTART_ARG)
+}
+
 pub fn get_autostart() -> bool {
     #[cfg(windows)]
     {
@@ -151,6 +264,42 @@ pub fn record_allowed_window() {
     }
 }
 
+/// Values of Windows' QUERY_USER_NOTIFICATION_STATE that mean "don't pop up now": the PC is
+/// locked or on the screen saver (1), a full-screen app or presentation settings are on (2), a
+/// full-screen game or video runs (3), presentation mode is on (4), or Windows' "quiet time"
+/// (6: the first hour on a new account or after a Windows upgrade, when apps are asked to hold
+/// notifications). Windows uses the same answer to hold back its own notifications.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub(crate) fn notification_state_is_busy(state: i32) -> bool {
+    matches!(state, 1..=4 | 6)
+}
+
+/// True while the user is in a full-screen app, a game or a presentation. Asked only when a
+/// bubble is about to show, never on a timer.
+pub fn user_is_busy() -> bool {
+    #[cfg(windows)]
+    {
+        win32::user_is_busy()
+    }
+    #[cfg(not(windows))]
+    {
+        false
+    }
+}
+
+/// Center of the monitor showing the window in front (the one the user is working in), so a
+/// walking nudge can go where the user is looking. None when Windows can't tell.
+pub fn foreground_monitor_center() -> Option<(i32, i32)> {
+    #[cfg(windows)]
+    {
+        win32::foreground_monitor_center()
+    }
+    #[cfg(not(windows))]
+    {
+        None
+    }
+}
+
 pub fn enforce_window_shield(expected_process: &str, close_app: bool) -> bool {
     #[cfg(windows)]
     {
@@ -166,6 +315,38 @@ pub fn enforce_window_shield(expected_process: &str, close_app: bool) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_launch_at_sign_in_is_recognised_and_starts_quietly() {
+        assert_eq!(
+            autostart_command("C:\\Program Files\\pop_OUT\\pop_OUT.exe"),
+            "\"C:\\Program Files\\pop_OUT\\pop_OUT.exe\" --autostart"
+        );
+        assert!(is_autostart_launch(["pop_OUT.exe", "--autostart"]));
+        assert!(!is_autostart_launch(["pop_OUT.exe"]));
+        assert!(!is_autostart_launch(["--autostart"]), "the program path itself never counts");
+        assert!(!is_autostart_launch(["pop_OUT.exe", "--autostart-now"]));
+    }
+
+    #[test]
+    fn full_screen_presentation_and_lock_screen_count_as_busy() {
+        // QUNS_NOT_PRESENT, QUNS_BUSY, QUNS_RUNNING_D3D_FULL_SCREEN, QUNS_PRESENTATION_MODE,
+        // QUNS_QUIET_TIME
+        for busy in [1, 2, 3, 4, 6] {
+            assert!(notification_state_is_busy(busy), "{busy}");
+        }
+        // QUNS_ACCEPTS_NOTIFICATIONS, QUNS_APP, and an unknown value
+        for free in [5, 7, 0] {
+            assert!(!notification_state_is_busy(free), "{free}");
+        }
+    }
+
+    #[test]
+    fn title_hook_follows_only_the_app_in_front() {
+        assert_eq!(title_watch_pid(4242, 100), Some(4242));
+        assert_eq!(title_watch_pid(100, 100), None);
+        assert_eq!(title_watch_pid(0, 100), None);
+    }
 
     #[test]
     fn extracts_windows_exe_basename() {

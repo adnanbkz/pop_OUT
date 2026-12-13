@@ -1,0 +1,275 @@
+# Privacy policy
+
+*Last updated: 13 December 2026* · [Español](#política-de-privacidad)
+
+pop_OUT is a free, open-source focus companion. **It does not collect, send, sell or share any data.** There is no account, server, analytics, advertising or tracking, and none of the apps makes network requests. Everything pop_OUT knows stays on your device, and you can delete it at any time.
+
+This policy covers every pop_OUT app: the browser extension, the Windows and Linux apps, the Android and iOS apps, and the website with its demo. The source code is public, so you can check every statement here: [github.com/adnanbkz/pop_OUT](https://github.com/adnanbkz/pop_OUT).
+
+## The short version
+
+- pop_OUT reads only what it needs to tell whether you're on your task: the active tab or app, and whether you're away. It reads this on your device and never sends it anywhere.
+- It doesn't keep a browsing history, window titles or your keystrokes in other apps. Where an app counts distractions, it keeps only the name of the app or site and how many times, as described below.
+- Each app keeps your settings and a few focus numbers on your device. The session in progress is deleted when it ends (the browser extension keeps a finished one, without the sites you visited, until you start a new one or restart the browser).
+- Uninstalling deletes everything, except on Windows and Linux, where the data folder can stay (see [Deleting your data](#deleting-your-data)).
+
+## What each app reads, keeps and deletes
+
+### Browser extension (Chrome, Edge, Brave, Firefox)
+
+- **Reads, while a session runs:** the address of the active tab, to compare it with your preset; whether the browser window is in front; and whether you're idle. The popup also reads the active tab's address each time you open it, and *Test pop-up on the current tab* in Settings reads the addresses of the tabs in your window, to show the test on the last web page you used. When a nudge or "Take me back" needs it, the extension also reads the address of the tab you last worked in, to check that it still shows an allowed site. None of these addresses are saved. It can't see incognito or private windows unless you allow that in the browser's extension settings.
+- **Keeps,** in the browser's local extension storage on this device (never synced):
+  - your settings, presets and imported pets, the preset and length you used last, and whether you closed the welcome card and the incognito tip;
+  - the session in progress: task name, goal and time, which preset it uses and a copy of that preset's sites, so it keeps working if you delete the preset. While it runs, it also keeps the names of the distracting sites you open and how many times, so the pet can point out a site you keep going back to; the sites you allowed for this session only; and which tab you last worked in (its number only, never what's in it), for "Take me back";
+  - daily totals for the popup's 7-day chart: focus time, sessions, goals reached, nudges and comebacks. Numbers only, never site names or tasks.
+- **For how long:** the names of the distracting sites, the sites allowed for the session and the work tab are deleted when you reach the goal or stop. Stopping deletes the whole session; a finished one, with its copy of the preset's sites, is deleted when you start a new session or the next time the browser starts. Daily totals are kept for 14 days; older days are dropped when the browser starts or the extension updates, when you open the popup, and when a session is added to the totals.
+- **To delete it:** Settings → General → **Delete daily totals** deletes the totals. Removing the extension deletes everything it saved.
+- **Permissions:**
+  - *Tabs* and *site access*: to see the active tab's address and to draw your pet on the page.
+  - *Idle*: to pause when you step away.
+  - *Alarms*: to wake up only when something is due (the next minute of the timer, a nudge, the end of a break) instead of running all the time.
+  - *Notifications*: a message when the pet can't be drawn on a page, or when you reach your goal or a milestone while the browser is in the background.
+  - *Scripting*: to put the pet's small script into the page you're on when it pops out. That script only draws the pet and its bubble, and listens for Esc to close it; it doesn't read what's on the page.
+  - *Storage*: to keep the data above on your device.
+
+### Windows
+
+- **Reads:**
+  - the app in front (its program name and file path) and its window title, kept only in memory. The title tells it which site is open in a browser tab;
+  - whether you're idle; when your PC sleeps, wakes or is unlocked; and, only while a session is idle, whether the mouse has moved (yes or no: no position, no keystrokes);
+  - whether the PC is locked, a presentation is on, or a full-screen app or game is in front (Windows' own "busy" signal), so good news can wait;
+  - when you open Presets, the apps that are open right now (program names, file paths and window titles), to show them in the app picker. That list isn't saved.
+- **Keeps,** in your user folder (`%APPDATA%\io.github.adnanbkz.popout`):
+  - settings, presets, pets (imported pictures included) and your last five tasks (the name you typed, the preset and the length), so the task box can suggest them and the tray can start the last three again;
+  - daily focus statistics: minutes, finished sessions, nudges, and how many times something pulled you away. A detour is counted under the app's program name (for example Discord), a well-known site (for example YouTube) or an entry from your own lists. Any other web page counts as "Other websites", and other Store apps as "Other apps". Window and tab titles are never saved;
+  - the session in progress, in its own file (`session.json`): task, preset, goal, time, the detour counts above, the apps and well-known sites you allowed for that session, and a timeline of statuses and their lengths. This lets a crash, a restart or an update resume it;
+  - a copy of the main file (`state.json`, everything above except the session) as it was before the last save (`state.json.bak`; right after one of the deletions below, a copy of the new file instead) and, if the main file is ever damaged, that file kept aside (`state.corrupt-….json`) instead of overwritten;
+  - only while Network Block is on, a note of what is blocked (`shield_receipt.json`); and, while Windows shows the administrator prompt to turn it on, the list being applied (`shield_pending_plan.json`), deleted right after (if pop_OUT is closed during that prompt, it is deleted the next time pop_OUT opens).
+
+  Microsoft Edge WebView2, which draws the app's window, keeps its own working files in `%LOCALAPPDATA%\io.github.adnanbkz.popout`.
+- **For how long:** statistics cover the last 60 days on which you focused; older days are dropped. `session.json` is deleted when the session ends. If pop_OUT next opens more than an hour after the session was last saved, the session is added to your statistics and the file is deleted. A leftover `session.json` with nothing to resume (a session already added, or a finished one) is deleted when pop_OUT opens. The note of the block is deleted when the block is removed. `state.json.bak` is replaced at every save that finds a readable `state.json`. A damaged file kept aside stays until you use **Reset local history** or delete it yourself. If saving `state.json`, `session.json` or the note of the block (`shield_receipt.json`) fails or is cut short, its temporary file (`….tmp`) is deleted right away, or the next time pop_OUT opens.
+- **To delete it:** Insights → **Reset local history** deletes the statistics and the recent task names right away, from both `state.json` and `state.json.bak`, and deletes any damaged file kept aside. A session in progress keeps its task and its progress toward the goal, but its detour counts and timeline are deleted too, and it adds to your statistics only what comes after the reset. Removing an imported pet (Pets → **Remove**) or deleting a preset (Presets → **Remove**) also removes it, its name included, from both `state.json` and `state.json.bak` right away. A damaged file kept aside stays then, because it may be your only copy of your data. If Windows can't save the change (for example when the disk is full or another program has the files open), pop_OUT tells you, tries again at its next save and once more when you quit; if none of them works, the deleted data can still be there when pop_OUT opens again. Uninstalling can leave the data behind: see [Deleting your data](#deleting-your-data).
+- **Permissions and changes to your PC, all optional:**
+  - *Instant Shield* (on by default; pick *Nudges only* in Presets to turn it off): during a session, when you open an app or site on your preset's *Blocked* list, pop_OUT minimizes that window, or asks the app to close if you turned on *Close blocked apps* (a browser is only minimized), and brings your work window back to the front.
+  - *Network Block* (in Presets): with your administrator consent, it adds temporary lines to the Windows *hosts* file and firewall rules to block the sites and addresses you chose. While they're on, a copy of your previous hosts file is kept next to it (`hosts.pop_out.bak`) and deleted with them; if writing the hosts file fails, that copy is deleted when the hosts file is unchanged, and kept, so you can restore it, when it isn't. pop_OUT removes them when the session ends or when you quit, and the restore buttons in Presets, Settings and the tray menu remove them at any time. If pop_OUT closes unexpectedly or the PC restarts, it removes them the next time it opens, unless it resumes that same session, which keeps the block until the session ends. Uninstalling, or running pop_OUT's `.exe` with `--clear-shield` (`pop-out-windows.exe --clear-shield` once installed), removes them too.
+  - *Start pop_OUT automatically when Windows starts*: adds a `pop_OUT` value under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`; pop_OUT then starts in the tray.
+  - *Keyboard shortcuts* (off by default): registered with Windows' `RegisterHotKey`, so pop_OUT only learns that one of its own key combinations was pressed, never any other key.
+  - *Windows notifications*: with the desktop pet hidden, nudges and good news come as Windows notifications, and a nudge can name the page you're on. pop_OUT removes a nudge when you answer it, go back to work, pause, stop, quit, reach your goal or show the desktop pet again. An Instant Shield notice stays when you go back to work: it goes when you answer it, pause, stop or quit, reach your goal or show the pet again, when a new nudge replaces it, or when Windows drops it. Quitting pop_OUT removes all of its notifications. Windows drops nudges from its notification center after 10 minutes, other messages after an hour, and all of them when the PC restarts.
+
+### Linux
+
+- **Reads:**
+  - the app ID (Wayland) or window class (X11) of the active window and of your other open windows, so the app picker can offer them. The list of open windows is only shown, never saved;
+  - on X11, the active window's process ID, only to recognise pop_OUT's own window;
+  - the names and icons of installed apps, from their local `.desktop` files;
+  - whether you're away (no keyboard or mouse input for the delay you chose), whether the screen is locked, and when the computer wakes from sleep.
+
+  On Wayland the compositor also sends window titles; pop_OUT drops them unread. It never reads URLs or what you type.
+- **Keeps,** in three small files in `~/.local/share/io.github.adnanbkz.popout` (or under `$XDG_DATA_HOME` if you set it) that only your user account can read:
+  - `settings.json`: settings (language, duration, nudge delay, reminders, away delay), your presets with their app lists, and which preset you used last;
+  - `session.json`: the session in progress: task name, its length and time left, its app list, how many times you drifted and your longest focus stretch, so closing the app doesn't lose it;
+  - `today.json`: today's date and your focus minutes for today, nothing from earlier days.
+
+  WebKitGTK, which draws the app's window, keeps its own working files in the same folder. If an older version of pop_OUT kept your data in WebKitGTK's storage, it is moved into these files, and the old copy is deleted the next time pop_OUT opens.
+- **For how long:** `session.json` is deleted as soon as the session ends (when the time is up or you choose **New session**). Each save replaces the whole file and keeps no backup, so a deleted preset leaves no copy behind. `today.json` only holds today's total: at midnight pop_OUT deletes it, whatever screen it shows (if the computer is asleep then, as soon as it wakes), or the next time you open pop_OUT if it was closed.
+- **To delete it:** the folder can stay after uninstalling: see [Deleting your data](#deleting-your-data).
+- **Permissions:** no special permissions. It asks your desktop, on your computer only, for the active and open windows (Wayland or X11) and how long you've been idle, and uses the local D-Bus buses to show notifications, keep a single copy running, and notice when the screen is locked or the computer wakes from sleep.
+
+### Android *(not in Google Play yet)*
+
+- **Reads:**
+  - which app is in front (Usage access), so the timer knows when you're in your work apps and the pet can nudge you. Without Usage access, sessions run as a clearly labelled timer only;
+  - the apps on your phone that have a launcher icon (their names and icons), so you can pick them for a profile;
+  - whether the screen is on, so the timer pauses while it's off.
+- **Keeps,** in the app's private storage:
+  - settings, profiles and imported pets (a picture is saved only when you tap **Save pet** or **Use as still pet**; if pop_OUT closes while it saves, the unused picture is deleted the next time pop_OUT starts);
+  - daily focus history: focus minutes, finished sessions, how many times a shield stepped in, and how many times each app *on your Distractions lists* (and, in a profile set to *Nudge*, on its *Blocked Apps* list) pulled you away; and a summary of your last session (task name, time and counts);
+  - while a session runs, that session (task, profile, progress, the name of the app in front and the app you allowed once), so it survives Android closing the app or a restart.
+- **For how long:** the history is kept for 90 days; older days are deleted the next time pop_OUT opens. There is no background job, so if you stop opening the app, they stay on the phone until you open it again or uninstall it. The running session is cleared when it ends.
+- **To delete it:** Settings → **Delete focus history** deletes the history and the last session summary from the phone's storage right away, and removes the end-of-session notice if it is still in the notification list. If the phone can't save the change (for example when its storage is full), pop_OUT tells you the history wasn't deleted, so you can try again. Uninstalling deletes everything. Android's cloud backup and the copy to a new phone (device-to-device transfer) are both turned off for pop_OUT, so nothing it keeps leaves the phone.
+- **Permissions:**
+  - *Usage access*: to see which app is open.
+  - *Display over other apps*: to show the floating pet and, with App Shield, to bring pop_OUT back when you open a blocked app.
+  - *Notifications*: for the session notice, with buttons to take a break, resume or end; for the notice when a session ends; for nudges when the pet can't be shown; and for App Shield, when pop_OUT can't come to the front.
+  - *Foreground service*: keeps the session timer running while you use other apps; it shows as the session notice.
+  - *VPN*, only for Full Shield: a VPN that stays on your phone. The app has no internet permission and sends no traffic anywhere; it only takes the apps you chose offline or, in a profile without blocked apps, blocks the addresses you chose.
+  - *Vibration*: for short taps you can feel.
+
+### iOS *(not in the App Store yet)*
+
+- **Reads:** nothing about which apps you use. With Screen Time, Apple gives pop_OUT anonymous tokens for the apps you choose, so it never learns which apps they are.
+- **Keeps,** in the app's private storage:
+  - settings, profiles (each with its own Screen Time picks, kept as Apple's anonymous tokens) and imported pets;
+  - daily focus statistics (focus time and sessions) and a summary of your last session (task name and time);
+  - the session in progress (task name, goal and time), so it survives iOS closing the app.
+
+  If the data file can't be read at all, it is kept aside instead of overwritten, up to the three newest copies. If only part of it is damaged, pop_OUT keeps the readable parts, and the next save drops the damaged part without keeping a copy.
+- **For how long:** statistics stay until you reset them or uninstall. Stopping or finishing a session removes it. If it reaches its goal while pop_OUT is closed, it is removed the next time pop_OUT runs: when you open it, or tap a button on its alert or Lock Screen. A picture of an imported pet that pop_OUT no longer lists is deleted the next time pop_OUT starts.
+- **To delete it:** Settings → **Reset statistics** erases the statistics and the last session summary. If no session is running, it also removes the finished session's card, pop_OUT's alerts in Notification Center and its Live Activity. If one is running, it keeps going, and only its focus after the reset is counted. The trash button in Profiles deletes a profile you made, with its Screen Time picks. Pressing and holding an imported pet in Pets deletes it, with its picture. Each of these also deletes, right away, the copies kept aside from a damaged data file. Uninstalling deletes everything, damaged copies included.
+- **Permissions:**
+  - *Screen Time*: to shield the apps you chose. A small Screen Time monitor that iOS runs puts the shields back when a break ends and lifts them when the session ends, even if pop_OUT is closed.
+  - *Notifications* and *Live Activities*: to show the timer, with buttons on the Lock Screen to take a break, resume or end the session, and to offer "5-min break" and "Another round" when a session ends.
+
+### Website and demo
+
+- The website is hosted on Vercel, and the downloads on GitHub. Both may log technical data such as IP addresses ([Vercel's privacy notice](https://vercel.com/legal/privacy-policy), [GitHub's privacy statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement)). The website itself loads no fonts, scripts or images from anywhere else.
+- If you pick a language on the website or in the demo, your browser remembers that one choice (`popout.lang`, in its local storage) so your next visit opens in it; clearing the site's data in your browser removes it. They save nothing else and set no cookies.
+- To point you to the right download, the page checks which system your browser reports (Windows, Mac, Linux, ChromeOS, Android or iOS); that is never saved or sent.
+- On a phone, **Share this page** opens your phone's own share menu. The page itself sends nothing.
+
+## Things outside pop_OUT
+
+- **Stores.** The Chrome Web Store, Firefox Add-ons, Google Play and the App Store have their own privacy policies.
+- **Windows installer.** If your PC doesn't have Microsoft Edge WebView2, the installer downloads it from Microsoft. The app itself never goes online.
+- **Your system.** Notifications are shown by your operating system, which may keep them in its notification list. Backups you make of your device (for example an iCloud backup of your iPhone, or a backup tool on your computer) can include pop_OUT's files, like any app's data.
+
+## Deleting your data
+
+In the browser, on Android and on iOS, uninstalling pop_OUT deletes everything it saved. On Windows and Linux the data folder can stay after uninstalling. On Windows, the setup `.exe`'s uninstaller deletes it if you tick *Delete the application data*; the `.msi` has no such option. To remove it yourself, delete the `io.github.adnanbkz.popout` folders in `%APPDATA%` and `%LOCALAPPDATA%` on Windows, or in `~/.local/share` (or `$XDG_DATA_HOME`, if you set it) on Linux. If you used the `.msi` or the portable `.exe` and turned on *Start pop_OUT automatically when Windows starts*, turn it off before you uninstall or delete the app, or delete the `pop_OUT` value under `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run` afterwards. Each app's section above also says what you can delete from inside the app.
+
+## Children
+
+pop_OUT collects no personal data from anyone, including children.
+
+## Changes and contact
+
+Any change to this policy is published in this file with a new date, and the full history is in the repository. Questions: [open an issue on GitHub](https://github.com/adnanbkz/pop_OUT/issues).
+
+---
+
+# Política de privacidad
+
+*Última actualización: 13 de diciembre de 2026* · [English](#privacy-policy)
+
+pop_OUT es un compañero de concentración gratuito y de código abierto. **No recoge, envía, vende ni comparte ningún dato.** No hay cuenta, servidor, analíticas, publicidad ni seguimiento, y ninguna de las apps hace peticiones de red. Todo lo que pop_OUT sabe se queda en tu dispositivo, y puedes borrarlo cuando quieras.
+
+Esta política cubre todas las apps de pop_OUT: la extensión del navegador, las apps de Windows y Linux, las de Android e iOS, y la web con su demo. El código es público, así que puedes comprobar cada afirmación: [github.com/adnanbkz/pop_OUT](https://github.com/adnanbkz/pop_OUT).
+
+## En resumen
+
+- pop_OUT solo lee lo que necesita para saber si estás en tu tarea: la pestaña o la app activa, y si estás ausente. Lo lee en tu dispositivo y nunca lo envía a ningún sitio.
+- No guarda historial de navegación, títulos de ventana ni las teclas que pulsas en otras apps. Cuando una app cuenta distracciones, solo guarda el nombre de la app o la web y cuántas veces, como se explica abajo.
+- Cada app guarda tus ajustes y algunas cifras de foco en tu dispositivo. La sesión en curso se borra al terminar (la extensión del navegador guarda una terminada, sin las webs que visitaste, hasta que empiezas otra o reinicias el navegador).
+- Al desinstalar se borra todo, salvo en Windows y Linux, donde la carpeta de datos puede quedarse (ver [Borrar tus datos](#borrar-tus-datos)).
+
+## Qué lee, guarda y borra cada app
+
+### Extensión del navegador (Chrome, Edge, Brave, Firefox)
+
+- **Lee, mientras hay una sesión:** la dirección de la pestaña activa, para compararla con tu preset; si la ventana del navegador está delante; y si estás inactivo. El popup también lee la dirección de la pestaña activa cada vez que lo abres, y *Probar el pop-up en la pestaña actual* en Ajustes lee las direcciones de las pestañas de tu ventana, para mostrar la prueba en la última página web que usaste. Cuando un aviso o «Llévame de vuelta» lo necesita, la extensión también lee la dirección de la última pestaña en la que trabajaste, para comprobar que sigue en una web permitida. Ninguna de estas direcciones se guarda. No puede ver las ventanas de incógnito o privadas salvo que lo permitas en los ajustes de extensiones del navegador.
+- **Guarda,** en el almacenamiento local de la extensión en este dispositivo (nunca se sincroniza):
+  - tus ajustes, presets y mascotas importadas, el preset y la duración que usaste la última vez, y si cerraste la tarjeta de bienvenida y el aviso de incógnito;
+  - la sesión en curso: tarea, objetivo y tiempo, qué preset usa y una copia de las webs de ese preset, para que siga funcionando si borras el preset. Mientras dura, también guarda los nombres de las webs que te distraen y cuántas veces las abres, para que la mascota te avise de una a la que vuelves una y otra vez; las webs que permitiste solo para esta sesión; y en qué pestaña trabajaste por última vez (solo su número, nunca lo que contiene), para «Llévame de vuelta»;
+  - totales diarios para la gráfica de 7 días del popup: tiempo de foco, sesiones, objetivos cumplidos, avisos y regresos. Solo números, nunca nombres de webs ni tareas.
+- **Durante cuánto tiempo:** los nombres de las webs que te distraen, las webs permitidas en la sesión y la pestaña de trabajo se borran al cumplir el objetivo o al parar. Al parar se borra toda la sesión; una terminada, con su copia de las webs del preset, se borra cuando empiezas otra sesión o la próxima vez que se abre el navegador. Los totales diarios se guardan 14 días; los días más antiguos se borran al abrir el navegador o actualizarse la extensión, al abrir el popup y cuando una sesión se suma a los totales.
+- **Para borrarlo:** Ajustes → General → **Borrar totales diarios** borra los totales. Al quitar la extensión se borra todo lo que guardó.
+- **Permisos:**
+  - *Pestañas* y *acceso a sitios*: para ver la dirección de la pestaña activa y dibujar tu mascota en la página.
+  - *Inactividad*: para pausar cuando te alejas.
+  - *Alarmas*: para despertar solo cuando toca algo (el siguiente minuto del temporizador, un aviso, el final de un descanso) en vez de estar siempre en marcha.
+  - *Notificaciones*: un mensaje cuando la mascota no se puede dibujar en una página, o cuando cumples el objetivo o un hito con el navegador en segundo plano.
+  - *Scripting*: para poner el pequeño script de la mascota en la página en la que estás cuando aparece. Ese script solo dibuja la mascota y su bocadillo, y escucha la tecla Esc para cerrarlo; no lee lo que hay en la página.
+  - *Almacenamiento*: para guardar en tu dispositivo los datos de arriba.
+
+### Windows
+
+- **Lee:**
+  - la app que está delante (el nombre y la ruta de su programa) y el título de su ventana, solo en memoria. El título le dice qué web está abierta en una pestaña;
+  - si estás inactivo; cuándo tu PC entra en suspensión, se reactiva o se desbloquea; y, solo mientras una sesión está inactiva, si el ratón se ha movido (sí o no: sin posición ni teclas);
+  - si el PC está bloqueado, si hay una presentación o si tienes delante una app o un juego a pantalla completa (la señal de «ocupado» de Windows), para que las buenas noticias esperen;
+  - cuando abres Perfiles, las apps que están abiertas en ese momento (nombre y ruta del programa, y título de la ventana), para mostrarlas en el selector de apps. Esa lista no se guarda.
+- **Guarda,** en tu carpeta de usuario (`%APPDATA%\io.github.adnanbkz.popout`):
+  - ajustes, perfiles, mascotas (con las imágenes importadas) y tus últimas cinco tareas (el nombre que escribiste, el perfil y la duración), para que el cuadro de tarea te las sugiera y la bandeja pueda volver a empezar las tres últimas;
+  - estadísticas diarias de foco: minutos, sesiones terminadas, avisos y cuántas veces algo te distrajo. Cada distracción se cuenta con el nombre del programa (por ejemplo Discord), una web conocida (por ejemplo YouTube) o una entrada de tus propias listas. Cualquier otra página cuenta como «Otros sitios web», y las demás apps de la Store como «Otras apps». Los títulos de ventanas y pestañas nunca se guardan;
+  - la sesión en curso, en su propio archivo (`session.json`): tarea, perfil, objetivo, tiempo, los recuentos de distracciones de arriba, las apps y webs conocidas que permitiste en esa sesión, y una línea de tiempo de estados y su duración. Así se puede retomar tras un cierre inesperado, un reinicio o una actualización;
+  - una copia del archivo principal (`state.json`, todo lo de arriba salvo la sesión) tal como estaba antes del último guardado (`state.json.bak`; justo después de uno de los borrados de abajo, una copia del archivo nuevo) y, si el archivo principal se daña, ese archivo apartado (`state.corrupt-….json`) en lugar de sobrescrito;
+  - solo mientras el Bloqueo de red está activo, una nota de lo que está bloqueado (`shield_receipt.json`); y, mientras Windows muestra la petición de administrador para activarlo, la lista que se aplica (`shield_pending_plan.json`), que se borra justo después (si pop_OUT se cierra durante esa petición, se borra la próxima vez que se abre pop_OUT).
+
+  Microsoft Edge WebView2, que dibuja la ventana de la app, guarda sus propios archivos de trabajo en `%LOCALAPPDATA%\io.github.adnanbkz.popout`.
+- **Durante cuánto tiempo:** las estadísticas cubren los últimos 60 días en los que te concentraste; los días más antiguos se borran. `session.json` se borra al terminar la sesión. Si pop_OUT se vuelve a abrir más de una hora después de guardar la sesión por última vez, la sesión se suma a tus estadísticas y el archivo se borra. Un `session.json` sobrante sin nada que retomar (una sesión ya sumada o una terminada) se borra al abrir pop_OUT. La nota del bloqueo se borra al quitar el bloqueo. `state.json.bak` se reemplaza en cada guardado que encuentra un `state.json` legible. Un archivo dañado apartado se queda hasta que uses **Reiniciar historial local** o lo borres tú. Si guardar `state.json`, `session.json` o la nota del bloqueo (`shield_receipt.json`) falla o se interrumpe, su archivo temporal (`….tmp`) se borra al momento, o la próxima vez que se abre pop_OUT.
+- **Para borrarlo:** Resumen → **Reiniciar historial local** borra al momento las estadísticas y los nombres de tareas recientes, tanto de `state.json` como de `state.json.bak`, y borra cualquier archivo dañado apartado. Una sesión en curso conserva su tarea y su avance hacia el objetivo, pero sus recuentos de distracciones y su línea de tiempo también se borran, y solo suma a tus estadísticas lo que venga después del reinicio. Quitar una mascota importada (Mascotas → **Quitar**) o un perfil (Perfiles → **Quitar**) también lo borra al momento, nombre incluido, de `state.json` y de `state.json.bak`. Un archivo dañado apartado se queda entonces, porque puede ser tu única copia de tus datos. Si Windows no puede guardar el cambio (por ejemplo, con el disco lleno o si otro programa tiene los archivos abiertos), pop_OUT te avisa, lo vuelve a intentar en el siguiente guardado y una vez más al salir; si ninguno funciona, los datos borrados pueden seguir ahí cuando vuelvas a abrir pop_OUT. Al desinstalar pueden quedar datos: ver [Borrar tus datos](#borrar-tus-datos).
+- **Permisos y cambios en tu PC, todos opcionales:**
+  - *Escudo instantáneo* (activado por defecto; elige *Solo avisos* en Perfiles para quitarlo): durante una sesión, si abres una app o una web de la lista *Bloqueadas* de tu perfil, pop_OUT minimiza esa ventana, o le pide a la app que se cierre si activaste *Cerrar apps al bloquear* (un navegador solo se minimiza), y vuelve a poner delante tu ventana de trabajo.
+  - *Bloqueo de red* (en Perfiles): con tu permiso de administrador añade líneas temporales al archivo *hosts* de Windows y reglas al cortafuegos para bloquear las webs y direcciones que elegiste. Mientras están activas, se guarda una copia de tu archivo hosts anterior junto a él (`hosts.pop_out.bak`), que se borra con ellas; si falla la escritura del archivo hosts, esa copia se borra si el archivo hosts no cambió, y se guarda para que puedas restaurarlo si cambió. pop_OUT las quita al terminar la sesión o al salir, y los botones de restaurar de Perfiles, Ajustes y el menú de la bandeja las quitan en cualquier momento. Si pop_OUT se cierra de forma inesperada o el PC se reinicia, las quita la próxima vez que se abre, salvo que retome esa misma sesión, que mantiene el bloqueo hasta que termina. Desinstalar, o ejecutar el `.exe` de pop_OUT con `--clear-shield` (`pop-out-windows.exe --clear-shield` si está instalado), también las quita.
+  - *Iniciar pop_OUT automáticamente con Windows*: añade un valor `pop_OUT` en `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`; pop_OUT arranca entonces en la bandeja.
+  - *Atajos de teclado* (desactivados por defecto): se registran con `RegisterHotKey` de Windows, así que pop_OUT solo sabe que se pulsó una de sus propias combinaciones, nunca otras teclas.
+  - *Notificaciones de Windows*: con la mascota de escritorio oculta, los avisos y las buenas noticias llegan como notificaciones de Windows, y un aviso puede nombrar la página en la que estás. pop_OUT quita un aviso cuando lo respondes, vuelves al trabajo, pausas, paras, sales, cumples el objetivo o vuelves a mostrar la mascota de escritorio. Un aviso del Escudo instantáneo se queda aunque vuelvas al trabajo: se va cuando lo respondes, pausas, paras o sales, cumples el objetivo o vuelves a mostrar la mascota, cuando un aviso nuevo lo sustituye o cuando Windows lo quita. Al salir de pop_OUT se quitan todas sus notificaciones. Windows quita los avisos de su centro de notificaciones a los 10 minutos, los demás mensajes a la hora, y todos al reiniciar el PC.
+
+### Linux
+
+- **Lee:**
+  - el ID de app (Wayland) o la clase de ventana (X11) de la ventana activa y de tus otras ventanas abiertas, para que el selector de apps te las ofrezca. La lista de ventanas abiertas solo se muestra, nunca se guarda;
+  - en X11, el ID de proceso de la ventana activa, solo para reconocer la ventana de pop_OUT;
+  - los nombres e iconos de las apps instaladas, de sus archivos `.desktop` locales;
+  - si estás ausente (sin usar teclado ni ratón durante el tiempo que elegiste), si la pantalla está bloqueada y cuándo el ordenador sale de la suspensión.
+
+  En Wayland el compositor también envía los títulos de las ventanas; pop_OUT los descarta sin leerlos. Nunca lee direcciones ni lo que escribes.
+- **Guarda,** en tres archivos pequeños de `~/.local/share/io.github.adnanbkz.popout` (o dentro de `$XDG_DATA_HOME` si lo has definido) que solo tu cuenta de usuario puede leer:
+  - `settings.json`: ajustes (idioma, duración, espera antes del aviso, recordatorios, tiempo de ausencia), tus perfiles con sus listas de apps y el perfil que usaste la última vez;
+  - `session.json`: la sesión en curso: tarea, su duración y el tiempo restante, su lista de apps, cuántas veces te distrajiste y tu racha de foco más larga, para no perderla al cerrar la app;
+  - `today.json`: la fecha de hoy y tus minutos de foco de hoy, nada de días anteriores.
+
+  WebKitGTK, que dibuja la ventana de la app, guarda sus propios archivos de trabajo en la misma carpeta. Si una versión anterior de pop_OUT guardaba tus datos en el almacenamiento de WebKitGTK, se pasan a estos archivos, y la copia antigua se borra la próxima vez que se abre pop_OUT.
+- **Durante cuánto tiempo:** `session.json` se borra en cuanto termina la sesión (al acabarse el tiempo o al elegir **Nueva sesión**). Cada guardado sustituye el archivo entero y no guarda copias de seguridad, así que un perfil borrado no deja ninguna copia. `today.json` solo guarda el total de hoy: a medianoche pop_OUT lo borra, sea cual sea la pantalla que muestre (si el ordenador está en suspensión, en cuanto se reactiva), o la próxima vez que abras pop_OUT si estaba cerrado.
+- **Para borrarlo:** la carpeta puede quedarse tras desinstalar: ver [Borrar tus datos](#borrar-tus-datos).
+- **Permisos:** no necesita permisos especiales. Pide a tu escritorio, solo en tu ordenador, la ventana activa y las abiertas (Wayland o X11) y cuánto tiempo llevas inactivo, y usa los buses D-Bus locales para mostrar notificaciones, mantener una sola copia abierta y saber cuándo se bloquea la pantalla o el ordenador sale de la suspensión.
+
+### Android *(aún no está en Google Play)*
+
+- **Lee:**
+  - qué app está delante (acceso de uso), para que el temporizador sepa cuándo estás en tus apps de trabajo y la mascota pueda avisarte. Sin acceso de uso, las sesiones funcionan como un simple temporizador, indicado claramente;
+  - las apps de tu teléfono que tienen icono en el menú de apps (su nombre e icono), para que puedas elegirlas en un perfil;
+  - si la pantalla está encendida, para que el temporizador se pause mientras está apagada.
+- **Guarda,** en el almacenamiento privado de la app:
+  - ajustes, perfiles y mascotas importadas (una imagen solo se guarda cuando tocas **Guardar mascota** o **Usar como mascota quieta**; si pop_OUT se cierra mientras la guarda, la imagen sin usar se borra la próxima vez que se abre pop_OUT);
+  - historial diario de foco: minutos de foco, sesiones terminadas, cuántas veces actuó un escudo y cuántas veces te distrajo cada app *de tus listas de Distracciones* (y, en un perfil con *Aviso*, de su lista de *Apps Bloqueadas*); y un resumen de tu última sesión (tarea, tiempo y recuentos);
+  - mientras hay una sesión en curso, esa sesión (tarea, perfil, progreso, el nombre de la app que está delante y la app que permitiste una vez), para que sobreviva a que Android cierre la app o a un reinicio.
+- **Durante cuánto tiempo:** el historial se guarda 90 días; los días más antiguos se borran la próxima vez que abres pop_OUT. No hay ninguna tarea en segundo plano, así que si dejas de abrir la app, se quedan en el teléfono hasta que la vuelvas a abrir o la desinstales. La sesión en curso se borra al terminar.
+- **Para borrarlo:** Ajustes → **Borrar historial de foco** borra al momento del almacenamiento del teléfono el historial y el resumen de la última sesión, y quita el aviso de fin de sesión si sigue en la lista de notificaciones. Si el teléfono no puede guardar el cambio (por ejemplo, con el almacenamiento lleno), pop_OUT te dice que el historial no se borró, para que lo vuelvas a intentar. Al desinstalar se borra todo. La copia de seguridad en la nube de Android y la copia a un teléfono nuevo (transferencia entre dispositivos) están desactivadas para pop_OUT, así que nada de lo que guarda sale del teléfono.
+- **Permisos:**
+  - *Acceso de uso*: para ver qué app está abierta.
+  - *Mostrar sobre otras apps*: para la mascota flotante y, con el Escudo Apps, para volver a pop_OUT cuando abres una app bloqueada.
+  - *Notificaciones*: para el aviso de sesión, con botones para descansar, seguir o terminar; para el aviso del final de la sesión; para los avisos cuando la mascota no se puede mostrar; y para el Escudo Apps, cuando pop_OUT no puede ponerse delante.
+  - *Servicio en primer plano*: mantiene el temporizador de la sesión mientras usas otras apps; se ve como el aviso de sesión.
+  - *VPN*, solo para el Escudo Total: una VPN que se queda en tu teléfono. La app no tiene permiso de internet y no envía tráfico a ningún sitio; solo deja sin conexión las apps que elegiste o, en un perfil sin apps bloqueadas, bloquea las direcciones que elegiste.
+  - *Vibración*: para pequeños toques que notas en la mano.
+
+### iOS *(aún no está en la App Store)*
+
+- **Lee:** nada sobre qué apps usas. Con Tiempo de uso, Apple da a pop_OUT identificadores anónimos de las apps que eliges, así que nunca sabe cuáles son.
+- **Guarda,** en el almacenamiento privado de la app:
+  - ajustes, perfiles (cada uno con sus apps elegidas en Tiempo de uso, guardadas como identificadores anónimos de Apple) y mascotas importadas;
+  - estadísticas diarias de foco (tiempo de foco y sesiones) y un resumen de tu última sesión (tarea y tiempo);
+  - la sesión en curso (tarea, objetivo y tiempo), para que sobreviva a que iOS cierre la app.
+
+  Si el archivo de datos no se puede leer en absoluto, se aparta en lugar de sobrescribirse, hasta las tres copias más recientes. Si solo se daña una parte, pop_OUT conserva lo que se puede leer, y al guardar de nuevo descarta la parte dañada sin guardar ninguna copia.
+- **Durante cuánto tiempo:** las estadísticas se quedan hasta que las restableces o desinstalas. Al parar o terminar una sesión, se borra. Si llega a su objetivo con pop_OUT cerrado, se borra la próxima vez que pop_OUT se ejecute: cuando lo abras o toques un botón de su notificación o de la pantalla de bloqueo. La imagen de una mascota importada que pop_OUT ya no muestra se borra la próxima vez que se inicia pop_OUT.
+- **Para borrarlo:** Ajustes → **Restablecer estadísticas** borra las estadísticas y el resumen de la última sesión. Si no hay ninguna sesión en marcha, quita también la tarjeta de la sesión terminada, los avisos de pop_OUT del Centro de notificaciones y su Actividad en directo. Si hay una en marcha, sigue, y solo cuenta su foco después del reinicio. El botón de papelera en Perfiles elimina un perfil que creaste, con sus apps elegidas en Tiempo de uso. Mantener pulsada una mascota importada en Mascotas la elimina, con su imagen. Cada una de estas acciones borra también, al momento, las copias apartadas de un archivo de datos dañado. Al desinstalar se borra todo, también las copias dañadas.
+- **Permisos:**
+  - *Tiempo de uso*: para bloquear las apps que elegiste. Un pequeño monitor de Tiempo de uso que ejecuta iOS vuelve a poner los bloqueos cuando acaba un descanso y los quita al terminar la sesión, aunque pop_OUT esté cerrado.
+  - *Notificaciones* y *Actividades en directo*: para mostrar el temporizador, con botones en la pantalla de bloqueo para descansar, seguir o terminar la sesión, y para ofrecer «Pausa de 5 min» y «Otra ronda» al terminar una sesión.
+
+### Web y demo
+
+- La web está alojada en Vercel, y las descargas en GitHub. Ambos pueden registrar datos técnicos como direcciones IP ([aviso de privacidad de Vercel](https://vercel.com/legal/privacy-policy), [declaración de privacidad de GitHub](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement)). La web no carga fuentes, scripts ni imágenes de ningún otro sitio.
+- Si eliges un idioma en la web o en la demo, tu navegador recuerda esa única elección (`popout.lang`, en su almacenamiento local) para abrir tu próxima visita en ese idioma; al borrar los datos del sitio en tu navegador, desaparece. No guardan nada más ni usan cookies.
+- Para señalarte la descarga adecuada, la página mira qué sistema indica tu navegador (Windows, Mac, Linux, ChromeOS, Android o iOS); eso nunca se guarda ni se envía.
+- En un teléfono, **Compartir esta página** abre el menú de compartir de tu teléfono. La página no envía nada por sí misma.
+
+## Cosas fuera de pop_OUT
+
+- **Tiendas.** Chrome Web Store, Firefox Add-ons, Google Play y App Store tienen sus propias políticas de privacidad.
+- **Instalador de Windows.** Si tu PC no tiene Microsoft Edge WebView2, el instalador lo descarga de Microsoft. La app nunca se conecta a internet.
+- **Tu sistema.** Las notificaciones las muestra tu sistema operativo, que puede guardarlas en su lista de notificaciones. Las copias de seguridad que hagas de tu dispositivo (por ejemplo, la copia de tu iPhone en iCloud o una herramienta de copias en tu ordenador) pueden incluir los archivos de pop_OUT, como los de cualquier app.
+
+## Borrar tus datos
+
+En el navegador, en Android y en iOS, al desinstalar pop_OUT se borra todo lo que guardó. En Windows y Linux la carpeta de datos puede quedarse tras desinstalar. En Windows, el desinstalador del `.exe` de instalación la borra si marcas *Eliminar los datos de aplicación*; el `.msi` no tiene esa opción. Para quitarla tú, borra las carpetas `io.github.adnanbkz.popout` de `%APPDATA%` y `%LOCALAPPDATA%` en Windows, o de `~/.local/share` (o de `$XDG_DATA_HOME`, si lo has definido) en Linux. Si usaste el `.msi` o el `.exe` portable y activaste *Iniciar pop_OUT automáticamente con Windows*, desactívalo antes de desinstalar o borrar la app, o borra después el valor `pop_OUT` en `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run`. La sección de cada app explica además qué puedes borrar desde dentro de la app.
+
+## Menores
+
+pop_OUT no recoge datos personales de nadie, incluidos menores.
+
+## Cambios y contacto
+
+Cualquier cambio en esta política se publica en este archivo con una fecha nueva, y el historial completo está en el repositorio. Preguntas: [abre una issue en GitHub](https://github.com/adnanbkz/pop_OUT/issues).
