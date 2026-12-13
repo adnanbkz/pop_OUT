@@ -4,6 +4,7 @@
 // This file builds the toast's XML and reads back which button was pressed (any OS, testable);
 // platform/toast.rs shows it (Windows only).
 use serde::Deserialize;
+use std::time::Duration;
 
 /// The buttons a toast may have, as the main window names them. Anything else is dropped, so the
 /// page can never make a toast do something the app doesn't handle.
@@ -65,6 +66,23 @@ pub fn toast_xml(title: &str, text: &str, buttons: &[ToastButton], silent: bool)
     xml
 }
 
+/// How long a toast stays in Action Center. A nudge can name a page from its window title, which
+/// pop_OUT never keeps on disk, so Windows shouldn't keep it for days either. pop_OUT takes a nudge
+/// away as soon as it is answered; this covers a crash, or a notification nobody looked at.
+pub fn toast_lifetime(tag: &str) -> Duration {
+    match tag {
+        "nudge" => Duration::from_secs(10 * 60),
+        _ => Duration::from_secs(60 * 60),
+    }
+}
+
+/// Windows' clock for `since_unix_epoch + lifetime`: 100 ns steps since 1 January 1601 (UTC).
+pub fn windows_time_after(since_unix_epoch: Duration, lifetime: Duration) -> i64 {
+    const UNIX_EPOCH_IN_WINDOWS_TICKS: i64 = 116_444_736_000_000_000;
+    let ticks = since_unix_epoch.saturating_add(lifetime).as_nanos() / 100;
+    UNIX_EPOCH_IN_WINDOWS_TICKS.saturating_add(i64::try_from(ticks).unwrap_or(i64::MAX))
+}
+
 /// What a click on the toast means, or None for anything unexpected.
 pub fn toast_action(arguments: &str) -> Option<&'static str> {
     if arguments == TOAST_OPEN {
@@ -116,6 +134,22 @@ mod tests {
         assert_eq!(xml.matches("<action ").count(), 3);
         assert!(xml.ends_with("<audio silent=\"true\"/></toast>"));
         assert!(!toast_xml("Pip", "Goal reached!", &[], false).contains("<actions>"));
+    }
+
+    #[test]
+    fn notifications_leave_action_center_on_their_own() {
+        // A nudge goes within minutes; good news can wait a little longer.
+        assert_eq!(toast_lifetime("nudge"), Duration::from_secs(600));
+        assert_eq!(toast_lifetime("news"), Duration::from_secs(3600));
+        // 1 January 1970 is 11 644 473 600 s after 1 January 1601.
+        assert_eq!(windows_time_after(Duration::ZERO, Duration::ZERO), 116_444_736_000_000_000);
+        // 13 December 2026, 10:00 UTC, plus ten minutes.
+        let now = Duration::from_secs(1_797_156_000);
+        assert_eq!(
+            windows_time_after(now, toast_lifetime("nudge")),
+            (11_644_473_600 + 1_797_156_000 + 600) * 10_000_000
+        );
+        assert_eq!(windows_time_after(Duration::MAX, Duration::MAX), i64::MAX);
     }
 
     #[test]

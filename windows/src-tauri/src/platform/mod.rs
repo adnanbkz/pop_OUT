@@ -162,20 +162,20 @@ where
     }
 }
 
-/// While a session is idle, ask to be told (once) when the mouse moves again.
-/// Show a Windows notification (see notify.rs). False when Windows won't show one for pop_OUT
-/// (not installed with a Start menu shortcut, or notifications are off); the pet speaks then.
-pub fn show_toast<F>(app_id: &str, tag: &str, xml: &str, on_click: F) -> bool
+/// Show a Windows notification (see notify.rs) that leaves Action Center at `expires_at` (Windows
+/// time) or on restart. False when Windows won't show one for pop_OUT (not installed with a Start
+/// menu shortcut, or notifications are off); the pet speaks then.
+pub fn show_toast<F>(app_id: &str, tag: &str, xml: &str, expires_at: i64, on_click: F) -> bool
 where
     F: Fn(String) + Send + 'static,
 {
     #[cfg(windows)]
     {
-        toast::show(app_id, tag, xml, on_click)
+        toast::show(app_id, tag, xml, expires_at, on_click)
     }
     #[cfg(not(windows))]
     {
-        let _ = (app_id, tag, xml, on_click);
+        let _ = (app_id, tag, xml, expires_at, on_click);
         false
     }
 }

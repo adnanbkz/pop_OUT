@@ -194,7 +194,11 @@ fn show_toast(
     let xml = notify::toast_xml(&title, &text, &buttons, silent);
     let app_id = app.config().identifier.clone();
     let handle = app.clone();
-    platform::show_toast(&app_id, &tag, &xml, move |arguments| {
+    let since_epoch = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default();
+    let expires_at = notify::windows_time_after(since_epoch, notify::toast_lifetime(&tag));
+    platform::show_toast(&app_id, &tag, &xml, expires_at, move |arguments| {
         match notify::toast_action(&arguments) {
             Some(notify::TOAST_OPEN) => tray::show_main_window(&handle),
             Some(action) => {

@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use std::sync::Mutex;
 use windows::core::{IInspectable, Interface, Ref, HSTRING};
 use windows::Data::Xml::Dom::XmlDocument;
-use windows::Foundation::TypedEventHandler;
+use windows::Foundation::{DateTime, IReference, PropertyValue, TypedEventHandler};
 use windows::UI::Notifications::{
     NotificationSetting, ToastActivatedEventArgs, ToastNotification, ToastNotificationManager,
 };
@@ -16,15 +16,22 @@ const GROUP: &str = "pop_out";
 /// The toast on screen per tag, kept so its button handler lives as long as it does.
 static SHOWN: Mutex<Option<HashMap<String, ToastNotification>>> = Mutex::new(None);
 
-/// Show a toast (replacing any with the same tag). `on_click` gets the button's arguments.
-pub fn show<F>(app_id: &str, tag: &str, xml: &str, on_click: F) -> bool
+/// Show a toast (replacing any with the same tag) until `expires_at` (Windows time) or the next
+/// restart, whichever comes first. `on_click` gets the button's arguments.
+pub fn show<F>(app_id: &str, tag: &str, xml: &str, expires_at: i64, on_click: F) -> bool
 where
     F: Fn(String) + Send + 'static,
 {
-    show_inner(app_id, tag, xml, on_click).unwrap_or(false)
+    show_inner(app_id, tag, xml, expires_at, on_click).unwrap_or(false)
 }
 
-fn show_inner<F>(app_id: &str, tag: &str, xml: &str, on_click: F) -> windows::core::Result<bool>
+fn show_inner<F>(
+    app_id: &str,
+    tag: &str,
+    xml: &str,
+    expires_at: i64,
+    on_click: F,
+) -> windows::core::Result<bool>
 where
     F: Fn(String) + Send + 'static,
 {
@@ -37,6 +44,17 @@ where
     let toast = ToastNotification::CreateToastNotification(&doc)?;
     toast.SetTag(&HSTRING::from(tag))?;
     toast.SetGroup(&HSTRING::from(GROUP))?;
+    // Don't let Windows keep a nudge (it can name a page) in Action Center after a crash or a
+    // restart. Best effort: a toast that can't expire is still better than none.
+    let expiry = PropertyValue::CreateDateTime(DateTime {
+        UniversalTime: expires_at,
+    })
+    .and_then(|value| value.cast::<IReference<DateTime>>());
+    if let Ok(expiry) = expiry {
+        let _ = toast.SetExpirationTime(&expiry);
+    }
+    // Missing before Windows 10 version 1903; the expiration time above still applies there.
+    let _ = toast.SetExpiresOnReboot(true);
     toast.Activated(&TypedEventHandler::<ToastNotification, IInspectable>::new(
         move |_, args: Ref<IInspectable>| {
             if let Some(args) = args.as_ref() {

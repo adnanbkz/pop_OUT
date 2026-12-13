@@ -433,6 +433,13 @@ function closeOpenNudge(): void {
   void dismissPetBubble(id);
 }
 
+/** Take every pop_OUT notification away (quitting, or Windows is shutting down). */
+async function clearWindowsToasts(): Promise<void> {
+  nudgeToastOpen = false;
+  nudgeToast.removed();
+  await Promise.all([hideWindowsToast('nudge'), hideWindowsToast('news')]);
+}
+
 /** The nudge shown in the main window and the tray too (see nudge.ts). */
 let nudgeMirror: NudgeMirror | null = null;
 /** Focus moved to the copy once already, the first time the main window came to the front. */
@@ -3068,6 +3075,8 @@ async function init(): Promise<void> {
         session = checkpointSession(session, state.settings, Date.now());
         await saveActiveSession(session);
       }
+      // A nudge notification can name a page from its title: none stays in Action Center.
+      await clearWindowsToasts();
       await exitReady();
     });
   } else {
