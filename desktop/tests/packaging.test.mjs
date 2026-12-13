@@ -87,12 +87,18 @@ test('the launcher entry is translated and lets docks match the window', () => {
   for (const line of ['Exec={{exec}}{{exec_arg}}', 'Icon={{icon}}', 'Name={{name}}', 'StartupWMClass={{exec}}']) {
     assert.ok(template.includes(line + '\n'), line);
   }
-  // The same languages as the app; Simplified Chinese is tagged zh_CN in launcher files.
-  for (const locale of ['es', 'zh_CN', 'ar', 'fr']) {
+  // The same languages as the app. Simplified Chinese is tagged zh_CN in launcher files, and plain
+  // zh too: the app shows Simplified Chinese for every zh-* system language, while a launcher under
+  // zh_TW, zh_HK or zh_SG looks up [zh_TW] and then [zh], never [zh_CN].
+  for (const locale of ['es', 'zh_CN', 'zh', 'ar', 'fr']) {
     for (const key of ['GenericName', 'Comment']) {
       assert.match(template, new RegExp(`^${key}\\[${locale}\\]=\\S`, 'm'), `${key}[${locale}]`);
     }
     assert.match(template, new RegExp(`^Keywords\\[${locale}\\]=.+;$`, 'm'), `Keywords[${locale}]`);
+  }
+  const value = (key, locale) => template.match(new RegExp(`^${key}\\[${locale}\\]=(.*)$`, 'm'))[1];
+  for (const key of ['GenericName', 'Comment', 'Keywords']) {
+    assert.equal(value(key, 'zh'), value(key, 'zh_CN'), `${key}[zh] matches ${key}[zh_CN]`);
   }
 });
 
