@@ -214,6 +214,26 @@ test('a total from an earlier day is deleted on every screen, not only the ready
   assert.deepEqual(todayTotal('done', afterMidnight, memory()), { shownMs: 0, wakeMs: null });
 });
 
+test('a session ended with no focus saves no total, and a saved zero is still deleted at midnight', () => {
+  // For example a session started while a non-work app is in front, then ended with New session.
+  const storage = memory();
+  assert.equal(addToToday('2026-12-13', 0, storage), 0);
+  assert.equal(addToToday('2026-12-13', 0.4, storage), 0);
+  assert.equal(storage.values.size, 0);
+  // A zero saved by an earlier build is deleted when nothing is added to it.
+  storage.setItem('today', JSON.stringify({ day: '2026-12-13', ms: 0 }));
+  assert.equal(addToToday('2026-12-13', 0, storage), 0);
+  assert.equal(storage.values.size, 0);
+  // The midnight wake depends on a file being saved, not on its value, so no file outlives its day.
+  storage.setItem('today', JSON.stringify({ day: '2026-12-13', ms: 0 }));
+  const lateEvening = new Date(2026, 11, 13, 23, 59, 1);
+  for (const phase of phases) {
+    assert.deepEqual(todayTotal(phase, lateEvening, storage), { shownMs: 0, wakeMs: 59_000 }, phase);
+  }
+  assert.deepEqual(todayTotal('ready', new Date(2026, 11, 14, 0, 0, 1), storage), { shownMs: 0, wakeMs: null });
+  assert.equal(storage.values.size, 0);
+});
+
 test('without a storage passed, pop_OUT’s files are used, and nothing breaks before they load', () => {
   useStorage(null);
   assert.equal(readSettings().minutes, 25);

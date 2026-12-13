@@ -157,11 +157,19 @@ export function untilNextDay(date) {
  */
 export function todayTotal(phase, date, storage) {
   const savedMs = readToday(dayKey(date), storage);
-  return { shownMs: phase === 'ready' ? savedMs : 0, wakeMs: savedMs ? untilNextDay(date) : null };
+  // Ask "is a file saved?", not "is the total above zero?": a file holding 0 minutes (from an
+  // earlier build) must not outlive its day either. readToday has already deleted any other day's.
+  const wakeMs = isSaved(todayKey, storage) ? untilNextDay(date) : null;
+  return { shownMs: phase === 'ready' ? savedMs : 0, wakeMs };
 }
 
 export function addToToday(day, ms, storage) {
   const total = readToday(day, storage) + Math.max(0, Math.round(ms));
+  if (!total) {
+    // A session ended with no focus adds nothing, so save nothing: no file, no date on disk.
+    if (isSaved(todayKey, storage)) write(todayKey, null, storage);
+    return 0;
+  }
   write(todayKey, { day, ms: total }, storage);
   return total;
 }
