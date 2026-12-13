@@ -458,6 +458,17 @@ final class AppRuntimeTests: XCTestCase {
 
     // MARK: - IOS-17: each design size grows like the nearest text style
 
+    // MARK: - IOS-22: every profile icon has a name VoiceOver can read, in every language
+
+    func testEveryProfileIconHasATranslatedName() {
+        for lang in Lang.allCases {
+            let names = presetIconKeys.map { I18n.t(lang, presetIconLabelKey($0)) }
+            XCTAssertFalse(names.contains { $0.hasPrefix("preset_") }, "\(lang): \(names)")
+            XCTAssertEqual(Set(names).count, presetIconKeys.count, "\(lang): each icon sounds different")
+        }
+        XCTAssertEqual(presetIconKeys.map { I18n.t(.en, presetIconLabelKey($0)) }, ["Code", "Work", "Study", "Writing", "Energy"])
+    }
+
     func testDesignSizesFollowTheNearestTextStyle() {
         XCTAssertEqual(FontScale.textStyle(for: 11), .caption2)
         XCTAssertEqual(FontScale.textStyle(for: 12), .caption)

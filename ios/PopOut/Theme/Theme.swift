@@ -82,6 +82,18 @@ extension EnvironmentValues {
     }
 }
 
+/// The icons a new profile can use.
+let presetIconKeys = ["code", "work", "study", "writing", "bolt"]
+
+/// What VoiceOver says for a profile icon: the built-in profile it stands for, or "Energy".
+/// The symbols' own names are English-only and read like "chevron left forward slash...".
+func presetIconLabelKey(_ iconKey: String) -> String {
+    switch iconKey.lowercased() {
+    case "code", "work", "study", "writing": return "preset_\(iconKey.lowercased())"
+    default: return "preset_icon_bolt"
+    }
+}
+
 func presetSymbolName(_ iconKey: String) -> String {
     switch iconKey.lowercased() {
     case "code": return "chevron.left.forwardslash.chevron.right"

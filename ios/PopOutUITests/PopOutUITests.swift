@@ -219,6 +219,16 @@ final class PopOutUITests: XCTestCase {
         let bars = app.descendants(matching: .any).matching(NSPredicate(format: "value == %@", "0 minutes"))
         XCTAssertTrue(bars.firstMatch.waitForExistence(timeout: 15), "each day's bar reads its minutes")
         XCTAssertEqual(bars.count, 7)
+
+        // The icons in New Profile have names, not the symbols' English file names.
+        openTab("Profiles")
+        app.buttons["New Profile"].tap()
+        let energy = app.buttons["Energy"]
+        XCTAssertTrue(energy.waitForExistence(timeout: 15))
+        XCTAssertFalse(energy.isSelected)
+        energy.tap()
+        XCTAssertTrue(isSelected(energy, within: 5), "the chosen icon says so")
+        XCTAssertEqual(energy.label, "Energy")
     }
 
     // MARK: - IOS-17: text follows the iPhone's text size

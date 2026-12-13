@@ -347,7 +347,6 @@ private struct NewProfileSheet: View {
 
     @State private var name: String = ""
     @State private var iconKey: String = "code"
-    private let icons = ["code", "work", "study", "writing", "bolt"]
 
     var body: some View {
         NavigationStack {
@@ -363,7 +362,7 @@ private struct NewProfileSheet: View {
                 .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(palette.surfaceElevated))
 
                 HStack(spacing: 10) {
-                    ForEach(icons, id: \.self) { key in
+                    ForEach(presetIconKeys, id: \.self) { key in
                         let active = iconKey == key
                         Button {
                             iconKey = key
@@ -376,6 +375,7 @@ private struct NewProfileSheet: View {
                                 .overlay(Circle().strokeBorder(active ? palette.accent : palette.border, lineWidth: 1))
                         }
                         .buttonStyle(.plain)
+                        .accessibilityLabel(I18n.t(lang, presetIconLabelKey(key)))
                         .accessibilityAddTraits(active ? .isSelected : [])
                     }
                 }
