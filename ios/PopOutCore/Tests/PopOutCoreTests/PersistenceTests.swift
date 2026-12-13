@@ -206,4 +206,34 @@ final class PersistenceTests: XCTestCase {
         XCTAssertTrue(loaded.customPets.isEmpty)
         XCTAssertTrue(store.backupURLs().isEmpty)
     }
+
+    // L1-5: the privacy policy promises a kept-aside copy only for a file that can't be read at
+    // all. This pins what happens to a file with one damaged part, so the policy and the code
+    // change together: the readable parts load, no copy is kept, and the next save drops the
+    // damaged part from the phone.
+    func testAPartlyDamagedFileKeepsItsReadablePartsAndNoCopyOfTheRest() throws {
+        let store = StateFileStore(directory: try makeTempDirectory())
+        var json = try XCTUnwrap(JSONSerialization.jsonObject(with: StateCodec.encode(sampleState())) as? [String: Any])
+        var presets = try XCTUnwrap(json["presets"] as? [[String: Any]])
+        presets.append(["name": "SECRET PROFILE", "iconKey": "code"])  // no id, so it can't be read
+        json["presets"] = presets
+        json["lastSessionSummary"] = ["SECRET TASK"]  // a list where a summary should be
+        try JSONSerialization.data(withJSONObject: json).write(to: store.fileURL)
+
+        let loaded = store.load { PersistedState() }
+        XCTAssertEqual(loaded.stats, sampleState().stats, "the readable parts are kept")
+        XCTAssertEqual(loaded.settings, sampleState().settings)
+        XCTAssertEqual(loaded.presets, AppCatalog.defaultPresets())
+        XCTAssertEqual(loaded.customPets, sampleState().customPets)
+        XCTAssertNil(loaded.lastSessionSummary)
+        XCTAssertTrue(store.backupURLs().isEmpty, "no copy is kept aside")
+
+        store.save(loaded)
+        let left = try FileManager.default.contentsOfDirectory(atPath: store.directory.path)
+        XCTAssertEqual(left, [StateFileStore.fileName], "nothing else is written next to the file")
+        let saved = try String(contentsOf: store.fileURL, encoding: .utf8)
+        XCTAssertFalse(saved.contains("SECRET PROFILE"), "the damaged part is gone after the save")
+        XCTAssertFalse(saved.contains("SECRET TASK"))
+        XCTAssertTrue(saved.contains("Kitsune"), "and the readable parts are still there")
+    }
 }
