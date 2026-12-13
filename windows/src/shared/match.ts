@@ -398,7 +398,14 @@ function stripEdgeProfile(rest: string, reserved: ReservedNames): string {
     // ("Settings - Twitch"): it never teaches a name, and a known or listed site keeps its name.
     if (isNeutralTabTitle(inner) && couldBeEdgeProfile(last, reserved)) return page;
   }
-  if (!learnedEdgeProfiles.has(last.toLowerCase())) return rest;
+  if (!learnedEdgeProfiles.has(last.toLowerCase())) {
+    // Not learned yet: pop_OUT learns a name from a New Tab page, and none may have been in front
+    // since it started. "lofi - YouTube - Adnan" (or "- Claude"): a blocked or distraction site
+    // right before the last part means the last part is the profile. Left on, it hid YouTube: no
+    // block, no Instant Shield. Two parts stay as they are: "YouTube - Wikipedia" is Wikipedia.
+    if (parts.length > 2 && namesDistraction(parts[parts.length - 2], reserved)) return page;
+    return rest;
+  }
   // A learned name is stripped, even one that is also a site's name: otherwise every page in that
   // profile's windows ("lofi - YouTube - Claude") would be read as that site. But an allowed site
   // can title its own page "New tab" too ("New tab - Contoso", in a window with no profile name),

@@ -447,3 +447,46 @@ test('allowed site keywords match whole words, in any language', () => {
   const zh = { ...project, browserKeywords: ['知乎'] };
   assert.equal(evaluateActiveWindow(win({ processName: 'chrome.exe', windowTitle: '如何学习编程 - 知乎 - Google Chrome' }), zh).verdict, 'focus');
 });
+
+// Profile names are learned from Edge's New Tab page, so right after pop_OUT starts none is known
+// (final review round 1): "lofi beats - YouTube - Adnan" was read as a site called "Adnan", and
+// "lofi beats - YouTube - Claude" as Claude (focus): no block, no Instant Shield. A blocked or
+// distraction site right before the last part is enough to know the last part is the profile.
+test('a custom Edge profile keeps blocked sites blocked before any New Tab page was seen', () => {
+  const more = { en: ' and 2 more pages', fr: ' et 2 autres pages', es: ' y 2 páginas más', zh: ' 和另外 2 个页面', ar: ' و 2 صفحات أخرى' };
+  for (const lang of ['en', 'fr', 'es', 'zh', 'ar'] as const) {
+    const [project] = defaultPresets(lang);
+    const edge = (t: string) => win({ processName: 'msedge.exe', windowTitle: `${t} - Microsoft\u200b Edge` });
+    const blocked: Array<[string, string]> = [
+      ['lofi beats - YouTube - Adnan', 'YouTube'],
+      ['lofi beats - YouTube - Claude', 'YouTube'],
+      ['(2) lofi beats - YouTube - Claude', 'YouTube'],
+      [`lofi beats - YouTube${more[lang]} - Adnan`, 'YouTube'],
+      ['Rick Astley - Never Gonna Give You Up - YouTube - GitHub', 'YouTube'],
+      ['Ninja - Twitch - Adnan', 'Twitch'],
+      ['Settings - Twitch - Adnan', 'Twitch'],
+      ['Why is my build slow? - r/rust - Adnan', 'Reddit'],
+      ['Home - Netflix - j.doe', 'Netflix'],
+    ];
+    for (const [title, site] of blocked) {
+      forgetLearnedBrowserProfiles();
+      const label = `${lang}: ${title}`;
+      const res = evaluateActiveWindow(edge(title), project);
+      assert.equal(res.verdict, 'distracted', label);
+      assert.equal(res.explicitlyBlocked, true, label);
+      assert.equal(res.statsKey, site, label);
+      const session = createSession('project', 'Ship it', 25, 1000, project);
+      const out = evaluateTick(session, defaultSettings(lang), { ...edge(title), timestamp: 2000 }, 2000);
+      assert.notEqual(out.shieldIntercept, null, label);
+    }
+    forgetLearnedBrowserProfiles();
+    // Work pages in such a profile still count as work.
+    assert.equal(evaluateActiveWindow(edge('New chat - Claude - Adnan'), project).verdict, 'focus', lang);
+    assert.equal(evaluateActiveWindow(edge('Pull request #12 - GitHub - Claude'), project).verdict, 'focus', lang);
+    // Two parts stay as they are: Wikipedia's article about YouTube is Wikipedia, not YouTube.
+    const wiki = evaluateActiveWindow(edge('YouTube - Wikipedia'), project);
+    assert.equal(wiki.statsKey, 'Wikipedia', lang);
+    assert.equal(wiki.explicitlyBlocked, false, lang);
+  }
+  forgetLearnedBrowserProfiles();
+});
