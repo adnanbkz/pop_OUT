@@ -30,32 +30,45 @@ struct PopOutLiveActivity: Widget {
         ActivityConfiguration(for: PopOutActivityAttributes.self) { context in
             // Lock Screen / Notification Center Banner
             let phase = Phase(context)
-            HStack(spacing: 14) {
-                PetAvatarBadge(petId: context.state.petId, celebrating: phase == .done, size: 48)
+            let actions = LiveActivityAction.shown(in: phase, labels: context.state.buttonLabels)
+            VStack(spacing: 10) {
+                HStack(spacing: 14) {
+                    PetAvatarBadge(petId: context.state.petId, celebrating: phase == .done, size: 48)
 
-                VStack(alignment: .leading, spacing: 3) {
-                    HStack(spacing: 6) {
-                        Text(context.attributes.taskName)
-                            .font(.system(size: 15, weight: .semibold))
-                            .foregroundStyle(.white)
-                            .lineLimit(1)
-                        if context.state.shieldActive && phase == .focus {
-                            Image(systemName: "shield.lefthalf.filled")
-                                .font(.system(size: 12, weight: .bold))
-                                .foregroundStyle(focusGreen)
+                    VStack(alignment: .leading, spacing: 3) {
+                        HStack(spacing: 6) {
+                            Text(context.attributes.taskName)
+                                .font(.system(size: 15, weight: .semibold))
+                                .foregroundStyle(.white)
+                                .lineLimit(1)
+                            if context.state.shieldActive && phase == .focus {
+                                Image(systemName: "shield.lefthalf.filled")
+                                    .font(.system(size: 12, weight: .bold))
+                                    .foregroundStyle(focusGreen)
+                            }
                         }
+                        Text(subtitle(context, phase))
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(.white.opacity(0.68))
+                            .lineLimit(1)
                     }
-                    Text(subtitle(context, phase))
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.68))
-                        .lineLimit(1)
+
+                    Spacer()
+
+                    TrailingStatus(context: context, phase: phase, fontSize: 22)
+                        .multilineTextAlignment(.trailing)
+                        .frame(minWidth: 62, alignment: .trailing)
                 }
 
-                Spacer()
+                FocusProgressBar(context: context, phase: phase)
 
-                TrailingStatus(context: context, phase: phase, fontSize: 22)
-                    .multilineTextAlignment(.trailing)
-                    .frame(minWidth: 62, alignment: .trailing)
+                if !actions.isEmpty {
+                    HStack(spacing: 8) {
+                        ForEach(actions, id: \.self) { action in
+                            ActionButton(action: action, state: context.state, wide: true)
+                        }
+                    }
+                }
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 14)
@@ -86,15 +99,22 @@ struct PopOutLiveActivity: Widget {
                     }
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    HStack(spacing: 6) {
-                        Image(systemName: bottomSymbol(context, phase))
-                            .font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(phase.color)
-                        Text(bottomText(context, phase))
-                            .font(.system(size: 12, weight: .medium))
-                            .foregroundStyle(.white.opacity(0.8))
-                            .lineLimit(1)
-                        Spacer()
+                    let actions = LiveActivityAction.shown(in: phase, labels: context.state.buttonLabels)
+                    VStack(spacing: 8) {
+                        FocusProgressBar(context: context, phase: phase)
+                        HStack(spacing: 6) {
+                            Image(systemName: bottomSymbol(context, phase))
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundStyle(phase.color)
+                            Text(bottomText(context, phase))
+                                .font(.system(size: 12, weight: .medium))
+                                .foregroundStyle(.white.opacity(0.8))
+                                .lineLimit(1)
+                            Spacer(minLength: 4)
+                            ForEach(actions, id: \.self) { action in
+                                ActionButton(action: action, state: context.state, wide: false)
+                            }
+                        }
                     }
                     .padding(.horizontal, 8)
                     .padding(.top, 2)
@@ -137,6 +157,85 @@ struct PopOutLiveActivity: Widget {
         case .onBreak: return state.breakText
         case .breakOver: return state.breakOverText
         case .done: return state.doneText
+        }
+    }
+}
+
+/// How much of the goal is done. iOS fills it from a time interval while focus counts, like the
+/// countdown, so the app never wakes up to move it; during a break it stands still.
+private struct FocusProgressBar: View {
+    let context: ActivityViewContext<PopOutActivityAttributes>
+    let phase: Phase
+
+    var body: some View {
+        let state = context.state
+        let goal = context.attributes.goalSec
+        Group {
+            switch phase {
+            case .focus, .breakOver:
+                ProgressView(
+                    timerInterval: LiveActivityProgress.focusInterval(goalSec: goal, focusEnd: state.focusEndDate),
+                    countsDown: false,
+                    label: { EmptyView() },
+                    currentValueLabel: { EmptyView() }
+                )
+            case .onBreak:
+                ProgressView(value: LiveActivityProgress.fractionDone(goalSec: goal, breakEnd: state.endDate, focusEnd: state.focusEndDate))
+            case .done:
+                ProgressView(value: 1)
+            }
+        }
+        .progressViewStyle(.linear)
+        .tint(phase.color)
+        // The countdown already says how far along the session is.
+        .accessibilityHidden(true)
+    }
+}
+
+/// Break, Resume or End. iOS runs the tap inside the app without opening it (see
+/// LiveActivityIntents.swift); the activity then shows the new state.
+private struct ActionButton: View {
+    let action: LiveActivityAction
+    let state: PopOutActivityAttributes.ContentState
+    /// Shares the row's width on the Lock Screen; fits its label in the Dynamic Island.
+    let wide: Bool
+
+    var body: some View {
+        switch action {
+        case .takeBreak: Button(intent: TakeBreakIntent()) { label }.buttonStyle(.plain)
+        case .resume: Button(intent: ResumeFocusIntent()) { label }.buttonStyle(.plain)
+        case .end: Button(intent: EndSessionIntent()) { label }.buttonStyle(.plain)
+        }
+    }
+
+    private var label: some View {
+        Label(text, systemImage: symbol)
+            .font(.system(size: wide ? 13 : 12, weight: .semibold))
+            .lineLimit(1)
+            .minimumScaleFactor(0.75)
+            .foregroundStyle(action == .end ? Color.white : tint)
+            .padding(.horizontal, wide ? 12 : 10)
+            .frame(maxWidth: wide ? .infinity : nil, minHeight: wide ? 34 : 28)
+            .background(Capsule().fill(action == .end ? Color.white.opacity(0.14) : tint.opacity(0.22)))
+            .contentShape(Capsule())
+    }
+
+    /// Break and Resume take the color of what they lead to.
+    private var tint: Color { action == .resume ? focusGreen : breakAmber }
+
+    private var text: String {
+        switch action {
+        case .takeBreak: return state.breakButtonText
+        case .resume: return state.resumeButtonText
+        case .end: return state.endButtonText
+        }
+    }
+
+    private var symbol: String {
+        switch action {
+        case .takeBreak: return "cup.and.saucer.fill"
+        case .resume: return "play.fill"
+        case .end: return "stop.fill"
         }
     }
 }

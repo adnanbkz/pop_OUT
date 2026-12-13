@@ -77,6 +77,26 @@ final class LiveActivityContentTests: XCTestCase {
         XCTAssertEqual(state.focusEndDate, state.endDate)
         XCTAssertEqual(state.petId, "miso")
         XCTAssertFalse(state.isDone)
+        XCTAssertEqual(LiveActivityAction.shown(in: .focus, labels: state.buttonLabels), [], "no labels, no buttons")
+    }
+
+    // MARK: - IOS-UP-01: buttons on the Live Activity
+
+    func testButtonLabelsReachTheActivity() {
+        var running = snapshot(endsAtMs: 1_800_000_000_000, isDone: false)
+        running.breakButtonText = "Pausa 5m"
+        running.resumeButtonText = "Seguir"
+        running.endButtonText = "Terminar"
+        let state = LiveActivityManager.content(for: running).state
+        XCTAssertEqual(state.buttonLabels, [.takeBreak: "Pausa 5m", .resume: "Seguir", .end: "Terminar"])
+        XCTAssertEqual(LiveActivityAction.shown(in: .focus, labels: state.buttonLabels), [.takeBreak, .end])
+    }
+
+    func testButtonIntentsStayOutOfShortcutsAndSpotlight() {
+        XCTAssertFalse(TakeBreakIntent.isDiscoverable)
+        XCTAssertFalse(ResumeFocusIntent.isDiscoverable)
+        XCTAssertFalse(EndSessionIntent.isDiscoverable)
+        XCTAssertFalse(TakeBreakIntent.openAppWhenRun, "a break starts without opening the app")
     }
 }
 
@@ -149,6 +169,24 @@ final class AppRuntimeTests: XCTestCase {
         runtime.startFocusSession(task: "", durationMin: 25)
         runtime.handleNotificationResponse(actionId: SessionAlert.breakActionId)
         XCTAssertGreaterThan(runtime.session.breakUntilMs, Int64(Date().timeIntervalSince1970 * 1000))
+    }
+
+    func testLiveActivityButtonsActLikeTheAppsOwn() async {
+        let runtime = launch()
+        runtime.startFocusSession(task: "Essay", durationMin: 25)
+        let nowMs = Int64(Date().timeIntervalSince1970 * 1000)
+
+        await runtime.handleLiveActivityAction(.takeBreak)
+        XCTAssertGreaterThan(runtime.session.breakUntilMs, nowMs + 4 * 60_000, "a five-minute break")
+        XCTAssertTrue(runtime.sessionInfo.active)
+
+        await runtime.handleLiveActivityAction(.resume)
+        XCTAssertEqual(runtime.session.breakUntilMs, 0)
+
+        await runtime.handleLiveActivityAction(.end)
+        XCTAssertFalse(runtime.session.active)
+        XCTAssertEqual(runtime.lastSessionSummary?.reachedGoal, false)
+        XCTAssertFalse(AppRuntime(store: LocalStore(directory: directory)).session.active, "saved as ended")
     }
 
     func testAnotherRoundStartsTheLastSessionAgain() {

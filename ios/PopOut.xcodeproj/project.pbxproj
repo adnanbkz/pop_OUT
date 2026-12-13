@@ -25,6 +25,9 @@
 		63227A9EEF3CEFE4FDEA69BA /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5526E6B234C4172E605ACFA5 /* SettingsView.swift */; };
 		BE9AC31E9C5C9D4E92A7A16F /* PopOutActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = C829EF35527F03A6EBB3159F /* PopOutActivityAttributes.swift */; };
 		EC2D19BBD254EDF1A8C10564 /* PopOutActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = C829EF35527F03A6EBB3159F /* PopOutActivityAttributes.swift */; };
+		E1A7C0D2B3F4A5968778A002 /* LiveActivityIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1A7C0D2B3F4A5968778A001 /* LiveActivityIntents.swift */; };
+		E1A7C0D2B3F4A5968778A003 /* LiveActivityIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1A7C0D2B3F4A5968778A001 /* LiveActivityIntents.swift */; };
+		E1A7C0D2B3F4A5968778A005 /* LiveActivityButtonHost.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1A7C0D2B3F4A5968778A004 /* LiveActivityButtonHost.swift */; };
 		638C5551683465062283295A /* PopOutLiveActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83A0F32B23ABC53A6D1CFDF7 /* PopOutLiveActivity.swift */; };
 		940D3A21BCA39549421BAAD8 /* PopOutWidgetsBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = E2ADA282BCE75386F1612646 /* PopOutWidgetsBundle.swift */; };
 		EFCAEC5485A85D213467E48C /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F0E0D8DBC09C3A05422655E4 /* Assets.xcassets */; };
@@ -111,6 +114,8 @@
 		14EEA7E4027161A107B0D108 /* PresetsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PopOut/Views/PresetsView.swift"; sourceTree = "<group>"; };
 		5526E6B234C4172E605ACFA5 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PopOut/Views/SettingsView.swift"; sourceTree = "<group>"; };
 		C829EF35527F03A6EBB3159F /* PopOutActivityAttributes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PopOutWidgets/PopOutActivityAttributes.swift"; sourceTree = "<group>"; };
+		E1A7C0D2B3F4A5968778A001 /* LiveActivityIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PopOutWidgets/LiveActivityIntents.swift"; sourceTree = "<group>"; };
+		E1A7C0D2B3F4A5968778A004 /* LiveActivityButtonHost.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PopOutWidgets/LiveActivityButtonHost.swift"; sourceTree = "<group>"; };
 		83A0F32B23ABC53A6D1CFDF7 /* PopOutLiveActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PopOutWidgets/PopOutLiveActivity.swift"; sourceTree = "<group>"; };
 		E2ADA282BCE75386F1612646 /* PopOutWidgetsBundle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PopOutWidgets/PopOutWidgetsBundle.swift"; sourceTree = "<group>"; };
 		F0E0D8DBC09C3A05422655E4 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = "PopOut/Assets.xcassets"; sourceTree = "<group>"; };
@@ -245,6 +250,8 @@
 			isa = PBXGroup;
 			children = (
 				C829EF35527F03A6EBB3159F,
+				E1A7C0D2B3F4A5968778A001,
+				E1A7C0D2B3F4A5968778A004,
 				83A0F32B23ABC53A6D1CFDF7,
 				E2ADA282BCE75386F1612646,
 				F81F981D4B421451D63FE68C,
@@ -503,6 +510,7 @@
 				D1BEF63D013983342635C76D /* InsightsView.swift in Sources */,
 				63227A9EEF3CEFE4FDEA69BA /* SettingsView.swift in Sources */,
 				BE9AC31E9C5C9D4E92A7A16F /* PopOutActivityAttributes.swift in Sources */,
+				E1A7C0D2B3F4A5968778A002 /* LiveActivityIntents.swift in Sources */,
 				B1C2D3E4F5A6071829304A65 /* ShieldReleaseScheduler.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -512,6 +520,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				EC2D19BBD254EDF1A8C10564 /* PopOutActivityAttributes.swift in Sources */,
+				E1A7C0D2B3F4A5968778A003 /* LiveActivityIntents.swift in Sources */,
+				E1A7C0D2B3F4A5968778A005 /* LiveActivityButtonHost.swift in Sources */,
 				638C5551683465062283295A /* PopOutLiveActivity.swift in Sources */,
 				940D3A21BCA39549421BAAD8 /* PopOutWidgetsBundle.swift in Sources */,
 			);

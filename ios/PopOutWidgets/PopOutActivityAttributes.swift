@@ -1,4 +1,5 @@
 import Foundation
+import PopOutCore
 #if canImport(ActivityKit)
 import ActivityKit
 
@@ -21,6 +22,11 @@ public struct PopOutActivityAttributes: ActivityAttributes {
         public var doneText: String
         public var breakText: String
         public var breakOverText: String
+        /// Labels of the Break, Resume and End buttons. Empty in an activity from an older
+        /// version, which then shows no buttons.
+        public var breakButtonText: String
+        public var resumeButtonText: String
+        public var endButtonText: String
 
         public init(
             endDate: Date,
@@ -33,7 +39,10 @@ public struct PopOutActivityAttributes: ActivityAttributes {
             presetName: String,
             doneText: String,
             breakText: String,
-            breakOverText: String
+            breakOverText: String,
+            breakButtonText: String = "",
+            resumeButtonText: String = "",
+            endButtonText: String = ""
         ) {
             self.endDate = endDate
             self.focusEndDate = focusEndDate
@@ -46,6 +55,9 @@ public struct PopOutActivityAttributes: ActivityAttributes {
             self.doneText = doneText
             self.breakText = breakText
             self.breakOverText = breakOverText
+            self.breakButtonText = breakButtonText
+            self.resumeButtonText = resumeButtonText
+            self.endButtonText = endButtonText
         }
 
         // An activity started by an older version of the app has fewer fields; fill them in
@@ -63,6 +75,14 @@ public struct PopOutActivityAttributes: ActivityAttributes {
             doneText = (try? c.decodeIfPresent(String.self, forKey: .doneText)) ?? ""
             breakText = (try? c.decodeIfPresent(String.self, forKey: .breakText)) ?? ""
             breakOverText = (try? c.decodeIfPresent(String.self, forKey: .breakOverText)) ?? ""
+            breakButtonText = (try? c.decodeIfPresent(String.self, forKey: .breakButtonText)) ?? ""
+            resumeButtonText = (try? c.decodeIfPresent(String.self, forKey: .resumeButtonText)) ?? ""
+            endButtonText = (try? c.decodeIfPresent(String.self, forKey: .endButtonText)) ?? ""
+        }
+
+        /// The button labels by action, for LiveActivityAction.shown(in:labels:).
+        public var buttonLabels: [LiveActivityAction: String] {
+            [.takeBreak: breakButtonText, .resume: resumeButtonText, .end: endButtonText]
         }
     }
 

@@ -27,7 +27,11 @@ struct PopOutApp: App {
 /// just to handle "5-min break", before any window exists, and it creates the app delegate first.
 @MainActor
 final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
-    let runtime = AppRuntime(store: AppDelegate.launchStore())
+    /// The one runtime of the process. Static, so a Live Activity button that wakes the app
+    /// reaches the same runtime whether or not the app delegate exists yet.
+    static let sharedRuntime = AppRuntime(store: AppDelegate.launchStore())
+
+    var runtime: AppRuntime { Self.sharedRuntime }
 
     /// The app's data folder. Debug builds can run on throwaway data instead, for UI tests:
     /// -popout-data <name> picks a folder, -popout-fresh empties it first (a first launch).
@@ -65,6 +69,18 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         didReceive response: UNNotificationResponse
     ) async {
         runtime.handleNotificationResponse(actionId: response.actionIdentifier)
+        // "5-min break" runs in the background too: let the Live Activity catch up before
+        // iOS suspends the app again.
+        await runtime.liveActivity.settle()
+    }
+}
+
+/// The app's side of the Break, Resume and End buttons on the Live Activity (see
+/// LiveActivityIntents.swift). iOS runs them here, often with the app in the background.
+enum LiveActivityButtonHost {
+    @MainActor
+    static func run(_ action: LiveActivityAction) async {
+        await AppDelegate.sharedRuntime.handleLiveActivityAction(action)
     }
 }
 

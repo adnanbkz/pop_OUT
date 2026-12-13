@@ -586,6 +586,57 @@ final class SessionFlowTests: XCTestCase {
         session = FocusEngine.startBreak(session, nowMs: t0 + 5 * minute, breakMinutes: 5)
         XCTAssertEqual(FocusEngine.projectedEndMs(session), t0 + 35 * minute)
     }
+
+    // MARK: - IOS-UP-01: Break, Resume and End on the Live Activity
+
+    func testLiveActivityCarriesItsButtonLabelsInTheAppsLanguage() {
+        var h = Harness()
+        h.state.settings.lang = .es
+        h.send(.start(task: "Ensayo", durationMin: 25, presetId: "code"), atMs: t0)
+        XCTAssertEqual(h.phone.liveActivity?.breakButtonText, "Pausa 5m")
+        XCTAssertEqual(h.phone.liveActivity?.resumeButtonText, "Seguir")
+        XCTAssertEqual(h.phone.liveActivity?.endButtonText, "Terminar")
+    }
+
+    func testLiveActivityButtonsWorkWhileTheAppSleeps() {
+        var h = Harness()
+        h.send(.start(task: "Essay", durationMin: 25, presetId: "code"), atMs: t0)
+        h.send(.background, atMs: t0 + minute)
+
+        // Break, tapped on the Lock Screen at 10:00 with the app suspended since 1:00.
+        h.send(LiveActivityAction.takeBreak.event, atMs: t0 + 10 * minute)
+        XCTAssertEqual(h.session.focusedSec, 600, "the time in other apps counted first")
+        XCTAssertNil(h.phone.shield, "shields are lifted for the break")
+        XCTAssertEqual(h.phone.liveActivity?.isOnBreak, true)
+        XCTAssertEqual(h.phone.liveActivity?.endsAtMs, t0 + 15 * minute)
+        XCTAssertEqual(h.phone.saved?.activeSession?.breakUntilMs, t0 + 15 * minute, "saved, so a relaunch keeps the break")
+
+        // Resume at 12:00, three minutes early.
+        h.send(LiveActivityAction.resume.event, atMs: t0 + 12 * minute)
+        XCTAssertEqual(h.phone.shield, .softApp)
+        XCTAssertEqual(h.phone.liveActivity?.isOnBreak, false)
+        XCTAssertEqual(h.phone.liveActivity?.endsAtMs, t0 + 27 * minute, "the goal moved by the two-minute break")
+
+        // End at 20:00.
+        h.send(LiveActivityAction.end.event, atMs: t0 + 20 * minute)
+        XCTAssertFalse(h.session.active)
+        XCTAssertEqual(h.state.lastSessionSummary?.focusedSec, 18 * 60)
+        XCTAssertNil(h.phone.shield)
+        XCTAssertNil(h.phone.liveActivity)
+        XCTAssertTrue(h.phone.pendingAlerts.isEmpty)
+        XCTAssertNil(h.phone.saved?.activeSession)
+    }
+
+    func testABreakTappedAfterTheGoalOnlyFinishesTheSession() {
+        var h = Harness()
+        h.send(.start(task: "", durationMin: 25, presetId: "code"), atMs: t0)
+        h.send(.background, atMs: t0 + minute)
+        // The activity still showed the countdown when the goal passed.
+        h.send(LiveActivityAction.takeBreak.event, atMs: t0 + 26 * minute)
+        XCTAssertFalse(h.session.active)
+        XCTAssertEqual(h.state.lastSessionSummary?.reachedGoal, true)
+        XCTAssertEqual(h.phone.endedLiveActivity?.isDone, true, "the activity shows the goal, not a break")
+    }
 }
 
 /// IOS-13: the Live Activity used to sit at 0:00 after a session ended in the background.

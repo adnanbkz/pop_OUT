@@ -226,6 +226,14 @@ final class AppRuntime {
         }
     }
 
+    /// A Break, Resume or End button on the Lock Screen or in the Dynamic Island. It does what
+    /// the app's own button does; iOS runs it here, usually with the app in the background, and
+    /// keeps the app awake until the Live Activity shows the result.
+    func handleLiveActivityAction(_ action: LiveActivityAction) async {
+        send(action.event)
+        await liveActivity.settle()
+    }
+
     /// The header pill says "Ready" when the iPhone can do what the profile needs.
     var isSetupReady: Bool {
         SetupReadiness.isReady(

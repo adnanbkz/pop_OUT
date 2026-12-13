@@ -14,6 +14,9 @@ final class LiveActivityManager {
     #if canImport(ActivityKit)
     @ObservationIgnored private var currentActivity: Activity<PopOutActivityAttributes>?
     #endif
+    /// The last change sent to iOS. Each change waits for the one before, so an older state can
+    /// never land after a newer one, and `settle()` has one thing to wait for.
+    @ObservationIgnored private var lastChange: Task<Void, Never>?
 
     init() {
         refreshAvailability()
@@ -44,7 +47,7 @@ final class LiveActivityManager {
             currentActivity = live.first
             // Only one session runs at a time, so any extra activity is a leftover.
             for extra in live.dropFirst() {
-                Task { await extra.end(nil, dismissalPolicy: .immediate) }
+                enqueue { await extra.end(nil, dismissalPolicy: .immediate) }
             }
         }
         guard let activity = currentActivity else {
@@ -55,7 +58,7 @@ final class LiveActivityManager {
         guard activity.activityState == .active || activity.activityState == .stale else { return }
         let content = Self.content(for: snapshot)
         isRunning = true
-        Task {
+        enqueue {
             await activity.update(content)
         }
         #endif
@@ -70,12 +73,26 @@ final class LiveActivityManager {
         isRunning = false
         let content = final.map(Self.content(for:))
         let policy: ActivityUIDismissalPolicy = final == nil ? .immediate : .after(Date().addingTimeInterval(Self.doneStateSeconds))
-        for act in activities {
-            Task {
+        enqueue {
+            for act in activities {
                 await act.end(content, dismissalPolicy: policy)
             }
         }
         #endif
+    }
+
+    /// Waits until iOS has every change sent so far. A Live Activity button runs the app only
+    /// briefly in the background, so it waits here before iOS suspends the app again.
+    func settle() async {
+        await lastChange?.value
+    }
+
+    private func enqueue(_ change: @escaping @MainActor () async -> Void) {
+        let previous = lastChange
+        lastChange = Task { @MainActor in
+            await previous?.value
+            await change()
+        }
     }
 
     /// How long the "goal reached" state stays after a session ends.
@@ -111,7 +128,10 @@ final class LiveActivityManager {
             presetName: snapshot.presetName,
             doneText: snapshot.doneText,
             breakText: snapshot.breakText,
-            breakOverText: snapshot.breakOverText
+            breakOverText: snapshot.breakOverText,
+            breakButtonText: snapshot.breakButtonText,
+            resumeButtonText: snapshot.resumeButtonText,
+            endButtonText: snapshot.endButtonText
         )
         // Stale at the end of the countdown: iOS then redraws it as "goal reached" (or "break
         // over") even when the app is not running to update it.

@@ -258,6 +258,10 @@ public struct LiveActivitySnapshot: Equatable, Sendable {
     public var doneText: String
     public var breakText: String
     public var breakOverText: String
+    /// Labels of the Live Activity's buttons (see LiveActivityAction).
+    public var breakButtonText: String
+    public var resumeButtonText: String
+    public var endButtonText: String
 
     public init(
         taskName: String,
@@ -272,7 +276,10 @@ public struct LiveActivitySnapshot: Equatable, Sendable {
         petName: String,
         doneText: String,
         breakText: String,
-        breakOverText: String
+        breakOverText: String,
+        breakButtonText: String = "",
+        resumeButtonText: String = "",
+        endButtonText: String = ""
     ) {
         self.taskName = taskName
         self.goalSec = goalSec
@@ -287,6 +294,9 @@ public struct LiveActivitySnapshot: Equatable, Sendable {
         self.doneText = doneText
         self.breakText = breakText
         self.breakOverText = breakOverText
+        self.breakButtonText = breakButtonText
+        self.resumeButtonText = resumeButtonText
+        self.endButtonText = endButtonText
     }
 }
 
@@ -762,7 +772,11 @@ private struct Flow {
             petName: world.petName,
             doneText: CompanionBrain.react(lang: lang, kind: .done).title,
             breakText: I18n.t(lang, "focus_on_break"),
-            breakOverText: I18n.t(lang, "break_over")
+            breakOverText: I18n.t(lang, "break_over"),
+            // The same words as the app's own buttons, which they act like.
+            breakButtonText: I18n.t(lang, "focus_break_5m"),
+            resumeButtonText: I18n.t(lang, "focus_end_break"),
+            endButtonText: I18n.t(lang, "focus_stop")
         )
     }
 }
