@@ -136,20 +136,35 @@ interface KnownSite {
   lastPart?: RegExp;
   /** Rare: text that identifies the site wherever it appears in the title. */
   anywhere?: RegExp;
+  /** A well-known distraction: nobody names an Edge profile after it (see namesDistraction). */
+  distraction?: true;
 }
 
 /** Well-known sites extracted cleanly from browser window titles for readable nudges & stats. */
 const KNOWN_SITES: KnownSite[] = [
-  { label: 'YouTube', names: ['youtube'], domains: ['youtube.com', 'youtu.be'] },
-  { label: 'Netflix', names: ['netflix'], domains: ['netflix.com'] },
-  { label: 'Twitch', names: ['twitch'], domains: ['twitch.tv'] },
-  { label: 'Reddit', names: ['reddit'], domains: ['reddit.com', 'redd.it'], lastPart: /^r\/[a-z0-9_]+$/ },
-  { label: 'Instagram', names: ['instagram'], domains: ['instagram.com'] },
-  { label: 'TikTok', names: ['tiktok'], domains: ['tiktok.com'] },
-  { label: 'Facebook', names: ['facebook'], domains: ['facebook.com', 'fb.com'] },
+  { label: 'YouTube', names: ['youtube'], domains: ['youtube.com', 'youtu.be'], distraction: true },
+  { label: 'Netflix', names: ['netflix'], domains: ['netflix.com'], distraction: true },
+  { label: 'Twitch', names: ['twitch'], domains: ['twitch.tv'], distraction: true },
+  {
+    label: 'Reddit',
+    names: ['reddit'],
+    domains: ['reddit.com', 'redd.it'],
+    lastPart: /^r\/[a-z0-9_]+$/,
+    distraction: true,
+  },
+  { label: 'Instagram', names: ['instagram'], domains: ['instagram.com'], distraction: true },
+  { label: 'TikTok', names: ['tiktok'], domains: ['tiktok.com'], distraction: true },
+  { label: 'Facebook', names: ['facebook'], domains: ['facebook.com', 'fb.com'], distraction: true },
+  // Not marked as a distraction: X titles its pages "… / X", never "… - X", and "X" is a plausible
+  // profile name (an initial).
   { label: 'X', names: ['x', 'twitter'], domains: ['x.com', 'twitter.com'] },
-  { label: 'Disney+', names: ['disney+'], domains: ['disneyplus.com'] },
-  { label: 'Prime Video', names: ['prime video', 'amazon prime video'], domains: ['primevideo.com'] },
+  { label: 'Disney+', names: ['disney+'], domains: ['disneyplus.com'], distraction: true },
+  {
+    label: 'Prime Video',
+    names: ['prime video', 'amazon prime video'],
+    domains: ['primevideo.com'],
+    distraction: true,
+  },
   { label: 'GitHub', names: ['github'], domains: ['github.com'] },
   { label: 'GitLab', names: ['gitlab'], domains: ['gitlab.com'] },
   { label: 'Stack Overflow', names: ['stack overflow'], domains: ['stackoverflow.com'] },
@@ -279,12 +294,17 @@ function withoutMorePages(text: string): string {
 }
 
 /** Names (compacted) from the preset's site lists: a title part like these is a site, never a profile. */
-export type ReservedNames = ReadonlySet<string>;
-const NO_RESERVED_NAMES: ReservedNames = new Set();
+export interface ReservedNames {
+  /** Every site name on the preset's lists. */
+  readonly all: ReadonlySet<string>;
+  /** Only the ones on its Blocked list. */
+  readonly blocked: ReadonlySet<string>;
+}
+const NO_RESERVED_NAMES: ReservedNames = { all: new Set(), blocked: new Set() };
 
-function listNames(preset: Preset): ReservedNames {
+function siteNames(entries: string[]): Set<string> {
   const names = new Set<string>();
-  for (const raw of [...preset.browserKeywords, ...preset.blockedKeywords]) {
+  for (const raw of entries) {
     const rule = normalizeEntry(raw);
     if (!rule || rule.endsWith('.exe')) continue;
     names.add(compact(rule));
@@ -294,6 +314,11 @@ function listNames(preset: Preset): ReservedNames {
   }
   names.delete('');
   return names;
+}
+
+function listNames(preset: Preset): ReservedNames {
+  const blocked = siteNames(preset.blockedKeywords);
+  return { all: new Set([...siteNames(preset.browserKeywords), ...blocked]), blocked };
 }
 
 /**
@@ -306,7 +331,27 @@ function couldBeEdgeProfile(name: string, reserved: ReservedNames): boolean {
   const c = compact(lower);
   if (!c || lower.length > MAX_PROFILE_NAME) return false;
   if (hostOfTitlePart(lower) || siteForEntry(normalizeEntry(lower))) return false;
-  return !reserved.has(c);
+  return !reserved.all.has(c);
+}
+
+/**
+ * True when a title part names a blocked or well-known distraction site by itself ("YouTube",
+ * "(3) Netflix", "r/rust", "youtube.com/watch?v=…", or a name on the preset's Blocked list).
+ * Nobody names an Edge profile that, but sites end their page titles with it all the time: a
+ * YouTube search for "new tab" is "new tab - YouTube". So such a part is never a profile.
+ */
+function namesDistraction(part: string, reserved: ReservedNames): boolean {
+  const lower = withoutMorePages(part.replace(/^\(\d+\+?\)\s*/, '').trim()).toLowerCase();
+  if (!lower) return false;
+  if (reserved.blocked.has(compact(lower))) return true;
+  const host = hostOfTitlePart(lower);
+  if (host) {
+    if (reserved.blocked.has(compact(host)) || reserved.blocked.has(compact(domainName(host)))) return true;
+    return KNOWN_SITES.some((s) => s.distraction && s.domains.some((d) => hostMatches(host, d)));
+  }
+  return KNOWN_SITES.some(
+    (s) => s.distraction && (s.names.some((n) => sameName(lower, n)) || s.lastPart?.test(lower) === true),
+  );
 }
 
 function learnEdgeProfile(name: string): void {
@@ -327,7 +372,7 @@ function learnEdgeProfile(name: string): void {
 function pageTitleNamesSite(page: string, reserved: ReservedNames): boolean {
   const lower = page.replace(/^\(\d+\+?\)\s*/, '').trim().toLowerCase();
   if (!lower) return false;
-  return detectSite(lower) !== null || reserved.has(compact(lower));
+  return detectSite(lower) !== null || reserved.all.has(compact(lower));
 }
 
 /** Drop Edge's profile segment ("Page - Work"), learning custom names from New Tab pages. */
@@ -339,9 +384,12 @@ function stripEdgeProfile(rest: string, reserved: ReservedNames): string {
   if (EDGE_DEFAULT_PROFILE.test(last)) return page;
   // The page's own title, without Edge's "and 3 more pages".
   const inner = withoutMorePages(page);
+  // A blocked or well-known distraction site is never a profile, learned or not: "new tab - YouTube"
+  // is a YouTube search, and "Video - GitHub - YouTube" a YouTube video.
+  if (namesDistraction(last, reserved)) return rest;
   if (parts.length === 2) {
     // "New tab - Adnan": Edge's own New Tab page names no site, so the last part is the profile,
-    // whatever it is ("Claude", "Contoso", "j.doe"). Trusted as is.
+    // whatever else it is ("Claude", "Contoso", "j.doe"). Trusted as is.
     if (NEW_TAB_TITLE_PATTERNS.some((re) => re.test(inner))) {
       if (last && last.length <= MAX_PROFILE_NAME) learnEdgeProfile(last.toLowerCase());
       return page;
@@ -352,11 +400,11 @@ function stripEdgeProfile(rest: string, reserved: ReservedNames): string {
   }
   if (!learnedEdgeProfiles.has(last.toLowerCase())) return rest;
   // A learned name is stripped, even one that is also a site's name: otherwise every page in that
-  // profile's windows ("lofi - YouTube - Claude") would be read as that site. But a site can title
-  // its own page "New tab" too ("new tab - YouTube", in a window with no profile name), so a name
-  // that could be a site (a well-known one, a listed one, an address) only goes when two or more
-  // parts are left before it (a page and its site, as in "lofi - YouTube - Claude"). A two-part
-  // "lofi - YouTube" keeps its site, so it stays blocked and the Shield still sees it.
+  // profile's windows ("lofi - YouTube - Claude") would be read as that site. But an allowed site
+  // can title its own page "New tab" too ("New tab - Contoso", in a window with no profile name),
+  // so a name that could be a site (a well-known one, a listed one, an address) only goes when two
+  // or more parts are left before it (a page and its site, as in "lofi - YouTube - Claude"). A
+  // two-part "Team calendar - Contoso" keeps its site.
   if (parts.length > 2 || couldBeEdgeProfile(last, reserved)) return page;
   // Except when the page part names a site by itself: "YouTube - Claude" is YouTube's home page in
   // the "Claude" profile, not a Claude page called "YouTube". Read as Claude, it would count as

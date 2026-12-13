@@ -263,7 +263,9 @@ test('a profile name that looks like an address is still learned: profile "j.doe
 
 // Sites title a page "New tab" now and then: a YouTube search for "new tab" is "new tab - YouTube".
 // In an Edge window with no profile name, that taught "youtube" as a profile, and every later
-// YouTube page lost its site (final review, WIN-06): no block, no Instant Shield.
+// YouTube page lost its site (final review, WIN-06): no block, no Instant Shield. Then YouTube
+// searches for an allowed word ("rust - YouTube") counted as focus, and a three-part video title
+// lost "YouTube" (final review round 1). A blocked or distraction site is never a profile now.
 test('a site page titled "New tab - YouTube" does not unblock YouTube in Edge', () => {
   for (const [lang, title] of [['en', 'new tab - YouTube'], ['fr', 'Nouvel onglet - YouTube']] as const) {
     forgetLearnedBrowserProfiles();
@@ -271,18 +273,40 @@ test('a site page titled "New tab - YouTube" does not unblock YouTube in Edge', 
     const edge = (t: string) => win({ processName: 'msedge.exe', windowTitle: `${t} - Microsoft\u200b Edge` });
     const check = (t: string) => evaluateActiveWindow(edge(t), project);
 
-    // The New Tab page is still trusted as one (neutral).
-    assert.equal(check(title).verdict, 'neutral', lang);
-    // Afterwards YouTube keeps its name: still blocked, and the Shield still tucks it away.
-    const lofi = check('lofi - YouTube');
-    assert.equal(lofi.verdict, 'distracted', lang);
-    assert.equal(lofi.explicitlyBlocked, true, lang);
-    assert.equal(lofi.statsKey, 'YouTube', lang);
+    // That page is YouTube's own (a search), not Edge's New Tab page in a profile called "YouTube".
+    assert.equal(check(title).explicitlyBlocked, true, lang);
+    // Afterwards YouTube keeps its name everywhere: still blocked, and the Shield still tucks it away.
+    for (const page of [
+      'lofi - YouTube',
+      'rust - YouTube',
+      'claude - YouTube',
+      'chatgpt - YouTube',
+      'GitHub - YouTube',
+      'Rick Astley - Never Gonna Give You Up - YouTube',
+      'lofi - YouTube and 2 more pages',
+    ]) {
+      const res = check(page);
+      assert.equal(res.verdict, 'distracted', `${lang}: ${page}`);
+      assert.equal(res.explicitlyBlocked, true, `${lang}: ${page}`);
+      assert.equal(res.statsKey, 'YouTube', `${lang}: ${page}`);
+      const session = createSession('project', 'Ship it', 25, 1000, project);
+      const out = evaluateTick(session, defaultSettings(lang), { ...edge(page), timestamp: 2000 }, 2000);
+      assert.notEqual(out.shieldIntercept, null, `${lang}: ${page}`);
+    }
     assert.equal(friendlyTarget(edge('lofi - YouTube')), 'YouTube', 'the nudge names the site, not the video');
-    const session = createSession('project', 'Ship it', 25, 1000, project);
-    const out = evaluateTick(session, defaultSettings(lang), { ...edge('lofi - YouTube'), timestamp: 2000 }, 2000);
-    assert.notEqual(out.shieldIntercept, null, lang);
   }
+  forgetLearnedBrowserProfiles();
+});
+
+test('a name on the Blocked list is never taken for an Edge profile', () => {
+  forgetLearnedBrowserProfiles();
+  const [project] = defaultPresets('es');
+  const preset = { ...project, blockedKeywords: [...project.blockedKeywords, 'marca.com'] };
+  const edge = (t: string) => win({ processName: 'msedge.exe', windowTitle: `${t} - Microsoft\u200b Edge` });
+  const check = (t: string) => evaluateActiveWindow(edge(t), preset);
+  assert.equal(check('Nueva pestaña - MARCA').explicitlyBlocked, true);
+  assert.equal(check('Fichajes - Fútbol - MARCA').explicitlyBlocked, true);
+  assert.equal(check('Fichajes - MARCA').explicitlyBlocked, true);
   forgetLearnedBrowserProfiles();
 });
 
@@ -326,7 +350,7 @@ test('a long video title after a "new tab - YouTube" page is still YouTube', () 
   forgetLearnedBrowserProfiles();
   const [project] = defaultPresets('en');
   const edge = (t: string) => win({ processName: 'msedge.exe', windowTitle: `${t} - Microsoft​ Edge` });
-  assert.equal(evaluateActiveWindow(edge('new tab - YouTube'), project).verdict, 'neutral');
+  assert.equal(evaluateActiveWindow(edge('new tab - YouTube'), project).explicitlyBlocked, true);
   const long = 'Ten hours of relaxing rain sounds for deep sleep and study';
   const res = evaluateActiveWindow(edge(`${long} - YouTube`), project);
   assert.equal(res.explicitlyBlocked, true);
