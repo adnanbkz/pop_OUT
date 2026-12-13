@@ -78,8 +78,9 @@ final class ScreenTimeShieldManager {
         switch status {
         case .notDetermined: return .notDetermined
         case .denied: return .denied
-        case .approved: return .granted
-        @unknown default: return .denied
+        // .approved, and since iOS 26.4 .approvedWithDataAccess: both mean the user said yes.
+        // Not named, so the app still builds with older Xcode versions.
+        default: return .granted
         }
     }
     #endif

@@ -315,6 +315,12 @@ final class AppRuntimeTests: XCTestCase {
         XCTAssertEqual(ScreenTimeShieldManager.permission(from: .notDetermined), .notDetermined)
         XCTAssertEqual(ScreenTimeShieldManager.permission(from: .denied), .denied)
         XCTAssertEqual(ScreenTimeShieldManager.permission(from: .approved), .granted)
+        // Every kind of approval counts as on, including newer ones such as
+        // .approvedWithDataAccess (iOS 26.4), which used to read as "denied".
+        for raw in 0...8 {
+            guard let status = AuthorizationStatus(rawValue: raw), status != .notDetermined, status != .denied else { continue }
+            XCTAssertEqual(ScreenTimeShieldManager.permission(from: status), .granted, "\(status)")
+        }
         let runtime = launch()
         XCTAssertEqual(runtime.screenTime.permission, .unavailable)
         XCTAssertTrue(runtime.screenTime.requiresPhysicalDeviceProvisioning)
