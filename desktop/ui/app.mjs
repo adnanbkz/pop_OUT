@@ -463,10 +463,14 @@ function updateTaskValidity() {
   if (task.validity.valid) task.removeAttribute('aria-invalid');
 }
 
-// The duration is a text field (see parseMinutes), so it checks its own range.
+// The duration is a text field (see parseMinutes), so it checks its own range and tells screen
+// readers its value itself, as a number field would (the 1 to 180 range is in index.html).
 function updateMinutesValidity() {
   minutes.setCustomValidity(minutesError(minutes.value, copy[locale]));
   if (minutes.validity.valid) minutes.removeAttribute('aria-invalid');
+  const value = parseMinutes(minutes.value);
+  if (value === null) minutes.removeAttribute('aria-valuenow');
+  else minutes.setAttribute('aria-valuenow', String(value));
 }
 
 /** "System language" first, then each language in its own name and script. */

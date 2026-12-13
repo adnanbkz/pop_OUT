@@ -26,7 +26,8 @@
       <label for="task" data-copy="task">Tarea</label>
       <input id="task" type="text" required maxlength="100" dir="auto" placeholder="¿En qué vas a trabajar?">
       <label for="minutes" data-copy="minutes">Duración en minutos</label>
-      <input id="minutes" type="text" inputmode="numeric" maxlength="3" required value="25" autocomplete="off" spellcheck="false">
+      <input id="minutes" type="text" inputmode="numeric" maxlength="3" required value="25" autocomplete="off" spellcheck="false"
+        role="spinbutton" aria-valuemin="1" aria-valuemax="180" aria-valuenow="25">
       <fieldset id="app-picker" hidden>
         <legend data-copy="apps">Aplicaciones de trabajo</legend>
         <div id="preset-row" class="preset-row">

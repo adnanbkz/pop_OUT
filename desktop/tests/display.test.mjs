@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import {
-  clockText, doneText, formatClock, minutesError, nextTick, nudgeText, parseMinutes, stepMinutes,
-  taskError, windowTitle,
+  clockText, doneText, formatClock, maxMinutes, minutesError, nextTick, nudgeText, parseMinutes,
+  stepMinutes, taskError, windowTitle,
 } from '../ui/display.mjs';
 import { copy } from '../ui/i18n.mjs';
 
@@ -73,6 +73,17 @@ test('the duration field is text, so WebKitGTK cannot draw it in the system loca
   assert.match(field, /type="text"/);
   assert.match(field, /inputmode="numeric"/);
   assert.doesNotMatch(html, /type="number"/);
+});
+
+test('screen readers still hear the duration as a 1 to 180 spin button, as with a number field', () => {
+  // A plain text field lost the role, range and value that type=number gave Orca for free.
+  const html = readFileSync(new URL('../ui/index.html', import.meta.url), 'utf8');
+  const field = html.match(/<input id="minutes"[^>]*>/)[0];
+  assert.match(field, /role="spinbutton"/);
+  assert.match(field, /aria-valuemin="1"/);
+  assert.match(field, new RegExp(`aria-valuemax="${maxMinutes}"`));
+  // The starting value and the one announced match until app.mjs keeps them in step.
+  assert.equal(field.match(/aria-valuenow="(\d+)"/)[1], field.match(/ value="(\d+)"/)[1]);
 });
 
 test('the duration takes whole minutes from 1 to 180, in any digits people type', () => {
