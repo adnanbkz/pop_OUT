@@ -61,7 +61,8 @@ fn set_aside_corrupt(dir: &Path) {
     );
 }
 
-fn temp_path(dir: &Path, name: &str) -> PathBuf {
+/// The temp file a save of `name` goes through (the shield cleans up its receipt's by this name).
+pub fn temp_path(dir: &Path, name: &str) -> PathBuf {
     dir.join(format!("{name}.tmp"))
 }
 

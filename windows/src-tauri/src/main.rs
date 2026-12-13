@@ -342,6 +342,11 @@ fn main() {
         .manage(Mutex::new(OverlayState::default()))
         .manage(lifecycle::ExitGate::default())
         .setup(|app| {
+            // Temp files a network-block change cut short left behind (they list blocked sites).
+            // A second copy of the app never gets here: single-instance ends it first.
+            if let Ok(dir) = app.path().app_data_dir() {
+                platform::shield::remove_leftover_files(&dir);
+            }
             tray::init_tray(app.handle())?;
 
             // The main window starts hidden (tauri.conf.json). Started by hand: show it now.

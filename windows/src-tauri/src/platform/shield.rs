@@ -30,6 +30,8 @@ pub const HOSTS_START_MARKER: &str = "# >>> pop_OUT Focus Shield START (auto-cle
 pub const HOSTS_END_MARKER: &str = "# <<< pop_OUT Focus Shield END";
 pub const FIREWALL_RULE_PREFIX: &str = "pop_OUT_Shield_IPs_";
 const RECEIPT_FILE: &str = "shield_receipt.json";
+/// The temp copy a receipt save goes through (storage::write_file_atomic's name for it).
+const RECEIPT_TEMP_FILE: &str = "shield_receipt.json.tmp";
 /// Copy of the hosts file before our last change, kept next to it (only admins can write there).
 pub const HOSTS_BACKUP_NAME: &str = "hosts.pop_out.bak";
 const HOSTS_TEMP_NAME: &str = "hosts.pop_out.tmp";
@@ -476,15 +478,19 @@ fn read_receipt(data_dir: &Path) -> Option<ShieldReceipt> {
     serde_json::from_str(&raw).ok()
 }
 
-/// Write the receipt through a temporary file, so it is never half-written.
+/// Save the receipt the way state.json is saved: through a temp file flushed to disk, so it is
+/// never half-written, and with no temp copy left when the save fails (it lists blocked sites).
 #[cfg_attr(not(windows), allow(dead_code))]
 fn write_receipt(data_dir: &Path, receipt: &ShieldReceipt) -> Result<(), String> {
-    fs::create_dir_all(data_dir).map_err(|e| format!("create_dir_all failed: {e}"))?;
     let json = serde_json::to_string_pretty(receipt)
         .map_err(|e| format!("serialize receipt failed: {e}"))?;
-    let tmp = data_dir.join("shield_receipt.json.tmp");
-    fs::write(&tmp, json.as_bytes()).map_err(|e| format!("write receipt failed: {e}"))?;
-    fs::rename(&tmp, receipt_path(data_dir)).map_err(|e| format!("rename receipt failed: {e}"))
+    crate::storage::write_file_atomic(data_dir, RECEIPT_FILE, &json)
+}
+
+/// Files a shield change cut short (the app or the PC stopped halfway) can leave in the data
+/// folder. They list blocked sites and are never read again, so they go when the app starts.
+pub fn remove_leftover_files(data_dir: &Path) {
+    let _ = fs::remove_file(data_dir.join(RECEIPT_TEMP_FILE));
 }
 
 /// What is really still blocked, from the receipt and the hosts file as it is now (`None` when
@@ -761,6 +767,8 @@ mod win_impl {
     /// as active and the user can try again.
     pub fn clear_in_process(data_dir: &Path) -> Result<(), String> {
         let _ = fs::remove_file(data_dir.join(OLD_APPDATA_BACKUP));
+        // A receipt save cut short; the receipt itself is what lists the block.
+        let _ = fs::remove_file(data_dir.join(RECEIPT_TEMP_FILE));
         let receipt = read_receipt(data_dir);
         let hosts = clean_hosts_file(&hosts_file_path());
         delete_firewall_rules(&rules_to_remove(receipt.as_ref()));
@@ -1232,6 +1240,38 @@ mod tests {
         // Cleaning an unreadable file is an error, never a write.
         assert!(clean_hosts_file(&dir.join("nope")).is_err());
         assert!(!dir.join("nope").exists());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    // Final review round 2 (F-1): when the receipt's rename failed, shield_receipt.json.tmp (blocked
+    // domains, IPs and rule names) stayed in the data folder for good.
+    #[test]
+    fn a_failed_receipt_save_leaves_no_temp_copy() {
+        let dir = temp_dir("receipt");
+        let r = receipt(&["youtube.com"], &["pop_OUT_Shield_IPs_0"], 5);
+        write_receipt(&dir, &r).unwrap();
+        assert_eq!(read_receipt(&dir), Some(r.clone()));
+        assert_eq!(
+            crate::storage::temp_path(&dir, RECEIPT_FILE),
+            dir.join(RECEIPT_TEMP_FILE),
+            "the temp name write_file_atomic uses"
+        );
+        assert!(!dir.join(RECEIPT_TEMP_FILE).exists());
+
+        // The receipt can't be replaced (a folder is in its place): an error, and no temp copy.
+        fs::remove_file(receipt_path(&dir)).unwrap();
+        fs::create_dir_all(receipt_path(&dir).join("x")).unwrap();
+        assert!(write_receipt(&dir, &r).is_err());
+        assert!(!dir.join(RECEIPT_TEMP_FILE).exists());
+
+        // A temp copy left by a save cut short goes when the app starts.
+        fs::write(
+            dir.join(RECEIPT_TEMP_FILE),
+            r#"{"domains":["youtube.com"]}"#,
+        )
+        .unwrap();
+        remove_leftover_files(&dir);
+        assert!(!dir.join(RECEIPT_TEMP_FILE).exists());
         let _ = fs::remove_dir_all(&dir);
     }
 
