@@ -38,6 +38,14 @@ function read(name, storage) {
   }
 }
 
+function isSaved(name, storage) {
+  try {
+    return (storage ?? defaultStorage).getItem(name) !== null;
+  } catch {
+    return false;
+  }
+}
+
 function write(name, value, storage) {
   try {
     const target = storage ?? defaultStorage;
@@ -124,10 +132,18 @@ export function dayKey(date) {
     .map((part) => String(part).padStart(2, '0')).join('-');
 }
 
-/** Focus time for one day. Only today's total is kept; an older day reads as zero. */
+/** Focus time for one day. Only today's total is kept: any other day's is deleted when read. */
 export function readToday(day, storage) {
   const saved = read(todayKey, storage);
-  return saved?.day === day && isCount(saved.ms) ? saved.ms : 0;
+  if (saved?.day === day && isCount(saved.ms)) return saved.ms;
+  if (isSaved(todayKey, storage)) write(todayKey, null, storage);
+  return 0;
+}
+
+/** Milliseconds from `date` to the next local midnight, when today's total starts again. */
+export function untilNextDay(date) {
+  const midnight = new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1);
+  return Math.max(1, midnight - date);
 }
 
 export function addToToday(day, ms, storage) {

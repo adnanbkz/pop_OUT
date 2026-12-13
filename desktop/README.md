@@ -15,7 +15,7 @@ The timer also pauses while you are away: after 5 minutes without keyboard or mo
 
 If you close pop_OUT, log out or it crashes during a session, the session comes back paused the next time you open it. Opening pop_OUT again while it runs brings the open window to the front instead of starting a second timer.
 
-The language, duration, reminder settings, presets and their work-app lists, the session in progress and today's focus total are saved on this device, as small files in `~/.local/share/io.github.adnanbkz.popout` that only your user can read. Ending a session deletes its file right away, and a deleted preset leaves no copy behind. Each preset keeps separate X11 and Wayland lists because the two identify apps differently. If you used an earlier version, your old list is now the **Work** preset.
+The language, duration, reminder settings, presets and their work-app lists, the session in progress and today's focus total are saved on this device, as small files in `~/.local/share/io.github.adnanbkz.popout` that only your user can read. Ending a session deletes its file right away, a deleted preset leaves no copy behind, and on a new day the previous day's total is deleted. Each preset keeps separate X11 and Wayland lists because the two identify apps differently. If you used an earlier version, your old list is now the **Work** preset.
 
 ## How Linux differs from the other pop_OUT apps
 

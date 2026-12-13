@@ -1,6 +1,7 @@
 import { copy, fill, languages, pageLanguage, systemLanguage } from './i18n.mjs';
 import {
-  addToToday, dayKey, readSession, readSettings, readToday, useStorage, writeSession, writeSettings,
+  addToToday, dayKey, readSession, readSettings, readToday, untilNextDay, useStorage, writeSession,
+  writeSettings,
 } from './settings.mjs';
 import { openStore } from './store.mjs';
 import { appPhase, distraction, footerNote, mood, nudged, sessionEffects } from './focus.mjs';
@@ -60,6 +61,8 @@ const pendingInfo = new Set();
 // over what older builds kept in localStorage.
 const store = await openStore(invoke, oldWebStorage());
 useStorage(store);
+// An older day's focus total is deleted now, not only when the next session ends.
+readToday(dayKey(new Date()));
 const settings = readSettings();
 minutes.value = String(settings.minutes);
 grace.value = String(settings.grace);
@@ -431,7 +434,8 @@ function render() {
   const note = phase === 'done' && finished ? summaryText(finished, labels, locale) : '';
   summary.hidden = !note;
   setText(summary, note);
-  const todayMinutes = phase === 'ready' ? wholeMinutes(readToday(dayKey(new Date()))) : 0;
+  const todayMs = phase === 'ready' ? readToday(dayKey(new Date())) : 0;
+  const todayMinutes = wholeMinutes(todayMs);
   today.hidden = todayMinutes === 0;
   setText(today, todayMinutes ? fill(labels.today, { minutes: todayMinutes }) : '');
 
@@ -465,6 +469,9 @@ function render() {
     tick = setTimeout(render, Math.max(1, currentDistraction.waitingUntil - now));
   } else if (nudge && Number.isFinite(nudge.deadline)) {
     tick = setTimeout(render, Math.max(1, nudge.deadline - now));
+  } else if (todayMs) {
+    // At midnight today's total goes back to zero and the old one is deleted.
+    tick = setTimeout(render, untilNextDay(new Date()));
   } else if (phase === 'done' && document.activeElement === document.body) {
     reset.focus();
   }

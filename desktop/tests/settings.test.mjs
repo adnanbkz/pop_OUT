@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  addToToday, dayKey, readSession, readSettings, readToday, useStorage, writeSession, writeSettings,
+  addToToday, dayKey, readSession, readSettings, readToday, untilNextDay, useStorage, writeSession,
+  writeSettings,
 } from '../ui/settings.mjs';
 
 function memory() {
@@ -124,18 +125,33 @@ test('damaged saved sessions are ignored instead of restoring nonsense', () => {
   assert.equal(repaired.longestMs, 0);
 });
 
-test('only today’s focus total is kept', () => {
+test('only today’s focus total is kept; another day’s is deleted when read', () => {
   const storage = memory();
+  const saved = () => [...storage.values.values()].map((text) => JSON.parse(text));
   const today = dayKey(new Date(2026, 11, 12, 9, 30));
   assert.equal(today, '2026-12-12');
   assert.equal(readToday(today, storage), 0);
   assert.equal(addToToday(today, 25 * 60_000, storage), 25 * 60_000);
   assert.equal(addToToday(today, 50 * 60_000, storage), 75 * 60_000);
-  // A new day starts from zero and replaces yesterday's total.
+  assert.equal(readToday(today, storage), 75 * 60_000);
+  assert.deepEqual(saved(), [{ day: today, ms: 75 * 60_000 }]);
+  // A new day starts from zero, and yesterday's total is gone as soon as it's read, not when
+  // the next session ends.
   assert.equal(readToday('2026-12-13', storage), 0);
+  assert.equal(storage.values.size, 0);
   assert.equal(addToToday('2026-12-13', 60_000, storage), 60_000);
-  assert.equal(readToday(today, storage), 0);
-  assert.equal(storage.values.size, 1);
+  assert.deepEqual(saved(), [{ day: '2026-12-13', ms: 60_000 }]);
+  // A damaged total is deleted too.
+  const damaged = memory();
+  damaged.setItem('today', '{not json');
+  assert.equal(readToday('2026-12-13', damaged), 0);
+  assert.equal(damaged.values.size, 0);
+});
+
+test('the next day starts at local midnight', () => {
+  assert.equal(untilNextDay(new Date(2026, 11, 12, 23, 59, 30)), 30_000);
+  assert.equal(untilNextDay(new Date(2026, 11, 31, 12, 0)), 12 * 3_600_000);
+  assert.equal(untilNextDay(new Date(2026, 11, 13, 0, 0)), 24 * 3_600_000);
 });
 
 test('without a storage passed, pop_OUT’s files are used, and nothing breaks before they load', () => {
