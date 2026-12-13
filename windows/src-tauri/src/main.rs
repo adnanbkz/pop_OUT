@@ -51,13 +51,18 @@ fn save_state(app: AppHandle, json: String) -> Result<(), String> {
 }
 
 /// Save after a deletion (history reset, pet removed, preset deleted): no older copy keeps it.
+/// `drop_damaged_copies`: also delete damaged files kept aside (Reset local history only).
 #[tauri::command]
-fn save_state_forgetting(app: AppHandle, json: String) -> Result<(), String> {
+fn save_state_forgetting(
+    app: AppHandle,
+    json: String,
+    drop_damaged_copies: bool,
+) -> Result<(), String> {
     let dir = app
         .path()
         .app_data_dir()
         .map_err(|e| format!("app_data_dir failed: {e}"))?;
-    storage::write_state_forgetting_old_copies(&dir, &json)
+    storage::write_state_forgetting_old_copies(&dir, &json, drop_damaged_copies)
 }
 
 #[tauri::command]

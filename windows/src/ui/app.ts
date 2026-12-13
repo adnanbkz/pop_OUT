@@ -216,9 +216,10 @@ async function persist(): Promise<void> {
 /**
  * Save right after the user deleted something. A plain save keeps the previous state.json as a
  * backup, so the deleted data would stay on disk; this one leaves no older copy behind.
+ * `dropDamagedCopies`: Reset local history also deletes damaged files kept aside.
  */
-async function persistForgetting(): Promise<void> {
-  await savePersistedStateForgetting(state);
+async function persistForgetting(dropDamagedCopies = false): Promise<void> {
+  await savePersistedStateForgetting(state, dropDamagedCopies);
 }
 
 /**
@@ -2877,7 +2878,7 @@ function bindEvents(): void {
     renderRecentTaskList();
     syncTray(Date.now(), true);
     // No older copy (state.json.bak, a damaged file kept aside) may keep what was just deleted.
-    await persistForgetting();
+    await persistForgetting(true);
     renderInsights();
     renderSidebarCompanion();
     pushDesktopPetSync();

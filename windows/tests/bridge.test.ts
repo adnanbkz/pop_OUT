@@ -105,17 +105,55 @@ test('a save after a deletion asks for the save that drops the old copies', asyn
     const state = { ...defaultPersistedState(), history: [] };
     await savePersistedState(state);
     await savePersistedStateForgetting(state);
+    await savePersistedStateForgetting(state, true);
     assert.deepEqual(
       calls.map(([cmd]) => cmd),
-      ['save_state', 'save_state_forgetting'],
+      ['save_state', 'save_state_forgetting', 'save_state_forgetting'],
     );
-    assert.deepEqual(calls[1][1], { json: JSON.stringify(state) });
+    // Removing a pet or a preset keeps damaged copies kept aside; Reset local history drops them.
+    assert.deepEqual(calls[1][1], { json: JSON.stringify(state), dropDamagedCopies: false });
+    assert.deepEqual(calls[2][1], { json: JSON.stringify(state), dropDamagedCopies: true });
   } finally {
     delete (globalThis as { window?: unknown }).window;
   }
 });
 
-test('in the preview, a save after a deletion also drops the damaged copies kept aside', async () => {
+// Round 3: if that save failed (a file held by antivirus), the next plain save turned the older
+// state.json, which still held the deleted data, into state.json.bak.
+test('a failed save after a deletion is retried by the next saves until one works', async () => {
+  const calls: Array<[string, unknown]> = [];
+  let failures = 2;
+  (globalThis as { window?: unknown }).window = {
+    __TAURI_INTERNALS__: {
+      invoke: async (cmd: string, args: unknown) => {
+        calls.push([cmd, args]);
+        if (cmd === 'save_state_forgetting' && failures-- > 0) throw new Error('rename state.json failed');
+      },
+    },
+  };
+  try {
+    const { savePersistedState, savePersistedStateForgetting } = await import('../src/shared/bridge.ts');
+    const state = { ...defaultPersistedState(), history: [] };
+    await assert.rejects(savePersistedStateForgetting(state, true));
+    await assert.rejects(savePersistedState(state));
+    await savePersistedState(state);
+    await savePersistedState(state);
+    assert.deepEqual(
+      calls.map(([cmd, args]) => [cmd, (args as { dropDamagedCopies?: boolean }).dropDamagedCopies]),
+      [
+        ['save_state_forgetting', true],
+        ['save_state_forgetting', true],
+        ['save_state_forgetting', true],
+        // Once one worked, saves are plain again.
+        ['save_state', undefined],
+      ],
+    );
+  } finally {
+    delete (globalThis as { window?: unknown }).window;
+  }
+});
+
+test('in the preview, Reset local history also drops the damaged copies kept aside', async () => {
   const { savePersistedStateForgetting } = await import('../src/shared/bridge.ts');
   const store = installLocalStorage({
     [KEY]: '{"version":1,"recentTasks":[{"task":"Secret project X"}]}',
@@ -123,7 +161,22 @@ test('in the preview, a save after a deletion also drops the damaged copies kept
     pop_out_windows_preview_session_v1: '{"task":"now"}',
   });
   const state = { ...defaultPersistedState(), recentTasks: [] };
-  await savePersistedStateForgetting(state);
+  await savePersistedStateForgetting(state, true);
   assert.equal(store.get(KEY), JSON.stringify(state));
   assert.deepEqual([...store.keys()].sort(), [KEY, 'pop_out_windows_preview_session_v1'].sort());
+});
+
+// Round 3: Remove pet and Delete preset deleted them too, though the start-up notice had told the
+// user that file was kept: their only copy of everything from before the damage.
+test('in the preview, removing a pet or a preset keeps the damaged copies kept aside', async () => {
+  const { savePersistedStateForgetting } = await import('../src/shared/bridge.ts');
+  const damaged = '{"version":1,"customPets":[{"manifest":{"id":"mycat"}}';
+  const store = installLocalStorage({
+    [KEY]: '{"version":1,"customPets":[{"manifest":{"id":"mycat"}}]}',
+    [`${KEY}_corrupt_1797170246395`]: damaged,
+  });
+  const state = { ...defaultPersistedState(), customPets: [] };
+  await savePersistedStateForgetting(state);
+  assert.equal(store.get(KEY), JSON.stringify(state));
+  assert.equal(store.get(`${KEY}_corrupt_1797170246395`), damaged);
 });

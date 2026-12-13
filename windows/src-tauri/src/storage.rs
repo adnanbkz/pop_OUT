@@ -8,16 +8,24 @@
 //   as JSON, it is moved aside as state.corrupt-<time>.json (never silently overwritten)
 //   and the backup is used instead.
 // - After a deletion, the save leaves no older copy behind (write_state_forgetting_old_copies).
+// - A save that fails, or is cut short, leaves no temp file with the data behind.
 use serde::Serialize;
 use std::fs::{self, File};
-use std::io::{ErrorKind, Write};
+use std::io::{self, ErrorKind, Write};
 use std::path::{Path, PathBuf};
+use std::thread;
+use std::time::Duration;
 
 const STATE_FILE: &str = "state.json";
 const BACKUP_FILE: &str = "state.json.bak";
 /// The running focus session lives in its own small file, so its frequent checkpoints never
 /// rewrite state.json (which can hold large custom pet images).
 const SESSION_FILE: &str = "session.json";
+/// A failed rename is tried this many more times, this long apart: antivirus or the search
+/// indexer can hold a file for a moment right after it was written. Only on failure, so a normal
+/// save never waits.
+const RENAME_RETRIES: u32 = 3;
+const RENAME_RETRY_WAIT: Duration = Duration::from_millis(40);
 
 /// What load_state hands to the UI. `recovery` tells it to show a notice:
 /// "restoredBackup" (state.json was damaged, the last good copy was loaded) or
@@ -53,7 +61,20 @@ fn set_aside_corrupt(dir: &Path) {
     );
 }
 
+fn temp_path(dir: &Path, name: &str) -> PathBuf {
+    dir.join(format!("{name}.tmp"))
+}
+
+/// A temp file left by a save that was cut short (the app or the PC stopped in the middle). It may
+/// be incomplete, and the last complete save is still there (the file itself, or for state.json
+/// its backup), so pop_OUT never reads it: it would only keep the data on disk.
+fn remove_stale_temp(dir: &Path, name: &str) {
+    let _ = fs::remove_file(temp_path(dir, name));
+}
+
 pub fn read_state(dir: &Path) -> LoadedState {
+    remove_stale_temp(dir, STATE_FILE);
+    remove_stale_temp(dir, BACKUP_FILE);
     let main = state_path(dir);
     let main_damaged = match fs::read_to_string(&main) {
         Ok(text) if is_valid_state(&text) => {
@@ -85,24 +106,61 @@ pub fn read_state(dir: &Path) -> LoadedState {
 
 /// Write `contents` to `dir/name` atomically: temp file, flush to disk, then rename over.
 pub fn write_file_atomic(dir: &Path, name: &str, contents: &str) -> Result<(), String> {
+    write_file_atomic_with(dir, name, contents, |from, to| fs::rename(from, to))
+}
+
+/// `rename` is fs::rename, except in tests that make it fail.
+fn write_file_atomic_with(
+    dir: &Path,
+    name: &str,
+    contents: &str,
+    mut rename: impl FnMut(&Path, &Path) -> io::Result<()>,
+) -> Result<(), String> {
     fs::create_dir_all(dir).map_err(|e| format!("create_dir_all failed: {e}"))?;
     let target = dir.join(name);
-    let tmp = dir.join(format!("{name}.tmp"));
-    {
-        let mut file = File::create(&tmp).map_err(|e| format!("create temp {name} failed: {e}"))?;
-        file.write_all(contents.as_bytes())
-            .map_err(|e| format!("write temp {name} failed: {e}"))?;
-        // Without this the rename can reach the disk before the data does, and a power cut
-        // leaves an empty file behind.
-        file.sync_all()
-            .map_err(|e| format!("flush temp {name} failed: {e}"))?;
+    let tmp = temp_path(dir, name);
+    let result = write_synced(&tmp, name, contents).and_then(|()| {
+        replace_with_retries(&tmp, &target, &mut rename)
+            .map_err(|e| format!("rename {name} failed: {e}"))
+    });
+    if result.is_err() {
+        // The temp file holds everything being saved (for session.json: the task name, detours
+        // and allowed sites). A failed save must not leave it behind.
+        let _ = fs::remove_file(&tmp);
     }
-    // On Windows, fs::rename can fail if destination exists on older filesystems; remove first if needed.
-    if fs::rename(&tmp, &target).is_err() {
-        let _ = fs::remove_file(&target);
-        fs::rename(&tmp, &target).map_err(|e| format!("rename {name} failed: {e}"))?;
+    result
+}
+
+fn write_synced(path: &Path, name: &str, contents: &str) -> Result<(), String> {
+    let mut file = File::create(path).map_err(|e| format!("create temp {name} failed: {e}"))?;
+    file.write_all(contents.as_bytes())
+        .map_err(|e| format!("write temp {name} failed: {e}"))?;
+    // Without this the rename can reach the disk before the data does, and a power cut
+    // leaves an empty file behind.
+    file.sync_all()
+        .map_err(|e| format!("flush temp {name} failed: {e}"))
+}
+
+/// Move the temp file over the target (fs::rename replaces an existing file, on Windows too).
+/// The target is never deleted first: if the move keeps failing, the previous complete file
+/// stays. Deleting it could leave no state.json at all, and then the older state.json.bak would
+/// load, bringing back what a deletion had just removed.
+fn replace_with_retries(
+    tmp: &Path,
+    target: &Path,
+    rename: &mut impl FnMut(&Path, &Path) -> io::Result<()>,
+) -> io::Result<()> {
+    let mut retries = 0;
+    loop {
+        match rename(tmp, target) {
+            Ok(()) => return Ok(()),
+            Err(e) if retries >= RENAME_RETRIES => return Err(e),
+            Err(_) => {
+                retries += 1;
+                thread::sleep(RENAME_RETRY_WAIT);
+            }
+        }
     }
-    Ok(())
 }
 
 pub fn write_state_atomic(dir: &Path, json: &str) -> Result<(), String> {
@@ -117,13 +175,23 @@ pub fn write_state_atomic(dir: &Path, json: &str) -> Result<(), String> {
 
 /// Save right after the user deleted something (statistics, recent tasks, a pet, a preset).
 /// A normal save turns the old state.json into the backup, so the deleted data would stay on
-/// disk, and a damaged state.json would even load it again. Here no older copy is left: the
-/// backup gets the new state too, and damaged copies kept aside earlier are deleted.
-pub fn write_state_forgetting_old_copies(dir: &Path, json: &str) -> Result<(), String> {
+/// disk, and a damaged state.json would even load it again. Here the backup gets the new state
+/// too. `drop_damaged_copies` (Reset local history) also deletes the damaged files kept aside
+/// (state.corrupt-….json). Removing a pet or a preset leaves them: such a file is the user's only
+/// copy of everything from before the damage, and pop_OUT told them it was kept.
+pub fn write_state_forgetting_old_copies(
+    dir: &Path,
+    json: &str,
+    drop_damaged_copies: bool,
+) -> Result<(), String> {
     // state.json first: if the app stops halfway, the new state is already the one that loads.
     write_file_atomic(dir, STATE_FILE, json)?;
     write_file_atomic(dir, BACKUP_FILE, json)?;
-    remove_corrupt_copies(dir)
+    if drop_damaged_copies {
+        remove_corrupt_copies(dir)
+    } else {
+        Ok(())
+    }
 }
 
 /// "state.corrupt-<digits>.json", the name set_aside_corrupt gives a damaged state.json.
@@ -154,6 +222,7 @@ fn remove_corrupt_copies(dir: &Path) -> Result<(), String> {
 /// The saved running session, if there is a readable one. A damaged checkpoint is deleted:
 /// there is nothing to resume from it, and history in state.json is unaffected.
 pub fn read_session(dir: &Path) -> Option<String> {
+    remove_stale_temp(dir, SESSION_FILE);
     let path = dir.join(SESSION_FILE);
     match fs::read_to_string(&path) {
         Ok(text) if is_valid_state(&text) => Some(text),
@@ -167,13 +236,15 @@ pub fn read_session(dir: &Path) -> Option<String> {
 
 /// Save the running session (`Some`) or clear it when the session ends (`None`).
 pub fn write_session(dir: &Path, json: Option<&str>) -> Result<(), String> {
-    match json {
-        Some(json) => write_file_atomic(dir, SESSION_FILE, json),
-        None => match fs::remove_file(dir.join(SESSION_FILE)) {
-            Ok(()) => Ok(()),
-            Err(e) if e.kind() == ErrorKind::NotFound => Ok(()),
-            Err(e) => Err(format!("remove session failed: {e}")),
-        },
+    if let Some(json) = json {
+        return write_file_atomic(dir, SESSION_FILE, json);
+    }
+    // A temp copy from a save that was cut short goes too.
+    remove_stale_temp(dir, SESSION_FILE);
+    match fs::remove_file(dir.join(SESSION_FILE)) {
+        Ok(()) => Ok(()),
+        Err(e) if e.kind() == ErrorKind::NotFound => Ok(()),
+        Err(e) => Err(format!("remove session failed: {e}")),
     }
 }
 
@@ -289,10 +360,10 @@ mod tests {
             .collect()
     }
 
-    // Reset local history, Remove pet and Delete preset (final review round 1): a normal save
-    // left the deleted data in state.json.bak, and a damaged state.json loaded it back.
+    // Reset local history (final review round 1): a normal save left the deleted data in
+    // state.json.bak, and a damaged state.json loaded it back.
     #[test]
-    fn a_save_after_a_deletion_leaves_no_old_copy_anywhere() {
+    fn reset_local_history_leaves_no_old_copy_anywhere() {
         let dir = temp_dir("forget");
         let before = r#"{"version":1,"history":[{"date":"2026-12-12","focusedMs":3000000,"distractions":{"YouTube":4}}],"recentTasks":[{"task":"Secret project X"}],"customPets":[{"manifest":{"id":"mycat"}}]}"#;
         let after = r#"{"version":1,"history":[],"recentTasks":[],"customPets":[]}"#;
@@ -309,9 +380,12 @@ mod tests {
         fs::write(dir.join("state.corrupt-notes.txt"), "mine").expect("unrelated");
         fs::write(dir.join("shield.json"), "{}").expect("unrelated");
 
-        write_state_forgetting_old_copies(&dir, after).expect("forgetting save");
+        write_state_forgetting_old_copies(&dir, after, true).expect("forgetting save");
 
-        assert_eq!(fs::read_to_string(state_path(&dir)).ok().as_deref(), Some(after));
+        assert_eq!(
+            fs::read_to_string(state_path(&dir)).ok().as_deref(),
+            Some(after)
+        );
         assert_eq!(
             fs::read_to_string(dir.join(BACKUP_FILE)).ok().as_deref(),
             Some(after)
@@ -336,10 +410,38 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
+    // Remove pet and Delete preset (round 3): they deleted every damaged file kept aside too.
+    // When nothing else could be read, the start-up notice told the user that file was kept: it is
+    // their only copy of their history, presets and pets. Only Reset local history deletes it now.
+    #[test]
+    fn removing_a_pet_or_a_preset_keeps_the_damaged_copy_but_no_backup() {
+        let dir = temp_dir("forget_keep_damaged");
+        let before = r#"{"version":1,"customPets":[{"manifest":{"id":"mycat"}}]}"#;
+        let after = r#"{"version":1,"customPets":[]}"#;
+        let damaged = r#"{"version":1,"history":[{"date":"2026-12-01"#;
+        write_state_atomic(&dir, before).expect("write 1");
+        write_state_atomic(&dir, before).expect("write 2");
+        let aside = dir.join("state.corrupt-1797170246395.json");
+        fs::write(&aside, damaged).expect("kept aside");
+
+        write_state_forgetting_old_copies(&dir, after, false).expect("forgetting save");
+
+        assert_eq!(
+            fs::read_to_string(state_path(&dir)).ok().as_deref(),
+            Some(after)
+        );
+        assert_eq!(
+            fs::read_to_string(dir.join(BACKUP_FILE)).ok().as_deref(),
+            Some(after)
+        );
+        assert_eq!(fs::read_to_string(&aside).ok().as_deref(), Some(damaged));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
     #[test]
     fn a_forgetting_save_works_on_a_first_run_too() {
         let dir = temp_dir("forget_first");
-        write_state_forgetting_old_copies(&dir, r#"{"version":1}"#).expect("save");
+        write_state_forgetting_old_copies(&dir, r#"{"version":1}"#, true).expect("save");
         assert_eq!(read_state(&dir).json.as_deref(), Some(r#"{"version":1}"#));
         assert!(is_corrupt_copy("state.corrupt-1797170246395.json"));
         assert!(!is_corrupt_copy("state.corrupt-.json"));
@@ -357,6 +459,125 @@ mod tests {
         let loaded = read_state(&dir);
         assert_eq!(loaded.json.as_deref(), Some(r#"{"version":1,"n":1}"#));
         assert_eq!(loaded.recovery, None);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    fn temp_files(dir: &Path) -> Vec<String> {
+        fs::read_dir(dir)
+            .expect("list")
+            .filter_map(|e| e.ok())
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .filter(|name| name.ends_with(".tmp"))
+            .collect()
+    }
+
+    // Round 3: when the rename failed (antivirus or the indexer holding the file), the temp file
+    // with the whole save stayed in the data folder: for session.json.tmp, the task name and
+    // detours, never deleted.
+    #[test]
+    fn a_failed_save_leaves_no_temp_file() {
+        let dir = temp_dir("failed_save");
+        let calls = std::cell::Cell::new(0);
+        let failing = |_: &Path, _: &Path| -> io::Result<()> {
+            calls.set(calls.get() + 1);
+            Err(io::Error::new(
+                ErrorKind::PermissionDenied,
+                "held by another program",
+            ))
+        };
+        let err = write_file_atomic_with(
+            &dir,
+            SESSION_FILE,
+            r#"{"task":"Secret project X"}"#,
+            failing,
+        );
+        assert!(err.is_err());
+        assert_eq!(
+            calls.get(),
+            1 + RENAME_RETRIES,
+            "tried again before giving up"
+        );
+        assert_eq!(temp_files(&dir), Vec::<String>::new());
+        assert!(!dir.join(SESSION_FILE).exists());
+
+        // The real rename failing too: here the target is a folder, which no file can replace.
+        fs::create_dir_all(dir.join(STATE_FILE).join("x")).expect("blocker");
+        assert!(write_file_atomic(&dir, STATE_FILE, r#"{"version":1}"#).is_err());
+        assert_eq!(temp_files(&dir), Vec::<String>::new());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    // Round 3: when both renames failed, the old fallback had already deleted state.json, so the
+    // next start loaded state.json.bak. After a deletion that was the copy from before it.
+    #[test]
+    fn a_failed_save_never_deletes_the_file_it_was_replacing() {
+        let dir = temp_dir("failed_keeps_target");
+        let before = r#"{"version":1,"customPets":[{"manifest":{"id":"mycat"}}]}"#;
+        let after = r#"{"version":1,"customPets":[]}"#;
+        write_file_atomic(&dir, STATE_FILE, after).expect("first save");
+        write_file_atomic(&dir, BACKUP_FILE, before).expect("older backup");
+        let failing = |_: &Path, _: &Path| -> io::Result<()> {
+            Err(io::Error::new(
+                ErrorKind::PermissionDenied,
+                "held by another program",
+            ))
+        };
+        assert!(
+            write_file_atomic_with(&dir, STATE_FILE, r#"{"version":1,"n":2}"#, failing).is_err()
+        );
+        assert_eq!(
+            fs::read_to_string(state_path(&dir)).ok().as_deref(),
+            Some(after)
+        );
+        assert_eq!(read_state(&dir).json.as_deref(), Some(after));
+
+        // A rename that works on a later try saves normally.
+        let mut tries = 0;
+        let flaky = |from: &Path, to: &Path| -> io::Result<()> {
+            tries += 1;
+            if tries < 3 {
+                Err(io::Error::new(
+                    ErrorKind::PermissionDenied,
+                    "held for a moment",
+                ))
+            } else {
+                fs::rename(from, to)
+            }
+        };
+        write_file_atomic_with(&dir, STATE_FILE, r#"{"version":1,"n":3}"#, flaky).expect("retried");
+        assert_eq!(
+            read_state(&dir).json.as_deref(),
+            Some(r#"{"version":1,"n":3}"#)
+        );
+        assert_eq!(temp_files(&dir), Vec::<String>::new());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    // Round 3: a save cut short (the app or the PC stopped) left its temp file for good.
+    #[test]
+    fn temp_files_left_by_a_save_cut_short_are_deleted() {
+        let dir = temp_dir("stale_temp");
+        write_state_atomic(&dir, r#"{"version":1,"n":1}"#).expect("write");
+        write_session(&dir, Some(r#"{"task":"now"}"#)).expect("session");
+        for name in [STATE_FILE, BACKUP_FILE, SESSION_FILE] {
+            fs::write(temp_path(&dir, name), r#"{"task":"Secret project X"}"#).expect("stale");
+        }
+        assert_eq!(
+            read_state(&dir).json.as_deref(),
+            Some(r#"{"version":1,"n":1}"#)
+        );
+        assert_eq!(read_session(&dir).as_deref(), Some(r#"{"task":"now"}"#));
+        assert_eq!(temp_files(&dir), Vec::<String>::new());
+
+        // Ending the session removes a stale temp copy as well.
+        fs::write(
+            temp_path(&dir, SESSION_FILE),
+            r#"{"task":"Secret project X"}"#,
+        )
+        .expect("stale");
+        write_session(&dir, None).expect("clear");
+        assert_eq!(temp_files(&dir), Vec::<String>::new());
+        assert!(!dir.join(SESSION_FILE).exists());
         let _ = fs::remove_dir_all(&dir);
     }
 }

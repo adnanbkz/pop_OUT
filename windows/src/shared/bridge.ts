@@ -139,7 +139,14 @@ function mergeSaved(base: PersistedState, saved: Partial<PersistedState>): Persi
   };
 }
 
+/**
+ * A save after a deletion that has not worked yet. Until one does, every save is that kind: a
+ * plain save would turn the older state.json, which still holds the deleted data, into the backup.
+ */
+let pendingForget: { dropDamagedCopies: boolean } | null = null;
+
 export async function savePersistedState(state: PersistedState): Promise<void> {
+  if (pendingForget) return savePersistedStateForgetting(state, pendingForget.dropDamagedCopies);
   const json = JSON.stringify(state);
   if (isTauriEnv()) {
     await invoke('save_state', { json });
@@ -155,26 +162,36 @@ export async function savePersistedState(state: PersistedState): Promise<void> {
 /**
  * Save right after the user deleted something (statistics, recent tasks, a pet, a preset).
  * A plain save keeps the previous state.json as state.json.bak, so the deleted data would stay
- * on disk; this one leaves no older copy behind (the backup and any damaged copies kept aside).
+ * on disk; this one rewrites the backup too. `dropDamagedCopies` (Reset local history only) also
+ * deletes damaged copies kept aside (state.corrupt-….json). Removing a pet or a preset leaves them:
+ * such a file is the user's only copy of everything from before the damage, and the start-up
+ * notice told them it was kept.
  */
-export async function savePersistedStateForgetting(state: PersistedState): Promise<void> {
+export async function savePersistedStateForgetting(state: PersistedState, dropDamagedCopies = false): Promise<void> {
+  const drop = dropDamagedCopies || pendingForget?.dropDamagedCopies === true;
+  pendingForget = { dropDamagedCopies: drop };
   const json = JSON.stringify(state);
   if (isTauriEnv()) {
-    await invoke('save_state_forgetting', { json });
+    // On failure this throws and pendingForget stays, so the next save tries again.
+    await invoke('save_state_forgetting', { json, dropDamagedCopies: drop });
+    pendingForget = null;
     return;
   }
   try {
     localStorage.setItem(LOCAL_STORAGE_KEY, json);
-    // The preview's damaged copies, kept aside by loadPersistedState.
-    const aside: string[] = [];
-    for (let i = 0; i < localStorage.length; i++) {
-      const key = localStorage.key(i);
-      if (key?.startsWith(`${LOCAL_STORAGE_KEY}_corrupt_`)) aside.push(key);
+    if (drop) {
+      // The preview's damaged copies, kept aside by loadPersistedState.
+      const aside: string[] = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (key?.startsWith(`${LOCAL_STORAGE_KEY}_corrupt_`)) aside.push(key);
+      }
+      for (const key of aside) localStorage.removeItem(key);
     }
-    for (const key of aside) localStorage.removeItem(key);
   } catch {
     // Ignore quota errors in preview mode
   }
+  pendingForget = null;
 }
 
 // ==================== RUNNING SESSION CHECKPOINT ====================
