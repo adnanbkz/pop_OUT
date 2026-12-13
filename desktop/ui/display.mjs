@@ -68,6 +68,17 @@ export function minutesError(value, labels) {
   return parseMinutes(value) === null ? labels.minutesInvalid : '';
 }
 
+/**
+ * What the duration spin button tells screen readers: the number when it is a valid duration,
+ * otherwise the text as typed, or "blank". Without aria-valuenow WebKitGTK reports a spin button's
+ * value as 0, so Orca would say "0" after you type 181 or clear the field.
+ */
+export function minutesAria(value, labels) {
+  const minutes = parseMinutes(value);
+  if (minutes !== null) return { valueNow: String(minutes), valueText: null };
+  return { valueNow: null, valueText: String(value).trim() || labels.minutesBlank };
+}
+
 /** The up and down arrow keys move the duration by a minute, as in a number field. */
 export function stepMinutes(value, delta) {
   const digits = westernDigits(value);

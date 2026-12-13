@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import {
-  clockText, doneText, formatClock, maxMinutes, minutesError, nextTick, nudgeText, parseMinutes,
-  stepMinutes, taskError, windowTitle,
+  clockText, doneText, formatClock, maxMinutes, minutesAria, minutesError, nextTick, nudgeText,
+  parseMinutes, stepMinutes, taskError, windowTitle,
 } from '../ui/display.mjs';
 import { copy } from '../ui/i18n.mjs';
 
@@ -84,6 +84,22 @@ test('screen readers still hear the duration as a 1 to 180 spin button, as with 
   assert.match(field, new RegExp(`aria-valuemax="${maxMinutes}"`));
   // The starting value and the one announced match until app.mjs keeps them in step.
   assert.equal(field.match(/aria-valuenow="(\d+)"/)[1], field.match(/ value="(\d+)"/)[1]);
+  // aria-valuetext is only for a duration that is not a valid number (see minutesAria).
+  assert.doesNotMatch(field, /aria-valuetext/);
+});
+
+test('screen readers hear what was typed in the duration, never a made-up 0', () => {
+  // Without aria-valuenow WebKitGTK gives the spin button a value of 0 over AT-SPI, so a wrong or
+  // empty duration says what is really there through aria-valuetext, which Orca reads first.
+  assert.deepEqual(minutesAria('45', copy.en), { valueNow: '45', valueText: null });
+  assert.deepEqual(minutesAria(' ٤٥ ', copy.ar), { valueNow: '45', valueText: null });
+  assert.deepEqual(minutesAria('181', copy.en), { valueNow: null, valueText: '181' });
+  assert.deepEqual(minutesAria(' abc ', copy.fr), { valueNow: null, valueText: 'abc' });
+  assert.deepEqual(minutesAria('٢٠٠', copy.ar), { valueNow: null, valueText: '٢٠٠' });
+  assert.deepEqual(minutesAria('', copy.en), { valueNow: null, valueText: 'blank' });
+  assert.deepEqual(minutesAria('  ', copy.es), { valueNow: null, valueText: 'en blanco' });
+  // Orca ignores an empty aria-valuetext and says the 0 again, so "blank" is never empty.
+  for (const labels of Object.values(copy)) assert.ok(minutesAria('', labels).valueText.trim());
 });
 
 test('the duration takes whole minutes from 1 to 180, in any digits people type', () => {

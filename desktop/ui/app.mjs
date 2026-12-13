@@ -6,8 +6,8 @@ import { appPhase, distraction, footerNote, mood, nudged, sessionEffects } from 
 import { createSession, pause, remaining, restoreSession, resume, status } from './timer.mjs';
 import { newStats, summaryText, trackStats, wholeMinutes } from './stats.mjs';
 import {
-  clockText, doneText, minutesError, nextTick, nudgeText, parseMinutes, stepMinutes, taskError,
-  windowTitle as titleFor,
+  clockText, doneText, minutesAria, minutesError, nextTick, nudgeText, parseMinutes, stepMinutes,
+  taskError, windowTitle as titleFor,
 } from './display.mjs';
 import { maxPresets, newPreset, presetLabel, renamedTo, withoutPreset } from './presets.mjs';
 import { appName, sortByName, unknownIds } from './apps.mjs';
@@ -468,9 +468,14 @@ function updateTaskValidity() {
 function updateMinutesValidity() {
   minutes.setCustomValidity(minutesError(minutes.value, copy[locale]));
   if (minutes.validity.valid) minutes.removeAttribute('aria-invalid');
-  const value = parseMinutes(minutes.value);
-  if (value === null) minutes.removeAttribute('aria-valuenow');
-  else minutes.setAttribute('aria-valuenow', String(value));
+  const { valueNow, valueText } = minutesAria(minutes.value, copy[locale]);
+  setOrRemove(minutes, 'aria-valuenow', valueNow);
+  setOrRemove(minutes, 'aria-valuetext', valueText);
+}
+
+function setOrRemove(element, name, value) {
+  if (value === null) element.removeAttribute(name);
+  else element.setAttribute(name, value);
 }
 
 /** "System language" first, then each language in its own name and script. */
