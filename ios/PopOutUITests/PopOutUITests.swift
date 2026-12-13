@@ -55,6 +55,14 @@ final class PopOutUITests: XCTestCase {
         let tab = app.tabBars.buttons[name]
         XCTAssertTrue(tab.waitForExistence(timeout: 10), "tab \(name)")
         tab.tap()
+        // On a busy Simulator a tap that lands while a dialog is still closing can be lost.
+        if !isSelected(tab, within: 3) { tab.tap() }
+        XCTAssertTrue(isSelected(tab, within: 10), "tab \(name) opens")
+    }
+
+    private func isSelected(_ element: XCUIElement, within timeout: TimeInterval) -> Bool {
+        let selected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isSelected == true"), object: element)
+        return XCTWaiter().wait(for: [selected], timeout: timeout) == .completed
     }
 
     // MARK: - IOS-09: iOS doesn't promise what it can't do
@@ -100,6 +108,8 @@ final class PopOutUITests: XCTestCase {
         name.tap()
         name.typeText("Gym")
         app.buttons["Add"].tap()
+        // Same as above: a tap while the keyboard is still moving can be lost.
+        if !name.waitForNonExistence(timeout: 5) { app.buttons["Add"].tap() }
 
         let trash = app.buttons["Delete profile"]
         XCTAssertTrue(trash.waitForExistence(timeout: 15))
