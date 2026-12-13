@@ -1,7 +1,8 @@
 import { copy, fill, languages, pageLanguage, systemLanguage } from './i18n.mjs';
 import {
-  addToToday, dayKey, readSession, readSettings, readToday, writeSession, writeSettings,
+  addToToday, dayKey, readSession, readSettings, readToday, useStorage, writeSession, writeSettings,
 } from './settings.mjs';
+import { openStore } from './store.mjs';
 import { appPhase, distraction, footerNote, mood, nudged, sessionEffects } from './focus.mjs';
 import { createSession, pause, remaining, restoreSession, resume, status } from './timer.mjs';
 import { newStats, summaryText, trackStats, wholeMinutes } from './stats.mjs';
@@ -55,6 +56,10 @@ const selectedApps = new Map();
 // Names and icons from each app's launcher entry, by lowercase ID; asked for once per ID.
 const appInfo = new Map();
 const pendingInfo = new Set();
+// Everything saved comes from pop_OUT's own files. The first launch after an update also moves
+// over what older builds kept in localStorage.
+const store = await openStore(invoke, oldWebStorage());
+useStorage(store);
 const settings = readSettings();
 minutes.value = String(settings.minutes);
 grace.value = String(settings.grace);
@@ -91,6 +96,14 @@ let savedBackend = null;
 
 function invoke(command, args) {
   return bridge ? bridge.core.invoke(command, args) : Promise.reject(new Error('No Tauri bridge'));
+}
+
+function oldWebStorage() {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
 }
 
 function currentPreset() {
@@ -658,5 +671,7 @@ if (bridge) {
     } catch {
       // Closing must never be blocked.
     }
+    // The window closes once the files are written, or after a second at most.
+    return Promise.race([store.flush(), new Promise((resolve) => setTimeout(resolve, 1000))]);
   }).catch(() => {});
 }

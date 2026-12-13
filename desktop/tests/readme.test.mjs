@@ -29,3 +29,8 @@ test('the README names every language the app speaks', () => {
   const names = { en: 'English', zh: 'Simplified Chinese', es: 'Spanish', ar: 'Arabic', fr: 'French' };
   for (const { code } of languages) assert.ok(names[code] && readme.includes(names[code]), code);
 });
+
+test('the README says where pop_OUT saves its files', () => {
+  const { identifier } = JSON.parse(readFileSync(new URL('../src-tauri/tauri.conf.json', import.meta.url), 'utf8'));
+  assert.ok(readme.includes('`~/.local/share/' + identifier + '`'));
+});

@@ -1,9 +1,10 @@
 import { isLanguage } from './i18n.mjs';
 import { cleanPresetName, defaultPresets, maxPresets } from './presets.mjs';
 
-const key = 'pop-out.desktop.settings';
-const sessionKey = 'pop-out.desktop.session';
-const todayKey = 'pop-out.desktop.today';
+// File names in store.mjs.
+const key = 'settings';
+const sessionKey = 'session';
+const todayKey = 'today';
 
 export const repeatChoices = [0, 120, 300];
 export const awayChoices = [2, 5, 10, 15];
@@ -21,9 +22,16 @@ function appIds(value) {
   return [...unique.values()];
 }
 
+// Where reads and writes go when no storage is passed: pop_OUT's files, from store.mjs.
+let defaultStorage = null;
+
+export function useStorage(storage) {
+  defaultStorage = storage;
+}
+
 function read(name, storage) {
   try {
-    return JSON.parse((storage ?? globalThis.localStorage).getItem(name));
+    return JSON.parse((storage ?? defaultStorage).getItem(name));
   } catch {
     // The timer is usable when the device cannot read local data.
     return null;
@@ -32,7 +40,7 @@ function read(name, storage) {
 
 function write(name, value, storage) {
   try {
-    const target = storage ?? globalThis.localStorage;
+    const target = storage ?? defaultStorage;
     if (value === null) target.removeItem(name);
     else target.setItem(name, JSON.stringify(value));
   } catch {

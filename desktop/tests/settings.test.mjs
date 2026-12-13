@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  addToToday, dayKey, readSession, readSettings, readToday, writeSession, writeSettings,
+  addToToday, dayKey, readSession, readSettings, readToday, useStorage, writeSession, writeSettings,
 } from '../ui/settings.mjs';
 
 function memory() {
@@ -136,4 +136,19 @@ test('only today’s focus total is kept', () => {
   assert.equal(addToToday('2026-12-13', 60_000, storage), 60_000);
   assert.equal(readToday(today, storage), 0);
   assert.equal(storage.values.size, 1);
+});
+
+test('without a storage passed, pop_OUT’s files are used, and nothing breaks before they load', () => {
+  useStorage(null);
+  assert.equal(readSettings().minutes, 25);
+  assert.equal(readSession(), null);
+  assert.doesNotThrow(() => writeSession(running));
+  const files = memory();
+  useStorage(files);
+  writeSession(running);
+  assert.deepEqual(readSession(), running);
+  assert.deepEqual([...files.values.keys()], ['session']);
+  writeSession(null);
+  assert.equal(files.values.size, 0);
+  useStorage(null);
 });

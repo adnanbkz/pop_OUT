@@ -146,12 +146,21 @@ fn find<'a>(entries: &'a [Entry], app: &str) -> Option<&'a Entry> {
         })
 }
 
-/// $XDG_DATA_HOME first, then $XDG_DATA_DIRS, with the spec's defaults.
-fn data_dirs(var: impl Fn(&str) -> Option<String>) -> Vec<PathBuf> {
-    let home = var("XDG_DATA_HOME")
+/// Your own data folder: $XDG_DATA_HOME, or ~/.local/share by default.
+pub fn data_home(var: impl Fn(&str) -> Option<String>) -> Option<PathBuf> {
+    var("XDG_DATA_HOME")
         .filter(|dir| dir.starts_with('/'))
         .map(PathBuf::from)
-        .or_else(|| var("HOME").map(|home| Path::new(&home).join(".local/share")));
+        .or_else(|| {
+            var("HOME")
+                .filter(|home| home.starts_with('/'))
+                .map(|home| Path::new(&home).join(".local/share"))
+        })
+}
+
+/// $XDG_DATA_HOME first, then $XDG_DATA_DIRS, with the spec's defaults.
+fn data_dirs(var: impl Fn(&str) -> Option<String>) -> Vec<PathBuf> {
+    let home = data_home(&var);
     let system = var("XDG_DATA_DIRS")
         .filter(|dirs| !dirs.is_empty())
         .unwrap_or_else(|| "/usr/local/share:/usr/share".to_owned());

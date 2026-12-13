@@ -2,6 +2,7 @@ mod apps;
 #[cfg(target_os = "linux")]
 mod bus;
 mod focus;
+mod store;
 
 /// Shows a desktop notification, or updates the one with ID `replaces` (0 for a new one).
 #[tauri::command]
@@ -45,9 +46,20 @@ fn main() {
         bus::Instance::NoBus => None,
     };
 
+    let context = tauri::generate_context!();
+    // Before the web view starts, so WebKit doesn't have the old storage open.
+    #[cfg(target_os = "linux")]
+    {
+        let identifier = &context.config().identifier;
+        if let Some(dir) = store::data_folder(|name| std::env::var(name).ok(), identifier) {
+            let _ = store::remove_old_web_storage(&dir);
+        }
+    }
+
     tauri::Builder::default()
         .manage(focus::FocusState::default())
         .manage(apps::Catalog::default())
+        .manage(store::Store::default())
         .setup(move |app| {
             #[cfg(target_os = "linux")]
             {
@@ -63,9 +75,11 @@ fn main() {
             focus::focus_snapshot,
             focus::set_away_minutes,
             apps::app_info,
+            store::load_state,
+            store::save_state,
             notify,
             close_notification
         ])
-        .run(tauri::generate_context!())
+        .run(context)
         .expect("could not launch pop_OUT");
 }
