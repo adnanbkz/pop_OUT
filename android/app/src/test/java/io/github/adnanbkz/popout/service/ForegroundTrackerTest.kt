@@ -67,6 +67,17 @@ class ForegroundTrackerTest {
     }
 
     @Test
+    fun itNeverLooksMoreThanADayBack() {
+        // Three days since the last check, and the only switch was two and a half days ago.
+        val day = 24 * 60 * minute
+        val history = History(ForegroundChange("youtube", day / 2))
+        val switches = ForegroundTracker.switchesSince(0L, 3 * day, recent, history::query)
+        assertEquals(emptyList<ForegroundChange>(), switches)
+        assertTrue("${history.reads.size} reads", history.reads.size < 30)
+        assertEquals(3 * day - recent - day, history.reads.last().first)
+    }
+
+    @Test
     fun noUsageAccessMeansNoAnswer() {
         assertNull(ForegroundTracker.switchesSince(0L, 10 * minute, recent) { _, _ -> null })
     }

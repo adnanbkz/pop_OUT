@@ -12,6 +12,9 @@ object ForegroundTracker {
     /** The longest stretch read in one go while looking further back (see [switchesSince]). */
     private const val MAX_STEP_MS = 60 * 60_000L
 
+    /** How far back to look for the app in front at most (see [switchesSince]). */
+    private const val MAX_LOOKBACK_MS = 24 * 60 * 60_000L
+
     /**
      * The app switches since the last check at [lastCheckWallMs], oldest first, for the engine to
      * split that time by. Returns null when Usage Access is missing or was revoked.
@@ -24,7 +27,9 @@ object ForegroundTracker {
      * or a gap pop_OUT couldn't watch, and the time before those last minutes earns nothing either
      * way. But which app was in front when they began still matters: someone who opens YouTube
      * early in a 5-minute break and stays there must not be counted as still in pop_OUT. So that
-     * app is looked up too: the latest switch before the recent part, never before the last check.
+     * app is looked up too: the latest switch before the recent part, never before the last check
+     * and at most a day back. Longer gaps are rare (pop_OUT is normally restarted within moments,
+     * and opening it is itself a switch); past a day the app last seen stays the best guess.
      */
     internal fun switchesSince(
         lastCheckWallMs: Long,
@@ -35,7 +40,8 @@ object ForegroundTracker {
         val recentFrom = maxOf(lastCheckWallMs, nowWallMs - recentMs)
         val recent = query(recentFrom, nowWallMs) ?: return null
         if (recentFrom <= lastCheckWallMs) return recent
-        val before = lastSwitchBetween(lastCheckWallMs, recentFrom, recentMs, query) ?: return recent
+        val searchFrom = maxOf(lastCheckWallMs, recentFrom - MAX_LOOKBACK_MS)
+        val before = lastSwitchBetween(searchFrom, recentFrom, recentMs, query) ?: return recent
         val merged = arrayListOf(before)
         for (change in recent) if (change.pkg != merged.last().pkg) merged += change
         return merged
@@ -43,8 +49,9 @@ object ForegroundTracker {
 
     /**
      * The latest switch between [fromWallMs] and [toWallMs], read backwards in steps that start at
-     * [firstStepMs] and double (up to an hour), so a recent switch costs one small read and ten
-     * hours about fifteen. That happens only after a break or a gap, never on a normal check.
+     * [firstStepMs] and double (up to an hour), so a recent switch costs one small read, ten hours
+     * about fifteen and a whole day under thirty. That happens only after a break or a gap, never
+     * on a normal check.
      */
     private fun lastSwitchBetween(
         fromWallMs: Long,
