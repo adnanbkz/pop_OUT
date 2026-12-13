@@ -29,6 +29,7 @@ This policy covers every pop_OUT app: the browser extension, the Windows and Lin
   - *Idle*: to pause when you step away.
   - *Alarms*: to wake up only when something is due (the next minute of the timer, a nudge, the end of a break) instead of running all the time.
   - *Notifications*: a message when the pet can't be drawn on a page, or when you reach your goal or a milestone while the browser is in the background.
+  - *Scripting*: to put the pet's small script into the page you're on when it pops out. That script only draws the pet and its bubble, and listens for Esc to close it; it doesn't read what's on the page.
   - *Storage*: to keep the data above on your device.
 
 ### Windows
@@ -49,10 +50,11 @@ This policy covers every pop_OUT app: the browser extension, the Windows and Lin
 - **For how long:** statistics cover the last 60 days on which you focused; older days are dropped. `session.json` is deleted when the session ends. If pop_OUT next opens more than an hour after the session was last saved, the session is added to your statistics and the file is deleted. The note of the block is deleted when the block is removed. The copy of the previous settings is replaced at every save; a damaged file kept aside stays until you delete it.
 - **To delete it:** Insights → **Reset local history** deletes the statistics and the recent task names. Uninstalling can leave the data behind: see [Deleting your data](#deleting-your-data).
 - **Permissions and changes to your PC, all optional:**
+  - *Instant Shield* (on by default; pick *Nudges only* in Presets to turn it off): during a session, when you open an app or site on your preset's *Blocked* list, pop_OUT minimizes that window, or asks the app to close if you turned on *Close blocked apps* (a browser is only minimized), and brings your work window back to the front.
   - *Network Block* (Strict mode): with your administrator consent, it adds temporary lines to the Windows *hosts* file and firewall rules to block the sites and addresses you chose. While they're on, a copy of your previous hosts file is kept next to it (`hosts.pop_out.bak`) and deleted with them. pop_OUT removes them when the session ends or when you quit, and the restore buttons in Presets, Settings and the tray menu remove them at any time. If pop_OUT closes unexpectedly or the PC restarts, it removes them the next time it opens, unless it resumes that same session, which keeps the block until the session ends. Uninstalling, or running `pop-out-windows.exe --clear-shield`, removes them too.
   - *Start pop_OUT automatically when Windows starts*: adds a `pop_OUT` value under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`; pop_OUT then starts in the tray.
   - *Keyboard shortcuts* (off by default): registered with Windows' `RegisterHotKey`, so pop_OUT only learns that one of its own key combinations was pressed, never any other key.
-  - *Windows notifications*: with the desktop pet hidden, nudges and good news come as Windows notifications, and a nudge can name the page you're on. pop_OUT removes a nudge when you answer it, go back to work, pause, stop or quit. Windows drops nudges from its notification center after 10 minutes, other messages after an hour, and all of them when the PC restarts.
+  - *Windows notifications*: with the desktop pet hidden, nudges and good news come as Windows notifications, and a nudge can name the page you're on. pop_OUT removes a nudge when you answer it, go back to work, pause, stop or quit. An Instant Shield notice stays when you go back to work: it goes when you answer it, pause, stop or quit, when a new nudge replaces it, or when Windows drops it. Windows drops nudges from its notification center after 10 minutes, other messages after an hour, and all of them when the PC restarts.
 
 ### Linux
 
@@ -79,7 +81,7 @@ This policy covers every pop_OUT app: the browser extension, the Windows and Lin
 - **Keeps,** in the app's private storage:
   - settings, profiles and imported pets;
   - daily focus history: focus minutes, finished sessions, how many times a shield stepped in, and how many times each app *on your Distractions lists* pulled you away; and a summary of your last session (task name, time and counts);
-  - while a session runs, that session (task, profile, progress and the name of the app in front), so it survives Android closing the app or a restart.
+  - while a session runs, that session (task, profile, progress, the name of the app in front and the app you allowed once), so it survives Android closing the app or a restart.
 - **For how long:** the history is kept for 90 days; older days are deleted automatically. The running session is cleared when it ends.
 - **To delete it:** Settings → **Delete focus history** deletes the history and the last session summary. Uninstalling deletes everything. Android's cloud backup is turned off for pop_OUT.
 - **Permissions:**
@@ -119,7 +121,7 @@ This policy covers every pop_OUT app: the browser extension, the Windows and Lin
 
 ## Deleting your data
 
-In the browser, on Android and on iOS, uninstalling pop_OUT deletes everything it saved. On Windows and Linux the data folder can stay after uninstalling. To remove it, delete the `io.github.adnanbkz.popout` folders in `%APPDATA%` and `%LOCALAPPDATA%` on Windows, or in `~/.local/share` on Linux. Each app's section above also says what you can delete from inside the app.
+In the browser, on Android and on iOS, uninstalling pop_OUT deletes everything it saved. On Windows and Linux the data folder can stay after uninstalling. To remove it, delete the `io.github.adnanbkz.popout` folders in `%APPDATA%` and `%LOCALAPPDATA%` on Windows, or in `~/.local/share` on Linux. If you installed with the `.msi` and turned on *Start pop_OUT automatically when Windows starts*, turn it off before you uninstall, or delete the `pop_OUT` value under `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run` afterwards. Each app's section above also says what you can delete from inside the app.
 
 ## Children
 
@@ -150,9 +152,9 @@ Esta política cubre todas las apps de pop_OUT: la extensión del navegador, las
 
 ### Extensión del navegador (Chrome, Edge, Brave, Firefox)
 
-- **Lee, mientras hay una sesión:** la dirección de la pestaña activa, para compararla con tu perfil; si la ventana del navegador está delante; y si estás inactivo. No puede ver las ventanas de incógnito o privadas salvo que lo permitas en los ajustes de extensiones del navegador.
+- **Lee, mientras hay una sesión:** la dirección de la pestaña activa, para compararla con tu preset; si la ventana del navegador está delante; y si estás inactivo. No puede ver las ventanas de incógnito o privadas salvo que lo permitas en los ajustes de extensiones del navegador.
 - **Guarda,** en el almacenamiento local de la extensión en este dispositivo (nunca se sincroniza):
-  - tus ajustes, perfiles y mascotas importadas, el perfil y la duración que usaste la última vez, y si cerraste la tarjeta de bienvenida y el aviso de incógnito;
+  - tus ajustes, presets y mascotas importadas, el preset y la duración que usaste la última vez, y si cerraste la tarjeta de bienvenida y el aviso de incógnito;
   - la sesión en curso: tarea, objetivo y tiempo. Mientras dura, también guarda los nombres de las webs que te distraen y cuántas veces las abres, para que la mascota te avise de una a la que vuelves una y otra vez; las webs que permitiste solo para esta sesión; y en qué pestaña trabajaste por última vez (solo su número, nunca lo que contiene), para «Llévame de vuelta»;
   - totales diarios para la gráfica de 7 días del popup: tiempo de foco, sesiones, objetivos cumplidos, avisos y regresos. Solo números, nunca nombres de webs ni tareas.
 - **Durante cuánto tiempo:** los nombres de webs, las webs permitidas en la sesión y la pestaña de trabajo se borran al cumplir el objetivo o al parar. Al parar se borra la sesión; una sesión terminada se borra la próxima vez que se abre el navegador. Los totales diarios se guardan 14 días, y los días más antiguos se borran solos.
@@ -162,6 +164,7 @@ Esta política cubre todas las apps de pop_OUT: la extensión del navegador, las
   - *Inactividad*: para pausar cuando te alejas.
   - *Alarmas*: para despertar solo cuando toca algo (el siguiente minuto del temporizador, un aviso, el final de un descanso) en vez de estar siempre en marcha.
   - *Notificaciones*: un mensaje cuando la mascota no se puede dibujar en una página, o cuando cumples el objetivo o un hito con el navegador en segundo plano.
+  - *Scripting*: para poner el pequeño script de la mascota en la página en la que estás cuando aparece. Ese script solo dibuja la mascota y su bocadillo, y escucha la tecla Esc para cerrarlo; no lee lo que hay en la página.
   - *Almacenamiento*: para guardar en tu dispositivo los datos de arriba.
 
 ### Windows
@@ -182,10 +185,11 @@ Esta política cubre todas las apps de pop_OUT: la extensión del navegador, las
 - **Durante cuánto tiempo:** las estadísticas cubren los últimos 60 días en los que te concentraste; los días más antiguos se borran. `session.json` se borra al terminar la sesión. Si pop_OUT se vuelve a abrir más de una hora después de guardar la sesión por última vez, la sesión se suma a tus estadísticas y el archivo se borra. La nota del bloqueo se borra al quitar el bloqueo. La copia de los ajustes anteriores se reemplaza en cada guardado; un archivo dañado apartado se queda hasta que lo borres.
 - **Para borrarlo:** Resumen → **Reiniciar historial local** borra las estadísticas y los nombres de tareas recientes. Al desinstalar pueden quedar datos: ver [Borrar tus datos](#borrar-tus-datos).
 - **Permisos y cambios en tu PC, todos opcionales:**
+  - *Escudo instantáneo* (activado por defecto; elige *Solo avisos* en Perfiles para quitarlo): durante una sesión, si abres una app o una web de la lista *Bloqueadas* de tu perfil, pop_OUT minimiza esa ventana, o le pide a la app que se cierre si activaste *Cerrar apps al bloquear* (un navegador solo se minimiza), y vuelve a poner delante tu ventana de trabajo.
   - *Bloqueo de red* (modo estricto): con tu permiso de administrador añade líneas temporales al archivo *hosts* de Windows y reglas al cortafuegos para bloquear las webs y direcciones que elegiste. Mientras están activas, se guarda una copia de tu archivo hosts anterior junto a él (`hosts.pop_out.bak`), que se borra con ellas. pop_OUT las quita al terminar la sesión o al salir, y los botones de restaurar de Perfiles, Ajustes y el menú de la bandeja las quitan en cualquier momento. Si pop_OUT se cierra de forma inesperada o el PC se reinicia, las quita la próxima vez que se abre, salvo que retome esa misma sesión, que mantiene el bloqueo hasta que termina. Desinstalar, o ejecutar `pop-out-windows.exe --clear-shield`, también las quita.
   - *Iniciar pop_OUT automáticamente con Windows*: añade un valor `pop_OUT` en `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`; pop_OUT arranca entonces en la bandeja.
   - *Atajos de teclado* (desactivados por defecto): se registran con `RegisterHotKey` de Windows, así que pop_OUT solo sabe que se pulsó una de sus propias combinaciones, nunca otras teclas.
-  - *Notificaciones de Windows*: con la mascota de escritorio oculta, los avisos y las buenas noticias llegan como notificaciones de Windows, y un aviso puede nombrar la página en la que estás. pop_OUT quita un aviso cuando lo respondes, vuelves al trabajo, pausas, paras o sales. Windows quita los avisos de su centro de notificaciones a los 10 minutos, los demás mensajes a la hora, y todos al reiniciar el PC.
+  - *Notificaciones de Windows*: con la mascota de escritorio oculta, los avisos y las buenas noticias llegan como notificaciones de Windows, y un aviso puede nombrar la página en la que estás. pop_OUT quita un aviso cuando lo respondes, vuelves al trabajo, pausas, paras o sales. Un aviso del Escudo instantáneo se queda aunque vuelvas al trabajo: se va cuando lo respondes, pausas, paras o sales, cuando un aviso nuevo lo sustituye o cuando Windows lo quita. Windows quita los avisos de su centro de notificaciones a los 10 minutos, los demás mensajes a la hora, y todos al reiniciar el PC.
 
 ### Linux
 
@@ -212,7 +216,7 @@ Esta política cubre todas las apps de pop_OUT: la extensión del navegador, las
 - **Guarda,** en el almacenamiento privado de la app:
   - ajustes, perfiles y mascotas importadas;
   - historial diario de foco: minutos de foco, sesiones terminadas, cuántas veces actuó un escudo y cuántas veces te distrajo cada app *de tus listas de Distracciones*; y un resumen de tu última sesión (tarea, tiempo y recuentos);
-  - mientras hay una sesión en curso, esa sesión (tarea, perfil, progreso y el nombre de la app que está delante), para que sobreviva a que Android cierre la app o a un reinicio.
+  - mientras hay una sesión en curso, esa sesión (tarea, perfil, progreso, el nombre de la app que está delante y la app que permitiste una vez), para que sobreviva a que Android cierre la app o a un reinicio.
 - **Durante cuánto tiempo:** el historial se guarda 90 días; los días más antiguos se borran solos. La sesión en curso se borra al terminar.
 - **Para borrarlo:** Ajustes → **Borrar historial de foco** borra el historial y el resumen de la última sesión. Al desinstalar se borra todo. La copia de seguridad en la nube de Android está desactivada para pop_OUT.
 - **Permisos:**
@@ -246,13 +250,13 @@ Esta política cubre todas las apps de pop_OUT: la extensión del navegador, las
 
 ## Cosas fuera de pop_OUT
 
-- **Tiendas.** Chrome Web Store, Firefox Add-ons, Google Play y App Store tienen sus propias políticas.
+- **Tiendas.** Chrome Web Store, Firefox Add-ons, Google Play y App Store tienen sus propias políticas de privacidad.
 - **Instalador de Windows.** Si tu PC no tiene Microsoft Edge WebView2, el instalador lo descarga de Microsoft. La app nunca se conecta a internet.
 - **Tu sistema.** Las notificaciones las muestra tu sistema operativo, que puede guardarlas en su lista de notificaciones. Las copias de seguridad que hagas de tu dispositivo (por ejemplo, la copia de tu iPhone en iCloud o una herramienta de copias en tu ordenador) pueden incluir los archivos de pop_OUT, como los de cualquier app.
 
 ## Borrar tus datos
 
-En el navegador, en Android y en iOS, al desinstalar pop_OUT se borra todo lo que guardó. En Windows y Linux la carpeta de datos puede quedarse tras desinstalar. Para quitarla, borra las carpetas `io.github.adnanbkz.popout` de `%APPDATA%` y `%LOCALAPPDATA%` en Windows, o de `~/.local/share` en Linux. La sección de cada app explica además qué puedes borrar desde dentro de la app.
+En el navegador, en Android y en iOS, al desinstalar pop_OUT se borra todo lo que guardó. En Windows y Linux la carpeta de datos puede quedarse tras desinstalar. Para quitarla, borra las carpetas `io.github.adnanbkz.popout` de `%APPDATA%` y `%LOCALAPPDATA%` en Windows, o de `~/.local/share` en Linux. Si instalaste con el `.msi` y activaste *Iniciar pop_OUT automáticamente con Windows*, desactívalo antes de desinstalar, o borra después el valor `pop_OUT` en `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run`. La sección de cada app explica además qué puedes borrar desde dentro de la app.
 
 ## Menores
 
