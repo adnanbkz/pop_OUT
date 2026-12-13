@@ -178,6 +178,79 @@ test('custom Edge profile names are learned from a New Tab page', () => {
   forgetLearnedBrowserProfiles();
 });
 
+test('a site page titled "Settings - YouTube" does not teach "YouTube" as an Edge profile', () => {
+  forgetLearnedBrowserProfiles();
+  const [project] = defaultPresets('en');
+  const edge = (title: string) => win({ processName: 'msedge.exe', windowTitle: `${title} - Microsoft​ Edge` });
+  const check = (title: string) => evaluateActiveWindow(edge(title), project);
+
+  // A site's own settings page is that site.
+  assert.equal(check('Settings - YouTube').verdict, 'distracted');
+  assert.equal(check('Extensions - Reddit').verdict, 'distracted');
+  check('Settings - Twitch');
+  check('Settings - GitHub');
+
+  // Afterwards the sites keep their names: blocked ones stay blocked, allowed ones allowed.
+  const lofi = check('lofi - YouTube');
+  assert.equal(lofi.verdict, 'distracted');
+  assert.equal(lofi.explicitlyBlocked, true);
+  assert.equal(lofi.statsKey, 'YouTube');
+  assert.equal(check('Ninja - Twitch').explicitlyBlocked, true);
+  assert.equal(check('Some post : r/rust - Reddit').explicitlyBlocked, true);
+  assert.equal(check('adnanbkz/pop_OUT: focus app - GitHub').verdict, 'focus');
+
+  // And the Instant Shield still tucks Twitch away.
+  const session = createSession('project', 'Ship it', 25, 1000, project);
+  const out = evaluateTick(session, defaultSettings('en'), { ...edge('Ninja - Twitch'), timestamp: 2000 }, 2000);
+  assert.notEqual(out.shieldIntercept, null);
+  forgetLearnedBrowserProfiles();
+});
+
+test('a New Tab page never teaches a well-known site or a listed site as a profile', () => {
+  forgetLearnedBrowserProfiles();
+  const preset = { ...defaultPresets('en')[0], blockedKeywords: ['youtube', 'marca.com'] };
+  const edge = (title: string) => win({ processName: 'msedge.exe', windowTitle: `${title} - Microsoft​ Edge` });
+  const check = (title: string) => evaluateActiveWindow(edge(title), preset);
+
+  assert.equal(check('New tab - YouTube').verdict, 'neutral');
+  assert.equal(check('New tab - Marca').verdict, 'neutral');
+  assert.equal(check('New tab - marca.com').verdict, 'neutral');
+  assert.equal(check('lofi - YouTube').explicitlyBlocked, true);
+  assert.equal(check('Fichajes de hoy - MARCA').explicitlyBlocked, true);
+
+  // A name learned before it went on the list stops being taken for a profile.
+  forgetLearnedBrowserProfiles();
+  isNeutralWindow(edge('New tab - Marca'));
+  assert.equal(check('Fichajes de hoy - MARCA').explicitlyBlocked, true);
+  forgetLearnedBrowserProfiles();
+});
+
+test("Edge's own settings page with a custom profile is neutral but teaches nothing", () => {
+  forgetLearnedBrowserProfiles();
+  const edge = (title: string) => win({ processName: 'msedge.exe', windowTitle: `${title} - Microsoft​ Edge` });
+  assert.equal(isNeutralWindow(edge('Settings - Adnan')), true);
+  // "Adnan" was not learned: it is still read as the page's last part.
+  assert.equal(friendlyTarget(edge('Pricing plans - Adnan')), 'Adnan');
+  assert.equal(isNeutralWindow(edge('New tab - Adnan')), true);
+  assert.equal(friendlyTarget(edge('Pricing plans - Acme Corp - Adnan')), 'Acme Corp');
+  forgetLearnedBrowserProfiles();
+});
+
+test('stray names cannot crowd out a profile that is still in use', () => {
+  forgetLearnedBrowserProfiles();
+  const edge = (title: string) => win({ processName: 'msedge.exe', windowTitle: `${title} - Microsoft​ Edge` });
+  isNeutralWindow(edge('New tab - Adnan'));
+  for (let i = 1; i <= 7; i++) isNeutralWindow(edge(`New tab - Stray ${i}`));
+  // Seen again (every new tab in that profile): it moves to the back of the line.
+  isNeutralWindow(edge('New tab - Adnan'));
+  isNeutralWindow(edge('New tab - Stray 8'));
+  isNeutralWindow(edge('New tab - Stray 9'));
+  assert.equal(friendlyTarget(edge('Pricing plans - Acme Corp - Adnan')), 'Acme Corp');
+  // The oldest stray name made room.
+  assert.equal(friendlyTarget(edge('Pricing plans - Acme Corp - Stray 1')), 'Stray 1');
+  forgetLearnedBrowserProfiles();
+});
+
 test('allowing one unknown Edge tab does not allow the whole profile', () => {
   forgetLearnedBrowserProfiles();
   const [project] = defaultPresets('en');

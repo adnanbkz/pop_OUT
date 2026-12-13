@@ -510,7 +510,7 @@ function shortPresetName(name: string): string {
 function prepareAlwaysAllow(event: BrainEvent, allowTarget: string | null): string | null {
   if ((event.kind !== 'distracted' && event.kind !== 'blocked') || !allowTarget || !session) return null;
   const preset = state.settings.presets.find((p) => p.id === session?.presetId);
-  const entries = entriesForWindow(session.currentProcess, session.currentTitle);
+  const entries = entriesForWindow(session.currentProcess, session.currentTitle, preset);
   if (!preset || !entries) {
     nudgeLearn = null;
     return null;

@@ -40,14 +40,23 @@ const NEUTRAL_PROCS = new Set([
 /** Title of the Settings app when Windows hosts it in ApplicationFrameHost.exe (older builds). */
 const SETTINGS_TITLES = new Set(['settings', 'configuración', 'paramètres', '设置', 'الإعدادات']);
 
-const NEUTRAL_BROWSER_TITLE_PATTERNS = [
+/**
+ * Edge's own New Tab page in our 5 languages. Unlike "Settings" or "Extensions", no website uses
+ * these as a page title, so the part after them can only be the Edge profile.
+ */
+const NEW_TAB_TITLE_PATTERNS = [
   /^new tab$/i,
+  /^new inprivate tab$/i,
   /^nueva pestaña$/i,
   /^新标签页$/i,
   /^新建标签页$/i,
   /^nouvel onglet$/i,
   /^علامة تبويب جديدة$/i,
   /^inprivate$/i,
+];
+
+const NEUTRAL_BROWSER_TITLE_PATTERNS = [
+  ...NEW_TAB_TITLE_PATTERNS,
   /^incognito$/i,
   /^settings$/i,
   /^configuración$/i,
@@ -175,8 +184,12 @@ const KNOWN_SITES: KnownSite[] = [
 const EDGE_DEFAULT_PROFILE =
   /^(?:personal|personnel|work|trabajo|travail|professionnel|个人|工作|شخصي|عمل|العمل|(?:profile|perfil|profil|配置文件|个人资料|ملف التعريف)\s*\d+|guest|invitado|invité|访客|ضيف|\[?inprivate\]?)$/i;
 
-/** Custom Edge profile names seen next to a New Tab page ("New tab - Adnan - Microsoft Edge"). Memory only. */
+/**
+ * Custom Edge profile names seen next to a New Tab page ("New tab - Adnan - Microsoft Edge"),
+ * oldest first. Memory only.
+ */
 const learnedEdgeProfiles = new Set<string>();
+const MAX_LEARNED_PROFILES = 8;
 
 /** Test hook: forget the Edge profile names learned so far. */
 export function forgetLearnedBrowserProfiles(): void {
@@ -258,30 +271,86 @@ function isNeutralTabTitle(text: string): boolean {
   return NEUTRAL_BROWSER_TITLE_PATTERNS.some((re) => re.test(text));
 }
 
+function withoutMorePages(text: string): string {
+  return MORE_PAGES.reduce((acc, re) => acc.replace(re, ''), text).trim();
+}
+
+/** Names (compacted) from the preset's site lists: a title part like these is a site, never a profile. */
+export type ReservedNames = ReadonlySet<string>;
+const NO_RESERVED_NAMES: ReservedNames = new Set();
+
+function listNames(preset: Preset): ReservedNames {
+  const names = new Set<string>();
+  for (const raw of [...preset.browserKeywords, ...preset.blockedKeywords]) {
+    const rule = normalizeEntry(raw);
+    if (!rule || rule.endsWith('.exe')) continue;
+    names.add(compact(rule));
+    const host = rule.split(/[/?#]/)[0];
+    // "marca.com" shows up in titles as "… - MARCA".
+    if (host.includes('.')) names.add(compact(domainName(host)));
+  }
+  names.delete('');
+  return names;
+}
+
+/**
+ * Could this title part be an Edge profile name? Not when it names a well-known site
+ * ("YouTube"), is an address, or is on the preset's lists: taking it for a profile would cut
+ * the site's name off the title, and a blocked site would slip through.
+ */
+function couldBeEdgeProfile(name: string, reserved: ReservedNames): boolean {
+  const lower = name.toLowerCase();
+  const c = compact(lower);
+  if (!c || lower.length > 40) return false;
+  if (hostOfTitlePart(lower) || siteForEntry(normalizeEntry(lower))) return false;
+  return !reserved.has(c);
+}
+
+function learnEdgeProfile(name: string): void {
+  // Most recent last; past the limit the oldest goes, so stray names can't crowd out real ones.
+  learnedEdgeProfiles.delete(name);
+  learnedEdgeProfiles.add(name);
+  if (learnedEdgeProfiles.size > MAX_LEARNED_PROFILES) {
+    const oldest = learnedEdgeProfiles.values().next().value;
+    if (oldest !== undefined) learnedEdgeProfiles.delete(oldest);
+  }
+}
+
 /** Drop Edge's profile segment ("Page - Work"), learning custom names from New Tab pages. */
-function stripEdgeProfile(rest: string): string {
+function stripEdgeProfile(rest: string, reserved: ReservedNames): string {
   const parts = rest.split(/\s+[-–—]\s+/);
   if (parts.length < 2) return rest;
   const last = parts[parts.length - 1].trim();
   const page = parts.slice(0, -1).join(' - ');
-  // "New tab - Adnan": a New Tab page has no site name, so the last part can only be the profile.
-  if (parts.length === 2 && isNeutralTabTitle(page.replace(MORE_PAGES[0], '').trim()) && last) {
-    if (learnedEdgeProfiles.size < 8) learnedEdgeProfiles.add(last.toLowerCase());
-    return page;
+  if (EDGE_DEFAULT_PROFILE.test(last)) return page;
+  if (parts.length === 2) {
+    const inner = withoutMorePages(page);
+    // "New tab - Adnan": Edge's New Tab page has no site name, so the last part is the profile.
+    if (NEW_TAB_TITLE_PATTERNS.some((re) => re.test(inner))) {
+      if (couldBeEdgeProfile(last, reserved)) learnEdgeProfile(last.toLowerCase());
+      return page;
+    }
+    // "Settings - Adnan" is most likely Edge's own page, but sites use that title too
+    // ("Settings - Twitch"): it never teaches a name, and a known or listed site keeps its name.
+    if (isNeutralTabTitle(inner) && couldBeEdgeProfile(last, reserved)) return page;
   }
-  if (EDGE_DEFAULT_PROFILE.test(last) || learnedEdgeProfiles.has(last.toLowerCase())) return page;
+  // Checked again here: the preset may have changed since the name was learned.
+  if (learnedEdgeProfiles.has(last.toLowerCase()) && couldBeEdgeProfile(last, reserved)) return page;
   return rest;
 }
 
-/** Strip browser suffix (including Edge's U+200B zero-width space and profile name) to get the clean page title. */
-export function cleanBrowserTitle(title: string): string {
+/**
+ * Strip browser suffix (including Edge's U+200B zero-width space and profile name) to get the
+ * clean page title. `reserved`: the preset's site names, never taken for an Edge profile.
+ */
+export function cleanBrowserTitle(title: string, reserved: ReservedNames = NO_RESERVED_NAMES): string {
   let clean = title.replace(/\u200b/g, '').trim();
   const isEdge = EDGE_SUFFIX.test(clean);
   for (const re of BROWSER_SUFFIXES) {
     clean = clean.replace(re, '').trim();
   }
   // The profile comes right before " - Microsoft Edge", so strip it before "and N more pages".
-  if (isEdge) clean = stripEdgeProfile(clean).trim();
+  if (isEdge) clean = stripEdgeProfile(clean, reserved).trim();
   for (const re of MORE_PAGES) {
     clean = clean.replace(re, '').trim();
   }
@@ -290,7 +359,7 @@ export function cleanBrowserTitle(title: string): string {
   return clean;
 }
 
-export function isNeutralWindow(win: ActiveWindow): boolean {
+export function isNeutralWindow(win: ActiveWindow, reserved: ReservedNames = NO_RESERVED_NAMES): boolean {
   if (win.isSelf) return true;
   const proc = normalizeProcess(win.processName);
   if (!proc) return true;
@@ -303,7 +372,7 @@ export function isNeutralWindow(win: ActiveWindow): boolean {
     return true;
   }
   if (isBrowserProcess(proc)) {
-    const clean = cleanBrowserTitle(win.windowTitle);
+    const clean = cleanBrowserTitle(win.windowTitle, reserved);
     if (!clean) return true;
     if (isNeutralTabTitle(clean)) return true;
   }
@@ -452,10 +521,10 @@ function desktopAppName(proc: string, title: string): string {
 }
 
 /** Produce a concise, readable label for what the user is currently looking at. */
-export function friendlyTarget(win: ActiveWindow): string {
+export function friendlyTarget(win: ActiveWindow, reserved: ReservedNames = NO_RESERVED_NAMES): string {
   const proc = normalizeProcess(win.processName);
   if (isBrowserProcess(proc)) {
-    const clean = cleanBrowserTitle(win.windowTitle);
+    const clean = cleanBrowserTitle(win.windowTitle, reserved);
     const site = detectSite(clean.toLowerCase());
     if (site) return site.label;
     if (clean) {
@@ -535,8 +604,9 @@ export function evaluateActiveWindow(
   preset: Preset,
   tempAllowed: string[] = [],
 ): WindowEvaluation {
-  const target = friendlyTarget(win);
-  if (isNeutralWindow(win)) {
+  const reserved = listNames(preset);
+  const target = friendlyTarget(win, reserved);
+  if (isNeutralWindow(win, reserved)) {
     return { verdict: 'neutral', target, statsKey: '', explicitlyBlocked: false };
   }
 
@@ -556,7 +626,7 @@ export function evaluateActiveWindow(
   // 2. Browser tab: blocked sites first (an allowed word like "rust" must not let a YouTube video
   //    through), then allowed sites, then the preset's rule for everything else.
   if (isBrowserProcess(proc)) {
-    const cleanLower = cleanBrowserTitle(win.windowTitle).toLowerCase();
+    const cleanLower = cleanBrowserTitle(win.windowTitle, reserved).toLowerCase();
     const site = detectSite(cleanLower);
     for (const blocked of preset.blockedKeywords) {
       const rule = normalizeEntry(blocked);
@@ -687,14 +757,16 @@ function siteEntry(site: KnownSite): string {
 /**
  * The entries for the window in front, or null when it can't be named safely. An unknown page
  * or a Store app is only known by its window title (a document, an email subject), which must
- * not end up in the saved preset: those stay "allow this session" only.
+ * not end up in the saved preset: those stay "allow this session" only. `preset`: the one being
+ * taught, so its site names are never taken for an Edge profile name.
  */
-export function entriesForWindow(processName: string, windowTitle: string): PresetEntries | null {
+export function entriesForWindow(processName: string, windowTitle: string, preset?: Preset): PresetEntries | null {
   const proc = normalizeProcess(processName);
+  const reserved = preset ? listNames(preset) : NO_RESERVED_NAMES;
   const probe: ActiveWindow = { processName, windowTitle, exePath: '', isSelf: false, idleSeconds: 0, timestamp: 0 };
-  if (isNeutralWindow(probe)) return null;
+  if (isNeutralWindow(probe, reserved)) return null;
   if (isBrowserProcess(proc)) {
-    const site = detectSite(cleanBrowserTitle(windowTitle).toLowerCase());
+    const site = detectSite(cleanBrowserTitle(windowTitle, reserved).toLowerCase());
     return site ? { apps: [], sites: [siteEntry(site)] } : null;
   }
   if (proc === 'applicationframehost.exe' || !proc.endsWith('.exe')) return null;
