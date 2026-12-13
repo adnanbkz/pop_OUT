@@ -655,6 +655,19 @@ function savedCount(value: unknown, max: number): number {
   return typeof value === 'number' && Number.isFinite(value) ? Math.min(Math.max(0, value), Math.max(0, max)) : 0;
 }
 
+/** Shorter unfinished sessions are not worth a line in the stats (a misclick, a quick test). */
+const MIN_SAVED_FOCUS_MS = 15_000;
+
+/**
+ * The focus time a session adds to the saved stats when it is banked: none of what came before a
+ * "Reset local history" in this session, and nothing for a short unfinished one. What the app
+ * tells the user was saved comes from here too, so the two always agree.
+ */
+export function focusForHistoryMs(session: Session, completed = false): number {
+  const focusedMs = session.focusedMs - savedCount(session.forgottenFocusMs, session.focusedMs);
+  return focusedMs < MIN_SAVED_FOCUS_MS && !completed ? 0 : focusedMs;
+}
+
 export function mergeSessionIntoHistory(
   history: DailyStat[],
   session: Session,
@@ -662,9 +675,9 @@ export function mergeSessionIntoHistory(
   now: number,
 ): DailyStat[] {
   // Focus and nudges from before a "Reset local history" in this session are never added.
-  const focusedMs = session.focusedMs - savedCount(session.forgottenFocusMs, session.focusedMs);
+  const focusedMs = focusForHistoryMs(session, completed);
   const nudges = session.totalNudges - savedCount(session.forgottenNudges, session.totalNudges);
-  if (focusedMs < 15_000 && !completed) return history;
+  if (focusedMs === 0 && !completed) return history;
   const key = localDateKey(now);
   const copy = history.map((d) => ({ ...d, distractions: { ...d.distractions } }));
   const entryFor = (date: string): DailyStat => {

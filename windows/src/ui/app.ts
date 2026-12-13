@@ -57,6 +57,7 @@ import {
   checkpointSession,
   computeInsights,
   createSession,
+  focusForHistoryMs,
   focusScorePercent,
   forgetSessionHistory,
   liveFocusedMs,
@@ -3020,9 +3021,10 @@ async function init(): Promise<void> {
   // Pick up the session the previous run left behind (crash, reboot, update, quit).
   const restored = restoreSession(await loadActiveSession(), Date.now(), state.lastBankedSessionStart);
   if (restored.bank) {
-    const focusedMin = Math.floor(restored.bank.focusedMs / 60_000);
+    // Only what reaches the stats: minutes from before a "Reset local history" never do.
+    const savedMin = Math.floor(focusForHistoryMs(restored.bank) / 60_000);
     await bankIntoHistory(restored.bank, false, restored.bank.lastTick);
-    if (focusedMin >= 1 && !appNotice) appNotice = { key: 'sessionBankedNotice', vars: { min: focusedMin } };
+    if (savedMin >= 1 && !appNotice) appNotice = { key: 'sessionBankedNotice', vars: { min: savedMin } };
   } else if (restored.session) {
     session = restored.session;
     if (!appNotice) appNotice = { key: 'sessionRestoredNotice' };

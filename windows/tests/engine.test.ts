@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
 import {
   allowTargetInSession,
   checkpointSession,
@@ -7,6 +8,7 @@ import {
   createSession,
   defaultSettings,
   evaluateTick,
+  focusForHistoryMs,
   focusScorePercent,
   forgetSessionHistory,
   liveFocusedMs,
@@ -410,6 +412,54 @@ test('a session running during "Reset local history" adds only what came after t
   assert.ok(history[0].focusedMs >= 8 * 60_000 && history[0].focusedMs <= 10 * 60_000, String(history[0].focusedMs));
   assert.deepEqual(history[0].distractions, { YouTube: 1 });
   assert.equal(history[0].nudges, 0);
+});
+
+// A reset session banked when pop_OUT next opens, more than an hour later (round 2, L1-4): the
+// start-up notice said "Its 30 min of focus were saved to your stats" while the stats got nothing,
+// because the notice counted the minutes from before the reset too.
+test('a session banked at start-up reports only the focus it added to the stats', () => {
+  const settings = defaultSettings('en');
+  const t0 = 1_700_000_000_000;
+  const resetAt = t0 + 30 * 60_000;
+  const before = {
+    ...createSession('project', 'Secret project X', 60, t0),
+    status: 'focus' as const,
+    focusedMs: 30 * 60_000,
+    distractions: { YouTube: 3 },
+    totalNudges: 2,
+    lastTick: resetAt,
+    since: resetAt,
+  };
+  // Reset, then pop_OUT quits a second later and opens again two hours after that.
+  const reset = forgetSessionHistory(before, settings, resetAt + 1_000);
+  const onDisk = JSON.parse(JSON.stringify(sessionForDisk(reset)));
+  const banked = restoreSession(onDisk, resetAt + 2 * 3_600_000).bank!;
+  assert.ok(banked);
+  assert.equal(focusForHistoryMs(banked), 0);
+  assert.deepEqual(mergeSessionIntoHistory([], banked, false, banked.lastTick), []);
+
+  // Ten more minutes after the reset: the notice and the stats agree on them.
+  const later = { ...onDisk, focusedMs: onDisk.focusedMs + 10 * 60_000, lastTick: onDisk.lastTick + 10 * 60_000 };
+  const bankedLater = restoreSession(later, later.lastTick + 2 * 3_600_000).bank!;
+  const history = mergeSessionIntoHistory([], bankedLater, false, bankedLater.lastTick);
+  assert.equal(focusForHistoryMs(bankedLater), 10 * 60_000);
+  assert.equal(history[0].focusedMs, focusForHistoryMs(bankedLater));
+
+  // No reset: everything counts, and under 15 seconds nothing does (it isn't saved either).
+  const plain = { ...createSession('project', 'Ship it', 25, t0), focusedMs: 20 * 60_000 };
+  assert.equal(focusForHistoryMs(plain), 20 * 60_000);
+  const short = { ...plain, focusedMs: 10_000 };
+  assert.equal(focusForHistoryMs(short), 0);
+  assert.deepEqual(mergeSessionIntoHistory([], short, false, t0), []);
+  // A finished session is always saved, however short.
+  assert.equal(focusForHistoryMs(short, true), 10_000);
+});
+
+test('the start-up notice counts the minutes the stats got, not the whole session', () => {
+  const app = readFileSync(new URL('../src/ui/app.ts', import.meta.url), 'utf8');
+  const boot = app.slice(app.indexOf('if (restored.bank) {'), app.indexOf("'sessionBankedNotice'"));
+  assert.match(boot, /focusForHistoryMs\(restored\.bank\)/);
+  assert.doesNotMatch(boot, /restored\.bank\.focusedMs/);
 });
 
 test('idle re-check backs off while nobody is there, and resets once they are back', () => {
