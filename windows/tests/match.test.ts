@@ -448,12 +448,21 @@ test('allowed site keywords match whole words, in any language', () => {
   assert.equal(evaluateActiveWindow(win({ processName: 'chrome.exe', windowTitle: '如何学习编程 - 知乎 - Google Chrome' }), zh).verdict, 'focus');
 });
 
+/** What Edge adds to a window's title when it has more tabs ("Page and 2 more pages"), per language. */
+const MORE_PAGES_TEXT = {
+  en: ' and 2 more pages',
+  fr: ' et 2 autres pages',
+  es: ' y 2 páginas más',
+  zh: ' 和另外 2 个页面',
+  ar: ' و 2 صفحات أخرى',
+} as const;
+
 // Profile names are learned from Edge's New Tab page, so right after pop_OUT starts none is known
 // (final review round 1): "lofi beats - YouTube - Adnan" was read as a site called "Adnan": no
 // block, no Instant Shield. A blocked or distraction site right before a last part that could be a
 // profile name is enough to know the last part is the profile.
 test('a custom Edge profile keeps blocked sites blocked before any New Tab page was seen', () => {
-  const more = { en: ' and 2 more pages', fr: ' et 2 autres pages', es: ' y 2 páginas más', zh: ' 和另外 2 个页面', ar: ' و 2 صفحات أخرى' };
+  const more = MORE_PAGES_TEXT;
   for (const lang of ['en', 'fr', 'es', 'zh', 'ar'] as const) {
     const [project] = defaultPresets(lang);
     const edge = (t: string) => win({ processName: 'msedge.exe', windowTitle: `${t} - Microsoft\u200b Edge` });
@@ -517,13 +526,18 @@ test('a work document that mentions YouTube is not taken for YouTube in a single
       // A default profile name still goes: the page before it is the same document.
       ['writing', 'Video script - YouTube - Google Docs - Personal'],
     ];
-    for (const [id, title] of focus) {
-      forgetLearnedBrowserProfiles();
-      const label = `${lang} ${id}: ${title}`;
-      const res = evaluateActiveWindow(edge(title), byId(id));
-      assert.equal(res.verdict, 'focus', label);
-      assert.equal(res.explicitlyBlocked, false, label);
-      assert.equal(intercepted(byId(id), lang, title), false, label);
+    // A window with several tabs adds Edge's "and 2 more pages" to the last part (round 3): the
+    // same document must stay a document.
+    const withTabs = (title: string) => [title, `${title}${MORE_PAGES_TEXT[lang]}`];
+    for (const [id, single] of focus) {
+      for (const title of withTabs(single)) {
+        forgetLearnedBrowserProfiles();
+        const label = `${lang} ${id}: ${title}`;
+        const res = evaluateActiveWindow(edge(title), byId(id));
+        assert.equal(res.verdict, 'focus', label);
+        assert.equal(res.explicitlyBlocked, false, label);
+        assert.equal(intercepted(byId(id), lang, title), false, label);
+      }
     }
     // In every preset, a document or a search is never taken for the blocked site it mentions.
     for (const preset of presets) {
@@ -537,7 +551,9 @@ test('a work document that mentions YouTube is not taken for YouTube in a single
         'lofi - YouTube - Recherche Google',
         'lofi - YouTube - Search',
         'Video script - YouTube - Claude',
-      ]) {
+        'Video script - YouTube - Google Docs',
+        'Channel plan - YouTube - Notion',
+      ].flatMap(withTabs)) {
         forgetLearnedBrowserProfiles();
         const label = `${lang} ${preset.id}: ${title}`;
         assert.equal(evaluateActiveWindow(edge(title), preset).explicitlyBlocked, false, label);
@@ -567,5 +583,33 @@ test('a profile named after a site is recognized once its New Tab page has been 
   const rick = evaluateActiveWindow(edge('Rick Astley - Never Gonna Give You Up - YouTube - GitHub'), project);
   assert.equal(rick.explicitlyBlocked, true);
   assert.equal(rick.statsKey, 'YouTube');
+  forgetLearnedBrowserProfiles();
+});
+
+// Edge puts "and 2 more pages" before the profile name, never after it. So in a window with several
+// tabs, the part after it is the profile, even one named after a site, and no New Tab page is needed.
+test('in an Edge window with several tabs, the name after "and N more pages" is the profile', () => {
+  const edge = (t: string) => win({ processName: 'msedge.exe', windowTitle: `${t} - Microsoft\u200b Edge` });
+  for (const lang of ['en', 'es', 'fr', 'zh', 'ar'] as const) {
+    const [project] = defaultPresets(lang);
+    for (const profile of ['Claude', 'GitHub', 'Notion', 'Adnan']) {
+      forgetLearnedBrowserProfiles();
+      const label = `${lang}: ${profile}`;
+      const res = evaluateActiveWindow(edge(`lofi beats - YouTube${MORE_PAGES_TEXT[lang]} - ${profile}`), project);
+      assert.equal(res.explicitlyBlocked, true, label);
+      assert.equal(res.statsKey, 'YouTube', label);
+      // The name is learned, so the same profile's single-tab windows are read right too.
+      const single = evaluateActiveWindow(edge(`lofi beats - YouTube - ${profile}`), project);
+      assert.equal(single.explicitlyBlocked, true, label);
+      assert.equal(single.statsKey, 'YouTube', label);
+      // Work in that profile stays work.
+      const pr = evaluateActiveWindow(edge(`Pull request #12 - GitHub${MORE_PAGES_TEXT[lang]} - ${profile}`), project);
+      assert.equal(pr.verdict, 'focus', label);
+    }
+    // A blocked site's name after it is still never a profile.
+    forgetLearnedBrowserProfiles();
+    const yt = evaluateActiveWindow(edge(`lofi${MORE_PAGES_TEXT[lang]} - YouTube`), project);
+    assert.equal(yt.explicitlyBlocked, true, lang);
+  }
   forgetLearnedBrowserProfiles();
 });

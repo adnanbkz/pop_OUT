@@ -332,6 +332,10 @@ function withoutMorePages(text: string): string {
   return MORE_PAGES.reduce((acc, re) => acc.replace(re, ''), text).trim();
 }
 
+function hasMorePages(text: string): boolean {
+  return MORE_PAGES.some((re) => re.test(text.trim()));
+}
+
 /** Names (compacted) from the preset's site lists: a title part like these is a site, never a profile. */
 export interface ReservedNames {
   /** Every site name on the preset's lists. */
@@ -428,12 +432,23 @@ function stripEdgeProfile(rest: string, reserved: ReservedNames): string {
   if (parts.length < 2) return rest;
   const last = parts[parts.length - 1].trim();
   const page = parts.slice(0, -1).join(' - ');
+  // Edge writes "Page and 2 more pages - Profile": its "and N more pages" always comes before the
+  // profile name. So a last part that ends with it is the page's own site, not a profile:
+  // "Video script - YouTube - Google Docs and 2 more pages" is a document in a single-profile Edge.
+  if (hasMorePages(last)) return rest;
   if (EDGE_DEFAULT_PROFILE.test(last)) return page;
   // The page's own title, without Edge's "and 3 more pages".
   const inner = withoutMorePages(page);
   // A blocked or well-known distraction site is never a profile, learned or not: "new tab - YouTube"
   // is a YouTube search, and "Video - GitHub - YouTube" a YouTube video.
   if (namesDistraction(last, reserved)) return rest;
+  // For the same reason, whatever follows "and N more pages" is the profile, even one named after a
+  // site: "lofi - YouTube and 2 more pages - Claude" is YouTube in the "Claude" profile. That is as
+  // sure as a New Tab page, so the name is learned for this window's single-tab titles too.
+  if (hasMorePages(page) && last.length <= MAX_PROFILE_NAME) {
+    learnEdgeProfile(last.toLowerCase());
+    return page;
+  }
   if (parts.length === 2) {
     // "New tab - Adnan": Edge's own New Tab page names no site, so the last part is the profile,
     // whatever else it is ("Claude", "Contoso", "j.doe"). Trusted as is.
