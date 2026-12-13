@@ -8,8 +8,9 @@ const html = readFileSync(join(REPO_ROOT, 'site/index.html'), 'utf8');
 const dirs = (p) => subfolders(join(REPO_ROOT, p));
 const windowsPets = dirs('windows/public/pets');
 const extensionPets = dirs('extension/pets');
-// The Linux app shows Pip from desktop/ui/pip.png (or, later, a pets folder).
-const linuxHasPet = (id) => existsSync(join(REPO_ROOT, `desktop/ui/${id}.png`)) || existsSync(join(REPO_ROOT, `desktop/ui/pets/${id}`));
+// The Linux app shows Pip from desktop/ui/pip-sprites.png (pip.png in older versions, or, later,
+// a pets folder).
+const linuxHasPet = (id) => [`desktop/ui/${id}-sprites.png`, `desktop/ui/${id}.png`, `desktop/ui/pets/${id}`].some((p) => existsSync(join(REPO_ROOT, p)));
 
 test('no unmeasured "~0% idle CPU" claim anywhere (SIT-01)', async ({ page }) => {
   await page.goto(SITE);
