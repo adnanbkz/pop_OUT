@@ -42,6 +42,7 @@ import {
   setMinimizeToTrayPref,
   hideWindowsToast,
   launchedAtLogin,
+  showMainWindow,
   onToastAction,
   showWindowsToast,
   setGlobalHotkeys,
@@ -225,7 +226,15 @@ function saveSessionCheckpoint(force: boolean): void {
   const now = Date.now();
   if (!force && now - lastSessionSaveAt < SESSION_CHECKPOINT_MS) return;
   lastSessionSaveAt = now;
-  void saveActiveSession(session && !session.done ? session : null);
+  void writeSession(session && !session.done ? session : null);
+}
+
+/**
+ * Save the running session (null clears it), noting whether its network block is on now: Quit
+ * removes the block, and the next launch turns it back on only if it was on.
+ */
+function writeSession(s: Session | null): Promise<void> {
+  return saveActiveSession(s, shieldStatus.osActive);
 }
 
 /** Add a finished (or abandoned) session to history and clear its checkpoint. */
@@ -235,7 +244,7 @@ async function bankIntoHistory(s: Session, completed: boolean, at: number): Prom
   state.lastBankedSessionStart = s.startedAt;
   await persist();
   lastSessionSaveAt = Date.now();
-  await saveActiveSession(null);
+  await writeSession(null);
 }
 
 // ==================== HOROLOGICAL 60-TICK WATCH BEZEL ====================
@@ -961,8 +970,8 @@ function renderHotkeySettings(): void {
  * Started with Windows, the main window stays in the tray. The first time, the pet says where
  * pop_OUT is (clicking the pet opens the window); after that it starts silently.
  */
-async function sayStartedQuietly(): Promise<void> {
-  if (state.trayHelloShown || !(await launchedAtLogin())) return;
+async function sayStartedQuietly(atLogin: boolean): Promise<void> {
+  if (state.trayHelloShown || !atLogin) return;
   state.trayHelloShown = true;
   await persist();
   await triggerOverlayEvent({ kind: 'trayHello' });
@@ -1772,6 +1781,8 @@ function runShieldOp(
     try {
       const res = await op();
       shieldStatus = res.status;
+      // Keep session.json in step, so a later launch knows whether the block was on.
+      if (session && !session.done) saveSessionCheckpoint(true);
       return res;
     } finally {
       shieldBusy = null;
@@ -2927,7 +2938,7 @@ function bindEvents(): void {
     void persistPetPosition.flush();
     if (!session || session.done) return;
     session = checkpointSession(session, state.settings, Date.now());
-    void saveActiveSession(session);
+    void writeSession(session);
   });
 
   document.addEventListener('visibilitychange', () => {
@@ -3073,7 +3084,7 @@ async function init(): Promise<void> {
       await persistPetPosition.flush();
       if (session && !session.done) {
         session = checkpointSession(session, state.settings, Date.now());
-        await saveActiveSession(session);
+        await writeSession(session);
       }
       // A nudge notification can name a page from its title: none stays in Action Center.
       await clearWindowsToasts();
@@ -3111,9 +3122,17 @@ async function init(): Promise<void> {
     session ? state.settings.presets.find((p) => p.id === session?.presetId) ?? session.presetSnapshot : undefined,
     Date.now(),
   );
-  if (blockAgain) void turnOnOsShield(blockAgain);
-
-  if (isTauriEnv()) void sayStartedQuietly();
+  const atLogin = await launchedAtLogin();
+  if (blockAgain) {
+    // Say why Windows is about to ask for admin rights. Started with Windows, the window would
+    // stay in the tray and the prompt would come out of nowhere at sign-in: show it first.
+    if (appNotice?.key === 'sessionRestoredNotice') appNotice = { key: 'sessionRestoredBlockNotice' };
+    renderAppNotice();
+    if (atLogin) await showMainWindow();
+    void turnOnOsShield(blockAgain);
+  } else {
+    void sayStartedQuietly(atLogin);
+  }
 }
 
 void init();

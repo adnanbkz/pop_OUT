@@ -515,8 +515,9 @@ export const RESUME_WINDOW_MS = 60 * 60_000;
  * the window again. Distraction counts are kept (their keys never come from a title). An item
  * allowed for this session is kept only when it is an .exe or a well-known site or app: an
  * allowed unknown page is named by its title, so after a restart it asks again instead.
+ * `networkBlockOn`: whether the network block is on right now (see Session.networkBlockOn).
  */
-export function sessionForDisk(session: Session): Session {
+export function sessionForDisk(session: Session, networkBlockOn = false): Session {
   const { targetVisits: _visits, ...rest } = session;
   return {
     ...rest,
@@ -524,6 +525,7 @@ export function sessionForDisk(session: Session): Session {
     currentProcess: '',
     currentTitle: '',
     tempAllowed: session.tempAllowed.filter((a) => normalizeEntry(a).endsWith('.exe') || isSafeDetourLabel(a)),
+    networkBlockOn,
   };
 }
 

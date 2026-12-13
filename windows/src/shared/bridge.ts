@@ -171,11 +171,12 @@ export async function loadActiveSession(): Promise<unknown> {
 }
 
 /**
- * Save the running session to its own small file (null clears it). In the browser preview this
- * is synchronous, so it also works from a pagehide handler.
+ * Save the running session to its own small file (null clears it), noting whether the network
+ * block is on right now. In the browser preview this is synchronous, so it also works from a
+ * pagehide handler.
  */
-export async function saveActiveSession(session: Session | null): Promise<void> {
-  const json = session ? JSON.stringify(sessionForDisk(session)) : null;
+export async function saveActiveSession(session: Session | null, networkBlockOn: boolean): Promise<void> {
+  const json = session ? JSON.stringify(sessionForDisk(session, networkBlockOn)) : null;
   if (isTauriEnv()) {
     await invoke('save_session', { json }).catch(() => {});
     return;
@@ -395,6 +396,11 @@ export async function onToastAction(cb: (action: ToastButton['id']) => void): Pr
 export async function launchedAtLogin(): Promise<boolean> {
   if (!isTauriEnv()) return false;
   return invoke<boolean>('launched_at_login').catch(() => false);
+}
+
+/** Bring the main window out of the tray (the same path as the pet's "open pop_OUT"). */
+export async function showMainWindow(): Promise<void> {
+  await sendOverlayAction('open-main').catch(() => {});
 }
 
 export async function setWindowsAutostart(enabled: boolean): Promise<boolean> {

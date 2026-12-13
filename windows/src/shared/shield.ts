@@ -285,7 +285,8 @@ export function sessionShieldPlan(preset: Preset, now: number, leftMs: number): 
  * Quitting from the tray removes the network block, but a session quit less than an hour ago is
  * picked back up at the next launch. In Strict mode it needs its block again: the plan to turn
  * back on, or null when nothing is needed (block still on after a crash or restart, another mode,
- * no running session, goal already reached, nothing to block).
+ * no running session, goal already reached, nothing to block). Only when the block was on at the
+ * last save: if the user declined Windows' prompt or removed the block, they aren't asked again.
  */
 export function restoredSessionShieldPlan(
   session: Session | null,
@@ -295,6 +296,7 @@ export function restoredSessionShieldPlan(
   now: number,
 ): ShieldPlan | null {
   if (!session || session.done || blockMode !== 'strict' || osActive || !preset) return null;
+  if (session.networkBlockOn !== true) return null;
   const leftMs = session.goalMin * 60_000 - session.focusedMs;
   return leftMs > 0 ? sessionShieldPlan(preset, now, leftMs) : null;
 }

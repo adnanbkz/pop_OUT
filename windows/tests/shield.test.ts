@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { react } from '../src/shared/brain.ts';
-import { createSession, defaultSettings, evaluateTick, restoreSession } from '../src/shared/engine.ts';
+import { createSession, defaultSettings, evaluateTick, restoreSession, sessionForDisk } from '../src/shared/engine.ts';
 import { LANGUAGES } from '../src/shared/i18n.ts';
 import {
   buildShieldPlan,
@@ -179,8 +179,10 @@ test('companion brain produces clean blocked messages in all 5 languages', () =>
 test('a Strict session picked back up after Quit turns its network block back on', () => {
   const [project] = defaultPresets('en');
   const t0 = 1_000_000;
-  // Quit 10 minutes into a 25-minute Strict session (Quit removed the block), opened again 5 minutes later.
-  const saved = { ...createSession('project', 'Ship it', 25, t0, project), focusedMs: 10 * 60_000, lastTick: t0 + 10 * 60_000 };
+  // Quit 10 minutes into a 25-minute Strict session: saved with the block on, then Quit removed
+  // it. Opened again 5 minutes later.
+  const running = { ...createSession('project', 'Ship it', 25, t0, project), focusedMs: 10 * 60_000, lastTick: t0 + 10 * 60_000 };
+  const saved = JSON.parse(JSON.stringify(sessionForDisk(running, true)));
   const now = t0 + 15 * 60_000;
   const { session } = restoreSession(saved, now);
   assert.ok(session);
@@ -205,4 +207,20 @@ test('a Strict session picked back up after Quit turns its network block back on
   const nothingBlocked = { ...project, blockedKeywords: ['solitaire.exe'], blockedIps: [] };
   assert.equal(restoredSessionShieldPlan(session, 'strict', false, nothingBlocked, now), null);
   assert.equal(restoredSessionShieldPlan(session, 'strict', false, undefined, now), null);
+});
+
+test('a resumed Strict session asks again only if its block was on when it was saved', () => {
+  const [project] = defaultPresets('en');
+  const t0 = 1_000_000;
+  const running = { ...createSession('project', 'Ship it', 25, t0, project), focusedMs: 10 * 60_000, lastTick: t0 + 10 * 60_000 };
+  const now = t0 + 15 * 60_000;
+  const resumed = (networkBlockOn: boolean) =>
+    restoreSession(JSON.parse(JSON.stringify(sessionForDisk(running, networkBlockOn))), now).session;
+
+  // The user declined Windows' prompt at the start, or removed the block ("Restore all blocks"):
+  // every launch within the hour would ask again otherwise.
+  assert.equal(restoredSessionShieldPlan(resumed(false), 'strict', false, project, now), null);
+  // A session file from before this was saved: no surprise prompt either.
+  assert.equal(restoredSessionShieldPlan(running, 'strict', false, project, now), null);
+  assert.ok(restoredSessionShieldPlan(resumed(true), 'strict', false, project, now));
 });

@@ -182,6 +182,11 @@ export interface Session {
   focusByDay?: Record<string, number>;
   /** How the session went, stretch by stretch: [status, ms] (no apps or titles; see timeline.ts). */
   timeline?: Array<[Status, number]>;
+  /**
+   * In session.json: the network block was on when this was saved. Quit removes it, so a resumed
+   * Strict session turns it back on only if it was on (not if the user declined or removed it).
+   */
+  networkBlockOn?: boolean;
 }
 
 export interface DailyStat {
