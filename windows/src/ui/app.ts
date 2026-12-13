@@ -366,6 +366,9 @@ function pushDesktopPetSync(force = false): void {
 
 async function setDesktopPetEnabled(enabled: boolean): Promise<void> {
   state.settings.desktopPetEnabled = enabled;
+  // The pet speaks again, so a nudge notification still up goes: kept, it would swallow every
+  // later "welcome back", and its buttons would answer a nudge pop_OUT no longer follows.
+  if (enabled && nudgeToast.close('over')) void hideWindowsToast('nudge');
   await persist();
   renderDesktopPetControls();
   syncMotivationTimer();
@@ -584,8 +587,9 @@ async function triggerOverlayEvent(event: BrainEvent, opts: BubbleOptions = {}):
     return;
   }
   // The nudge came as a Windows notification: "welcome back" just takes a distraction nudge away
-  // (no pop-out). An Instant Shield notification stays up so the user can read it.
-  if (event.kind === 'back' && nudgeToast.isOpen()) {
+  // (no pop-out). An Instant Shield notification stays up so the user can read it. Only while the
+  // pet is hidden: once it is shown, it says "welcome back" itself.
+  if (event.kind === 'back' && !state.settings.desktopPetEnabled && nudgeToast.isOpen()) {
     answerNudge('back');
     return;
   }
@@ -872,6 +876,9 @@ async function afterEvaluation({ before, out, now, alive }: EvaluationResult): P
     if (alive) {
       stopSessionTickLoop();
       stopAmbient();
+      // The session is over: a nudge or Shield notification still up has nothing left to answer
+      // ("Allow this session" would do nothing). "You did it!" is its own notification and stays.
+      closeOpenNudge('over');
     }
     // Banked even if the user already pressed "New session": the goal was reached.
     // Bank first: removing the network block can wait on a UAC prompt.

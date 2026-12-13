@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { react } from '../src/shared/brain.ts';
 import { DICT, type Lang } from '../src/shared/i18n.ts';
-import { NudgeToastMemory, toastButtons, toastTagFor } from '../src/shared/toast.ts';
+import { NUDGE_TOAST_LIFETIME_MS, NudgeToastMemory, toastButtons, toastTagFor } from '../src/shared/toast.ts';
 
 test('with the pet on the desktop, it keeps speaking itself', () => {
   for (const kind of ['distracted', 'blocked', 'milestone', 'done', 'breakOver', 'trayHello', 'back', 'motivate', 'test'] as const) {
@@ -123,6 +123,63 @@ test('the app treats only "back at work" as back: every other way of closing is 
   const app = readFileSync(new URL('../src/ui/app.ts', import.meta.url), 'utf8');
   // The check after every window switch, and "welcome back" (shown or skipped).
   assert.match(app, /closeNudge: \(\) => closeOpenNudge\('back'\)/);
-  assert.match(app, /if \(event\.kind === 'back' && nudgeToast\.isOpen\(\)\) \{\s*answerNudge\('back'\);/);
+  assert.match(
+    app,
+    /if \(event\.kind === 'back' && !state\.settings\.desktopPetEnabled && nudgeToast\.isOpen\(\)\) \{\s*answerNudge\('back'\);/,
+  );
   assert.equal([...app.matchAll(/(?:closeOpenNudge|answerNudge)\('back'\)/g)].length, 3);
+});
+
+// Once the pet was shown again, a Shield notice remembered from while it was hidden swallowed every
+// later "welcome back" (the pet's own nudges never replace it). Reaching the goal left the notice up
+// next to "You did it!", with an "Allow this session" that did nothing (final review round 2, U3).
+test('showing the pet again, or reaching the goal, takes the nudge notification away', () => {
+  const memory = new NudgeToastMemory();
+  memory.shown('nudge', 'blocked', youtubeShield());
+  assert.equal(memory.close('over'), true, 'a Shield notice goes');
+  assert.equal(memory.isOpen(), false);
+  assert.equal(memory.allowTarget(), null);
+  memory.shown('nudge', 'distracted', redditNudge());
+  assert.equal(memory.close('over'), true, 'so does a distraction nudge');
+  assert.equal(memory.close('over'), false, 'nothing left to hide');
+
+  const app = readFileSync(new URL('../src/ui/app.ts', import.meta.url), 'utf8');
+  const petSwitch = /async function setDesktopPetEnabled\(enabled: boolean\): Promise<void> \{([\s\S]*?)\n\}/.exec(app);
+  assert.ok(petSwitch, 'setDesktopPetEnabled');
+  assert.match(petSwitch[1], /if \(enabled && nudgeToast\.close\('over'\)\) void hideWindowsToast\('nudge'\);/);
+  const finished = /if \(out\.justCompleted\) \{\s*if \(alive\) \{([\s\S]*?)\n {4}\}/.exec(app);
+  assert.ok(finished, 'afterEvaluation banks a finished session');
+  assert.match(finished[1], /closeOpenNudge\('over'\);/);
+});
+
+test('a Shield notice is forgotten once Windows has dropped it', () => {
+  let now = 1_000_000;
+  const memory = new NudgeToastMemory(() => now);
+  memory.shown('nudge', 'blocked', youtubeShield());
+  now += NUDGE_TOAST_LIFETIME_MS - 1;
+  assert.equal(memory.isOpen(), true, 'still in Action Center');
+  assert.equal(memory.close('back'), false);
+  assert.equal(memory.allowTarget(), 'YouTube');
+  now += 1;
+  assert.equal(memory.isOpen(), false, 'gone: "welcome back" is no longer swallowed');
+  assert.equal(memory.allowTarget(), null);
+  assert.equal(memory.close('answered'), false, 'nothing to hide');
+
+  // A newer notice starts its own lifetime.
+  memory.shown('nudge', 'blocked', youtubeShield());
+  now += NUDGE_TOAST_LIFETIME_MS / 2;
+  assert.equal(memory.isOpen(), true);
+
+  // A distraction nudge waits for the user to come back, however long that takes.
+  memory.shown('nudge', 'distracted', redditNudge());
+  now += 3 * NUDGE_TOAST_LIFETIME_MS;
+  assert.equal(memory.isOpen(), true);
+  assert.equal(memory.close('back'), true);
+});
+
+test('the nudge lifetime matches the one Windows is given', () => {
+  const rust = readFileSync(new URL('../src-tauri/src/notify.rs', import.meta.url), 'utf8');
+  const m = /"nudge" => Duration::from_secs\((\d+) \* 60\)/.exec(rust);
+  assert.ok(m, 'toast_lifetime("nudge") in notify.rs');
+  assert.equal(Number(m[1]) * 60_000, NUDGE_TOAST_LIFETIME_MS);
 });
