@@ -31,3 +31,28 @@ export function toastButtons(reaction: Reaction, lang: Lang): ToastButton[] {
   if (reaction.allowTarget) buttons.push({ id: 'allow-once', label: t(lang, 'allowOnce') });
   return buttons;
 }
+
+/**
+ * The nudge notification Windows is showing (one at a time: a new one replaces the last), so its
+ * buttons answer that notification. A "Shield active, tucked YouTube away" notification is not
+ * copied into the main window, so the main window's copy can be about an older nudge (Reddit):
+ * "Allow this session" must allow what this notification named. Memory only.
+ */
+export class NudgeToastMemory {
+  private target: string | null = null;
+
+  /** A notification went up. Good news is a separate notification and leaves the nudge alone. */
+  shown(tag: ToastTag, reaction: Reaction): void {
+    if (tag === 'nudge') this.target = reaction.allowTarget;
+  }
+
+  /** The nudge notification was taken away (answered, back on track, quitting). */
+  removed(): void {
+    this.target = null;
+  }
+
+  /** What "Allow this session" on the nudge notification allows, if anything. */
+  allowTarget(): string | null {
+    return this.target;
+  }
+}

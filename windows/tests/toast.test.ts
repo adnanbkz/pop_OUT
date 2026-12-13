@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { react } from '../src/shared/brain.ts';
 import { DICT, type Lang } from '../src/shared/i18n.ts';
-import { toastButtons, toastTagFor } from '../src/shared/toast.ts';
+import { NudgeToastMemory, toastButtons, toastTagFor } from '../src/shared/toast.ts';
 
 test('with the pet on the desktop, it keeps speaking itself', () => {
   for (const kind of ['distracted', 'blocked', 'milestone', 'done', 'breakOver', 'trayHello', 'back', 'motivate', 'test'] as const) {
@@ -36,4 +36,31 @@ test('a nudge notification has the same answers as the bubble, in the user\'s la
   const done = react({ kind: 'done', task: 'Report', goalMin: 25 }, 'en', () => 0);
   assert.deepEqual(toastButtons(done, 'en'), [], 'good news needs no buttons');
   for (const lang of Object.keys(DICT) as Lang[]) assert.ok(DICT[lang].desktopPetHiddenHint.trim(), lang);
+});
+
+test('"Allow this session" on a notification allows what that notification named', () => {
+  const memory = new NudgeToastMemory();
+  assert.equal(memory.allowTarget(), null, 'nothing shown yet');
+  const reddit = react(
+    { kind: 'distracted', target: 'Reddit', task: 'Report', streakNudges: 0, visits: 1, focusedMin: 5 },
+    'en',
+    () => 0,
+  );
+  memory.shown('nudge', reddit);
+  assert.equal(memory.allowTarget(), 'Reddit');
+
+  // Still off track on Reddit, the Instant Shield tucks YouTube away: that notification replaces
+  // the Reddit one, and its button must allow YouTube, not Reddit.
+  const youtube = react({ kind: 'blocked', target: 'YouTube', task: 'Report' }, 'en', () => 0);
+  assert.ok(toastButtons(youtube, 'en').some((b) => b.id === 'allow-once'));
+  memory.shown('nudge', youtube);
+  assert.equal(memory.allowTarget(), 'YouTube');
+
+  // Good news is a separate notification: the nudge keeps its target.
+  memory.shown('news', react({ kind: 'milestone', percent: 50, leftMin: 12, task: 'Report' }, 'en', () => 0));
+  assert.equal(memory.allowTarget(), 'YouTube');
+
+  // Taken away: a late click allows nothing.
+  memory.removed();
+  assert.equal(memory.allowTarget(), null);
 });

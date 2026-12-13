@@ -99,7 +99,7 @@ import { needsBusyCheck, planBubble, releaseHeld } from '../shared/quiet.ts';
 import { MAX_TRAY_RECENT, recentToStart, rememberTask, shortTask } from '../shared/recent.ts';
 import { recapOf, topDetour } from '../shared/timeline.ts';
 import { HOTKEY_MODES, hotkeyModifiers, refusedCombos } from '../shared/hotkeys.ts';
-import { toastButtons, toastTagFor } from '../shared/toast.ts';
+import { NudgeToastMemory, toastButtons, toastTagFor } from '../shared/toast.ts';
 import { keepNudgeMirror, type NudgeMirror } from '../shared/nudge.ts';
 import { createPetSyncer, fmtClock, petTimer } from '../shared/petsync.ts';
 import { buildShieldPlan, validateIpOrCidr } from '../shared/shield.ts';
@@ -417,10 +417,13 @@ let openNudge: { id: number | null } | null = null;
  */
 /** The nudge went out as a Windows notification (the pet is hidden); it's taken back the same way. */
 let nudgeToastOpen = false;
+/** What the nudge notification on screen is about, for its buttons. */
+const nudgeToast = new NudgeToastMemory();
 
 function closeOpenNudge(): void {
   if (nudgeToastOpen) {
     nudgeToastOpen = false;
+    nudgeToast.removed();
     void hideWindowsToast('nudge');
   }
   if (!openNudge) return;
@@ -616,6 +619,7 @@ async function triggerOverlayEvent(event: BrainEvent, opts: BubbleOptions = {}):
       !state.settings.soundEnabled,
     ));
   const showId = asToast ? null : await showPetOverlay(payload);
+  if (asToast) nudgeToast.shown(toastTag, reaction);
   // Any new bubble replaces the previous one; only a distraction nudge needs closing later.
   if (asToast && toastTag === 'nudge') nudgeToastOpen = event.kind === 'distracted';
   openNudge = event.kind === 'distracted' && !asToast ? { id: showId } : null;
@@ -3012,8 +3016,8 @@ async function init(): Promise<void> {
       if (cmd.startsWith('start:')) void handleStartRecent(Number(cmd.slice('start:'.length)));
     });
     await onToastAction((action) => {
-      // Same answers as on the pet's bubble.
-      const target = nudgeMirror?.allowTarget ?? null;
+      // Same answers as on the pet's bubble, about what this notification named.
+      const target = nudgeToast.allowTarget();
       if (action === 'dismiss') answerNudge();
       if (action === 'break5') handleBreak5();
       if (action === 'allow-once') {
