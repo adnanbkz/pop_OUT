@@ -42,16 +42,19 @@ test('every feature tile says which apps have it, in every language (SIT-01)', a
   }
 });
 
-test('pets heading counts only the pets Windows ships (SIT-01)', async ({ page }) => {
+test('pets heading counts the pets of every app it names (SIT-01)', async ({ page }) => {
   await page.goto(SITE);
   const i18n = await readI18n(page);
   for (const lang of LANGS) {
     const title = i18n[lang].petsTitle;
     const count = Number(title.match(/\d+/)?.[0]);
-    if (count > extensionPets.length) {
+    // A count above one (Linux has only Pip) must name Windows and match what Windows ships.
+    if (count > 1) {
       expect(title, lang).toContain('Windows');
       expect(count, lang).toBe(windowsPets.length);
     }
+    // If it names the browser too, the extension must ship that many pets.
+    if (title.toLowerCase().includes(i18n[lang].dlBrowser.toLowerCase())) expect(count, `${lang}: pets in the extension`).toBe(extensionPets.length);
   }
 });
 
