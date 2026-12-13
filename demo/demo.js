@@ -328,7 +328,8 @@ function clearMilestone() {
   milestone = null;
 }
 
-// Every 25% of the goal Pip cheers for 3 seconds, as the extension does (background.ts).
+// Every 25% of the goal Pip cheers, as the extension does (shared/engine.ts). The extension's
+// cheer stays 5 seconds; here it stays 3, since a quarter of the demo goal takes only about 6.
 function checkMilestone(currentMs) {
   const reached = Math.floor((currentMs / goalMs) * 4);
   if (reached <= lastMilestone || reached > 3) return;
