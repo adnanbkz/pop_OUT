@@ -30,6 +30,9 @@ final class PaletteContrastTests: XCTestCase {
             // Chips ("Shield On", "On") and filled buttons.
             XCTAssertGreaterThanOrEqual(PaletteSpec.contrast(p.accent, p.accentContainer), aa, "\(name): accent chip")
             XCTAssertGreaterThanOrEqual(PaletteSpec.contrast(p.textPrimary, p.accentContainer), aa, "\(name): selected card")
+            // Small text on a selected card (the pet's tagline, a profile's shield mode).
+            // textMuted is never used there: it measures 3.86 in Obsidian and 4.04 in Forest.
+            XCTAssertGreaterThanOrEqual(PaletteSpec.contrast(p.textSecondary, p.accentContainer), aa, "\(name): selected card detail")
             XCTAssertGreaterThanOrEqual(PaletteSpec.contrast(p.onAccent, p.accent), aa, "\(name): accent button")
             XCTAssertGreaterThanOrEqual(PaletteSpec.contrast(p.onDanger, p.danger), aa, "\(name): End Session button")
         }

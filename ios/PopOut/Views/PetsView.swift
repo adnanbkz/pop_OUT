@@ -133,9 +133,11 @@ struct PetsView: View {
                                         .scaledFont(15, weight: .semibold)
                                         .foregroundStyle(palette.textPrimary)
                                         .lineLimit(1)
+                                    // Muted gray is too faint on the green of a chosen card
+                                    // in the dark themes; secondary gray stays readable there.
                                     Text(I18n.t(lang, pet.taglineKey))
                                         .scaledFont(11, weight: .medium)
-                                        .foregroundStyle(palette.textMuted)
+                                        .foregroundStyle(selected ? palette.textSecondary : palette.textMuted)
                                         .lineLimit(1)
                                 }
                                 .frame(maxWidth: .infinity)
