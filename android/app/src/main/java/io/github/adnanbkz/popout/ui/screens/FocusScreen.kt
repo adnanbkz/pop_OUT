@@ -1,5 +1,6 @@
 package io.github.adnanbkz.popout.ui.screens
 
+import android.os.SystemClock
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -12,22 +13,26 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Coffee
-import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -38,6 +43,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -47,6 +53,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -58,9 +67,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import io.github.adnanbkz.popout.core.CompanionBrain
 import io.github.adnanbkz.popout.core.FocusEngine
 import io.github.adnanbkz.popout.core.InsightsSummary
+import io.github.adnanbkz.popout.core.SessionHonesty
+import io.github.adnanbkz.popout.core.ShieldMode
+import io.github.adnanbkz.popout.core.SpriteCadence
 import io.github.adnanbkz.popout.model.AppCategory
 import io.github.adnanbkz.popout.model.BlockMode
 import io.github.adnanbkz.popout.model.FocusSession
@@ -73,6 +88,7 @@ import io.github.adnanbkz.popout.model.ShieldRuntimeStatus
 import io.github.adnanbkz.popout.service.PermissionSnapshot
 import io.github.adnanbkz.popout.ui.components.AppIconBadge
 import io.github.adnanbkz.popout.ui.components.ChronometerRing
+import io.github.adnanbkz.popout.ui.components.HoldToConfirmButton
 import io.github.adnanbkz.popout.ui.components.PetSpriteView
 import io.github.adnanbkz.popout.ui.components.presetIconVector
 import io.github.adnanbkz.popout.ui.theme.LocalLang
@@ -85,6 +101,7 @@ fun FocusScreen(
     session: FocusSession,
     activePet: PetDescriptor,
     activePreset: Preset,
+    sessionPreset: Preset,
     insights: InsightsSummary,
     permissions: PermissionSnapshot,
     shieldStatus: ShieldRuntimeStatus,
@@ -96,7 +113,10 @@ fun FocusScreen(
     onStartBreak5m: () -> Unit,
     onEndBreak: () -> Unit,
     onTestFloatingPet: () -> Unit,
-    onOpenPermissions: () -> Unit
+    onOpenPermissions: () -> Unit,
+    onOpenUsageAccess: () -> Unit,
+    shieldReturnApp: String? = null,
+    onShieldReturnSeen: () -> Unit = {}
 ) {
     val palette = LocalPopOutPalette.current
     val lang = LocalLang.current
@@ -133,7 +153,8 @@ fun FocusScreen(
                 Text(
                     text = tr("app_name"),
                     style = MaterialTheme.typography.headlineMedium,
-                    color = palette.textPrimary
+                    color = palette.textPrimary,
+                    modifier = Modifier.semantics { heading() }
                 )
             }
 
@@ -145,8 +166,9 @@ fun FocusScreen(
                     if (allCorePermsReady) palette.accent.copy(alpha = 0.4f) else palette.warning.copy(alpha = 0.55f)
                 ),
                 modifier = Modifier
+                    .heightIn(min = 48.dp)
                     .clip(CircleShape)
-                    .clickable { onOpenPermissions() }
+                    .clickable(onClickLabel = tr("settings_permissions"), role = Role.Button) { onOpenPermissions() }
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
@@ -170,19 +192,21 @@ fun FocusScreen(
 
         when {
             session.active -> {
+                if (shieldReturnApp != null) {
+                    ShieldReturnCard(appLabel = shieldReturnApp, onDismiss = onShieldReturnSeen)
+                }
                 RunningFocusContent(
                     session = session,
                     activePet = activePet,
-                    activePreset = activePreset,
+                    preset = sessionPreset,
                     shieldStatus = shieldStatus,
                     overlayMessage = overlayMessage,
                     hapticsEnabled = state.settings.hapticsEnabled,
-                    onStop = {
-                        if (state.settings.hapticsEnabled) {
-                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                        }
-                        onStopSession()
-                    },
+                    idlePauseSec = state.settings.idlePauseSec,
+                    canDrawOverlays = permissions.overlay,
+                    onOpenUsageAccess = onOpenUsageAccess,
+                    // Hold-to-end gives its own haptic feedback.
+                    onStop = onStopSession,
                     onStartBreak5m = onStartBreak5m,
                     onEndBreak = onEndBreak
                 )
@@ -232,8 +256,9 @@ fun FocusScreen(
                                 color = palette.surfaceElevated,
                                 border = BorderStroke(1.dp, palette.border),
                                 modifier = Modifier
+                                    .heightIn(min = 48.dp)
                                     .clip(CircleShape)
-                                    .clickable {
+                                    .clickable(role = Role.Button) {
                                         if (state.settings.hapticsEnabled) {
                                             haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         }
@@ -241,12 +266,12 @@ fun FocusScreen(
                                     }
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(5.dp)
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Rounded.OpenInNew,
+                                        imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
                                         contentDescription = null,
                                         tint = palette.accent,
                                         modifier = Modifier.size(14.dp)
@@ -265,6 +290,8 @@ fun FocusScreen(
                             mood = Mood.IDLE,
                             size = 124.dp,
                             patTrigger = patCount,
+                            contentDescription = activePet.name,
+                            patLabel = tr("a11y_pat_pet"),
                             onPat = {
                                 if (state.settings.hapticsEnabled) {
                                     haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -340,7 +367,11 @@ fun FocusScreen(
 
                 // Visual Profile Bento Strip (2-col grid, mini real app icons, zero paragraphs)
                 val rows = remember(state.presets) { state.presets.chunked(2) }
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    // One choice among the profiles, announced as "1 of 4, selected".
+                    modifier = Modifier.selectableGroup()
+                ) {
                     rows.forEach { pair ->
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -369,7 +400,9 @@ fun FocusScreen(
                 // Duration Pill Selector
                 val durations = listOf(15, 25, 45, 60, 90)
                 LazyRow(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .selectableGroup(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     contentPadding = PaddingValues(vertical = 2.dp)
                 ) {
@@ -380,9 +413,9 @@ fun FocusScreen(
                             color = if (active) palette.accent else palette.surface,
                             border = BorderStroke(1.dp, if (active) palette.accent else palette.border),
                             modifier = Modifier
-                                .height(42.dp)
+                                .height(48.dp)
                                 .clip(CircleShape)
-                                .clickable {
+                                .selectable(selected = active, role = Role.RadioButton) {
                                     if (state.settings.hapticsEnabled) {
                                         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     }
@@ -498,7 +531,7 @@ private fun PresetBentoTile(
         ),
         modifier = modifier
             .clip(RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
     ) {
         Column(
             modifier = Modifier.padding(14.dp),
@@ -558,30 +591,44 @@ private fun PresetBentoTile(
 private fun RunningFocusContent(
     session: FocusSession,
     activePet: PetDescriptor,
-    activePreset: Preset,
+    preset: Preset,
     shieldStatus: ShieldRuntimeStatus,
     overlayMessage: OverlayMessage?,
     hapticsEnabled: Boolean,
+    idlePauseSec: Int,
+    canDrawOverlays: Boolean,
+    onOpenUsageAccess: () -> Unit,
     onStop: () -> Unit,
     onStartBreak5m: () -> Unit,
     onEndBreak: () -> Unit
 ) {
     val palette = LocalPopOutPalette.current
     val haptics = LocalHapticFeedback.current
-    // UI-only display clock while FocusScreen is onscreen (zero OS/UsageStats/disk calls)
-    var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(session.active, session.lastTickAtMs) {
-        while (session.active) {
-            nowMs = System.currentTimeMillis()
-            delay(1_000L)
+    // UI-only display clock while FocusScreen is onscreen (zero OS/UsageStats/disk calls).
+    // It uses the same monotonic clock as the engine, so the display and the banked time agree.
+    var nowElapsed by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(session.active, session.lastTickElapsedMs, session.focusCarryMs, lifecycleOwner) {
+        if (!session.active) return@LaunchedEffect
+        // Ticks only while pop_OUT is on screen, and exactly when the shown second changes.
+        val secondAnchor = session.lastTickElapsedMs - session.focusCarryMs
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                val now = SystemClock.elapsedRealtime()
+                nowElapsed = now
+                delay(SpriteCadence.msToNextSecond(now, secondAnchor))
+            }
         }
     }
-    val onBreak = session.breakUntilMs > nowMs
-    val onTask = session.currentCategory == AppCategory.SELF ||
-        session.currentCategory == AppCategory.ALLOW ||
-        session.currentCategory == AppCategory.NEUTRAL
-    val extrapolatedDeltaSec = if (!onBreak && onTask && session.lastTickAtMs > 0L) {
-        ((nowMs - session.lastTickAtMs) / 1000L).toInt().coerceIn(0, 15)
+    val onBreak = session.isOnBreak(nowElapsed)
+    // Tracking and on an app that doesn't count (outside the profile, a distraction, blocked).
+    val paused = !onBreak && session.tracking && !FocusEngine.earnsCredit(session.currentCategory, preset)
+    // While pop_OUT is on screen the user is on task, so the seconds since the service's last
+    // check are shown right away (the next check banks exactly these). Never beyond the idle
+    // pause, which is the most the engine would credit.
+    val extrapolatedDeltaSec = if (!onBreak && !paused) {
+        ((nowElapsed - session.lastTickElapsedMs + session.focusCarryMs) / 1000L).toInt()
+            .coerceIn(0, idlePauseSec)
     } else {
         0
     }
@@ -589,7 +636,7 @@ private fun RunningFocusContent(
     val remaining = (session.durationSec - displayFocused).coerceAtLeast(0)
     val progress = if (session.durationSec > 0) displayFocused.toFloat() / session.durationSec else 0f
     val petMood = when {
-        overlayMessage != null && (nowMs - overlayMessage.createdAtMs) < 8_000L -> overlayMessage.mood
+        overlayMessage != null && (System.currentTimeMillis() - overlayMessage.createdAtMs) < 8_000L -> overlayMessage.mood
         session.currentCategory == AppCategory.BLOCKED -> Mood.ANNOYED
         session.currentCategory == AppCategory.DISTRACT -> Mood.ALERT
         else -> Mood.IDLE
@@ -616,14 +663,41 @@ private fun RunningFocusContent(
             ) {
                 Surface(shape = CircleShape, color = palette.surfaceElevated) {
                     Text(
-                        text = localizedPresetName(activePreset),
+                        text = localizedPresetName(preset),
                         style = MaterialTheme.typography.labelLarge,
                         color = palette.textPrimary,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                     )
                 }
 
-                if (shieldStatus.vpnActive || activePreset.blockMode != BlockMode.GENTLE) {
+                // Only claim protection that really works; without Usage Access say it's a plain timer.
+                val shieldOn = SessionHonesty.shieldOn(
+                    session = session,
+                    preset = preset,
+                    canDrawOverlays = canDrawOverlays,
+                    vpnActive = shieldStatus.vpnActive
+                )
+                if (!session.tracking && !shieldOn) {
+                    Surface(shape = CircleShape, color = palette.warning.copy(alpha = 0.16f)) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Timer,
+                                contentDescription = null,
+                                tint = palette.warning,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = tr("focus_timer_only"),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = palette.warning
+                            )
+                        }
+                    }
+                } else if (shieldOn) {
                     Surface(shape = CircleShape, color = palette.accentContainer) {
                         Row(
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
@@ -666,9 +740,13 @@ private fun RunningFocusContent(
                         color = palette.textPrimary
                     )
                     Text(
-                        text = if (onBreak) tr("focus_on_break") else tr("focus_remaining"),
+                        text = when {
+                            onBreak -> tr("focus_on_break")
+                            paused -> tr("focus_paused")
+                            else -> tr("focus_remaining")
+                        },
                         style = MaterialTheme.typography.labelMedium,
-                        color = if (onBreak) palette.warning else palette.textMuted
+                        color = if (onBreak || paused) palette.warning else palette.textMuted
                     )
                 }
             }
@@ -682,57 +760,82 @@ private fun RunningFocusContent(
                     overflow = TextOverflow.Ellipsis
                 )
             }
+
+            // What Full Shield is really doing, including a profile IP list it doesn't use.
+            shieldStatusText(shieldStatus)?.let { line ->
+                Text(
+                    text = line,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = palette.textSecondary
+                )
+            }
+            if (shieldStatus.vpnActive && shieldStatus.ignoredIpsCount > 0) {
+                Text(
+                    text = tr("shield_ips_ignored"),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.textMuted
+                )
+            }
         }
     }
 
-    // Live App Radar Card
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = palette.surface,
-        border = BorderStroke(1.dp, palette.border),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+    if (!session.tracking) {
+        TimerOnlyCard(onOpenUsageAccess = onOpenUsageAccess)
+    } else {
+        // Live App Radar Card
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = palette.surface,
+            border = BorderStroke(1.dp, palette.border),
+            modifier = Modifier.fillMaxWidth()
         ) {
-            val activePkg = session.currentPkg
-            if (!activePkg.isNullOrBlank()) {
-                AppIconBadge(packageName = activePkg, size = 38.dp)
-            }
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = tr("focus_radar_active"),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = palette.textMuted
-                )
-                Text(
-                    text = session.currentAppLabel ?: tr("focus_radar_self"),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = palette.textPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            val (catLabel, catColor) = when (session.currentCategory) {
-                AppCategory.ALLOW, AppCategory.SELF -> tr("focus_cat_allow") to palette.accent
-                AppCategory.DISTRACT -> tr("focus_cat_distract") to palette.warning
-                AppCategory.BLOCKED -> tr("focus_cat_blocked") to palette.danger
-                AppCategory.NEUTRAL -> tr("focus_cat_neutral") to palette.textSecondary
-            }
-            Surface(
-                shape = CircleShape,
-                color = catColor.copy(alpha = 0.16f)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text(
-                    text = catLabel,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = catColor,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                )
+                val activePkg = session.currentPkg
+                if (!activePkg.isNullOrBlank()) {
+                    AppIconBadge(packageName = activePkg, size = 38.dp)
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = tr("focus_radar_active"),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = palette.textMuted
+                    )
+                    Text(
+                        text = session.currentAppLabel ?: tr("focus_radar_self"),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = palette.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                val (catLabel, catColor) = when (session.currentCategory) {
+                    AppCategory.ALLOW, AppCategory.SELF -> tr("focus_cat_allow") to palette.accent
+                    AppCategory.DISTRACT -> tr("focus_cat_distract") to palette.warning
+                    AppCategory.BLOCKED -> tr("focus_cat_blocked") to palette.danger
+                    // Outside the profile: counts only when the profile says so, else it pauses.
+                    AppCategory.NEUTRAL -> if (preset.countOtherApps) {
+                        tr("focus_cat_neutral") to palette.textSecondary
+                    } else {
+                        tr("focus_cat_not_counted") to palette.textSecondary
+                    }
+                }
+                Surface(
+                    shape = CircleShape,
+                    color = catColor.copy(alpha = 0.16f)
+                ) {
+                    Text(
+                        text = catLabel,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = catColor,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                    )
+                }
             }
         }
     }
@@ -766,27 +869,66 @@ private fun RunningFocusContent(
             )
         }
 
-        Button(
-            onClick = onStop,
-            shape = CircleShape,
-            colors = ButtonDefaults.buttonColors(
-                containerColor = palette.danger,
-                contentColor = Color.White
-            ),
+        // Ending can't be undone (the session is recorded as it stands), so it needs a hold.
+        HoldToConfirmButton(
+            label = tr("focus_stop"),
+            hint = tr("focus_hold_to_end"),
+            icon = Icons.Rounded.Stop,
+            containerColor = palette.danger,
+            contentColor = Color.White,
+            hapticsEnabled = hapticsEnabled,
+            onConfirm = onStop,
             modifier = Modifier
                 .weight(1f)
                 .height(52.dp)
+        )
+    }
+}
+
+/** Shown instead of the app radar when pop_OUT can't see apps: says so plainly and offers the fix. */
+@Composable
+private fun TimerOnlyCard(onOpenUsageAccess: () -> Unit) {
+    val palette = LocalPopOutPalette.current
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = palette.surface,
+        border = BorderStroke(1.dp, palette.warning.copy(alpha = 0.45f)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Icon(
-                imageVector = Icons.Rounded.Stop,
-                contentDescription = null,
-                modifier = Modifier.size(18.dp)
-            )
-            Spacer(modifier = Modifier.width(6.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Timer,
+                    contentDescription = null,
+                    tint = palette.warning,
+                    modifier = Modifier.size(18.dp)
+                )
+                Text(
+                    text = tr("focus_timer_only"),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = palette.textPrimary
+                )
+            }
             Text(
-                text = tr("focus_stop"),
-                style = MaterialTheme.typography.labelLarge
+                text = tr("focus_timer_only_body"),
+                style = MaterialTheme.typography.bodyMedium,
+                color = palette.textSecondary
             )
+            FilledTonalButton(
+                onClick = onOpenUsageAccess,
+                shape = CircleShape,
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) {
+                Text(text = tr("focus_enable_usage"), style = MaterialTheme.typography.labelLarge)
+            }
         }
     }
 }
@@ -823,6 +965,17 @@ private fun CompletedFocusCard(
                 style = MaterialTheme.typography.headlineMedium,
                 color = palette.textPrimary
             )
+            if (sum.untrackedSec > 0) {
+                // Time counted without seeing apps is labelled, so the stats stay honest.
+                Surface(shape = CircleShape, color = palette.warning.copy(alpha = 0.16f)) {
+                    Text(
+                        text = tr("focus_timer_only"),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = palette.warning,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                    )
+                }
+            }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -862,4 +1015,56 @@ fun localizedPresetName(preset: Preset): String = when (preset.id) {
     "study" -> tr("preset_study")
     "writing" -> tr("preset_writing")
     else -> preset.name
+}
+
+@Composable
+private fun shieldStatusText(status: ShieldRuntimeStatus): String? {
+    if (!status.vpnActive) return null
+    return when (status.mode) {
+        ShieldMode.APPS -> tr("shield_status_apps").replace("{n}", status.blockedAppsCount.toString())
+        ShieldMode.IPS -> tr("shield_status_ips").replace("{n}", status.blockedIpsCount.toString())
+        ShieldMode.OFF -> null
+    }
+}
+
+/** Shown when App Shield brought the user back, so the jump to pop_OUT never feels random. */
+@Composable
+private fun ShieldReturnCard(appLabel: String, onDismiss: () -> Unit) {
+    val palette = LocalPopOutPalette.current
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = palette.surface,
+        border = BorderStroke(1.dp, palette.danger.copy(alpha = 0.5f)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 14.dp, top = 12.dp, bottom = 12.dp, end = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Security,
+                contentDescription = null,
+                tint = palette.danger,
+                modifier = Modifier.size(22.dp)
+            )
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = tr("shield_return_title"),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = palette.textPrimary
+                )
+                Text(
+                    text = tr("shield_return_body").replace("{app}", appLabel.ifBlank { tr("focus_cat_blocked") }),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.textSecondary
+                )
+            }
+            TextButton(onClick = onDismiss) {
+                Text(text = tr("overlay_got_it"), color = palette.accent)
+            }
+        }
+    }
 }

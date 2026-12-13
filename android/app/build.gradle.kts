@@ -1,22 +1,53 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
 }
 
+// Release signing comes from environment variables (CI secrets) or ~/.gradle/gradle.properties,
+// never from this repo. Without all four values the release build stays unsigned, so CI and
+// contributors can still build and check it; only the owner's machine or CI can sign.
+fun releaseSigningValue(name: String): String? =
+    providers.environmentVariable(name).orElse(providers.gradleProperty(name)).orNull
+        ?.takeIf { it.isNotBlank() }
+
+val releaseStoreFile = releaseSigningValue("POPOUT_UPLOAD_STORE_FILE")
+val releaseStorePassword = releaseSigningValue("POPOUT_UPLOAD_STORE_PASSWORD")
+val releaseKeyAlias = releaseSigningValue("POPOUT_UPLOAD_KEY_ALIAS")
+val releaseKeyPassword = releaseSigningValue("POPOUT_UPLOAD_KEY_PASSWORD")
+val hasReleaseSigning = listOf(releaseStoreFile, releaseStorePassword, releaseKeyAlias, releaseKeyPassword)
+    .all { it != null }
+
 android {
     namespace = "io.github.adnanbkz.popout"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "io.github.adnanbkz.popout"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         versionCode = 2
         versionName = "0.3.0"
 
         vectorDrawables {
             useSupportLibrary = true
+        }
+    }
+
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                val keystore = file(releaseStoreFile!!)
+                if (!keystore.isFile) {
+                    throw GradleException("POPOUT_UPLOAD_STORE_FILE points to a missing file: $keystore")
+                }
+                storeFile = keystore
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
         }
     }
 
@@ -28,7 +59,8 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            // Unsigned release build is also supported; debug APK is signed automatically for direct phone install.
+            // Signed with the upload key when it is configured (see the top of this file).
+            if (hasReleaseSigning) signingConfig = signingConfigs.getByName("release")
         }
         debug {
             isMinifyEnabled = false
@@ -40,10 +72,6 @@ android {
         targetCompatibility = JavaVersion.VERSION_21
     }
 
-    kotlinOptions {
-        jvmTarget = "21"
-    }
-
     buildFeatures {
         compose = true
         buildConfig = true
@@ -52,6 +80,8 @@ android {
     testOptions {
         unitTests {
             isReturnDefaultValues = true
+            // Robolectric UI tests need the app's resources and manifest.
+            isIncludeAndroidResources = true
         }
     }
 
@@ -59,17 +89,35 @@ android {
         abortOnError = true
         warningsAsErrors = false
         checkReleaseBuilds = false
+        // Version-bump hints only; OldTargetApi stays on so a stale targetSdk fails loudly.
         disable += setOf(
             "GradleDependency",
             "NewerVersionAvailable",
-            "OldTargetApi"
+            "AndroidGradlePluginVersion"
         )
+        // A colour status-bar icon renders as a blob, and a missing themed icon looks broken on
+        // Android 13+; fail the build instead of leaving a warning nobody reads.
+        error += setOf("IconColors", "MonochromeLauncherIcon")
+    }
+
+    // Every install keeps all five languages: the app (and Android 13+'s per-app setting) can switch
+    // to a language that isn't the phone's, and the translated strings are only a few kilobytes.
+    bundle {
+        language {
+            enableSplit = false
+        }
     }
 
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(JvmTarget.JVM_21)
     }
 }
 
@@ -92,4 +140,9 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.org.json)
+    // Compose UI tests run on the JVM through Robolectric (no emulator needed, also in CI).
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.ui.test.junit4)
+    testImplementation(libs.robolectric)
+    debugImplementation(libs.androidx.ui.test.manifest)
 }

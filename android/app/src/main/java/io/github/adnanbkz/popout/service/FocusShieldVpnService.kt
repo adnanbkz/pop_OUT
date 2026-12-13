@@ -6,6 +6,9 @@ import android.net.VpnService
 import android.os.ParcelFileDescriptor
 import android.system.ErrnoException
 import android.system.OsConstants
+import io.github.adnanbkz.popout.R
+import io.github.adnanbkz.popout.core.ShieldMode
+import io.github.adnanbkz.popout.core.ShieldPlanner
 import io.github.adnanbkz.popout.core.ShieldValidator
 import io.github.adnanbkz.popout.model.ShieldRuntimeStatus
 import io.github.adnanbkz.popout.model.ValidatedIpRoute
@@ -25,11 +28,11 @@ import java.util.concurrent.atomic.AtomicBoolean
  * - Uses Builder.setBlocking(true) so TUN reads block cleanly without EAGAIN teardown.
  * - Calls Builder.allowFamily(AF_INET6 / AF_INET) whenever an IP family has no blocked routes
  *   so unrelated IPv6/IPv4 traffic continues uninterrupted.
- * - Mode A (Public IP/CIDR routes configured): adds ONLY validated public blocked IP/CIDR routes
- *   and drops matching packets locally in RAM (never routes 0.0.0.0/0).
- * - Mode B (Blocked apps only, no global IP routes): isolates ONLY non-protected explicitly
- *   blocked app packages via addAllowedApplication(pkg) into the local blackhole TUN while
- *   every other app on the phone bypasses the VPN completely.
+ * - Blocked apps win (ShieldPlanner): when the profile blocks apps, ONLY those non-protected
+ *   apps are attached via addAllowedApplication(pkg) to the local blackhole TUN, every other app
+ *   on the phone bypasses the VPN completely, and the profile's IP list is not used.
+ * - Only for profiles without blocked apps: adds ONLY validated public blocked IP/CIDR routes and
+ *   drops matching packets locally in RAM (never routes 0.0.0.0/0).
  * - Automatically destroyed by Android OS on Stop, crash, or reboot.
  */
 class FocusShieldVpnService : VpnService() {
@@ -69,22 +72,12 @@ class FocusShieldVpnService : VpnService() {
     private fun startShield(rawApps: List<String>, rawIps: List<String>) {
         teardown()
 
-        val validIps = rawIps.mapNotNull { ShieldValidator.validatePublicIpOrCidr(it) }
-        val validApps = rawApps
-            .map { it.trim() }
-            .filter { it.isNotEmpty() && !ShieldValidator.isProtectedPackage(it) }
-            .distinct()
-
-        if (validIps.isEmpty() && validApps.isEmpty()) {
-            _status.value = ShieldRuntimeStatus(vpnActive = false)
-            stopSelf()
-            return
-        }
-
-        val pfd = if (validIps.isNotEmpty()) {
-            buildSelectiveIpBlackholeTun(validIps)
-        } else {
-            buildPerAppOfflineBlackholeTun(validApps)
+        // Blocked apps win over IPs; see ShieldPlanner for why.
+        val plan = ShieldPlanner.plan(rawApps, rawIps) { PermissionsHelper.isPackageInstalled(this, it) }
+        val pfd = when (plan.mode) {
+            ShieldMode.APPS -> buildPerAppOfflineBlackholeTun(plan.apps)
+            ShieldMode.IPS -> buildSelectiveIpBlackholeTun(plan.ips)
+            ShieldMode.OFF -> null
         }
 
         if (pfd == null) {
@@ -97,10 +90,10 @@ class FocusShieldVpnService : VpnService() {
         running.set(true)
         _status.value = ShieldRuntimeStatus(
             vpnActive = true,
-            blockedDomainsCount = if (validIps.isEmpty()) validApps.size else 0,
-            blockedIpsCount = validIps.size,
-            blockedHits = 0,
-            lastBlockedTarget = null
+            mode = plan.mode,
+            blockedAppsCount = plan.apps.size,
+            blockedIpsCount = plan.ips.size,
+            ignoredIpsCount = plan.ignoredIps.size
         )
 
         readerThread = Thread({ runBlackholeLoop(pfd) }, "popout-shield-tun").apply {
@@ -120,7 +113,7 @@ class FocusShieldVpnService : VpnService() {
             val hasIpv6 = ipRoutes.any { it.isIpv6 }
 
             val builder = Builder()
-                .setSession("pop_OUT Focus Shield")
+                .setSession(sessionName())
                 .setMtu(1500)
                 .setBlocking(true)
 
@@ -163,7 +156,7 @@ class FocusShieldVpnService : VpnService() {
     private fun buildPerAppOfflineBlackholeTun(blockedApps: List<String>): ParcelFileDescriptor? {
         return try {
             val builder = Builder()
-                .setSession("pop_OUT Focus Shield")
+                .setSession(sessionName())
                 .setMtu(1500)
                 .setBlocking(true)
                 .addAddress(TUN_IPV4_LOCAL, 30)
@@ -188,23 +181,18 @@ class FocusShieldVpnService : VpnService() {
         }
     }
 
+    /**
+     * Reads and drops every packet that reaches the TUN, which is what cuts the traffic. Nothing
+     * about the packets is kept or published: updating state per packet would wake the UI for every
+     * retry of a blocked app and keep a trail of addresses.
+     */
     private fun runBlackholeLoop(pfd: ParcelFileDescriptor) {
         val input = FileInputStream(pfd.fileDescriptor)
         val buf = ByteArray(4096)
 
         while (running.get()) {
             try {
-                val len = input.read(buf)
-                if (len < 0) break
-                if (len < 20) continue
-
-                val version = (buf[0].toInt() ushr 4) and 0x0F
-                val target = if (version == 4) {
-                    "${buf[16].toInt() and 0xFF}.${buf[17].toInt() and 0xFF}.${buf[18].toInt() and 0xFF}.${buf[19].toInt() and 0xFF}"
-                } else {
-                    "IPv6"
-                }
-                recordHit(target)
+                if (input.read(buf) < 0) break
             } catch (e: InterruptedIOException) {
                 if (!running.get()) break
             } catch (e: Exception) {
@@ -217,14 +205,6 @@ class FocusShieldVpnService : VpnService() {
                 break
             }
         }
-    }
-
-    private fun recordHit(target: String) {
-        val cur = _status.value
-        _status.value = cur.copy(
-            blockedHits = cur.blockedHits + 1,
-            lastBlockedTarget = target
-        )
     }
 
     private fun teardown() {
@@ -241,6 +221,10 @@ class FocusShieldVpnService : VpnService() {
         readerThread = null
         _status.value = ShieldRuntimeStatus(vpnActive = false)
     }
+
+    /** The name Android shows for the VPN, in the app's language. */
+    private fun sessionName(): String =
+        AppLanguage.localized(this, AppRuntime.state.value.settings.lang).getString(R.string.vpn_service_name)
 
     companion object {
         const val ACTION_START = "io.github.adnanbkz.popout.vpn.START"

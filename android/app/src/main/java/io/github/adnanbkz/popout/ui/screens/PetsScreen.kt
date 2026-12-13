@@ -1,7 +1,6 @@
 package io.github.adnanbkz.popout.ui.screens
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,20 +10,24 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.AddPhotoAlternate
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
@@ -45,6 +48,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -94,7 +105,8 @@ fun PetsScreen(
         Text(
             text = tr("nav_pets"),
             style = MaterialTheme.typography.headlineMedium,
-            color = palette.textPrimary
+            color = palette.textPrimary,
+            modifier = Modifier.semantics { heading() }
         )
 
         // Interactive 5-Mood Stage Card
@@ -131,7 +143,8 @@ fun PetsScreen(
                 )
                 LazyRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    contentPadding = PaddingValues(horizontal = 2.dp)
+                    contentPadding = PaddingValues(horizontal = 2.dp),
+                    modifier = Modifier.selectableGroup()
                 ) {
                     items(moods) { (m, labelKey) ->
                         val active = previewMood == m
@@ -139,9 +152,9 @@ fun PetsScreen(
                             shape = CircleShape,
                             color = if (active) palette.accent else palette.surfaceElevated,
                             modifier = Modifier
-                                .height(34.dp)
+                                .height(48.dp)
                                 .clip(CircleShape)
-                                .clickable {
+                                .selectable(selected = active, role = Role.RadioButton) {
                                     if (state.settings.hapticsEnabled) {
                                         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     }
@@ -173,7 +186,8 @@ fun PetsScreen(
         )
         LazyRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
-            contentPadding = PaddingValues(vertical = 2.dp)
+            contentPadding = PaddingValues(vertical = 2.dp),
+            modifier = Modifier.selectableGroup()
         ) {
             items(styleOptions) { (style, key) ->
                 val active = styleFilter == style
@@ -182,9 +196,9 @@ fun PetsScreen(
                     color = if (active) palette.accent else palette.surface,
                     border = BorderStroke(1.dp, if (active) palette.accent else palette.border),
                     modifier = Modifier
-                        .height(38.dp)
+                        .height(48.dp)
                         .clip(CircleShape)
-                        .clickable {
+                        .selectable(selected = active, role = Role.RadioButton) {
                             if (state.settings.hapticsEnabled) {
                                 haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             }
@@ -207,7 +221,10 @@ fun PetsScreen(
 
         // Companion Selector Grid (2-col visual cards)
         val rows = filteredPets.chunked(2)
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.selectableGroup()
+        ) {
             rows.forEach { rowPets ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -225,7 +242,7 @@ fun PetsScreen(
                             modifier = Modifier
                                 .weight(1f)
                                 .clip(RoundedCornerShape(16.dp))
-                                .clickable {
+                                .selectable(selected = selected, role = Role.RadioButton) {
                                     if (state.settings.hapticsEnabled) {
                                         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     }
@@ -287,19 +304,28 @@ fun PetsScreen(
                 modifier = Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
+                // The whole row toggles, so the switch is read with its name ("Floating Overlay Pet, on").
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .toggleable(
+                            value = state.settings.floatingPetEnabled,
+                            role = Role.Switch,
+                            onValueChange = onSetFloatingEnabled
+                        ),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
                         text = tr("pets_floating_title"),
                         style = MaterialTheme.typography.titleMedium,
-                        color = palette.textPrimary
+                        color = palette.textPrimary,
+                        modifier = Modifier.weight(1f)
                     )
                     Switch(
                         checked = state.settings.floatingPetEnabled,
-                        onCheckedChange = onSetFloatingEnabled,
+                        onCheckedChange = null,
                         colors = SwitchDefaults.colors(
                             checkedThumbColor = palette.onAccent,
                             checkedTrackColor = palette.accent
@@ -317,16 +343,27 @@ fun PetsScreen(
                         style = MaterialTheme.typography.bodyMedium,
                         color = palette.textSecondary
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.selectableGroup()
+                    ) {
                         PetSize.entries.forEach { sz ->
                             val picked = state.settings.floatingPetSize == sz
+                            // "S" alone means nothing read aloud; say "Small".
+                            val sizeName = tr("a11y_size_${sz.id.lowercase()}")
                             Surface(
                                 shape = CircleShape,
                                 color = if (picked) palette.accent else palette.surfaceElevated,
                                 modifier = Modifier
-                                    .size(width = 44.dp, height = 36.dp)
+                                    .size(48.dp)
                                     .clip(CircleShape)
-                                    .clickable { onSetFloatingSize(sz) }
+                                    .selectable(selected = picked, role = Role.RadioButton) { onSetFloatingSize(sz) }
+                                    .clearAndSetSemantics {
+                                        contentDescription = sizeName
+                                        selected = picked
+                                        role = Role.RadioButton
+                                        onClick { onSetFloatingSize(sz); true }
+                                    }
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Text(
@@ -341,18 +378,26 @@ fun PetsScreen(
                 }
 
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .toggleable(
+                            value = state.settings.floatingPetShowTimer,
+                            role = Role.Switch,
+                            onValueChange = onSetShowTimer
+                        ),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
                         text = tr("pets_show_timer"),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = palette.textSecondary
+                        color = palette.textSecondary,
+                        modifier = Modifier.weight(1f)
                     )
                     Switch(
                         checked = state.settings.floatingPetShowTimer,
-                        onCheckedChange = onSetShowTimer,
+                        onCheckedChange = null,
                         colors = SwitchDefaults.colors(
                             checkedThumbColor = palette.onAccent,
                             checkedTrackColor = palette.accent
@@ -371,7 +416,7 @@ fun PetsScreen(
                         .fillMaxWidth()
                         .height(48.dp)
                 ) {
-                    Icon(Icons.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(tr("focus_test_pet"), style = MaterialTheme.typography.labelLarge)
                 }

@@ -1,0 +1,256 @@
+package io.github.adnanbkz.popout
+
+import io.github.adnanbkz.popout.core.FocusEngine
+import io.github.adnanbkz.popout.core.TimePoint
+import io.github.adnanbkz.popout.data.LatestOnlyWriter
+import io.github.adnanbkz.popout.data.LocalStore
+import io.github.adnanbkz.popout.data.StateCodec
+import io.github.adnanbkz.popout.model.AppCategory
+import io.github.adnanbkz.popout.model.DailyStat
+import io.github.adnanbkz.popout.model.PersistedState
+import io.github.adnanbkz.popout.model.PetDescriptor
+import io.github.adnanbkz.popout.model.SessionSummary
+import io.github.adnanbkz.popout.model.Settings
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+import java.nio.file.Files
+import java.time.LocalDate
+import java.util.ArrayDeque
+import java.util.concurrent.Executor
+
+class StorageTest {
+
+    /** Runs queued tasks only when the test says so, like a busy disk thread. */
+    private class ManualExecutor : Executor {
+        val queue = ArrayDeque<Runnable>()
+        override fun execute(command: Runnable) {
+            queue.add(command)
+        }
+        fun runAll() {
+            while (queue.isNotEmpty()) queue.poll()!!.run()
+        }
+    }
+
+    @Test
+    fun quickSavesWriteOnlyTheNewestValueAndNeverAnOlderOneLast() {
+        val executor = ManualExecutor()
+        val written = mutableListOf<Int>()
+        val writer = LatestOnlyWriter<Int>(executor) { written += it; true }
+
+        // A dragged slider: many saves before the disk thread gets a turn.
+        for (v in 1..30) writer.submit(v)
+        assertEquals(1, executor.queue.size)
+        executor.runAll()
+        assertEquals(listOf(30), written)
+
+        // Later saves are still written, in order.
+        writer.submit(31)
+        writer.submit(32)
+        executor.runAll()
+        assertEquals(listOf(30, 32), written)
+    }
+
+    @Test
+    fun twoQuickSavesLeaveTheNewerStateOnDisk() {
+        val dir = Files.createTempDirectory("popout-store").toFile()
+        try {
+            val store = LocalStore(dir)
+            val executor = ManualExecutor()
+            val writer = LatestOnlyWriter<PersistedState>(executor) { store.save(it) }
+            val base = store.load()
+
+            writer.submit(base.copy(settings = Settings(graceSec = 10)))
+            writer.submit(base.copy(settings = Settings(graceSec = 20)))
+            executor.runAll()
+
+            assertEquals(20, LocalStore(dir).load().settings.graceSec)
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun aRunningSessionSurvivesSaveAndLoad() {
+        val running = FocusEngine.startSession("Write tests", "study", durationMin = 45, now = TimePoint(1_000_000L, 42_000L))
+            .copy(
+                focusedSec = 600,
+                focusCarryMs = 250,
+                bootCount = 12,
+                tracking = false,
+                untrackedSec = 30,
+                distractCount = 2,
+                blockedCount = 1,
+                lastMilestone = 0,
+                breakUntilElapsedMs = 99_000L,
+                allowOncePkg = "com.google.android.youtube",
+                currentPkg = "com.google.android.youtube",
+                currentAppLabel = "YouTube",
+                currentCategory = AppCategory.ALLOW,
+                offTaskSinceElapsedMs = 40_000L,
+                lastNudgeElapsedMs = 41_000L,
+                nudgeCountForCurrentPkg = 1
+            )
+        val state = StateCodec.defaultState().copy(runningSession = running)
+        assertEquals(running, StateCodec.decode(StateCodec.encode(state)).runningSession)
+
+        // Finished sessions are never written as "running".
+        val finished = state.copy(runningSession = running.copy(active = false))
+        assertNull(StateCodec.decode(StateCodec.encode(finished)).runningSession)
+
+        val dir = Files.createTempDirectory("popout-session").toFile()
+        try {
+            LocalStore(dir).save(state)
+            assertEquals(running, LocalStore(dir).load().runningSession)
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun afterWritesWaitsForTheNewestWriteAndReportsIt() {
+        val executor = ManualExecutor()
+        val events = mutableListOf<String>()
+        var diskOk = true
+        val writer = LatestOnlyWriter<Int>(executor) { events += "write $it"; diskOk }
+
+        writer.submit(1)
+        writer.afterWrites { ok -> events += "done $ok" }
+        executor.runAll()
+        assertEquals(listOf("write 1", "done true"), events)
+
+        // A write already queued picks up the newer value; the report still comes after it.
+        events.clear()
+        diskOk = false
+        writer.submit(2)
+        writer.submit(3)
+        writer.afterWrites { ok -> events += "done $ok" }
+        executor.runAll()
+        assertEquals(listOf("write 3", "done false"), events)
+    }
+
+    @Test
+    fun afterWritesWaitsForASaveSubmittedWhileAWriteIsRunning() {
+        val executor = ManualExecutor()
+        val events = mutableListOf<String>()
+        lateinit var writer: LatestOnlyWriter<Int>
+        writer = LatestOnlyWriter(executor) { v ->
+            events += "write $v"
+            // A new save (and a request for its result) arrives in the middle of this write.
+            if (v == 1) {
+                writer.submit(2)
+                writer.afterWrites { ok -> events += "done $ok" }
+            }
+            true
+        }
+        writer.submit(1)
+        executor.runAll()
+        assertEquals(listOf("write 1", "write 2", "done true"), events)
+    }
+
+    private fun stateWithHistory(): PersistedState {
+        val today = LocalDate.now().toString()
+        return StateCodec.defaultState().copy(
+            stats = mapOf(today to DailyStat(today, focusedSec = 1500, distractions = mapOf("YouTube" to 3))),
+            lastSessionSummary = SessionSummary("Essay", "code", 1500, 1500, 3, 0, 1L, reachedGoal = true)
+        )
+    }
+
+    @Test
+    fun aSaveTheDiskRefusesSaysSoAndKeepsTheOldFileWhole() {
+        // Storage full: the review's case where "Focus history deleted" was shown anyway.
+        val dir = Files.createTempDirectory("popout-full").toFile()
+        try {
+            val store = LocalStore(dir)
+            assertTrue(store.save(stateWithHistory()))
+
+            // The temporary file can't be created (here because a folder is in the way).
+            val blocker = File(dir, "popout_state_v1.json.tmp").apply { mkdirs() }
+            File(blocker, "x").writeText("x")
+            assertFalse(store.save(FocusEngine.withoutHistory(stateWithHistory())))
+            assertEquals("the old file is untouched", 1, LocalStore(dir).load().stats.size)
+
+            blocker.deleteRecursively()
+            assertTrue(store.save(FocusEngine.withoutHistory(stateWithHistory())))
+            val reloaded = LocalStore(dir).load()
+            assertTrue(reloaded.stats.isEmpty())
+            assertNull(reloaded.lastSessionSummary)
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun aFailedSaveLeavesNoHalfWrittenCopyBehind() {
+        val dir = Files.createTempDirectory("popout-tmp").toFile()
+        try {
+            // The state file's place is taken by a folder, so both the rename and the direct write fail
+            // after the temporary copy was written.
+            val stateFile = File(dir, "popout_state_v1.json").apply { mkdirs() }
+            File(stateFile, "x").writeText("x")
+            assertFalse(LocalStore(dir).save(stateWithHistory()))
+            assertFalse(File(dir, "popout_state_v1.json.tmp").exists())
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    private fun petPicture(dir: File, name: String) =
+        File(dir, "custom_pets/$name").apply { parentFile!!.mkdirs(); writeBytes(ByteArray(16)) }
+
+    @Test
+    fun picturesNoPetPointsToAreDeletedOnLoad() {
+        // A picture written just before the app was closed, its pet never recorded: nothing else
+        // would ever remove it, and it can be a personal photo.
+        val dir = Files.createTempDirectory("popout-pets").toFile()
+        try {
+            val kept = petPicture(dir, "custom_aaaa1111.png")
+            val orphan = petPicture(dir, "custom_bbbb2222.png")
+            val pet = PetDescriptor(
+                id = "custom_aaaa1111",
+                name = "Mochi",
+                taglineKey = "pet_custom_tag",
+                customFileName = "custom_aaaa1111.png",
+                isBuiltIn = false
+            )
+            assertTrue(LocalStore(dir).save(StateCodec.defaultState().copy(customPets = listOf(pet))))
+
+            val loaded = LocalStore(dir).load()
+
+            assertEquals(listOf(pet.customFileName), loaded.customPets.map { it.customFileName })
+            assertTrue(kept.exists())
+            assertFalse(orphan.exists())
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun withNothingSavedYetEveryPictureIsUnused() {
+        val dir = Files.createTempDirectory("popout-pets-new").toFile()
+        try {
+            val orphan = petPicture(dir, "custom_cccc3333.png")
+            LocalStore(dir).load()
+            assertFalse(orphan.exists())
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun aDamagedStateFileLeavesThePicturesAlone() {
+        // Unreadable state: don't guess which pictures are in use.
+        val dir = Files.createTempDirectory("popout-pets-damaged").toFile()
+        try {
+            val picture = petPicture(dir, "custom_dddd4444.png")
+            File(dir, "popout_state_v1.json").writeText("{ not json")
+            LocalStore(dir).load()
+            assertTrue(picture.exists())
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+}

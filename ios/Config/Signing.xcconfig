@@ -1,0 +1,7 @@
+// Signing settings shared by every target.
+//
+// The repository has no Apple team on purpose, so forks and CI build without one
+// (CI passes CODE_SIGNING_ALLOWED=NO). To sign for a real iPhone, copy
+// Signing.local.xcconfig.example to Signing.local.xcconfig in this folder and put
+// your Team ID in it. That file is git-ignored, and the "?" makes it optional.
+#include? "Signing.local.xcconfig"

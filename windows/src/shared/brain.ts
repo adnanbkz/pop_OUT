@@ -1,16 +1,20 @@
 // Local, zero-AI emotional companion rules in all 5 major world languages (excluding Hindi):
 // English (en), Simplified Chinese (zh), Spanish (es), Arabic (ar), French (fr).
 // Instant, offline, 0 KB network traffic.
+import { t } from './i18n.ts';
 import type { Lang, Mood } from './types';
 
 export type BrainEvent =
   | { kind: 'distracted'; target: string; task: string; streakNudges: number; visits: number; focusedMin: number }
   | { kind: 'blocked'; target: string; task: string }
   | { kind: 'back'; task: string; leftMin: number }
+  | { kind: 'breakOver'; task: string; leftMin: number }
   | { kind: 'milestone'; percent: number; leftMin: number; task: string }
   | { kind: 'done'; task: string; goalMin: number }
   | { kind: 'motivate'; customPhrases?: string[] }
-  | { kind: 'test'; target: string; task: string };
+  | { kind: 'test'; target: string; task: string }
+  /** Started with Windows, window hidden: where pop_OUT is (said once). */
+  | { kind: 'trayHello' };
 
 export interface Reaction {
   text: string;
@@ -20,7 +24,10 @@ export interface Reaction {
   autoHide: number;
 }
 
-type Pools = Record<'gentle' | 'firm' | 'repeat' | 'tired' | 'blocked' | 'back' | 'milestone' | 'done' | 'motivate' | 'test', string[]>;
+type Pools = Record<
+  'gentle' | 'firm' | 'repeat' | 'tired' | 'blocked' | 'back' | 'breakOver' | 'milestone' | 'done' | 'motivate' | 'test' | 'trayHello',
+  string[]
+>;
 
 const phrases: Record<Lang, Pools> = {
   en: {
@@ -50,6 +57,13 @@ const phrases: Record<Lang, Pools> = {
       'Welcome back! Focus timer rolling again.',
       'There you are. {leftMin} min left on "{task}".',
       'Nice catch — back in the zone on "{task}".',
+    ],
+    breakOver: [
+      'Break\'s over! Ready for "{task}"? {leftMin} min to go.',
+      'Recharged? Let\'s get back to "{task}".',
+    ],
+    trayHello: [
+      'I started with Windows and I\'m waiting in the tray, next to the clock. Click me when you\'re ready to focus.',
     ],
     milestone: [
       '{percent}% done! Only {leftMin} min left.',
@@ -99,6 +113,13 @@ const phrases: Record<Lang, Pools> = {
       '太棒了！“{task}”只剩 {leftMin} 分钟。',
       '稳住了，重新回到“{task}”的节奏！',
     ],
+    breakOver: [
+      '休息结束！准备好继续“{task}”了吗？还剩 {leftMin} 分钟。',
+      '充好电了吗？回到“{task}”吧。',
+    ],
+    trayHello: [
+      '我已随 Windows 启动，正在时钟旁的托盘里待命。准备专注时点我就好。',
+    ],
     milestone: [
       '已完成 {percent}%！只剩 {leftMin} 分钟。',
       '势头超棒：“{task}”已经完成 {percent}%！',
@@ -145,6 +166,13 @@ const phrases: Record<Lang, Pools> = {
       '¡Bienvenido de vuelta! El reloj sigue sumando.',
       'Ahí estás. Quedan {leftMin} min de "{task}".',
       'Bien jugado, de vuelta a "{task}".',
+    ],
+    breakOver: [
+      '¡Se acabó el descanso! ¿Seguimos con "{task}"? Quedan {leftMin} min.',
+      '¿Con energía de nuevo? Volvamos a "{task}".',
+    ],
+    trayHello: [
+      'Me inicié con Windows y te espero en la bandeja, junto al reloj. Haz clic en mí cuando quieras concentrarte.',
     ],
     milestone: [
       '¡{percent}% hecho! Solo quedan {leftMin} min.',
@@ -194,6 +222,13 @@ const phrases: Record<Lang, Pools> = {
       'ممتاز! بقي {leftMin} دقيقة على "{task}".',
       'عودة رائعة إلى "{task}".',
     ],
+    breakOver: [
+      'انتهت الاستراحة! هل نكمل "{task}"؟ بقي {leftMin} دقيقة.',
+      'استعدت نشاطك؟ لنعد إلى "{task}".',
+    ],
+    trayHello: [
+      'بدأتُ مع Windows وأنتظرك في علبة النظام بجانب الساعة. انقر عليّ عندما تريد التركيز.',
+    ],
     milestone: [
       'أنجزت {percent}%! بقي {leftMin} دقيقة فقط.',
       'تقدّم رائع: {percent}% من "{task}" اكتمل.',
@@ -241,6 +276,13 @@ const phrases: Record<Lang, Pools> = {
       'Te voilà ! Plus que {leftMin} min sur « {task} ».',
       'Bien rattrapé, de retour sur « {task} ».',
     ],
+    breakOver: [
+      'Fin de la pause ! On reprend « {task} » ? Encore {leftMin} min.',
+      'Batteries rechargées ? On repart sur « {task} ».',
+    ],
+    trayHello: [
+      'J’ai démarré avec Windows et je t’attends dans la zone de notification, près de l’horloge. Clique sur moi quand tu veux te concentrer.',
+    ],
     milestone: [
       '{percent}% accompli ! Plus que {leftMin} min.',
       'Super rythme : {percent}% de « {task} » terminé.',
@@ -278,8 +320,19 @@ function fill(template: string, vars: Record<string, string | number>): string {
   return template.replace(/\{(\w+)\}/g, (_, k) => String(vars[k] ?? ''));
 }
 
-export function react(event: BrainEvent, lang: Lang, rand: () => number = Math.random): Reaction {
+/**
+ * Nudges normally close when the user returns to work (the app sees the switch). This long
+ * auto-hide is only a last resort, so a missed event can't leave the pet in the middle of the
+ * screen forever.
+ */
+export const NUDGE_AUTO_HIDE_SEC = 90;
+
+export function react(rawEvent: BrainEvent, lang: Lang, rand: () => number = Math.random): Reaction {
   const p = phrases[lang] ?? phrases.en;
+  // A nudge with no readable name still needs one in the user's language, and nothing to allow.
+  const unnamed = 'target' in rawEvent && !rawEvent.target.trim();
+  const event: BrainEvent = unnamed ? { ...rawEvent, target: t(lang, 'thisAppFallback') } : rawEvent;
+  const allowable = 'target' in rawEvent && !unnamed ? rawEvent.target : null;
   switch (event.kind) {
     case 'distracted': {
       if (event.streakNudges === 0 && event.focusedMin >= 50 && event.visits === 1) {
@@ -287,8 +340,8 @@ export function react(event: BrainEvent, lang: Lang, rand: () => number = Math.r
           text: fill(pick(p.tired, rand), event),
           mood: 'alert',
           offerBreak: true,
-          allowTarget: event.target,
-          autoHide: 0,
+          allowTarget: allowable,
+          autoHide: NUDGE_AUTO_HIDE_SEC,
         };
       }
       if (event.visits >= 3 && event.streakNudges === 0) {
@@ -296,8 +349,8 @@ export function react(event: BrainEvent, lang: Lang, rand: () => number = Math.r
           text: fill(pick(p.repeat, rand), event),
           mood: 'annoyed',
           offerBreak: true,
-          allowTarget: event.target,
-          autoHide: 0,
+          allowTarget: allowable,
+          autoHide: NUDGE_AUTO_HIDE_SEC,
         };
       }
       if (event.streakNudges === 0) {
@@ -305,16 +358,16 @@ export function react(event: BrainEvent, lang: Lang, rand: () => number = Math.r
           text: fill(pick(p.gentle, rand), event),
           mood: 'alert',
           offerBreak: true,
-          allowTarget: event.target,
-          autoHide: 0,
+          allowTarget: allowable,
+          autoHide: NUDGE_AUTO_HIDE_SEC,
         };
       }
       return {
         text: fill(pick(p.firm, rand), event),
         mood: 'annoyed',
         offerBreak: true,
-        allowTarget: event.target,
-        autoHide: 0,
+        allowTarget: allowable,
+        autoHide: NUDGE_AUTO_HIDE_SEC,
       };
     }
     case 'blocked':
@@ -322,11 +375,15 @@ export function react(event: BrainEvent, lang: Lang, rand: () => number = Math.r
         text: fill(pick(p.blocked, rand), event),
         mood: 'alert',
         offerBreak: false,
-        allowTarget: event.target,
+        allowTarget: allowable,
         autoHide: 6,
       };
     case 'back':
       return { text: fill(pick(p.back, rand), event), mood: 'happy', offerBreak: false, allowTarget: null, autoHide: 4 };
+    case 'trayHello':
+      return { text: pick(p.trayHello, rand), mood: 'happy', offerBreak: false, allowTarget: null, autoHide: 12 };
+    case 'breakOver':
+      return { text: fill(pick(p.breakOver, rand), event), mood: 'happy', offerBreak: false, allowTarget: null, autoHide: 8 };
     case 'milestone':
       return { text: fill(pick(p.milestone, rand), event), mood: 'happy', offerBreak: false, allowTarget: null, autoHide: 5 };
     case 'done':

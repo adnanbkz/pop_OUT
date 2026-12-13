@@ -3,37 +3,64 @@
 // Zero polling loops:
 // - SetWinEventHook(EVENT_SYSTEM_FOREGROUND) notifies us the instant the user switches apps.
 // - SetWinEventHook(EVENT_OBJECT_NAMECHANGE) notifies us the instant the foreground window
-//   title changes (e.g. switching browser tabs in Edge, Chrome, Firefox, or Brave).
+//   title changes (e.g. switching browser tabs in Edge, Chrome, Firefox, or Brave). This hook
+//   only listens to the app in front: it is moved to the new app on every switch, so title
+//   changes elsewhere (busy apps update theirs all the time) never wake pop_OUT up.
 // - GetLastInputInfo queries system-wide keyboard/mouse idle duration in microseconds.
 // - HKCU\Software\Microsoft\Windows\CurrentVersion\Run manages optional launch at startup.
+// - A hidden window receives sleep/wake, sign-out/shutdown and unlock notifications, and,
+//   only while a session is idle, a one-shot hook reports the first real mouse move.
+// - Opt-in global shortcuts use RegisterHotKey on that same thread: Windows posts WM_HOTKEY only
+//   when one of those exact combinations is pressed (no keyboard hook, nothing else is read).
 
 use super::shield::is_protected_process;
-use super::{basename_from_path, now_millis, ActiveWindowInfo, RunningAppInfo};
+use super::{
+    basename_from_path, notification_state_is_busy, now_millis, title_watch_pid, ActiveWindowInfo,
+    RunningAppInfo, SystemEvent,
+};
+use std::cell::Cell;
 use std::ffi::OsString;
 use std::os::windows::ffi::OsStringExt;
 use std::ptr::{null, null_mut};
 use std::sync::{
-    atomic::{AtomicIsize, Ordering},
-    mpsc, OnceLock,
+    atomic::{AtomicBool, AtomicIsize, AtomicU32, Ordering},
+    mpsc, Mutex, OnceLock,
 };
 use std::thread;
-use windows_sys::Win32::Foundation::{BOOL, CloseHandle, ERROR_SUCCESS, HWND, LPARAM};
+use std::time::Duration;
+use windows_sys::Win32::Foundation::{
+    CloseHandle, BOOL, ERROR_SUCCESS, HWND, LPARAM, LRESULT, WPARAM,
+};
+use windows_sys::Win32::Graphics::Gdi::{
+    GetMonitorInfoW, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONULL,
+};
+use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::System::Registry::{
     RegCloseKey, RegDeleteValueW, RegOpenKeyExW, RegQueryValueExW, RegSetValueExW, HKEY,
     HKEY_CURRENT_USER, KEY_QUERY_VALUE, KEY_SET_VALUE, REG_SZ,
 };
+use windows_sys::Win32::System::RemoteDesktop::{
+    WTSRegisterSessionNotification, NOTIFY_FOR_THIS_SESSION,
+};
 use windows_sys::Win32::System::SystemInformation::GetTickCount;
 use windows_sys::Win32::System::Threading::{
-    OpenProcess, QueryFullProcessImageNameW, PROCESS_QUERY_LIMITED_INFORMATION,
+    GetCurrentProcessId, GetCurrentThreadId, OpenProcess, QueryFullProcessImageNameW,
+    PROCESS_QUERY_LIMITED_INFORMATION,
 };
 use windows_sys::Win32::UI::Accessibility::{SetWinEventHook, UnhookWinEvent, HWINEVENTHOOK};
-use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO};
+use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
+    GetLastInputInfo, RegisterHotKey, UnregisterHotKey, LASTINPUTINFO,
+};
+use windows_sys::Win32::UI::Shell::{SHQueryUserNotificationState, QUERY_USER_NOTIFICATION_STATE};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    DispatchMessageW, EnumWindows, GetForegroundWindow, GetMessageW, GetWindowTextLengthW,
-    GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindow, IsWindowVisible, PostMessageW,
-    SetForegroundWindow, ShowWindow, TranslateMessage, EVENT_OBJECT_NAMECHANGE,
-    EVENT_SYSTEM_FOREGROUND, MSG, OBJID_WINDOW, SW_MINIMIZE, SW_RESTORE, WINEVENT_OUTOFCONTEXT,
-    WM_CLOSE,
+    CreateWindowExW, DefWindowProcW, DispatchMessageW, EnumWindows, GetForegroundWindow,
+    GetMessageW, GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId, IsIconic,
+    IsWindow, IsWindowVisible, PostMessageW, PostThreadMessageW, RegisterClassW,
+    SetForegroundWindow, ShowWindow, TranslateMessage, EVENT_OBJECT_LOCATIONCHANGE,
+    EVENT_OBJECT_NAMECHANGE, EVENT_SYSTEM_FOREGROUND, MSG, OBJID_CURSOR, OBJID_WINDOW,
+    PBT_APMRESUMEAUTOMATIC, PBT_APMSUSPEND, SW_MINIMIZE, SW_RESTORE, WINEVENT_OUTOFCONTEXT,
+    WINEVENT_SKIPOWNPROCESS, WM_APP, WM_CLOSE, WM_DISPLAYCHANGE, WM_HOTKEY, WM_POWERBROADCAST,
+    WM_QUERYENDSESSION, WM_WTSSESSION_CHANGE, WNDCLASSW, WS_OVERLAPPED, WTS_SESSION_UNLOCK,
 };
 
 const RUN_SUBKEY: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\Run";
@@ -41,6 +68,14 @@ const RUN_VALUE_NAME: &str = "pop_OUT";
 
 static EVENT_TX: OnceLock<mpsc::Sender<ActiveWindowInfo>> = OnceLock::new();
 static LAST_ALLOWED_HWND: AtomicIsize = AtomicIsize::new(0);
+/// Posted to the window-hook thread with the new foreground app's process id.
+const WM_APP_FOLLOW_TITLES: u32 = WM_APP + 2;
+
+thread_local! {
+    // Live on the window-hook thread, which installs and moves the title hook.
+    static TITLE_HOOK: Cell<HWINEVENTHOOK> = const { Cell::new(null_mut()) };
+    static TITLE_PID: Cell<u32> = const { Cell::new(0) };
+}
 
 fn to_wide_null(s: &str) -> Vec<u16> {
     s.encode_utf16().chain(std::iter::once(0)).collect()
@@ -135,6 +170,37 @@ fn inspect_hwnd(hwnd: HWND) -> ActiveWindowInfo {
     }
 }
 
+/// Full-screen app, game, presentation or lock screen (see notification_state_is_busy).
+pub fn user_is_busy() -> bool {
+    let mut state: QUERY_USER_NOTIFICATION_STATE = 0;
+    // SAFETY: `state` is a valid out pointer for the duration of the call.
+    let hr = unsafe { SHQueryUserNotificationState(&mut state) };
+    hr >= 0 && notification_state_is_busy(state)
+}
+
+/// Center of the monitor that shows the foreground window (physical pixels, like Tauri's
+/// monitor positions: the app is per-monitor DPI aware).
+pub fn foreground_monitor_center() -> Option<(i32, i32)> {
+    // SAFETY: plain Win32 queries; `info` is a valid, sized out struct for GetMonitorInfoW.
+    unsafe {
+        let fg = GetForegroundWindow();
+        if fg.is_null() {
+            return None;
+        }
+        let monitor = MonitorFromWindow(fg, MONITOR_DEFAULTTONULL);
+        if monitor.is_null() {
+            return None;
+        }
+        let mut info: MONITORINFO = std::mem::zeroed();
+        info.cbSize = std::mem::size_of::<MONITORINFO>() as u32;
+        if GetMonitorInfoW(monitor, &mut info) == 0 {
+            return None;
+        }
+        let r = info.rcMonitor;
+        Some(((r.left + r.right) / 2, (r.top + r.bottom) / 2))
+    }
+}
+
 pub fn query_active_window() -> ActiveWindowInfo {
     let hwnd = unsafe { GetForegroundWindow() };
     inspect_hwnd(hwnd)
@@ -200,7 +266,15 @@ unsafe extern "system" fn win_event_proc(
     if hwnd.is_null() {
         return;
     }
-    // For title changes (browser tabs), ignore non-foreground or child-element updates.
+    if event == EVENT_SYSTEM_FOREGROUND {
+        // Move the title hook to the app now in front. Done from the message loop, not here,
+        // so a hook is never removed from inside a callback.
+        let mut pid: u32 = 0;
+        GetWindowThreadProcessId(hwnd, &mut pid);
+        PostThreadMessageW(GetCurrentThreadId(), WM_APP_FOLLOW_TITLES, pid as usize, 0);
+    }
+    // For title changes (browser tabs), ignore non-foreground or child-element updates
+    // (the app in front may have other windows, and its controls have names too).
     if event == EVENT_OBJECT_NAMECHANGE {
         if id_object != OBJID_WINDOW || id_child != 0 {
             return;
@@ -215,6 +289,36 @@ unsafe extern "system" fn win_event_proc(
         let info = inspect_hwnd(hwnd);
         let _ = tx.send(info);
     }
+}
+
+/// Listen to title changes of process `pid` only (none for pop_OUT itself or no window).
+/// Runs on the window-hook thread.
+unsafe fn follow_titles(foreground_pid: u32) {
+    let want = title_watch_pid(foreground_pid, GetCurrentProcessId());
+    TITLE_HOOK.with(|hook| {
+        TITLE_PID.with(|followed| {
+            if !hook.get().is_null() && Some(followed.get()) == want {
+                return;
+            }
+            if !hook.get().is_null() {
+                UnhookWinEvent(hook.get());
+                hook.set(null_mut());
+            }
+            followed.set(0);
+            if let Some(pid) = want {
+                hook.set(SetWinEventHook(
+                    EVENT_OBJECT_NAMECHANGE,
+                    EVENT_OBJECT_NAMECHANGE,
+                    null_mut(),
+                    Some(win_event_proc),
+                    pid,
+                    0,
+                    WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS,
+                ));
+                followed.set(pid);
+            }
+        });
+    });
 }
 
 pub fn start_window_monitor<F>(on_change: F)
@@ -256,15 +360,12 @@ where
                 0,
                 WINEVENT_OUTOFCONTEXT,
             );
-            let title_hook = SetWinEventHook(
-                EVENT_OBJECT_NAMECHANGE,
-                EVENT_OBJECT_NAMECHANGE,
-                null_mut(),
-                Some(win_event_proc),
-                0,
-                0,
-                WINEVENT_OUTOFCONTEXT,
-            );
+            let fg = GetForegroundWindow();
+            if !fg.is_null() {
+                let mut pid: u32 = 0;
+                GetWindowThreadProcessId(fg, &mut pid);
+                follow_titles(pid);
+            }
 
             // Push initial active window immediately
             if let Some(tx) = EVENT_TX.get() {
@@ -273,6 +374,10 @@ where
 
             let mut msg: MSG = std::mem::zeroed();
             while GetMessageW(&mut msg, null_mut(), 0, 0) > 0 {
+                if msg.hwnd.is_null() && msg.message == WM_APP_FOLLOW_TITLES {
+                    follow_titles(msg.wParam as u32);
+                    continue;
+                }
                 TranslateMessage(&msg);
                 DispatchMessageW(&msg);
             }
@@ -280,11 +385,239 @@ where
             if !fg_hook.is_null() {
                 UnhookWinEvent(fg_hook);
             }
-            if !title_hook.is_null() {
-                UnhookWinEvent(title_hook);
+            follow_titles(0);
+        })
+        .ok();
+}
+
+// ==================== SYSTEM NOTIFICATIONS ====================
+
+type SystemCallback = Box<dyn Fn(SystemEvent) + Send + Sync>;
+static SYSTEM_CB: OnceLock<SystemCallback> = OnceLock::new();
+static SYSTEM_THREAD_ID: AtomicU32 = AtomicU32::new(0);
+/// Set while the one-shot mouse hook is armed, so only the first real move reports a return.
+static RETURN_ARMED: AtomicBool = AtomicBool::new(false);
+const WM_APP_WATCH_RETURN: u32 = WM_APP + 1;
+/// Posted to the system thread to (re)register the global shortcuts; wParam = MOD_* flags or 0.
+const WM_APP_HOTKEYS: u32 = WM_APP + 3;
+/// Where the system thread answers a shortcut change: a bit per hotkey Windows refused.
+static HOTKEY_REPLY: Mutex<Option<mpsc::Sender<u32>>> = Mutex::new(None);
+
+thread_local! {
+    // Lives on the system-monitor thread, which installs and removes the hook.
+    static RETURN_HOOK: Cell<HWINEVENTHOOK> = const { Cell::new(null_mut()) };
+}
+
+fn emit_system(ev: SystemEvent) {
+    if let Some(cb) = SYSTEM_CB.get() {
+        cb(ev);
+    }
+}
+
+unsafe extern "system" fn system_wnd_proc(
+    hwnd: HWND,
+    msg: u32,
+    wparam: WPARAM,
+    lparam: LPARAM,
+) -> LRESULT {
+    match msg {
+        WM_QUERYENDSESSION => {
+            // Shutdown or sign-out: the callback waits (briefly) for the UI to save the session.
+            emit_system(SystemEvent::EndSession);
+            return 1;
+        }
+        WM_POWERBROADCAST => {
+            match wparam as u32 {
+                PBT_APMSUSPEND => emit_system(SystemEvent::Suspend(now_millis())),
+                PBT_APMRESUMEAUTOMATIC => emit_system(SystemEvent::Resume(now_millis())),
+                _ => {}
+            }
+            return 1;
+        }
+        WM_DISPLAYCHANGE => {
+            emit_system(SystemEvent::DisplayChanged);
+            return 0;
+        }
+        WM_WTSSESSION_CHANGE => {
+            if wparam as u32 == WTS_SESSION_UNLOCK {
+                emit_system(SystemEvent::UserReturned);
+            }
+            return 0;
+        }
+        _ => {}
+    }
+    DefWindowProcW(hwnd, msg, wparam, lparam)
+}
+
+/// Install (or remove) the one-shot "mouse moved" hook. Runs on the system-monitor thread.
+unsafe fn set_return_hook(on: bool) {
+    RETURN_HOOK.with(|slot| {
+        let cur = slot.get();
+        if on {
+            if cur.is_null() {
+                slot.set(SetWinEventHook(
+                    EVENT_OBJECT_LOCATIONCHANGE,
+                    EVENT_OBJECT_LOCATIONCHANGE,
+                    null_mut(),
+                    Some(return_event_proc),
+                    0,
+                    0,
+                    WINEVENT_OUTOFCONTEXT,
+                ));
+            }
+            RETURN_ARMED.store(true, Ordering::SeqCst);
+        } else {
+            RETURN_ARMED.store(false, Ordering::SeqCst);
+            if !cur.is_null() {
+                UnhookWinEvent(cur);
+                slot.set(null_mut());
+            }
+        }
+    });
+}
+
+unsafe extern "system" fn return_event_proc(
+    _hook: HWINEVENTHOOK,
+    _event: u32,
+    _hwnd: HWND,
+    id_object: i32,
+    _id_child: i32,
+    _event_thread: u32,
+    _event_time: u32,
+) {
+    // Only the mouse pointer: other objects move all the time (animations, video players).
+    if id_object != OBJID_CURSOR {
+        return;
+    }
+    // Programs can move the pointer too; only real input resets Windows' idle clock.
+    if query_idle_seconds() > 1 {
+        return;
+    }
+    if !RETURN_ARMED.swap(false, Ordering::SeqCst) {
+        return;
+    }
+    // One-shot: remove the hook from the message loop rather than from inside its own callback.
+    PostThreadMessageW(GetCurrentThreadId(), WM_APP_WATCH_RETURN, 0, 0);
+    emit_system(SystemEvent::UserReturned);
+}
+
+/// Runs on the system thread: hotkeys belong to the thread that registers them, and WM_HOTKEY
+/// arrives in its message queue. Returns a bit per hotkey that couldn't be registered.
+unsafe fn apply_hotkeys(modifiers: u32) -> u32 {
+    let mut failed = 0;
+    for (i, (id, vk, _)) in crate::hotkeys::HOTKEYS.iter().enumerate() {
+        UnregisterHotKey(null_mut(), *id);
+        if modifiers != 0 && RegisterHotKey(null_mut(), *id, modifiers, *vk) == 0 {
+            failed |= 1 << i;
+        }
+    }
+    failed
+}
+
+/// Register the global shortcuts with these MOD_* flags (0 removes them). Returns a bit per
+/// shortcut Windows refused, usually because another app already uses that combination.
+pub fn set_hotkeys(modifiers: u32) -> u32 {
+    let all = (1u32 << crate::hotkeys::HOTKEYS.len()) - 1;
+    // Called once at startup, maybe before the system thread is up: give it a moment.
+    let mut tid = SYSTEM_THREAD_ID.load(Ordering::SeqCst);
+    for _ in 0..50 {
+        if tid != 0 {
+            break;
+        }
+        thread::sleep(Duration::from_millis(20));
+        tid = SYSTEM_THREAD_ID.load(Ordering::SeqCst);
+    }
+    if tid == 0 {
+        return if modifiers == 0 { 0 } else { all };
+    }
+    let (tx, rx) = mpsc::channel();
+    if let Ok(mut reply) = HOTKEY_REPLY.lock() {
+        *reply = Some(tx);
+    }
+    unsafe {
+        PostThreadMessageW(tid, WM_APP_HOTKEYS, modifiers as usize, 0);
+    }
+    rx.recv_timeout(Duration::from_secs(2))
+        .unwrap_or(if modifiers == 0 { 0 } else { all })
+}
+
+/// Start the hidden window that receives sleep/wake, shutdown and unlock notifications.
+pub fn start_system_monitor<F>(on_event: F)
+where
+    F: Fn(SystemEvent) + Send + Sync + 'static,
+{
+    if SYSTEM_CB.set(Box::new(on_event)).is_err() {
+        return;
+    }
+    thread::Builder::new()
+        .name("pop-out-win-system".into())
+        .spawn(|| unsafe {
+            let class_name = to_wide_null("popOUTSystemMonitor");
+            let instance = GetModuleHandleW(null());
+            let wc = WNDCLASSW {
+                lpfnWndProc: Some(system_wnd_proc),
+                hInstance: instance,
+                lpszClassName: class_name.as_ptr(),
+                ..std::mem::zeroed()
+            };
+            RegisterClassW(&wc);
+            // Never shown. A hidden top-level window (unlike a message-only one) receives the
+            // broadcasts we need: sleep/wake and end-of-session.
+            let hwnd = CreateWindowExW(
+                0,
+                class_name.as_ptr(),
+                class_name.as_ptr(),
+                WS_OVERLAPPED,
+                0,
+                0,
+                0,
+                0,
+                null_mut(),
+                null_mut(),
+                instance,
+                null(),
+            );
+            if !hwnd.is_null() {
+                WTSRegisterSessionNotification(hwnd, NOTIFY_FOR_THIS_SESSION);
+            }
+            SYSTEM_THREAD_ID.store(GetCurrentThreadId(), Ordering::SeqCst);
+
+            // Sleeps inside GetMessageW at 0% CPU until Windows sends something.
+            let mut msg: MSG = std::mem::zeroed();
+            while GetMessageW(&mut msg, null_mut(), 0, 0) > 0 {
+                if msg.hwnd.is_null() && msg.message == WM_APP_WATCH_RETURN {
+                    set_return_hook(msg.wParam != 0);
+                    continue;
+                }
+                if msg.hwnd.is_null() && msg.message == WM_APP_HOTKEYS {
+                    let failed = apply_hotkeys(msg.wParam as u32);
+                    if let Some(tx) = HOTKEY_REPLY.lock().ok().and_then(|mut r| r.take()) {
+                        let _ = tx.send(failed);
+                    }
+                    continue;
+                }
+                if msg.message == WM_HOTKEY {
+                    if let Some(action) = crate::hotkeys::action_for(msg.wParam as i32) {
+                        emit_system(SystemEvent::Hotkey(action));
+                    }
+                    continue;
+                }
+                TranslateMessage(&msg);
+                DispatchMessageW(&msg);
             }
         })
         .ok();
+}
+
+/// Arm or disarm the one-shot "user is back" mouse hook (only wanted while a session is idle,
+/// so nothing listens to mouse moves the rest of the time).
+pub fn watch_user_return(enabled: bool) {
+    let tid = SYSTEM_THREAD_ID.load(Ordering::SeqCst);
+    if tid != 0 {
+        unsafe {
+            PostThreadMessageW(tid, WM_APP_WATCH_RETURN, usize::from(enabled), 0);
+        }
+    }
 }
 
 unsafe extern "system" fn enum_windows_proc(hwnd: HWND, lparam: LPARAM) -> BOOL {
@@ -371,8 +704,8 @@ pub fn set_autostart(enabled: bool) -> bool {
 
         if enabled {
             if let Ok(exe) = std::env::current_exe() {
-                let quoted = format!("\"{}\"", exe.to_string_lossy());
-                let wide = to_wide_null(&quoted);
+                let command = super::autostart_command(&exe.to_string_lossy());
+                let wide = to_wide_null(&command);
                 let byte_len = (wide.len() * std::mem::size_of::<u16>()) as u32;
                 let _ = RegSetValueExW(
                     hkey,

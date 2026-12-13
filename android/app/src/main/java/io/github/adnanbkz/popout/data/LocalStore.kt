@@ -2,12 +2,14 @@ package io.github.adnanbkz.popout.data
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import android.net.Uri
 import io.github.adnanbkz.popout.core.AppCatalog
+import io.github.adnanbkz.popout.core.FocusEngine
+import io.github.adnanbkz.popout.core.SpriteImportRules
+import io.github.adnanbkz.popout.model.AppCategory
 import io.github.adnanbkz.popout.model.AppThemeMode
 import io.github.adnanbkz.popout.model.BlockMode
 import io.github.adnanbkz.popout.model.DailyStat
+import io.github.adnanbkz.popout.model.FocusSession
 import io.github.adnanbkz.popout.model.Lang
 import io.github.adnanbkz.popout.model.PersistedState
 import io.github.adnanbkz.popout.model.PetDescriptor
@@ -15,6 +17,7 @@ import io.github.adnanbkz.popout.model.PetSize
 import io.github.adnanbkz.popout.model.Preset
 import io.github.adnanbkz.popout.model.SessionSummary
 import io.github.adnanbkz.popout.model.Settings
+import java.time.LocalDate
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -33,6 +36,8 @@ object StateCodec {
             "settings",
             JSONObject().apply {
                 put("lang", s.lang.code)
+                put("langAuto", s.langAuto)
+                put("langSystemTag", s.langSystemTag)
                 put("theme", s.theme.id)
                 put("petId", s.petId)
                 put("graceSec", s.graceSec)
@@ -44,6 +49,8 @@ object StateCodec {
                 put("floatingPetY", s.floatingPetY)
                 put("floatingPetShowTimer", s.floatingPetShowTimer)
                 put("hapticsEnabled", s.hapticsEnabled)
+                put("calmPet", s.calmPet)
+                put("onboardingDone", s.onboardingDone)
             }
         )
 
@@ -60,9 +67,9 @@ object StateCodec {
                             put("allowApps", JSONArray(p.allowApps))
                             put("distractApps", JSONArray(p.distractApps))
                             put("blockApps", JSONArray(p.blockApps))
-                            put("blockDomains", JSONArray(p.blockDomains))
                             put("blockIps", JSONArray(p.blockIps))
                             put("blockMode", p.blockMode.id)
+                            put("countOtherApps", p.countOtherApps)
                         }
                     )
                 }
@@ -102,31 +109,116 @@ object StateCodec {
         root.put("stats", statsObj)
 
         state.lastSessionSummary?.let { sum ->
-            root.put(
-                "lastSessionSummary",
-                JSONObject().apply {
-                    put("task", sum.task)
-                    put("presetId", sum.presetId)
-                    put("focusedSec", sum.focusedSec)
-                    put("goalSec", sum.goalSec)
-                    put("distractCount", sum.distractCount)
-                    put("blockedCount", sum.blockedCount)
-                    put("completedAtMs", sum.completedAtMs)
-                    put("reachedGoal", sum.reachedGoal)
-                }
-            )
+            root.put("lastSessionSummary", encodeSummary(sum))
+        }
+
+        state.runningSession?.takeIf { it.active }?.let { session ->
+            root.put("runningSession", encodeSession(session))
         }
 
         return root.toString()
     }
 
-    fun decode(raw: String): PersistedState {
+    private fun encodeSummary(sum: SessionSummary): JSONObject = JSONObject().apply {
+        put("task", sum.task)
+        put("presetId", sum.presetId)
+        put("focusedSec", sum.focusedSec)
+        put("goalSec", sum.goalSec)
+        put("distractCount", sum.distractCount)
+        put("blockedCount", sum.blockedCount)
+        put("completedAtMs", sum.completedAtMs)
+        put("reachedGoal", sum.reachedGoal)
+        put("untrackedSec", sum.untrackedSec)
+    }
+
+    private fun decodeSummary(o: JSONObject, fallbackPresetId: String): SessionSummary = SessionSummary(
+        task = o.optString("task", ""),
+        presetId = o.optString("presetId", fallbackPresetId),
+        focusedSec = o.optInt("focusedSec", 0),
+        goalSec = o.optInt("goalSec", 1500),
+        distractCount = o.optInt("distractCount", 0),
+        blockedCount = o.optInt("blockedCount", 0),
+        completedAtMs = o.optLong("completedAtMs", 0L),
+        reachedGoal = o.optBoolean("reachedGoal", false),
+        untrackedSec = o.optInt("untrackedSec", 0)
+    )
+
+    // Only what's needed to carry on counting after the app is killed: the task, the goal,
+    // the progress and the clock anchors. No history of apps is kept.
+    private fun encodeSession(s: FocusSession): JSONObject = JSONObject().apply {
+        put("task", s.task)
+        put("presetId", s.presetId)
+        put("durationSec", s.durationSec)
+        put("startedAtMs", s.startedAtMs)
+        put("focusedSec", s.focusedSec)
+        put("focusCarryMs", s.focusCarryMs)
+        put("lastTickElapsedMs", s.lastTickElapsedMs)
+        put("lastTickWallMs", s.lastTickWallMs)
+        put("bootCount", s.bootCount)
+        put("tracking", s.tracking)
+        put("untrackedSec", s.untrackedSec)
+        put("distractCount", s.distractCount)
+        put("blockedCount", s.blockedCount)
+        put("lastMilestone", s.lastMilestone)
+        put("breakUntilElapsedMs", s.breakUntilElapsedMs)
+        s.allowOncePkg?.let { put("allowOncePkg", it) }
+        s.currentPkg?.let { put("currentPkg", it) }
+        s.currentAppLabel?.let { put("currentAppLabel", it) }
+        put("currentCategory", s.currentCategory.name)
+        s.offTaskSinceElapsedMs?.let { put("offTaskSinceElapsedMs", it) }
+        s.lastNudgeElapsedMs?.let { put("lastNudgeElapsedMs", it) }
+        put("nudgeCountForCurrentPkg", s.nudgeCountForCurrentPkg)
+    }
+
+    private fun decodeSession(o: JSONObject): FocusSession? {
+        val durationSec = o.optInt("durationSec", 0)
+        if (durationSec <= 0) return null
+        return FocusSession(
+            active = true,
+            task = o.optString("task", ""),
+            presetId = o.optString("presetId", "code"),
+            durationSec = durationSec,
+            startedAtMs = o.optLong("startedAtMs", 0L),
+            focusedSec = o.optInt("focusedSec", 0).coerceIn(0, durationSec),
+            focusCarryMs = o.optInt("focusCarryMs", 0).coerceIn(0, 999),
+            lastTickElapsedMs = o.optLong("lastTickElapsedMs", 0L),
+            lastTickWallMs = o.optLong("lastTickWallMs", 0L),
+            bootCount = o.optInt("bootCount", -1),
+            tracking = o.optBoolean("tracking", true),
+            untrackedSec = o.optInt("untrackedSec", 0),
+            distractCount = o.optInt("distractCount", 0),
+            blockedCount = o.optInt("blockedCount", 0),
+            lastMilestone = o.optInt("lastMilestone", 0),
+            breakUntilElapsedMs = o.optLong("breakUntilElapsedMs", 0L),
+            allowOncePkg = o.optStringOrNull("allowOncePkg"),
+            currentPkg = o.optStringOrNull("currentPkg"),
+            currentAppLabel = o.optStringOrNull("currentAppLabel"),
+            currentCategory = AppCategory.entries.firstOrNull { it.name == o.optString("currentCategory") }
+                ?: AppCategory.SELF,
+            offTaskSinceElapsedMs = if (o.has("offTaskSinceElapsedMs")) o.optLong("offTaskSinceElapsedMs") else null,
+            lastNudgeElapsedMs = if (o.has("lastNudgeElapsedMs")) o.optLong("lastNudgeElapsedMs") else null,
+            nudgeCountForCurrentPkg = o.optInt("nudgeCountForCurrentPkg", 0)
+        )
+    }
+
+    private fun JSONObject.optStringOrNull(key: String): String? =
+        if (has(key) && !isNull(key)) optString(key).takeIf { it.isNotEmpty() } else null
+
+    fun decode(raw: String): PersistedState = decodeOrNull(raw) ?: defaultState()
+
+    /** Like [decode], but null when [raw] can't be read at all (a damaged file). */
+    fun decodeOrNull(raw: String): PersistedState? {
         return try {
             val root = JSONObject(raw)
             val sObj = root.optJSONObject("settings")
             val settings = if (sObj != null) {
+                val lang = Lang.fromCode(sObj.optString("lang", "en"))
                 Settings(
-                    lang = Lang.fromCode(sObj.optString("lang", "en")),
+                    lang = lang,
+                    // Older files have no "langAuto". English was their default, so English means
+                    // "never picked" and now follows the phone; any other language was picked.
+                    langAuto = if (sObj.has("langAuto")) sObj.optBoolean("langAuto", true) else lang == Lang.EN,
+                    langSystemTag = sObj.optString("langSystemTag", ""),
                     theme = AppThemeMode.fromId(sObj.optString("theme", "obsidian")),
                     petId = sObj.optString("petId", "pip").ifBlank { "pip" },
                     graceSec = sObj.optInt("graceSec", 8).coerceIn(2, 60),
@@ -137,7 +229,10 @@ object StateCodec {
                     floatingPetX = sObj.optInt("floatingPetX", 24),
                     floatingPetY = sObj.optInt("floatingPetY", 260),
                     floatingPetShowTimer = sObj.optBoolean("floatingPetShowTimer", true),
-                    hapticsEnabled = sObj.optBoolean("hapticsEnabled", true)
+                    hapticsEnabled = sObj.optBoolean("hapticsEnabled", true),
+                    calmPet = sObj.optBoolean("calmPet", false),
+                    // Saved by a version without the intro: that person already uses the app.
+                    onboardingDone = sObj.optBoolean("onboardingDone", true)
                 )
             } else {
                 Settings()
@@ -148,6 +243,8 @@ object StateCodec {
             if (presetsArr != null) {
                 for (i in 0 until presetsArr.length()) {
                     val o = presetsArr.optJSONObject(i) ?: continue
+                    // Files from 0.3.0 and earlier may also hold "blockDomains". Domain blocking
+                    // was never enforced and is cut from the beta, so that list is simply ignored.
                     presets += Preset(
                         id = o.optString("id", "preset_$i"),
                         name = o.optString("name", "Focus"),
@@ -156,9 +253,10 @@ object StateCodec {
                         allowApps = o.optJSONArray("allowApps").toStringList(),
                         distractApps = o.optJSONArray("distractApps").toStringList(),
                         blockApps = o.optJSONArray("blockApps").toStringList(),
-                        blockDomains = o.optJSONArray("blockDomains").toStringList(),
                         blockIps = o.optJSONArray("blockIps").toStringList(),
-                        blockMode = BlockMode.fromId(o.optString("blockMode", "soft_app"))
+                        blockMode = BlockMode.fromId(o.optString("blockMode", "soft_app")),
+                        // Missing in older files: those profiles get the honest default too.
+                        countOtherApps = o.optBoolean("countOtherApps", false)
                     )
                 }
             }
@@ -211,19 +309,8 @@ object StateCodec {
                 }
             }
 
-            val lastSumObj = root.optJSONObject("lastSessionSummary")
-            val lastSum = lastSumObj?.let {
-                SessionSummary(
-                    task = it.optString("task", ""),
-                    presetId = it.optString("presetId", activePresetId),
-                    focusedSec = it.optInt("focusedSec", 0),
-                    goalSec = it.optInt("goalSec", 1500),
-                    distractCount = it.optInt("distractCount", 0),
-                    blockedCount = it.optInt("blockedCount", 0),
-                    completedAtMs = it.optLong("completedAtMs", 0L),
-                    reachedGoal = it.optBoolean("reachedGoal", false)
-                )
-            }
+            val lastSum = root.optJSONObject("lastSessionSummary")?.let { decodeSummary(it, activePresetId) }
+            val running = root.optJSONObject("runningSession")?.let { decodeSession(it) }
 
             PersistedState(
                 settings = settings,
@@ -231,10 +318,11 @@ object StateCodec {
                 activePresetId = activePresetId,
                 customPets = customPets,
                 stats = stats,
-                lastSessionSummary = lastSum
+                lastSessionSummary = lastSum,
+                runningSession = running
             )
         } catch (_: Exception) {
-            defaultState()
+            null
         }
     }
 
@@ -258,70 +346,108 @@ object StateCodec {
     }
 }
 
-class LocalStore(private val context: Context) {
+/**
+ * Reads and writes the app's single state file. [dir] is the app's private files folder; tests pass
+ * a temporary folder instead.
+ */
+class LocalStore internal constructor(private val dir: File) {
+    constructor(context: Context) : this(context.filesDir)
 
-    private val stateFile: File get() = File(context.filesDir, "popout_state_v1.json")
-    private val customPetsDir: File get() = File(context.filesDir, "custom_pets").apply { mkdirs() }
+    private val stateFile: File get() = File(dir, "popout_state_v1.json")
+    private val customPetsRoot: File get() = File(dir, "custom_pets")
+    private val customPetsDir: File get() = customPetsRoot.apply { mkdirs() }
 
+    /**
+     * Reads the saved state, deleting focus history older than [FocusEngine.HISTORY_DAYS] days and
+     * pet pictures that no pet points to.
+     */
     @Synchronized
-    fun load(): PersistedState {
-        if (!stateFile.exists()) return StateCodec.defaultState()
-        return try {
-            StateCodec.decode(stateFile.readText(Charsets.UTF_8))
-        } catch (_: Exception) {
-            StateCodec.defaultState()
+    fun load(today: LocalDate = LocalDate.now()): PersistedState {
+        if (!stateFile.exists()) {
+            // Nothing was ever saved, so no pet can point to a picture.
+            removeUnusedPetPictures(emptyList())
+            return StateCodec.defaultState()
         }
+        val loaded = try {
+            StateCodec.decodeOrNull(stateFile.readText(Charsets.UTF_8))
+        } catch (_: Exception) {
+            null
+        }
+        // Unreadable: start fresh, but don't guess which pictures are unused.
+        if (loaded == null) return StateCodec.defaultState()
+        removeUnusedPetPictures(loaded.customPets)
+        val pruned = FocusEngine.pruneStats(loaded.stats, today)
+        if (pruned === loaded.stats) return loaded
+        // Write it back right away so the old days are gone from the disk too.
+        return loaded.copy(stats = pruned).also { save(it) }
     }
 
+    /**
+     * Writes [state] through a temporary file. Returns false if the disk refused (for example when
+     * it's full); the app keeps working, but a caller that promised a deletion can say it failed.
+     */
     @Synchronized
-    fun save(state: PersistedState) {
-        try {
-            val tmp = File(context.filesDir, "popout_state_v1.json.tmp")
-            tmp.writeText(StateCodec.encode(state), Charsets.UTF_8)
+    fun save(state: PersistedState): Boolean {
+        val tmp = File(dir, "popout_state_v1.json.tmp")
+        return try {
+            val text = StateCodec.encode(state)
+            tmp.writeText(text, Charsets.UTF_8)
             if (!tmp.renameTo(stateFile)) {
-                stateFile.writeText(StateCodec.encode(state), Charsets.UTF_8)
+                stateFile.writeText(text, Charsets.UTF_8)
                 tmp.delete()
             }
+            true
         } catch (_: Exception) {
-            // Keep UI responsive even if storage is momentarily constrained
+            // Don't leave a half-written copy of the state behind.
+            tmp.delete()
+            false
         }
     }
 
     fun customSpriteFile(fileName: String): File = File(customPetsDir, fileName)
 
-    fun importCustomSprite(uri: Uri, name: String): PetDescriptor? {
+    /** Deletes the picture of a pet that was never added (an import cancelled while saving). */
+    fun deleteCustomSprite(fileName: String) {
+        File(customPetsRoot, fileName).delete()
+    }
+
+    /**
+     * A picture whose pet was never recorded (the app was closed while it saved) would otherwise
+     * stay until uninstall, and it can be a personal photo. Nothing points to it, so it goes.
+     */
+    private fun removeUnusedPetPictures(pets: List<PetDescriptor>) {
+        val used = pets.mapNotNullTo(HashSet()) { it.customFileName }
+        customPetsRoot.listFiles()?.forEach { file ->
+            if (file.isFile && file.name !in used) file.delete()
+        }
+    }
+
+    /**
+     * Saves an already prepared 4 × 5 sheet (see SpriteImporter) as a new custom pet.
+     * Runs on a background thread; returns null (and leaves no half-written file) if it fails.
+     */
+    fun saveCustomSprite(sheet: Bitmap, name: String): PetDescriptor? {
+        val id = "custom_${UUID.randomUUID().toString().take(8)}"
+        val fileName = "$id.png"
+        val outFile = customSpriteFile(fileName)
         return try {
-            val rawBitmap = context.contentResolver.openInputStream(uri)?.use { stream ->
-                BitmapFactory.decodeStream(stream)
-            } ?: return null
-
-            val targetW = rawBitmap.width.coerceAtMost(1024)
-            val targetH = rawBitmap.height.coerceAtMost(1280)
-            val finalBitmap = if (rawBitmap.width > 1024 || rawBitmap.height > 1280) {
-                Bitmap.createScaledBitmap(rawBitmap, targetW, targetH, true).also {
-                    rawBitmap.recycle()
-                }
-            } else {
-                rawBitmap
+            val written = FileOutputStream(outFile).use { fos ->
+                sheet.compress(Bitmap.CompressFormat.PNG, 100, fos)
             }
-
-            val id = "custom_${UUID.randomUUID().toString().take(8)}"
-            val fileName = "$id.png"
-            val outFile = customSpriteFile(fileName)
-            FileOutputStream(outFile).use { fos ->
-                finalBitmap.compress(Bitmap.CompressFormat.PNG, 100, fos)
+            if (!written) {
+                outFile.delete()
+                return null
             }
-            finalBitmap.recycle()
-
             PetDescriptor(
                 id = id,
-                name = name.trim().ifEmpty { "Custom" }.take(18),
+                name = name.trim().ifEmpty { "Custom" }.take(SpriteImportRules.MAX_NAME),
                 taglineKey = "pet_custom_tag",
                 assetPath = null,
                 customFileName = fileName,
                 isBuiltIn = false
             )
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
+            outFile.delete()
             null
         }
     }

@@ -1,7 +1,6 @@
 package io.github.adnanbkz.popout.core
 
 import io.github.adnanbkz.popout.model.ValidatedIpRoute
-import java.net.Inet4Address
 import java.net.Inet6Address
 import java.net.InetAddress
 
@@ -52,43 +51,6 @@ object ShieldValidator {
         if (pkg in protectedExactPackages) return true
         if (protectedPrefixes.any { pkg.startsWith(it) }) return true
         if (pkg.contains("launcher") && pkg.startsWith("com.android.")) return true
-        return false
-    }
-
-    private val domainLabelRegex = Regex("^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
-
-    fun normalizeAndValidateDomain(raw: String): String? {
-        var s = raw.trim().lowercase()
-        if (s.isEmpty()) return null
-        if (s.startsWith("http://")) s = s.removePrefix("http://")
-        if (s.startsWith("https://")) s = s.removePrefix("https://")
-        s = s.substringBefore('/').substringBefore('?').substringBefore('#').substringBefore(':')
-        s = s.removePrefix("www.").trim('.')
-        if (s.isEmpty() || s.length > 253) return null
-        if (s == "localhost" || s.endsWith(".localhost") || s.endsWith(".local") ||
-            s.endsWith(".internal") || s.endsWith(".lan") || s.endsWith(".home") || s.endsWith(".arpa")
-        ) {
-            return null
-        }
-        val labels = s.split('.')
-        if (labels.size < 2) return null
-        // Reject raw IPv4 written as domain
-        if (labels.all { it.all(Char::isDigit) }) return null
-        if (labels.any { !domainLabelRegex.matches(it) }) return null
-        // TLD must contain at least 2 ASCII letters (or punycode xn--)
-        val tld = labels.last()
-        if (tld.length < 2 || (!tld.all { it in 'a'..'z' } && !tld.startsWith("xn--"))) return null
-        return s
-    }
-
-    fun domainMatchesBlocklist(queryDomain: String, blockedDomains: Collection<String>): Boolean {
-        val q = queryDomain.trim().lowercase().trimEnd('.')
-        if (q.isEmpty()) return false
-        for (raw in blockedDomains) {
-            val d = raw.trim().lowercase().trimEnd('.')
-            if (d.isEmpty()) continue
-            if (q == d || q.endsWith(".$d")) return true
-        }
         return false
     }
 
@@ -248,143 +210,6 @@ object ShieldValidator {
         // Multicast ff00::/8
         if (b0 == 0xFF) return false
         // Require Global Unicast 2000::/3
-        if ((b0 and 0xE0) != 0x20) return false
-        // Reject documentation 2001:db8::/32? Actually allow 2001:4860:: etc., reject 2001:0db8:: only? Keep 2000::/3 global unicast!
-        return true
-    }
-
-    fun isIpv4Literal(address: String): Boolean = try {
-        '.' in address && ':' !in address && InetAddress.getByName(address) is Inet4Address
-    } catch (_: Exception) {
-        false
-    }
-}
-
-/**
- * Pure-Kotlin RFC 1035 DNS packet inspector and IPv4+UDP response synthesizer
- * used by the local-only on-device FocusShieldVpnService.
- */
-object DnsPacketInspector {
-
-    fun extractQueryDomain(dnsPayload: ByteArray, length: Int = dnsPayload.size): String? {
-        if (length < 13 || dnsPayload.size < length) return null
-        val qdCount = ((dnsPayload[4].toInt() and 0xFF) shl 8) or (dnsPayload[5].toInt() and 0xFF)
-        if (qdCount < 1) return null
-        var idx = 12
-        val labels = mutableListOf<String>()
-        var safety = 0
-        while (idx < length && safety < 128) {
-            safety++
-            val labelLen = dnsPayload[idx].toInt() and 0xFF
-            if (labelLen == 0) {
-                return if (labels.isEmpty()) null else labels.joinToString(".").lowercase()
-            }
-            // Reject compression pointers in question section
-            if ((labelLen and 0xC0) != 0) return null
-            if (idx + 1 + labelLen > length) return null
-            val label = String(dnsPayload, idx + 1, labelLen, Charsets.US_ASCII)
-            labels.add(label)
-            idx += 1 + labelLen
-        }
-        return null
-    }
-
-    fun buildNxDomainResponse(queryPayload: ByteArray, length: Int = queryPayload.size): ByteArray? {
-        if (length < 13 || queryPayload.size < length) return null
-        // Locate end of first question (QNAME + QTYPE(2) + QCLASS(2))
-        var idx = 12
-        while (idx < length) {
-            val labelLen = queryPayload[idx].toInt() and 0xFF
-            if (labelLen == 0) {
-                idx += 1
-                break
-            }
-            if ((labelLen and 0xC0) != 0) return null
-            idx += 1 + labelLen
-        }
-        val questionEnd = idx + 4
-        if (questionEnd > length) return null
-
-        val resp = ByteArray(questionEnd)
-        System.arraycopy(queryPayload, 0, resp, 0, questionEnd)
-        // Preserve RD bit (bit 0 of byte 2), set QR=1 (0x80)
-        val rd = queryPayload[2].toInt() and 0x01
-        resp[2] = (0x80 or rd).toByte()
-        // RA=1 (0x80) + RCODE=3 (NXDOMAIN)
-        resp[3] = (0x80 or 0x03).toByte()
-        // QDCOUNT = 1, ANCOUNT = 0, NSCOUNT = 0, ARCOUNT = 0
-        resp[4] = 0; resp[5] = 1
-        resp[6] = 0; resp[7] = 0
-        resp[8] = 0; resp[9] = 0
-        resp[10] = 0; resp[11] = 0
-        return resp
-    }
-
-    /**
-     * Wraps a UDP DNS reply into a valid IPv4 + UDP packet swapping src/dst from the request packet.
-     */
-    fun buildIpv4UdpReply(requestPacket: ByteArray, dnsResponse: ByteArray): ByteArray? {
-        if (requestPacket.size < 28) return null
-        val version = (requestPacket[0].toInt() ushr 4) and 0x0F
-        if (version != 4) return null
-        val ihl = (requestPacket[0].toInt() and 0x0F) * 4
-        if (ihl < 20 || requestPacket.size < ihl + 8) return null
-        val protocol = requestPacket[9].toInt() and 0xFF
-        if (protocol != 17) return null // UDP only
-
-        val udpLen = 8 + dnsResponse.size
-        val totalLen = 20 + udpLen
-        val out = ByteArray(totalLen)
-
-        // IPv4 Header (20 bytes)
-        out[0] = 0x45.toByte() // v4, IHL=5
-        out[1] = 0
-        out[2] = ((totalLen ushr 8) and 0xFF).toByte()
-        out[3] = (totalLen and 0xFF).toByte()
-        out[4] = requestPacket[4]
-        out[5] = requestPacket[5]
-        out[6] = 0x40.toByte() // Don't fragment
-        out[7] = 0
-        out[8] = 64.toByte() // TTL
-        out[9] = 17.toByte() // UDP
-        out[10] = 0
-        out[11] = 0
-        // Swap src (12..15) and dst (16..19)
-        System.arraycopy(requestPacket, 16, out, 12, 4)
-        System.arraycopy(requestPacket, 12, out, 16, 4)
-
-        val ipChecksum = ipv4Checksum(out, 0, 20)
-        out[10] = ((ipChecksum ushr 8) and 0xFF).toByte()
-        out[11] = (ipChecksum and 0xFF).toByte()
-
-        // UDP Header (8 bytes) — swap srcPort and dstPort
-        out[20] = requestPacket[ihl + 2]
-        out[21] = requestPacket[ihl + 3]
-        out[22] = requestPacket[ihl]
-        out[23] = requestPacket[ihl + 1]
-        out[24] = ((udpLen ushr 8) and 0xFF).toByte()
-        out[25] = (udpLen and 0xFF).toByte()
-        out[26] = 0 // UDP checksum optional in IPv4 (0 = unused)
-        out[27] = 0
-
-        System.arraycopy(dnsResponse, 0, out, 28, dnsResponse.size)
-        return out
-    }
-
-    fun ipv4Checksum(buf: ByteArray, offset: Int, length: Int): Int {
-        var sum = 0
-        var i = offset
-        while (i < offset + length - 1) {
-            val word = ((buf[i].toInt() and 0xFF) shl 8) or (buf[i + 1].toInt() and 0xFF)
-            sum += word
-            i += 2
-        }
-        if (length % 2 == 1) {
-            sum += (buf[offset + length - 1].toInt() and 0xFF) shl 8
-        }
-        while ((sum ushr 16) != 0) {
-            sum = (sum and 0xFFFF) + (sum ushr 16)
-        }
-        return sum.inv() and 0xFFFF
+        return (b0 and 0xE0) == 0x20
     }
 }

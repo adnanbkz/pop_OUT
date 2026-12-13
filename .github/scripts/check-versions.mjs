@@ -23,9 +23,9 @@ const found = [
   ['windows/src-tauri/tauri.conf.json', json('windows/src-tauri/tauri.conf.json').version],
   ['windows/src-tauri/Cargo.toml', match('windows/src-tauri/Cargo.toml', /^version = "([^"]+)"/m)],
   ['android/app/build.gradle.kts', match('android/app/build.gradle.kts', /versionName = "([^"]+)"/)],
+  // The iOS Info.plists read their version from this MARKETING_VERSION;
+  // ios/scripts/check-store-readiness.sh checks that they keep doing so.
   ...all('ios/PopOut.xcodeproj/project.pbxproj', /MARKETING_VERSION = ([^;]+);/g).map((v) => ['ios project.pbxproj', v]),
-  ['ios/PopOut/Info.plist', match('ios/PopOut/Info.plist', /CFBundleShortVersionString<\/key>\s*<string>([^<]+)</)],
-  ['ios/PopOutWidgets/Info.plist', match('ios/PopOutWidgets/Info.plist', /CFBundleShortVersionString<\/key>\s*<string>([^<]+)</)],
 ];
 // The site's header pill shows only major.minor, e.g. "v0.3".
 const sitePill = match('site/index.html', /class="version-pill">v([^<]+)</);

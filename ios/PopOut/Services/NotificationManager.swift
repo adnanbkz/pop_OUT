@@ -1,87 +1,101 @@
 import Foundation
+import Observation
 import PopOutCore
 import UserNotifications
 
 @MainActor
-final class NotificationManager: ObservableObject {
-    @Published private(set) var authorized: Bool = false
+@Observable
+final class NotificationManager {
+    private(set) var permission: PermissionState = .notDetermined {
+        didSet { if (permission == .granted) != (oldValue == .granted) { onAuthorizationChange?() } }
+    }
+    var authorized: Bool { permission == .granted }
 
-    private let center = UNUserNotificationCenter.current()
+    /// Called when the permission changes, so a running session can schedule its alerts.
+    @ObservationIgnored var onAuthorizationChange: (() -> Void)?
+    @ObservationIgnored private let center = UNUserNotificationCenter.current()
 
     func refreshStatus() {
         center.getNotificationSettings { [weak self] settings in
-            let ok = settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional
+            let state = Self.permission(from: settings.authorizationStatus)
             Task { @MainActor in
-                self?.authorized = ok
+                self?.permission = state
             }
         }
     }
 
-    func requestAuthorization() {
-        center.requestAuthorization(options: [.alert, .sound, .badge]) { [weak self] granted, _ in
-            Task { @MainActor in
-                self?.authorized = granted
-            }
+    /// iOS's notification status in the app's words. Provisional and ephemeral alerts still
+    /// reach the user, so they count as granted.
+    nonisolated static func permission(from status: UNAuthorizationStatus) -> PermissionState {
+        switch status {
+        case .notDetermined: return .notDetermined
+        case .denied: return .denied
+        case .authorized, .provisional, .ephemeral: return .granted
+        @unknown default: return .denied
         }
     }
 
-    func scheduleSessionDeadlines(
-        lang: Lang,
-        task: String,
-        petName: String,
-        remainingSec: Int
-    ) {
-        cancelAllSessionNotifications()
-        guard authorized, remainingSec > 5 else { return }
+    /// The buttons on the "goal reached" and "rest is over" alerts, in the app's language.
+    /// "5-min break" works without opening the app; "Another round" opens it to start.
+    func registerNextStepButtons(lang: Lang) {
+        center.setNotificationCategories([Self.nextStepCategory(lang: lang)])
+    }
 
-        // Schedule 50% milestone notification when session >= 10 minutes
-        if remainingSec >= 600 {
-            let halfSec = TimeInterval(remainingSec / 2)
-            let line = CompanionBrain.react(
-                lang: lang,
-                kind: .milestone,
-                task: task,
-                mins: max(1, (remainingSec / 2) / 60),
-                pct: 50,
-                pet: petName
-            )
-            scheduleOneShot(id: "popout_milestone_50", title: line.title, body: line.body, afterSec: halfSec)
-        }
-
-        // Schedule exact session completion notification
-        let doneLine = CompanionBrain.react(
-            lang: lang,
-            kind: .done,
-            task: task,
-            mins: max(1, remainingSec / 60),
-            pct: 100,
-            pet: petName
+    static func nextStepCategory(lang: Lang) -> UNNotificationCategory {
+        let rest = UNNotificationAction(
+            identifier: SessionAlert.breakActionId,
+            title: I18n.t(lang, "notif_action_break"),
+            options: []
         )
-        scheduleOneShot(id: "popout_session_done", title: doneLine.title, body: doneLine.body, afterSec: TimeInterval(remainingSec))
+        let again = UNNotificationAction(
+            identifier: SessionAlert.againActionId,
+            title: I18n.t(lang, "notif_action_again"),
+            options: [.foreground]
+        )
+        return UNNotificationCategory(identifier: SessionAlert.nextStepCategory, actions: [rest, again], intentIdentifiers: [], options: [])
     }
 
-    func scheduleBreakEnd(lang: Lang, task: String, petName: String, breakSec: Int) {
-        cancelAllSessionNotifications()
-        guard authorized, breakSec > 5 else { return }
-        let line = CompanionBrain.react(lang: lang, kind: .firm, app: I18n.t(lang, "focus_on_break"), task: task, pet: petName)
-        scheduleOneShot(id: "popout_break_end", title: line.title, body: line.body, afterSec: TimeInterval(breakSec))
+    /// Shows iOS's question the first time. After a "no" iOS doesn't ask again, so the
+    /// Settings rows offer "Open Settings" instead.
+    func requestAuthorization() {
+        center.requestAuthorization(options: [.alert, .sound, .badge]) { [weak self] _, _ in
+            Task { @MainActor in
+                self?.refreshStatus()
+            }
+        }
     }
 
-    func cancelAllSessionNotifications() {
-        center.removePendingNotificationRequests(withIdentifiers: [
-            "popout_milestone_50",
-            "popout_session_done",
-            "popout_break_end"
-        ])
+    /// Replaces the pending session alerts with these. Requests are added even before the
+    /// permission status has loaded; iOS drops them on its own when notifications are off.
+    func replaceSessionAlerts(_ alerts: [SessionAlert], nowMs: Int64) {
+        center.removePendingNotificationRequests(withIdentifiers: SessionAlert.Kind.allCases.map(\.rawValue))
+        for alert in alerts {
+            center.add(Self.request(for: alert, nowMs: nowMs))
+        }
     }
 
-    private func scheduleOneShot(id: String, title: String, body: String, afterSec: TimeInterval) {
+    static func request(for alert: SessionAlert, nowMs: Int64) -> UNNotificationRequest {
         let content = UNMutableNotificationContent()
-        content.title = title
-        content.body = body
+        content.title = alert.title
+        content.body = alert.body
         content.sound = .default
-        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(1, afterSec), repeats: false)
-        let request = UNNotificationRequest(identifier: id, content: content, trigger: trigger)
-        center.add(request)
+        if alert.offersNextStep {
+            content.categoryIdentifier = SessionAlert.nextStepCategory
+        }
+        // iOS needs a positive interval; an alert that is already due fires in a second.
+        let afterSec = max(1, TimeInterval(alert.fireAtMs - nowMs) / 1_000)
+        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: afterSec, repeats: false)
+        return UNNotificationRequest(identifier: alert.id, content: content, trigger: trigger)
+    }
+
+    /// Cancels the running session's alerts. A pending "rest is over" reminder stays, so
+    /// opening the app during that rest (even after iOS closed it) doesn't silence it.
+    func cancelSessionAlerts() {
+        center.removePendingNotificationRequests(withIdentifiers: SessionAlert.sessionKinds.map(\.rawValue))
+    }
+
+    /// Clears delivered session alerts from Notification Center when a new session starts.
+    func removeDeliveredSessionNotifications() {
+        center.removeDeliveredNotifications(withIdentifiers: SessionAlert.Kind.allCases.map(\.rawValue))
     }
 }

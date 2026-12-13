@@ -1,6 +1,9 @@
 // Prevents an extra black console window on Windows release builds.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod hotkeys;
+mod lifecycle;
+mod notify;
 mod overlay;
 mod platform;
 mod storage;
@@ -8,7 +11,7 @@ mod tray;
 
 use overlay::{ExpandedLayout, OverlayState, PetPosition};
 use platform::shield::{ShieldApplyResult, ShieldPlan, ShieldStatus};
-use platform::{ActiveWindowInfo, RunningAppInfo};
+use platform::{ActiveWindowInfo, RunningAppInfo, SystemEvent};
 use serde::Serialize;
 use serde_json::Value;
 use std::sync::{
@@ -30,7 +33,7 @@ struct OverlayActionEvent {
 }
 
 #[tauri::command]
-fn load_state(app: AppHandle) -> Result<Option<String>, String> {
+fn load_state(app: AppHandle) -> Result<storage::LoadedState, String> {
     let dir = app
         .path()
         .app_data_dir()
@@ -47,9 +50,57 @@ fn save_state(app: AppHandle, json: String) -> Result<(), String> {
     storage::write_state_atomic(&dir, &json)
 }
 
+/// Save after a deletion (history reset, pet removed, preset deleted): no older copy keeps it.
+/// `drop_damaged_copies`: also delete damaged files kept aside (Reset local history only).
+#[tauri::command]
+fn save_state_forgetting(
+    app: AppHandle,
+    json: String,
+    drop_damaged_copies: bool,
+) -> Result<(), String> {
+    let dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| format!("app_data_dir failed: {e}"))?;
+    storage::write_state_forgetting_old_copies(&dir, &json, drop_damaged_copies)
+}
+
+#[tauri::command]
+fn load_session(app: AppHandle) -> Result<Option<String>, String> {
+    let dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| format!("app_data_dir failed: {e}"))?;
+    Ok(storage::read_session(&dir))
+}
+
+#[tauri::command]
+fn save_session(app: AppHandle, json: Option<String>) -> Result<(), String> {
+    let dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| format!("app_data_dir failed: {e}"))?;
+    storage::write_session(&dir, json.as_deref())
+}
+
+#[tauri::command]
+fn exit_ready(gate: State<'_, lifecycle::ExitGate>) {
+    lifecycle::ui_saved(&gate);
+}
+
 #[tauri::command]
 fn get_active_window() -> ActiveWindowInfo {
     platform::query_active_window()
+}
+
+#[tauri::command]
+fn is_user_busy() -> bool {
+    platform::user_is_busy()
+}
+
+#[tauri::command]
+fn watch_user_return(enabled: bool) {
+    platform::watch_user_return(enabled);
 }
 
 #[tauri::command]
@@ -71,7 +122,7 @@ fn show_overlay(
     app: AppHandle,
     overlay_state: State<'_, Mutex<OverlayState>>,
     payload: Value,
-) -> Result<(), String> {
+) -> Result<u64, String> {
     overlay::show_overlay_bubble(&app, &overlay_state, payload)
 }
 
@@ -79,8 +130,9 @@ fn show_overlay(
 fn dismiss_overlay_bubble(
     app: AppHandle,
     overlay_state: State<'_, Mutex<OverlayState>>,
+    show_id: Option<u64>,
 ) -> Result<(), String> {
-    overlay::dismiss_bubble(&app, &overlay_state)
+    overlay::dismiss_bubble(&app, &overlay_state, show_id)
 }
 
 #[tauri::command]
@@ -103,14 +155,6 @@ fn reset_pet_position(
 }
 
 #[tauri::command]
-fn hide_overlay(
-    app: AppHandle,
-    overlay_state: State<'_, Mutex<OverlayState>>,
-) -> Result<(), String> {
-    overlay::hide_overlay_window(&app, &overlay_state)
-}
-
-#[tauri::command]
 fn overlay_action(app: AppHandle, action: String, target: Option<String>) -> Result<(), String> {
     if action == "open-main" {
         tray::show_main_window(&app);
@@ -126,8 +170,69 @@ fn update_tray(
     tooltip: String,
     labels: TrayLabels,
     has_session: bool,
+    is_paused: Option<bool>,
+    has_nudge: Option<bool>,
 ) -> Result<(), String> {
-    tray::update_tray_state(&app, &tooltip, &labels, has_session)
+    let state = tray::TrayState {
+        has_session,
+        is_paused: is_paused.unwrap_or(false),
+        has_nudge: has_nudge.unwrap_or(false),
+        recent: labels.recent.len().min(tray::MAX_RECENT),
+    };
+    tray::update_tray_state(&app, &tooltip, &labels, state)
+}
+
+/// Turn the global shortcuts on ("ctrl-alt-shift", "ctrl-alt") or off; returns the commands whose
+/// combination Windows refused (another app already has it). Waits on the system thread, so it
+/// runs off the main thread.
+#[tauri::command]
+async fn set_hotkeys(mode: String) -> Vec<String> {
+    let modifiers = hotkeys::modifiers_for(&mode);
+    tauri::async_runtime::spawn_blocking(move || platform::set_hotkeys(modifiers))
+        .await
+        .map(hotkeys::failed_actions)
+        .unwrap_or_default()
+}
+
+/// A Windows notification instead of the pet's bubble (the pet is hidden). Returns false when
+/// Windows won't show it, so the page lets the pet speak. Button clicks come back to the main
+/// window as "toast-action"; a click on the toast itself opens the window.
+#[tauri::command]
+fn show_toast(
+    app: AppHandle,
+    tag: String,
+    title: String,
+    text: String,
+    buttons: Vec<notify::ToastButton>,
+    silent: bool,
+) -> bool {
+    let xml = notify::toast_xml(&title, &text, &buttons, silent);
+    let app_id = app.config().identifier.clone();
+    let handle = app.clone();
+    let since_epoch = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default();
+    let expires_at = notify::windows_time_after(since_epoch, notify::toast_lifetime(&tag));
+    platform::show_toast(&app_id, &tag, &xml, expires_at, move |arguments| {
+        match notify::toast_action(&arguments) {
+            Some(notify::TOAST_OPEN) => tray::show_main_window(&handle),
+            Some(action) => {
+                let _ = handle.emit_to("main", "toast-action", action);
+            }
+            None => {}
+        }
+    })
+}
+
+#[tauri::command]
+fn hide_toast(app: AppHandle, tag: String) {
+    platform::remove_toast(&app.config().identifier, &tag);
+}
+
+/// True when Windows started pop_OUT at sign-in, so the page knows the window stayed hidden.
+#[tauri::command]
+fn launched_at_login() -> bool {
+    platform::is_autostart_launch(std::env::args())
 }
 
 #[tauri::command]
@@ -159,22 +264,29 @@ fn get_shield_status(app: AppHandle) -> Result<ShieldStatus, String> {
     Ok(platform::shield::get_shield_status(&dir))
 }
 
+// The two commands below wait for the UAC prompt and several netsh runs. Plain (sync) commands
+// run on the main thread, which would freeze both windows meanwhile, so these are async and do
+// the waiting on a worker thread.
 #[tauri::command]
-fn apply_os_shield(app: AppHandle, plan: ShieldPlan) -> Result<ShieldApplyResult, String> {
+async fn apply_os_shield(app: AppHandle, plan: ShieldPlan) -> Result<ShieldApplyResult, String> {
     let dir = app
         .path()
         .app_data_dir()
         .map_err(|e| format!("app_data_dir failed: {e}"))?;
-    Ok(platform::shield::apply_os_shield(&dir, plan))
+    tauri::async_runtime::spawn_blocking(move || platform::shield::apply_os_shield(&dir, plan))
+        .await
+        .map_err(|e| format!("shield task failed: {e}"))
 }
 
 #[tauri::command]
-fn clear_os_shield(app: AppHandle) -> Result<ShieldApplyResult, String> {
+async fn clear_os_shield(app: AppHandle) -> Result<ShieldApplyResult, String> {
     let dir = app
         .path()
         .app_data_dir()
         .map_err(|e| format!("app_data_dir failed: {e}"))?;
-    Ok(platform::shield::clear_os_shield(&dir))
+    tauri::async_runtime::spawn_blocking(move || platform::shield::clear_os_shield(&dir))
+        .await
+        .map_err(|e| format!("shield task failed: {e}"))
 }
 
 #[tauri::command]
@@ -215,17 +327,66 @@ fn main() {
     }
 
     tauri::Builder::default()
+        // Registered first: launching pop_OUT again (Start menu, autostart plus a manual start)
+        // hands over to the running copy, which comes to the front, and the new process exits.
+        // Two copies would each have a tray icon, hooks and pet, and overwrite each other's state.
+        .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
+            // Another sign-in launch while already running: stay in the tray.
+            if !platform::is_autostart_launch(&argv) {
+                tray::show_main_window(app);
+            }
+        }))
         .manage(AppPrefs {
             minimize_to_tray: AtomicBool::new(true),
         })
         .manage(Mutex::new(OverlayState::default()))
+        .manage(lifecycle::ExitGate::default())
         .setup(|app| {
+            // Temp files a network-block change cut short left behind (they list blocked sites).
+            // A second copy of the app never gets here: single-instance ends it first.
+            if let Ok(dir) = app.path().app_data_dir() {
+                platform::shield::remove_leftover_files(&dir);
+            }
             tray::init_tray(app.handle())?;
+
+            // The main window starts hidden (tauri.conf.json). Started by hand: show it now.
+            // Started with Windows: stay in the tray; the page says so once (see app.ts).
+            if !platform::is_autostart_launch(std::env::args()) {
+                tray::show_main_window(app.handle());
+            }
 
             // Start zero-polling Win32 foreground & browser-tab event monitor
             let handle = app.handle().clone();
             platform::start_window_monitor(move |info| {
                 let _ = handle.emit_to("main", "win-active-changed", info);
+            });
+
+            // Sleep/wake, shutdown and "user is back" notifications (no polling).
+            let handle = app.handle().clone();
+            platform::start_system_monitor(move |event| match event {
+                SystemEvent::Suspend(at) => {
+                    let _ = handle.emit_to("main", "power-suspend", at);
+                }
+                SystemEvent::Resume(at) => {
+                    let _ = handle.emit_to("main", "power-resume", at);
+                }
+                SystemEvent::UserReturned => {
+                    let _ = handle.emit_to("main", "user-returned", ());
+                }
+                SystemEvent::EndSession => lifecycle::save_before_shutdown(&handle),
+                // Same path as the tray menu: the main window knows what each command does.
+                SystemEvent::Hotkey(action) => {
+                    let _ = handle.emit_to("main", "tray-command", action);
+                }
+                SystemEvent::DisplayChanged => {
+                    let handle = handle.clone();
+                    // Off this thread, and a moment later, so Windows has finished moving things.
+                    std::thread::spawn(move || {
+                        std::thread::sleep(std::time::Duration::from_millis(500));
+                        let state = handle.state::<Mutex<OverlayState>>();
+                        overlay::relayout_after_display_change(&handle, &state);
+                    });
+                }
             });
 
             Ok(())
@@ -234,18 +395,20 @@ fn main() {
             WindowEvent::CloseRequested { api, .. } => {
                 if window.label() == "main" {
                     let prefs = window.state::<AppPrefs>();
+                    api.prevent_close();
                     if prefs.minimize_to_tray.load(Ordering::Relaxed) {
-                        api.prevent_close();
                         let _ = window.hide();
                     } else {
-                        if let Ok(dir) = window.app_handle().path().app_data_dir() {
-                            let _ = platform::shield::clear_os_shield(&dir);
-                        }
-                        window.app_handle().exit(0);
+                        // Quit, but let the UI save the running session first.
+                        lifecycle::request_graceful_exit(window.app_handle());
                     }
                 } else if window.label() == "overlay" {
                     api.prevent_close();
                     let _ = window.hide();
+                    // Hidden outside apply_layout: the next layout must show it again in full.
+                    if let Ok(mut st) = window.state::<Mutex<OverlayState>>().lock() {
+                        st.applied = None;
+                    }
                 }
             }
             WindowEvent::Moved(pos) if window.label() == "overlay" => {
@@ -257,15 +420,24 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             load_state,
             save_state,
+            save_state_forgetting,
+            load_session,
+            save_session,
+            exit_ready,
             get_active_window,
+            is_user_busy,
+            watch_user_return,
             list_running_apps,
             sync_desktop_pet,
             show_overlay,
             dismiss_overlay_bubble,
             set_overlay_expanded,
             reset_pet_position,
-            hide_overlay,
             overlay_action,
+            set_hotkeys,
+            launched_at_login,
+            show_toast,
+            hide_toast,
             update_tray,
             get_autostart,
             set_autostart,

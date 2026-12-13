@@ -4,3 +4,5 @@ extension/dist/
 .DS_Store
 *.log
 android/.kotlin/
+# The GitHub Pages folder that site/tests/build-pages.mjs writes when run with _site
+_site/

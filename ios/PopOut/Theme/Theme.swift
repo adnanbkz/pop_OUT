@@ -14,7 +14,26 @@ struct PopOutPalette: Equatable {
     let onAccent: Color
     let accentContainer: Color
     let danger: Color
+    let onDanger: Color
     let warning: Color
+
+    /// The hex values live in PopOutCore (PaletteSpec), where a test checks their contrast.
+    init(_ spec: PaletteSpec) {
+        isDark = spec.isDark
+        bg = Color(hex: spec.bg)
+        surface = Color(hex: spec.surface)
+        surfaceElevated = Color(hex: spec.surfaceElevated)
+        border = Color(hex: spec.border)
+        textPrimary = Color(hex: spec.textPrimary)
+        textSecondary = Color(hex: spec.textSecondary)
+        textMuted = Color(hex: spec.textMuted)
+        accent = Color(hex: spec.accent)
+        onAccent = Color(hex: spec.onAccent)
+        accentContainer = Color(hex: spec.accentContainer)
+        danger = Color(hex: spec.danger)
+        onDanger = Color(hex: spec.onDanger)
+        warning = Color(hex: spec.warning)
+    }
 }
 
 extension Color {
@@ -27,69 +46,10 @@ extension Color {
 }
 
 enum PopOutPalettes {
-    static let obsidian = PopOutPalette(
-        isDark: true,
-        bg: Color(hex: 0x090C11),
-        surface: Color(hex: 0x11161F),
-        surfaceElevated: Color(hex: 0x18202C),
-        border: Color(hex: 0x232D3D),
-        textPrimary: Color(hex: 0xF3F6FA),
-        textSecondary: Color(hex: 0xA0AEC0),
-        textMuted: Color(hex: 0x6B788A),
-        accent: Color(hex: 0x22C58B),
-        onAccent: Color(hex: 0x041710),
-        accentContainer: Color(hex: 0x123328),
-        danger: Color(hex: 0xF45B69),
-        warning: Color(hex: 0xF5A623)
-    )
-
-    static let paper = PopOutPalette(
-        isDark: false,
-        bg: Color(hex: 0xF6F5F0),
-        surface: Color(hex: 0xFFFFFF),
-        surfaceElevated: Color(hex: 0xEFEDE6),
-        border: Color(hex: 0xE3DFD4),
-        textPrimary: Color(hex: 0x17191C),
-        textSecondary: Color(hex: 0x5A5E66),
-        textMuted: Color(hex: 0x8A8E96),
-        accent: Color(hex: 0x0F8F63),
-        onAccent: Color(hex: 0xFFFFFF),
-        accentContainer: Color(hex: 0xDFF4EC),
-        danger: Color(hex: 0xD93B49),
-        warning: Color(hex: 0xD9820B)
-    )
-
-    static let forest = PopOutPalette(
-        isDark: true,
-        bg: Color(hex: 0x08120D),
-        surface: Color(hex: 0x101F17),
-        surfaceElevated: Color(hex: 0x172C21),
-        border: Color(hex: 0x223D2F),
-        textPrimary: Color(hex: 0xEEF7F1),
-        textSecondary: Color(hex: 0x9BB8A6),
-        textMuted: Color(hex: 0x658270),
-        accent: Color(hex: 0x4ADE80),
-        onAccent: Color(hex: 0x051A0D),
-        accentContainer: Color(hex: 0x163824),
-        danger: Color(hex: 0xF4606D),
-        warning: Color(hex: 0xF5B041)
-    )
-
-    static let sakura = PopOutPalette(
-        isDark: false,
-        bg: Color(hex: 0xFDF6F8),
-        surface: Color(hex: 0xFFFFFF),
-        surfaceElevated: Color(hex: 0xF8EAEF),
-        border: Color(hex: 0xEFD9E0),
-        textPrimary: Color(hex: 0x24161B),
-        textSecondary: Color(hex: 0x6D545E),
-        textMuted: Color(hex: 0x9C838C),
-        accent: Color(hex: 0xD9466E),
-        onAccent: Color(hex: 0xFFFFFF),
-        accentContainer: Color(hex: 0xFCE4EC),
-        danger: Color(hex: 0xC93047),
-        warning: Color(hex: 0xD97706)
-    )
+    static let obsidian = PopOutPalette(.obsidian)
+    static let paper = PopOutPalette(.paper)
+    static let forest = PopOutPalette(.forest)
+    static let sakura = PopOutPalette(.sakura)
 
     static func resolve(_ mode: AppThemeMode, systemScheme: ColorScheme) -> PopOutPalette {
         switch mode {
@@ -119,6 +79,18 @@ extension EnvironmentValues {
     var appLang: Lang {
         get { self[PopOutLangKey.self] }
         set { self[PopOutLangKey.self] = newValue }
+    }
+}
+
+/// The icons a new profile can use.
+let presetIconKeys = ["code", "work", "study", "writing", "bolt"]
+
+/// What VoiceOver says for a profile icon: the built-in profile it stands for, or "Energy".
+/// The symbols' own names are English-only and read like "chevron left forward slash...".
+func presetIconLabelKey(_ iconKey: String) -> String {
+    switch iconKey.lowercased() {
+    case "code", "work", "study", "writing": return "preset_\(iconKey.lowercased())"
+    default: return "preset_icon_bolt"
     }
 }
 

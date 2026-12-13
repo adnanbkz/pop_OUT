@@ -24,10 +24,16 @@
         </intent>
     </queries>
 
+    <!-- No backups and no copy to a new phone: allowBackup (and backup_rules) cover Android 8-11,
+         and the data extraction rules cover Android 12+, where allowBackup only stops cloud backup. -->
     <application
         android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
+        android:enableOnBackInvokedCallback="true"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
+        android:localeConfig="@xml/locales_config"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.PopOut">
@@ -36,6 +42,7 @@
             android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTask"
+            android:configChanges="locale|layoutDirection"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -52,6 +59,18 @@
                 android:value="Runs the user's active focus timer, local UsageStats monitor, and draggable floating companion pet overlay." />
         </service>
 
+        <!-- Quick Settings tile: session state at a glance; a tap opens the app. -->
+        <service
+            android:name=".service.FocusTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_stat_pet"
+            android:label="@string/qs_tile_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
         <service
             android:name=".service.FocusShieldVpnService"
             android:exported="false"
@@ -63,6 +82,21 @@
                 android:name="android.net.VpnService.SUPPORTS_ALWAYS_ON"
                 android:value="false" />
         </service>
+
+        <!-- Compose's text library brings EmojiCompat, which at start-up asks the phone's font
+             provider for an emoji font, and that provider may download one. pop_OUT never asks:
+             emoji are drawn with the phone's own font. The other start-up steps stay.
+             MissingClass: the class arrives with those libraries at run time, where lint can't see it. -->
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            android:exported="false"
+            tools:ignore="MissingClass"
+            tools:node="merge">
+            <meta-data
+                android:name="androidx.emoji2.text.EmojiCompatInitializer"
+                tools:node="remove" />
+        </provider>
 
     </application>
 

@@ -43,6 +43,8 @@ test('brain produces valid mood and zero unreplaced placeholders across all 5 la
     { kind: 'distracted', target: 'YouTube', task: 'Build app', streakNudges: 0, visits: 4, focusedMin: 12 },
     { kind: 'distracted', target: 'Discord', task: 'Build app', streakNudges: 0, visits: 1, focusedMin: 55 },
     { kind: 'back', task: 'Build app', leftMin: 10 },
+    { kind: 'breakOver', task: 'Build app', leftMin: 10 },
+    { kind: 'trayHello' },
     { kind: 'milestone', percent: 50, leftMin: 12, task: 'Build app' },
     { kind: 'done', task: 'Build app', goalMin: 25 },
     { kind: 'test', target: 'YouTube', task: 'Build app' },
@@ -91,4 +93,45 @@ test('motivational bubbles support all 5 languages, custom user phrases, and sma
   const custom = react({ kind: 'motivate', customPhrases: ['  Ship it today!  '] }, 'en', () => 0);
   assert.equal(custom.text, 'Ship it today!');
   assert.equal(custom.mood, 'happy');
+});
+
+test('distraction nudges always auto-hide eventually, as a last resort', () => {
+  for (const lang of ['en', 'zh', 'es', 'ar', 'fr'] as Lang[]) {
+    for (const ev of [
+      { kind: 'distracted', target: 'YouTube', task: 'x', streakNudges: 0, visits: 1, focusedMin: 1 },
+      { kind: 'distracted', target: 'YouTube', task: 'x', streakNudges: 2, visits: 1, focusedMin: 1 },
+      { kind: 'distracted', target: 'YouTube', task: 'x', streakNudges: 0, visits: 4, focusedMin: 1 },
+      { kind: 'distracted', target: 'YouTube', task: 'x', streakNudges: 0, visits: 1, focusedMin: 55 },
+    ] as BrainEvent[]) {
+      const r = react(ev, lang);
+      assert.ok(r.autoHide >= 60, `${lang} nudge should stay readable for a while`);
+      assert.ok(r.autoHide <= 120, `${lang} nudge must not stay forever`);
+    }
+  }
+});
+
+test("the overlay and radar 'allow' buttons say the same thing, and it says 'session'", () => {
+  // Both buttons call allowTargetInSession, which allows the target until the session ends.
+  for (const lang of ['en', 'zh', 'es', 'ar', 'fr'] as Lang[]) {
+    assert.equal(DICT[lang].allowOnce, DICT[lang].radarAllowOnce, `${lang} labels differ`);
+  }
+  assert.match(DICT.en.allowOnce, /session/i);
+  assert.match(DICT.es.allowOnce, /sesión/);
+  assert.match(DICT.fr.allowOnce, /session/);
+  assert.match(DICT.ar.allowOnce, /الجلسة/);
+  assert.match(DICT.zh.allowOnce, /会话/);
+});
+
+test('a nudge with no readable name uses the user language and offers nothing to allow', () => {
+  for (const lang of LANGUAGES.map((l) => l.code)) {
+    const r = react(
+      // A repeat nudge: every language's first two phrases name the target.
+      { kind: 'distracted', target: '', task: 'Report', streakNudges: 1, visits: 1, focusedMin: 0 },
+      lang,
+      () => 0,
+    );
+    assert.equal(r.allowTarget, null);
+    assert.ok(r.text.includes(DICT[lang].thisAppFallback), `${lang}: ${r.text}`);
+    assert.doesNotMatch(lang === 'en' ? '' : r.text, /this app/);
+  }
 });

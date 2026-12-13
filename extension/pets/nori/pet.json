@@ -1,0 +1,19 @@
+{
+  "format": 1,
+  "id": "pop_nori",
+  "name": "Nori",
+  "author": "pop_OUT",
+  "sheet": "sprites.webp",
+  "frameWidth": 256,
+  "frameHeight": 256,
+  "frames": 4,
+  "fps": 6,
+  "pixelated": true,
+  "rows": {
+    "idle": 0,
+    "happy": 1,
+    "alert": 2,
+    "annoyed": 3,
+    "celebrate": 4
+  }
+}

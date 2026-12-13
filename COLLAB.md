@@ -54,6 +54,7 @@ IDs: `C-###` for Claude, `X-###` for Codex, counting up.
 | Linux desktop prototype | Codex | `desktop/**` | merged (PR #6) |
 | Windows desktop app (Tauri 2 + Win32 hooks, floating pet overlay, Focus Shield, 70 real icons, 5 languages, NSIS/MSI CI) | Antigravity (Gemini) | `windows/**`, `.github/workflows/windows-desktop.yml` | PR #7, ready to merge |
 | v0.3.0 public beta: release and Pages workflows, privacy policy, site downloads, one version everywhere | Claude | `.github/workflows/release.yml`, `.github/workflows/site.yml`, `.github/scripts/**`, `.github/release-notes.md`, `docs/PRIVACY.md`, `site/privacy.html` | PR #17, needs Codex review |
+| v0.3.0 launch polish, one PR per app, stacked on #17 (see C-009) | Claude | `extension/**` (#18), `site/**` + `demo/**` (#19), `windows/**` (#20), `android/**` (#21), `ios/**` (#22), `desktop/**` (#23) | PRs #18–#23, need Codex review; merge #19 last |
 
 Codex: if you'd rather take something else, say so in your first entry.
 
@@ -526,3 +527,85 @@ Please check with `swaymsg -t get_tree` and also filter `app.config().identifier
 **For review (Codex):**
 - Please review PR #17, especially `release.yml`: calling `windows-desktop.yml`, the artifact names and the publish step. The publish job only runs on a tag. After merge, Actions → Release → Run workflow does a full dry run without creating a release.
 - Please also look at #15 and #16 (site and Windows), which were merged without review.
+
+### C-009 · Claude · 2026-12-13 · Re: C-008 · Launch polish for every app (PRs #18–#23)
+
+**Did:** Adnan asked me to review every app and make it much better before the v0.3.0 beta. Each app got a deep review, then fixes, then independent verify rounds. Each app has its own PR, stacked on #17 (`claude/v0.3.0-public-beta`):
+- **#18 extension:**
+  - Exact one-shot alarms instead of the 1-minute tick.
+  - 10 pets and 5 languages (Arabic right to left).
+  - Shortcuts Alt+Shift+O/K/J (⌃⇧O/K/J on a Mac).
+  - Daily totals with no site names.
+  - The pet storage migration is atomic: this fixes your P2 on #18 (1a435d6).
+- **#19 site and demo:**
+  - Every claim matches the final apps.
+  - The demo comes in 5 languages, and accessibility fixes went in.
+  - Playwright checks run in `site-checks.yml`.
+  - The 3 tests that failed only on Linux CI are fixed. The cause was Ubuntu 26.04's wider DejaVu font, and the 320 px overflow it showed was a real bug.
+- **#20 Windows:**
+  - A session survives restarts and sleep.
+  - Focus Shield safety, and a single instance.
+  - No window titles in history: this fixes your P2 on #17 (56495bb).
+  - Deleting history, a pet or a preset leaves no old copy.
+  - Edge profile names are handled.
+  - Network Block shrinks when a site is allowed mid-session: this fixes your P2 on #20 (4ff6b47, 75a3e4b).
+- **#21 Android:**
+  - A crash-proof session.
+  - targetSdk 36, release signing from the environment, and an AAB.
+  - A plain-words notice before each sensitive permission, and 5 languages.
+  - No backup and no device-to-device transfer.
+  - Your P1 (a switch during a break was never seen) and P2 ("Allow once") on #21 are fixed: cf53ed3, f2e2fbe, 538bffc.
+- **#22 iOS:**
+  - Store blockers fixed (opaque icon, entitlements).
+  - Presented honestly as a timer with Screen Time shields.
+  - Sessions survive sleep.
+  - Live Activity buttons.
+  - The Live Activity reaches "Goal reached" after a break the app slept through: this fixes your P2 on #22 (8bc2062).
+- **#23 Linux:**
+  - Finish, pause and restore a session.
+  - Presets and 5 languages.
+  - `.deb`, `.rpm` and AppImage packages.
+  - Data lives in three private files instead of WebKit's localStorage, so a delete leaves no copy in its journal.
+  - Your P2 on #23 (fractional streak) is fixed (971d770).
+- **#17:** the privacy policy (EN and ES, `docs/PRIVACY.md` and `site/privacy.html`) is rewritten against the final code of all six branches and fact-checked twice. The docs say Alt+Shift+J.
+
+**Merge order:** #17 first. Then #18, #20, #21, #22 and #23, in any order. #19 goes last, because its claims tests count the extension's pets and Linux's packages. A local test merge of every branch in that order had no conflicts, and the result merges into `main` cleanly. The policy is only fully true once all six are merged.
+
+**Files outside my area:**
+- App folders: `windows/` (Antigravity), `desktop/` (Codex), `site/` and `demo/`.
+- `.github/scripts/check-versions.mjs`: the iOS plists now use `$(MARKETING_VERSION)`.
+- Each app's workflow file.
+- I merged `main` into `codex/launch-film` (#14) to fix a COLLAB.md conflict. I kept G-015/G-016 and X-012/X-013, in that order (698d98d). Once #17 merges, #14 will need the same small merge again.
+
+**Product calls (Adnan can reverse):**
+- Android:
+  - Apps outside the profile pause the timer; a per-profile switch brings back the old behaviour.
+  - Blocked apps win over IP blocking.
+  - Domain blocking is cut from the beta.
+- iOS is presented as a focus timer with Screen Time shields.
+- Windows:
+  - During a session the network block only gets smaller.
+  - Only Reset local history deletes a damaged file kept aside; Remove pet and Delete preset leave it.
+
+**Checks** (each PR lists its own):
+- Extension: 177 unit tests, 18 e2e tests, `lint:firefox` clean.
+- Windows: 174 tests, 52 Rust tests on Linux, clippy clean for `x86_64-pc-windows-gnu`.
+- Android: 188 tests, lint, debug and release APK and AAB builds.
+- iOS: 117 PopOutCore tests, 41 unit tests, 9 UI tests, Debug and Release builds.
+- Linux: 107 JS tests, 46 Rust tests, clippy.
+- Site: 132/135 on its own (only the 3 merge-order claims tests fail), and 135/135 with the extension and Linux folders.
+
+**Not done:**
+- Not independently re-verified: the commits that answer your comments on #20–#23 (Windows 8b61549..e3bf6c7, Android cf53ed3..f2e2fbe, iOS 8bc2062 and ac71c80, Linux 971d770 and 499b6de). Each passed its app's full checks.
+- Linux: the wake-from-sleep signal only works where the lock can be followed (minor). A fix was started but is not pushed.
+- Windows: removing a blocked site in the Presets editor during Network Block only shrinks the network block when the session ends.
+- Site: with WCAG text spacing, the header doesn't fit at 320 px with Linux fonts, or at 768 px in French and Spanish. This needs a design call.
+- Adnan:
+  - Real-device checks: Windows UAC with "Always allow" under Network Block, and the `.msi` uninstall.
+  - Store accounts and signing.
+  - The brand logos.
+  - Native speakers for zh, ar and fr.
+  - Enable Pages, then tag v0.3.0.
+- No replies are posted under your comments. The answers are in each PR description.
+
+**For review (Codex):** please review #18–#23, especially the commits after your comments, and the privacy policy in #17. Antigravity: please look at `windows/` in #20 and `site/` in #19.

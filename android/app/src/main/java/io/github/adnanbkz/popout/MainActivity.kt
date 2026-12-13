@@ -1,6 +1,8 @@
 package io.github.adnanbkz.popout
 
 import android.Manifest
+import android.content.Intent
+import android.content.res.Configuration
 import android.net.VpnService
 import android.os.Build
 import android.os.Bundle
@@ -15,6 +17,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import io.github.adnanbkz.popout.service.AppRuntime
+import io.github.adnanbkz.popout.service.FocusSessionService
 import io.github.adnanbkz.popout.service.PermissionSnapshot
 import io.github.adnanbkz.popout.service.PermissionsHelper
 import io.github.adnanbkz.popout.ui.PopOutApp
@@ -30,6 +33,9 @@ class MainActivity : ComponentActivity() {
         )
     )
 
+    // The blocked app App Shield just sent the user back from, for the "back to focus" card.
+    private var shieldReturnApp by mutableStateOf<String?>(null)
+
     private val notifPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) {
@@ -42,24 +48,25 @@ class MainActivity : ComponentActivity() {
         refreshPermissions()
         val session = AppRuntime.session.value
         if (session.active && PermissionsHelper.isVpnPrepared(this)) {
-            AppRuntime.syncVpnForPreset(this, AppRuntime.activePreset())
+            AppRuntime.syncVpnForPreset(this, AppRuntime.sessionPreset())
         }
     }
 
     private val spritePickerLauncher = registerForActivityResult(
         ActivityResultContracts.GetContent()
     ) { uri ->
-        if (uri != null) {
-            val idx = AppRuntime.state.value.customPets.size + 1
-            AppRuntime.importCustomPet(uri, "Pet $idx")
-        }
+        // Read in the background; the preview dialog then asks before saving.
+        if (uri != null) AppRuntime.beginSpriteImport(this, uri)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         AppRuntime.ensureInit(this)
+        // If the app was killed mid-session, pick the session back up.
+        AppRuntime.resumeRestoredSession(this, startService = true)
         refreshPermissions()
+        readShieldReturn(intent)
 
         setContent {
             var lastDark by remember { mutableStateOf<Boolean?>(null) }
@@ -71,6 +78,8 @@ class MainActivity : ComponentActivity() {
                 onRequestNotificationPermission = { requestNotifications() },
                 onRequestVpnPermission = { requestVpnConsent() },
                 onPickCustomSprite = { spritePickerLauncher.launch("image/*") },
+                shieldReturnApp = shieldReturnApp,
+                onShieldReturnSeen = { shieldReturnApp = null },
                 onThemeDarkChanged = { isDark ->
                     if (lastDark != isDark) {
                         lastDark = isDark
@@ -101,9 +110,43 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    // pop_OUT is single-task, so App Shield's launch arrives here when the app is already open.
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        readShieldReturn(intent)
+    }
+
+    private fun readShieldReturn(intent: Intent?) {
+        if (intent?.getBooleanExtra(FocusSessionService.EXTRA_FROM_SHIELD, false) != true) return
+        shieldReturnApp = intent.getStringExtra(FocusSessionService.EXTRA_SHIELD_APP).orEmpty()
+        // Read once: a later rotation or recreation must not show the card again.
+        intent.removeExtra(FocusSessionService.EXTRA_FROM_SHIELD)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        // Coming back to pop_OUT (for example after granting Usage Access): check right away
+        // instead of waiting for the next scheduled check, so the screen is current.
+        if (AppRuntime.session.value.active) FocusSessionService.nudgeWake(this)
+        // Back in pop_OUT: a "go back to focus" notice has done its job.
+        FocusSessionService.clearNudgeNotice(this)
+    }
+
     override fun onResume() {
         super.onResume()
         refreshPermissions()
+        // The phone's language, or pop_OUT's language in Android's settings, may have changed meanwhile.
+        AppRuntime.syncLanguage(this)
+        // Days older than the kept history go when pop_OUT opens, even if its process stayed alive.
+        AppRuntime.pruneHistory()
+    }
+
+    // Language changes are handled here instead of rebuilding the screen (the UI's text comes from
+    // the app's own tables), so the open tab and anything being typed are kept.
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        AppRuntime.syncLanguage(this)
     }
 
     private fun refreshPermissions() {

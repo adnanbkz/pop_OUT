@@ -13,23 +13,41 @@ import {
   applyOsShield,
   clearOsShield,
   closeOrHideWindow,
+  dismissPetBubble,
   enforceWindowShield,
+  exitReady,
+  forgetSavePending,
   getActiveWindow,
   getShieldStatus,
   getWindowsAutostart,
   hideToTray,
   isTauriEnv,
+  isUserBusy,
   listRunningApps,
+  loadActiveSession,
   loadPersistedState,
   onActiveWindowChanged,
+  onAppExiting,
+  onPowerResume,
+  onPowerSuspend,
+  onUserReturned,
   onOverlayAction,
   onPetMoved,
   onTrayCommand,
   recordAllowedWindow,
   resetDesktopPetPosition,
+  saveActiveSession,
   savePersistedState,
+  savePersistedStateForgetting,
+  watchUserReturn,
   setCompactWindowMode,
   setMinimizeToTrayPref,
+  hideWindowsToast,
+  launchedAtLogin,
+  showMainWindow,
+  onToastAction,
+  showWindowsToast,
+  setGlobalHotkeys,
   setWindowsAutostart,
   showPetOverlay,
   syncDesktopPet,
@@ -37,20 +55,36 @@ import {
 } from '../shared/bridge.ts';
 import {
   allowTargetInSession,
+  checkpointSession,
   computeInsights,
   createSession,
-  evaluateTick,
+  focusForHistoryMs,
   focusScorePercent,
+  forgetSessionHistory,
   liveFocusedMs,
   mergeSessionIntoHistory,
   nextDeadlineMs,
   pauseSession,
+  restoreSession,
   resumeSession,
+  scrubLegacyDistractions,
   secondsUntilNudge,
 } from '../shared/engine.ts';
-import { applyDirection, LANGUAGES, t, type Key } from '../shared/i18n.ts';
-import { defaultPresets, normalizeEntry } from '../shared/match.ts';
+import { applyDirection, fmtMinutes as fmtMinutesIn, LANGUAGES, t, type Key } from '../shared/i18n.ts';
 import {
+  defaultPresets,
+  entriesForDetour,
+  entriesForWindow,
+  normalizeEntry,
+  OTHER_APP_KEY,
+  OTHER_LEGACY_KEY,
+  OTHER_SITE_KEY,
+  presetTreats,
+  teachPreset,
+  type PresetEntries,
+} from '../shared/match.ts';
+import {
+  importErrorText,
   buildPrompt,
   loadBuiltinPets,
   manifestFor,
@@ -61,7 +95,25 @@ import {
   spriteStyle,
   validateManifest,
 } from '../shared/pets.ts';
-import { buildShieldPlan, validateIpOrCidr } from '../shared/shield.ts';
+import { debounce } from '../shared/debounce.ts';
+import type { PreviewPetUi } from './preview-pet.ts';
+import { Evaluator, type EvaluationResult } from '../shared/evaluation.ts';
+import { prefersReducedMotion, shouldWalkIn } from '../shared/motion.ts';
+import { mayShowScheduledMotivation, wantsMotivationTimer } from '../shared/motivation.ts';
+import { needsBusyCheck, planBubble, releaseHeld } from '../shared/quiet.ts';
+import { MAX_TRAY_RECENT, recentToStart, rememberTask, shortTask, withoutMissingPresets } from '../shared/recent.ts';
+import { recapOf, topDetour } from '../shared/timeline.ts';
+import { HOTKEY_MODES, hotkeyModifiers, refusedCombos } from '../shared/hotkeys.ts';
+import { NudgeToastMemory, toastButtons, toastTagFor, type NudgeCloseReason } from '../shared/toast.ts';
+import { keepNudgeMirror, type NudgeMirror } from '../shared/nudge.ts';
+import { createPetSyncer, fmtClock, petTimer } from '../shared/petsync.ts';
+import {
+  restoredSessionShieldPlan,
+  sessionShieldPlan,
+  SHIELD_PLAN_MARGIN_MS,
+  shieldPlanAfterTeaching,
+  validateIpOrCidr,
+} from '../shared/shield.ts';
 import { playChime, setAmbientSound, stopAmbient } from '../shared/sound.ts';
 import type {
   ActiveWindow,
@@ -77,6 +129,8 @@ import type {
   Preset,
   RunningApp,
   Session,
+  ShieldApplyResult,
+  ShieldPlan,
   ShieldStatus,
   StoredPet,
   Theme,
@@ -98,7 +152,6 @@ let compactMode = false;
 let stopConfirmUntil = 0;
 let clearConfirmUntil = 0;
 let sessionDeadlineTimer: number | undefined;
-let scheduledDeadlineAt = 0;
 let visualClockTimer: number | undefined;
 let motivationTimer: number | undefined;
 let lastTraySync = 0;
@@ -113,10 +166,25 @@ let shieldStatus: ShieldStatus = {
   staleRecovery: false,
   isElevated: false,
 };
-let lastShieldInterceptAt = 0;
-let lastShieldInterceptKey = '';
 let shieldNoticeMsg = '';
 let shieldNoticeTimer: number | undefined;
+/** What Windows is being asked to do with the network block right now (UAC prompt, then netsh). */
+type ShieldOp = 'applying' | 'updating' | 'clearing';
+let shieldBusy: ShieldOp | null = null;
+const SHIELD_BUSY_TEXT: Record<ShieldOp, Key> = {
+  applying: 'shieldApplying',
+  updating: 'shieldUpdating',
+  clearing: 'shieldClearing',
+};
+/** Network-block changes run one after another, never two UAC prompts at once. */
+let shieldQueue: Promise<unknown> = Promise.resolve();
+/** One-off notice shown above the views until the user dismisses it. */
+let appNotice: { key: Key; vars?: Record<string, string | number> } | null = null;
+let lastSessionSaveAt = 0;
+/** Whether the one-shot "mouse moved" watch is armed (only while the session is idle). */
+let watchingReturn = false;
+/** Between event-driven checkpoints (status changes, nudges, pauses) save at most once a minute. */
+const SESSION_CHECKPOINT_MS = 60_000;
 
 function allPets(): StoredPet[] {
   return [...builtinPets, ...state.customPets];
@@ -136,21 +204,8 @@ function applyTheme(): void {
   document.documentElement.dataset.theme = resolvedTheme();
 }
 
-function fmtClock(ms: number): string {
-  const total = Math.max(0, Math.floor(ms / 1000));
-  const h = Math.floor(total / 3600);
-  const m = Math.floor((total % 3600) / 60);
-  const s = total % 60;
-  const mm = String(m).padStart(2, '0');
-  const ss = String(s).padStart(2, '0');
-  return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
-}
-
 function fmtMinutes(min: number): string {
-  if (min < 60) return `${min}${t(state.settings.lang, 'minutesShort')}`;
-  const h = Math.floor(min / 60);
-  const m = min % 60;
-  return m > 0 ? `${h}h ${m}m` : `${h}h`;
+  return fmtMinutesIn(state.settings.lang, min);
 }
 
 function moodForSession(s: Session | null): Mood {
@@ -169,6 +224,71 @@ function setPetEl(el: HTMLElement, pet: StoredPet, mood: Mood, size: number): vo
 
 async function persist(): Promise<void> {
   await savePersistedState(state);
+  // While a deletion is not saved yet, every save is a forgetting one: this one may have done it.
+  hideForgetNoticeOnceSaved();
+}
+
+/**
+ * Save right after the user deleted something. A plain save keeps the previous state.json as a
+ * backup, so the deleted data would stay on disk; this one leaves no older copy behind.
+ * `dropDamagedCopies`: Reset local history also deletes damaged files kept aside.
+ * If it fails (disk full, the file held by another program), the user is told instead of the
+ * click silently stopping halfway; every later save tries it again, and so does Quit. Returns
+ * whether it worked.
+ */
+async function persistForgetting(dropDamagedCopies = false): Promise<boolean> {
+  try {
+    await savePersistedStateForgetting(state, dropDamagedCopies);
+  } catch {
+    appNotice = { key: 'forgetSaveFailed' };
+    renderAppNotice();
+    return false;
+  }
+  hideForgetNoticeOnceSaved();
+  return true;
+}
+
+function hideForgetNoticeOnceSaved(): void {
+  if (appNotice?.key !== 'forgetSaveFailed' || forgetSavePending()) return;
+  appNotice = null;
+  renderAppNotice();
+}
+
+/**
+ * Dragging the pet reports a new position for every step of the mouse. Saving state.json (with
+ * any imported pet images in it) for each one meant dozens of full rewrites per drag; now it's
+ * saved once, half a second after the pet stops moving.
+ */
+const persistPetPosition = debounce(persist, 500);
+
+/**
+ * Save the running session to its own small file, so a crash, reboot or update can resume it.
+ * `force` for real changes (status, nudge, pause); otherwise at most once a minute. Either way it
+ * only runs when the session is evaluated, which is already event-driven.
+ */
+function saveSessionCheckpoint(force: boolean): void {
+  const now = Date.now();
+  if (!force && now - lastSessionSaveAt < SESSION_CHECKPOINT_MS) return;
+  lastSessionSaveAt = now;
+  void writeSession(session && !session.done ? session : null);
+}
+
+/**
+ * Save the running session (null clears it), noting whether its network block is on now: Quit
+ * removes the block, and the next launch turns it back on only if it was on.
+ */
+function writeSession(s: Session | null): Promise<void> {
+  return saveActiveSession(s, shieldStatus.osActive);
+}
+
+/** Add a finished (or abandoned) session to history and clear its checkpoint. */
+async function bankIntoHistory(s: Session, completed: boolean, at: number): Promise<void> {
+  state.history = mergeSessionIntoHistory(state.history, s, completed, at);
+  // Saved together with history, so a crash before the checkpoint is cleared can't count it twice.
+  state.lastBankedSessionStart = s.startedAt;
+  await persist();
+  lastSessionSaveAt = Date.now();
+  await writeSession(null);
 }
 
 // ==================== HOROLOGICAL 60-TICK WATCH BEZEL ====================
@@ -206,6 +326,10 @@ function applyTranslations(): void {
   document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('[data-i18n-placeholder]').forEach((el) => {
     const key = el.dataset.i18nPlaceholder as Key;
     el.placeholder = t(lang, key);
+  });
+  // Buttons that show only an icon still need a name screen readers can say.
+  document.querySelectorAll<HTMLElement>('[data-i18n-aria]').forEach((el) => {
+    el.setAttribute('aria-label', t(lang, el.dataset.i18nAria as Key));
   });
 
   const info = LANGUAGES.find((l) => l.code === lang) ?? LANGUAGES[0];
@@ -256,18 +380,11 @@ function renderAmbientPills(): void {
 
 // ==================== FLOATING DRAGGABLE DESKTOP PET ====================
 
-function buildDesktopPetState(now: number): DesktopPetState {
-  const pet = currentPet();
+function buildDesktopPetState(now: number, pet: StoredPet): DesktopPetState {
   const hasSession = Boolean(session && !session.done);
-  let timerText = '';
-  if (session) {
-    const live = liveFocusedMs(session, now);
-    const goal = session.goalMin * 60_000;
-    timerText = session.done ? '✓' : fmtClock(Math.max(0, goal - live));
-  }
   return {
     visible: state.settings.desktopPetEnabled,
-    pet,
+    petId: pet.manifest.id,
     mood: moodForSession(session),
     lang: state.settings.lang,
     theme: resolvedTheme(),
@@ -275,42 +392,30 @@ function buildDesktopPetState(now: number): DesktopPetState {
     petSize: state.settings.petSize,
     petPosition: state.settings.petPosition,
     status: session ? (session.done ? 'focus' : session.status) : 'ready',
-    timerText,
+    timer: petTimer(session, now, state.settings.idleMinutes),
     hasSession,
     isPaused: session?.status === 'paused',
     soundEnabled: state.settings.soundEnabled,
   };
 }
 
-let lastPetSyncHash = '';
+/** Sends the pet a snapshot only when something it shows changed (it counts its timer itself). */
+const petSyncer = createPetSyncer((petState) => void syncDesktopPet(petState));
+
 function pushDesktopPetSync(force = false): void {
   const pet = currentPet();
   if (!pet) return;
-  const petState = buildDesktopPetState(Date.now());
-  const hash = JSON.stringify([
-    petState.visible,
-    petState.pet.manifest.id,
-    petState.mood,
-    petState.lang,
-    petState.theme,
-    petState.corner,
-    petState.petSize,
-    petState.status,
-    petState.timerText,
-    petState.hasSession,
-    petState.isPaused,
-    petState.soundEnabled,
-  ]);
-  if (!force && hash === lastPetSyncHash) return;
-  lastPetSyncHash = hash;
-  void syncDesktopPet(petState);
+  petSyncer.push(buildDesktopPetState(Date.now(), pet), pet, force);
 }
 
 async function setDesktopPetEnabled(enabled: boolean): Promise<void> {
   state.settings.desktopPetEnabled = enabled;
+  // The pet speaks again, so a nudge notification still up goes: kept, it would swallow every
+  // later "welcome back", and its buttons would answer a nudge pop_OUT no longer follows.
+  if (enabled && nudgeToast.close('over')) void hideWindowsToast('nudge');
   await persist();
   renderDesktopPetControls();
-  scheduleMotivationTimer();
+  syncMotivationTimer();
   pushDesktopPetSync(true);
 }
 
@@ -323,7 +428,7 @@ async function setDesktopPetSize(size: PetSize): Promise<void> {
 
 async function handleResetPetPosition(): Promise<void> {
   state.settings.petPosition = null;
-  previewPetPos = null;
+  // In the browser preview this also moves the stand-in pet back (popout:preview-pet-reset).
   const pos = await resetDesktopPetPosition(state.settings.overlayCorner, state.settings.petSize);
   if (pos) state.settings.petPosition = pos;
   await persist();
@@ -359,14 +464,216 @@ function renderDesktopPetControls(): void {
   }
 }
 
-async function triggerOverlayEvent(event: BrainEvent): Promise<void> {
+/** The distraction nudge still on screen, if any (id null in browser preview mode). */
+let openNudge: { id: number | null } | null = null;
+
+/**
+ * The nudge notification on screen (the pet is hidden): a distraction nudge or an Instant Shield
+ * one, which share the same notification. What it is about (for its buttons), and which kind it
+ * is, so it's taken back at the right time (see NudgeToastMemory.close).
+ */
+const nudgeToast = new NudgeToastMemory();
+
+/**
+ * Close a nudge the user has already acted on (went back to work through Alt-Tab or the
+ * taskbar, paused, or ended the session). Nudges don't auto-close quickly, so without this the
+ * pet could stay in the middle of the screen. Rust ignores the id if that bubble is gone.
+ * Just being back at work (`back`) leaves an Instant Shield notification up.
+ */
+function closeOpenNudge(reason: NudgeCloseReason = 'answered'): void {
+  if (nudgeToast.close(reason)) void hideWindowsToast('nudge');
+  if (!openNudge) return;
+  const { id } = openNudge;
+  openNudge = null;
+  void dismissPetBubble(id);
+}
+
+/** Take every pop_OUT notification away (quitting, or Windows is shutting down). */
+async function clearWindowsToasts(): Promise<void> {
+  nudgeToast.removed();
+  await Promise.all([hideWindowsToast('nudge'), hideWindowsToast('news')]);
+}
+
+/** The nudge shown in the main window and the tray too (see nudge.ts). */
+let nudgeMirror: NudgeMirror | null = null;
+/** Focus moved to the copy once already, the first time the main window came to the front. */
+let nudgeMirrorFocused = false;
+
+function setNudgeMirror(next: NudgeMirror | null): void {
+  if (next === nudgeMirror) return;
+  nudgeMirror = next;
+  nudgeMirrorFocused = false;
+  renderNudgeBanner();
+  syncTray(Date.now(), true);
+}
+
+/** The user answered the nudge (main window, tray or the pet), or is back at work: close it everywhere. */
+function answerNudge(reason: NudgeCloseReason = 'answered'): void {
+  closeOpenNudge(reason);
+  setNudgeMirror(null);
+}
+
+function renderNudgeBanner(): void {
+  const banner = $('nudgeBanner');
+  const mirror = nudgeMirror;
+  if (!mirror) {
+    banner.hidden = true;
+    return;
+  }
+  const lang = state.settings.lang;
+  $('nudgeBannerText').textContent = mirror.text;
+  const button = (label: string, cls: string, onClick: () => void) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = cls;
+    b.textContent = label;
+    b.onclick = onClick;
+    return b;
+  };
+  const actions = [button(t(lang, 'backToWork'), 'btn-solid sm', answerNudge)];
+  if (mirror.offerBreak) actions.push(button(t(lang, 'break5'), 'btn-soft sm', handleBreak5));
+  const target = mirror.allowTarget;
+  if (target) {
+    actions.push(
+      button(t(lang, 'allowOnce'), 'btn-soft sm', () => {
+        answerNudge();
+        handleAllowTarget(target);
+      }),
+    );
+    if (mirror.alwaysAllowLabel) {
+      actions.push(
+        button(mirror.alwaysAllowLabel, 'btn-soft sm', () => {
+          answerNudge();
+          void handleAlwaysAllow(target);
+        }),
+      );
+    }
+  }
+  $('nudgeBannerActions').replaceChildren(...actions);
+  banner.hidden = false;
+}
+
+/** Coming to the main window with a nudge waiting: move focus to it once, so it is read out. */
+function focusNudgeOnArrival(): void {
+  if (!nudgeMirror || nudgeMirrorFocused || document.hidden) return;
+  nudgeMirrorFocused = true;
+  $('nudgeBanner').focus();
+}
+
+/**
+ * What "Always allow in {preset}" would add for the nudge on screen: the app's .exe or the site's
+ * keyword, never a window title (see entriesForWindow). Memory only.
+ */
+let nudgeLearn: { target: string; presetId: string; entries: PresetEntries } | null = null;
+
+/** Preset names can be long; the button has to fit in the pet's bubble. */
+function shortPresetName(name: string): string {
+  return name.length > 18 ? `${name.slice(0, 17).trimEnd()}…` : name;
+}
+
+/** For a nudge about something the preset could learn, remember what to add; returns the button label. */
+function prepareAlwaysAllow(event: BrainEvent, allowTarget: string | null): string | null {
+  if ((event.kind !== 'distracted' && event.kind !== 'blocked') || !allowTarget || !session) return null;
+  const preset = state.settings.presets.find((p) => p.id === session?.presetId);
+  const entries = entriesForWindow(session.currentProcess, session.currentTitle, preset);
+  if (!preset || !entries) {
+    nudgeLearn = null;
+    return null;
+  }
+  nudgeLearn = { target: allowTarget, presetId: preset.id, entries };
+  return t(state.settings.lang, 'alwaysAllowIn', { preset: shortPresetName(preset.name) });
+}
+
+/** "Always allow in {preset}": add the app or site to the preset for good, then re-check the window. */
+async function handleAlwaysAllow(target: string): Promise<void> {
+  const learn = nudgeLearn;
+  const idx = learn ? state.settings.presets.findIndex((p) => p.id === learn.presetId) : -1;
+  if (!learn || learn.target !== target || idx < 0) {
+    // Nothing to learn (an older nudge, or the preset is gone): still allow it for this session.
+    handleAllowTarget(target);
+    return;
+  }
+  nudgeLearn = null;
+  state.settings.presets[idx] = teachPreset(state.settings.presets[idx], learn.entries, 'allow');
+  await afterPresetTaught();
+}
+
+/** A preset changed from a nudge or from Insights: save, redraw, and re-check a running session. */
+async function afterPresetTaught(): Promise<void> {
+  renderPresetsView();
+  renderInsights();
+  await autoSavePresets();
+  if (session && !session.done) {
+    void runEvaluationStep(true);
+    void narrowOsShieldToPreset();
+  }
+}
+
+/** The block to put in place of the network block now on, for the running session's preset as it is now. */
+function narrowedShieldPlan(): ShieldPlan | null {
+  if (!session || session.done || !shieldBelongsToSession()) return null;
+  const preset = state.settings.presets.find((p) => p.id === session?.presetId);
+  if (!preset) return null;
+  const leftMs = Math.max(0, session.goalMin * 60_000 - session.focusedMs);
+  return shieldPlanAfterTeaching(shieldStatus, preset, Date.now() + leftMs + SHIELD_PLAN_MARGIN_MS);
+}
+
+/**
+ * Allowing a site during a Network Block session ("Always allow", "It's work") changes the
+ * window check at once, but the hosts file and firewall still block it. Changing them needs admin
+ * rights, so Windows asks again, as at Start and Stop. If the user says no (or it fails), the
+ * block stays exactly as it was until the session ends, and the banner says so.
+ */
+async function narrowOsShieldToPreset(): Promise<void> {
+  // While Windows is still busy (the Start prompt, say), the block it ends up with is only known
+  // afterwards: queue the check behind it rather than decide now.
+  if (shieldBusy === null && !narrowedShieldPlan()) return;
+  const res = await runShieldOp('updating', async () => {
+    // Worked out again when its turn comes: a change queued before it may already have done it.
+    const plan = narrowedShieldPlan();
+    if (!plan) return { ok: true, cancelled: false, message: 'Nothing to change', status: shieldStatus };
+    // Nothing left to block: remove the block (an empty plan would change nothing).
+    return plan.domains.length > 0 || plan.ips.length > 0 ? applyOsShield(plan) : clearOsShield();
+  });
+  if (!res.ok) {
+    showTemporaryShieldNotice(t(state.settings.lang, res.cancelled ? 'shieldUpdateCancelled' : 'shieldUpdateFailed'));
+  }
+}
+
+/** A cheerful bubble kept for later because Windows said the user was busy (see quiet.ts). */
+let heldBubble: BrainEvent | null = null;
+
+interface BubbleOptions {
+  /** The user asked for it ("Say one now", the test pop): it shows whatever is on screen. */
+  userAsked?: boolean;
+  /** Already known, so Windows isn't asked twice. */
+  busy?: boolean;
+}
+
+async function triggerOverlayEvent(event: BrainEvent, opts: BubbleOptions = {}): Promise<void> {
   const pet = currentPet();
   if (!pet) return;
+  const wantsWalk = shouldWalkIn(event.kind, state.settings.walkOnDistraction, prefersReducedMotion());
+  // Presentation, full-screen game or video, lock screen: good news waits, nudges don't walk.
+  const busy =
+    opts.busy ?? (!opts.userAsked && needsBusyCheck(event.kind, wantsWalk) ? await isUserBusy() : false);
+  const plan = planBubble(event.kind, busy, opts.userAsked === true);
+  if (plan.hold) heldBubble = event;
+  if (!plan.show) {
+    // A skipped "welcome back" still means the nudge it would have replaced is answered.
+    if (event.kind === 'back') answerNudge('back');
+    return;
+  }
+  // The nudge came as a Windows notification: "welcome back" just takes a distraction nudge away
+  // (no pop-out). An Instant Shield notification stays up so the user can read it. Only while the
+  // pet is hidden: once it is shown, it says "welcome back" itself.
+  if (event.kind === 'back' && !state.settings.desktopPetEnabled && nudgeToast.isOpen()) {
+    answerNudge('back');
+    return;
+  }
   const reaction = react(event, state.settings.lang);
-  const walkIn = Boolean(
-    state.settings.walkOnDistraction &&
-      (event.kind === 'distracted' || event.kind === 'blocked' || event.kind === 'test'),
-  );
+  const walkIn = wantsWalk && plan.allowWalk;
+  const alwaysAllowLabel = prepareAlwaysAllow(event, reaction.allowTarget);
   const kind: OverlayPayload['kind'] =
     event.kind === 'motivate'
       ? 'motivate'
@@ -376,7 +683,11 @@ async function triggerOverlayEvent(event: BrainEvent): Promise<void> {
           ? 'done'
           : event.kind === 'back'
             ? 'back'
-            : 'nudge';
+            : event.kind === 'breakOver'
+              ? 'breakOver'
+              : event.kind === 'trayHello'
+                ? 'hello'
+                : 'nudge';
 
   const payload: OverlayPayload = {
     text: reaction.text,
@@ -388,360 +699,117 @@ async function triggerOverlayEvent(event: BrainEvent): Promise<void> {
     petSize: state.settings.petSize,
     offerBreak: reaction.offerBreak,
     allowTarget: reaction.allowTarget,
+    alwaysAllowLabel,
     autoHide: reaction.autoHide,
     soundEnabled: state.settings.soundEnabled,
     walkIn,
     kind,
   };
-  await showPetOverlay(payload);
+  // With the pet hidden, Windows says it (if it will); otherwise the pet pops out as always.
+  const toastTag = toastTagFor(event.kind, state.settings.desktopPetEnabled);
+  const asToast =
+    toastTag !== null &&
+    (await showWindowsToast(
+      toastTag,
+      pet.manifest.name,
+      reaction.text,
+      toastButtons(reaction, state.settings.lang),
+      !state.settings.soundEnabled,
+    ));
+  const showId = asToast ? null : await showPetOverlay(payload);
+  // A distraction nudge stays up until the user is back, answers, pauses or stops; a Shield
+  // notification until they answer, pause or stop (or a newer nudge replaces it).
+  if (asToast) nudgeToast.shown(toastTag, event.kind, reaction);
+  // Any new bubble replaces the previous one; only a distraction nudge needs closing later.
+  openNudge = event.kind === 'distracted' && !asToast ? { id: showId } : null;
+  if (event.kind === 'distracted') {
+    setNudgeMirror({
+      text: reaction.text,
+      offerBreak: reaction.offerBreak,
+      allowTarget: reaction.allowTarget,
+      alwaysAllowLabel,
+    });
+  } else if (event.kind === 'back' || event.kind === 'done') {
+    setNudgeMirror(null);
+  }
   if (!isTauriEnv()) {
     const chime =
       event.kind === 'done'
         ? 'done'
         : event.kind === 'milestone'
           ? 'milestone'
-          : event.kind === 'back' || event.kind === 'motivate'
+          : event.kind === 'back' || event.kind === 'motivate' || event.kind === 'breakOver'
             ? 'back'
             : 'nudge';
     playChime(chime, state.settings.soundEnabled);
   }
 }
 
-async function triggerMotivationalBubble(): Promise<void> {
-  if (!state.settings.desktopPetEnabled) return;
-  if (session && (session.status === 'distracted' || session.status === 'idle' || session.status === 'paused')) {
-    return;
-  }
-  await triggerOverlayEvent({
-    kind: 'motivate',
-    customPhrases: state.settings.motivationPhrases,
-  });
+/**
+ * A cheerful line from the pet. Asked for by the user ("Say one now", the pet's menu): always.
+ * From the timer: only while focus time is counted and nothing is full screen (see motivation.ts).
+ */
+async function triggerMotivationalBubble(source: 'user' | 'timer'): Promise<void> {
+  if (source === 'timer' && !mayShowScheduledMotivation(state.settings, session)) return;
+  await triggerOverlayEvent(
+    { kind: 'motivate', customPhrases: state.settings.motivationPhrases },
+    { userAsked: source === 'user' },
+  );
 }
 
-function scheduleMotivationTimer(): void {
-  if (motivationTimer !== undefined) {
+/** At a check while focus time is counted: show the bubble held during a busy moment, if it's over. */
+async function releaseHeldBubble(): Promise<void> {
+  const next = releaseHeld(heldBubble, session);
+  if (!next.show) {
+    if (!next.keep) heldBubble = null;
+    return;
+  }
+  if (await isUserBusy()) return;
+  heldBubble = null;
+  await triggerOverlayEvent(next.show, { busy: false });
+}
+
+/** Arm the motivation timer while a session runs, stop it otherwise. Called on every status change. */
+function syncMotivationTimer(): void {
+  const want = wantsMotivationTimer(state.settings, session);
+  if (!want && motivationTimer !== undefined) {
     clearTimeout(motivationTimer);
     motivationTimer = undefined;
+  } else if (want && motivationTimer === undefined) {
+    motivationTimer = window.setTimeout(() => {
+      motivationTimer = undefined;
+      void triggerMotivationalBubble('timer');
+      syncMotivationTimer();
+    }, state.settings.motivationIntervalMin * 60_000);
   }
-  const mins = state.settings.motivationIntervalMin;
-  if (!state.settings.desktopPetEnabled || !mins || mins <= 0) return;
-  motivationTimer = window.setTimeout(() => {
-    motivationTimer = undefined;
-    void triggerMotivationalBubble();
-    scheduleMotivationTimer();
-  }, mins * 60_000);
 }
 
-// ---------- Interactive Freely-Draggable Preview Desktop Pet (Browser Mode) ----------
-
-let previewPetPos: { x: number; y: number } | null = null;
-let previewHomePos: { x: number; y: number } | null = null;
-let previewAwayFromHome = false;
-let previewWalking = false;
-let previewFacing: 'left' | 'right' | null = null;
-let previewWalkTimer: number | undefined;
-let previewBubblePayload: OverlayPayload | null = null;
-let previewBubbleTimer: number | undefined;
-let previewQuickMenuOpen = false;
-let previewPatMoodUntil = 0;
-let previewPetDragging = false;
-let previewPetState: DesktopPetState | null = null;
-
-function previewPetPixels(sz: PetSize): number {
-  return sz === 'sm' ? 68 : sz === 'lg' ? 116 : 92;
+/** The interval changed: start counting again with the new one. */
+function restartMotivationTimer(): void {
+  clearTimeout(motivationTimer);
+  motivationTimer = undefined;
+  syncMotivationTimer();
 }
 
-function dismissPreviewBubbleAndWalkHome(): void {
-  previewBubblePayload = null;
-  clearTimeout(previewBubbleTimer);
-  if (previewAwayFromHome && previewHomePos && previewPetPos) {
-    const home = { ...previewHomePos };
-    previewFacing = home.x < previewPetPos.x ? 'left' : 'right';
-    previewWalking = true;
-    previewPetPos = home;
-    previewAwayFromHome = false;
-    renderPreviewDesktopPet(true);
-    clearTimeout(previewWalkTimer);
-    previewWalkTimer = window.setTimeout(() => {
-      previewWalking = false;
-      previewFacing = null;
-      renderPreviewDesktopPet(false);
-    }, 700);
-    return;
-  }
-  renderPreviewDesktopPet(false);
-}
+// ---------- Browser preview: the stand-in desktop pet (src/ui/preview-pet.ts) ----------
 
-function defaultPreviewPetPos(corner: OverlayCorner, px: number): { x: number; y: number } {
-  const margin = 18;
-  const w = window.innerWidth;
-  const h = window.innerHeight;
-  const x = corner.endsWith('left') ? margin : Math.max(margin, w - px - margin);
-  const y = corner.startsWith('top') ? 54 : Math.max(54, h - px - 34);
-  return { x, y };
-}
+let previewPetUi: PreviewPetUi | null = null;
 
-function renderPreviewDesktopPet(glide = false): void {
-  if (isTauriEnv()) return;
-  const mount = $('previewOverlayMount');
-  const st = previewPetState;
-  const shouldShow = Boolean(st?.visible || previewBubblePayload || previewWalking);
-  if (!st || !shouldShow) {
-    mount.replaceChildren();
-    return;
-  }
-
-  const px = previewPetPixels(st.petSize);
-  if (!previewPetPos) {
-    previewPetPos = defaultPreviewPetPos(st.corner, px);
-    previewHomePos = { ...previewPetPos };
-  }
-  const maxX = Math.max(8, window.innerWidth - px - 8);
-  const maxY = Math.max(46, window.innerHeight - px - 28);
-  previewPetPos.x = Math.max(8, Math.min(maxX, previewPetPos.x));
-  previewPetPos.y = Math.max(46, Math.min(maxY, previewPetPos.y));
-
-  const onRightHalf = previewPetPos.x + px / 2 >= window.innerWidth / 2;
-  const nearTop = previewPetPos.y < 140;
-  const side: 'left' | 'right' = onRightHalf ? 'left' : 'right';
-  const vertical: 'bottom' | 'top' = nearTop ? 'top' : 'bottom';
-
-  let dock = document.getElementById('previewPetDock');
-  if (!dock) {
-    dock = document.createElement('div');
-    dock.id = 'previewPetDock';
-    dock.className = 'preview-pet-dock';
-    mount.replaceChildren(dock);
-  }
-  dock.classList.toggle('walking-glide', glide || previewWalking);
-  dock.dataset.side = side;
-  dock.dataset.vertical = vertical;
-
-  // Position dock anchored strictly to pet's top-left (previewPetPos.x, previewPetPos.y)
-  const dockContent: HTMLElement[] = [];
-
-  if (previewBubblePayload) {
-    const bp = previewBubblePayload;
-    const bubble = document.createElement('div');
-    bubble.className = 'preview-bubble';
-    const p = document.createElement('p');
-    p.textContent = bp.text;
-
-    const row = document.createElement('div');
-    row.className = 'row';
-    const okBtn = document.createElement('button');
-    okBtn.type = 'button';
-    okBtn.className = 'btn-solid';
-    okBtn.textContent = bp.offerBreak ? t(bp.lang, 'backToWork') : t(bp.lang, 'ok');
-    okBtn.onclick = () => {
-      dismissPreviewBubbleAndWalkHome();
-    };
-    row.append(okBtn);
-
-    if (bp.offerBreak) {
-      const brk = document.createElement('button');
-      brk.type = 'button';
-      brk.className = 'btn-soft';
-      brk.textContent = t(bp.lang, 'break5');
-      brk.onclick = () => {
-        handleBreak5();
-        dismissPreviewBubbleAndWalkHome();
-      };
-      row.append(brk);
-    }
-    if (bp.allowTarget) {
-      const allow = document.createElement('button');
-      allow.type = 'button';
-      allow.className = 'btn-soft';
-      allow.textContent = t(bp.lang, 'allowOnce');
-      allow.onclick = () => {
-        if (bp.allowTarget) handleAllowTarget(bp.allowTarget);
-        dismissPreviewBubbleAndWalkHome();
-      };
-      row.append(allow);
-    }
-
-    bubble.append(p, row);
-    dockContent.push(bubble);
-  } else if (previewQuickMenuOpen) {
-    const menu = document.createElement('div');
-    menu.className = 'preview-qmenu';
-    const motBtn = document.createElement('button');
-    motBtn.type = 'button';
-    motBtn.textContent = t(st.lang, 'petMenuMotivate');
-    motBtn.onclick = () => {
-      previewQuickMenuOpen = false;
-      void triggerMotivationalBubble();
-    };
-    menu.append(motBtn);
-    if (st.hasSession) {
-      const pauseBtn = document.createElement('button');
-      pauseBtn.type = 'button';
-      pauseBtn.textContent = st.isPaused ? t(st.lang, 'resume') : t(st.lang, 'pause');
-      pauseBtn.onclick = () => {
-        previewQuickMenuOpen = false;
-        handleTogglePause();
-      };
-      menu.append(pauseBtn);
-    }
-    const resetBtn = document.createElement('button');
-    resetBtn.type = 'button';
-    resetBtn.textContent = t(st.lang, 'petMenuReset');
-    resetBtn.onclick = () => {
-      previewQuickMenuOpen = false;
-      void handleResetPetPosition();
-    };
-    const hideBtn = document.createElement('button');
-    hideBtn.type = 'button';
-    hideBtn.className = 'danger';
-    hideBtn.textContent = t(st.lang, 'petMenuHide');
-    hideBtn.onclick = () => {
-      previewQuickMenuOpen = false;
-      void setDesktopPetEnabled(false);
-    };
-    menu.append(resetBtn, hideBtn);
-    dockContent.push(menu);
-  }
-
-  const col = document.createElement('div');
-  col.className = 'preview-pet-col';
-  const hearts = document.createElement('div');
-  hearts.className = 'preview-pet-hearts';
-  const actor = document.createElement('div');
-  actor.className =
-    'preview-pet-actor' +
-    (previewPetDragging ? ' dragging' : '') +
-    (previewWalking ? ' walking' : '');
-  if (previewFacing) actor.dataset.facing = previewFacing;
-  actor.title = t(st.lang, 'petDragHint');
-
-  const sprite = document.createElement('div');
-  sprite.className = 'pet-sprite';
-  const activeMood: Mood = previewWalking
-    ? 'alert'
-    : previewBubblePayload
-      ? previewBubblePayload.mood
-      : Date.now() < previewPatMoodUntil
-        ? 'happy'
-        : st.mood;
-  sprite.setAttribute('style', spriteStyle(st.pet.manifest, st.pet.sheetUrl, activeMood, px));
-  actor.append(sprite);
-  col.append(hearts, actor);
-
-  if (st.hasSession && st.timerText) {
-    const pill = document.createElement('div');
-    pill.className = 'preview-pet-timer';
-    const dot = document.createElement('span');
-    dot.className = 'dot';
-    dot.dataset.status = st.status;
-    const tm = document.createElement('span');
-    tm.textContent = st.timerText;
-    pill.append(dot, tm);
-    col.append(pill);
-  }
-
-  // Drag & pat interaction on the preview pet
-  const attachDrag = (el: HTMLElement) => {
-    el.onpointerdown = (e) => {
-      if (e.button !== 0) return;
-      e.preventDefault();
-      const startX = e.clientX;
-      const startY = e.clientY;
-      const origX = previewPetPos?.x ?? 0;
-      const origY = previewPetPos?.y ?? 0;
-      let moved = false;
-
-      const onMove = (ev: PointerEvent) => {
-        const dx = ev.clientX - startX;
-        const dy = ev.clientY - startY;
-        if (!moved && Math.hypot(dx, dy) > 4) {
-          moved = true;
-          previewPetDragging = true;
-          actor.classList.add('dragging');
-        }
-        if (moved) {
-          previewPetPos = {
-            x: Math.max(8, Math.min(window.innerWidth - px - 8, origX + dx)),
-            y: Math.max(46, Math.min(window.innerHeight - px - 28, origY + dy)),
-          };
-          positionPreviewDock(dock!, px);
-        }
-      };
-
-      const onUp = () => {
-        window.removeEventListener('pointermove', onMove);
-        window.removeEventListener('pointerup', onUp);
-        previewPetDragging = false;
-        actor.classList.remove('dragging');
-        if (!moved) {
-          if (previewQuickMenuOpen) {
-            previewQuickMenuOpen = false;
-            renderPreviewDesktopPet();
-          } else {
-            previewPatMoodUntil = Date.now() + 2200;
-            playChime('back', st.soundEnabled);
-            renderPreviewDesktopPet();
-            const liveActor = document.querySelector<HTMLElement>('.preview-pet-actor');
-            const liveHearts = document.querySelector<HTMLElement>('.preview-pet-hearts');
-            liveActor?.classList.add('patted');
-            if (liveHearts) {
-              ['♥', '✦', '♥'].forEach((sym, i) => {
-                const h = document.createElement('span');
-                h.className = 'preview-pet-heart';
-                h.textContent = sym;
-                h.style.left = `${20 + i * 26}%`;
-                h.style.animationDelay = `${i * 70}ms`;
-                liveHearts.append(h);
-                window.setTimeout(() => h.remove(), 1000);
-              });
-            }
-            window.setTimeout(() => renderPreviewDesktopPet(), 2250);
-          }
-        } else {
-          // User dragged pet manually — save as new resting home position
-          if (previewPetPos) previewHomePos = { ...previewPetPos };
-          previewAwayFromHome = false;
-          renderPreviewDesktopPet();
-        }
-      };
-
-      window.addEventListener('pointermove', onMove);
-      window.addEventListener('pointerup', onUp);
-    };
-
-    el.oncontextmenu = (e) => {
-      e.preventDefault();
-      previewBubblePayload = null;
-      previewQuickMenuOpen = !previewQuickMenuOpen;
-      renderPreviewDesktopPet();
-    };
-  };
-
-  attachDrag(actor);
-
-  dockContent.push(col);
-  dock.replaceChildren(...dockContent);
-  positionPreviewDock(dock, px);
-}
-
-function positionPreviewDock(dock: HTMLElement, px: number): void {
-  if (!previewPetPos) return;
-  const side = dock.dataset.side;
-  const vertical = dock.dataset.vertical;
-  if (side === 'left') {
-    dock.style.left = 'auto';
-    dock.style.right = `${Math.max(8, window.innerWidth - previewPetPos.x - px)}px`;
-  } else {
-    dock.style.right = 'auto';
-    dock.style.left = `${previewPetPos.x}px`;
-  }
-  if (vertical === 'top') {
-    dock.style.bottom = 'auto';
-    dock.style.top = `${previewPetPos.y}px`;
-  } else {
-    dock.style.top = 'auto';
-    dock.style.bottom = `${Math.max(8, window.innerHeight - previewPetPos.y - px - 22)}px`;
-  }
+/** Outside Tauri only: load the stand-in pet, then send it everything (it missed the first sync). */
+async function loadPreviewPet(): Promise<void> {
+  const { installPreviewPet } = await import('./preview-pet.ts');
+  previewPetUi = installPreviewPet({
+    break5: handleBreak5,
+    allow: handleAllowTarget,
+    alwaysAllow: (target) => void handleAlwaysAllow(target),
+    nudgeAnswered: () => setNudgeMirror(null),
+    motivate: () => void triggerMotivationalBubble('user'),
+    togglePause: handleTogglePause,
+    resetPosition: () => void handleResetPetPosition(),
+    hidePet: () => void setDesktopPetEnabled(false),
+  });
+  petSyncer.reset();
+  pushDesktopPetSync(true);
 }
 
 // ==================== SESSION LIFECYCLE ====================
@@ -813,23 +881,26 @@ function scheduleNextSessionDeadline(): void {
     clearTimeout(sessionDeadlineTimer);
     sessionDeadlineTimer = undefined;
   }
-  scheduledDeadlineAt = 0;
   if (!session || session.done) return;
 
   const now = Date.now();
   const next = nextDeadlineMs(session, state.settings, latestWindow, now);
   if (!next) return;
 
-  scheduledDeadlineAt = now + next.delayMs;
+  // A timer that fires late after sleep needs no special case here: the engine itself skips
+  // any gap longer than the deadlines it schedules (see maxObservedGapMs).
   sessionDeadlineTimer = window.setTimeout(() => {
     sessionDeadlineTimer = undefined;
-    const firedAt = Date.now();
-    // If Windows slept/suspended far past the scheduled deadline, avoid banking asleep time.
-    if (session && scheduledDeadlineAt > 0 && firedAt - scheduledDeadlineAt > 30_000) {
-      session = { ...session, lastTick: firedAt };
-    }
     void runEvaluationStep(false, next.checkIdle);
   }, next.delayMs);
+}
+
+/** Arm the "user is back" watch only while idle, so nothing listens to the mouse otherwise. */
+function syncReturnWatch(): void {
+  const want = Boolean(session && !session.done && session.status === 'idle');
+  if (want === watchingReturn) return;
+  watchingReturn = want;
+  void watchUserReturn(want);
 }
 
 function startSessionTickLoop(): void {
@@ -842,69 +913,76 @@ function stopSessionTickLoop(): void {
     clearTimeout(sessionDeadlineTimer);
     sessionDeadlineTimer = undefined;
   }
-  scheduledDeadlineAt = 0;
   stopVisualClockLoop();
+  syncReturnWatch();
 }
 
-async function runEvaluationStep(fromOsEvent: boolean, checkIdle = false): Promise<void> {
-  if (!session) return;
-  const now = Date.now();
-
-  if (!isTauriEnv()) {
-    latestWindow = buildSimulatedWindow();
-  } else if (!fromOsEvent && (checkIdle || !latestWindow)) {
-    // Only query OS on exact idle deadline or initial snapshot — zero periodic polling.
-    latestWindow = await getActiveWindow().catch(() => latestWindow);
-  }
-
-  const out = evaluateTick(session, state.settings, latestWindow, now);
-  session = out.session;
-
-  if (out.recordAllowed) {
-    lastShieldInterceptKey = '';
-    void recordAllowedWindow();
-  }
-
-  if (out.shieldIntercept) {
-    const key = `${out.shieldIntercept.processName.toLowerCase()}|${out.shieldIntercept.target.toLowerCase()}`;
-    if (key !== lastShieldInterceptKey || now - lastShieldInterceptAt > 2500) {
-      lastShieldInterceptKey = key;
-      lastShieldInterceptAt = now;
-      const shouldClose = !out.shieldIntercept.isBrowser && state.settings.shieldCloseApps;
-      const enforced = await enforceWindowShield(out.shieldIntercept.processName, shouldClose);
-      if (enforced && session) {
-        session = { ...session, shieldBlocks: (session.shieldBlocks ?? 0) + 1 };
-        await triggerOverlayEvent({
-          kind: 'blocked',
-          target: out.shieldIntercept.target,
-          task: session.task,
-        });
-      }
+/**
+ * Session checks run one at a time through the evaluator (see evaluation.ts); this is where they
+ * meet Windows (the active window, the Instant Shield) and the pet.
+ */
+const evaluator = new Evaluator({
+  now: () => Date.now(),
+  getSession: () => session,
+  setSession: (next) => {
+    session = next;
+  },
+  settings: () => state.settings,
+  readWindow: async (fromOsEvent, checkIdle) => {
+    if (!isTauriEnv()) {
+      latestWindow = buildSimulatedWindow();
+    } else if (!fromOsEvent && (checkIdle || !latestWindow)) {
+      // Only query OS on exact idle deadline or initial snapshot — zero periodic polling.
+      latestWindow = await getActiveWindow().catch(() => latestWindow);
     }
-  }
+    return latestWindow;
+  },
+  recordAllowed: () => void recordAllowedWindow(),
+  enforceShield: (intercept, closeApp) => enforceWindowShield(intercept.processName, closeApp),
+  showEvent: (event) => triggerOverlayEvent(event),
+  // The user is on track: a distraction nudge goes, a Shield notification stays (see toast.ts).
+  closeNudge: () => closeOpenNudge('back'),
+});
 
-  for (const ev of out.events) {
-    await triggerOverlayEvent(ev);
-  }
+function runEvaluationStep(fromOsEvent: boolean, checkIdle = false): Promise<void> {
+  return evaluator.run(fromOsEvent, checkIdle, afterEvaluation).then(() => undefined);
+}
 
+/** What the app does with a finished check: bank a completed session, save, plan the next check. */
+async function afterEvaluation({ before, out, now, alive }: EvaluationResult): Promise<void> {
   if (out.justCompleted) {
-    stopSessionTickLoop();
-    stopAmbient();
-    if (shieldStatus.osActive) {
-      const cleared = await clearOsShield();
-      shieldStatus = cleared.status;
+    if (alive) {
+      stopSessionTickLoop();
+      stopAmbient();
+      // The session is over: a nudge or Shield notification still up has nothing left to answer
+      // ("Allow this session" would do nothing). "You did it!" is its own notification and stays.
+      closeOpenNudge('over');
     }
-    state.history = mergeSessionIntoHistory(state.history, session, true, now);
-    await persist();
+    // Banked even if the user already pressed "New session": the goal was reached.
+    // Bank first: removing the network block can wait on a UAC prompt.
+    await bankIntoHistory(out.session, true, now);
     renderInsights();
     renderShieldControls();
-  } else {
+    renderPresetDeleteState();
+    if (shieldStatus.osActive && !shieldBelongsToSession()) void removeOsShield('sessionEnd');
+  } else if (alive && session) {
+    syncReturnWatch();
+    // Switching between two work apps changes nothing worth a write; the minute throttle covers it.
+    saveSessionCheckpoint(
+      out.events.length > 0 ||
+        before.status !== session.status ||
+        before.distractions !== session.distractions ||
+        before.tempAllowed.length !== session.tempAllowed.length,
+    );
     scheduleNextSessionDeadline();
     if (!document.hidden && visualClockTimer === undefined) {
       startVisualClockLoop();
     }
+    // Nothing new to say this time: a bubble held during a presentation or game may show now.
+    if (heldBubble && out.events.length === 0) await releaseHeldBubble();
   }
-
+  syncMotivationTimer();
+  if (!alive) return;
   renderFocusView();
   syncTray(now);
 }
@@ -914,51 +992,166 @@ function syncTray(now: number, force = false): void {
   if (!force && now - lastTraySync < 15_000) return;
   lastTraySync = now;
   const lang = state.settings.lang;
+  // With nothing running, the tray offers the last few tasks to start again in one click.
+  const recent = (state.recentTasks ?? [])
+    .slice(0, MAX_TRAY_RECENT)
+    .map((r) => t(lang, 'trayStartRecent', { task: shortTask(r.task), min: r.goalMin }));
   if (!session) {
-    void updateTrayState(`pop_OUT · ${t(lang, 'tagline')}`, lang, false, false);
+    void updateTrayState(`pop_OUT · ${t(lang, 'tagline')}`, lang, false, false, false, recent, state.settings.hotkeys);
     return;
   }
-  const live = liveFocusedMs(session, now);
+  const live = liveFocusedMs(session, now, state.settings.idleMinutes);
   const leftMin = Math.max(0, Math.ceil((session.goalMin * 60_000 - live) / 60_000));
   const statusTxt = session.done ? t(lang, 'doneTitle') : t(lang, `status_${session.status}` as Key);
   const tip = session.done
     ? `pop_OUT · ${statusTxt}`
     : `pop_OUT · ${leftMin}${t(lang, 'minutesShort')} ${t(lang, 'remainingLabel')} · ${statusTxt}`;
-  void updateTrayState(tip, lang, session.status === 'paused', !session.done);
+  void updateTrayState(
+    tip,
+    lang,
+    session.status === 'paused',
+    !session.done,
+    nudgeMirror !== null,
+    session.done ? recent : [],
+    state.settings.hotkeys,
+  );
+}
+
+/** Combinations Windows refused at the last change (another app has them). Memory only. */
+let refusedHotkeys: string[] = [];
+
+/** Register the chosen shortcuts with Windows and show any that another app already has. */
+async function applyHotkeys(): Promise<void> {
+  const mode = state.settings.hotkeys;
+  refusedHotkeys = refusedCombos(mode, await setGlobalHotkeys(mode));
+  renderHotkeySettings();
+  syncTray(Date.now(), true);
+}
+
+function renderHotkeySettings(): void {
+  const lang = state.settings.lang;
+  const mode = state.settings.hotkeys;
+  const pills = HOTKEY_MODES.map((m) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'size-pill' + (m === mode ? ' active' : '');
+    btn.setAttribute('aria-pressed', String(m === mode));
+    btn.textContent = hotkeyModifiers(m) ?? t(lang, 'hotkeysOff');
+    btn.onclick = async () => {
+      if (state.settings.hotkeys === m) return;
+      state.settings.hotkeys = m;
+      await persist();
+      await applyHotkeys();
+    };
+    return btn;
+  });
+  $('hotkeyPills').replaceChildren(...pills);
+  const mods = hotkeyModifiers(mode);
+  $('hotkeysHint').textContent = mods ? t(lang, 'hotkeysOnHint', { mods }) : t(lang, 'hotkeysOffHint');
+  $('hotkeysTaken').hidden = refusedHotkeys.length === 0;
+  $('hotkeysTaken').textContent = refusedHotkeys.length ? t(lang, 'hotkeysTaken', { keys: refusedHotkeys.join(', ') }) : '';
+}
+
+/**
+ * Started with Windows, the main window stays in the tray. The first time, the pet says where
+ * pop_OUT is (clicking the pet opens the window); after that it starts silently.
+ */
+async function sayStartedQuietly(atLogin: boolean): Promise<void> {
+  if (state.trayHelloShown || !atLogin) return;
+  state.trayHelloShown = true;
+  await persist();
+  await triggerOverlayEvent({ kind: 'trayHello' });
+}
+
+/** Ctrl+Alt+(Shift+)B: close whatever the pet is saying; a walking pet goes home. */
+function closeAnyBubble(): void {
+  answerNudge();
+  void dismissPetBubble(null);
+}
+
+let lastRecapKey = '';
+
+/** The thin "how it went" bar on the Goal reached screen; drawn once per finished session. */
+function renderDoneRecap(done: Session): void {
+  const lang = state.settings.lang;
+  const recap = recapOf(done.timeline);
+  const key = `${done.startedAt}:${lang}:${done.timeline?.length ?? 0}`;
+  $('doneRecap').hidden = !recap;
+  if (!recap || key === lastRecapKey) return;
+  lastRecapKey = key;
+  const total = recap.parts.reduce((sum, part) => sum + part.ms, 0);
+  const bars = recap.parts.map((part) => {
+    const el = document.createElement('span');
+    el.dataset.kind = part.kind;
+    el.style.width = `${(part.ms / total) * 100}%`;
+    return el;
+  });
+  $('doneRecapBar').replaceChildren(...bars);
+  $('doneRecapFocus').textContent = t(lang, 'recapFocus', { pct: recap.focusPct });
+  $('doneRecapDrift').textContent = t(lang, 'recapDrift', { pct: recap.driftPct });
+  $('doneRecapAway').textContent = t(lang, 'recapAway', { pct: recap.awayPct });
+  const detour = topDetour(done.distractions);
+  $('doneRecapDetour').hidden = !detour;
+  $('doneRecapDetour').textContent = detour ? t(lang, 'recapDetour', { name: detourLabel(lang, detour) }) : '';
+}
+
+/** Tray "Start “Report” · 25 min": the same task, preset and length as last time. */
+async function handleStartRecent(index: number): Promise<void> {
+  if (shieldBusy !== null || (session && !session.done)) return;
+  const saved = state.recentTasks?.[index];
+  const next = saved ? recentToStart(saved, state.settings.presets) : null;
+  if (!next) return;
+  if (session) await handleEndSession(true);
+  selectedPresetId = next.presetId;
+  $<HTMLInputElement>('taskInput').value = next.task;
+  $<HTMLInputElement>('goalInput').value = String(next.goalMin);
+  renderPresetPills();
+  await startNewSession(next.task, next.presetId, next.goalMin);
+}
+
+/** The task box suggests recent tasks (the browser's own autocomplete list, nothing sent anywhere). */
+function renderRecentTaskList(): void {
+  const options = (state.recentTasks ?? []).map((r) => {
+    const opt = document.createElement('option');
+    opt.value = r.task;
+    return opt;
+  });
+  $('recentTaskList').replaceChildren(...options);
 }
 
 async function startNewSession(task: string, presetId: string, goalMin: number): Promise<void> {
   const now = Date.now();
   state.lastPresetId = presetId;
   state.lastGoalMin = goalMin;
+  state.recentTasks = rememberTask(state.recentTasks, { task, presetId, goalMin });
+  renderRecentTaskList();
   await persist();
 
   if (state.settings.ambientSound !== 'off') {
     setAmbientSound(state.settings.ambientSound, state.settings.ambientVolume);
   }
 
-  session = createSession(presetId, task, goalMin, now);
+  session = createSession(
+    presetId,
+    task,
+    goalMin,
+    now,
+    state.settings.presets.find((p) => p.id === presetId),
+  );
   stopConfirmUntil = 0;
-  lastShieldInterceptKey = '';
-  lastShieldInterceptAt = 0;
+  heldBubble = null;
+  evaluator.resetForNewSession();
 
   if (state.settings.blockMode === 'strict') {
     const preset = state.settings.presets.find((p) => p.id === presetId);
-    if (preset) {
-      const plan = buildShieldPlan(preset, now + goalMin * 60_000 + 300_000);
-      if (plan.domains.length > 0 || plan.ips.length > 0) {
-        const res = await applyOsShield(plan);
-        shieldStatus = res.status;
-        if (!res.ok && res.cancelled) {
-          showTemporaryShieldNotice(t(state.settings.lang, 'shieldUacCancelled'));
-        }
-        renderShieldControls();
-      }
-    }
+    const plan = preset ? sessionShieldPlan(preset, now, goalMin * 60_000) : null;
+    if (plan) await turnOnOsShield(plan);
   }
 
+  renderPresetDeleteState();
   latestWindow = isTauriEnv() ? await getActiveWindow().catch(() => null) : buildSimulatedWindow();
   await runEvaluationStep(true);
+  saveSessionCheckpoint(true);
   startSessionTickLoop();
   syncTray(now, true);
 }
@@ -972,19 +1165,30 @@ function handleTogglePause(): void {
       setAmbientSound(state.settings.ambientSound, state.settings.ambientVolume);
     }
   } else {
-    session = pauseSession(session, null, now);
+    session = pauseSession(session, null, now, state.settings.idleMinutes);
     stopAmbient();
+    closeOpenNudge();
   }
+  saveSessionCheckpoint(true);
+  syncReturnWatch();
+  syncMotivationTimer();
   scheduleNextSessionDeadline();
   renderFocusView();
   syncTray(now, true);
+  // Resuming from the tray or the pet's menu fires no window event, so check the window now
+  // instead of waiting in "neutral" for the next app switch.
+  if (session.status !== 'paused') void runEvaluationStep(false, true);
 }
 
 function handleBreak5(): void {
   if (!session || session.done) return;
   const now = Date.now();
-  session = pauseSession(session, 5, now);
+  session = pauseSession(session, 5, now, state.settings.idleMinutes);
   stopAmbient();
+  closeOpenNudge();
+  saveSessionCheckpoint(true);
+  syncReturnWatch();
+  syncMotivationTimer();
   scheduleNextSessionDeadline();
   renderFocusView();
   syncTray(now, true);
@@ -1017,36 +1221,28 @@ async function handleEndSession(force = false): Promise<void> {
   $('stopBtn').textContent = t(state.settings.lang, 'stop');
 
   stopAmbient();
-  if (shieldStatus.osActive) {
-    const cleared = await clearOsShield();
-    shieldStatus = cleared.status;
-  }
-  if (!session.done) {
-    state.history = mergeSessionIntoHistory(state.history, session, false, now);
-    await persist();
+  closeOpenNudge();
+  // Close and bank the session first: removing the network block can wait on a UAC prompt,
+  // and the session must not keep reacting to window switches (or lose its minutes) meanwhile.
+  const ending = session;
+  session = null;
+  heldBubble = null;
+  stopSessionTickLoop();
+  syncMotivationTimer();
+  if (!ending.done) {
+    await bankIntoHistory(ending, false, now);
     renderInsights();
   }
-  stopSessionTickLoop();
-  session = null;
+  renderPresetDeleteState();
   renderShieldControls();
   renderFocusView();
   syncTray(now, true);
+  if (shieldStatus.osActive) await removeOsShield('sessionEnd');
 }
 
 async function handleTestPop(): Promise<void> {
-  const lang = state.settings.lang;
-  const task =
-    session?.task ||
-    (lang === 'es'
-      ? 'tu proyecto'
-      : lang === 'zh'
-        ? '你的核心任务'
-        : lang === 'ar'
-          ? 'مهمتك الحالية'
-          : lang === 'fr'
-            ? 'ton projet'
-            : 'your project');
-  await triggerOverlayEvent({ kind: 'test', target: 'YouTube', task });
+  const task = session?.task || t(state.settings.lang, 'testPopTask');
+  await triggerOverlayEvent({ kind: 'test', target: 'YouTube', task }, { userAsked: true });
 }
 
 // ==================== RENDER: SIDEBAR, FOCUS VIEW & COMPACT BAR ====================
@@ -1120,7 +1316,8 @@ function renderPresetPills(): void {
     } else {
       const sub = document.createElement('span');
       sub.className = 'psub';
-      sub.textContent = `${p.apps.length} apps`;
+      // Shown only for a preset with nothing in it yet.
+      sub.textContent = t(state.settings.lang, 'presetPillEmpty');
       textCol.append(nm, sub);
     }
     btn.append(badge, textCol);
@@ -1146,6 +1343,8 @@ function renderFocusView(): void {
   $('focusSetup').hidden = Boolean(session);
   $('focusRunning').hidden = !session || session.done;
   $('focusDone').hidden = !session?.done;
+  // Back on track, paused or stopped: the nudge copy goes away.
+  setNudgeMirror(keepNudgeMirror(nudgeMirror, session));
 
   renderSidebarCompanion();
   pushDesktopPetSync();
@@ -1156,7 +1355,7 @@ function renderFocusView(): void {
   } else {
     pill.hidden = false;
     pill.dataset.status = session.done ? 'focus' : session.status;
-    const live = liveFocusedMs(session, now);
+    const live = liveFocusedMs(session, now, state.settings.idleMinutes);
     const goal = session.goalMin * 60_000;
     pill.textContent = session.done ? t(lang, 'doneTitle') : fmtClock(Math.max(0, goal - live));
   }
@@ -1179,10 +1378,11 @@ function renderFocusView(): void {
     $('doneFocused').textContent = fmtMinutes(session.goalMin);
     $('doneScore').textContent = `${focusScorePercent(session)}%`;
     $('doneNudges').textContent = String(session.totalNudges);
+    renderDoneRecap(session);
     return;
   }
 
-  const live = liveFocusedMs(session, now);
+  const live = liveFocusedMs(session, now, state.settings.idleMinutes);
   const goal = session.goalMin * 60_000;
   const ratio = Math.min(1, live / goal);
 
@@ -1204,7 +1404,10 @@ function renderFocusView(): void {
         })
       : t(lang, 'shieldRunBadgeWindow', { count: session.shieldBlocks ?? 0 });
   }
-  $('runStatusBadge').textContent = t(lang, `status_${session.status}` as Key);
+  // A live region: only touch it when the words change, or screen readers repeat it every second.
+  const statusText = t(lang, `status_${session.status}` as Key);
+  const badge = $('runStatusBadge');
+  if (badge.textContent !== statusText) badge.textContent = statusText;
   $('runTime').textContent = fmtClock(live);
   $('runLeft').textContent = `${fmtClock(Math.max(0, goal - live))} ${t(lang, 'remainingLabel')}`;
 
@@ -1283,14 +1486,16 @@ function renderCompactBar(now: number, pet: StoredPet | undefined): void {
     $('compactPauseBtn').hidden = true;
   } else {
     dot.dataset.status = session.done ? 'focus' : session.status;
-    const live = liveFocusedMs(session, now);
+    const live = liveFocusedMs(session, now, state.settings.idleMinutes);
     const goal = session.goalMin * 60_000;
     $('compactTime').textContent = session.done ? '✓' : fmtClock(Math.max(0, goal - live));
     $('compactSub').textContent = session.currentTarget
       ? `${session.task} · ${session.currentTarget}`
       : session.task;
     $('compactPauseBtn').hidden = session.done;
-    $('compactPauseBtn').title = session.status === 'paused' ? t(lang, 'resume') : t(lang, 'pause');
+    const pauseLabel = session.status === 'paused' ? t(lang, 'resume') : t(lang, 'pause');
+    $('compactPauseBtn').title = pauseLabel;
+    $('compactPauseBtn').setAttribute('aria-label', pauseLabel);
   }
 }
 
@@ -1311,9 +1516,12 @@ function activeEditorPreset(): Preset | undefined {
   return state.settings.presets.find((p) => p.id === activePresetEditorId);
 }
 
-async function autoSavePresets(): Promise<void> {
-  await persist();
+/** `forgetting`: something was deleted, so no older copy of the presets may stay on disk. */
+async function autoSavePresets(forgetting = false): Promise<void> {
+  const saved = forgetting ? await persistForgetting() : (await persist(), true);
   renderPresetPills();
+  // Not "Saved" next to the notice that the deletion could not be saved.
+  if (!saved) return;
   const toast = $('presetsSavedToast');
   toast.hidden = false;
   clearTimeout(savedToastTimer);
@@ -1395,6 +1603,15 @@ function renderVisualItemList(ulId: string, preset: Preset, mode: AddModalMode, 
   ul.replaceChildren(...rows);
 }
 
+/** The preset a running session uses can't be deleted (its delete button says why). */
+function renderPresetDeleteState(): void {
+  const delBtn = $<HTMLButtonElement>('deletePresetBtn');
+  const preset = activeEditorPreset();
+  const inUse = Boolean(session && !session.done && preset && session.presetId === preset.id);
+  delBtn.disabled = state.settings.presets.length <= 1 || inUse;
+  delBtn.title = inUse ? t(state.settings.lang, 'presetInUseHint') : '';
+}
+
 function renderPresetsView(): void {
   const lang = state.settings.lang;
   const preset = activeEditorPreset();
@@ -1461,8 +1678,7 @@ function renderPresetsView(): void {
     blocked: preset.blockedKeywords.length,
   });
   $<HTMLInputElement>('activePresetUnknownToggle').checked = preset.allowUnknownBrowsers;
-  const delBtn = $<HTMLButtonElement>('deletePresetBtn');
-  delBtn.disabled = state.settings.presets.length <= 1;
+  renderPresetDeleteState();
 
   // Emoji popover palette
   const emojiNodes = PROFILE_EMOJIS.map((em) => {
@@ -1529,9 +1745,10 @@ function renderIpsList(preset: Preset): void {
     label.textContent = ipRaw;
     const sub = document.createElement('span');
     sub.className = 'visual-item-sub';
+    const firewall = t(state.settings.lang, 'firewallLabel');
     sub.textContent = check.ok
-      ? `${check.family === 'v6' ? 'IPv6' : 'IPv4'}${check.isCidr ? ' CIDR' : ''} · Windows Firewall`
-      : 'Windows Firewall';
+      ? `${check.family === 'v6' ? 'IPv6' : 'IPv4'}${check.isCidr ? ' CIDR' : ''} · ${firewall}`
+      : firewall;
     info.append(label, sub);
 
     const rm = document.createElement('button');
@@ -1608,34 +1825,96 @@ function renderShieldControls(): void {
 
   $('presetRestoreShieldBtn').hidden = !shieldStatus.osActive;
 
-  // Top crash-recovery / feedback banner
+  // While Windows works on the block: no second Start, Stop or Restore (that would mean a
+  // second UAC prompt racing the first).
+  const busy = shieldBusy !== null;
+  $<HTMLButtonElement>('startBtn').disabled = busy;
+  for (const id of ['stopBtn', 'presetRestoreShieldBtn', 'settingsRestoreShieldBtn', 'shieldRecoveryBtn']) {
+    $<HTMLButtonElement>(id).disabled = busy;
+  }
+
+  // Top banner: progress first, then the latest result, then a block nothing is using any more.
   const banner = $('shieldRecoveryBanner');
-  const needsRecovery = shieldStatus.osActive && (!session || shieldStatus.staleRecovery);
-  if (needsRecovery) {
+  const needsRecovery = shieldStatus.osActive && !shieldBelongsToSession();
+  if (shieldBusy !== null) {
     banner.hidden = false;
-    banner.dataset.kind = 'recovery';
-    $('shieldRecoveryText').textContent = t(lang, 'shieldRecoveryBanner');
-    $('shieldRecoveryBtn').hidden = false;
+    banner.dataset.kind = 'info';
+    $('shieldRecoveryText').textContent = t(lang, SHIELD_BUSY_TEXT[shieldBusy]);
+    $('shieldRecoveryBtn').hidden = true;
   } else if (shieldNoticeMsg) {
     banner.hidden = false;
     banner.dataset.kind = 'info';
     $('shieldRecoveryText').textContent = shieldNoticeMsg;
     $('shieldRecoveryBtn').hidden = true;
+  } else if (needsRecovery) {
+    banner.hidden = false;
+    banner.dataset.kind = 'recovery';
+    $('shieldRecoveryText').textContent = t(lang, 'shieldRecoveryBanner');
+    $('shieldRecoveryBtn').hidden = false;
   } else {
     banner.hidden = true;
   }
 }
 
-async function handleRestoreOsShield(): Promise<void> {
-  const res = await clearOsShield();
-  shieldStatus = res.status;
-  renderShieldControls();
-  renderFocusView();
-  if (res.ok) {
-    showTemporaryShieldNotice(t(state.settings.lang, 'shieldRestoreDone'));
-  } else if (res.cancelled) {
-    showTemporaryShieldNotice(t(state.settings.lang, 'shieldUacCancelled'));
+/**
+ * Run one network-block change: queued behind any change still in progress, with the busy
+ * banner shown and Start, Stop and the restore buttons disabled while Windows works on it.
+ */
+function runShieldOp(
+  kind: ShieldOp,
+  op: () => Promise<ShieldApplyResult>,
+): Promise<ShieldApplyResult> {
+  const run = async (): Promise<ShieldApplyResult> => {
+    shieldBusy = kind;
+    renderShieldControls();
+    try {
+      const res = await op();
+      shieldStatus = res.status;
+      // Keep session.json in step, so a later launch knows whether the block was on.
+      if (session && !session.done) saveSessionCheckpoint(true);
+      return res;
+    } finally {
+      shieldBusy = null;
+      renderShieldControls();
+      renderFocusView();
+    }
+  };
+  const next = shieldQueue.then(run, run);
+  shieldQueue = next.catch(() => undefined);
+  return next;
+}
+
+/** Turn the network block on for the running Strict session (Windows asks first) and say if it failed. */
+async function turnOnOsShield(plan: ShieldPlan): Promise<void> {
+  const res = await runShieldOp('applying', () => applyOsShield(plan));
+  if (!res.ok) {
+    // The Instant Shield (minimizing blocked windows) still works without admin rights.
+    showTemporaryShieldNotice(t(state.settings.lang, res.cancelled ? 'shieldUacCancelled' : 'shieldApplyFailed'));
   }
+}
+
+/** True when the network block belongs to the running Strict session (so it should stay on). */
+function shieldBelongsToSession(): boolean {
+  return Boolean(session && !session.done && state.settings.blockMode === 'strict');
+}
+
+/**
+ * Remove the network block and say how it went. `sessionEnd` (Stop, goal reached, mode change)
+ * only speaks up when something went wrong; the other cases are things the user asked for or
+ * should know about.
+ */
+async function removeOsShield(reason: 'sessionEnd' | 'userRestore' | 'leftover'): Promise<void> {
+  const res = await runShieldOp('clearing', () => clearOsShield());
+  const lang = state.settings.lang;
+  if (res.ok) {
+    if (reason !== 'sessionEnd') showTemporaryShieldNotice(t(lang, 'shieldRestoreDone'));
+  } else {
+    showTemporaryShieldNotice(t(lang, res.cancelled ? 'shieldClearCancelled' : 'shieldClearFailed'));
+  }
+}
+
+async function handleRestoreOsShield(): Promise<void> {
+  await removeOsShield('userRestore');
 }
 
 function openAddIpModal(): void {
@@ -2039,7 +2318,8 @@ function renderPetsView(): void {
         lastDrawnSetupKey = '';
         lastDrawnRunKey = '';
         lastDrawnSidebarKey = '';
-        await persist();
+        // The pet's pictures must not stay behind in the backup copy.
+        await persistForgetting();
         renderPetsView();
         renderFocusView();
       };
@@ -2061,6 +2341,14 @@ function updatePromptPreview(): void {
 }
 
 // ==================== RENDER: INSIGHTS VIEW ====================
+
+/** Saved detours use fixed keys for "other" buckets; show them in the user's language. */
+function detourLabel(lang: Lang, name: string): string {
+  if (name === OTHER_SITE_KEY) return t(lang, 'detourOtherSite');
+  if (name === OTHER_APP_KEY) return t(lang, 'detourOtherApp');
+  if (name === OTHER_LEGACY_KEY) return t(lang, 'detourOtherLegacy');
+  return name;
+}
 
 function renderInsights(): void {
   const lang = state.settings.lang;
@@ -2109,13 +2397,15 @@ function renderInsights(): void {
   }
 
   const maxCount = Math.max(1, summary.topDistractions[0].count);
+  const teachTo = presetForTeaching();
+  let teachable = false;
   const rows = summary.topDistractions.map((item) => {
     const row = document.createElement('div');
     row.className = 'dist-row';
     const meta = document.createElement('div');
     meta.className = 'dist-meta';
     const nm = document.createElement('span');
-    nm.textContent = item.name;
+    nm.textContent = detourLabel(lang, item.name);
     const cnt = document.createElement('span');
     cnt.textContent = `${item.count}×`;
     meta.append(nm, cnt);
@@ -2128,9 +2418,51 @@ function renderInsights(): void {
     track.append(fill);
 
     row.append(meta, track);
+    const entries = entriesForDetour(item.name);
+    if (teachTo && entries) {
+      teachable = true;
+      row.append(buildTeachChips(teachTo, entries, detourLabel(lang, item.name)));
+    }
     return row;
   });
-  distBox.replaceChildren(...rows);
+  const hint = document.createElement('p');
+  hint.className = 'view-sub dist-teach-hint';
+  hint.textContent = teachTo ? t(lang, 'detourTeachHint', { preset: teachTo.name }) : '';
+  hint.hidden = !teachable;
+  distBox.replaceChildren(hint, ...rows);
+}
+
+/** The preset Insights teaches: the running session's, otherwise the one picked on the Focus tab. */
+function presetForTeaching(): Preset | undefined {
+  const id = session && !session.done ? session.presetId : selectedPresetId || state.lastPresetId;
+  return state.settings.presets.find((p) => p.id === id) ?? state.settings.presets[0];
+}
+
+/** "Block" and "It's work" for one detour; the one already true shows as pressed. */
+function buildTeachChips(preset: Preset, entries: PresetEntries, name: string): HTMLElement {
+  const lang = state.settings.lang;
+  const now = presetTreats(preset, entries);
+  const box = document.createElement('div');
+  box.className = 'dist-teach';
+  const chip = (as: 'block' | 'allow') => {
+    const on = now === as;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'mini-chip-btn';
+    btn.textContent = t(lang, as === 'block' ? (on ? 'detourBlocked' : 'detourBlock') : on ? 'detourIsWorkDone' : 'detourIsWork');
+    btn.setAttribute('aria-label', t(lang, as === 'block' ? 'detourBlockAria' : 'detourWorkAria', { name, preset: preset.name }));
+    btn.setAttribute('aria-pressed', String(on));
+    btn.onclick = async () => {
+      if (on) return;
+      const idx = state.settings.presets.findIndex((p) => p.id === preset.id);
+      if (idx < 0) return;
+      state.settings.presets[idx] = teachPreset(state.settings.presets[idx], entries, as);
+      await afterPresetTaught();
+    };
+    return btn;
+  };
+  box.append(chip('block'), chip('allow'));
+  return box;
 }
 
 // ==================== RENDER: SETTINGS VIEW ====================
@@ -2218,6 +2550,7 @@ function renderSettingsView(): void {
   $<HTMLInputElement>('soundToggle').checked = s.soundEnabled;
   $<HTMLInputElement>('trayToggle').checked = s.minimizeToTray;
   $<HTMLInputElement>('autostartToggle').checked = s.launchAtStartup;
+  renderHotkeySettings();
 
   // Motivational Bubbles settings (frequency pills + walk toggle + custom phrases)
   const freqOpts: Array<{ min: number; key: Key }> = [
@@ -2234,7 +2567,7 @@ function renderSettingsView(): void {
     btn.onclick = async () => {
       state.settings.motivationIntervalMin = opt.min;
       await persist();
-      scheduleMotivationTimer();
+      restartMotivationTimer();
       renderSettingsView();
     };
     return btn;
@@ -2284,8 +2617,7 @@ async function switchLanguage(nextLang: Lang): Promise<void> {
     return p;
   });
   state.settings.lang = nextLang;
-  previewBubblePayload = null;
-  previewQuickMenuOpen = false;
+  previewPetUi?.closeAll();
   await persist();
   renderAll();
   pushDesktopPetSync(true);
@@ -2314,6 +2646,11 @@ async function toggleCompactMode(next: boolean): Promise<void> {
   renderFocusView();
 }
 
+function renderAppNotice(): void {
+  $('appNoticeBanner').hidden = appNotice === null;
+  $('appNoticeText').textContent = appNotice ? t(state.settings.lang, appNotice.key, appNotice.vars) : '';
+}
+
 function renderAll(): void {
   applyTheme();
   applyTranslations();
@@ -2325,6 +2662,8 @@ function renderAll(): void {
   renderPetsView();
   renderInsights();
   renderSettingsView();
+  renderAppNotice();
+  renderNudgeBanner();
   pushDesktopPetSync(true);
 }
 
@@ -2371,6 +2710,8 @@ function bindEvents(): void {
 
   $('startForm').addEventListener('submit', (e) => {
     e.preventDefault();
+    // Not while a session runs or Windows is still being asked about the network block.
+    if (shieldBusy !== null || (session && !session.done)) return;
     const task = $<HTMLInputElement>('taskInput').value.trim();
     if (!task) {
       $('taskInput').focus();
@@ -2414,7 +2755,7 @@ function bindEvents(): void {
   $<HTMLInputElement>('activePresetNameInput').onchange = async (e) => {
     const p = activeEditorPreset();
     if (!p) return;
-    p.name = (e.target as HTMLInputElement).value.trim() || 'Preset';
+    p.name = (e.target as HTMLInputElement).value.trim() || t(state.settings.lang, 'untitledPreset');
     renderPresetsView();
     await autoSavePresets();
   };
@@ -2428,10 +2769,13 @@ function bindEvents(): void {
     if (state.settings.presets.length <= 1) return;
     const p = activeEditorPreset();
     if (!p) return;
+    if (session && !session.done && session.presetId === p.id) return;
     state.settings.presets = state.settings.presets.filter((x) => x.id !== p.id);
+    // Its id holds its name: the last preset used and recent tasks must not keep it on disk.
+    state = withoutMissingPresets(state, state.settings.presets);
     activePresetEditorId = state.settings.presets[0]?.id ?? '';
     renderPresetsView();
-    await autoSavePresets();
+    await autoSavePresets(true);
   };
 
   $('openAddAppsBtn').onclick = () => void openAddItemModal('apps');
@@ -2464,10 +2808,7 @@ function bindEvents(): void {
     card.onclick = async () => {
       const next = card.dataset.blockMode as BlockMode;
       state.settings.blockMode = next;
-      if (next !== 'strict' && shieldStatus.osActive) {
-        const cleared = await clearOsShield();
-        shieldStatus = cleared.status;
-      }
+      if (next !== 'strict' && shieldStatus.osActive) await removeOsShield('sessionEnd');
       renderShieldControls();
       renderFocusView();
       await autoSavePresets();
@@ -2535,6 +2876,10 @@ function bindEvents(): void {
     }
   });
 
+  $('appNoticeOkBtn').onclick = () => {
+    appNotice = null;
+    renderAppNotice();
+  };
   $('testOverlayBtn').onclick = () => void handleTestPop();
   $('promptPetName').oninput = updatePromptPreview;
   $('promptPetDesc').oninput = updatePromptPreview;
@@ -2550,7 +2895,9 @@ function bindEvents(): void {
       const sheetFile = $<HTMLInputElement>('petSheetInput').files?.[0];
       const jsonFile = $<HTMLInputElement>('petJsonInput').files?.[0];
       if (!sheetFile) throw new Error(t(state.settings.lang, 'importMissingImage'));
-      const baseName = sheetFile.name.replace(/\.[a-z0-9]+$/i, '').replace(/[-_]+/g, ' ').trim() || 'My Pet';
+      const baseName =
+        sheetFile.name.replace(/\.[a-z0-9]+$/i, '').replace(/[-_]+/g, ' ').trim() ||
+        t(state.settings.lang, 'customPetName');
       const manifest = validateManifest(jsonFile ? JSON.parse(await jsonFile.text()) : manifestFor(baseName));
       manifest.id = safeCustomPetId(manifest.id);
       const sheetUrl = await normalizeSheet(sheetFile, manifest);
@@ -2565,7 +2912,7 @@ function bindEvents(): void {
       renderPetsView();
       renderFocusView();
     } catch (err) {
-      out.textContent = `⚠ ${err instanceof Error ? err.message : String(err)}`;
+      out.textContent = `⚠ ${importErrorText(state.settings.lang, err)}`;
     }
   };
 
@@ -2588,10 +2935,21 @@ function bindEvents(): void {
     btn.classList.remove('confirming');
     btn.textContent = t(state.settings.lang, 'clearHistory');
     state.history = [];
-    await persist();
+    // Recent tasks are history too: "Reset local history" forgets them.
+    state.recentTasks = [];
+    // A running session would add its minutes and detours from before the reset when it ends.
+    if (session && !session.done) {
+      session = forgetSessionHistory(session, state.settings, Date.now());
+      lastSessionSaveAt = Date.now();
+      await writeSession(session);
+    }
+    renderRecentTaskList();
+    syncTray(Date.now(), true);
+    // No older copy (state.json.bak, a damaged file kept aside) may keep what was just deleted.
+    await persistForgetting(true);
     renderInsights();
     renderSidebarCompanion();
-  pushDesktopPetSync();
+    pushDesktopPetSync();
   };
 
   $<HTMLInputElement>('graceInput').onchange = async (e) => {
@@ -2606,14 +2964,18 @@ function bindEvents(): void {
     await persist();
   };
   $<HTMLInputElement>('idleInput').onchange = async (e) => {
-    state.settings.idleMinutes = Math.max(1, Math.min(60, Number((e.target as HTMLInputElement).value) || 5));
+    const next = Math.max(1, Math.min(60, Number((e.target as HTMLInputElement).value) || 5));
+    // Bank the running session under the old threshold first: its pending deadline was planned
+    // with it, and a shorter threshold would otherwise read that wait as an unwatched gap.
+    if (session && !session.done) await runEvaluationStep(false, true);
+    state.settings.idleMinutes = next;
     await persist();
+    if (session && !session.done) scheduleNextSessionDeadline();
   };
   document.querySelectorAll<HTMLButtonElement>('.corner-btn').forEach((btn) => {
     btn.onclick = async () => {
       state.settings.overlayCorner = btn.dataset.corner as OverlayCorner;
       state.settings.petPosition = null;
-      previewPetPos = null;
       await resetDesktopPetPosition(state.settings.overlayCorner, state.settings.petSize);
       await persist();
       renderSettingsView();
@@ -2637,7 +2999,7 @@ function bindEvents(): void {
     await persist();
   };
 
-  $('motivateNowBtn').onclick = () => void triggerMotivationalBubble();
+  $('motivateNowBtn').onclick = () => void triggerMotivationalBubble('user');
   $<HTMLInputElement>('walkDistractionToggle').onchange = async (e) => {
     state.settings.walkOnDistraction = (e.target as HTMLInputElement).checked;
     await persist();
@@ -2668,74 +3030,18 @@ function bindEvents(): void {
     if (state.settings.theme === 'auto') applyTheme();
   });
 
-  window.addEventListener('popout:preview-pet-sync', (ev) => {
-    previewPetState = (ev as CustomEvent<DesktopPetState>).detail;
-    renderPreviewDesktopPet();
-  });
+  if (!isTauriEnv()) void loadPreviewPet();
 
-  window.addEventListener('popout:preview-overlay', (ev) => {
-    const payload = (ev as CustomEvent<OverlayPayload>).detail;
-    previewQuickMenuOpen = false;
-    clearTimeout(previewBubbleTimer);
-    clearTimeout(previewWalkTimer);
-
-    const showAfterArrival = () => {
-      previewWalking = false;
-      previewFacing = null;
-      previewBubblePayload = payload;
-      renderPreviewDesktopPet(false);
-      if (payload.autoHide > 0) {
-        previewBubbleTimer = window.setTimeout(() => {
-          dismissPreviewBubbleAndWalkHome();
-        }, payload.autoHide * 1000);
-      }
-    };
-
-    if (payload.walkIn && previewPetState) {
-      const px = previewPetPixels(previewPetState.petSize);
-      if (!previewPetPos) previewPetPos = defaultPreviewPetPos(previewPetState.corner, px);
-      if (!previewAwayFromHome) previewHomePos = { ...previewPetPos };
-      const midX = Math.round(window.innerWidth / 2);
-      const fromRight = previewPetPos.x + px / 2 >= midX;
-      const targetX = fromRight
-        ? Math.min(window.innerWidth - px - 24, midX + Math.round(px * 0.8))
-        : Math.max(24, midX - Math.round(px * 1.8));
-      const targetY = Math.max(90, Math.min(window.innerHeight - px - 48, Math.round(window.innerHeight * 0.56)));
-
-      previewBubblePayload = null;
-      previewAwayFromHome = true;
-      previewFacing = targetX < previewPetPos.x ? 'left' : 'right';
-      previewWalking = true;
-      renderPreviewDesktopPet(false);
-      requestAnimationFrame(() => {
-        previewPetPos = { x: targetX, y: targetY };
-        renderPreviewDesktopPet(true);
-      });
-      previewWalkTimer = window.setTimeout(showAfterArrival, 700);
-      return;
-    }
-
-    showAfterArrival();
-  });
-
-  window.addEventListener('popout:preview-bubble-dismiss', () => {
-    dismissPreviewBubbleAndWalkHome();
-  });
-
-  window.addEventListener('popout:preview-pet-reset', () => {
-    previewPetPos = null;
-    previewHomePos = null;
-    previewAwayFromHome = false;
-    previewWalking = false;
-    previewFacing = null;
-    renderPreviewDesktopPet();
-  });
-
-  window.addEventListener('resize', () => {
-    if (!isTauriEnv()) renderPreviewDesktopPet();
+  // Browser preview (and a WebView reload): bank up to now and save; localStorage is synchronous.
+  window.addEventListener('pagehide', () => {
+    void persistPetPosition.flush();
+    if (!session || session.done) return;
+    session = checkpointSession(session, state.settings, Date.now());
+    void writeSession(session);
   });
 
   document.addEventListener('visibilitychange', () => {
+    syncStill();
     if (document.hidden) {
       stopVisualClockLoop();
     } else if (session && !session.done) {
@@ -2743,24 +3049,77 @@ function bindEvents(): void {
       startVisualClockLoop();
     }
   });
+  window.addEventListener('blur', syncStill);
+  window.addEventListener('focus', () => {
+    syncStill();
+    focusNudgeOnArrival();
+  });
+  syncStill();
+}
+
+/**
+ * In the background (another window in front, minimized or in the tray), the main window's
+ * decorative motion (drifting orbs, sparkles, the pets) holds still: nobody is looking at it,
+ * and each frame still costs a redraw. It picks up where it was on focus.
+ */
+function syncStill(): void {
+  document.documentElement.toggleAttribute('data-still', document.hidden || !document.hasFocus());
 }
 
 // ==================== BOOT ====================
 
 async function init(): Promise<void> {
   buildChronometerTicks();
-  [state, builtinPets] = await Promise.all([loadPersistedState(), loadBuiltinPets()]);
+  const [loaded, pets] = await Promise.all([loadPersistedState(), loadBuiltinPets()]);
+  state = loaded.state;
+  builtinPets = pets;
+  if (loaded.recovery === 'restoredBackup') appNotice = { key: 'stateRestoredBackup' };
+  if (loaded.recovery === 'reset') appNotice = { key: 'stateResetNotice' };
   shieldStatus = await getShieldStatus();
+
+  // Older versions saved unknown tabs under their page title. Scrub that once, and save twice so
+  // the backup copy (state.json.bak, the previous save) holds no titles either.
+  if (state.historyFormat !== 2) {
+    const hadHistory = state.history.length > 0;
+    state.history = scrubLegacyDistractions(state.history, state.settings.presets);
+    state.historyFormat = 2;
+    if (hadHistory) {
+      await persist();
+      await persist();
+    }
+  }
+
+  // Pick up the session the previous run left behind (crash, reboot, update, quit).
+  const restored = restoreSession(await loadActiveSession(), Date.now(), state.lastBankedSessionStart);
+  if (restored.bank) {
+    // Only what reaches the stats: minutes from before a "Reset local history" never do.
+    const savedMin = Math.floor(focusForHistoryMs(restored.bank) / 60_000);
+    await bankIntoHistory(restored.bank, false, restored.bank.lastTick);
+    if (savedMin >= 1 && !appNotice) appNotice = { key: 'sessionBankedNotice', vars: { min: savedMin } };
+  } else if (restored.session) {
+    session = restored.session;
+    if (!appNotice) appNotice = { key: 'sessionRestoredNotice' };
+  } else if (restored.discard) {
+    // Already banked (the app stopped before the file was deleted), finished, or not a session:
+    // nothing to resume, so the task name and detours in it must not stay on disk.
+    await writeSession(null);
+  }
 
   selectedPresetId = state.lastPresetId || state.settings.presets[0]?.id || '';
   $<HTMLInputElement>('goalInput').value = String(state.lastGoalMin || 25);
+  renderRecentTaskList();
   document.querySelectorAll<HTMLButtonElement>('.dur-chip').forEach((chip) => {
     chip.classList.toggle('active', Number(chip.dataset.min) === (state.lastGoalMin || 25));
   });
 
   if (isTauriEnv()) {
     state.settings.launchAtStartup = await getWindowsAutostart();
+    // Rewrite the entry so it carries --autostart (older versions saved it without, and an
+    // update can move the .exe).
+    if (state.settings.launchAtStartup) void setWindowsAutostart(true);
     await setMinimizeToTrayPref(state.settings.minimizeToTray);
+    // Only when the user turned them on (Settings, Keyboard shortcuts).
+    if (state.settings.hotkeys !== 'off') void applyHotkeys();
 
     await onActiveWindowChanged((win) => {
       latestWindow = win;
@@ -2773,18 +3132,70 @@ async function init(): Promise<void> {
       if (cmd === 'toggle-pet') void setDesktopPetEnabled(!state.settings.desktopPetEnabled);
       if (cmd === 'test-pop') void handleTestPop();
       if (cmd === 'restore-shield') void handleRestoreOsShield();
+      if (cmd === 'dismiss-nudge') answerNudge();
+      if (cmd === 'break5') handleBreak5();
+      if (cmd === 'dismiss-bubble') closeAnyBubble();
+      if (cmd.startsWith('start:')) void handleStartRecent(Number(cmd.slice('start:'.length)));
+    });
+    await onToastAction((action) => {
+      // Same answers as on the pet's bubble, about what this notification named.
+      const target = nudgeToast.allowTarget();
+      if (action === 'dismiss') answerNudge();
+      if (action === 'break5') handleBreak5();
+      if (action === 'allow-once') {
+        answerNudge();
+        if (target) handleAllowTarget(target);
+      }
     });
     await onOverlayAction((ev) => {
+      // Answered on the pet: the copy in the main window and the tray goes too.
+      if (ev.action === 'dismiss') setNudgeMirror(null);
       if (ev.action === 'break5') handleBreak5();
+      if (ev.action === 'allow-once') setNudgeMirror(null);
       if (ev.action === 'allow-once' && ev.target) handleAllowTarget(ev.target);
+      if (ev.action === 'always-allow') setNudgeMirror(null);
+      if (ev.action === 'always-allow' && ev.target) void handleAlwaysAllow(ev.target);
       if (ev.action === 'toggle-pause') handleTogglePause();
       if (ev.action === 'reset-pos') void handleResetPetPosition();
       if (ev.action === 'hide-pet') void setDesktopPetEnabled(false);
-      if (ev.action === 'motivate-now') void triggerMotivationalBubble();
+      if (ev.action === 'motivate-now') void triggerMotivationalBubble('user');
+      // The pet page (re)loaded and has nothing yet: send it everything, image included.
+      if (ev.action === 'ready') {
+        petSyncer.reset();
+        pushDesktopPetSync(true);
+      }
     });
     await onPetMoved((pos) => {
       state.settings.petPosition = pos;
-      void persist();
+      persistPetPosition();
+    });
+    await onPowerSuspend((at) => {
+      if (!session || session.done) return;
+      // Keep the minutes up to the moment the PC went to sleep, and save them.
+      session = checkpointSession(session, state.settings, at);
+      evaluator.markAsleep(at);
+      saveSessionCheckpoint(true);
+    });
+    await onPowerResume(() => {
+      if (!session || session.done) return;
+      void runEvaluationStep(false, true);
+    });
+    await onUserReturned(() => {
+      if (session && !session.done && session.status === 'idle') void runEvaluationStep(false, true);
+    });
+    await onAppExiting(async () => {
+      // Quitting: bank the minutes up to now so the next launch resumes (or banks) them.
+      // A failed save must not stop the rest: the app quits anyway if exitReady() doesn't come soon.
+      await persistPetPosition.flush()?.catch(() => {});
+      if (session && !session.done) {
+        session = checkpointSession(session, state.settings, Date.now());
+        await writeSession(session);
+      }
+      // A deletion whose save failed: one more try, or the next launch would load it again.
+      if (forgetSavePending()) await savePersistedState(state).catch(() => {});
+      // A nudge notification can name a page from its title: none stays in Action Center.
+      await clearWindowsToasts();
+      await exitReady();
     });
   } else {
     $('previewChip').hidden = false;
@@ -2792,8 +3203,43 @@ async function init(): Promise<void> {
 
   bindEvents();
   renderAll();
-  scheduleMotivationTimer();
   syncTray(Date.now(), true);
+
+  // A crash, restart or forced quit can leave the network block on with no session using it.
+  // Remove it now (Windows asks once). If the user says no, the banner keeps a Restore button.
+  if (shieldStatus.osActive && !shieldBelongsToSession()) void removeOsShield('leftover');
+
+  if (session && !session.done) {
+    if (session.status !== 'paused' && state.settings.ambientSound !== 'off') {
+      setAmbientSound(state.settings.ambientSound, state.settings.ambientVolume);
+    }
+    renderPresetDeleteState();
+    latestWindow = isTauriEnv() ? await getActiveWindow().catch(() => null) : buildSimulatedWindow();
+    await runEvaluationStep(true);
+    startSessionTickLoop();
+    syncTray(Date.now(), true);
+  }
+
+  // Quitting from the tray removed the network block. A Strict session picked back up (after the
+  // check above, which may have just finished it) needs it again, so Windows asks once more.
+  const blockAgain = restoredSessionShieldPlan(
+    session,
+    state.settings.blockMode,
+    shieldStatus.osActive,
+    session ? state.settings.presets.find((p) => p.id === session?.presetId) ?? session.presetSnapshot : undefined,
+    Date.now(),
+  );
+  const atLogin = await launchedAtLogin();
+  if (blockAgain) {
+    // Say why Windows is about to ask for admin rights. Started with Windows, the window would
+    // stay in the tray and the prompt would come out of nowhere at sign-in: show it first.
+    if (appNotice?.key === 'sessionRestoredNotice') appNotice = { key: 'sessionRestoredBlockNotice' };
+    renderAppNotice();
+    if (atLogin) await showMainWindow();
+    void turnOnOsShield(blockAgain);
+  } else {
+    void sayStartedQuietly(atLogin);
+  }
 }
 
 void init();

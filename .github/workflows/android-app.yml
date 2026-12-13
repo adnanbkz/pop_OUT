@@ -14,7 +14,7 @@ on:
 
 jobs:
   build-android:
-    name: Test, Lint & Build Android APK
+    name: Test, Lint & Build Android
     runs-on: ubuntu-latest
 
     steps:
@@ -27,39 +27,82 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - name: Setup Gradle 8.9
+      # The repo's Gradle wrapper pins the Gradle version; this action also checks the wrapper jar.
+      - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
+
+      # Robolectric (the JVM UI tests) downloads an Android runtime jar on first use; keep it between runs.
+      - name: Cache Robolectric runtime
+        uses: actions/cache@v4
         with:
-          gradle-version: "8.9"
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('android/gradle/libs.versions.toml') }}
 
       - name: Run JVM unit tests
         working-directory: android
-        run: gradle testDebugUnitTest --stacktrace
+        run: ./gradlew testDebugUnitTest --stacktrace
 
       - name: Run Android Lint
         working-directory: android
-        run: gradle lintDebug --stacktrace
+        run: ./gradlew lintDebug --stacktrace
 
-      - name: Build Debug APK (installable on Android phones)
+      - name: Build debug APK (compile check, not published)
         working-directory: android
-        run: gradle assembleDebug --stacktrace
+        run: ./gradlew assembleDebug --stacktrace
 
-      - name: Build Release APK (R8 minified verification)
+      # Release signing uses the upload key from this repo's secrets (never from the code):
+      #   POPOUT_UPLOAD_KEYSTORE_BASE64 (the .jks file, base64), POPOUT_UPLOAD_STORE_PASSWORD,
+      #   POPOUT_UPLOAD_KEY_ALIAS, POPOUT_UPLOAD_KEY_PASSWORD.
+      # Without them (forks, pull requests) the release build is still made and checked, but
+      # unsigned and not uploaded, so CI stays green.
+      - name: Prepare upload key (only when the secrets exist)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.POPOUT_UPLOAD_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.POPOUT_UPLOAD_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.POPOUT_UPLOAD_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.POPOUT_UPLOAD_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$STORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
+            echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/popout-upload.jks"
+            echo "POPOUT_UPLOAD_STORE_FILE=$RUNNER_TEMP/popout-upload.jks" >> "$GITHUB_ENV"
+            echo "POPOUT_SIGNED=true" >> "$GITHUB_ENV"
+          else
+            echo "::notice::No upload key configured: release APK and AAB are built unsigned and not uploaded."
+          fi
+
+      - name: Build release APK and Play bundle (AAB)
         working-directory: android
-        run: gradle assembleRelease --stacktrace
+        env:
+          POPOUT_UPLOAD_STORE_PASSWORD: ${{ secrets.POPOUT_UPLOAD_STORE_PASSWORD }}
+          POPOUT_UPLOAD_KEY_ALIAS: ${{ secrets.POPOUT_UPLOAD_KEY_ALIAS }}
+          POPOUT_UPLOAD_KEY_PASSWORD: ${{ secrets.POPOUT_UPLOAD_KEY_PASSWORD }}
+        run: ./gradlew assembleRelease bundleRelease --stacktrace
 
-      - name: Stage APK outputs
+      - name: Verify release signatures
+        if: env.POPOUT_SIGNED == 'true'
+        run: |
+          APKSIGNER="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner"
+          "$APKSIGNER" verify --verbose android/app/build/outputs/apk/release/app-release.apk
+          jarsigner -verify android/app/build/outputs/bundle/release/app-release.aab | grep -q "jar verified."
+
+      # Only signed builds are offered: a debug or unsigned APK can't be upgraded to the store
+      # build later, and since backups are off, reinstalling would lose the user's data.
+      - name: Stage signed release files
+        if: env.POPOUT_SIGNED == 'true'
         run: |
           mkdir -p android-dist
-          cp android/app/build/outputs/apk/debug/app-debug.apk android-dist/pop_OUT-android-debug.apk
-          if [ -f android/app/build/outputs/apk/release/app-release-unsigned.apk ]; then
-            cp android/app/build/outputs/apk/release/app-release-unsigned.apk android-dist/pop_OUT-android-release-unsigned.apk
-          fi
+          cp android/app/build/outputs/apk/release/app-release.apk android-dist/pop_OUT-android.apk
+          cp android/app/build/outputs/bundle/release/app-release.aab android-dist/pop_OUT-android.aab
           ls -lh android-dist
 
-      - name: Upload Android APK artifact
+      - name: Upload signed release files
+        if: env.POPOUT_SIGNED == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: pop_OUT-android-apk
-          path: android-dist/*.apk
+          name: pop_OUT-android-release
+          path: android-dist/*
           retention-days: 30
+
+      - name: Remove the decoded upload key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/popout-upload.jks"

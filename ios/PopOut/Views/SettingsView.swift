@@ -2,12 +2,13 @@ import PopOutCore
 import SwiftUI
 
 struct SettingsView: View {
-    @ObservedObject var runtime: AppRuntime
+    let runtime: AppRuntime
 
     @Environment(\.palette) private var palette
     @Environment(\.appLang) private var lang
 
     @State private var liftedNotice = false
+    @State private var confirmResetStats = false
 
     private let themeEntries: [(AppThemeMode, String)] = [
         (.auto, "theme_auto"),
@@ -21,31 +22,32 @@ struct SettingsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 Text(I18n.t(lang, "nav_settings"))
-                    .font(.system(size: 26, weight: .bold))
+                    .scaledFont(26, weight: .bold)
                     .foregroundStyle(palette.textPrimary)
 
                 // 5 World Languages (EN, ZH, ES, AR RTL, FR)
                 VStack(alignment: .leading, spacing: 12) {
                     Text(I18n.t(lang, "settings_language"))
-                        .font(.system(size: 16, weight: .semibold))
+                        .scaledFont(16, weight: .semibold)
                         .foregroundStyle(palette.textPrimary)
 
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 94), spacing: 8)], alignment: .leading, spacing: 8) {
                         ForEach(Lang.allCases) { item in
-                            let active = runtime.state.settings.lang == item
+                            let active = runtime.settings.lang == item
                             Button {
                                 runtime.triggerSelectionHaptic()
                                 runtime.updateSettings { $0.lang = item }
                             } label: {
                                 Text(item.nativeName)
-                                    .font(.system(size: 13, weight: .semibold))
+                                    .scaledFont(13, weight: .semibold)
                                     .foregroundStyle(active ? palette.onAccent : palette.textPrimary)
                                     .frame(maxWidth: .infinity)
-                                    .frame(height: 40)
+                                    .frame(minHeight: 40)
                                     .background(Capsule().fill(active ? palette.accent : palette.surfaceElevated))
                                     .overlay(Capsule().strokeBorder(active ? palette.accent : palette.border, lineWidth: 1))
                             }
                             .buttonStyle(.plain)
+                            .accessibilityAddTraits(active ? .isSelected : [])
                         }
                     }
                 }
@@ -56,12 +58,12 @@ struct SettingsView: View {
                 // 5 Visual Themes
                 VStack(alignment: .leading, spacing: 12) {
                     Text(I18n.t(lang, "settings_theme"))
-                        .font(.system(size: 16, weight: .semibold))
+                        .scaledFont(16, weight: .semibold)
                         .foregroundStyle(palette.textPrimary)
 
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 108), spacing: 8)], alignment: .leading, spacing: 8) {
                         ForEach(themeEntries, id: \.0.id) { entry in
-                            let active = runtime.state.settings.theme == entry.0
+                            let active = runtime.settings.theme == entry.0
                             let preview = PopOutPalettes.resolve(entry.0, systemScheme: .dark)
                             Button {
                                 runtime.triggerSelectionHaptic()
@@ -73,13 +75,13 @@ struct SettingsView: View {
                                         Circle().fill(preview.accent).frame(width: 10, height: 10)
                                     }
                                     Text(I18n.t(lang, entry.1))
-                                        .font(.system(size: 13, weight: .semibold))
+                                        .scaledFont(13, weight: .semibold)
                                         .foregroundStyle(palette.textPrimary)
                                         .lineLimit(1)
                                 }
                                 .padding(.horizontal, 12)
                                 .frame(maxWidth: .infinity)
-                                .frame(height: 42)
+                                .frame(minHeight: 42)
                                 .background(
                                     RoundedRectangle(cornerRadius: 14, style: .continuous)
                                         .fill(active ? palette.accentContainer : palette.surfaceElevated)
@@ -90,6 +92,7 @@ struct SettingsView: View {
                                 )
                             }
                             .buttonStyle(.plain)
+                            .accessibilityAddTraits(active ? .isSelected : [])
                         }
                     }
                 }
@@ -100,76 +103,28 @@ struct SettingsView: View {
                 // iOS Capabilities Hub
                 VStack(alignment: .leading, spacing: 10) {
                     Text(I18n.t(lang, "settings_permissions"))
-                        .font(.system(size: 16, weight: .semibold))
+                        .scaledFont(16, weight: .semibold)
                         .foregroundStyle(palette.textPrimary)
 
-                    CapabilityRow(
-                        label: I18n.t(lang, "perm_screentime"),
-                        granted: runtime.screenTime.authorized,
-                        note: runtime.screenTime.requiresPhysicalDeviceProvisioning ? I18n.t(lang, "perm_sim_note") : nil,
-                        onGrant: { runtime.screenTime.requestAuthorization() }
-                    )
-
-                    CapabilityRow(
-                        label: I18n.t(lang, "perm_notif"),
-                        granted: runtime.notifications.authorized,
-                        note: nil,
-                        onGrant: { runtime.notifications.requestAuthorization() }
-                    )
-
-                    CapabilityRow(
-                        label: I18n.t(lang, "perm_live_activity"),
-                        granted: runtime.liveActivity.liveActivitySupported,
-                        note: nil,
-                        onGrant: { runtime.liveActivity.refreshAvailability() }
-                    )
+                    PermissionRows(runtime: runtime)
                 }
                 .padding(16)
                 .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(palette.surface))
                 .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(palette.border, lineWidth: 1))
 
-                // Timing & Haptics Controls (Native SwiftUI Sliders & Toggle)
+                // General. The grace, repeat and idle timings of the other apps aren't here: iOS
+                // doesn't let pop_OUT see which app is in use, so it never nudges on drift.
                 VStack(alignment: .leading, spacing: 12) {
                     Text(I18n.t(lang, "settings_behavior"))
-                        .font(.system(size: 16, weight: .semibold))
+                        .scaledFont(16, weight: .semibold)
                         .foregroundStyle(palette.textPrimary)
 
-                    TimingSliderControl(
-                        label: I18n.t(lang, "settings_grace"),
-                        value: Binding(
-                            get: { Double(runtime.state.settings.graceSec) },
-                            set: { v in runtime.updateSettings { $0.graceSec = Int(v.rounded()) } }
-                        ),
-                        range: 3...30,
-                        unit: I18n.t(lang, "sec_short")
-                    )
-
-                    TimingSliderControl(
-                        label: I18n.t(lang, "settings_repeat"),
-                        value: Binding(
-                            get: { Double(runtime.state.settings.repeatSec) },
-                            set: { v in runtime.updateSettings { $0.repeatSec = Int(v.rounded()) } }
-                        ),
-                        range: 20...180,
-                        unit: I18n.t(lang, "sec_short")
-                    )
-
-                    TimingSliderControl(
-                        label: I18n.t(lang, "settings_idle"),
-                        value: Binding(
-                            get: { Double(runtime.state.settings.idlePauseSec) },
-                            set: { v in runtime.updateSettings { $0.idlePauseSec = Int(v.rounded()) } }
-                        ),
-                        range: 60...300,
-                        unit: I18n.t(lang, "sec_short")
-                    )
-
                     Toggle(isOn: Binding(
-                        get: { runtime.state.settings.hapticsEnabled },
+                        get: { runtime.settings.hapticsEnabled },
                         set: { val in runtime.updateSettings { $0.hapticsEnabled = val } }
                     )) {
                         Text(I18n.t(lang, "settings_haptics"))
-                            .font(.system(size: 14, weight: .medium))
+                            .scaledFont(14, weight: .medium)
                             .foregroundStyle(palette.textPrimary)
                     }
                     .tint(palette.accent)
@@ -187,14 +142,41 @@ struct SettingsView: View {
                         Image(systemName: "arrow.counterclockwise")
                             .font(.system(size: 15, weight: .semibold))
                         Text(I18n.t(lang, liftedNotice ? "settings_restored" : "settings_emergency_restore"))
-                            .font(.system(size: 14, weight: .semibold))
+                            .scaledFont(14, weight: .semibold)
                     }
                     .foregroundStyle(palette.danger)
                     .frame(maxWidth: .infinity)
-                    .frame(height: 48)
+                    .frame(minHeight: 48)
                     .background(Capsule().strokeBorder(palette.danger.opacity(0.65), lineWidth: 1.2))
                 }
                 .buttonStyle(.plain)
+
+                // Erase the focus history kept on this iPhone, after a yes.
+                Button {
+                    confirmResetStats = true
+                } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: "chart.bar.xaxis")
+                            .font(.system(size: 15, weight: .semibold))
+                        Text(I18n.t(lang, "settings_reset_stats"))
+                            .scaledFont(14, weight: .semibold)
+                    }
+                    .foregroundStyle(palette.textSecondary)
+                    .frame(maxWidth: .infinity)
+                    .frame(minHeight: 48)
+                    .background(Capsule().strokeBorder(palette.border, lineWidth: 1.2))
+                }
+                .buttonStyle(.plain)
+                .confirmationDialog(
+                    I18n.t(lang, "settings_reset_stats_title"),
+                    isPresented: $confirmResetStats,
+                    titleVisibility: .visible
+                ) {
+                    Button(I18n.t(lang, "settings_reset_confirm"), role: .destructive) { runtime.resetStatistics() }
+                    Button(I18n.t(lang, "cancel"), role: .cancel) {}
+                } message: {
+                    Text(I18n.t(lang, "settings_reset_stats_message"))
+                }
 
                 // 100% Local Offline Privacy Badge
                 HStack(spacing: 6) {
@@ -202,7 +184,7 @@ struct SettingsView: View {
                         .font(.system(size: 12))
                         .foregroundStyle(palette.textMuted)
                     Text(I18n.t(lang, "settings_privacy_badge"))
-                        .font(.system(size: 12, weight: .medium))
+                        .scaledFont(12, weight: .medium)
                         .foregroundStyle(palette.textMuted)
                 }
                 .frame(maxWidth: .infinity)
@@ -216,73 +198,101 @@ struct SettingsView: View {
     }
 }
 
-struct CapabilityRow: View {
-    let label: String
-    let granted: Bool
-    let note: String?
-    let onGrant: () -> Void
+/// The iOS permissions pop_OUT uses, each with the one button that can change it.
+struct PermissionRows: View {
+    let runtime: AppRuntime
+    var includeLiveActivities = true
 
-    @Environment(\.palette) private var palette
     @Environment(\.appLang) private var lang
 
     var body: some View {
+        CapabilityRow(
+            label: I18n.t(lang, "perm_notif"),
+            state: runtime.notifications.permission,
+            onRequest: { runtime.notifications.requestAuthorization() }
+        )
+        CapabilityRow(
+            label: I18n.t(lang, "perm_screentime"),
+            state: runtime.screenTime.permission,
+            // iOS asks for Screen Time again after "Don't Allow"; notifications it asks once.
+            canAskAgain: true,
+            onRequest: { runtime.screenTime.requestAuthorization() }
+        )
+        if includeLiveActivities {
+            CapabilityRow(
+                label: I18n.t(lang, "perm_live_activity"),
+                // Live Activities have no question: they are on unless turned off in iOS Settings.
+                state: runtime.liveActivity.liveActivitySupported ? .granted : .denied,
+                onRequest: {}
+            )
+        }
+    }
+}
+
+struct CapabilityRow: View {
+    let label: String
+    let state: PermissionState
+    var canAskAgain = false
+    let onRequest: () -> Void
+
+    @Environment(\.palette) private var palette
+    @Environment(\.appLang) private var lang
+    @Environment(\.openURL) private var openURL
+
+    private var noteKey: String? {
+        switch state {
+        case .granted, .notDetermined: return nil
+        case .denied: return canAskAgain ? "perm_denied_note" : "perm_off_note"
+        case .unavailable: return "perm_sim_note"
+        }
+    }
+
+    var body: some View {
+        let action = state.action(canAskAgain: canAskAgain)
         HStack {
             VStack(alignment: .leading, spacing: 2) {
                 Text(label)
-                    .font(.system(size: 14, weight: .medium))
+                    .scaledFont(14, weight: .medium)
                     .foregroundStyle(palette.textPrimary)
-                if let note, !granted {
-                    Text(note)
-                        .font(.system(size: 11, weight: .regular))
+                if let noteKey {
+                    Text(I18n.t(lang, noteKey))
+                        .scaledFont(11, weight: .regular)
                         .foregroundStyle(palette.textMuted)
                 }
             }
             Spacer()
-            Button(action: onGrant) {
+            if state == .granted {
                 HStack(spacing: 5) {
-                    if granted {
-                        Image(systemName: "checkmark.circle.fill")
-                            .font(.system(size: 12, weight: .semibold))
-                    }
-                    Text(I18n.t(lang, granted ? "perm_granted" : "perm_grant"))
+                    Image(systemName: "checkmark.circle.fill")
                         .font(.system(size: 12, weight: .semibold))
+                    Text(I18n.t(lang, "perm_granted"))
+                        .scaledFont(12, weight: .semibold)
                 }
-                .foregroundStyle(granted ? palette.accent : palette.onAccent)
+                .foregroundStyle(palette.accent)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 7)
-                .background(Capsule().fill(granted ? palette.accentContainer : palette.accent))
+                .background(Capsule().fill(palette.accentContainer))
+            } else if action != .none {
+                Button {
+                    if action == .openSettings, let url = URL(string: UIApplication.openSettingsURLString) {
+                        openURL(url)
+                    } else {
+                        onRequest()
+                    }
+                } label: {
+                    Text(I18n.t(lang, action == .openSettings ? "perm_open_settings" : "perm_grant"))
+                        .scaledFont(12, weight: .semibold)
+                        .foregroundStyle(palette.onAccent)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 7)
+                        .background(Capsule().fill(palette.accent))
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint(label)
             }
-            .buttonStyle(.plain)
-            .disabled(granted)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
         .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(palette.surfaceElevated))
-    }
-}
-
-private struct TimingSliderControl: View {
-    let label: String
-    @Binding var value: Double
-    let range: ClosedRange<Double>
-    let unit: String
-
-    @Environment(\.palette) private var palette
-
-    var body: some View {
-        VStack(spacing: 4) {
-            HStack {
-                Text(label)
-                    .font(.system(size: 14, weight: .medium))
-                    .foregroundStyle(palette.textSecondary)
-                Spacer()
-                Text("\(Int(value.rounded()))\(unit)")
-                    .font(.system(size: 13, weight: .bold))
-                    .monospacedDigit()
-                    .foregroundStyle(palette.accent)
-            }
-            Slider(value: $value, in: range, step: 1)
-                .tint(palette.accent)
-        }
     }
 }
