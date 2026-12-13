@@ -631,6 +631,13 @@ private struct Flow {
             state.lastSessionSummary = nil
             if session.active {
                 session.focusSecBeforeStatsReset = session.focusedSec
+            } else {
+                // A finished session's summary card, its goal alert in Notification Center and
+                // its "done" Live Activity all show the task name that was just erased.
+                session = FocusSession()
+                commands.append(.clearNotice)
+                commands.append(.removeDeliveredAlerts)
+                commands.append(.endLiveActivity(final: nil))
             }
             needsSave = true
         }

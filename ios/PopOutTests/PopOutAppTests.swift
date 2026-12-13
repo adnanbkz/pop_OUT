@@ -421,9 +421,13 @@ final class AppRuntimeTests: XCTestCase {
         XCTAssertFalse(runtime.stats.isEmpty)
         XCTAssertNotNil(runtime.lastSessionSummary)
 
+        XCTAssertNotNil(runtime.sessionInfo.completedSummary)
+
         runtime.resetStatistics()
         XCTAssertTrue(runtime.stats.isEmpty)
         XCTAssertNil(runtime.lastSessionSummary)
+        XCTAssertNil(runtime.sessionInfo.completedSummary, "the Focus tab's summary card goes too")
+        XCTAssertFalse(runtime.sessionInfo.completed)
         let reloaded = AppRuntime(store: LocalStore(directory: directory))
         XCTAssertTrue(reloaded.stats.isEmpty, "erased from the saved file too")
 

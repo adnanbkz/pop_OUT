@@ -516,12 +516,14 @@ final class SessionFlowTests: XCTestCase {
         var h = Harness()
         h.send(.start(task: "Essay", durationMin: 25, presetId: "code"), atMs: t0)
         h.send(.foreground, atMs: t0 + 20 * minute)
-        h.send(.resetStatistics, atMs: t0 + 20 * minute)
+        let reset = h.send(.resetStatistics, atMs: t0 + 20 * minute)
         XCTAssertTrue(h.state.stats.isEmpty)
         XCTAssertNil(h.state.lastSessionSummary)
         XCTAssertTrue(h.session.active, "the session keeps going")
         XCTAssertEqual(h.phone.shield, .softApp)
         XCTAssertNotNil(h.phone.pendingAlerts["popout_session_done"])
+        XCTAssertNotNil(h.phone.liveActivity)
+        XCTAssertFalse(reset.commands.contains(.removeDeliveredAlerts), "the running session's alerts stay")
 
         h.send(.foreground, atMs: t0 + 25 * minute)
         XCTAssertTrue(h.session.completed)
@@ -558,6 +560,28 @@ final class SessionFlowTests: XCTestCase {
         XCTAssertEqual(h.state.stats["2026-06-10"]?.focusedSec, 30)
         XCTAssertEqual(h.state.stats["2026-06-10"]?.endedSessions, 0, "like a start tapped by mistake")
         XCTAssertEqual(h.state.lastSessionSummary?.focusedSec, 20 * 60 + 30)
+    }
+
+    // After a reset, the finished session's task name still showed on the summary card, in the
+    // goal alert in Notification Center and on the Lock Screen's "done" state for 15 minutes.
+    func testAResetAfterASessionRemovesWhatStillShowsItsTask() {
+        var h = Harness()
+        h.send(.start(task: "Essay", durationMin: 25, presetId: "code"), atMs: t0)
+        h.send(.foreground, atMs: t0 + 25 * minute)
+        XCTAssertEqual(h.session.completedSummary?.task, "Essay")
+        XCTAssertEqual(h.phone.endedLiveActivity?.taskName, "Essay")
+        XCTAssertNotNil(h.phone.notice)
+
+        let step = h.send(.resetStatistics, atMs: t0 + 26 * minute)
+        XCTAssertNil(h.session.completedSummary, "the summary card goes")
+        XCTAssertFalse(h.session.completed)
+        XCTAssertNil(h.phone.notice)
+        XCTAssertTrue(step.commands.contains(.removeDeliveredAlerts), "the goal alert names the task")
+        XCTAssertTrue(step.commands.contains(.endLiveActivity(final: nil)), "the done state goes at once")
+        XCTAssertNil(h.phone.endedLiveActivity)
+        XCTAssertNotNil(h.phone.saved)
+        XCTAssertNil(h.phone.saved?.lastSessionSummary)
+        XCTAssertTrue(h.phone.saved?.stats.isEmpty ?? false)
     }
 
     func testStopWithNothingRunningStillLiftsEverything() {
