@@ -59,6 +59,10 @@
       "webviewInstallMode": {
         "type": "downloadBootstrapper"
       },
+      "wix": {
+        "fragmentPaths": ["wix/uninstall-cleanup.wxs"],
+        "componentRefs": ["PopOutUninstallCleanup"]
+      },
       "nsis": {
         "installMode": "currentUser",
         "languages": [

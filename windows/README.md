@@ -43,7 +43,7 @@ What it changes, and nothing else:
 - **Windows Defender Firewall**: outbound block rules named `pop_OUT_Shield_IPs_0`, `pop_OUT_Shield_IPs_1`, … (only when a preset lists IP addresses).
 - A note of what is active, `shield_receipt.json`, in `%APPDATA%\io.github.adnanbkz.popout`.
 
-It is removed when the session ends, when you switch away from Strict mode, with **Restore all blocks** (Presets or Settings) or **Restore blocked sites & IPs** (tray menu), and when you quit from the tray (open `pop_OUT` again within the hour and it picks the session back up: Windows then asks to turn the block back on). After a crash, a forced shutdown or a restart, `pop_OUT` removes it the next time it opens, unless it picks that same session back up; then the block stays until the session ends. Uninstalling with the setup `.exe` removes it too (the `.msi` uninstaller does not, so open the app or use the command below first).
+It is removed when the session ends, when you switch away from Strict mode, with **Restore all blocks** (Presets or Settings) or **Restore blocked sites & IPs** (tray menu), and when you quit from the tray (open `pop_OUT` again within the hour and it picks the session back up: Windows then asks to turn the block back on). After a crash, a forced shutdown or a restart, `pop_OUT` removes it the next time it opens, unless it picks that same session back up; then the block stays until the session ends. Uninstalling removes it too, with the setup `.exe` or the `.msi` (Windows asks for admin rights only if a block is still on).
 
 **Without opening the app**, run this in a terminal (Windows asks for admin rights once):
 
@@ -51,7 +51,7 @@ It is removed when the session ends, when you switch away from Strict mode, with
 & "$env:LOCALAPPDATA\pop_OUT\pop-out-windows.exe" --clear-shield
 ```
 
-(Use the path of your portable `.exe` instead if you didn't install it.)
+Installed with the `.msi`? Use `& "$env:ProgramFiles\pop_OUT\pop-out-windows.exe" --clear-shield` instead. Portable: use the path of your `.exe`.
 
 **By hand**, as a last resort: open Notepad as administrator, open the hosts file above, delete the lines from the `START` marker to the `END` marker, and save. Then, in an administrator terminal, remove any firewall rules: `netsh advfirewall firewall delete rule name=pop_OUT_Shield_IPs_0` (and `_1`, `_2`, … if they exist), and run `ipconfig /flushdns`.
 
@@ -125,6 +125,7 @@ windows/
 │   │   └── storage.rs      # Atomic local JSON persistence in %APPDATA%
 │   ├── capabilities/       # Tauri v2 strict local-only capability
 │   ├── nsis/hooks.nsh      # Uninstaller removes a leftover Network Block
+│   ├── wix/uninstall-cleanup.wxs # Same for the .msi uninstaller
 │   └── tauri.conf.json     # Main + overlay windows, strict CSP, NSIS/MSI bundle
 └── tests/                  # Unit tests (`npm test`): matcher, engine, 5-language i18n, pets, contrast…
 ```
