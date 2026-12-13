@@ -108,12 +108,6 @@ object AppCatalog {
                 "com.zhiliaoapp.musically",
                 "com.instagram.android"
             ),
-            blockDomains = listOf(
-                "tiktok.com",
-                "instagram.com",
-                "reddit.com",
-                "x.com"
-            ),
             blockIps = emptyList(),
             blockMode = BlockMode.SOFT_APP
         ),
@@ -139,11 +133,6 @@ object AppCatalog {
             blockApps = listOf(
                 "com.zhiliaoapp.musically",
                 "com.netflix.mediaclient"
-            ),
-            blockDomains = listOf(
-                "youtube.com",
-                "netflix.com",
-                "tiktok.com"
             ),
             blockIps = emptyList(),
             blockMode = BlockMode.SOFT_APP
@@ -172,12 +161,6 @@ object AppCatalog {
                 "com.zhiliaoapp.musically",
                 "com.snapchat.android"
             ),
-            blockDomains = listOf(
-                "instagram.com",
-                "tiktok.com",
-                "x.com",
-                "twitch.tv"
-            ),
             blockIps = emptyList(),
             blockMode = BlockMode.STRICT_SHIELD
         ),
@@ -202,10 +185,6 @@ object AppCatalog {
             blockApps = listOf(
                 "com.twitter.android",
                 "com.reddit.frontpage"
-            ),
-            blockDomains = listOf(
-                "x.com",
-                "reddit.com"
             ),
             blockIps = emptyList(),
             blockMode = BlockMode.GENTLE

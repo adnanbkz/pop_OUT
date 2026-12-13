@@ -77,10 +77,11 @@ class I18nAndCodecTest {
                 floatingPetX = 110,
                 floatingPetY = 420,
                 floatingPetShowTimer = false,
-                hapticsEnabled = false
+                hapticsEnabled = false,
+                onboardingDone = true
             ),
             presets = AppCatalog.defaultPresets().mapIndexed { i, p ->
-                if (i == 0) p.copy(blockMode = BlockMode.STRICT_SHIELD, blockIps = listOf("203.0.113.10")) else p
+                if (i == 0) p.copy(blockMode = BlockMode.STRICT_SHIELD, blockIps = listOf("203.0.113.10"), countOtherApps = true) else p
             },
             activePresetId = "study",
             customPets = listOf(
@@ -115,5 +116,43 @@ class I18nAndCodecTest {
         val fallback = StateCodec.decode("{not-valid-json")
         assertTrue(fallback.presets.isNotEmpty())
         assertEquals("pip", fallback.settings.petId)
+    }
+
+    @Test
+    fun stateFromOlderVersionsWithDomainListsStillLoads() {
+        // 0.3.0 saved a never-enforced "blockDomains" list in each profile. Domain blocking is
+        // cut from the beta; old files must still load with every other field intact.
+        val legacy = """
+            {"version":1,"activePresetId":"mine","presets":[{"id":"mine","name":"Mine","iconKey":"code",
+            "accentHex":4280468875,"allowApps":["com.github.android"],"distractApps":[],
+            "blockApps":["com.zhiliaoapp.musically"],"blockDomains":["tiktok.com","x.com"],
+            "blockIps":["203.0.113.10"],"blockMode":"strict_shield"}]}
+        """.trimIndent()
+        val state = StateCodec.decode(legacy)
+        assertEquals(1, state.presets.size)
+        val p = state.presets.first()
+        assertEquals("mine", p.id)
+        assertEquals(listOf("com.github.android"), p.allowApps)
+        assertEquals(listOf("com.zhiliaoapp.musically"), p.blockApps)
+        assertEquals(listOf("203.0.113.10"), p.blockIps)
+        assertEquals(BlockMode.STRICT_SHIELD, p.blockMode)
+        // Older profiles get the honest default: apps outside the profile don't count.
+        assertFalse(p.countOtherApps)
+        // Saving again no longer writes the dead field.
+        assertFalse(StateCodec.encode(state).contains("blockDomains"))
+    }
+
+    @Test
+    fun theFirstRunIntroShowsOnlyOnAFreshInstall() {
+        // Fresh install: nothing saved yet, so the intro shows.
+        assertFalse(StateCodec.defaultState().settings.onboardingDone)
+        // Upgrading from a version without the intro: that person already uses the app.
+        val upgraded = StateCodec.decode("""{"version":1,"settings":{"lang":"fr","petId":"pip"}}""")
+        assertTrue(upgraded.settings.onboardingDone)
+        // Both answers survive a save, so skipping or finishing sticks.
+        for (done in listOf(false, true)) {
+            val state = StateCodec.defaultState().let { it.copy(settings = it.settings.copy(onboardingDone = done)) }
+            assertEquals(done, StateCodec.decode(StateCodec.encode(state)).settings.onboardingDone)
+        }
     }
 }

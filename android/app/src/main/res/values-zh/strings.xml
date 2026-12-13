@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="vpn_service_name">pop_OUT 专注护盾</string>
+    <string name="notif_channel_session">进行中的专注</string>
+    <string name="notif_channel_session_desc">专注进行时显示实时计时。</string>
+    <string name="notif_channel_nudge">伙伴提醒</string>
+    <string name="notif_channel_nudge_desc">当你切换到分心应用时温和提醒你。</string>
+    <string name="qs_tile_label">pop_OUT 专注</string>
+</resources>
