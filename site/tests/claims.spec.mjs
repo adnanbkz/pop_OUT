@@ -70,6 +70,19 @@ test('each pet badge matches the apps that really ship that pet (SIT-01)', async
   }
 });
 
+test('the Linux tile lists the packages and processors the release builds (SIT-01)', () => {
+  const tile = html.match(/data-platform="linux"[\s\S]*?<span class="plat-meta">([\s\S]*?)<\/span>/)[1];
+  const listed = tile.split(/<br\s*\/?>|·/).map((s) => s.trim()).filter(Boolean);
+  // Tauri's bundle targets, and the file each one leaves in the release.
+  const formats = { deb: ['DEB', '*.deb'], rpm: ['RPM', '*.rpm'], appimage: ['AppImage', '*.AppImage'] };
+  const targets = JSON.parse(readFileSync(join(REPO_ROOT, 'desktop/src-tauri/tauri.conf.json'), 'utf8')).bundle.targets;
+  const release = readFileSync(join(REPO_ROOT, '.github/workflows/release.yml'), 'utf8');
+  const shipped = targets.filter((t) => formats[t] && release.includes(`'${formats[t][1]}'`)).map((t) => formats[t][0]);
+  const arches = { x64: 'amd64', ARM64: 'arm64' };
+  for (const [name, arch] of Object.entries(arches)) if (new RegExp(`arch: ${arch}\\b`).test(release)) shipped.push(name);
+  expect(listed.toSorted()).toEqual(shipped.toSorted());
+});
+
 test('the header says beta and every live download has an install note, in every language (SIT-02)', async ({ page }) => {
   await page.goto(SITE);
   const i18n = await readI18n(page);

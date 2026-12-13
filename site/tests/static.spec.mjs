@@ -101,12 +101,13 @@ test('the storage guard catches every other way to keep something (SIT-12)', () 
   expect(storageProblems(`${lang}let other; LANG_KEY = 'pet';`)).not.toEqual([]);
 });
 
-test('the site checks also run when an app changes its pets (SIT-16)', () => {
-  // claims.spec and perf.spec read these folders, so a pet renamed or removed in an app must run them.
+test('the site checks also run when an app changes its pets or Linux packages (SIT-16)', () => {
+  // claims.spec and perf.spec read these files, so a pet renamed or removed in an app, or a Linux
+  // package added or dropped, must run them.
   const yml = readFileSync(join(REPO_ROOT, '.github/workflows/site-checks.yml'), 'utf8');
   const paths = (event) => yml.match(new RegExp(`\\n  ${event}:\\n[\\s\\S]*?paths:\\n((?:\\s+(?:- .*|#.*)\\n)+)`))[1];
   for (const event of ['push', 'pull_request']) {
-    for (const path of ['site/**', 'demo/**', 'windows/public/pets/**', 'extension/pets/**', 'desktop/ui/**']) {
+    for (const path of ['site/**', 'demo/**', 'windows/public/pets/**', 'extension/pets/**', 'desktop/ui/**', 'desktop/src-tauri/tauri.conf.json', '.github/workflows/release.yml']) {
       expect(paths(event), `${event}: ${path}`).toContain(`- '${path}'`);
     }
   }
