@@ -1,7 +1,6 @@
 import { copy, fill, languages, pageLanguage, systemLanguage } from './i18n.mjs';
 import {
-  addToToday, dayKey, readSession, readSettings, readToday, untilNextDay, useStorage, writeSession,
-  writeSettings,
+  addToToday, dayKey, readSession, readSettings, todayTotal, useStorage, writeSession, writeSettings,
 } from './settings.mjs';
 import { openStore } from './store.mjs';
 import { appPhase, distraction, footerNote, mood, nudged, sessionEffects } from './focus.mjs';
@@ -61,8 +60,6 @@ const pendingInfo = new Set();
 // over what older builds kept in localStorage.
 const store = await openStore(invoke, oldWebStorage());
 useStorage(store);
-// An older day's focus total is deleted now, not only when the next session ends.
-readToday(dayKey(new Date()));
 const settings = readSettings();
 minutes.value = String(settings.minutes);
 grace.value = String(settings.grace);
@@ -391,6 +388,7 @@ function saveSession(ms, force = false) {
 
 function render() {
   clearTimeout(tick);
+  tick = undefined;
   const now = performance.now();
   const previous = phase;
   phase = 'ready';
@@ -434,8 +432,9 @@ function render() {
   const note = phase === 'done' && finished ? summaryText(finished, labels, locale) : '';
   summary.hidden = !note;
   setText(summary, note);
-  const todayMs = phase === 'ready' ? readToday(dayKey(new Date())) : 0;
-  const todayMinutes = wholeMinutes(todayMs);
+  // Read on every screen, so an earlier day's total is deleted even during a session.
+  const day = todayTotal(phase, new Date());
+  const todayMinutes = wholeMinutes(day.shownMs);
   today.hidden = todayMinutes === 0;
   setText(today, todayMinutes ? fill(labels.today, { minutes: todayMinutes }) : '');
 
@@ -469,12 +468,12 @@ function render() {
     tick = setTimeout(render, Math.max(1, currentDistraction.waitingUntil - now));
   } else if (nudge && Number.isFinite(nudge.deadline)) {
     tick = setTimeout(render, Math.max(1, nudge.deadline - now));
-  } else if (todayMs) {
-    // At midnight today's total goes back to zero and the old one is deleted.
-    tick = setTimeout(render, untilNextDay(new Date()));
   } else if (phase === 'done' && document.activeElement === document.body) {
     reset.focus();
   }
+  // With nothing sooner to wake for, wake at midnight on any screen: the day's total goes back to
+  // zero and its file is deleted. A running timer redraws within a minute anyway.
+  if (tick === undefined && day.wakeMs !== null) tick = setTimeout(render, day.wakeMs);
 }
 
 // `required` rejects an empty task, but spaces alone pass it, so check the trimmed text.

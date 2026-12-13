@@ -146,6 +146,17 @@ export function untilNextDay(date) {
   return Math.max(1, midnight - date);
 }
 
+/**
+ * Today's total for one redraw of the window, on any screen. Only the ready screen shows it
+ * (`shownMs`), but every screen reads it, so a total from an earlier day is deleted even while a
+ * session or its summary stays open past midnight. `wakeMs` is the time until midnight, when the
+ * window must redraw to delete the saved total; null when nothing is saved.
+ */
+export function todayTotal(phase, date, storage) {
+  const savedMs = readToday(dayKey(date), storage);
+  return { shownMs: phase === 'ready' ? savedMs : 0, wakeMs: savedMs ? untilNextDay(date) : null };
+}
+
 export function addToToday(day, ms, storage) {
   const total = readToday(day, storage) + Math.max(0, Math.round(ms));
   write(todayKey, { day, ms: total }, storage);

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  addToToday, dayKey, readSession, readSettings, readToday, untilNextDay, useStorage, writeSession,
-  writeSettings,
+  addToToday, dayKey, readSession, readSettings, readToday, todayTotal, untilNextDay, useStorage,
+  writeSession, writeSettings,
 } from '../ui/settings.mjs';
 
 function memory() {
@@ -152,6 +152,35 @@ test('the next day starts at local midnight', () => {
   assert.equal(untilNextDay(new Date(2026, 11, 12, 23, 59, 30)), 30_000);
   assert.equal(untilNextDay(new Date(2026, 11, 31, 12, 0)), 12 * 3_600_000);
   assert.equal(untilNextDay(new Date(2026, 11, 13, 0, 0)), 24 * 3_600_000);
+});
+
+const phases = ['ready', 'running', 'distracted', 'waiting', 'idle', 'unavailable', 'paused', 'done'];
+
+test('only the ready screen shows today’s total, but every screen wakes at midnight to delete it', () => {
+  const lateEvening = new Date(2026, 11, 13, 23, 59, 1);
+  for (const phase of phases) {
+    const storage = memory();
+    addToToday('2026-12-13', 60_000, storage);
+    assert.deepEqual(todayTotal(phase, lateEvening, storage), {
+      shownMs: phase === 'ready' ? 60_000 : 0,
+      wakeMs: 59_000,
+    }, phase);
+    // Today's total stays until the day is over.
+    assert.equal(storage.values.size, 1, phase);
+  }
+});
+
+test('a total from an earlier day is deleted on every screen, not only the ready one', () => {
+  // For example the done screen, or a paused session, left open past midnight.
+  const afterMidnight = new Date(2026, 11, 14, 1, 59);
+  for (const phase of phases) {
+    const storage = memory();
+    addToToday('2026-12-13', 40 * 60_000, storage);
+    assert.deepEqual(todayTotal(phase, afterMidnight, storage), { shownMs: 0, wakeMs: null }, phase);
+    assert.equal(storage.values.size, 0, phase);
+  }
+  // With nothing saved there is nothing to wake up for.
+  assert.deepEqual(todayTotal('done', afterMidnight, memory()), { shownMs: 0, wakeMs: null });
 });
 
 test('without a storage passed, pop_OUT’s files are used, and nothing breaks before they load', () => {
