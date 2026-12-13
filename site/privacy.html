@@ -55,8 +55,8 @@
       <h2>The short version</h2>
       <ul>
         <li>pop_OUT reads only what it needs to tell whether you're on your task: the active tab or app, and whether you're away. It reads this on your device and never sends it anywhere.</li>
-        <li>It doesn't keep a browsing history, window titles or what you type. Where an app counts distractions, it keeps only the name of the app or site and how many times, as described below.</li>
-        <li>Each app keeps your settings and a few focus numbers on your device. The session in progress is deleted when it ends.</li>
+        <li>It doesn't keep a browsing history, window titles or your keystrokes in other apps. Where an app counts distractions, it keeps only the name of the app or site and how many times, as described below.</li>
+        <li>Each app keeps your settings and a few focus numbers on your device. The session in progress is deleted when it ends (the browser extension keeps a finished one, without site names, until you start a new one or restart the browser).</li>
         <li>Uninstalling deletes everything, except on Windows and Linux, where the data folder can stay (see <a href="#en-delete">Deleting your data</a>).</li>
       </ul>
 
@@ -64,7 +64,7 @@
 
       <h3>Browser extension (Chrome, Edge, Brave, Firefox)</h3>
       <ul>
-        <li><strong>Reads, while a session runs:</strong> the address of the active tab, to compare it with your preset; whether the browser window is in front; and whether you're idle. It can't see incognito or private windows unless you allow that in the browser's extension settings.</li>
+        <li><strong>Reads, while a session runs:</strong> the address of the active tab, to compare it with your preset; whether the browser window is in front; and whether you're idle. The popup also reads the active tab's address each time you open it, and <em>Test pop-up on the current tab</em> in Settings reads the addresses of the tabs in your window, to show the test on the last web page you used. Neither saves them. It can't see incognito or private windows unless you allow that in the browser's extension settings.</li>
         <li><strong>Keeps,</strong> in the browser's local extension storage on this device (never synced):
           <ul>
             <li>your settings, presets and imported pets, the preset and length you used last, and whether you closed the welcome card and the incognito tip;</li>
@@ -92,29 +92,29 @@
           <ul>
             <li>the name of the app in front and its window title, kept only in memory. The title tells it which site is open in a browser tab;</li>
             <li>whether you're idle; when your PC sleeps, wakes or is unlocked; and, only while a session is idle, whether the mouse has moved (yes or no: no position, no keystrokes);</li>
-            <li>whether a full-screen app, a presentation or Windows quiet hours is on, so good news can wait;</li>
+            <li>whether the PC is locked, a presentation is on, or a full-screen app or game is in front (Windows' own &ldquo;busy&rdquo; signal), so good news can wait;</li>
             <li>when you add apps to a preset, the apps that are open right now, to show them in the picker. That list isn't saved.</li>
           </ul>
         </li>
         <li><strong>Keeps,</strong> in your user folder (<code>%APPDATA%\io.github.adnanbkz.popout</code>):
           <ul>
-            <li>settings, presets, pets (imported pictures included) and the names of your last five tasks, so you can start them again from the tray;</li>
+            <li>settings, presets, pets (imported pictures included) and your last five tasks (the name you typed, the preset and the length), so the task box can suggest them and the tray can start the last three again;</li>
             <li>daily focus statistics: minutes, finished sessions, nudges, and how many times something pulled you away. A detour is counted under the app's program name (for example Discord), a well-known site (for example YouTube) or an entry from your own lists. Any other web page counts as &ldquo;Other websites&rdquo;, and other Store apps as &ldquo;Other apps&rdquo;. Window and tab titles are never saved;</li>
             <li>the session in progress, in its own file (<code>session.json</code>): task, preset, goal, time, the detour counts above, the apps and well-known sites you allowed for that session, and a timeline of statuses and their lengths. This lets a crash, a restart or an update resume it;</li>
-            <li>a copy of the previous settings file (<code>state.json.bak</code>) and, if the settings file is ever damaged, that file kept aside (<code>state.corrupt-….json</code>) instead of overwritten;</li>
-            <li>only while Network Block is on, a note of what is blocked (<code>shield_receipt.json</code>).</li>
+            <li>a copy of the main file (<code>state.json</code>, everything above except the session) as it was before the last save (<code>state.json.bak</code>) and, if the main file is ever damaged, that file kept aside (<code>state.corrupt-….json</code>) instead of overwritten;</li>
+            <li>only while Network Block is on, a note of what is blocked (<code>shield_receipt.json</code>); and, while Windows shows the administrator prompt to turn it on, the list being applied (<code>shield_pending_plan.json</code>), deleted right after (it can stay if pop_OUT is closed during that prompt).</li>
           </ul>
           <p>Microsoft Edge WebView2, which draws the app's window, keeps its own working files in <code>%LOCALAPPDATA%\io.github.adnanbkz.popout</code>.</p>
         </li>
-        <li><strong>For how long:</strong> statistics cover the last 60 days on which you focused; older days are dropped. <code>session.json</code> is deleted when the session ends. If pop_OUT next opens more than an hour after the session was last saved, the session is added to your statistics and the file is deleted. The note of the block is deleted when the block is removed. The copy of the previous settings is replaced at every save; a damaged file kept aside stays until you delete it.</li>
-        <li><strong>To delete it:</strong> Insights &rarr; <strong>Reset local history</strong> deletes the statistics and the recent task names. Uninstalling can leave the data behind: see <a href="#en-delete">Deleting your data</a>.</li>
+        <li><strong>For how long:</strong> statistics cover the last 60 days on which you focused; older days are dropped. <code>session.json</code> is deleted when the session ends. If pop_OUT next opens more than an hour after the session was last saved, the session is added to your statistics and the file is deleted. The note of the block is deleted when the block is removed. <code>state.json.bak</code> is replaced at every save; a damaged file kept aside stays until you delete it.</li>
+        <li><strong>To delete it:</strong> Insights &rarr; <strong>Reset local history</strong> deletes the statistics and the recent task names; the older copy in <code>state.json.bak</code> goes at the next save, for example when you start a session or change a setting. Uninstalling can leave the data behind: see <a href="#en-delete">Deleting your data</a>.</li>
         <li><strong>Permissions and changes to your PC, all optional:</strong>
           <ul>
             <li><em>Instant Shield</em> (on by default; pick <em>Nudges only</em> in Presets to turn it off): during a session, when you open an app or site on your preset's <em>Blocked</em> list, pop_OUT minimizes that window, or asks the app to close if you turned on <em>Close blocked apps</em> (a browser is only minimized), and brings your work window back to the front.</li>
             <li><em>Network Block</em> (Strict mode): with your administrator consent, it adds temporary lines to the Windows <em>hosts</em> file and firewall rules to block the sites and addresses you chose. While they're on, a copy of your previous hosts file is kept next to it (<code>hosts.pop_out.bak</code>) and deleted with them. pop_OUT removes them when the session ends or when you quit, and the restore buttons in Presets, Settings and the tray menu remove them at any time. If pop_OUT closes unexpectedly or the PC restarts, it removes them the next time it opens, unless it resumes that same session, which keeps the block until the session ends. Uninstalling, or running <code>pop-out-windows.exe --clear-shield</code>, removes them too.</li>
             <li><em>Start pop_OUT automatically when Windows starts</em>: adds a <code>pop_OUT</code> value under <code>HKCU\Software\Microsoft\Windows\CurrentVersion\Run</code>; pop_OUT then starts in the tray.</li>
             <li><em>Keyboard shortcuts</em> (off by default): registered with Windows' <code>RegisterHotKey</code>, so pop_OUT only learns that one of its own key combinations was pressed, never any other key.</li>
-            <li><em>Windows notifications</em>: with the desktop pet hidden, nudges and good news come as Windows notifications, and a nudge can name the page you're on. pop_OUT removes a nudge when you answer it, go back to work, pause, stop or quit. An Instant Shield notice stays when you go back to work: it goes when you answer it, pause, stop or quit, when a new nudge replaces it, or when Windows drops it. Windows drops nudges from its notification center after 10 minutes, other messages after an hour, and all of them when the PC restarts.</li>
+            <li><em>Windows notifications</em>: with the desktop pet hidden, nudges and good news come as Windows notifications, and a nudge can name the page you're on. pop_OUT removes a nudge when you answer it, go back to work, pause, stop, quit, reach your goal or show the desktop pet again. An Instant Shield notice stays when you go back to work: it goes when you answer it, pause, stop or quit, reach your goal or show the pet again, when a new nudge replaces it, or when Windows drops it. Windows drops nudges from its notification center after 10 minutes, other messages after an hour, and all of them when the PC restarts.</li>
           </ul>
         </li>
       </ul>
@@ -147,13 +147,14 @@
         <li><strong>Reads:</strong>
           <ul>
             <li>which app is in front (Usage access), so the timer knows when you're in your work apps and the pet can nudge you. Without Usage access, sessions run as a clearly labelled timer only;</li>
-            <li>the apps on your phone that have a launcher icon (their names and icons), so you can pick them for a profile.</li>
+            <li>the apps on your phone that have a launcher icon (their names and icons), so you can pick them for a profile;</li>
+            <li>whether the screen is on, so the timer pauses while it's off.</li>
           </ul>
         </li>
         <li><strong>Keeps,</strong> in the app's private storage:
           <ul>
             <li>settings, profiles and imported pets;</li>
-            <li>daily focus history: focus minutes, finished sessions, how many times a shield stepped in, and how many times each app <em>on your Distractions lists</em> pulled you away; and a summary of your last session (task name, time and counts);</li>
+            <li>daily focus history: focus minutes, finished sessions, how many times a shield stepped in, and how many times each app <em>on your Distractions lists</em> (and, in a profile set to <em>Nudge</em>, on its <em>Blocked Apps</em> list) pulled you away; and a summary of your last session (task name, time and counts);</li>
             <li>while a session runs, that session (task, profile, progress, the name of the app in front and the app you allowed once), so it survives Android closing the app or a restart.</li>
           </ul>
         </li>
@@ -164,6 +165,7 @@
             <li><em>Usage access</em>: to see which app is open.</li>
             <li><em>Display over other apps</em>: to show the floating pet and, with App Shield, to bring pop_OUT back when you open a blocked app.</li>
             <li><em>Notifications</em>: for the session notice, with buttons to take a break, resume or end, and for nudges when the pet can't be shown.</li>
+            <li><em>Foreground service</em>: keeps the session timer running while you use other apps; it shows as the session notice.</li>
             <li><em>VPN</em>, only for Full Shield: a VPN that stays on your phone. The app has no internet permission and sends no traffic anywhere; it only takes the apps you chose offline or, in a profile without blocked apps, blocks the addresses you chose.</li>
             <li><em>Vibration</em>: for short taps you can feel.</li>
           </ul>
@@ -195,7 +197,7 @@
       <ul>
         <li>This website and the downloads are hosted on GitHub, which may log technical data such as IP addresses (<a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement">GitHub's privacy statement</a>). The website itself loads no fonts, scripts or images from anywhere else.</li>
         <li>If you pick a language on the website or in the demo, your browser remembers that one choice (<code>popout.lang</code>, in its local storage) so your next visit opens in it; clearing this site's data in your browser removes it. They save nothing else and set no cookies.</li>
-        <li>To point you to the right download, the page checks which system your browser reports (Windows, Mac, Linux, Android or iOS); that is never saved or sent.</li>
+        <li>To point you to the right download, the page checks which system your browser reports (Windows, Mac, Linux, ChromeOS, Android or iOS); that is never saved or sent.</li>
         <li>On a phone, <strong>Share this page</strong> opens your phone's own share menu. The page itself sends nothing.</li>
       </ul>
 
@@ -207,7 +209,7 @@
       </ul>
 
       <h2 id="en-delete">Deleting your data</h2>
-      <p>In the browser, on Android and on iOS, uninstalling pop_OUT deletes everything it saved. On Windows and Linux the data folder can stay after uninstalling. To remove it, delete the <code>io.github.adnanbkz.popout</code> folders in <code>%APPDATA%</code> and <code>%LOCALAPPDATA%</code> on Windows, or in <code>~/.local/share</code> on Linux. If you installed with the <code>.msi</code> and turned on <em>Start pop_OUT automatically when Windows starts</em>, turn it off before you uninstall, or delete the <code>pop_OUT</code> value under <code>HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run</code> afterwards. Each app's section above also says what you can delete from inside the app.</p>
+      <p>In the browser, on Android and on iOS, uninstalling pop_OUT deletes everything it saved. On Windows and Linux the data folder can stay after uninstalling. To remove it, delete the <code>io.github.adnanbkz.popout</code> folders in <code>%APPDATA%</code> and <code>%LOCALAPPDATA%</code> on Windows, or in <code>~/.local/share</code> on Linux. If you used the <code>.msi</code> or the portable <code>.exe</code> and turned on <em>Start pop_OUT automatically when Windows starts</em>, turn it off before you uninstall or delete the app, or delete the <code>pop_OUT</code> value under <code>HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run</code> afterwards. Each app's section above also says what you can delete from inside the app.</p>
 
       <h2>Children</h2>
       <p>pop_OUT collects no personal data from anyone, including children.</p>
@@ -227,8 +229,8 @@
       <h2>En resumen</h2>
       <ul>
         <li>pop_OUT solo lee lo que necesita para saber si estás en tu tarea: la pestaña o la app activa, y si estás ausente. Lo lee en tu dispositivo y nunca lo envía a ningún sitio.</li>
-        <li>No guarda historial de navegación, títulos de ventana ni lo que escribes. Cuando una app cuenta distracciones, solo guarda el nombre de la app o la web y cuántas veces, como se explica abajo.</li>
-        <li>Cada app guarda tus ajustes y algunas cifras de foco en tu dispositivo. La sesión en curso se borra al terminar.</li>
+        <li>No guarda historial de navegación, títulos de ventana ni las teclas que pulsas en otras apps. Cuando una app cuenta distracciones, solo guarda el nombre de la app o la web y cuántas veces, como se explica abajo.</li>
+        <li>Cada app guarda tus ajustes y algunas cifras de foco en tu dispositivo. La sesión en curso se borra al terminar (la extensión del navegador guarda una terminada, sin nombres de webs, hasta que empiezas otra o reinicias el navegador).</li>
         <li>Al desinstalar se borra todo, salvo en Windows y Linux, donde la carpeta de datos puede quedarse (ver <a href="#es-delete">Borrar tus datos</a>).</li>
       </ul>
 
@@ -236,7 +238,7 @@
 
       <h3>Extensión del navegador (Chrome, Edge, Brave, Firefox)</h3>
       <ul>
-        <li><strong>Lee, mientras hay una sesión:</strong> la dirección de la pestaña activa, para compararla con tu preset; si la ventana del navegador está delante; y si estás inactivo. No puede ver las ventanas de incógnito o privadas salvo que lo permitas en los ajustes de extensiones del navegador.</li>
+        <li><strong>Lee, mientras hay una sesión:</strong> la dirección de la pestaña activa, para compararla con tu preset; si la ventana del navegador está delante; y si estás inactivo. El popup también lee la dirección de la pestaña activa cada vez que lo abres, y <em>Probar el pop-up en la pestaña actual</em> en Ajustes lee las direcciones de las pestañas de tu ventana, para mostrar la prueba en la última página web que usaste. Ninguno de los dos las guarda. No puede ver las ventanas de incógnito o privadas salvo que lo permitas en los ajustes de extensiones del navegador.</li>
         <li><strong>Guarda,</strong> en el almacenamiento local de la extensión en este dispositivo (nunca se sincroniza):
           <ul>
             <li>tus ajustes, presets y mascotas importadas, el preset y la duración que usaste la última vez, y si cerraste la tarjeta de bienvenida y el aviso de incógnito;</li>
@@ -264,29 +266,29 @@
           <ul>
             <li>el nombre de la app que está delante y el título de su ventana, solo en memoria. El título le dice qué web está abierta en una pestaña;</li>
             <li>si estás inactivo; cuándo tu PC entra en suspensión, se reactiva o se desbloquea; y, solo mientras una sesión está inactiva, si el ratón se ha movido (sí o no: sin posición ni teclas);</li>
-            <li>si hay una app a pantalla completa, una presentación o las horas de silencio de Windows, para que las buenas noticias esperen;</li>
+            <li>si el PC está bloqueado, si hay una presentación o si tienes delante una app o un juego a pantalla completa (la señal de «ocupado» de Windows), para que las buenas noticias esperen;</li>
             <li>cuando añades apps a un perfil, las apps que están abiertas en ese momento, para mostrarlas en el selector. Esa lista no se guarda.</li>
           </ul>
         </li>
         <li><strong>Guarda,</strong> en tu carpeta de usuario (<code>%APPDATA%\io.github.adnanbkz.popout</code>):
           <ul>
-            <li>ajustes, perfiles, mascotas (con las imágenes importadas) y los nombres de tus últimas cinco tareas, para volver a empezarlas desde la bandeja;</li>
+            <li>ajustes, perfiles, mascotas (con las imágenes importadas) y tus últimas cinco tareas (el nombre que escribiste, el perfil y la duración), para que el cuadro de tarea te las sugiera y la bandeja pueda volver a empezar las tres últimas;</li>
             <li>estadísticas diarias de foco: minutos, sesiones terminadas, avisos y cuántas veces algo te distrajo. Cada distracción se cuenta con el nombre del programa (por ejemplo Discord), una web conocida (por ejemplo YouTube) o una entrada de tus propias listas. Cualquier otra página cuenta como «Otros sitios web», y las demás apps de la Store como «Otras apps». Los títulos de ventanas y pestañas nunca se guardan;</li>
             <li>la sesión en curso, en su propio archivo (<code>session.json</code>): tarea, perfil, objetivo, tiempo, los recuentos de distracciones de arriba, las apps y webs conocidas que permitiste en esa sesión, y una línea de tiempo de estados y su duración. Así se puede retomar tras un cierre inesperado, un reinicio o una actualización;</li>
-            <li>una copia del archivo de ajustes anterior (<code>state.json.bak</code>) y, si el archivo de ajustes se daña, ese archivo apartado (<code>state.corrupt-….json</code>) en lugar de sobrescrito;</li>
-            <li>solo mientras el Bloqueo de red está activo, una nota de lo que está bloqueado (<code>shield_receipt.json</code>).</li>
+            <li>una copia del archivo principal (<code>state.json</code>, todo lo de arriba salvo la sesión) tal como estaba antes del último guardado (<code>state.json.bak</code>) y, si el archivo principal se daña, ese archivo apartado (<code>state.corrupt-….json</code>) en lugar de sobrescrito;</li>
+            <li>solo mientras el Bloqueo de red está activo, una nota de lo que está bloqueado (<code>shield_receipt.json</code>); y, mientras Windows muestra la petición de administrador para activarlo, la lista que se aplica (<code>shield_pending_plan.json</code>), que se borra justo después (puede quedarse si pop_OUT se cierra durante esa petición).</li>
           </ul>
           <p>Microsoft Edge WebView2, que dibuja la ventana de la app, guarda sus propios archivos de trabajo en <code>%LOCALAPPDATA%\io.github.adnanbkz.popout</code>.</p>
         </li>
-        <li><strong>Durante cuánto tiempo:</strong> las estadísticas cubren los últimos 60 días en los que te concentraste; los días más antiguos se borran. <code>session.json</code> se borra al terminar la sesión. Si pop_OUT se vuelve a abrir más de una hora después de guardar la sesión por última vez, la sesión se suma a tus estadísticas y el archivo se borra. La nota del bloqueo se borra al quitar el bloqueo. La copia de los ajustes anteriores se reemplaza en cada guardado; un archivo dañado apartado se queda hasta que lo borres.</li>
-        <li><strong>Para borrarlo:</strong> Resumen &rarr; <strong>Reiniciar historial local</strong> borra las estadísticas y los nombres de tareas recientes. Al desinstalar pueden quedar datos: ver <a href="#es-delete">Borrar tus datos</a>.</li>
+        <li><strong>Durante cuánto tiempo:</strong> las estadísticas cubren los últimos 60 días en los que te concentraste; los días más antiguos se borran. <code>session.json</code> se borra al terminar la sesión. Si pop_OUT se vuelve a abrir más de una hora después de guardar la sesión por última vez, la sesión se suma a tus estadísticas y el archivo se borra. La nota del bloqueo se borra al quitar el bloqueo. <code>state.json.bak</code> se reemplaza en cada guardado; un archivo dañado apartado se queda hasta que lo borres.</li>
+        <li><strong>Para borrarlo:</strong> Resumen &rarr; <strong>Reiniciar historial local</strong> borra las estadísticas y los nombres de tareas recientes; la copia anterior de <code>state.json.bak</code> se borra en el siguiente guardado, por ejemplo al empezar una sesión o cambiar un ajuste. Al desinstalar pueden quedar datos: ver <a href="#es-delete">Borrar tus datos</a>.</li>
         <li><strong>Permisos y cambios en tu PC, todos opcionales:</strong>
           <ul>
             <li><em>Escudo instantáneo</em> (activado por defecto; elige <em>Solo avisos</em> en Perfiles para quitarlo): durante una sesión, si abres una app o una web de la lista <em>Bloqueadas</em> de tu perfil, pop_OUT minimiza esa ventana, o le pide a la app que se cierre si activaste <em>Cerrar apps al bloquear</em> (un navegador solo se minimiza), y vuelve a poner delante tu ventana de trabajo.</li>
             <li><em>Bloqueo de red</em> (modo estricto): con tu permiso de administrador añade líneas temporales al archivo <em>hosts</em> de Windows y reglas al cortafuegos para bloquear las webs y direcciones que elegiste. Mientras están activas, se guarda una copia de tu archivo hosts anterior junto a él (<code>hosts.pop_out.bak</code>), que se borra con ellas. pop_OUT las quita al terminar la sesión o al salir, y los botones de restaurar de Perfiles, Ajustes y el menú de la bandeja las quitan en cualquier momento. Si pop_OUT se cierra de forma inesperada o el PC se reinicia, las quita la próxima vez que se abre, salvo que retome esa misma sesión, que mantiene el bloqueo hasta que termina. Desinstalar, o ejecutar <code>pop-out-windows.exe --clear-shield</code>, también las quita.</li>
             <li><em>Iniciar pop_OUT automáticamente con Windows</em>: añade un valor <code>pop_OUT</code> en <code>HKCU\Software\Microsoft\Windows\CurrentVersion\Run</code>; pop_OUT arranca entonces en la bandeja.</li>
             <li><em>Atajos de teclado</em> (desactivados por defecto): se registran con <code>RegisterHotKey</code> de Windows, así que pop_OUT solo sabe que se pulsó una de sus propias combinaciones, nunca otras teclas.</li>
-            <li><em>Notificaciones de Windows</em>: con la mascota de escritorio oculta, los avisos y las buenas noticias llegan como notificaciones de Windows, y un aviso puede nombrar la página en la que estás. pop_OUT quita un aviso cuando lo respondes, vuelves al trabajo, pausas, paras o sales. Un aviso del Escudo instantáneo se queda aunque vuelvas al trabajo: se va cuando lo respondes, pausas, paras o sales, cuando un aviso nuevo lo sustituye o cuando Windows lo quita. Windows quita los avisos de su centro de notificaciones a los 10 minutos, los demás mensajes a la hora, y todos al reiniciar el PC.</li>
+            <li><em>Notificaciones de Windows</em>: con la mascota de escritorio oculta, los avisos y las buenas noticias llegan como notificaciones de Windows, y un aviso puede nombrar la página en la que estás. pop_OUT quita un aviso cuando lo respondes, vuelves al trabajo, pausas, paras, sales, cumples el objetivo o vuelves a mostrar la mascota de escritorio. Un aviso del Escudo instantáneo se queda aunque vuelvas al trabajo: se va cuando lo respondes, pausas, paras o sales, cumples el objetivo o vuelves a mostrar la mascota, cuando un aviso nuevo lo sustituye o cuando Windows lo quita. Windows quita los avisos de su centro de notificaciones a los 10 minutos, los demás mensajes a la hora, y todos al reiniciar el PC.</li>
           </ul>
         </li>
       </ul>
@@ -319,13 +321,14 @@
         <li><strong>Lee:</strong>
           <ul>
             <li>qué app está delante (acceso de uso), para que el temporizador sepa cuándo estás en tus apps de trabajo y la mascota pueda avisarte. Sin acceso de uso, las sesiones funcionan como un simple temporizador, indicado claramente;</li>
-            <li>las apps de tu teléfono que tienen icono en el menú de apps (su nombre e icono), para que puedas elegirlas en un perfil.</li>
+            <li>las apps de tu teléfono que tienen icono en el menú de apps (su nombre e icono), para que puedas elegirlas en un perfil;</li>
+            <li>si la pantalla está encendida, para que el temporizador se pause mientras está apagada.</li>
           </ul>
         </li>
         <li><strong>Guarda,</strong> en el almacenamiento privado de la app:
           <ul>
             <li>ajustes, perfiles y mascotas importadas;</li>
-            <li>historial diario de foco: minutos de foco, sesiones terminadas, cuántas veces actuó un escudo y cuántas veces te distrajo cada app <em>de tus listas de Distracciones</em>; y un resumen de tu última sesión (tarea, tiempo y recuentos);</li>
+            <li>historial diario de foco: minutos de foco, sesiones terminadas, cuántas veces actuó un escudo y cuántas veces te distrajo cada app <em>de tus listas de Distracciones</em> (y, en un perfil con <em>Aviso</em>, de su lista de <em>Apps Bloqueadas</em>); y un resumen de tu última sesión (tarea, tiempo y recuentos);</li>
             <li>mientras hay una sesión en curso, esa sesión (tarea, perfil, progreso, el nombre de la app que está delante y la app que permitiste una vez), para que sobreviva a que Android cierre la app o a un reinicio.</li>
           </ul>
         </li>
@@ -334,9 +337,10 @@
         <li><strong>Permisos:</strong>
           <ul>
             <li><em>Acceso de uso</em>: para ver qué app está abierta.</li>
-            <li><em>Mostrar sobre otras apps</em>: para la mascota flotante y, con el Escudo de apps, para volver a pop_OUT cuando abres una app bloqueada.</li>
+            <li><em>Mostrar sobre otras apps</em>: para la mascota flotante y, con el Escudo Apps, para volver a pop_OUT cuando abres una app bloqueada.</li>
             <li><em>Notificaciones</em>: para el aviso de sesión, con botones para descansar, seguir o terminar, y para los avisos cuando la mascota no se puede mostrar.</li>
-            <li><em>VPN</em>, solo para el Escudo completo: una VPN que se queda en tu teléfono. La app no tiene permiso de internet y no envía tráfico a ningún sitio; solo deja sin conexión las apps que elegiste o, en un perfil sin apps bloqueadas, bloquea las direcciones que elegiste.</li>
+            <li><em>Servicio en primer plano</em>: mantiene el temporizador de la sesión mientras usas otras apps; se ve como el aviso de sesión.</li>
+            <li><em>VPN</em>, solo para el Escudo Total: una VPN que se queda en tu teléfono. La app no tiene permiso de internet y no envía tráfico a ningún sitio; solo deja sin conexión las apps que elegiste o, en un perfil sin apps bloqueadas, bloquea las direcciones que elegiste.</li>
             <li><em>Vibración</em>: para pequeños toques que notas en la mano.</li>
           </ul>
         </li>
@@ -367,7 +371,7 @@
       <ul>
         <li>Esta web y las descargas están alojadas en GitHub, que puede registrar datos técnicos como direcciones IP (<a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement">declaración de privacidad de GitHub</a>). La web no carga fuentes, scripts ni imágenes de ningún otro sitio.</li>
         <li>Si eliges un idioma en la web o en la demo, tu navegador recuerda esa única elección (<code>popout.lang</code>, en su almacenamiento local) para abrir tu próxima visita en ese idioma; al borrar los datos de este sitio en tu navegador, desaparece. No guardan nada más ni usan cookies.</li>
-        <li>Para señalarte la descarga adecuada, la página mira qué sistema indica tu navegador (Windows, Mac, Linux, Android o iOS); eso nunca se guarda ni se envía.</li>
+        <li>Para señalarte la descarga adecuada, la página mira qué sistema indica tu navegador (Windows, Mac, Linux, ChromeOS, Android o iOS); eso nunca se guarda ni se envía.</li>
         <li>En un teléfono, <strong>Compartir esta página</strong> abre el menú de compartir de tu teléfono. La página no envía nada por sí misma.</li>
       </ul>
 
@@ -379,7 +383,7 @@
       </ul>
 
       <h2 id="es-delete">Borrar tus datos</h2>
-      <p>En el navegador, en Android y en iOS, al desinstalar pop_OUT se borra todo lo que guardó. En Windows y Linux la carpeta de datos puede quedarse tras desinstalar. Para quitarla, borra las carpetas <code>io.github.adnanbkz.popout</code> de <code>%APPDATA%</code> y <code>%LOCALAPPDATA%</code> en Windows, o de <code>~/.local/share</code> en Linux. Si instalaste con el <code>.msi</code> y activaste <em>Iniciar pop_OUT automáticamente con Windows</em>, desactívalo antes de desinstalar, o borra después el valor <code>pop_OUT</code> en <code>HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run</code>. La sección de cada app explica además qué puedes borrar desde dentro de la app.</p>
+      <p>En el navegador, en Android y en iOS, al desinstalar pop_OUT se borra todo lo que guardó. En Windows y Linux la carpeta de datos puede quedarse tras desinstalar. Para quitarla, borra las carpetas <code>io.github.adnanbkz.popout</code> de <code>%APPDATA%</code> y <code>%LOCALAPPDATA%</code> en Windows, o de <code>~/.local/share</code> en Linux. Si usaste el <code>.msi</code> o el <code>.exe</code> portable y activaste <em>Iniciar pop_OUT automáticamente con Windows</em>, desactívalo antes de desinstalar o borrar la app, o borra después el valor <code>pop_OUT</code> en <code>HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run</code>. La sección de cada app explica además qué puedes borrar desde dentro de la app.</p>
 
       <h2>Menores</h2>
       <p>pop_OUT no recoge datos personales de nadie, incluidos menores.</p>
