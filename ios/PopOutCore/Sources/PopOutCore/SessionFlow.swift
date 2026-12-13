@@ -27,6 +27,9 @@ public enum SessionEvent: Equatable, Sendable {
     case notificationBreak
     /// "Another round" on the session alert.
     case notificationAgain
+    /// "Reset statistics" in Settings: erases the stats and the last session summary. A running
+    /// session keeps going, and only its focus from now on is counted.
+    case resetStatistics
 }
 
 /// What the app must do outside its own state.
@@ -557,7 +560,7 @@ private struct Flow {
                 state.stats = FocusEngine.recordSessionStopped(
                     state.stats,
                     dateKey: FocusEngine.dateKey(for: stopDay, calendar: world.calendar),
-                    focusedSec: session.completedSummary?.focusedSec ?? session.focusedSec
+                    focusedSec: countedFocusSec(session.completedSummary?.focusedSec ?? session.focusedSec)
                 )
                 // An old milestone line ("Halfway there") must not end up on the summary card.
                 commands.append(.clearNotice)
@@ -620,6 +623,16 @@ private struct Flow {
                 // button still starts a round: the selected profile at the last length.
                 start(task: "", durationMin: state.settings.lastDurationMin, presetId: state.activePresetId)
             }
+
+        case .resetStatistics:
+            // Counts the running session up to now first, so the reset starts exactly here.
+            reconcile(allowLargeGap: true)
+            state.stats = [:]
+            state.lastSessionSummary = nil
+            if session.active {
+                session.focusSecBeforeStatsReset = session.focusedSec
+            }
+            needsSave = true
         }
     }
 
@@ -630,6 +643,12 @@ private struct Flow {
     }
 
     // MARK: - Steps
+
+    /// The part of a finished session's focus that goes into the stats: all of it, unless the
+    /// statistics were reset during the session, and then only what came after the reset.
+    private func countedFocusSec(_ focusedSec: Int) -> Int {
+        max(0, focusedSec - session.focusSecBeforeStatsReset)
+    }
 
     private mutating func start(task: String, durationMin: Int, presetId: String) {
         let preset = state.presets.contains(where: { $0.id == presetId }) ? presetId : state.activePresetId
@@ -687,7 +706,7 @@ private struct Flow {
         state.stats = FocusEngine.recordSessionCompleted(
             state.stats,
             dateKey: FocusEngine.dateKey(for: doneDay, calendar: world.calendar),
-            focusedSec: summary.focusedSec
+            focusedSec: countedFocusSec(summary.focusedSec)
         )
         commands.append(.showNotice(notice))
         commands.append(.clearShield)

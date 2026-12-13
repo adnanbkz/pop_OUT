@@ -433,6 +433,21 @@ final class AppRuntimeTests: XCTestCase {
         runtime.stopFocusSession()
     }
 
+    // The rules are tested in PopOutCore; this checks the runtime keeps where the reset happened.
+    func testAResetDuringASessionKeepsItRunningAndCountsFromThen() {
+        let runtime = launch()
+        var clock = Date()
+        runtime.now = { clock }
+        runtime.startFocusSession(task: "Essay", durationMin: 25)
+        clock += 120
+        runtime.resetStatistics()
+        XCTAssertTrue(runtime.session.active)
+        XCTAssertTrue(runtime.stats.isEmpty)
+        XCTAssertEqual(runtime.session.focusSecBeforeStatsReset, 120)
+        XCTAssertEqual(launch().session.focusSecBeforeStatsReset, 120, "saved with the session")
+        runtime.stopFocusSession()
+    }
+
     // MARK: - Erasing leaves no copy behind
 
     private var stateFile: StateFileStore { StateFileStore(directory: directory) }

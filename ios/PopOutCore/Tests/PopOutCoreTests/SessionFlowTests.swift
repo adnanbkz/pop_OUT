@@ -508,6 +508,58 @@ final class SessionFlowTests: XCTestCase {
         XCTAssertEqual(insights.averageSessionSec, (25 + 20) * 60 / 2)
     }
 
+    // MARK: - Reset statistics
+
+    // A reset during a session used to bring the erased minutes back: at the goal the whole
+    // session went into the average, so Insights showed 5 minutes today but a 25-minute average.
+    func testAResetDuringASessionCountsOnlyTheFocusAfterIt() {
+        var h = Harness()
+        h.send(.start(task: "Essay", durationMin: 25, presetId: "code"), atMs: t0)
+        h.send(.foreground, atMs: t0 + 20 * minute)
+        h.send(.resetStatistics, atMs: t0 + 20 * minute)
+        XCTAssertTrue(h.state.stats.isEmpty)
+        XCTAssertNil(h.state.lastSessionSummary)
+        XCTAssertTrue(h.session.active, "the session keeps going")
+        XCTAssertEqual(h.phone.shield, .softApp)
+        XCTAssertNotNil(h.phone.pendingAlerts["popout_session_done"])
+
+        h.send(.foreground, atMs: t0 + 25 * minute)
+        XCTAssertTrue(h.session.completed)
+        XCTAssertEqual(h.state.lastSessionSummary?.focusedSec, 25 * 60, "the session's own summary is whole")
+        let today = Date(timeIntervalSince1970: TimeInterval(t0) / 1_000)
+        let insights = FocusEngine.computeInsights(stats: h.state.stats, today: today, calendar: h.calendar)
+        XCTAssertEqual(insights.todayFocusedSec, 5 * 60)
+        XCTAssertEqual(insights.averageSessionSec, 5 * 60)
+        XCTAssertEqual(insights.weekCompleted, 1)
+    }
+
+    func testAResetIsRememberedThroughARelaunchAndAStop() {
+        var h = Harness()
+        h.send(.start(task: "", durationMin: 45, presetId: "code"), atMs: t0)
+        // No tick since the start: the reset counts the 20 minutes first, then erases them.
+        h.send(.resetStatistics, atMs: t0 + 20 * minute)
+        XCTAssertEqual(h.session.focusSecBeforeStatsReset, 20 * 60)
+        h.send(.background, atMs: t0 + 21 * minute)
+
+        h.killAndRelaunch(atMs: t0 + 30 * minute)
+        XCTAssertEqual(h.session.focusSecBeforeStatsReset, 20 * 60, "saved with the session")
+        h.send(.stop, atMs: t0 + 30 * minute)
+        let day = h.state.stats["2026-06-10"]
+        XCTAssertEqual(day?.focusedSec, 10 * 60)
+        XCTAssertEqual(day?.sessionsStopped, 1)
+        XCTAssertEqual(day?.endedSessionsFocusedSec, 10 * 60)
+    }
+
+    func testASessionStoppedUnderAMinuteAfterAResetIsNotCounted() {
+        var h = Harness()
+        h.send(.start(task: "", durationMin: 25, presetId: "code"), atMs: t0)
+        h.send(.resetStatistics, atMs: t0 + 20 * minute)
+        h.send(.stop, atMs: t0 + 20 * minute + 30_000)
+        XCTAssertEqual(h.state.stats["2026-06-10"]?.focusedSec, 30)
+        XCTAssertEqual(h.state.stats["2026-06-10"]?.endedSessions, 0, "like a start tapped by mistake")
+        XCTAssertEqual(h.state.lastSessionSummary?.focusedSec, 20 * 60 + 30)
+    }
+
     func testStopWithNothingRunningStillLiftsEverything() {
         var h = Harness()
         h.phone.shield = .softApp

@@ -359,6 +359,9 @@ public struct FocusSession: Codable, Equatable, Sendable {
     public var breakUntilMs: Int64
     public var completed: Bool
     public var completedSummary: SessionSummary?
+    /// The focus time this session had when the statistics were reset during it. The stats
+    /// leave it out when the session ends, so the reset really starts from zero.
+    public var focusSecBeforeStatsReset: Int
 
     public init(
         active: Bool = false,
@@ -373,7 +376,8 @@ public struct FocusSession: Codable, Equatable, Sendable {
         lastMilestone: Int = 0,
         breakUntilMs: Int64 = 0,
         completed: Bool = false,
-        completedSummary: SessionSummary? = nil
+        completedSummary: SessionSummary? = nil,
+        focusSecBeforeStatsReset: Int = 0
     ) {
         self.active = active
         self.task = task
@@ -388,6 +392,7 @@ public struct FocusSession: Codable, Equatable, Sendable {
         self.breakUntilMs = breakUntilMs
         self.completed = completed
         self.completedSummary = completedSummary
+        self.focusSecBeforeStatsReset = focusSecBeforeStatsReset
     }
 
     public init(from decoder: Decoder) throws {
@@ -406,6 +411,7 @@ public struct FocusSession: Codable, Equatable, Sendable {
         breakUntilMs = c.lenient(.breakUntilMs, d.breakUntilMs)
         completed = c.lenient(.completed, d.completed)
         completedSummary = c.lenient(.completedSummary, nil)
+        focusSecBeforeStatsReset = c.lenient(.focusSecBeforeStatsReset, d.focusSecBeforeStatsReset)
     }
 }
 

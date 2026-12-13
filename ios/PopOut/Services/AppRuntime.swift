@@ -330,12 +330,10 @@ final class AppRuntime {
     }
 
     /// Erases the focus history kept on this iPhone (days, streak, sessions, the last summary).
-    /// A running session keeps going and counts from now on.
+    /// A running session keeps going and counts from now on (see SessionFlow).
     func resetStatistics() {
-        exactStats = [:]
-        stats = [:]
-        lastSessionSummary = nil
-        saveErasing()
+        send(.resetStatistics)
+        store.removeDamagedCopies()
     }
 
     func startFocusSession(task: String, durationMin: Int) {
