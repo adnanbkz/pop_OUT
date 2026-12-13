@@ -239,11 +239,19 @@ final class PopOutUITests: XCTestCase {
         let label = app.staticTexts["Language"]
         XCTAssertTrue(label.waitForExistence(timeout: 15))
         let normal = label.frame.height
+        // A day of the Insights chart: its bar plus its weekday letters.
+        openTab("Insights")
+        let day = app.descendants(matching: .any).matching(NSPredicate(format: "value == %@", "0 minutes")).firstMatch
+        XCTAssertTrue(day.waitForExistence(timeout: 15))
+        let normalDay = day.frame.height
         app.terminate()
 
         launch(fresh: false, ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"])
         openTab("Settings")
         XCTAssertTrue(label.waitForExistence(timeout: 15))
         XCTAssertGreaterThan(label.frame.height, normal * 1.5, "Larger Accessibility Sizes make labels bigger")
+        openTab("Insights")
+        XCTAssertTrue(day.waitForExistence(timeout: 15))
+        XCTAssertGreaterThan(day.frame.height, normalDay + 6, "the weekday letters grow too")
     }
 }

@@ -60,8 +60,14 @@ struct InsightsView: View {
                                     .frame(maxWidth: 26)
                                     .frame(height: barHeight)
 
+                                // Grows with the text size like every other label, up to the
+                                // first accessibility size: larger letters don't fit seven narrow
+                                // columns, and shrinking each one to fit made them uneven.
                                 Text(pt.dayShort)
-                                    .font(.system(size: 11, weight: isToday ? .bold : .medium))
+                                    .scaledFont(11, weight: isToday ? .bold : .medium)
+                                    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.5)
                                     .foregroundStyle(isToday ? palette.accent : palette.textMuted)
                             }
                             .frame(maxWidth: .infinity)
