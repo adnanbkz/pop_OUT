@@ -1,7 +1,7 @@
 // Fast checks with no browser (SIT-16): they guard the ground rules on every pull request.
 //  - Fully local: no page, stylesheet or script in site/ or demo/ loads anything from another host.
 //  - No broken local links, assets or #fragments, as the files sit in the repository.
-//  - Links to other websites only go to the project's own homes on GitHub.
+//  - Links to other websites only go to the project's own homes on GitHub, or to the host's privacy notice.
 import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -9,7 +9,8 @@ import { REPO_ROOT } from './helpers.mjs';
 import { checkLinks, externalLoads, listFiles } from './links.mjs';
 
 const FOLDERS = ['site', 'demo'];
-const ALLOWED_HOSTS = ['github.com', 'docs.github.com', 'adnanbkz.github.io'];
+// vercel.com: the privacy page links to the website host's privacy notice.
+const ALLOWED_HOSTS = ['github.com', 'docs.github.com', 'adnanbkz.github.io', 'vercel.com'];
 
 test('nothing in site/ or demo/ loads from another host', () => {
   const found = [];

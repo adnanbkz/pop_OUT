@@ -16,7 +16,7 @@ on:
     paths:
       - 'site/**'
       - 'demo/**'
-      - '.github/workflows/site.yml'
+      - 'vercel.json'
       - '.github/workflows/site-checks.yml'
       - '.github/scripts/check-versions.mjs'
       # The site tests compare the site's pet claims with the pets the apps ship, and the
@@ -30,7 +30,7 @@ on:
     paths:
       - 'site/**'
       - 'demo/**'
-      - '.github/workflows/site.yml'
+      - 'vercel.json'
       - '.github/workflows/site-checks.yml'
       - '.github/scripts/check-versions.mjs'
       # The site tests compare the site's pet claims with the pets the apps ship, and the

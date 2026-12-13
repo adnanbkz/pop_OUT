@@ -1,10 +1,10 @@
-// The site and the demo link to each other, in the repository and once published on GitHub Pages.
+// The site and the demo link to each other, in the repository and once published (on Vercel).
 import { test, expect } from '@playwright/test';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { buildPages, checkOutDir, defaultOutDir, leavesFolder } from './build-pages.mjs';
+import { buildPages, checkOutDir, defaultOutDir, leavesFolder, siteUrlFromEnv } from './build-pages.mjs';
 import { REPO_ROOT } from './helpers.mjs';
 import { checkLinks } from './links.mjs';
 
@@ -26,6 +26,20 @@ test('the published folder has no broken local link, asset or #fragment (SIT-14)
   expect(checkLinks(out).broken).toEqual([]);
 });
 
+test('the published pages name the real address, not the github.io placeholder', () => {
+  expect(siteUrlFromEnv({})).toBe('https://adnanbkz.github.io/pop_OUT/');
+  expect(siteUrlFromEnv({ VERCEL_PROJECT_PRODUCTION_URL: 'pop-out.vercel.app' })).toBe('https://pop-out.vercel.app/');
+  expect(siteUrlFromEnv({ SITE_URL: 'https://popout.example/', VERCEL_PROJECT_PRODUCTION_URL: 'x.vercel.app' })).toBe('https://popout.example/');
+  expect(() => siteUrlFromEnv({ SITE_URL: 'popout.example' })).toThrow(/https/);
+  const out = buildPages(tempSite(), 'https://popout.example/');
+  for (const file of ['index.html', '404.html', 'privacy.html', 'demo/index.html']) {
+    expect(readFileSync(join(out, file), 'utf8'), file).not.toContain('adnanbkz.github.io');
+  }
+  expect(readFileSync(join(out, 'index.html'), 'utf8')).toContain('<link rel="canonical" href="https://popout.example/"');
+  expect(readFileSync(join(out, 'demo/index.html'), 'utf8')).toContain('<link rel="canonical" href="https://popout.example/demo/"');
+  expect(readFileSync(join(out, '404.html'), 'utf8')).toContain('href="https://popout.example/?lang=en"');
+});
+
 test('the build refuses links that would leave the published folder (SIT-14)', () => {
   expect(leavesFolder('<a href="../demo/index.html">', false)).toBe(true);
   expect(leavesFolder('<a href="demo/index.html">', false)).toBe(false);
@@ -41,7 +55,7 @@ test('the build only writes into a folder named _site, away from the sources (SI
   }
   // A folder named _site that holds the repository.
   expect(() => checkOutDir('/work/_site', '/work/_site/pop_OUT')).toThrow(/holds the repository/);
-  // What the Pages workflow and these tests use.
+  // What Vercel (vercel.json) and these tests use.
   expect(() => checkOutDir(join(REPO_ROOT, '_site'))).not.toThrow();
   expect(() => checkOutDir(join(tmpdir(), 'popout-pages-x', '_site'))).not.toThrow();
   // What a local build uses when no folder is given: outside the repository.

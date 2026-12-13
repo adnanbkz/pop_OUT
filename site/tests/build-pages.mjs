@@ -1,13 +1,18 @@
-// Builds the folder that GitHub Pages publishes: the website (site/) at the root and the demo
-// (demo/) inside it, at demo/. In the repository the two are sibling folders, so the site links
+// Builds the folder the website host (Vercel, see vercel.json) publishes: the website (site/) at
+// the root and the demo (demo/) inside it, at demo/. In the repository the two are sibling folders, so the site links
 // to ../demo/ and the demo to ../site/. On the web the demo sits inside the site, so those links
 // are rewritten here, and the build fails if anything still points outside the published folder.
 //
-// One script for both the deploy workflow (.github/workflows/site.yml) and the tests
-// (pages.spec.mjs), so what we test is exactly what we publish. No dependencies.
+// One script for both the deploy (vercel.json) and the tests (pages.spec.mjs), so what we test
+// is exactly what we publish. No dependencies.
+//
+// The pages name their own address (canonical link, share previews, the 404 page's links) as
+// https://adnanbkz.github.io/pop_OUT/. The build swaps in the real address: SITE_URL if it is
+// set, otherwise the Vercel project's production domain (VERCEL_PROJECT_PRODUCTION_URL, which
+// Vercel sets during its builds). So the domain can change without touching every page.
 //
 //   node site/tests/build-pages.mjs          to look at it: builds into the system temp folder
-//   node site/tests/build-pages.mjs _site    what the Pages workflow runs, in its fresh checkout
+//   node site/tests/build-pages.mjs _site    what Vercel runs, in its fresh checkout
 //
 // Locally, leave the folder out: the build then lands outside the repository, where a later
 // `git add -A` can't commit a whole copy of the site (about 1 MB of pictures) by accident.
@@ -18,6 +23,15 @@ import { fileURLToPath } from 'node:url';
 
 const REPO = resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const TEXT_FILES = new Set(['.html', '.css', '.js']);
+export const SOURCE_URL = 'https://adnanbkz.github.io/pop_OUT/';
+
+// The address the published pages should name, always ending in a slash.
+export function siteUrlFromEnv(env = process.env) {
+  const given = env.SITE_URL || (env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${env.VERCEL_PROJECT_PRODUCTION_URL}` : '');
+  if (!given) return SOURCE_URL;
+  if (!/^https:\/\/[^/\s]+/.test(given)) throw new Error(`The site address must start with https:// (got ${given})`);
+  return given.endsWith('/') ? given : `${given}/`;
+}
 
 function listFiles(dir) {
   return readdirSync(dir, { withFileTypes: true }).flatMap((d) => (d.isDirectory() ? listFiles(join(dir, d.name)) : [join(dir, d.name)]));
@@ -59,7 +73,7 @@ export function defaultOutDir() {
   return join(tmpdir(), 'popout-pages', '_site');
 }
 
-export function buildPages(out) {
+export function buildPages(out, siteUrl = SOURCE_URL) {
   checkOutDir(out);
   const tests = join(REPO, 'site', 'tests');
   rmSync(out, { recursive: true, force: true });
@@ -72,7 +86,8 @@ export function buildPages(out) {
     if (!TEXT_FILES.has(extname(file))) continue;
     const inDemo = file.startsWith(demoDir);
     const before = readFileSync(file, 'utf8');
-    const after = inDemo ? before.replaceAll('../site/', '../') : before.replaceAll('../demo/', 'demo/');
+    const moved = inDemo ? before.replaceAll('../site/', '../') : before.replaceAll('../demo/', 'demo/');
+    const after = moved.replaceAll(SOURCE_URL, siteUrl);
     if (after !== before) writeFileSync(file, after);
     if (leavesFolder(after, inDemo)) throw new Error(`${file.slice(out.length + 1)} still links outside the published folder`);
   }
@@ -87,13 +102,13 @@ export function leavesFolder(text, inDemo) {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const out = resolve(process.argv[2] || defaultOutDir());
   try {
-    buildPages(out);
+    buildPages(out, siteUrlFromEnv());
   } catch (err) {
     console.error(err.message);
     process.exit(1);
   }
   console.log(`Pages folder ready: ${out}`);
-  // The Pages workflow builds into its own throwaway checkout; on a computer, a copy inside the
+  // Vercel builds in its own throwaway checkout; on a computer, a copy inside the
   // repository could end up in a commit.
   if (!process.env.CI && (real(out) + sep).startsWith(real(REPO) + sep)) {
     console.log('It is inside the repository: delete it when you are done, so it is not committed.');
