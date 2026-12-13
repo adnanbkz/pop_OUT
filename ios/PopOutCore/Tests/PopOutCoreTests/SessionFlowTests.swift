@@ -192,6 +192,65 @@ final class SessionFlowTests: XCTestCase {
         XCTAssertFalse(step.commands.contains(.celebrate), "no haptic just for opening the app")
     }
 
+    // L1-2: nothing of pop_OUT runs at the goal while it is closed (the Screen Time monitor can't
+    // reach the app's storage), so the session stays in the file until pop_OUT runs again. The
+    // privacy policy says so; this checks that every way pop_OUT runs again removes it at once.
+    func testASessionThatReachedItsGoalWhileAwayIsRemovedAsSoonAsTheAppRunsAgain() {
+        let ways: [(String, (inout Harness, Int64) -> Void)] = [
+            ("opened after iOS closed it", { h, now in _ = h.killAndRelaunch(atMs: now) }),
+            ("back on screen", { h, now in h.send(.foreground, atMs: now) }),
+            ("5-min break on the alert", { h, now in h.send(.notificationBreak, atMs: now) }),
+            ("Break on the Lock Screen", { h, now in h.send(LiveActivityAction.takeBreak.event, atMs: now) }),
+            ("Resume on the Lock Screen", { h, now in h.send(LiveActivityAction.resume.event, atMs: now) }),
+            ("End on the Lock Screen", { h, now in h.send(LiveActivityAction.end.event, atMs: now) }),
+        ]
+        for (way, runAgain) in ways {
+            var h = Harness()
+            h.send(.start(task: "PRIVATE TASK", durationMin: 25, presetId: "code"), atMs: t0)
+            h.send(.background, atMs: t0 + minute)
+            h.phone.letTimePass(until: t0 + 40 * minute)
+            XCTAssertEqual(h.phone.saved?.activeSession?.task, "PRIVATE TASK", "still saved while nothing runs")
+
+            runAgain(&h, t0 + 40 * minute)
+            XCTAssertNil(h.phone.saved?.activeSession, way)
+            XCTAssertEqual(h.phone.saved?.lastSessionSummary?.reachedGoal, true, way)
+            XCTAssertEqual(h.phone.saved?.stats["2026-06-10"]?.sessionsCompleted, 1, way)
+        }
+
+        // "Another round" on the alert ends the old session and starts a new one.
+        var h = Harness()
+        h.send(.start(task: "PRIVATE TASK", durationMin: 25, presetId: "code"), atMs: t0)
+        h.send(.background, atMs: t0 + minute)
+        h.send(.notificationAgain, atMs: t0 + 40 * minute)
+        XCTAssertEqual(h.phone.saved?.activeSession?.startedAtMs, t0 + 40 * minute)
+        XCTAssertEqual(h.phone.saved?.stats["2026-06-10"]?.sessionsCompleted, 1)
+    }
+
+    // The same on the real file: once pop_OUT opens again, the file holds no session.
+    func testTheFileHoldsNoSessionOnceTheAppOpensAfterTheGoal() throws {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("popout-tests-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: dir) }
+        let store = StateFileStore(directory: dir)
+
+        var h = Harness()
+        h.send(.start(task: "PRIVATE TASK", durationMin: 25, presetId: "code"), atMs: t0)
+        h.send(.background, atMs: t0 + minute)
+        store.save(try XCTUnwrap(h.phone.saved))
+        func savedJSON() throws -> [String: Any] {
+            try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: store.fileURL)) as? [String: Any])
+        }
+        XCTAssertNotNil(try savedJSON()["activeSession"])
+
+        // iOS closed the app; it opens again 40 minutes after the start.
+        var reopened = Harness(state: store.load { PersistedState() })
+        reopened.send(.launch, atMs: t0 + 40 * minute)
+        store.save(try XCTUnwrap(reopened.phone.saved))
+        XCTAssertNil(try savedJSON()["activeSession"])
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: dir.path), [StateFileStore.fileName])
+    }
+
     func testLaunchWithoutASessionRemovesWhatALostSessionLeftBehind() {
         var h = Harness()
         h.phone.shield = .strictShield
