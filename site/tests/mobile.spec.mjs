@@ -70,6 +70,36 @@ test.describe('touch tablet', () => {
   });
 });
 
+// Fonts differ from one system to the next: Linux's DejaVu Sans is much wider than the Mac's, and
+// some visitors widen text on purpose. The WCAG 1.4.12 text spacing (letters +0.12em, words +0.16em,
+// lines 1.5, paragraphs 2em) stands in for that on every machine. It covers the page content and
+// the footer; the header is one fixed row by design and is checked with the real fonts above.
+const TEXT_SPACING = `main *, footer * { letter-spacing: 0.12em !important; word-spacing: 0.16em !important; line-height: 1.5 !important; }
+  main p, footer p { margin-bottom: 2em !important; }`;
+
+// Runs in the page. Lists what sticks out past the left or right edge of the screen. Measuring the
+// page width alone misses half of it: text pushed past the left edge of a left-to-right page (or the
+// right edge of an Arabic one) is cut off without making the page any wider. Things inside a box that
+// hides its overflow (the simulator) and 1 px screen-reader-only labels are left out.
+function pastTheEdges() {
+  const root = document.documentElement;
+  const vw = root.clientWidth;
+  const clippedByParent = (el) => {
+    for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+      if (getComputedStyle(p).overflowX !== 'visible') return true;
+    }
+    return false;
+  };
+  const cut = [];
+  for (const el of document.body.querySelectorAll('*')) {
+    const b = el.getBoundingClientRect();
+    if (b.width <= 1 || b.height <= 1 || (b.left >= -0.5 && b.right <= vw + 0.5)) continue;
+    if (clippedByParent(el) || cut.some((c) => c.el.contains(el))) continue;
+    cut.push({ el, what: `<${el.tagName.toLowerCase()} class="${el.getAttribute('class') || ''}"> "${el.textContent.trim().slice(0, 40)}" from ${Math.round(b.left)} to ${Math.round(b.right)} px` });
+  }
+  return { overflow: root.scrollWidth - vw, cut: cut.map((c) => c.what) };
+}
+
 for (const width of [320, 360, 375, 390, 412, 440, 480, 768]) {
   test.describe(`${width} px screen`, () => {
     test.use({ viewport: { width, height: 700 }, isMobile: true, hasTouch: true });
@@ -92,6 +122,21 @@ for (const width of [320, 360, 375, 390, 412, 440, 480, 768]) {
         }
         // The beta label stays on the first screen at every width (header pill, or the hero badge on phones).
         expect(r.beta, lang).toBe(1);
+      }
+    });
+
+    test('nothing is cut off at either screen edge, even with wider text (SIT-13)', async ({ page }) => {
+      await page.goto(SITE);
+      for (const spacing of [false, true]) {
+        if (spacing) await page.addStyleTag({ content: TEXT_SPACING });
+        for (const lang of LANGS) {
+          await page.evaluate((l) => document.querySelector(`.lang-btn[data-lang="${l}"]`).click(), lang);
+          await expect(page.locator('html')).toHaveAttribute('lang', lang);
+          const r = await page.evaluate(pastTheEdges);
+          const label = `${lang}${spacing ? ' with text spacing' : ''}`;
+          expect(r.overflow, label).toBeLessThanOrEqual(0);
+          expect(r.cut, label).toEqual([]);
+        }
       }
     });
   });

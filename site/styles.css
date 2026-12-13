@@ -1561,6 +1561,8 @@ section[id] {
   gap: 4px;
 }
 
+/* No nowrap: a chip moves to its own line first, and only a chip wider than its whole column
+ * (a long label with a wide font or larger text spacing) wraps inside, instead of being cut off. */
 .where > span {
   padding: 2px 8px;
   border-radius: 999px;
@@ -1569,7 +1571,6 @@ section[id] {
   font-size: 0.7rem;
   font-weight: 700;
   line-height: 1.5;
-  white-space: nowrap;
 }
 
 .alcove-item .where {
@@ -1587,11 +1588,13 @@ section[id] {
 }
 
 /* Alcove signature hand-drawn organic lavender pen circle */
+/* No nowrap: the phrase stays on one line while it fits its column, and wraps (the loop stretches
+ * around both lines) when a long translation or a wider system font would push it off a phone screen. */
 .hand-circle {
   position: relative;
   display: inline-block;
+  max-width: 100%;
   padding: 3px 12px;
-  white-space: nowrap;
 }
 
 .hand-loop {
@@ -1740,9 +1743,12 @@ section[id] {
   color: var(--ink);
 }
 
+/* Wraps onto a second line rather than pushing the page sideways on a narrow phone
+ * ("Confidentialité" and "Signaler un bug" are long). */
 .footer-links {
   display: flex;
-  gap: 18px;
+  flex-wrap: wrap;
+  gap: 8px 18px;
   font-weight: 600;
 }
 
@@ -1868,7 +1874,8 @@ section[id] {
     flex: 1 1 130px;
     max-width: none;
   }
-  .footer-bar {
+  .footer-bar,
+  .footer-links {
     justify-content: center;
     text-align: center;
   }
