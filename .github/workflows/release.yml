@@ -120,6 +120,10 @@ jobs:
           rustup component add clippy
           cargo test --locked
           cargo clippy --locked --all-targets -- -D warnings
+      # The packages ship every crate's license and copyright notice in THIRD_PARTY_LICENSES.md.
+      # This fails if Cargo.lock changed and nobody ran `npm run licenses` to update it.
+      - name: Third-party licenses match Cargo.lock
+        run: npm run licenses -- --check
       # One build makes three packages: .deb (Debian, Ubuntu), .rpm (Fedora, openSUSE) and an
       # AppImage that runs on most other distributions without installing.
       - name: Build the .deb, .rpm and AppImage

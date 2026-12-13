@@ -6,10 +6,9 @@ https://github.com/adnanbkz/pop_OUT.
 
 ## Rust libraries compiled into the program
 
-The `pop-out-desktop` program is built from about 290 open-source Rust libraries ("crates").
-The exact list and versions are in `desktop/src-tauri/Cargo.lock` in the source code for each
-release. Each crate's copyright notice and full license text ship with its source code on
-https://crates.io. The main ones are:
+The `pop-out-desktop` program is built from open-source Rust libraries ("crates").
+**`THIRD_PARTY_LICENSES.md`, installed next to this file, lists every one of them with its license
+and the full copyright, license and NOTICE files it ships.** The main ones are:
 
 - **Tauri**, **TAO** and **WRY** (application window and web view), by the Tauri Programme within
   The Commons Conservancy: MIT or Apache-2.0 (TAO: Apache-2.0).
@@ -19,25 +18,42 @@ https://crates.io. The main ones are:
 - **x11rb** (X11 app and idle detection): MIT or Apache-2.0.
 - **gtk-rs** (GTK and GLib bindings): MIT.
 
-Nearly all of these crates are licensed under MIT, Apache-2.0, or a choice of the two. A few use
-other permissive or file-level copyleft licenses:
-
-- Apache-2.0: tao, gethostname. Apache-2.0 with LLVM exception: target-lexicon.
-- MPL-2.0: cssparser, cssparser-macros, selectors, dtoa-short, option-ext. They are used
-  unmodified; their source code is available on https://crates.io.
-- Unicode-3.0: the ICU4X crates (icu_*, zerovec, yoke, zerofrom, tinystr, litemap, writeable,
-  potential_utf, zerotrie).
-- BSD-3-Clause: alloc-no-stdlib, alloc-stdlib. Zlib: zlib-rs, foldhash. ISC: libloading.
-
-The Apache License 2.0 text is at https://www.apache.org/licenses/LICENSE-2.0 and the MPL 2.0
-text at https://www.mozilla.org/MPL/2.0/.
+Nearly all of them are licensed under MIT, Apache-2.0, or a choice of the two. A few use other
+permissive licenses (BSD-3-Clause, ISC, Zlib, Unicode-3.0) or the file-level copyleft MPL-2.0
+(cssparser, cssparser-macros, dtoa-short, option-ext and selectors, used unmodified; their source
+code is on https://crates.io).
 
 ## Tauri GStreamer plugin
 
 The .deb and .rpm also install `libgsttauriasset.so`, a GStreamer plugin that the Tauri bundler
 adds to every Tauri app for playing media files. It is only active in apps that turn on Tauri's
-asset protocol, and pop_OUT doesn't. It is by the Tauri Programme within The Commons
-Conservancy, under the MIT License: https://github.com/tauri-apps/tauri-gstreamer-plugin.
+asset protocol, and pop_OUT doesn't. It comes from https://github.com/tauri-apps/tauri-gstreamer-plugin
+and may be used under the MIT License or the Apache License 2.0. pop_OUT uses it under the MIT
+License:
+
+```text
+MIT License
+
+Copyright (c) 2017 - Present Tauri Apps Contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
 
 ## System libraries
 

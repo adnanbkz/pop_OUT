@@ -47,20 +47,23 @@
         "desktopTemplate": "packaging/pop_OUT.desktop",
         "files": {
           "/usr/share/doc/pop-out/copyright": "../LICENSE",
-          "/usr/share/doc/pop-out/THIRD_PARTY_NOTICES.md": "../THIRD_PARTY_NOTICES.md"
+          "/usr/share/doc/pop-out/THIRD_PARTY_NOTICES.md": "../THIRD_PARTY_NOTICES.md",
+          "/usr/share/doc/pop-out/THIRD_PARTY_LICENSES.md": "../THIRD_PARTY_LICENSES.md"
         }
       },
       "rpm": {
         "desktopTemplate": "packaging/pop_OUT.desktop",
         "files": {
           "/usr/share/licenses/pop-out/LICENSE": "../LICENSE",
-          "/usr/share/doc/pop-out/THIRD_PARTY_NOTICES.md": "../THIRD_PARTY_NOTICES.md"
+          "/usr/share/doc/pop-out/THIRD_PARTY_NOTICES.md": "../THIRD_PARTY_NOTICES.md",
+          "/usr/share/doc/pop-out/THIRD_PARTY_LICENSES.md": "../THIRD_PARTY_LICENSES.md"
         }
       },
       "appimage": {
         "files": {
           "/usr/share/doc/pop-out/LICENSE": "../LICENSE",
-          "/usr/share/doc/pop-out/THIRD_PARTY_NOTICES.md": "../THIRD_PARTY_NOTICES.md"
+          "/usr/share/doc/pop-out/THIRD_PARTY_NOTICES.md": "../THIRD_PARTY_NOTICES.md",
+          "/usr/share/doc/pop-out/THIRD_PARTY_LICENSES.md": "../THIRD_PARTY_LICENSES.md"
         }
       }
     }
