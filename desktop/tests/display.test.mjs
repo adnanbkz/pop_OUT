@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import {
-  clockText, doneText, formatClock, nextTick, nudgeText, taskError, windowTitle,
+  clockText, doneText, formatClock, minutesError, nextTick, nudgeText, parseMinutes, stepMinutes,
+  taskError, windowTitle,
 } from '../ui/display.mjs';
 import { copy } from '../ui/i18n.mjs';
 
@@ -62,4 +64,43 @@ test('a task of only spaces gets a message instead of doing nothing', () => {
   assert.equal(taskError('', copy.es), 'Escribe en qué vas a trabajar.');
   assert.equal(taskError('  Write report ', copy.en), '');
   assert.equal(taskError(' ', copy.ar), 'اكتب ما ستعمل عليه.');
+});
+
+test('the duration field is text, so WebKitGTK cannot draw it in the system locale\'s digits', () => {
+  // Under an Arabic system locale WebKitGTK showed a number field as "٢٥" next to a "25:00" clock.
+  const html = readFileSync(new URL('../ui/index.html', import.meta.url), 'utf8');
+  const field = html.match(/<input id="minutes"[^>]*>/)[0];
+  assert.match(field, /type="text"/);
+  assert.match(field, /inputmode="numeric"/);
+  assert.doesNotMatch(html, /type="number"/);
+});
+
+test('the duration takes whole minutes from 1 to 180, in any digits people type', () => {
+  assert.equal(parseMinutes('25'), 25);
+  assert.equal(parseMinutes(' 5 '), 5);
+  assert.equal(parseMinutes('025'), 25);
+  assert.equal(parseMinutes('180'), 180);
+  // Arabic-Indic, Persian and full-width (Chinese input method) digits.
+  assert.equal(parseMinutes('٢٥'), 25);
+  assert.equal(parseMinutes('۱۲۰'), 120);
+  assert.equal(parseMinutes('４５'), 45);
+  for (const wrong of ['', '0', '181', '1000', '2.5', '-5', '1e2', '25 min', 'abc', '٢5x']) {
+    assert.equal(parseMinutes(wrong), null, wrong);
+  }
+});
+
+test('a wrong duration gets a message in the page language; a right one none', () => {
+  assert.equal(minutesError('25', copy.en), '');
+  assert.equal(minutesError('0', copy.en), copy.en.minutesInvalid);
+  assert.equal(minutesError('', copy.ar), copy.ar.minutesInvalid);
+  for (const labels of Object.values(copy)) assert.match(labels.minutesInvalid, /1\D+180/);
+});
+
+test('arrow keys move the duration a minute at a time, within 1 to 180', () => {
+  assert.equal(stepMinutes('25', 1), 26);
+  assert.equal(stepMinutes('٢٥', -1), 24);
+  assert.equal(stepMinutes('1', -1), 1);
+  assert.equal(stepMinutes('180', 1), 180);
+  assert.equal(stepMinutes('999', -1), 180);
+  assert.equal(stepMinutes('', 1), 26);
 });

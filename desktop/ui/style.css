@@ -39,7 +39,7 @@ form, #actions { display: grid; gap: 8px; padding: 14px; border: 1px solid var(-
 label { font-size: .88rem; font-weight: 650; }
 input, button, select { font: inherit; border-radius: 8px; }
 input, select { width: 100%; padding: 8px 10px; background: #111c1a; color: inherit; border: 1px solid var(--line); }
-input[type="number"] { max-width: 7rem; }
+#minutes { max-width: 7rem; }
 button { min-height: 36px; border: 1px solid var(--line); padding: 7px 12px; cursor: pointer; font-weight: 650; }
 form button { margin-top: 4px; }
 .primary { color: #132821; background: var(--mint); }

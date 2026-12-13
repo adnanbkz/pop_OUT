@@ -6,7 +6,8 @@ import { appPhase, distraction, footerNote, mood, nudged, sessionEffects } from 
 import { createSession, pause, remaining, restoreSession, resume, status } from './timer.mjs';
 import { newStats, summaryText, trackStats, wholeMinutes } from './stats.mjs';
 import {
-  clockText, doneText, nextTick, nudgeText, taskError, windowTitle as titleFor,
+  clockText, doneText, minutesError, nextTick, nudgeText, parseMinutes, stepMinutes, taskError,
+  windowTitle as titleFor,
 } from './display.mjs';
 import { maxPresets, newPreset, presetLabel, renamedTo, withoutPreset } from './presets.mjs';
 import { appName, sortByName, unknownIds } from './apps.mjs';
@@ -389,7 +390,7 @@ function render() {
       session = phase === 'running' ? resume(session, now) : pause(session, now, excludeMs);
     }
   }
-  const ms = session ? remaining(session, now) : (minutes.valueAsNumber || 25) * 60_000;
+  const ms = session ? remaining(session, now) : (parseMinutes(minutes.value) ?? 25) * 60_000;
   if (session) stats = trackStats(stats, previous, phase, ms);
   if (sessionEffects(previous, phase).includes('done')) finish();
 
@@ -462,6 +463,12 @@ function updateTaskValidity() {
   if (task.validity.valid) task.removeAttribute('aria-invalid');
 }
 
+// The duration is a text field (see parseMinutes), so it checks its own range.
+function updateMinutesValidity() {
+  minutes.setCustomValidity(minutesError(minutes.value, copy[locale]));
+  if (minutes.validity.valid) minutes.removeAttribute('aria-invalid');
+}
+
 /** "System language" first, then each language in its own name and script. */
 function updateLanguages(labels) {
   const system = new Option(labels.systemLanguage, '');
@@ -488,6 +495,7 @@ function translate() {
   task.placeholder = labels.placeholder;
   updateLanguages(labels);
   updateTaskValidity();
+  updateMinutesValidity();
   updatePresets();
   updatePicker();
   render();
@@ -498,18 +506,24 @@ task.addEventListener('invalid', () => {
   task.setAttribute('aria-invalid', 'true');
   setText(message, copy[locale].taskRequired);
 });
+minutes.addEventListener('invalid', () => {
+  minutes.setAttribute('aria-invalid', 'true');
+  setText(message, copy[locale].minutesInvalid);
+});
 
 form.addEventListener('submit', (event) => {
   event.preventDefault();
   updateTaskValidity();
-  if (!task.reportValidity()) return;
+  updateMinutesValidity();
+  if (!task.reportValidity() || !minutes.reportValidity()) return;
   taskName = task.value.trim();
-  settings.minutes = minutes.valueAsNumber;
+  settings.minutes = parseMinutes(minutes.value);
+  minutes.value = String(settings.minutes);
   writeSettings(settings);
   allowed = snapshot.available ? new Set(selectedApps.keys()) : new Set();
   manuallyPaused = false;
   restored = false;
-  durationMs = minutes.valueAsNumber * 60_000;
+  durationMs = settings.minutes * 60_000;
   stats = newStats();
   finished = null;
   savedState = '';
@@ -555,7 +569,22 @@ window.addEventListener('languagechange', () => {
   translate();
 });
 
-minutes.addEventListener('input', render);
+minutes.addEventListener('input', () => {
+  updateMinutesValidity();
+  render();
+});
+// Show typed Arabic-Indic or full-width digits back in the Western digits the clock uses.
+minutes.addEventListener('change', () => {
+  const chosen = parseMinutes(minutes.value);
+  if (chosen !== null) minutes.value = String(chosen);
+});
+minutes.addEventListener('keydown', (event) => {
+  if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+  event.preventDefault();
+  minutes.value = String(stepMinutes(minutes.value, event.key === 'ArrowUp' ? 1 : -1));
+  updateMinutesValidity();
+  render();
+});
 grace.addEventListener('change', () => {
   settings.grace = Number(grace.value);
   writeSettings(settings);

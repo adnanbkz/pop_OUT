@@ -41,3 +41,36 @@ export function doneText(task, minutes, labels) {
 export function taskError(value, labels) {
   return value.trim() ? '' : labels.taskRequired;
 }
+
+// The duration field is plain text: WebKitGTK draws a number field in the digits of the system
+// locale (Arabic-Indic under an Arabic one), whatever the page language, while the clock and the
+// rest of pop_OUT use Western digits. Typed Arabic-Indic, Persian and full-width digits still count.
+const digitRanges = [0x0660, 0x06f0, 0xff10];
+export const maxMinutes = 180;
+
+function westernDigits(value) {
+  return String(value).trim().replace(/[٠-٩۰-۹０-９]/g, (digit) => {
+    const code = digit.codePointAt(0);
+    return String(code - digitRanges.find((zero) => code >= zero && code <= zero + 9));
+  });
+}
+
+/** Whole minutes from the duration field, 1 to 180, or null when it holds anything else. */
+export function parseMinutes(value) {
+  const digits = westernDigits(value);
+  if (!/^\d{1,3}$/.test(digits)) return null;
+  const minutes = Number(digits);
+  return minutes >= 1 && minutes <= maxMinutes ? minutes : null;
+}
+
+/** Empty means valid, like taskError. */
+export function minutesError(value, labels) {
+  return parseMinutes(value) === null ? labels.minutesInvalid : '';
+}
+
+/** The up and down arrow keys move the duration by a minute, as in a number field. */
+export function stepMinutes(value, delta) {
+  const digits = westernDigits(value);
+  const current = /^\d+$/.test(digits) ? Number(digits) : 25;
+  return Math.min(maxMinutes, Math.max(1, current + delta));
+}
