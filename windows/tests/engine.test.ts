@@ -346,11 +346,18 @@ test('restore keeps a pause paused, banks an old session, and ignores junk or al
   assert.equal(r.session, null);
   assert.equal(r.bank?.task, 'Yesterday');
 
-  assert.deepEqual(restoreSession(old, t0 + 60_000, old.startedAt), { session: null, bank: null });
-  assert.deepEqual(restoreSession({ ...old, done: true }, t0 + 60_000), { session: null, bank: null });
-  assert.deepEqual(restoreSession(null, t0), { session: null, bank: null });
-  assert.deepEqual(restoreSession({ task: 'x' }, t0), { session: null, bank: null });
-  assert.deepEqual(restoreSession('garbage', t0), { session: null, bank: null });
+  // Nothing to resume or bank: the file goes (final review round 1: it stayed on disk with the
+  // task name and detours until the next session overwrote it).
+  const discard = { session: null, bank: null, discard: true };
+  assert.deepEqual(restoreSession(old, t0 + 60_000, old.startedAt), discard, 'already banked');
+  assert.deepEqual(restoreSession({ ...old, done: true }, t0 + 60_000), discard, 'finished');
+  assert.deepEqual(restoreSession({ task: 'x' }, t0), discard, 'not a session');
+  assert.deepEqual(restoreSession('garbage', t0), discard, 'not JSON');
+  // No file at all: nothing to delete.
+  assert.deepEqual(restoreSession(null, t0), { session: null, bank: null, discard: false });
+  // Resumed or banked: those paths deal with the file themselves.
+  assert.equal(restoreSession(old, t0 + 60_000).discard, false);
+  assert.equal(restoreSession(old, t0 + 10 * 3_600_000).discard, false);
 });
 
 // "Reset local history" while a session runs (final review round 1): the session's minutes and

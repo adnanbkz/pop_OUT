@@ -534,6 +534,11 @@ export interface RestoredSession {
   session: Session | null;
   /** Session that ran too long ago to continue: merge it into history and drop it. */
   bank: Session | null;
+  /**
+   * Something was saved but there is nothing to resume or bank (already banked, finished, or not
+   * a session): delete the file, so the task name and detours in it don't stay on disk.
+   */
+  discard: boolean;
 }
 
 function looksLikeSession(value: unknown): value is Session {
@@ -559,11 +564,12 @@ function looksLikeSession(value: unknown): value is Session {
  * was not watched, so it never counts: a resumed session starts counting again from `now`.
  */
 export function restoreSession(saved: unknown, now: number, lastBankedStart?: number): RestoredSession {
-  if (!looksLikeSession(saved) || saved.done) return { session: null, bank: null };
+  const nothing = { session: null, bank: null, discard: saved !== null && saved !== undefined };
+  if (!looksLikeSession(saved) || saved.done) return nothing;
   // Already merged into history (the app stopped between saving history and clearing the file).
-  if (saved.startedAt === lastBankedStart) return { session: null, bank: null };
+  if (saved.startedAt === lastBankedStart) return nothing;
   const gap = now - saved.lastTick;
-  if (gap > RESUME_WINDOW_MS || gap < -RESUME_WINDOW_MS) return { session: null, bank: saved };
+  if (gap > RESUME_WINDOW_MS || gap < -RESUME_WINDOW_MS) return { session: null, bank: saved, discard: false };
   return {
     session: {
       ...saved,
@@ -577,6 +583,7 @@ export function restoreSession(saved: unknown, now: number, lastBankedStart?: nu
       pendingBack: false,
     },
     bank: null,
+    discard: false,
   };
 }
 

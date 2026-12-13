@@ -175,7 +175,7 @@ export async function savePersistedStateForgetting(state: PersistedState): Promi
 
 const SESSION_STORAGE_KEY = 'pop_out_windows_preview_session_v1';
 
-/** The session saved by the previous run (unchecked JSON; see restoreSession), or null. */
+/** The session saved by the previous run (unchecked; see restoreSession), or null when there is none. */
 export async function loadActiveSession(): Promise<unknown> {
   let raw: string | null = null;
   if (isTauriEnv()) {
@@ -191,7 +191,8 @@ export async function loadActiveSession(): Promise<unknown> {
   try {
     return JSON.parse(raw) as unknown;
   } catch {
-    return null;
+    // Damaged, so nothing to resume: hand it on as junk, and restoreSession says to delete it.
+    return raw;
   }
 }
 

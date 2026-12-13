@@ -3026,6 +3026,10 @@ async function init(): Promise<void> {
   } else if (restored.session) {
     session = restored.session;
     if (!appNotice) appNotice = { key: 'sessionRestoredNotice' };
+  } else if (restored.discard) {
+    // Already banked (the app stopped before the file was deleted), finished, or not a session:
+    // nothing to resume, so the task name and detours in it must not stay on disk.
+    await writeSession(null);
   }
 
   selectedPresetId = state.lastPresetId || state.settings.presets[0]?.id || '';
