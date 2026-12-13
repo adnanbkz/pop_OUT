@@ -138,6 +138,8 @@ class MainActivity : ComponentActivity() {
         refreshPermissions()
         // The phone's language, or pop_OUT's language in Android's settings, may have changed meanwhile.
         AppRuntime.syncLanguage(this)
+        // Days older than the kept history go when pop_OUT opens, even if its process stayed alive.
+        AppRuntime.pruneHistory()
     }
 
     // Language changes are handled here instead of rebuilding the screen (the UI's text comes from

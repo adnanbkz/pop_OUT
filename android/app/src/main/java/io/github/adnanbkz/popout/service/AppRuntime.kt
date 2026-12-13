@@ -124,7 +124,7 @@ object AppRuntime {
         writer = LatestOnlyWriter(diskExecutor, localStore::save)
         bootCount = ForegroundTracker.bootCount(appCtx)
         trackingAllowed = PermissionsHelper.hasUsageStatsPermission(appCtx)
-        val loaded = localStore.load()
+        val loaded = localStore.load(today())
         // Follow the phone's language (or Android's per-app setting) from the very first screen.
         val synced = loaded.copy(settings = languageSynced(appCtx, loaded.settings), runningSession = null)
         _state.value = synced
@@ -141,10 +141,15 @@ object AppRuntime {
         initialized = true
     }
 
+    /** Today's date, for the kept focus history. Tests move it forward. */
+    @VisibleForTesting
+    internal var today: () -> LocalDate = { LocalDate.now() }
+
     /** Tests only: forget everything, as if the process had just started. */
     @VisibleForTesting
     internal fun resetForTest() {
         initialized = false
+        today = { LocalDate.now() }
         store = null
         writer = null
         appContext = null
@@ -244,6 +249,18 @@ object AppRuntime {
         if (after == before) return
         updateSettings { languageSynced(context.applicationContext, it) }
         if (after.lang != before.lang) onLanguageChanged(context.applicationContext)
+    }
+
+    /**
+     * pop_OUT came to the screen: delete days that fell out of the kept focus history. Android can
+     * keep the app's process alive for days, so doing this only at start-up wasn't enough to keep
+     * the promise. Cheap (at most 90 dates to check), and it saves only when a day went.
+     */
+    fun pruneHistory() {
+        val date = today()
+        val stats = _state.value.stats
+        if (FocusEngine.pruneStats(stats, date) === stats) return
+        updatePersisted(flushNow = true) { it.copy(stats = FocusEngine.pruneStats(it.stats, date)) }
     }
 
     /** The user picked a language in the app; null means "follow the phone". */
