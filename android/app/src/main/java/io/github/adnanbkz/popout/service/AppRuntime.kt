@@ -2,6 +2,7 @@ package io.github.adnanbkz.popout.service
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import android.net.Uri
 import android.os.SystemClock
 import androidx.annotation.VisibleForTesting
@@ -14,6 +15,7 @@ import io.github.adnanbkz.popout.core.ForegroundChange
 import io.github.adnanbkz.popout.core.LanguageResolver
 import io.github.adnanbkz.popout.core.PresetRules
 import io.github.adnanbkz.popout.core.ShieldValidator
+import io.github.adnanbkz.popout.core.SpriteKind
 import io.github.adnanbkz.popout.core.TickEffect
 import io.github.adnanbkz.popout.core.TickResult
 import io.github.adnanbkz.popout.core.TimePoint
@@ -33,9 +35,11 @@ import io.github.adnanbkz.popout.model.PetSize
 import io.github.adnanbkz.popout.model.Preset
 import io.github.adnanbkz.popout.model.Settings
 import java.time.LocalDate
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.delay
@@ -148,7 +152,20 @@ object AppRuntime {
         _state.value = PersistedState(presets = AppCatalog.defaultPresets())
         _session.value = FocusSession()
         _overlayMessage.value = null
+        spriteImportJob?.cancel()
+        spriteImportJob = null
+        _spriteImport.value = null
     }
+
+    /** Tests only: show the preview of [sheet], as if a picked picture had just been read. */
+    @VisibleForTesting
+    internal fun previewSpriteForTest(sheet: Bitmap, kind: SpriteKind) {
+        _spriteImport.value = SpriteImportState.Preview(sheet, kind)
+    }
+
+    /** Tests only: the import's background work, to wait for it. */
+    @VisibleForTesting
+    internal val spriteImportJobForTest: Job? get() = spriteImportJob
 
     fun now(): TimePoint = TimePoint(System.currentTimeMillis(), SystemClock.elapsedRealtime())
 
@@ -326,9 +343,21 @@ object AppRuntime {
     fun confirmSpriteImport(name: String) {
         val preview = _spriteImport.value as? SpriteImportState.Preview ?: return
         val localStore = store ?: return
-        _spriteImport.value = SpriteImportState.Working
+        // The dialog offers no Cancel while saving (see SpriteImportState.Saving).
+        _spriteImport.value = SpriteImportState.Saving
         spriteImportJob = mainScope.launch {
-            val created = withContext(Dispatchers.IO) { localStore.saveCustomSprite(preview.sheet, name) }
+            var written: PetDescriptor? = null
+            try {
+                withContext(Dispatchers.IO) { written = localStore.saveCustomSprite(preview.sheet, name) }
+            } catch (e: CancellationException) {
+                // Cancelled anyway (for example by a new import). The write can't stop halfway, so
+                // it has finished by now; no pet will point to that picture, so it must not stay.
+                written?.customFileName?.let { file ->
+                    withContext(NonCancellable + Dispatchers.IO) { localStore.deleteCustomSprite(file) }
+                }
+                throw e
+            }
+            val created = written
             if (created == null) {
                 _spriteImport.value = SpriteImportState.Failed(SpriteImportState.ERR_SAVE)
                 return@launch

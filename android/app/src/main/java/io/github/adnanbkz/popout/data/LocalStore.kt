@@ -204,7 +204,10 @@ object StateCodec {
     private fun JSONObject.optStringOrNull(key: String): String? =
         if (has(key) && !isNull(key)) optString(key).takeIf { it.isNotEmpty() } else null
 
-    fun decode(raw: String): PersistedState {
+    fun decode(raw: String): PersistedState = decodeOrNull(raw) ?: defaultState()
+
+    /** Like [decode], but null when [raw] can't be read at all (a damaged file). */
+    fun decodeOrNull(raw: String): PersistedState? {
         return try {
             val root = JSONObject(raw)
             val sObj = root.optJSONObject("settings")
@@ -319,7 +322,7 @@ object StateCodec {
                 runningSession = running
             )
         } catch (_: Exception) {
-            defaultState()
+            null
         }
     }
 
@@ -351,17 +354,28 @@ class LocalStore internal constructor(private val dir: File) {
     constructor(context: Context) : this(context.filesDir)
 
     private val stateFile: File get() = File(dir, "popout_state_v1.json")
-    private val customPetsDir: File get() = File(dir, "custom_pets").apply { mkdirs() }
+    private val customPetsRoot: File get() = File(dir, "custom_pets")
+    private val customPetsDir: File get() = customPetsRoot.apply { mkdirs() }
 
-    /** Reads the saved state, deleting focus history older than [FocusEngine.HISTORY_DAYS] days. */
+    /**
+     * Reads the saved state, deleting focus history older than [FocusEngine.HISTORY_DAYS] days and
+     * pet pictures that no pet points to.
+     */
     @Synchronized
     fun load(today: LocalDate = LocalDate.now()): PersistedState {
-        if (!stateFile.exists()) return StateCodec.defaultState()
-        val loaded = try {
-            StateCodec.decode(stateFile.readText(Charsets.UTF_8))
-        } catch (_: Exception) {
+        if (!stateFile.exists()) {
+            // Nothing was ever saved, so no pet can point to a picture.
+            removeUnusedPetPictures(emptyList())
             return StateCodec.defaultState()
         }
+        val loaded = try {
+            StateCodec.decodeOrNull(stateFile.readText(Charsets.UTF_8))
+        } catch (_: Exception) {
+            null
+        }
+        // Unreadable: start fresh, but don't guess which pictures are unused.
+        if (loaded == null) return StateCodec.defaultState()
+        removeUnusedPetPictures(loaded.customPets)
         val pruned = FocusEngine.pruneStats(loaded.stats, today)
         if (pruned === loaded.stats) return loaded
         // Write it back right away so the old days are gone from the disk too.
@@ -391,6 +405,22 @@ class LocalStore internal constructor(private val dir: File) {
     }
 
     fun customSpriteFile(fileName: String): File = File(customPetsDir, fileName)
+
+    /** Deletes the picture of a pet that was never added (an import cancelled while saving). */
+    fun deleteCustomSprite(fileName: String) {
+        File(customPetsRoot, fileName).delete()
+    }
+
+    /**
+     * A picture whose pet was never recorded (the app was closed while it saved) would otherwise
+     * stay until uninstall, and it can be a personal photo. Nothing points to it, so it goes.
+     */
+    private fun removeUnusedPetPictures(pets: List<PetDescriptor>) {
+        val used = pets.mapNotNullTo(HashSet()) { it.customFileName }
+        customPetsRoot.listFiles()?.forEach { file ->
+            if (file.isFile && file.name !in used) file.delete()
+        }
+    }
 
     /**
      * Saves an already prepared 4 × 5 sheet (see SpriteImporter) as a new custom pet.

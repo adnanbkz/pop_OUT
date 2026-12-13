@@ -5,8 +5,14 @@ import io.github.adnanbkz.popout.core.SpriteKind
 
 /** Where a custom pet import stands, for the preview dialog. */
 sealed interface SpriteImportState {
-    /** Reading the picture or saving the pet. */
+    /** Reading the picked picture; can still be cancelled, nothing is on disk yet. */
     data object Working : SpriteImportState
+
+    /**
+     * Writing the pet's picture after "Save". It takes a moment and is not offered as cancellable:
+     * a cancel halfway used to leave the picture on disk with no pet pointing to it.
+     */
+    data object Saving : SpriteImportState
 
     /** Ready: [sheet] is the 4 × 5 sheet that will be saved. */
     data class Preview(val sheet: Bitmap, val kind: SpriteKind) : SpriteImportState

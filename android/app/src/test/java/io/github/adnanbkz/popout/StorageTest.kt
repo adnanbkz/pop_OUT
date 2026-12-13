@@ -8,6 +8,7 @@ import io.github.adnanbkz.popout.data.StateCodec
 import io.github.adnanbkz.popout.model.AppCategory
 import io.github.adnanbkz.popout.model.DailyStat
 import io.github.adnanbkz.popout.model.PersistedState
+import io.github.adnanbkz.popout.model.PetDescriptor
 import io.github.adnanbkz.popout.model.SessionSummary
 import io.github.adnanbkz.popout.model.Settings
 import org.junit.Assert.assertEquals
@@ -192,6 +193,62 @@ class StorageTest {
             File(stateFile, "x").writeText("x")
             assertFalse(LocalStore(dir).save(stateWithHistory()))
             assertFalse(File(dir, "popout_state_v1.json.tmp").exists())
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    private fun petPicture(dir: File, name: String) =
+        File(dir, "custom_pets/$name").apply { parentFile!!.mkdirs(); writeBytes(ByteArray(16)) }
+
+    @Test
+    fun picturesNoPetPointsToAreDeletedOnLoad() {
+        // A picture written just before the app was closed, its pet never recorded: nothing else
+        // would ever remove it, and it can be a personal photo.
+        val dir = Files.createTempDirectory("popout-pets").toFile()
+        try {
+            val kept = petPicture(dir, "custom_aaaa1111.png")
+            val orphan = petPicture(dir, "custom_bbbb2222.png")
+            val pet = PetDescriptor(
+                id = "custom_aaaa1111",
+                name = "Mochi",
+                taglineKey = "pet_custom_tag",
+                customFileName = "custom_aaaa1111.png",
+                isBuiltIn = false
+            )
+            assertTrue(LocalStore(dir).save(StateCodec.defaultState().copy(customPets = listOf(pet))))
+
+            val loaded = LocalStore(dir).load()
+
+            assertEquals(listOf(pet.customFileName), loaded.customPets.map { it.customFileName })
+            assertTrue(kept.exists())
+            assertFalse(orphan.exists())
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun withNothingSavedYetEveryPictureIsUnused() {
+        val dir = Files.createTempDirectory("popout-pets-new").toFile()
+        try {
+            val orphan = petPicture(dir, "custom_cccc3333.png")
+            LocalStore(dir).load()
+            assertFalse(orphan.exists())
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun aDamagedStateFileLeavesThePicturesAlone() {
+        // Unreadable state: don't guess which pictures are in use.
+        val dir = Files.createTempDirectory("popout-pets-damaged").toFile()
+        try {
+            val picture = petPicture(dir, "custom_dddd4444.png")
+            File(dir, "popout_state_v1.json").writeText("{ not json")
+            LocalStore(dir).load()
+            assertTrue(picture.exists())
         } finally {
             dir.deleteRecursively()
         }

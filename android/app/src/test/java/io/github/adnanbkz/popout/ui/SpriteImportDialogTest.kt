@@ -64,4 +64,20 @@ class SpriteImportDialogTest {
         rule.onNodeWithText("OK").performClick()
         assertTrue(cancelled)
     }
+
+    @Test
+    fun readingThePictureCanBeCancelledButSavingCannot() {
+        var cancelled = false
+        show(SpriteImportState.Working, onCancel = { cancelled = true })
+        rule.onNodeWithText("Cancel").performClick()
+        assertTrue(cancelled)
+    }
+
+    @Test
+    fun whileSavingThereIsNoCancel() {
+        // A cancel halfway through the save used to leave the picture on disk with no pet.
+        show(SpriteImportState.Saving)
+        rule.onNodeWithText("One moment…").assertExists()
+        rule.onNodeWithText("Cancel").assertDoesNotExist()
+    }
 }

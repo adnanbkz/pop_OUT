@@ -36,6 +36,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import io.github.adnanbkz.popout.core.SpriteImportRules
 import io.github.adnanbkz.popout.core.SpriteKind
 import io.github.adnanbkz.popout.core.SpriteSampling
@@ -59,20 +60,31 @@ fun SpriteImportDialog(
     val title: @Composable () -> Unit = {
         Text(tr("sprite_import_title"), style = MaterialTheme.typography.titleLarge, color = palette.textPrimary)
     }
+    val busy: @Composable () -> Unit = {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            CircularProgressIndicator(color = palette.accent, modifier = Modifier.size(28.dp))
+            Text(tr("sprite_working"), color = palette.textSecondary)
+        }
+    }
     when (state) {
         SpriteImportState.Working -> AlertDialog(
             onDismissRequest = onCancel,
             containerColor = palette.surface,
             title = title,
-            text = {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    CircularProgressIndicator(color = palette.accent, modifier = Modifier.size(28.dp))
-                    Text(tr("sprite_working"), color = palette.textSecondary)
-                }
-            },
+            text = busy,
             confirmButton = {
                 TextButton(onClick = onCancel) { Text(tr("cancel"), color = palette.textSecondary) }
             }
+        )
+
+        // No Cancel, and Back or a tap outside does nothing: the save finishes in a moment.
+        SpriteImportState.Saving -> AlertDialog(
+            onDismissRequest = {},
+            properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
+            containerColor = palette.surface,
+            title = title,
+            text = busy,
+            confirmButton = {}
         )
 
         is SpriteImportState.Failed -> AlertDialog(
