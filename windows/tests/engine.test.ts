@@ -8,6 +8,7 @@ import {
   defaultSettings,
   evaluateTick,
   focusScorePercent,
+  forgetSessionHistory,
   liveFocusedMs,
   maxObservedGapMs,
   mergeSessionIntoHistory,
@@ -350,6 +351,58 @@ test('restore keeps a pause paused, banks an old session, and ignores junk or al
   assert.deepEqual(restoreSession(null, t0), { session: null, bank: null });
   assert.deepEqual(restoreSession({ task: 'x' }, t0), { session: null, bank: null });
   assert.deepEqual(restoreSession('garbage', t0), { session: null, bank: null });
+});
+
+// "Reset local history" while a session runs (final review round 1): the session's minutes and
+// detours from before the reset were added to the new, empty history when it ended.
+test('a session running during "Reset local history" adds only what came after the reset', () => {
+  const settings = defaultSettings('en');
+  const t0 = 1_700_000_000_000;
+  const resetAt = t0 + 32 * 60_000;
+  const before = {
+    ...createSession('project', 'Secret project X', 60, t0),
+    status: 'focus' as const,
+    focusedMs: 30 * 60_000,
+    distractions: { YouTube: 3 },
+    targetVisits: { YouTube: 3 },
+    totalNudges: 2,
+    focusByDay: { '2023-11-14': 30 * 60_000 },
+    timeline: [['focus', 30 * 60_000]] as Array<['focus', number]>,
+    // Last checked two minutes ago, still focused: those two minutes are from before the reset too.
+    lastTick: resetAt - 2 * 60_000,
+    since: resetAt - 2 * 60_000,
+  };
+
+  let s = forgetSessionHistory(before, settings, resetAt);
+  // The goal keeps its progress...
+  assert.equal(s.focusedMs, 32 * 60_000);
+  assert.equal(liveFocusedMs(s, resetAt), 32 * 60_000);
+  assert.equal(s.totalNudges, 2);
+  // ...but nothing gathered before the reset is left, in memory or in session.json.
+  assert.deepEqual(s.distractions, {});
+  assert.deepEqual(s.focusByDay, {});
+  assert.deepEqual(s.timeline, []);
+  assert.equal(s.targetVisits, undefined);
+  const onDisk = JSON.stringify(sessionForDisk(s));
+  assert.doesNotMatch(onDisk, /YouTube/);
+  // Stopped right away: nothing is added.
+  assert.deepEqual(mergeSessionIntoHistory([], s, false, resetAt + 1_000), []);
+
+  // Survives a restart, then 10 more minutes of work and one YouTube detour.
+  s = restoreSession(JSON.parse(onDisk), resetAt + 1_000).session!;
+  let at = resetAt + 1_000;
+  for (let i = 0; i < 5; i++) {
+    at += 2 * 60_000;
+    s = evaluateTick(s, settings, win('Code.exe', 'main.rs - Visual Studio Code'), at).session;
+  }
+  s = evaluateTick(s, settings, win('chrome.exe', 'lofi - YouTube - Google Chrome'), at + 1_000).session;
+  s = evaluateTick(s, settings, win('Code.exe', 'main.rs - Visual Studio Code'), at + 2_000).session;
+  const history = mergeSessionIntoHistory([], s, false, at + 3_000);
+  assert.equal(history.length, 1);
+  assert.equal(history[0].focusedMs, s.focusedMs - 32 * 60_000);
+  assert.ok(history[0].focusedMs >= 8 * 60_000 && history[0].focusedMs <= 10 * 60_000, String(history[0].focusedMs));
+  assert.deepEqual(history[0].distractions, { YouTube: 1 });
+  assert.equal(history[0].nudges, 0);
 });
 
 test('idle re-check backs off while nobody is there, and resets once they are back', () => {

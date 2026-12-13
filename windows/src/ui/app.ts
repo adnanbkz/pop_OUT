@@ -58,6 +58,7 @@ import {
   computeInsights,
   createSession,
   focusScorePercent,
+  forgetSessionHistory,
   liveFocusedMs,
   mergeSessionIntoHistory,
   nextDeadlineMs,
@@ -2864,6 +2865,12 @@ function bindEvents(): void {
     state.history = [];
     // Recent tasks are history too: "Reset local history" forgets them.
     state.recentTasks = [];
+    // A running session would add its minutes and detours from before the reset when it ends.
+    if (session && !session.done) {
+      session = forgetSessionHistory(session, state.settings, Date.now());
+      lastSessionSaveAt = Date.now();
+      await writeSession(session);
+    }
     renderRecentTaskList();
     syncTray(Date.now(), true);
     // No older copy (state.json.bak, a damaged file kept aside) may keep what was just deleted.

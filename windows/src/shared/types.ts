@@ -187,6 +187,12 @@ export interface Session {
    * Strict session turns it back on only if it was on (not if the user declined or removed it).
    */
   networkBlockOn?: boolean;
+  /**
+   * Set by "Reset local history" during the session: the focus and nudges it had by then. They
+   * still count toward the goal and the summary, but are never added to the new history.
+   */
+  forgottenFocusMs?: number;
+  forgottenNudges?: number;
 }
 
 export interface DailyStat {

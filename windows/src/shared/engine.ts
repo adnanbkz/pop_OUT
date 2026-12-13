@@ -624,13 +624,40 @@ export function scrubLegacyDistractions(history: DailyStat[], presets: Preset[])
   });
 }
 
+/**
+ * "Reset local history" while a session runs. The session goes on, and its time still counts
+ * toward the goal, but nothing it gathered before the reset may reach the new history: the
+ * minutes up to now are banked and marked as forgotten, and its detour counts, per-day focus,
+ * timeline and nudge count start again from zero (session.json is rewritten with this too).
+ */
+export function forgetSessionHistory(session: Session, settings: Settings, now: number): Session {
+  const banked = checkpointSession(session, settings, now);
+  const { targetVisits: _visits, ...rest } = banked;
+  return {
+    ...rest,
+    distractions: {},
+    focusByDay: {},
+    timeline: [],
+    forgottenFocusMs: banked.focusedMs,
+    forgottenNudges: banked.totalNudges,
+  };
+}
+
+/** A count saved in session.json, read defensively: within 0..max, 0 if missing or not a number. */
+function savedCount(value: unknown, max: number): number {
+  return typeof value === 'number' && Number.isFinite(value) ? Math.min(Math.max(0, value), Math.max(0, max)) : 0;
+}
+
 export function mergeSessionIntoHistory(
   history: DailyStat[],
   session: Session,
   completed: boolean,
   now: number,
 ): DailyStat[] {
-  if (session.focusedMs < 15_000 && !completed) return history;
+  // Focus and nudges from before a "Reset local history" in this session are never added.
+  const focusedMs = session.focusedMs - savedCount(session.forgottenFocusMs, session.focusedMs);
+  const nudges = session.totalNudges - savedCount(session.forgottenNudges, session.totalNudges);
+  if (focusedMs < 15_000 && !completed) return history;
   const key = localDateKey(now);
   const copy = history.map((d) => ({ ...d, distractions: { ...d.distractions } }));
   const entryFor = (date: string): DailyStat => {
@@ -646,14 +673,14 @@ export function mergeSessionIntoHistory(
   // Anything not tracked per day (older saved sessions) goes to the day the session ended.
   const byDay: Record<string, number> = { ...(session.focusByDay ?? {}) };
   const tracked = Object.values(byDay).reduce((sum, ms) => sum + ms, 0);
-  if (session.focusedMs > tracked) byDay[key] = (byDay[key] ?? 0) + (session.focusedMs - tracked);
+  if (focusedMs > tracked) byDay[key] = (byDay[key] ?? 0) + (focusedMs - tracked);
   for (const [date, ms] of Object.entries(byDay)) {
     if (ms > 0) entryFor(date).focusedMs += ms;
   }
 
   const entry = entryFor(key);
   if (completed) entry.sessionsCompleted += 1;
-  entry.nudges += session.totalNudges;
+  entry.nudges += nudges;
   for (const [k, v] of Object.entries(session.distractions)) {
     entry.distractions[k] = (entry.distractions[k] ?? 0) + v;
   }
