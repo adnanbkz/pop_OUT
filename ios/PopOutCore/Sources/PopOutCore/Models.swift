@@ -485,7 +485,9 @@ public struct PersistedState: Codable, Equatable, Sendable {
         let d = PersistedState()
         schemaVersion = c.lenient(.schemaVersion, 1)
         settings = c.lenient(.settings, d.settings)
-        presets = c.lenientList(.presets) ?? d.presets
+        // The app needs at least one profile, so a list with none readable gets the defaults.
+        let readablePresets: [Preset] = c.lenientList(.presets) ?? []
+        presets = readablePresets.isEmpty ? d.presets : readablePresets
         activePresetId = c.lenient(.activePresetId, d.activePresetId)
         customPets = c.lenientList(.customPets) ?? []
         var days: [String: DailyStat] = [:]

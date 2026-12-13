@@ -503,9 +503,7 @@ public enum StateCodec {
         guard var decoded = try? JSONDecoder().decode(PersistedState.self, from: data) else {
             return nil
         }
-        if decoded.presets.isEmpty {
-            decoded.presets = AppCatalog.defaultPresets()
-        }
+        // The decoder never leaves the profiles empty; the selected one must be among them.
         if !decoded.presets.contains(where: { $0.id == decoded.activePresetId }) {
             decoded.activePresetId = decoded.presets.first?.id ?? "code"
         }

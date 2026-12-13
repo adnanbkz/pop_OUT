@@ -143,7 +143,7 @@ final class AppRuntime {
 
     /// The profile selected in the app (for editing and for the next session).
     var activePreset: Preset {
-        presets.first(where: { $0.id == activePresetId }) ?? presets[0]
+        presets.first(where: { $0.id == activePresetId }) ?? presets.first ?? AppCatalog.defaultPresets()[0]
     }
 
     /// The profile the running session uses, which may differ from the selected one.

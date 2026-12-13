@@ -96,6 +96,19 @@ final class PersistenceTests: XCTestCase {
         XCTAssertEqual(saved["schemaVersion"] as? Int, PersistedState.currentSchemaVersion)
     }
 
+    // Every profile broken (or none at all) must not leave the app without one: the screens
+    // pick the first profile when the selected one is missing.
+    func testAFileWhoseProfilesAreAllBrokenGetsTheDefaults() throws {
+        for broken: Any in [[["name": 1], "garbage", 42], [] as [Any]] {
+            let data = try JSONSerialization.data(withJSONObject: ["presets": broken, "activePresetId": "gone"])
+            let direct = try JSONDecoder().decode(PersistedState.self, from: data)
+            XCTAssertEqual(direct.presets, AppCatalog.defaultPresets(), "the decoder alone already falls back")
+            let decoded = try XCTUnwrap(StateCodec.decodeIfReadable(data))
+            XCTAssertEqual(decoded.presets, AppCatalog.defaultPresets())
+            XCTAssertEqual(decoded.activePresetId, AppCatalog.defaultPresets()[0].id)
+        }
+    }
+
     func testDecodeIfReadableIsNilOnlyForNonStateData() {
         XCTAssertNil(StateCodec.decodeIfReadable(Data("not-json".utf8)))
         XCTAssertNil(StateCodec.decodeIfReadable(Data("[1,2,3]".utf8)))
