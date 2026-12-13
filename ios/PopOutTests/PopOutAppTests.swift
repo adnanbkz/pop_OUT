@@ -65,6 +65,20 @@ final class LiveActivityContentTests: XCTestCase {
         XCTAssertEqual(content.state.doneText, "Goal reached")
     }
 
+    // CODEX-22: iOS gives each update one redraw of its own. During a break it was spent on the
+    // break's end, so a session that also reached its goal while pop_OUT slept stayed at 0:00
+    // with Break and End buttons. It goes to the goal now; the widget draws the break's end
+    // from the dates.
+    func testABreakGoesStaleAtTheGoalNotAtTheBreakEnd() {
+        var onBreak = snapshot(endsAtMs: 1_800_000_000_000, isDone: false)
+        onBreak.isOnBreak = true
+        onBreak.focusEndsAtMs = 1_800_001_200_000
+        let content = LiveActivityManager.content(for: onBreak)
+        XCTAssertEqual(content.staleDate, Date(timeIntervalSince1970: 1_800_001_200), "iOS draws the goal on its own")
+        XCTAssertEqual(content.state.endDate, Date(timeIntervalSince1970: 1_800_000_000), "the widget still knows when the break ends")
+        XCTAssertTrue(content.state.isOnBreak)
+    }
+
     func testFinalDoneStateNeverGoesStale() {
         let content = LiveActivityManager.content(for: snapshot(endsAtMs: 1_800_000_000_000, isDone: true))
         XCTAssertNil(content.staleDate)

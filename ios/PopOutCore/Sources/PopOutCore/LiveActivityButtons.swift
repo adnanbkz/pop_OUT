@@ -54,3 +54,20 @@ public enum LiveActivityProgress {
         return min(1, max(0, 1 - left / TimeInterval(goalSec)))
     }
 }
+
+/// The countdowns on the Lock Screen and Dynamic Island. iOS runs them from these intervals on
+/// its own, so they stay right between the moments iOS draws the activity.
+public enum LiveActivityCountdown {
+    /// The focus time left. During a break it stands still at the break's end and counts down
+    /// from there, like the app's own clock, so it is right after the break even if iOS doesn't
+    /// draw the activity again until the goal.
+    public static func focusLeft(phase: LiveActivityPhase, now: Date, breakEnd: Date, focusEnd: Date) -> ClosedRange<Date> {
+        let start = phase == .onBreak ? max(now, breakEnd) : now
+        return start...max(start, focusEnd)
+    }
+
+    /// The break time left, shown next to "Break". It stops at 0:00 when the break is over.
+    public static func breakLeft(now: Date, breakEnd: Date) -> ClosedRange<Date> {
+        now...max(now, breakEnd)
+    }
+}

@@ -25,6 +25,21 @@ extension LiveActivityPhase {
     var color: Color { self == .onBreak ? breakAmber : focusGreen }
 }
 
+extension LiveActivityCountdown {
+    /// The big countdown: the focus time left. During a break it waits for the break to end.
+    static func focusLeft(_ context: ActivityViewContext<PopOutActivityAttributes>, _ phase: LiveActivityPhase) -> ClosedRange<Date> {
+        focusLeft(phase: phase, now: Date(), breakEnd: context.state.endDate, focusEnd: context.state.focusEndDate)
+    }
+}
+
+/// "Break · 4:59". iOS draws the activity again only at the goal, so this line is still on
+/// screen after the break if pop_OUT sleeps: its countdown then reads 0:00 while the big one
+/// counts the focus down.
+private func breakLine(_ state: PopOutActivityAttributes.ContentState) -> Text {
+    let left = Text(timerInterval: LiveActivityCountdown.breakLeft(now: Date(), breakEnd: state.endDate), countsDown: true)
+    return state.breakText.isEmpty ? left : Text("\(state.breakText) · \(left)")
+}
+
 struct PopOutLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: PopOutActivityAttributes.self) { context in
@@ -47,7 +62,7 @@ struct PopOutLiveActivity: Widget {
                                     .foregroundStyle(focusGreen)
                             }
                         }
-                        Text(subtitle(context, phase))
+                        subtitle(context, phase)
                             .font(.system(size: 12, weight: .medium))
                             .foregroundStyle(.white.opacity(0.68))
                             .lineLimit(1)
@@ -106,7 +121,7 @@ struct PopOutLiveActivity: Widget {
                             Image(systemName: bottomSymbol(context, phase))
                                 .font(.system(size: 11, weight: .semibold))
                                 .foregroundStyle(phase.color)
-                            Text(bottomText(context, phase))
+                            bottomText(context, phase)
                                 .font(.system(size: 12, weight: .medium))
                                 .foregroundStyle(.white.opacity(0.8))
                                 .lineLimit(1)
@@ -132,12 +147,12 @@ struct PopOutLiveActivity: Widget {
         }
     }
 
-    private func subtitle(_ context: ActivityViewContext<PopOutActivityAttributes>, _ phase: Phase) -> String {
+    private func subtitle(_ context: ActivityViewContext<PopOutActivityAttributes>, _ phase: Phase) -> Text {
         let state = context.state
         switch phase {
-        case .focus, .done: return [state.petName, state.presetName].filter { !$0.isEmpty }.joined(separator: " · ")
-        case .onBreak: return [state.breakText, state.petName].filter { !$0.isEmpty }.joined(separator: " · ")
-        case .breakOver: return state.breakOverText
+        case .focus, .done: return Text([state.petName, state.presetName].filter { !$0.isEmpty }.joined(separator: " · "))
+        case .onBreak: return breakLine(state)
+        case .breakOver: return Text(state.breakOverText)
         }
     }
 
@@ -150,19 +165,20 @@ struct PopOutLiveActivity: Widget {
         }
     }
 
-    private func bottomText(_ context: ActivityViewContext<PopOutActivityAttributes>, _ phase: Phase) -> String {
+    private func bottomText(_ context: ActivityViewContext<PopOutActivityAttributes>, _ phase: Phase) -> Text {
         let state = context.state
         switch phase {
-        case .focus: return state.petName
-        case .onBreak: return state.breakText
-        case .breakOver: return state.breakOverText
-        case .done: return state.doneText
+        case .focus: return Text(state.petName)
+        case .onBreak: return breakLine(state)
+        case .breakOver: return Text(state.breakOverText)
+        case .done: return Text(state.doneText)
         }
     }
 }
 
 /// How much of the goal is done. iOS fills it from a time interval while focus counts, like the
-/// countdown, so the app never wakes up to move it; during a break it stands still.
+/// countdown, so the app never wakes up to move it; during a break it stands still (and stays
+/// there until the goal if the break runs out while pop_OUT sleeps; the countdown is exact).
 private struct FocusProgressBar: View {
     let context: ActivityViewContext<PopOutActivityAttributes>
     let phase: Phase
@@ -240,7 +256,7 @@ private struct ActionButton: View {
     }
 }
 
-/// The countdown, or the "goal reached" mark once it is over.
+/// The focus time left, or the "goal reached" mark once it is over.
 private struct TrailingStatus: View {
     let context: ActivityViewContext<PopOutActivityAttributes>
     let phase: Phase
@@ -258,11 +274,8 @@ private struct TrailingStatus: View {
                     .minimumScaleFactor(0.7)
             }
             .foregroundStyle(focusGreen)
-        case .breakOver:
-            // The break ended while the app was away: count down the rest of the focus block.
-            Countdown(end: context.state.focusEndDate, fontSize: fontSize, color: focusGreen)
-        case .focus, .onBreak:
-            Countdown(end: context.state.endDate, fontSize: fontSize, color: phase.color)
+        case .focus, .onBreak, .breakOver:
+            Countdown(interval: LiveActivityCountdown.focusLeft(context, phase), fontSize: fontSize, color: phase.color)
         }
     }
 }
@@ -277,22 +290,21 @@ private struct CompactStatus: View {
             Image(systemName: "checkmark.seal.fill")
                 .font(.system(size: 13, weight: .bold))
                 .foregroundStyle(focusGreen)
-        case .breakOver:
-            Countdown(end: context.state.focusEndDate, fontSize: 12, color: focusGreen)
-        case .focus, .onBreak:
-            Countdown(end: context.state.endDate, fontSize: 12, color: phase.color)
+        case .focus, .onBreak, .breakOver:
+            Countdown(interval: LiveActivityCountdown.focusLeft(context, phase), fontSize: 12, color: phase.color)
         }
     }
 }
 
 private struct Countdown: View {
-    let end: Date
+    let interval: ClosedRange<Date>
     let fontSize: CGFloat
     let color: Color
 
     var body: some View {
-        // Drawn by iOS itself, so the app uses no CPU while it counts.
-        Text(timerInterval: Date()...max(Date(), end), countsDown: true)
+        // Drawn by iOS itself, so the app uses no CPU while it counts. Before the interval
+        // starts (during a break) it stands still at its full length.
+        Text(timerInterval: interval, countsDown: true)
             .font(.system(size: fontSize, weight: .bold))
             .monospacedDigit()
             .foregroundStyle(color)

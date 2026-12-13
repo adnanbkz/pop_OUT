@@ -301,6 +301,14 @@ public struct LiveActivitySnapshot: Equatable, Sendable {
         self.resumeButtonText = resumeButtonText
         self.endButtonText = endButtonText
     }
+
+    /// When iOS redraws the activity on its own (its "stale date"): at the goal, even during a
+    /// break. iOS does this only once per update, and the goal is the moment that must always
+    /// show, because the "goal reached" state stays. The end of a break needs no redraw: the
+    /// widget draws it from the dates (see LiveActivityCountdown). The final state never changes.
+    public var staleAtMs: Int64? {
+        isDone ? nil : focusEndsAtMs
+    }
 }
 
 /// Whether the profile's shield is really protecting anything.
@@ -817,22 +825,23 @@ private struct Flow {
     }
 }
 
-/// What the Live Activity shows at a given moment. iOS redraws the activity when it goes stale
-/// (at the end of its countdown), so a session or break that ends while the app is not running
-/// still changes state instead of sitting at 0:00.
+/// What the Live Activity shows at a given moment. The widget picks it when iOS draws the
+/// activity: when the app updates it, and once more on its own when it goes stale, at the goal
+/// (see LiveActivitySnapshot.staleAtMs). So a session that ends while the app is not running
+/// still shows "goal reached" instead of sitting at 0:00, even if a break ran out before.
 public enum LiveActivityPhase: Equatable, Sendable {
     case focus
+    /// Also right after the break, if iOS doesn't draw it again: its countdown already runs on.
     case onBreak
-    /// The break ended while the app was away; the rest of the focus block counts down.
+    /// The break ended while the app was away and iOS drew the activity again before the goal;
+    /// the rest of the focus block counts down.
     case breakOver
     case done
 
     public static func resolve(isDone: Bool, isOnBreak: Bool, isStale: Bool, now: Date, endDate: Date, focusEndDate: Date) -> LiveActivityPhase {
-        if isDone { return .done }
-        if isOnBreak {
-            if !isStale && now < endDate { return .onBreak }
-            return now < focusEndDate ? .breakOver : .done
-        }
-        return (isStale || now >= endDate) ? .done : .focus
+        // Stale means the goal's time has come, even if the clock reads a moment before it.
+        if isDone || isStale || now >= focusEndDate { return .done }
+        if isOnBreak { return now < endDate ? .onBreak : .breakOver }
+        return .focus
     }
 }

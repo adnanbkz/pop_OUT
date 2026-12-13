@@ -133,9 +133,11 @@ final class LiveActivityManager {
             resumeButtonText: snapshot.resumeButtonText,
             endButtonText: snapshot.endButtonText
         )
-        // Stale at the end of the countdown: iOS then redraws it as "goal reached" (or "break
-        // over") even when the app is not running to update it.
-        return ActivityContent(state: state, staleDate: snapshot.isDone ? nil : end)
+        // Stale at the goal, even during a break: iOS then redraws it as "goal reached" when
+        // the app is not running to update it. iOS does that once per update, so the end of a
+        // break is drawn from the dates instead (see LiveActivitySnapshot.staleAtMs).
+        let stale = snapshot.staleAtMs.map { Date(timeIntervalSince1970: TimeInterval($0) / 1_000) }
+        return ActivityContent(state: state, staleDate: stale)
     }
     #endif
 }

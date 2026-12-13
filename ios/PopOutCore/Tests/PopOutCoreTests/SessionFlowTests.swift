@@ -799,6 +799,53 @@ final class SessionFlowTests: XCTestCase {
         XCTAssertNil(h.phone.saved?.activeSession)
     }
 
+    // CODEX-22: Break on the Lock Screen, then pop_OUT sleeps through the break and the rest of
+    // the focus. iOS draws the activity only when the app updates it and once more on its own,
+    // at its stale date; nothing else is sure to redraw it. That one redraw used to be spent on
+    // the break's end, so the goal was never drawn: 0:00 with Break and End buttons.
+    func testABreakTheAppSleepsThroughStillEndsOnGoalReached() throws {
+        var h = Harness()
+        h.send(.start(task: "", durationMin: 25, presetId: "code"), atMs: t0)
+        h.send(.background, atMs: t0 + minute)
+        h.send(LiveActivityAction.takeBreak.event, atMs: t0 + 10 * minute)
+        let shown = try XCTUnwrap(h.phone.liveActivity)
+        XCTAssertEqual(shown.endsAtMs, t0 + 15 * minute)
+        XCTAssertEqual(shown.focusEndsAtMs, t0 + 30 * minute)
+
+        // The app's update, drawn at once: the break, with the focus countdown waiting for it.
+        XCTAssertEqual(drawn(shown, atMs: t0 + 10 * minute, stale: false), .onBreak)
+        let countdown = LiveActivityCountdown.focusLeft(
+            phase: .onBreak, now: date(t0 + 10 * minute), breakEnd: date(shown.endsAtMs), focusEnd: date(shown.focusEndsAtMs)
+        )
+        XCTAssertEqual(countdown, date(t0 + 15 * minute)...date(t0 + 30 * minute), "runs on by itself after the break")
+
+        // iOS's own redraw is at the goal, and it draws "goal reached".
+        let staleAt = try XCTUnwrap(shown.staleAtMs)
+        XCTAssertEqual(staleAt, t0 + 30 * minute, "not at the break's end")
+        XCTAssertEqual(drawn(shown, atMs: staleAt, stale: true), .done)
+        XCTAssertEqual(LiveActivityAction.available(in: .done), [], "no Break or End left over")
+    }
+
+    func testTheFinalStateHasNoStaleDate() {
+        var h = Harness()
+        h.send(.start(task: "", durationMin: 25, presetId: "code"), atMs: t0)
+        h.send(.foreground, atMs: t0 + 26 * minute)
+        XCTAssertEqual(h.phone.endedLiveActivity?.isDone, true)
+        XCTAssertNil(h.phone.endedLiveActivity?.staleAtMs, "nothing left to redraw")
+    }
+
+    private func date(_ ms: Int64) -> Date {
+        Date(timeIntervalSince1970: TimeInterval(ms) / 1_000)
+    }
+
+    /// The phase the widget picks when iOS draws `snapshot` at `atMs`.
+    private func drawn(_ snapshot: LiveActivitySnapshot, atMs: Int64, stale: Bool) -> LiveActivityPhase {
+        LiveActivityPhase.resolve(
+            isDone: snapshot.isDone, isOnBreak: snapshot.isOnBreak, isStale: stale,
+            now: date(atMs), endDate: date(snapshot.endsAtMs), focusEndDate: date(snapshot.focusEndsAtMs)
+        )
+    }
+
     func testABreakTappedAfterTheGoalOnlyFinishesTheSession() {
         var h = Harness()
         h.send(.start(task: "", durationMin: 25, presetId: "code"), atMs: t0)
@@ -831,8 +878,27 @@ final class LiveActivityPhaseTests: XCTestCase {
 
     func testBreakThatRunsOutShowsTheRestOfTheFocusBlock() {
         XCTAssertEqual(phase(onBreak: true, at: 500), .onBreak)
-        XCTAssertEqual(phase(onBreak: true, stale: true, at: 1_000), .breakOver)
+        XCTAssertEqual(phase(onBreak: true, at: 1_000), .breakOver, "drawn again after the break, before the goal")
+        XCTAssertEqual(phase(onBreak: true, at: 2_000), .done)
+    }
+
+    // CODEX-22: a break goes stale at the goal, so stale means the goal, never "break over".
+    func testAStaleBreakIsTheGoal() {
+        XCTAssertEqual(phase(onBreak: true, stale: true, at: 1_999), .done, "even if the clock reads a moment before it")
         XCTAssertEqual(phase(onBreak: true, stale: true, at: 2_000), .done)
+    }
+
+    func testTheFocusCountdownWaitsForTheBreak() {
+        let onBreak = LiveActivityCountdown.focusLeft(phase: .onBreak, now: Date(timeIntervalSince1970: 500), breakEnd: end, focusEnd: focusEnd)
+        XCTAssertEqual(onBreak, end...focusEnd, "stands at the focus left until the break ends, then counts down")
+        let focus = LiveActivityCountdown.focusLeft(phase: .breakOver, now: Date(timeIntervalSince1970: 1_200), breakEnd: end, focusEnd: focusEnd)
+        XCTAssertEqual(focus, Date(timeIntervalSince1970: 1_200)...focusEnd)
+        let late = LiveActivityCountdown.focusLeft(phase: .focus, now: Date(timeIntervalSince1970: 3_000), breakEnd: end, focusEnd: focusEnd)
+        XCTAssertEqual(late.lowerBound, late.upperBound, "never a backwards interval")
+        let breakLeft = LiveActivityCountdown.breakLeft(now: Date(timeIntervalSince1970: 500), breakEnd: end)
+        XCTAssertEqual(breakLeft, Date(timeIntervalSince1970: 500)...end)
+        let overBreak = LiveActivityCountdown.breakLeft(now: Date(timeIntervalSince1970: 1_500), breakEnd: end)
+        XCTAssertEqual(overBreak.lowerBound, overBreak.upperBound, "reads 0:00 once the break is over")
     }
 
     func testFinalStateIsAlwaysDone() {
