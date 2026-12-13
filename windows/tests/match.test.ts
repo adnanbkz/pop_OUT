@@ -206,22 +206,69 @@ test('a site page titled "Settings - YouTube" does not teach "YouTube" as an Edg
   forgetLearnedBrowserProfiles();
 });
 
-test('a New Tab page never teaches a well-known site or a listed site as a profile', () => {
+// Only Edge's own New Tab page teaches a profile name, so whatever it names is trusted, even a
+// name that is also a site's (review 2). Each case was learned and blocked correctly before
+// a3d54c4, and read as the site itself after it.
+test('a profile named like a well-known site is still learned: profile "Claude" (French, Project)', () => {
   forgetLearnedBrowserProfiles();
-  const preset = { ...defaultPresets('en')[0], blockedKeywords: ['youtube', 'marca.com'] };
-  const edge = (title: string) => win({ processName: 'msedge.exe', windowTitle: `${title} - Microsoft​ Edge` });
+  const [project] = defaultPresets('fr');
+  const edge = (title: string) => win({ processName: 'msedge.exe', windowTitle: `${title} - Microsoft\u200b Edge` });
+  const check = (title: string) => evaluateActiveWindow(edge(title), project);
+
+  assert.equal(check('Nouvel onglet - Claude').verdict, 'neutral');
+  const lofi = check('lofi - YouTube - Claude');
+  assert.equal(lofi.verdict, 'distracted');
+  assert.equal(lofi.explicitlyBlocked, true);
+  assert.equal(lofi.statsKey, 'YouTube');
+  // Claude itself (allowed in Project) still counts in that profile.
+  assert.equal(check('Nouvelle discussion - Claude - Claude').verdict, 'focus');
+  forgetLearnedBrowserProfiles();
+});
+
+test('a work profile named after a company on the allowed list is still learned', () => {
+  forgetLearnedBrowserProfiles();
+  const [project] = defaultPresets('en');
+  const preset = { ...project, browserKeywords: [...project.browserKeywords, 'contoso'] };
+  const edge = (title: string) => win({ processName: 'msedge.exe', windowTitle: `${title} - Microsoft\u200b Edge` });
   const check = (title: string) => evaluateActiveWindow(edge(title), preset);
 
-  assert.equal(check('New tab - YouTube').verdict, 'neutral');
-  assert.equal(check('New tab - Marca').verdict, 'neutral');
-  assert.equal(check('New tab - marca.com').verdict, 'neutral');
-  assert.equal(check('lofi - YouTube').explicitlyBlocked, true);
-  assert.equal(check('Fichajes de hoy - MARCA').explicitlyBlocked, true);
-
-  // A name learned before it went on the list stops being taken for a profile.
+  assert.equal(check('New tab - Contoso').verdict, 'neutral');
+  const lofi = check('lofi - YouTube - Contoso');
+  assert.equal(lofi.verdict, 'distracted');
+  assert.equal(lofi.explicitlyBlocked, true);
+  assert.equal(check('Some post : r/rust - Reddit - Contoso').explicitlyBlocked, true);
+  assert.equal(check('Team calendar - Contoso Portal - Contoso').verdict, 'focus');
   forgetLearnedBrowserProfiles();
-  isNeutralWindow(edge('New tab - Marca'));
-  assert.equal(check('Fichajes de hoy - MARCA').explicitlyBlocked, true);
+});
+
+test('a profile name that looks like an address is still learned: profile "j.doe"', () => {
+  forgetLearnedBrowserProfiles();
+  const [project] = defaultPresets('en');
+  const edge = (title: string) => win({ processName: 'msedge.exe', windowTitle: `${title} - Microsoft\u200b Edge` });
+  const check = (title: string) => evaluateActiveWindow(edge(title), project);
+
+  assert.equal(check('New tab - j.doe').verdict, 'neutral');
+  const lofi = check('lofi - YouTube - j.doe');
+  assert.equal(lofi.verdict, 'distracted');
+  assert.equal(lofi.explicitlyBlocked, true);
+  assert.equal(lofi.statsKey, 'YouTube');
+  assert.equal(check('Ninja - Twitch - j.doe').explicitlyBlocked, true);
+
+  // So the Instant Shield tucks YouTube away in that profile too.
+  const session = createSession('project', 'Ship it', 25, 1000, project);
+  const out = evaluateTick(session, defaultSettings('en'), { ...edge('lofi - YouTube - j.doe'), timestamp: 2000 }, 2000);
+  assert.notEqual(out.shieldIntercept, null);
+  forgetLearnedBrowserProfiles();
+});
+
+test('a name longer than a profile name is never learned from a New Tab page', () => {
+  forgetLearnedBrowserProfiles();
+  const [project] = defaultPresets('en');
+  const edge = (title: string) => win({ processName: 'msedge.exe', windowTitle: `${title} - Microsoft\u200b Edge` });
+  const long = 'A very long page heading that no profile would ever have';
+  isNeutralWindow(edge(`New tab - ${long}`));
+  assert.equal(cleanBrowserTitle(`Intro - ${long} - Microsoft\u200b Edge`), `Intro - ${long}`);
+  assert.equal(evaluateActiveWindow(edge('lofi - YouTube'), project).explicitlyBlocked, true);
   forgetLearnedBrowserProfiles();
 });
 

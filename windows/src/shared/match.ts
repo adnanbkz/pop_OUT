@@ -190,6 +190,8 @@ const EDGE_DEFAULT_PROFILE =
  */
 const learnedEdgeProfiles = new Set<string>();
 const MAX_LEARNED_PROFILES = 8;
+/** Longer than this, a title part is a page's own text, not a profile name. */
+const MAX_PROFILE_NAME = 40;
 
 /** Test hook: forget the Edge profile names learned so far. */
 export function forgetLearnedBrowserProfiles(): void {
@@ -294,14 +296,14 @@ function listNames(preset: Preset): ReservedNames {
 }
 
 /**
- * Could this title part be an Edge profile name? Not when it names a well-known site
- * ("YouTube"), is an address, or is on the preset's lists: taking it for a profile would cut
- * the site's name off the title, and a blocked site would slip through.
+ * Could the last part of "Settings - X" be an Edge profile name? Not when it names a well-known
+ * site ("YouTube"), is an address, or is on the preset's lists: sites title pages "Settings" too,
+ * and taking the site's name for a profile would let a blocked site slip through.
  */
 function couldBeEdgeProfile(name: string, reserved: ReservedNames): boolean {
   const lower = name.toLowerCase();
   const c = compact(lower);
-  if (!c || lower.length > 40) return false;
+  if (!c || lower.length > MAX_PROFILE_NAME) return false;
   if (hostOfTitlePart(lower) || siteForEntry(normalizeEntry(lower))) return false;
   return !reserved.has(c);
 }
@@ -325,23 +327,26 @@ function stripEdgeProfile(rest: string, reserved: ReservedNames): string {
   if (EDGE_DEFAULT_PROFILE.test(last)) return page;
   if (parts.length === 2) {
     const inner = withoutMorePages(page);
-    // "New tab - Adnan": Edge's New Tab page has no site name, so the last part is the profile.
+    // "New tab - Adnan": only Edge's own New Tab page has this title and it names no site, so the
+    // last part is the profile, whatever it is ("Claude", "Contoso", "j.doe"). Trusted as is.
     if (NEW_TAB_TITLE_PATTERNS.some((re) => re.test(inner))) {
-      if (couldBeEdgeProfile(last, reserved)) learnEdgeProfile(last.toLowerCase());
+      if (last && last.length <= MAX_PROFILE_NAME) learnEdgeProfile(last.toLowerCase());
       return page;
     }
     // "Settings - Adnan" is most likely Edge's own page, but sites use that title too
     // ("Settings - Twitch"): it never teaches a name, and a known or listed site keeps its name.
     if (isNeutralTabTitle(inner) && couldBeEdgeProfile(last, reserved)) return page;
   }
-  // Checked again here: the preset may have changed since the name was learned.
-  if (learnedEdgeProfiles.has(last.toLowerCase()) && couldBeEdgeProfile(last, reserved)) return page;
+  // A learned name is always stripped, even one that is also a site's name: otherwise every page
+  // in that profile's windows ("lofi - YouTube - Claude") would be read as that site.
+  if (learnedEdgeProfiles.has(last.toLowerCase())) return page;
   return rest;
 }
 
 /**
  * Strip browser suffix (including Edge's U+200B zero-width space and profile name) to get the
- * clean page title. `reserved`: the preset's site names, never taken for an Edge profile.
+ * clean page title. `reserved`: the preset's site names; "Settings - X" never takes them for an
+ * Edge profile.
  */
 export function cleanBrowserTitle(title: string, reserved: ReservedNames = NO_RESERVED_NAMES): string {
   let clean = title.replace(/\u200b/g, '').trim();
