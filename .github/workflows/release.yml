@@ -113,12 +113,34 @@ jobs:
           fi
       - run: npm ci
       - run: npm test
-      - name: Build the .deb
+      # The focus detector is Rust: test it and keep it lint-clean, like the Windows app's CI does.
+      - name: Rust tests and lints
+        working-directory: desktop/src-tauri
+        run: |
+          rustup component add clippy
+          cargo test --locked
+          cargo clippy --locked --all-targets -- -D warnings
+      # The packages ship every crate's license and copyright notice in THIRD_PARTY_LICENSES.md.
+      # This fails if Cargo.lock changed and nobody ran `npm run licenses` to update it.
+      - name: Third-party licenses match Cargo.lock
+        run: npm run licenses -- --check
+      # One build makes three packages: .deb (Debian, Ubuntu), .rpm (Fedora, openSUSE) and an
+      # AppImage that runs on most other distributions without installing.
+      - name: Build the .deb, .rpm and AppImage
         run: npm run build
+      # The AppImage carries Ubuntu's GTK and WebKitGTK libraries, mostly LGPL. This fails if it lacks
+      # a license text their notices name, and writes <AppImage>.sources.txt for the release: the
+      # exact source package and version of every bundled library, with a link to its source code.
+      - name: List the sources of the AppImage's libraries
+        run: npm run appimage-sources
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: linux-${{ matrix.arch }}
-          path: desktop/src-tauri/target/release/bundle/deb/*.deb
+          path: |
+            desktop/src-tauri/target/release/bundle/deb/*.deb
+            desktop/src-tauri/target/release/bundle/rpm/*.rpm
+            desktop/src-tauri/target/release/bundle/appimage/*.AppImage
+            desktop/src-tauri/target/release/bundle/appimage/*.sources.txt
           if-no-files-found: error
           retention-days: 7
 
@@ -148,7 +170,7 @@ jobs:
         run: |
           version="${GITHUB_REF_NAME#v}"
           mkdir release
-          find artifacts -type f \( -name '*.zip' -o -name '*.deb' -o -name '*.msi' -o -name '*-setup.exe' \) -exec cp {} release/ \;
+          find artifacts -type f \( -name '*.zip' -o -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' -o -name '*.AppImage.sources.txt' -o -name '*.msi' -o -name '*-setup.exe' \) -exec cp {} release/ \;
           portable=$(find artifacts -type f -name 'pop-out-windows.exe' | head -n 1)
           if [ -n "$portable" ]; then cp "$portable" "release/pop_OUT_${version}_x64_portable.exe"; fi
           (cd release && sha256sum -- * > SHA256SUMS.txt && cat SHA256SUMS.txt)
