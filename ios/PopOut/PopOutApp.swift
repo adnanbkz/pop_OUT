@@ -1,32 +1,100 @@
 import PopOutCore
 import SwiftUI
+import UIKit
+import UserNotifications
 
 @main
 struct PopOutApp: App {
-    @StateObject private var runtime = AppRuntime()
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
         WindowGroup {
-            RootContainerView(runtime: runtime)
-                .onChange(of: scenePhase) { _, phase in
-                    runtime.handleScenePhaseChange(phase)
+            RootContainerView(runtime: appDelegate.runtime)
+                // initial: true, so a launch straight into the foreground starts the clock too.
+                .onChange(of: scenePhase, initial: true) { _, phase in
+                    appDelegate.runtime.handleScenePhaseChange(phase)
+                }
+                // Tapping the Live Activity opens popout://focus.
+                .onOpenURL { url in
+                    if url.scheme == "popout" { appDelegate.runtime.selectedTab = .focus }
                 }
         }
     }
 }
 
+/// Owns the runtime and answers taps on session alerts. iOS may launch pop_OUT in the background
+/// just to handle "5-min break", before any window exists, and it creates the app delegate first.
+@MainActor
+final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
+    /// The one runtime of the process. Static, so a Live Activity button that wakes the app
+    /// reaches the same runtime whether or not the app delegate exists yet.
+    static let sharedRuntime = AppRuntime(store: AppDelegate.launchStore())
+
+    var runtime: AppRuntime { Self.sharedRuntime }
+
+    /// The app's data folder. Debug builds can run on throwaway data instead, for UI tests:
+    /// -popout-data <name> picks a folder, -popout-fresh empties it first (a first launch).
+    private static func launchStore() -> LocalStore {
+        #if DEBUG
+        let args = ProcessInfo.processInfo.arguments
+        if let i = args.firstIndex(of: "-popout-data"), i + 1 < args.count {
+            let dir = FileManager.default.temporaryDirectory
+                .appendingPathComponent("popout-\(args[i + 1])", isDirectory: true)
+            if args.contains("-popout-fresh") { try? FileManager.default.removeItem(at: dir) }
+            return LocalStore(directory: dir)
+        }
+        #endif
+        return LocalStore()
+    }
+
+    func application(
+        _ application: UIApplication,
+        didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
+    ) -> Bool {
+        // Set before launch finishes, or a button tap that launched the app is lost.
+        UNUserNotificationCenter.current().delegate = self
+        return true
+    }
+
+    func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        willPresent notification: UNNotification
+    ) async -> UNNotificationPresentationOptions {
+        SessionAlert.showsWhileAppIsOpen(id: notification.request.identifier) ? [.banner, .sound] : []
+    }
+
+    func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        didReceive response: UNNotificationResponse
+    ) async {
+        runtime.handleNotificationResponse(actionId: response.actionIdentifier)
+        // "5-min break" runs in the background too: let the Live Activity catch up before
+        // iOS suspends the app again.
+        await runtime.liveActivity.settle()
+    }
+}
+
+/// The app's side of the Break, Resume and End buttons on the Live Activity (see
+/// LiveActivityIntents.swift). iOS runs them here, often with the app in the background.
+enum LiveActivityButtonHost {
+    @MainActor
+    static func run(_ action: LiveActivityAction) async {
+        await AppDelegate.sharedRuntime.handleLiveActivityAction(action)
+    }
+}
+
 private struct RootContainerView: View {
-    @ObservedObject var runtime: AppRuntime
+    @Bindable var runtime: AppRuntime
     @Environment(\.colorScheme) private var systemScheme
     @State private var showCapabilitiesSheet = false
 
     private var resolvedPalette: PopOutPalette {
-        PopOutPalettes.resolve(runtime.state.settings.theme, systemScheme: systemScheme)
+        PopOutPalettes.resolve(runtime.settings.theme, systemScheme: systemScheme)
     }
 
     private var preferredScheme: ColorScheme? {
-        switch runtime.state.settings.theme {
+        switch runtime.settings.theme {
         case .auto: return nil
         case .obsidian, .forest: return .dark
         case .paper, .sakura: return .light
@@ -34,7 +102,7 @@ private struct RootContainerView: View {
     }
 
     var body: some View {
-        let lang = runtime.state.settings.lang
+        let lang = runtime.settings.lang
         let palette = resolvedPalette
 
         TabView(selection: $runtime.selectedTab) {
@@ -76,24 +144,7 @@ private struct RootContainerView: View {
         .sheet(isPresented: $showCapabilitiesSheet) {
             NavigationStack {
                 VStack(spacing: 12) {
-                    CapabilityRow(
-                        label: I18n.t(lang, "perm_screentime"),
-                        granted: runtime.screenTime.authorized,
-                        note: runtime.screenTime.requiresPhysicalDeviceProvisioning ? I18n.t(lang, "perm_sim_note") : nil,
-                        onGrant: { runtime.screenTime.requestAuthorization() }
-                    )
-                    CapabilityRow(
-                        label: I18n.t(lang, "perm_notif"),
-                        granted: runtime.notifications.authorized,
-                        note: nil,
-                        onGrant: { runtime.notifications.requestAuthorization() }
-                    )
-                    CapabilityRow(
-                        label: I18n.t(lang, "perm_live_activity"),
-                        granted: runtime.liveActivity.liveActivitySupported,
-                        note: nil,
-                        onGrant: { runtime.liveActivity.refreshAvailability() }
-                    )
+                    PermissionRows(runtime: runtime)
                     Spacer()
                 }
                 .padding(20)
@@ -111,8 +162,20 @@ private struct RootContainerView: View {
             .environment(\.appLang, lang)
             .environment(\.layoutDirection, lang.isRtl ? .rightToLeft : .leftToRight)
             .preferredColorScheme(preferredScheme)
-            .presentationDetents([.height(340)])
+            .presentationDetents([.medium, .large])
             .presentationDragIndicator(.visible)
+        }
+        // Once, on the first launch (and once after updating): what pop_OUT can do on iPhone.
+        .sheet(isPresented: Binding(
+            get: { !runtime.settings.onboardingDone },
+            set: { if !$0 { runtime.finishOnboarding() } }
+        )) {
+            OnboardingView(runtime: runtime)
+                .environment(\.palette, palette)
+                .environment(\.appLang, lang)
+                .environment(\.layoutDirection, lang.isRtl ? .rightToLeft : .leftToRight)
+                .preferredColorScheme(preferredScheme)
+                .presentationDragIndicator(.visible)
         }
     }
 }

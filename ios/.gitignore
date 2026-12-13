@@ -5,3 +5,4 @@ PopOut.xcodeproj/project.xcworkspace/xcuserdata/
 *.xcuserstate
 DerivedData/
 .DS_Store
+Config/Signing.local.xcconfig
