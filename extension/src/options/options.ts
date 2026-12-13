@@ -13,6 +13,7 @@ import {
   spriteStyle,
   validateManifest,
 } from '../shared/pets';
+import { shortcutText } from '../shared/shortcuts';
 import { addCustomPet, getPets, getSettings, removeCustomPet, saveSettings, saveTotals } from '../shared/storage';
 import type { Command, PetStyle, Preset, Settings, StoredPet } from '../shared/types';
 
@@ -350,9 +351,13 @@ const SHORTCUTS: [command: string, label: Key][] = [
 async function showShortcuts(): Promise<void> {
   const lang = settings.lang;
   const box = $('shortcuts');
-  const commands = await chrome.commands?.getAll?.().catch(() => undefined);
+  const [commands, platform] = await Promise.all([
+    chrome.commands?.getAll?.().catch(() => undefined),
+    chrome.runtime.getPlatformInfo?.().catch(() => undefined),
+  ]);
   box.hidden = !commands;
   if (!commands) return; // this browser has no extension shortcuts
+  const mac = platform?.os === 'mac';
   let unset = 0;
   $('shortcutList').replaceChildren(
     ...SHORTCUTS.flatMap(([name, label]) => {
@@ -362,7 +367,7 @@ async function showShortcuts(): Promise<void> {
       // The browser leaves one unset when its keys are taken (by the browser itself or by another
       // extension): that is said in the warning colour, with what to do just below the list.
       const kbd = key
-        ? el('kbd', { textContent: key, dir: 'ltr' })
+        ? el('kbd', { textContent: shortcutText(key, mac), dir: 'ltr' })
         : el('span', { className: 'unset', textContent: t(lang, 'shortcutNone') });
       return [el('dt', { textContent: t(lang, label) }), el('dd', {}, kbd)];
     }),

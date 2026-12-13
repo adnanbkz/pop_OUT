@@ -79,6 +79,9 @@ collects and sends nothing.
 
 The manifest suggests three shortcuts (`commands`). People can change them in the browser; the
 Settings page lists the keys the browser really gave and opens the page where they are changed.
+It writes them the way the computer does: Chrome and Edge report them ready to show ("⌃⇧O" on a
+Mac), while Firefox reports the manifest's words ("MacCtrl+Shift+O"), which Settings turns into
+the same symbols (`src/shared/shortcuts.ts`).
 
 | Shortcut | Windows, Linux, ChromeOS | macOS |
 |---|---|---|
@@ -94,7 +97,9 @@ Why these keys:
   the system. Firefox has no Alt+Shift shortcuts. O, K and G are free in all of them;
   `tests/build-manifests.test.ts` checks it.
 - On a Mac, Option (or Option+Shift) with a letter types a character, like "Ø" for
-  Option+Shift+O, so a shortcut there would stop people typing it. Control+Shift types nothing.
+  Option+Shift+O, so a shortcut there would stop people typing it. Control+Shift types nothing,
+  and neither Chrome nor Firefox uses it with a letter (Firefox's Control shortcuts on a Mac are
+  M, U, X and Z, without Shift).
 - If the keys are still taken (by another extension, or by a later browser version), that
   shortcut stays unset. Settings then says "not set" in the warning colour and how to choose
   other keys.

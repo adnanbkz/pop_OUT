@@ -187,6 +187,22 @@ test('Settings lists the keyboard shortcuts and where to change them', async () 
   assert.equal(await opt.isVisible('#shortcutUnset'), true);
   assert.match((await opt.textContent('#shortcutUnset')) ?? '', /«sin asignar».*otra extensión/);
   assert.equal(await opt.isVisible('#changeShortcuts'), true, 'and the way to set it');
+
+  // Firefox reports the manifest's words. On a Mac, "MacCtrl+Shift+O" is shown as the keys to
+  // press, the same as Chrome shows them there.
+  await opt.evaluate(() => {
+    Object.assign(chrome.runtime, { getPlatformInfo: async () => ({ os: 'mac', arch: 'arm', nacl_arch: 'arm' }) });
+    Object.assign(chrome.commands, {
+      getAll: async () => [
+        { name: '_execute_action', shortcut: 'MacCtrl+Shift+O' },
+        { name: 'toggle-pause', shortcut: 'MacCtrl+Shift+K' },
+        { name: 'focus-pet', shortcut: 'MacCtrl+Shift+G' },
+      ],
+    });
+  });
+  await opt.selectOption('#lang', 'en'); // draws the page again
+  await waitFor('the Mac keys', keys, (k) => k.join(' ') === '⌃⇧O ⌃⇧K ⌃⇧G');
+  assert.equal(await opt.isVisible('#shortcutUnset'), false);
   await opt.close();
   await probe.evaluate((settings) => chrome.storage.local.set({ settings }), initial.settings);
 });
