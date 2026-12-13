@@ -28,6 +28,8 @@
 		E1A7C0D2B3F4A5968778A002 /* LiveActivityIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1A7C0D2B3F4A5968778A001 /* LiveActivityIntents.swift */; };
 		E1A7C0D2B3F4A5968778A003 /* LiveActivityIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1A7C0D2B3F4A5968778A001 /* LiveActivityIntents.swift */; };
 		E1A7C0D2B3F4A5968778A005 /* LiveActivityButtonHost.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1A7C0D2B3F4A5968778A004 /* LiveActivityButtonHost.swift */; };
+		E1A7C0D2B3F4A5968778A011 /* LiveActivityIntents.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = E1A7C0D2B3F4A5968778A010 /* LiveActivityIntents.xcstrings */; };
+		E1A7C0D2B3F4A5968778A012 /* LiveActivityIntents.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = E1A7C0D2B3F4A5968778A010 /* LiveActivityIntents.xcstrings */; };
 		638C5551683465062283295A /* PopOutLiveActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83A0F32B23ABC53A6D1CFDF7 /* PopOutLiveActivity.swift */; };
 		940D3A21BCA39549421BAAD8 /* PopOutWidgetsBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = E2ADA282BCE75386F1612646 /* PopOutWidgetsBundle.swift */; };
 		EFCAEC5485A85D213467E48C /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F0E0D8DBC09C3A05422655E4 /* Assets.xcassets */; };
@@ -116,6 +118,7 @@
 		C829EF35527F03A6EBB3159F /* PopOutActivityAttributes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PopOutWidgets/PopOutActivityAttributes.swift"; sourceTree = "<group>"; };
 		E1A7C0D2B3F4A5968778A001 /* LiveActivityIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PopOutWidgets/LiveActivityIntents.swift"; sourceTree = "<group>"; };
 		E1A7C0D2B3F4A5968778A004 /* LiveActivityButtonHost.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PopOutWidgets/LiveActivityButtonHost.swift"; sourceTree = "<group>"; };
+		E1A7C0D2B3F4A5968778A010 /* LiveActivityIntents.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = "PopOutWidgets/LiveActivityIntents.xcstrings"; sourceTree = "<group>"; };
 		83A0F32B23ABC53A6D1CFDF7 /* PopOutLiveActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PopOutWidgets/PopOutLiveActivity.swift"; sourceTree = "<group>"; };
 		E2ADA282BCE75386F1612646 /* PopOutWidgetsBundle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PopOutWidgets/PopOutWidgetsBundle.swift"; sourceTree = "<group>"; };
 		F0E0D8DBC09C3A05422655E4 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = "PopOut/Assets.xcassets"; sourceTree = "<group>"; };
@@ -251,6 +254,7 @@
 			children = (
 				C829EF35527F03A6EBB3159F,
 				E1A7C0D2B3F4A5968778A001,
+				E1A7C0D2B3F4A5968778A010,
 				E1A7C0D2B3F4A5968778A004,
 				83A0F32B23ABC53A6D1CFDF7,
 				E2ADA282BCE75386F1612646,
@@ -437,6 +441,7 @@
 				FC0D4AE324C9E60F6B450B84 /* Pets in Resources */,
 				87F574739B135D9A89B837D6 /* PrivacyInfo.xcprivacy in Resources */,
 				A2BD2E85538ABC838862EE2B /* InfoPlist.strings in Resources */,
+				E1A7C0D2B3F4A5968778A011 /* LiveActivityIntents.xcstrings in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -446,6 +451,7 @@
 			files = (
 				4315F77652192B67484970ED /* Pets in Resources */,
 				5F21AC2ED84C371F7E7B020D /* PrivacyInfo.xcprivacy in Resources */,
+				E1A7C0D2B3F4A5968778A012 /* LiveActivityIntents.xcstrings in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

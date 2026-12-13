@@ -6,10 +6,12 @@ import PopOutCore
 // perform() inside the app (waking it in the background if needed), never in the widget. Each
 // target has its own LiveActivityButtonHost; the app's one hands the tap to the session rules.
 // Nothing here talks to a server: it is the same local session as the app's own buttons.
+// The titles are translated in LiveActivityIntents.xcstrings (in both targets): iOS can read
+// them out or show them, and App Intents need them as fixed text, not I18n lookups.
 
 struct TakeBreakIntent: LiveActivityIntent {
     // Only for the system: these intents are hidden from Shortcuts and Spotlight.
-    static let title: LocalizedStringResource = "Take a 5-minute break"
+    static let title = LocalizedStringResource("Take a 5-minute break", table: "LiveActivityIntents")
     static let isDiscoverable = false
 
     init() {}
@@ -21,7 +23,7 @@ struct TakeBreakIntent: LiveActivityIntent {
 }
 
 struct ResumeFocusIntent: LiveActivityIntent {
-    static let title: LocalizedStringResource = "Resume focus"
+    static let title = LocalizedStringResource("Resume focus", table: "LiveActivityIntents")
     static let isDiscoverable = false
 
     init() {}
@@ -33,7 +35,7 @@ struct ResumeFocusIntent: LiveActivityIntent {
 }
 
 struct EndSessionIntent: LiveActivityIntent {
-    static let title: LocalizedStringResource = "End session"
+    static let title = LocalizedStringResource("End session", table: "LiveActivityIntents")
     static let isDiscoverable = false
 
     init() {}

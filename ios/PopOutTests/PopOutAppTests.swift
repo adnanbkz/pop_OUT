@@ -92,6 +92,24 @@ final class LiveActivityContentTests: XCTestCase {
         XCTAssertEqual(LiveActivityAction.shown(in: .focus, labels: state.buttonLabels), [.takeBreak, .end])
     }
 
+    // iOS can read these names out or show them (for example if a button fails), so they come
+    // in every language the app has, like the rest of its text.
+    func testButtonIntentNamesAreTranslated() {
+        func shown(_ title: LocalizedStringResource, in code: String) -> String {
+            var resource = title
+            resource.locale = Locale(identifier: code)
+            return String(localized: resource)
+        }
+        let titles = [TakeBreakIntent.title, ResumeFocusIntent.title, EndSessionIntent.title]
+        XCTAssertEqual(titles.map { shown($0, in: "en") }, ["Take a 5-minute break", "Resume focus", "End session"])
+        for code in ["es", "zh-Hans", "ar", "fr"] {
+            for title in titles {
+                XCTAssertNotEqual(shown(title, in: code), shown(title, in: "en"), "\(code): \(title.key)")
+            }
+        }
+        XCTAssertEqual(shown(EndSessionIntent.title, in: "es"), "Terminar la sesión")
+    }
+
     func testButtonIntentsStayOutOfShortcutsAndSpotlight() {
         XCTAssertFalse(TakeBreakIntent.isDiscoverable)
         XCTAssertFalse(ResumeFocusIntent.isDiscoverable)

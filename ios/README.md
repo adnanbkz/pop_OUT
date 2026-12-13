@@ -12,7 +12,7 @@ Native **SwiftUI** iOS companion for `pop_OUT` (iOS 17+, 100% local & offline, z
 - **Accessible:** text grows with the iPhone's text size (Dynamic Type, up to the larger accessibility sizes), every control has a VoiceOver name and says when it is selected, the pet can be patted with VoiceOver, the Insights bars read their minutes, and every text color reaches WCAG AA contrast in all four themes (a test checks it).
 - **Sessions survive the app being closed:** The running session is saved with the rest of your data. Time is worked out from timestamps, so reopening the app (even after iOS ended it) continues or completes the session with the right focus time, and breaks never count as focus.
 - **One tap to the next step:** The "Goal reached" alert has two buttons. **5-min break** works right from the alert, without opening the app, and reminds you when the rest is over. **Another round** opens the app and starts the same session again. The "rest is over" reminder has the same two buttons.
-- **5 Major World Languages:** English (`en`), Simplified Chinese (`zh`), Spanish (`es`), Arabic (`ar` with automatic right-to-left layout), and French (`fr`).
+- **5 Major World Languages:** English (`en`), Simplified Chinese (`zh`), Spanish (`es`), Arabic (`ar` with automatic right-to-left layout), and French (`fr`). The app's text lives in `PopOutCore/Sources/PopOutCore/I18n.swift`; the names iOS keeps for the Live Activity buttons are in `PopOutWidgets/LiveActivityIntents.xcstrings`.
 
 ## Build & Test
 
