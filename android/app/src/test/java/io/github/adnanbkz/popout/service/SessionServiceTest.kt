@@ -10,6 +10,7 @@ import android.os.Looper
 import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import androidx.test.core.app.ApplicationProvider
+import io.github.adnanbkz.popout.MainActivity
 import io.github.adnanbkz.popout.R
 import io.github.adnanbkz.popout.core.Confirmations
 import io.github.adnanbkz.popout.core.FocusEngine
@@ -104,16 +105,28 @@ class SessionServiceTest {
     }
 
     @Test
-    fun theShieldNoticeIsClearedWhenTheServiceGoesAwayOrTheUserIsBack() {
+    fun theShieldNoticeIsClearedWhenTheServiceGoesAway() {
         val service = send(null, FocusSessionService.ACTION_END_TAP)
         postNotice(FocusSessionService.NOTIF_ID_NUDGE)
         service.destroy()
         assertFalse(FocusSessionService.NOTIF_ID_NUDGE in nm.activeNotifications.map { it.id })
+    }
 
-        // pop_OUT back on screen (MainActivity.onStart).
+    @Test
+    fun theShieldNoticeIsClearedWhenTheUserIsBackInPopOut() {
+        // The real screen, not the helper: dropping the call from MainActivity.onStart must fail here.
+        val activity = Robolectric.buildActivity(MainActivity::class.java).setup()
+        // The user leaves pop_OUT, App Shield posts its notice, and the user comes back.
+        activity.pause().stop()
         postNotice(FocusSessionService.NOTIF_ID_NUDGE)
-        FocusSessionService.clearNudgeNotice(context)
-        assertFalse(FocusSessionService.NOTIF_ID_NUDGE in nm.activeNotifications.map { it.id })
+        postNotice(FocusSessionService.NOTIF_ID_DONE)
+        assertTrue(FocusSessionService.NOTIF_ID_NUDGE in nm.activeNotifications.map { it.id })
+        activity.restart().resume()
+        val ids = nm.activeNotifications.map { it.id }
+        assertFalse(FocusSessionService.NOTIF_ID_NUDGE in ids)
+        // The end-of-session notice is a result, not a "go back" hint: it stays.
+        assertTrue(FocusSessionService.NOTIF_ID_DONE in ids)
+        activity.pause().stop().destroy()
     }
 
     @Test
