@@ -9,6 +9,62 @@ import io.github.adnanbkz.popout.core.ForegroundChange
 /** Reads which app came to the front, and when, from Android's on-device usage events. */
 object ForegroundTracker {
 
+    /** The longest stretch read in one go while looking further back (see [switchesSince]). */
+    private const val MAX_STEP_MS = 60 * 60_000L
+
+    /**
+     * The app switches since the last check at [lastCheckWallMs], oldest first, for the engine to
+     * split that time by. Returns null when Usage Access is missing or was revoked.
+     */
+    fun switchesSince(context: Context, lastCheckWallMs: Long, nowWallMs: Long, recentMs: Long): List<ForegroundChange>? =
+        switchesSince(lastCheckWallMs, nowWallMs, recentMs) { from, to -> changesBetween(context, from, to) }
+
+    /**
+     * Only the last [recentMs] are read in full. A longer stretch since the last check is a break
+     * or a gap pop_OUT couldn't watch, and the time before those last minutes earns nothing either
+     * way. But which app was in front when they began still matters: someone who opens YouTube
+     * early in a 5-minute break and stays there must not be counted as still in pop_OUT. So that
+     * app is looked up too: the latest switch before the recent part, never before the last check.
+     */
+    internal fun switchesSince(
+        lastCheckWallMs: Long,
+        nowWallMs: Long,
+        recentMs: Long,
+        query: (fromWallMs: Long, toWallMs: Long) -> List<ForegroundChange>?
+    ): List<ForegroundChange>? {
+        val recentFrom = maxOf(lastCheckWallMs, nowWallMs - recentMs)
+        val recent = query(recentFrom, nowWallMs) ?: return null
+        if (recentFrom <= lastCheckWallMs) return recent
+        val before = lastSwitchBetween(lastCheckWallMs, recentFrom, recentMs, query) ?: return recent
+        val merged = arrayListOf(before)
+        for (change in recent) if (change.pkg != merged.last().pkg) merged += change
+        return merged
+    }
+
+    /**
+     * The latest switch between [fromWallMs] and [toWallMs], read backwards in steps that start at
+     * [firstStepMs] and double (up to an hour), so a recent switch costs one small read and ten
+     * hours about fifteen. That happens only after a break or a gap, never on a normal check.
+     */
+    private fun lastSwitchBetween(
+        fromWallMs: Long,
+        toWallMs: Long,
+        firstStepMs: Long,
+        query: (fromWallMs: Long, toWallMs: Long) -> List<ForegroundChange>?
+    ): ForegroundChange? {
+        var end = toWallMs
+        var step = firstStepMs.coerceIn(1L, MAX_STEP_MS)
+        while (end > fromWallMs) {
+            val start = maxOf(fromWallMs, end - step)
+            // Null means Usage Access is gone: stop looking.
+            val switches = query(start, end) ?: return null
+            switches.lastOrNull()?.let { return it }
+            end = start
+            step = minOf(step * 2, MAX_STEP_MS)
+        }
+        return null
+    }
+
     /**
      * App switches from [fromWallMs] (inclusive) to [toWallMs] (exclusive), oldest first, with
      * repeats of the same app removed. Returns null when Usage Access is missing or was revoked.

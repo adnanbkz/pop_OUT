@@ -150,6 +150,7 @@ object AppRuntime {
     internal fun resetForTest() {
         initialized = false
         today = { LocalDate.now() }
+        clock = { TimePoint(System.currentTimeMillis(), SystemClock.elapsedRealtime()) }
         store = null
         writer = null
         appContext = null
@@ -172,7 +173,11 @@ object AppRuntime {
     @VisibleForTesting
     internal val spriteImportJobForTest: Job? get() = spriteImportJob
 
-    fun now(): TimePoint = TimePoint(System.currentTimeMillis(), SystemClock.elapsedRealtime())
+    /** The phone's two clocks. Tests set them, to play a session through minutes in an instant. */
+    @VisibleForTesting
+    internal var clock: () -> TimePoint = { TimePoint(System.currentTimeMillis(), SystemClock.elapsedRealtime()) }
+
+    fun now(): TimePoint = clock()
 
     /** Re-checks Usage Access (one quick system call); done when watching (re)starts, not every tick. */
     fun refreshTrackingPermission(context: Context): Boolean {
@@ -580,11 +585,11 @@ object AppRuntime {
             val now = now()
             // Map the last check onto the wall clock through the monotonic clock, so a changed
             // phone clock can't make us read the wrong stretch of events.
-            val lookbackMs = (_state.value.settings.idlePauseSec + 60) * 1_000L
-            val sinceMs = (now.elapsedMs - session.lastTickElapsedMs).coerceIn(0L, lookbackMs)
-            val from = now.wallMs - sinceMs
+            val sinceMs = (now.elapsedMs - session.lastTickElapsedMs).coerceAtLeast(0L)
+            // Longer than this is a break or a gap: only the app in front matters before it.
+            val recentMs = (_state.value.settings.idlePauseSec + 60) * 1_000L
             if (!trackingAllowed) return@withContext Window(now, emptyList(), false, null)
-            val changes = ForegroundTracker.changesBetween(context, from, now.wallMs)
+            val changes = ForegroundTracker.switchesSince(context, now.wallMs - sinceMs, now.wallMs, recentMs)
             if (changes == null) {
                 trackingAllowed = false
                 return@withContext Window(now, emptyList(), false, null)
