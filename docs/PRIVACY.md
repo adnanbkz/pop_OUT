@@ -112,7 +112,7 @@ This policy covers every pop_OUT app: the browser extension, the Windows and Lin
 
 ### Website and demo
 
-- The website and the downloads are hosted on GitHub, which may log technical data such as IP addresses ([GitHub's privacy statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement)). The website itself loads no fonts, scripts or images from anywhere else.
+- The website is hosted on Vercel, and the downloads on GitHub. Both may log technical data such as IP addresses ([Vercel's privacy notice](https://vercel.com/legal/privacy-policy), [GitHub's privacy statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement)). The website itself loads no fonts, scripts or images from anywhere else.
 - If you pick a language on the website or in the demo, your browser remembers that one choice (`popout.lang`, in its local storage) so your next visit opens in it; clearing the site's data in your browser removes it. They save nothing else and set no cookies.
 - To point you to the right download, the page checks which system your browser reports (Windows, Mac, Linux, ChromeOS, Android or iOS); that is never saved or sent.
 - On a phone, **Share this page** opens your phone's own share menu. The page itself sends nothing.
@@ -251,7 +251,7 @@ Esta política cubre todas las apps de pop_OUT: la extensión del navegador, las
 
 ### Web y demo
 
-- La web y las descargas están alojadas en GitHub, que puede registrar datos técnicos como direcciones IP ([declaración de privacidad de GitHub](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement)). La web no carga fuentes, scripts ni imágenes de ningún otro sitio.
+- La web está alojada en Vercel, y las descargas en GitHub. Ambos pueden registrar datos técnicos como direcciones IP ([aviso de privacidad de Vercel](https://vercel.com/legal/privacy-policy), [declaración de privacidad de GitHub](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement)). La web no carga fuentes, scripts ni imágenes de ningún otro sitio.
 - Si eliges un idioma en la web o en la demo, tu navegador recuerda esa única elección (`popout.lang`, en su almacenamiento local) para abrir tu próxima visita en ese idioma; al borrar los datos del sitio en tu navegador, desaparece. No guardan nada más ni usan cookies.
 - Para señalarte la descarga adecuada, la página mira qué sistema indica tu navegador (Windows, Mac, Linux, ChromeOS, Android o iOS); eso nunca se guarda ni se envía.
 - En un teléfono, **Compartir esta página** abre el menú de compartir de tu teléfono. La página no envía nada por sí misma.

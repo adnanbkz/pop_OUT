@@ -108,7 +108,7 @@ Checks for every change, by folder: `extension/` and `windows/` run `npm ci && n
 1. Set the same version in every app, then check it from the repository root: `node .github/scripts/check-versions.mjs`.
 2. Merge to `main`, then tag it: `git tag v0.3.0 && git push origin v0.3.0`.
 3. The **Release** workflow builds the extension, the Linux `.deb`, `.rpm` and AppImage files and the Windows installers, and creates a **draft** release with checksums. Read it on GitHub and press **Publish release**.
-4. Publishing starts the **Site** workflow, which puts `site/` and `demo/` on GitHub Pages. One-time setup: Settings → Pages → Source: **GitHub Actions**.
+4. The website (`site/` with `demo/` inside) is on Vercel, which deploys `main` by itself using `vercel.json`: it runs `node site/tests/build-pages.mjs _site`, the same build the site tests check. One-time setup: import the repository in Vercel and keep the settings from `vercel.json` (framework: Other). The pages get the project's domain at build time; set `SITE_URL` in Vercel if you use your own domain.
 
 ## Roadmap
 
