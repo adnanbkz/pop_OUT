@@ -286,6 +286,54 @@ test('a site page titled "New tab - YouTube" does not unblock YouTube in Edge', 
   forgetLearnedBrowserProfiles();
 });
 
+// A profile named after an allowed site ("Claude", "GitHub", "Notion") must not swallow pages whose own
+// title is just a site's name: "YouTube - Claude" is YouTube's home page in the "Claude" profile
+// (final review round 2, WIN-06). It was read as Claude: focus time, no nudge, no Shield.
+test('a site whose page title is only its name stays blocked in a profile named after a site', () => {
+  for (const lang of ['en', 'fr'] as const) {
+    const [project, work] = defaultPresets(lang);
+    const newTab = lang === 'fr' ? 'Nouvel onglet' : 'New tab';
+    const edge = (t: string) => win({ processName: 'msedge.exe', windowTitle: `${t} - Microsoft​ Edge` });
+    const cases: [typeof project, string, string, string][] = [
+      [project, 'Claude', 'YouTube', 'YouTube'],
+      [project, 'Claude', '(3) YouTube', 'YouTube'],
+      [project, 'GitHub', 'Netflix', 'Netflix'],
+      [project, 'Claude', 'Twitch and 2 more pages', 'Twitch'],
+      [work, 'Notion', 'YouTube', 'YouTube'],
+    ];
+    for (const [preset, profile, page, site] of cases) {
+      forgetLearnedBrowserProfiles();
+      const label = `${lang} ${preset.id}: ${page} - ${profile}`;
+      assert.equal(evaluateActiveWindow(edge(`${newTab} - ${profile}`), preset).verdict, 'neutral', label);
+      const res = evaluateActiveWindow(edge(`${page} - ${profile}`), preset);
+      assert.equal(res.verdict, 'distracted', label);
+      assert.equal(res.explicitlyBlocked, true, label);
+      assert.equal(res.statsKey, site, label);
+      assert.equal(friendlyTarget(edge(`${page} - ${profile}`)), site, label);
+      const session = createSession(preset.id, 'Ship it', 25, 1000, preset);
+      const out = evaluateTick(session, defaultSettings(lang), { ...edge(`${page} - ${profile}`), timestamp: 2000 }, 2000);
+      assert.notEqual(out.shieldIntercept, null, label);
+      // The profile's own site still counts as itself.
+      assert.equal(evaluateActiveWindow(edge(`New chat - ${profile} - ${profile}`), preset).verdict, 'focus', label);
+    }
+  }
+  forgetLearnedBrowserProfiles();
+});
+
+// After "new tab - YouTube" taught "youtube", only a page part that names a site on its own is taken
+// for a page: a long video title is not a site, so it keeps YouTube's name.
+test('a long video title after a "new tab - YouTube" page is still YouTube', () => {
+  forgetLearnedBrowserProfiles();
+  const [project] = defaultPresets('en');
+  const edge = (t: string) => win({ processName: 'msedge.exe', windowTitle: `${t} - Microsoft​ Edge` });
+  assert.equal(evaluateActiveWindow(edge('new tab - YouTube'), project).verdict, 'neutral');
+  const long = 'Ten hours of relaxing rain sounds for deep sleep and study';
+  const res = evaluateActiveWindow(edge(`${long} - YouTube`), project);
+  assert.equal(res.explicitlyBlocked, true);
+  assert.equal(res.statsKey, 'YouTube');
+  forgetLearnedBrowserProfiles();
+});
+
 test('an allowed site with a page titled "New tab" keeps counting as that site', () => {
   forgetLearnedBrowserProfiles();
   const [project] = defaultPresets('en');

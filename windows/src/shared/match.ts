@@ -319,6 +319,17 @@ function learnEdgeProfile(name: string): void {
   }
 }
 
+/**
+ * True when a page's title, on its own, names a site the way sites title their pages ("YouTube",
+ * "(3) YouTube", "Home / X", "youtube.com/watch?v=…") or is a name on the preset's lists. A video
+ * or article title ("lofi", or a long one) does not.
+ */
+function pageTitleNamesSite(page: string, reserved: ReservedNames): boolean {
+  const lower = page.replace(/^\(\d+\+?\)\s*/, '').trim().toLowerCase();
+  if (!lower) return false;
+  return detectSite(lower) !== null || reserved.has(compact(lower));
+}
+
 /** Drop Edge's profile segment ("Page - Work"), learning custom names from New Tab pages. */
 function stripEdgeProfile(rest: string, reserved: ReservedNames): string {
   const parts = rest.split(/\s+[-–—]\s+/);
@@ -326,8 +337,9 @@ function stripEdgeProfile(rest: string, reserved: ReservedNames): string {
   const last = parts[parts.length - 1].trim();
   const page = parts.slice(0, -1).join(' - ');
   if (EDGE_DEFAULT_PROFILE.test(last)) return page;
+  // The page's own title, without Edge's "and 3 more pages".
+  const inner = withoutMorePages(page);
   if (parts.length === 2) {
-    const inner = withoutMorePages(page);
     // "New tab - Adnan": Edge's own New Tab page names no site, so the last part is the profile,
     // whatever it is ("Claude", "Contoso", "j.doe"). Trusted as is.
     if (NEW_TAB_TITLE_PATTERNS.some((re) => re.test(inner))) {
@@ -346,6 +358,10 @@ function stripEdgeProfile(rest: string, reserved: ReservedNames): string {
   // parts are left before it (a page and its site, as in "lofi - YouTube - Claude"). A two-part
   // "lofi - YouTube" keeps its site, so it stays blocked and the Shield still sees it.
   if (parts.length > 2 || couldBeEdgeProfile(last, reserved)) return page;
+  // Except when the page part names a site by itself: "YouTube - Claude" is YouTube's home page in
+  // the "Claude" profile, not a Claude page called "YouTube". Read as Claude, it would count as
+  // focus time with no nudge and no Shield.
+  if (pageTitleNamesSite(inner, reserved)) return page;
   return rest;
 }
 
