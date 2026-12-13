@@ -10,16 +10,17 @@ permissions:
 
 jobs:
   check:
+    name: Typecheck, unit tests, builds, Firefox lint
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:
       run:
         working-directory: extension
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
           cache: npm
@@ -28,3 +29,40 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      # Builds the Firefox Add-ons package and checks it with addons-linter,
+      # the same checker addons.mozilla.org runs on upload. Warnings fail the job.
+      - run: npm run lint:firefox
+      # What a Firefox Add-ons reviewer does (see extension/BUILDING.md): rebuild the
+      # package from the source archive and check it matches the one built above.
+      - name: Rebuild the Add-ons package from the source archive
+        run: |
+          npm run source:zip
+          rm -rf "$RUNNER_TEMP/review" && mkdir -p "$RUNNER_TEMP/review"
+          unzip -q dist/pop_OUT-extension-source.zip -d "$RUNNER_TEMP/review"
+          cd "$RUNNER_TEMP/review/pop_OUT-extension-source"
+          npm ci
+          node build.mjs --firefox-amo
+          diff -r dist/firefox-amo "$GITHUB_WORKSPACE/extension/dist/firefox-amo"
+
+  e2e:
+    name: Built extension in a real Chromium
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: extension
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: extension/package-lock.json
+      - run: npm ci
+      # Downloads the Chromium build that matches the pinned Playwright version.
+      - run: npx playwright install --with-deps chromium
+      # Builds dist/chrome, then: focus, nudge, welcome back, pause, resume, goal, stop.
+      # Every web page is a local fake; the test itself makes no network request.
+      - run: npm run test:e2e
