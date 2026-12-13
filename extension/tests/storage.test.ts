@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { bootBackground, FakeBrowser } from './helpers/fake-browser.ts';
-import { loadSource } from './helpers/load-source.ts';
+import { loadAsPage, loadSource } from './helpers/load-source.ts';
 
 const storage = await loadSource<typeof import('../src/shared/storage.ts')>('src/shared/storage.ts');
 const { manifestFor } = await loadSource<typeof import('../src/shared/pets.ts')>('src/shared/pets.ts');
@@ -44,7 +44,7 @@ test('pets saved by older versions move to one key each, and nothing is lost', a
     all.filter((p) => !p.builtin).map((p) => [p.manifest.id, p.sheetUrl]),
     [['alpha', picture('A')], ['bravo', picture('B')]],
   );
-  assert.equal(fake.store.customPets, undefined, 'the old list is gone');
+  assert.deepEqual(fake.store.customPets, [], 'the old list is empty');
   assert.equal(fake.store['pet:alpha'], picture('A'));
   assert.deepEqual((fake.store.petIndex as { id: string }[]).map((m) => m.id), ['alpha', 'bravo']);
 });
@@ -74,7 +74,7 @@ test('upgrading with less free space than one picture moves every pet and keeps 
   const shown = await storage.getPet('bravo');
   assert.equal(shown.manifest.id, 'bravo', 'not Pip');
   assert.equal(shown.sheetUrl, picture('B'));
-  assert.equal(fake.store.customPets, undefined, 'the old list is gone');
+  assert.deepEqual(fake.store.customPets, [], 'the old list is empty');
   assert.equal(fake.store['pet:alpha'], picture('A'));
   assert.equal(fake.store['pet:bravo'], picture('B'));
   assert.deepEqual((fake.store.petIndex as { id: string }[]).map((m) => m.id), ['alpha', 'bravo']);
@@ -93,7 +93,7 @@ test('if storage refuses every write, old pets still show everywhere, and move o
 
   writes.allow(); // the next pop-up tries again
   assert.equal((await storage.getPet('bravo')).sheetUrl, picture('B'));
-  assert.equal(fake.store.customPets, undefined);
+  assert.deepEqual(fake.store.customPets, []);
   assert.deepEqual((fake.store.petIndex as { id: string }[]).map((m) => m.id), ['alpha', 'bravo']);
 });
 
@@ -121,7 +121,7 @@ test('a browser closed in the middle of the move loses no pet and never shows Pi
 
   local.set = set; // the browser starts again
   await storage.getPets();
-  assert.equal(fake.store.customPets, undefined, 'the move finished');
+  assert.deepEqual(fake.store.customPets, [], 'the move finished');
   assert.deepEqual((fake.store.petIndex as { id: string }[]).map((m) => m.id), ['alpha', 'bravo', 'charlie']);
 });
 
@@ -133,8 +133,115 @@ test('a pet still waiting in the old list never replaces a newer import with the
   fake.store['pet:bravo'] = picture('B');
   assert.equal((await storage.getPet('bravo')).sheetUrl, picture('B'));
   assert.equal(fake.store['pet:bravo'], picture('B'));
-  assert.equal(fake.store.customPets, undefined);
+  assert.deepEqual(fake.store.customPets, []);
   assert.deepEqual((fake.store.petIndex as { id: string }[]).map((m) => m.id).sort(), ['alpha', 'bravo']);
+});
+
+type Local = FakeBrowser['chrome']['storage']['local'];
+
+/**
+ * One more pop_OUT page (the background, the popup, Settings) with its own copy of storage.ts. It
+ * shares the fake browser's storage and Node's Web Locks with the other pages, like a real page.
+ * `local` replaces some of its storage calls, to make that page slow or close it.
+ */
+function openPage(fake: FakeBrowser, local: Partial<Local> = {}): Promise<typeof storage> {
+  const chrome = fake.chrome;
+  return loadAsPage('src/shared/storage.ts', {
+    ...chrome,
+    storage: { ...chrome.storage, local: { ...chrome.storage.local, ...local } },
+  });
+}
+
+/** Let the pages run until `ready` says so (they only wait on promises). */
+async function until(ready: () => boolean | Promise<boolean>): Promise<void> {
+  for (let i = 0; i < 1000 && !(await ready()); i++) await new Promise((r) => setImmediate(r));
+  assert.ok(await ready(), 'the pages got there');
+}
+
+const listed = async (page: typeof storage) => customOnes(await page.getPets()).map(([id]) => id);
+
+// The first pop-up after an update can come while the popup is open: two pages move the old list
+// at once. One read the index before the other wrote, so its write put back a stale copy; if it
+// landed between the other's last step and its removal of the old list, "yankee" was in no list,
+// its picture still taking room, and showed as Pip. Found by the verifier of PR #18.
+test('two pages moving the old list at once lose no pet, even if one closes halfway', { timeout: 10_000 }, async () => {
+  const fake = useFake();
+  fake.store.customPets = [pet('xray'), pet('yankee')];
+  const real = fake.chrome.storage.local as Local;
+  // The popup is slow: its first write lands only when the test says so. Then it is closed.
+  let land: (() => Promise<void>) | undefined;
+  let popupOpen = true;
+  const closed = () => Promise.reject(new Error('the page is closed'));
+  const popup = await openPage(fake, {
+    get: (keys) => (popupOpen ? real.get(keys) : closed()),
+    set: (obj) =>
+      popupOpen
+        ? new Promise((done, fail) => (land = () => real.set(obj).then(done, fail).finally(() => (popupOpen = false))))
+        : closed(),
+  });
+  // The background lets the popup's write land at the worst moment: just before removing the old list.
+  const background = await openPage(fake, { remove: async (keys) => (await land?.(), real.remove(keys)) });
+
+  const shown = background.getPet('yankee');
+  const popupShown = popup.getPet('xray').catch(() => 'closed');
+  assert.equal((await shown).manifest.id, 'yankee');
+  await land?.(); // if it hasn't landed yet, it lands now, after the background is done
+  popupOpen = false;
+  await popupShown;
+
+  const later = await openPage(fake); // the next pop-up, or Settings
+  assert.equal((await later.getPet('yankee')).sheetUrl, picture('Y'), 'yankee, not Pip');
+  assert.equal((await later.getPet('xray')).sheetUrl, picture('X'));
+  assert.deepEqual(await listed(later), ['xray', 'yankee'], 'Settings lists both, once each');
+});
+
+// Settings importing a pet while the background moves the old list: the background read the index
+// before the import, then wrote it back without the new pet, whose picture stayed in no list.
+test('a pet imported while another page moves the old list is kept', { timeout: 10_000 }, async () => {
+  const fake = useFake();
+  fake.store.customPets = [pet('xray'), pet('yankee')];
+  const real = fake.chrome.storage.local as Local;
+  // The background is slow: its first write waits until the test lets it through.
+  let letThrough: (() => void) | undefined;
+  const background = await openPage(fake, {
+    set: async (obj) => {
+      if (!letThrough) await new Promise<void>((r) => (letThrough = r));
+      return real.set(obj);
+    },
+  });
+  let imported = false;
+  const settings = await openPage(fake, {
+    set: async (obj) => {
+      await real.set(obj);
+      if ('pet:zulu' in obj) imported = true;
+    },
+  });
+
+  const moving = background.getPet('yankee');
+  await until(() => !!letThrough); // the background has read the index and is about to write
+  const importing = settings.addCustomPet(pet('zulu'));
+  // Its write goes once the import is saved, or once Settings waits for its turn (the fix).
+  await until(async () => imported || !!(await navigator.locks.query()).pending?.length);
+  letThrough!();
+  await Promise.all([moving, importing]);
+
+  assert.deepEqual(await listed(await openPage(fake)), ['xray', 'yankee', 'zulu']);
+  assert.equal(fake.store['pet:zulu'], picture('Z'));
+});
+
+test('without Web Locks in the browser, pets still move and imports still save', async () => {
+  const fake = useFake();
+  const saved = Object.getOwnPropertyDescriptor(globalThis, 'navigator')!;
+  Object.defineProperty(globalThis, 'navigator', { value: { language: 'en' }, configurable: true });
+  try {
+    fake.store.customPets = [pet('alpha')];
+    await storage.addCustomPet(pet('bravo'));
+    assert.deepEqual(customOnes(await storage.getPets()).map(([id]) => id), ['alpha', 'bravo']);
+    await storage.removeCustomPet('alpha');
+    assert.deepEqual(customOnes(await storage.getPets()).map(([id]) => id), ['bravo']);
+  } finally {
+    Object.defineProperty(globalThis, 'navigator', saved);
+  }
 });
 
 test('an import that does not fit changes nothing, not even a stray picture', async () => {

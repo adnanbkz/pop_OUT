@@ -10,7 +10,7 @@
 //   extension page instead of waiting on the background.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -432,6 +432,53 @@ test('an imported pixel-art pet is stored lossless: every pixel as drawn', async
   await opt.locator('.petCard', { hasText: 'Pixie' }).locator('button.danger').click();
   await waitFor('the removal', () => probe.evaluate(() => chrome.storage.local.getBytesInUse('pet:pixie')), (n) => n === 0);
   await opt.close();
+});
+
+// People upgrading from v0.2 have their imported pets in one "customPets" list, moved to one key per
+// pet on first use. The background, the popup and Settings can all start that at once; they take
+// turns (the browser's Web Locks), and no pet is lost or shown as Pip.
+test('pets saved by v0.2 move over when the background, the popup and Settings start together', async () => {
+  const initial = await state();
+  const sheetUrl = `data:image/webp;base64,${readFileSync(new URL('../pets/pip/sprites.webp', import.meta.url)).toString('base64')}`;
+  const rows = { idle: 0, happy: 1, alert: 2, annoyed: 3, celebrate: 4 };
+  const oldPet = (id: string, name: string) => ({
+    manifest: { format: 1, id, name, sheet: 'sprites.webp', frameWidth: 256, frameHeight: 256, frames: 4, fps: 6, rows },
+    sheetUrl,
+    builtin: false,
+  });
+  await probe.evaluate(
+    (saved) => chrome.storage.local.set(saved),
+    { customPets: [oldPet('oldie', 'Oldie'), oldPet('elder', 'Elder')], settings: { ...initial.settings, petId: 'elder' } },
+  );
+  const sw = ctx.serviceWorkers()[0];
+  assert.equal(await sw.evaluate(() => typeof navigator.locks?.request), 'function', 'the background can take its turn');
+
+  const page = await open('https://www.youtube.com/watch?v=upgrade');
+  await page.bringToFront();
+  const [, opt, popup] = await Promise.all([
+    probe.evaluate(() => chrome.runtime.sendMessage({ type: 'test-pop' })), // the background shows the pet
+    open(`chrome-extension://${extId}/options/options.html`),
+    open(`chrome-extension://${extId}/popup/popup.html`),
+  ]);
+  const names = () => opt.$$eval('.petCard .name', (els) => els.map((e) => e.textContent));
+  const listed = await waitFor('Settings to list them', names, (n) => n.includes('Oldie') && n.includes('Elder'));
+  assert.equal(listed.filter((n) => n === 'Oldie' || n === 'Elder').length, 2, 'once each');
+  await waitFor("the popup's pet", () => popup.getAttribute('#pet', 'style'), (style) => !!style?.includes('data:image/webp'));
+  const stored = await probe.evaluate(async () => {
+    const got = await chrome.storage.local.get(['customPets', 'petIndex', 'pet:oldie', 'pet:elder']);
+    return {
+      oldList: got.customPets,
+      index: (got.petIndex as { id: string }[]).map((m) => m.id),
+      pictures: [typeof got['pet:oldie'], typeof got['pet:elder']],
+    };
+  });
+  assert.deepEqual(stored, { oldList: [], index: ['oldie', 'elder'], pictures: ['string', 'string'] });
+
+  await Promise.all([page.close(), opt.close(), popup.close()]);
+  await probe.evaluate(async (settings) => {
+    await chrome.storage.local.remove(['customPets', 'petIndex', 'pet:oldie', 'pet:elder']);
+    await chrome.storage.local.set({ settings });
+  }, initial.settings);
 });
 
 // EXT-U3: ten companions in three styles, like the website and the other apps.

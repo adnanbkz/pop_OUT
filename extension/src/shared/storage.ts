@@ -117,26 +117,43 @@ function getBuiltinPets(): Promise<StoredPet[]> {
 //
 // Every step that saves or moves a picture is ONE storage write. The browser saves a write whole or
 // not at all, so a full storage or a browser closing halfway can't leave a pet half-moved, or in
-// neither place.
+// neither place. And only one pop_OUT page at a time changes these lists (see oneAtATime).
 const INDEX = 'petIndex';
 const OLD_LIST = 'customPets';
 const sheetKey = (id: string) => `pet:${id}`;
 
 /**
- * Move pets saved by older versions to one key each, one pet per write. Each write adds the picture
- * under its own key AND takes it out of the old list, so it needs almost no free space (adding the
- * copy first needed room for the picture twice). Returns the pets still waiting in the old list:
- * none, unless storage refused a write. They are shown from there and moved on a later try.
+ * Runs `job` while no other pop_OUT page (the background, the popup, Settings) changes the pet
+ * lists. Changing one means reading it, then writing it back changed. On the first pop-up after an
+ * update, the background and the popup can both start moving the old list; a page that read before
+ * the other wrote would then write back a list without the other's change, and a pet could end up
+ * in no list at all (the same goes for a pet imported at that moment). The browser's Web Locks
+ * give the lock to one page at a time, and free it when that page closes, so the pages take turns.
+ * Every browser pop_OUT supports has them (Chrome 69, Firefox 96, Safari 15.4); without them the
+ * job just runs, as before.
+ *
+ * A job must not call oneAtATime itself: it would wait for its own lock forever.
+ */
+async function oneAtATime<T>(job: () => Promise<T>): Promise<T> {
+  const locks = (globalThis.navigator as Navigator | undefined)?.locks;
+  return locks ? await locks.request('pop_OUT pet lists', job) : job();
+}
+
+/**
+ * Move pets saved by older versions to one key each, one pet per write. Only inside oneAtATime.
+ * Each write adds the picture under its own key AND takes it out of the old list, so it needs almost
+ * no free space (adding the copy first needed room for the picture twice). Returns the pets still
+ * waiting in the old list: none, unless storage refused a write. They are shown from there and
+ * moved on a later try.
  */
 async function moveOldList(): Promise<StoredPet[]> {
   const { [OLD_LIST]: saved } = await chrome.storage.local.get(OLD_LIST);
-  if (!Array.isArray(saved)) return [];
-  let old = saved as StoredPet[];
+  let old = Array.isArray(saved) ? (saved as StoredPet[]) : [];
   try {
     while (old.length) {
       const [pet, ...rest] = old;
       const key = sheetKey(pet.manifest.id);
-      // Read again before each write: another page may have imported or removed a pet meanwhile.
+      // The index as it is now (each step adds to it), and whether this pet has its own key yet.
       const got = await chrome.storage.local.get([INDEX, key]);
       const index = (got[INDEX] as PetManifest[] | undefined) ?? [];
       // Already under its own key: moved before, or imported again since, which makes that copy
@@ -147,16 +164,27 @@ async function moveOldList(): Promise<StoredPet[]> {
       await chrome.storage.local.set(write);
       old = rest;
     }
-    await chrome.storage.local.remove(OLD_LIST); // the list is empty by now; removing needs no room
   } catch {
     // Storage refused a write (no room, or the browser is closing). That write changed nothing,
     // so every pet is still in exactly one place; the next pop-up or page tries again.
   }
+  // The emptied list is left in place (a few bytes) rather than removed. A removal deletes whatever
+  // list is stored at that moment without looking at it: if another page had just written its
+  // list back, the pets in it would end up in no list at all. An empty list is read and left alone.
   return old;
 }
 
-/** The imported pets' index, after moving the old list over, and the pets that couldn't move yet. */
+/** The imported pets' index, and the pets that couldn't move out of the old list yet. */
 async function readIndex(): Promise<{ index: PetManifest[]; waiting: StoredPet[] }> {
+  // Nearly always there is nothing to move: one read, without waiting for the other pages.
+  const got = await chrome.storage.local.get([INDEX, OLD_LIST]);
+  const old = got[OLD_LIST];
+  if (!Array.isArray(old) || !old.length) return { index: (got[INDEX] as PetManifest[] | undefined) ?? [], waiting: [] };
+  return oneAtATime(readIndexAlone);
+}
+
+/** readIndex for a job already inside oneAtATime: moves the old list over first. */
+async function readIndexAlone(): Promise<{ index: PetManifest[]; waiting: StoredPet[] }> {
   const waiting = await moveOldList().catch(() => []);
   const { [INDEX]: index } = await chrome.storage.local.get(INDEX);
   return { index: (index as PetManifest[] | undefined) ?? [], waiting };
@@ -195,22 +223,26 @@ export async function getPet(id: string): Promise<StoredPet> {
 export async function addCustomPet(pet: StoredPet): Promise<void> {
   const builtinIds = BUILTIN_PETS.map((p) => p.id);
   const manifest = { ...pet.manifest, id: customPetId(pet.manifest.id, builtinIds) };
-  const { index } = await readIndex();
-  // Picture and index in one write: if storage is full it throws and nothing has changed, not
-  // even a stray picture that no list shows but that still takes up room.
-  await chrome.storage.local.set({
-    [sheetKey(manifest.id)]: pet.sheetUrl,
-    [INDEX]: [...index.filter((m) => m.id !== manifest.id), manifest],
+  await oneAtATime(async () => {
+    const { index } = await readIndexAlone();
+    // Picture and index in one write: if storage is full it throws and nothing has changed, not
+    // even a stray picture that no list shows but that still takes up room.
+    await chrome.storage.local.set({
+      [sheetKey(manifest.id)]: pet.sheetUrl,
+      [INDEX]: [...index.filter((m) => m.id !== manifest.id), manifest],
+    });
   });
 }
 
 export async function removeCustomPet(id: string): Promise<void> {
-  const { index, waiting } = await readIndex();
-  // Out of the lists first (a pet that couldn't move out of the old list yet goes from there too),
-  // then its picture: a list never names a picture that is gone.
-  await chrome.storage.local.set({
-    [INDEX]: index.filter((m) => m.id !== id),
-    ...(waiting.some((p) => p.manifest.id === id) && { [OLD_LIST]: waiting.filter((p) => p.manifest.id !== id) }),
+  await oneAtATime(async () => {
+    const { index, waiting } = await readIndexAlone();
+    // Out of the lists first (a pet that couldn't move out of the old list yet goes from there
+    // too), then its picture: a list never names a picture that is gone.
+    await chrome.storage.local.set({
+      [INDEX]: index.filter((m) => m.id !== id),
+      ...(waiting.some((p) => p.manifest.id === id) && { [OLD_LIST]: waiting.filter((p) => p.manifest.id !== id) }),
+    });
+    await chrome.storage.local.remove(sheetKey(id));
   });
-  await chrome.storage.local.remove(sheetKey(id));
 }
