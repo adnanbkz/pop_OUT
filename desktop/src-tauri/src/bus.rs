@@ -1,5 +1,6 @@
 //! The local D-Bus session and system buses: keep a single running copy, show desktop
-//! notifications, and notice when the screen is locked. Nothing here leaves the computer.
+//! notifications, and notice when the screen is locked or the computer wakes from sleep. Nothing
+//! here leaves the computer.
 
 use crate::focus::{set_presence, Presence};
 use dbus::{
@@ -13,7 +14,7 @@ use dbus::{
     Path,
 };
 use std::{collections::HashMap, sync::Mutex, time::Duration};
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Emitter, Manager};
 
 /// The app identifier doubles as pop_OUT's name on the session bus.
 const NAME: &str = "io.github.adnanbkz.popout";
@@ -100,7 +101,16 @@ pub fn serve(conn: Connection, app: AppHandle) {
 }
 
 const LOGIND: &str = "org.freedesktop.login1";
+const LOGIND_PATH: &str = "/org/freedesktop/login1";
+const LOGIND_MANAGER: &str = "org.freedesktop.login1.Manager";
 const LOGIND_SESSION: &str = "org.freedesktop.login1.Session";
+
+/// logind's signal around a suspend: true just before the computer sleeps, false once it wakes.
+fn sleep_signal() -> MatchRule<'static> {
+    MatchRule::new_signal(LOGIND_MANAGER, "PrepareForSleep")
+        .with_sender(LOGIND)
+        .with_path(LOGIND_PATH)
+}
 
 /// Reads LockedHint from a logind PropertiesChanged signal, if it is there.
 fn locked_hint(interface: &str, changed: &PropMap) -> Option<bool> {
@@ -124,6 +134,16 @@ fn own_session(conn: &Connection) -> Result<Path<'static>, dbus::Error> {
 
 fn watch_logind(app: &AppHandle) -> Result<(), dbus::Error> {
     let conn = Connection::new_system()?;
+    // Tell the window when the computer wakes: its timers don't count time asleep, so the
+    // midnight redraw that deletes the day's focus total would otherwise come hours late.
+    // Lock detection below works without it.
+    let woken = app.clone();
+    let _ = conn.add_match(sleep_signal(), move |(sleeping,): (bool,), _, _| {
+        if !sleeping {
+            let _ = woken.emit("resumed", ());
+        }
+        true
+    });
     let path = own_session(&conn)?;
     let handle = app.clone();
     conn.add_match(
@@ -147,9 +167,10 @@ fn watch_logind(app: &AppHandle) -> Result<(), dbus::Error> {
     }
 }
 
-/// Watches the screen lock through systemd-logind, which GNOME, KDE and most lockers update.
-/// Without logind (or outside a session), pop_OUT keeps working without lock detection.
-/// Suspend needs no watcher: the timer runs on a monotonic clock that stops while asleep.
+/// Watches the screen lock through systemd-logind, which GNOME, KDE and most lockers update, and
+/// tells the window when the computer wakes from sleep. Without logind (or outside a session),
+/// pop_OUT keeps working without either. The focus timer itself needs no suspend watcher: it runs
+/// on a monotonic clock that stops while asleep.
 pub fn watch_screen_lock(app: AppHandle) {
     std::thread::spawn(move || {
         let _ = watch_logind(&app);
@@ -265,5 +286,20 @@ mod tests {
         let mut other: PropMap = HashMap::new();
         other.insert("IdleHint".into(), Variant(Box::new(true)));
         assert_eq!(locked_hint(LOGIND_SESSION, &other), None);
+    }
+
+    #[test]
+    fn only_logind_sleep_signals_count_as_waking() {
+        let signal = |path: &'static str, interface: &str, member: &str| {
+            dbus::Message::new_signal(path, interface, member)
+                .unwrap()
+                .append1(false)
+        };
+        let rule = sleep_signal();
+        assert!(rule.matches(&signal(LOGIND_PATH, LOGIND_MANAGER, "PrepareForSleep")));
+        assert!(!rule.matches(&signal(LOGIND_PATH, LOGIND_MANAGER, "PrepareForShutdown")));
+        assert!(!rule.matches(&signal(LOGIND_PATH, LOGIND_SESSION, "PrepareForSleep")));
+        let session = "/org/freedesktop/login1/session/_31";
+        assert!(!rule.matches(&signal(session, LOGIND_MANAGER, "PrepareForSleep")));
     }
 }

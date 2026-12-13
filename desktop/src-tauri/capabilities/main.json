@@ -1,6 +1,6 @@
 {
   "identifier": "main",
-  "description": "Receive active-app updates, show the time left in the window title, flag the window on a nudge, and save the session before the window closes",
+  "description": "Receive active-app and wake-from-sleep updates, show the time left in the window title, flag the window on a nudge, and save the session before the window closes",
   "windows": ["main"],
   "permissions": [
     "core:event:allow-listen",

@@ -669,6 +669,9 @@ if (bridge) {
     .then(() => invoke('focus_snapshot'))
     .then(applySnapshot)
     .catch(() => {});
+  // Timers don't count time asleep, so after a suspend redraw at once: a day that ended while
+  // the computer slept starts now, and its total is deleted (see bus.rs).
+  bridge.event.listen('resumed', () => render()).catch(() => {});
   invoke('set_away_minutes', { minutes: settings.away }).catch(() => {});
   // Save the exact time left when the window closes; minute-by-minute saves cover crashes.
   appWindow?.onCloseRequested(() => {
