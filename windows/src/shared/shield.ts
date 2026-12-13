@@ -1,7 +1,7 @@
 // Safe, deterministic Focus Shield validator and plan builder.
 // Enforces hard safety guardrails so pop_OUT can NEVER block Windows core
 // processes, localhost, private LAN routers, or overly broad IP masks.
-import type { BlockMode, Preset, Session, ShieldPlan } from './types.ts';
+import type { BlockMode, Preset, Session, ShieldPlan, ShieldStatus } from './types.ts';
 import { normalizeEntry, normalizeProcess } from './match.ts';
 
 /** Critical Windows / self processes that pop_OUT unconditionally refuses to minimize, close, or block. */
@@ -299,4 +299,52 @@ export function restoredSessionShieldPlan(
   if (session.networkBlockOn !== true) return null;
   const leftMs = session.goalMin * 60_000 - session.focusedMs;
   return leftMs > 0 ? sessionShieldPlan(preset, now, leftMs) : null;
+}
+
+/**
+ * One spelling per IP target, so the app's list and the one Windows reports can be compared
+ * ("2001:0db8::1" and "2001:db8::1" are the same). Null when it can't be read.
+ */
+function ipKey(raw: string): string | null {
+  const trimmed = raw.trim().toLowerCase();
+  const slash = trimmed.indexOf('/');
+  const addr = slash >= 0 ? trimmed.slice(0, slash) : trimmed;
+  const mask = slash >= 0 ? `/${Number(trimmed.slice(slash + 1))}` : '';
+  const v4 = parseIpv4(addr);
+  if (v4) return `${v4.join('.')}${mask}`;
+  const v6 = expandIpv6(addr);
+  return v6 ? `${v6.map((g) => g.toString(16)).join(':')}${mask}` : null;
+}
+
+/**
+ * The running Network Block session's preset was just taught to allow something ("Always
+ * allow", "It's work"). The check of the window in front follows the preset at once, but the
+ * network block was set up from the preset at the start, so a site it now allows would stay
+ * unreachable. Returns the block to put in place of the installed one: the installed one minus
+ * whatever the preset no longer blocks (an empty plan: remove the block), or null when nothing
+ * installed is allowed now. Nothing is ever added here: a site taught as blocked is caught by
+ * the window checks now and joins the network block at the next session, so no admin prompt is
+ * needed for it. Anything installed that can't be compared stays blocked.
+ */
+export function shieldPlanAfterTeaching(
+  installed: ShieldStatus,
+  preset: Preset,
+  fallbackExpiresAtMs: number,
+): ShieldPlan | null {
+  if (!installed.osActive) return null;
+  const wanted = buildShieldPlan(preset, 0);
+  const stillDomains = new Set(wanted.domains);
+  const stillIps = new Set(wanted.ips.map(ipKey));
+  const domains = installed.domains.filter((d) => stillDomains.has(d));
+  const ips = installed.ips.filter((ip) => {
+    const key = ipKey(ip);
+    return key === null || stillIps.has(key);
+  });
+  if (domains.length === installed.domains.length && ips.length === installed.ips.length) return null;
+  return {
+    domains,
+    ips,
+    blockedApps: wanted.blockedApps,
+    expiresAtMs: installed.expiresAtMs || fallbackExpiresAtMs,
+  };
 }

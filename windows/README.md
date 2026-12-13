@@ -37,7 +37,7 @@ Built with **Tauri 2 + native Win32 APIs (`windows-sys`)**, `pop_OUT for Windows
 
 ## Network Block (Strict mode): what it changes and how to undo it
 
-In **Strict** mode, `pop_OUT` also blocks your preset's distracting sites for the whole PC while a session runs. Windows asks for admin rights (UAC) when the session starts and again when it ends.
+In **Strict** mode, `pop_OUT` also blocks your preset's distracting sites for the whole PC while a session runs. Windows asks for admin rights (UAC) when the session starts and again when it ends. If you allow one of those sites during the session (**Always allow** on a nudge, or **It's work** in Insights), Windows asks once more, to take that site out of the block; if you say no, the block stays as it was until the session ends.
 
 What it changes, and nothing else:
 - **Hosts file** (`C:\Windows\System32\drivers\etc\hosts`): one block of lines between `# >>> pop_OUT Focus Shield START (auto-cleaned)` and `# <<< pop_OUT Focus Shield END`. Everything else in the file is kept byte for byte. If the file can't be read (or is saved as UTF-16), `pop_OUT` leaves it alone and tells you. A copy of the previous version is kept next to it as `hosts.pop_out.bak` while the block is on.

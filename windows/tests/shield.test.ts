@@ -8,10 +8,13 @@ import {
   isProtectedDomain,
   isProtectedProcess,
   restoredSessionShieldPlan,
+  sessionShieldPlan,
   SHIELD_PLAN_MARGIN_MS,
+  shieldPlanAfterTeaching,
   validateIpOrCidr,
 } from '../src/shared/shield.ts';
-import { defaultPresets } from '../src/shared/match.ts';
+import { defaultPresets, teachPreset } from '../src/shared/match.ts';
+import type { ShieldPlan, ShieldStatus } from '../src/shared/types.ts';
 
 test('validates public IPv4, IPv6, and safe CIDR blocks', () => {
   const v4 = validateIpOrCidr('198.51.100.42');
@@ -224,3 +227,68 @@ test('a resumed Strict session asks again only if its block was on when it was s
   assert.equal(restoredSessionShieldPlan(running, 'strict', false, project, now), null);
   assert.ok(restoredSessionShieldPlan(resumed(true), 'strict', false, project, now));
 });
+
+/** The network block Windows reports after applying `plan` (Rust writes IPv6 in its short form). */
+function installedFrom(plan: ShieldPlan, ips = plan.ips): ShieldStatus {
+  return {
+    osActive: true,
+    domainsCount: plan.domains.length,
+    ipsCount: ips.length,
+    domains: [...plan.domains],
+    ips: [...ips],
+    expiresAtMs: plan.expiresAtMs,
+    staleRecovery: false,
+    isElevated: false,
+  };
+}
+
+// CODEX-20 (PR #20): "Always allow" or "It's work" during a Network Block session changed the
+// preset, and the window check let YouTube through, but youtube.com stayed in the hosts file
+// until the session ended.
+test('allowing a site during a Network Block session takes it out of the installed block, and only it', () => {
+  const project = { ...defaultPresets('en')[0], blockedIps: ['2001:0db8::1', '198.51.100.14'] };
+  const plan = sessionShieldPlan(project, 1_000, 25 * 60_000)!;
+  assert.ok(plan.domains.includes('youtube.com') && plan.domains.includes('discord.com'));
+  const installed = installedFrom(plan, ['198.51.100.14', '2001:db8::1']);
+
+  // Nothing taught: nothing to change, so Windows isn't asked.
+  assert.equal(shieldPlanAfterTeaching(installed, project, 99), null);
+
+  // "Always allow" YouTube: its domains leave the block, everything else stays.
+  const youtubeOk = teachPreset(project, { apps: [], sites: ['youtube'] }, 'allow');
+  const next = shieldPlanAfterTeaching(installed, youtubeOk, 99)!;
+  assert.deepEqual(
+    next.domains,
+    plan.domains.filter((d) => !['youtube.com', 'www.youtube.com', 'm.youtube.com', 'youtu.be'].includes(d)),
+  );
+  assert.ok(next.domains.includes('reddit.com'));
+  // The same IPs, even though the app and Windows spell the IPv6 one differently.
+  assert.deepEqual(next.ips, ['198.51.100.14', '2001:db8::1']);
+  assert.equal(next.expiresAtMs, plan.expiresAtMs, 'keeps the end it was given');
+
+  // "It's work" for the Discord app: discord.com was blocked because of discord.exe.
+  const discordOk = teachPreset(project, { apps: ['discord.exe'], sites: [] }, 'allow');
+  assert.ok(!shieldPlanAfterTeaching(installed, discordOk, 99)!.domains.includes('discord.com'));
+
+  // Taught to block something new: never added during the session (no admin prompt for it).
+  const xBlocked = teachPreset(project, { apps: [], sites: ['x.com'] }, 'block');
+  assert.equal(shieldPlanAfterTeaching(installed, xBlocked, 99), null);
+
+  // Already narrowed (an earlier change did it): nothing more to do.
+  assert.equal(shieldPlanAfterTeaching(installedFrom(next), youtubeOk, 99), null);
+
+  // No block on (declined at Start, or removed): nothing to change.
+  assert.equal(shieldPlanAfterTeaching({ ...installed, osActive: false }, youtubeOk, 99), null);
+
+  // Everything allowed: an empty plan, which means remove the block.
+  const allOk = { ...project, blockedKeywords: [], blockedIps: [] };
+  const none = shieldPlanAfterTeaching(installed, allOk, 99)!;
+  assert.deepEqual([none.domains, none.ips], [[], []]);
+
+  // An entry that can't be compared stays blocked; an unknown end gets the fallback.
+  const odd = { ...installedFrom(plan, ['::ffff:198.51.100.7']), expiresAtMs: null };
+  const kept = shieldPlanAfterTeaching(odd, youtubeOk, 99)!;
+  assert.deepEqual(kept.ips, ['::ffff:198.51.100.7']);
+  assert.equal(kept.expiresAtMs, 99);
+});
+

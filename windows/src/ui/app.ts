@@ -106,7 +106,13 @@ import { HOTKEY_MODES, hotkeyModifiers, refusedCombos } from '../shared/hotkeys.
 import { NudgeToastMemory, toastButtons, toastTagFor, type NudgeCloseReason } from '../shared/toast.ts';
 import { keepNudgeMirror, type NudgeMirror } from '../shared/nudge.ts';
 import { createPetSyncer, fmtClock, petTimer } from '../shared/petsync.ts';
-import { restoredSessionShieldPlan, sessionShieldPlan, validateIpOrCidr } from '../shared/shield.ts';
+import {
+  restoredSessionShieldPlan,
+  sessionShieldPlan,
+  SHIELD_PLAN_MARGIN_MS,
+  shieldPlanAfterTeaching,
+  validateIpOrCidr,
+} from '../shared/shield.ts';
 import { playChime, setAmbientSound, stopAmbient } from '../shared/sound.ts';
 import type {
   ActiveWindow,
@@ -161,8 +167,14 @@ let shieldStatus: ShieldStatus = {
 };
 let shieldNoticeMsg = '';
 let shieldNoticeTimer: number | undefined;
-/** Set while Windows is asked to add or remove the network block (UAC prompt, then netsh). */
-let shieldBusy: 'applying' | 'clearing' | null = null;
+/** What Windows is being asked to do with the network block right now (UAC prompt, then netsh). */
+type ShieldOp = 'applying' | 'updating' | 'clearing';
+let shieldBusy: ShieldOp | null = null;
+const SHIELD_BUSY_TEXT: Record<ShieldOp, Key> = {
+  applying: 'shieldApplying',
+  updating: 'shieldUpdating',
+  clearing: 'shieldClearing',
+};
 /** Network-block changes run one after another, never two UAC prompts at once. */
 let shieldQueue: Promise<unknown> = Promise.resolve();
 /** One-off notice shown above the views until the user dismisses it. */
@@ -571,7 +583,39 @@ async function afterPresetTaught(): Promise<void> {
   renderPresetsView();
   renderInsights();
   await autoSavePresets();
-  if (session && !session.done) void runEvaluationStep(true);
+  if (session && !session.done) {
+    void runEvaluationStep(true);
+    void narrowOsShieldToPreset();
+  }
+}
+
+/** The block to put in place of the network block now on, for the running session's preset as it is now. */
+function narrowedShieldPlan(): ShieldPlan | null {
+  if (!session || session.done || !shieldBelongsToSession()) return null;
+  const preset = state.settings.presets.find((p) => p.id === session?.presetId);
+  if (!preset) return null;
+  const leftMs = Math.max(0, session.goalMin * 60_000 - session.focusedMs);
+  return shieldPlanAfterTeaching(shieldStatus, preset, Date.now() + leftMs + SHIELD_PLAN_MARGIN_MS);
+}
+
+/**
+ * Allowing a site during a Network Block session ("Always allow", "It's work") changes the
+ * window check at once, but the hosts file and firewall still block it. Changing them needs admin
+ * rights, so Windows asks again, as at Start and Stop. If the user says no (or it fails), the
+ * block stays exactly as it was until the session ends, and the banner says so.
+ */
+async function narrowOsShieldToPreset(): Promise<void> {
+  if (!narrowedShieldPlan()) return;
+  const res = await runShieldOp('updating', async () => {
+    // Worked out again when its turn comes: a change queued before it may already have done it.
+    const plan = narrowedShieldPlan();
+    if (!plan) return { ok: true, cancelled: false, message: 'Nothing to change', status: shieldStatus };
+    // Nothing left to block: remove the block (an empty plan would change nothing).
+    return plan.domains.length > 0 || plan.ips.length > 0 ? applyOsShield(plan) : clearOsShield();
+  });
+  if (!res.ok) {
+    showTemporaryShieldNotice(t(state.settings.lang, res.cancelled ? 'shieldUpdateCancelled' : 'shieldUpdateFailed'));
+  }
 }
 
 /** A cheerful bubble kept for later because Windows said the user was busy (see quiet.ts). */
@@ -1768,10 +1812,10 @@ function renderShieldControls(): void {
   // Top banner: progress first, then the latest result, then a block nothing is using any more.
   const banner = $('shieldRecoveryBanner');
   const needsRecovery = shieldStatus.osActive && !shieldBelongsToSession();
-  if (busy) {
+  if (shieldBusy !== null) {
     banner.hidden = false;
     banner.dataset.kind = 'info';
-    $('shieldRecoveryText').textContent = t(lang, shieldBusy === 'applying' ? 'shieldApplying' : 'shieldClearing');
+    $('shieldRecoveryText').textContent = t(lang, SHIELD_BUSY_TEXT[shieldBusy]);
     $('shieldRecoveryBtn').hidden = true;
   } else if (shieldNoticeMsg) {
     banner.hidden = false;
@@ -1793,7 +1837,7 @@ function renderShieldControls(): void {
  * banner shown and Start, Stop and the restore buttons disabled while Windows works on it.
  */
 function runShieldOp(
-  kind: 'applying' | 'clearing',
+  kind: ShieldOp,
   op: () => Promise<ShieldApplyResult>,
 ): Promise<ShieldApplyResult> {
   const run = async (): Promise<ShieldApplyResult> => {

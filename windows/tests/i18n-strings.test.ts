@@ -22,7 +22,17 @@ test('durations are written in the user language', () => {
 });
 
 test('new labels exist in every language, and are translated', () => {
-  const keys: Key[] = ['presetPillEmpty', 'firewallLabel', 'untitledPreset', 'customPetName', 'testPopTask', 'importUnreadable'];
+  const keys: Key[] = [
+    'presetPillEmpty',
+    'firewallLabel',
+    'untitledPreset',
+    'customPetName',
+    'testPopTask',
+    'importUnreadable',
+    'shieldUpdating',
+    'shieldUpdateCancelled',
+    'shieldUpdateFailed',
+  ];
   for (const key of keys) {
     for (const lang of LANGS) assert.ok(DICT[lang][key].trim(), `${lang}.${key}`);
     for (const lang of ['zh', 'es', 'ar', 'fr'] as const) {
