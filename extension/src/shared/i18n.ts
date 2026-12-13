@@ -88,6 +88,8 @@ const en = {
   shortcutPause: 'Pause or resume the timer',
   shortcutPet: "Move to your pet's buttons when it pops out",
   shortcutNone: 'not set',
+  shortcutUnsetHelp:
+    'A shortcut is “not set” when the browser or another extension already uses its keys. You can choose other keys for it in the browser’s shortcut settings (see below).',
   shortcutEsc: "Esc closes your pet's bubble.",
   changeShortcuts: 'Change shortcuts',
   shortcutsFirefoxHint: 'To change them: Add-ons and themes → gear icon → Manage Extension Shortcuts.',
@@ -217,6 +219,7 @@ const zh: Record<Key, string> = {
   shortcutPause: '暂停或继续计时',
   shortcutPet: '伙伴弹出时，跳到它的按钮',
   shortcutNone: '未设置',
+  shortcutUnsetHelp: '如果浏览器或其他扩展已经占用了某个快捷键的按键，它会显示“未设置”。你可以在浏览器的快捷键设置中为它换一组按键（见下方）。',
   shortcutEsc: '按 Esc 关闭伙伴的对话气泡。',
   changeShortcuts: '更改快捷键',
   shortcutsFirefoxHint: '更改方法：扩展和主题 → 齿轮图标 → 管理扩展快捷键。',
@@ -334,6 +337,8 @@ const es: Record<Key, string> = {
   shortcutPause: 'Pausar o seguir el temporizador',
   shortcutPet: 'Ir a los botones de tu mascota cuando aparece',
   shortcutNone: 'sin asignar',
+  shortcutUnsetHelp:
+    'Un atajo queda «sin asignar» cuando el navegador u otra extensión ya usa sus teclas. Puedes elegirle otras en los atajos del navegador (ver abajo).',
   shortcutEsc: 'Esc cierra el bocadillo de tu mascota.',
   changeShortcuts: 'Cambiar atajos',
   shortcutsFirefoxHint: 'Para cambiarlos: Complementos y temas → icono del engranaje → Administrar atajos de extensiones.',
@@ -454,6 +459,7 @@ const ar: Record<Key, string> = {
   shortcutPause: 'إيقاف المؤقّت مؤقتاً أو متابعته',
   shortcutPet: 'الانتقال إلى أزرار مرافقك عند ظهوره',
   shortcutNone: 'غير مُعيَّن',
+  shortcutUnsetHelp: 'يظهر الاختصار «غير مُعيَّن» عندما يستخدم المتصفح أو إضافة أخرى مفاتيحه. يمكنك اختيار مفاتيح أخرى له في إعدادات اختصارات المتصفح (انظر أدناه).',
   shortcutEsc: 'مفتاح Esc يغلق فقاعة مرافقك.',
   changeShortcuts: 'تغيير الاختصارات',
   shortcutsFirefoxHint: 'لتغييرها: الإضافات والسمات ← أيقونة الترس ← إدارة اختصارات الإضافات.',
@@ -586,6 +592,8 @@ const fr: Record<Key, string> = /* @__PURE__ */ frenchDict({
   shortcutPause: 'Mettre en pause ou reprendre le chrono',
   shortcutPet: 'Aller aux boutons de ton compagnon quand il apparaît',
   shortcutNone: 'non défini',
+  shortcutUnsetHelp:
+    'Un raccourci est « non défini » quand le navigateur ou une autre extension utilise déjà ses touches. Tu peux lui en choisir d’autres dans les raccourcis du navigateur (voir plus bas).',
   shortcutEsc: 'Échap ferme la bulle de ton compagnon.',
   changeShortcuts: 'Modifier les raccourcis',
   shortcutsFirefoxHint: 'Pour les modifier : Modules complémentaires et thèmes → icône d’engrenage → Gérer les raccourcis d’extensions.',

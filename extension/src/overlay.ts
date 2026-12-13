@@ -74,8 +74,9 @@ function close(): void {
 }
 
 /**
- * The keyboard shortcut (Alt+Shift+P by default) jumps to the bubble's buttons. The bubble never
- * takes the focus by itself: it would steal the keys from someone typing on the page.
+ * The keyboard shortcut (Alt+Shift+G by default, Control+Shift+G on a Mac) jumps to the bubble's
+ * buttons. The bubble never takes the focus by itself: it would steal the keys from someone typing
+ * on the page.
  */
 function focusBubble(): void {
   if (!host || !firstButton) return;

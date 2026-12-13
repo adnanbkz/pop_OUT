@@ -54,14 +54,17 @@ test('every build ships the descriptions the manifest points to, in all five lan
     const wanted = [...JSON.stringify(manifest).matchAll(/__MSG_(\w+)__/g)].map((m) => m[1]);
     assert.ok(wanted.includes('extDescription'));
     assert.ok(wanted.includes('focusPetCommand'), 'the shortcut has a translated description');
-    assert.equal(manifest.commands['focus-pet'].suggested_key.default, 'Alt+Shift+P');
     // EXT-U6: open the popup and pause from the keyboard, each on its own key.
-    assert.equal(manifest.commands._execute_action.suggested_key.default, 'Alt+Shift+O');
-    assert.equal(manifest.commands['toggle-pause'].suggested_key.default, 'Alt+Shift+K');
     assert.ok(wanted.includes('togglePauseCommand'));
-    const keys = Object.values(manifest.commands).map((c: any) => c.suggested_key?.default).filter(Boolean);
-    assert.equal(new Set(keys).size, keys.length, 'no two shortcuts share a key');
-    assert.ok(keys.length <= 4, 'browsers accept at most 4 suggested shortcuts');
+    const suggested = (name: string) => manifest.commands[name].suggested_key;
+    assert.deepEqual(suggested('_execute_action'), { default: 'Alt+Shift+O', mac: 'MacCtrl+Shift+O' });
+    assert.deepEqual(suggested('toggle-pause'), { default: 'Alt+Shift+K', mac: 'MacCtrl+Shift+K' });
+    assert.deepEqual(suggested('focus-pet'), { default: 'Alt+Shift+G', mac: 'MacCtrl+Shift+G' });
+    for (const platform of ['default', 'mac']) {
+      const keys = Object.values(manifest.commands).map((c: any) => c.suggested_key?.[platform]).filter(Boolean);
+      assert.equal(new Set(keys).size, keys.length, `${platform}: no two shortcuts share a key`);
+      assert.ok(keys.length <= 4, 'browsers accept at most 4 suggested shortcuts');
+    }
     assert.deepEqual(readdirSync(join(dir, '_locales')).sort(), ['ar', 'en', 'es', 'fr', 'zh_CN']);
     for (const locale of ['en', 'es', 'zh_CN', 'ar', 'fr']) {
       const file = join(dir, '_locales', locale, 'messages.json');
@@ -71,6 +74,33 @@ test('every build ships the descriptions the manifest points to, in all five lan
       // Chrome refuses descriptions longer than 132 characters.
       assert.ok(messages.extDescription.message.length <= 132);
     }
+  }
+});
+
+// The suggested key of "Move to your pet's buttons" was Alt+Shift+P, which Chrome and Edge on Windows
+// and Linux keep for "Create new tab group". Chrome never gives an extension a key the browser uses
+// itself (CommandService::CanAutoAssign), so the shortcut was silently left unset there.
+test('every suggested shortcut is one the browsers really give the extension, on every system', () => {
+  const manifest = JSON.parse(readFileSync(new URL('../src/manifest.base.json', import.meta.url), 'utf8'));
+  // Alt+Shift+letter keys the browsers keep for themselves, from their own shortcut tables:
+  // - Chrome on Windows, Linux and ChromeOS: chrome/browser/ui/accelerator_table.cc. In Linux
+  //   Chromium 159 an extension suggesting each of them got it unset, except D ("Duplicate tab",
+  //   newer than 159) and I ("Send feedback", only in Google Chrome itself).
+  // - Edge adds B, I and T (its keyboard shortcut help page).
+  // - ChromeOS keeps more for the system (ash/public/cpp/accelerators.h); those reach no extension.
+  // - Firefox keeps none: it has no Alt+Shift+letter shortcut.
+  const taken = {
+    chrome: 'A B C D I N P R T W X Z',
+    edge: 'B I T',
+    chromeos: 'I L M N P S V',
+  };
+  const takenKeys = new Set(Object.values(taken).flatMap((letters) => letters.split(' ').map((l) => `Alt+Shift+${l}`)));
+  for (const [name, command] of Object.entries<any>(manifest.commands)) {
+    const { default: key, mac } = command.suggested_key;
+    assert.ok(!takenKeys.has(key), `${name}: ${key} is taken by a browser or ChromeOS`);
+    // On a Mac, Option(+Shift)+letter types a character (Option+Shift+O is "Ø", and "Ó" on a Polish
+    // keyboard): a shortcut on it would stop people typing it. Control+Shift types nothing.
+    assert.match(mac, /^MacCtrl\+Shift\+[A-Z]$/, `${name}: ${mac}`);
   }
 });
 

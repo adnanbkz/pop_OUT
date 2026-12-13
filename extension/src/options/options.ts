@@ -353,14 +353,21 @@ async function showShortcuts(): Promise<void> {
   const commands = await chrome.commands?.getAll?.().catch(() => undefined);
   box.hidden = !commands;
   if (!commands) return; // this browser has no extension shortcuts
+  let unset = 0;
   $('shortcutList').replaceChildren(
     ...SHORTCUTS.flatMap(([name, label]) => {
       const key = commands.find((c) => c.name === name)?.shortcut;
-      // A shortcut reads left to right in every language: in Arabic, "⌥⇧O" must not become "O⇧⌥".
-      const kbd = key ? el('kbd', { textContent: key, dir: 'ltr' }) : t(lang, 'shortcutNone');
+      if (!key) unset += 1;
+      // A shortcut reads left to right in every language: in Arabic, "⌃⇧O" must not become "O⇧⌃".
+      // The browser leaves one unset when its keys are taken (by the browser itself or by another
+      // extension): that is said in the warning colour, with what to do just below the list.
+      const kbd = key
+        ? el('kbd', { textContent: key, dir: 'ltr' })
+        : el('span', { className: 'unset', textContent: t(lang, 'shortcutNone') });
       return [el('dt', { textContent: t(lang, label) }), el('dd', {}, kbd)];
     }),
   );
+  $('shortcutUnset').hidden = unset === 0;
   // Chrome, Edge and Firefox 137+ can open their shortcut page; older Firefox only has it in a menu.
   const openFirefox = (chrome.commands as { openShortcutSettings?: () => Promise<void> }).openShortcutSettings;
   const firefox = chrome.runtime.getURL('').startsWith('moz-extension:');

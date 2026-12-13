@@ -15,14 +15,14 @@
   "host_permissions": ["<all_urls>"],
   "commands": {
     "_execute_action": {
-      "suggested_key": { "default": "Alt+Shift+O" }
+      "suggested_key": { "default": "Alt+Shift+O", "mac": "MacCtrl+Shift+O" }
     },
     "toggle-pause": {
-      "suggested_key": { "default": "Alt+Shift+K" },
+      "suggested_key": { "default": "Alt+Shift+K", "mac": "MacCtrl+Shift+K" },
       "description": "__MSG_togglePauseCommand__"
     },
     "focus-pet": {
-      "suggested_key": { "default": "Alt+Shift+P" },
+      "suggested_key": { "default": "Alt+Shift+G", "mac": "MacCtrl+Shift+G" },
       "description": "__MSG_focusPetCommand__"
     }
   }

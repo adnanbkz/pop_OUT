@@ -74,3 +74,27 @@ output. That archive is what gets uploaded to Firefox Add-ons as the source code
 
 The Firefox manifest declares `data_collection_permissions: { required: ["none"] }`: pop_OUT
 collects and sends nothing.
+
+## Keyboard shortcuts
+
+The manifest suggests three shortcuts (`commands`). People can change them in the browser; the
+Settings page lists the keys the browser really gave and opens the page where they are changed.
+
+| Shortcut | Windows, Linux, ChromeOS | macOS |
+|---|---|---|
+| Open pop_OUT | Alt+Shift+O | Control+Shift+O |
+| Pause or resume the timer | Alt+Shift+K | Control+Shift+K |
+| Move to the pet's buttons when it pops out | Alt+Shift+G | Control+Shift+G |
+
+Why these keys:
+
+- A browser never gives an extension a key it uses itself: the suggestion is silently left
+  unset. Chrome and Edge on Windows and Linux use Alt+Shift with A, B, C, D, I, N, P, R, T, W, X
+  and Z (Alt+Shift+P is "Create new tab group"), and ChromeOS keeps I, L, M, N, P, S and V for
+  the system. Firefox has no Alt+Shift shortcuts. O, K and G are free in all of them;
+  `tests/build-manifests.test.ts` checks it.
+- On a Mac, Option (or Option+Shift) with a letter types a character, like "Ø" for
+  Option+Shift+O, so a shortcut there would stop people typing it. Control+Shift types nothing.
+- If the keys are still taken (by another extension, or by a later browser version), that
+  shortcut stays unset. Settings then says "not set" in the warning colour and how to choose
+  other keys.

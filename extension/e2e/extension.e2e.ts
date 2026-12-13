@@ -156,14 +156,39 @@ test('Settings welcomes you on first run, until you dismiss it', async () => {
 
 // EXT-U6: shortcuts to open pop_OUT and to pause, listed with the keys the browser really uses.
 test('Settings lists the keyboard shortcuts and where to change them', async () => {
+  const initial = await state();
   const opt = await open(`chrome-extension://${extId}/options/options.html`);
   await opt.waitForSelector('#shortcuts:not([hidden])');
   const names = await opt.$$eval('#shortcutList dt', (dts) => dts.map((d) => d.textContent));
   assert.deepEqual(names, ['Open pop_OUT', 'Pause or resume the timer', "Move to your pet's buttons when it pops out"]);
-  const keys = await opt.$$eval('#shortcutList dd', (dds) => dds.map((d) => d.querySelector('kbd')?.textContent ?? ''));
-  assert.ok(keys.every((k) => /O|K|P/.test(k)), `every shortcut is set: ${JSON.stringify(keys)}`);
+  const keys = () => opt.$$eval('#shortcutList dd', (dds) => dds.map((d) => d.querySelector('kbd')?.textContent ?? ''));
+  // The browser gives the extension every key it suggests, on each system (Alt+Shift+P was taken
+  // by "Create new tab group" on Linux and Windows, so it stayed unset there). A Mac writes the
+  // keys with its own symbols, and uses Control+Shift: Option+Shift types characters there.
+  const mac = process.platform === 'darwin';
+  assert.deepEqual(await keys(), mac ? ['⌃⇧O', '⌃⇧K', '⌃⇧G'] : ['Alt+Shift+O', 'Alt+Shift+K', 'Alt+Shift+G']);
+  assert.equal(await opt.isVisible('#shortcutUnset'), false);
   assert.equal(await opt.isVisible('#changeShortcuts'), true);
+
+  // If the browser or another extension already has a shortcut's keys, the browser leaves it
+  // unset. Settings must say so plainly and say how to set it, not just leave a blank.
+  await opt.evaluate(() => {
+    const getAll = chrome.commands.getAll.bind(chrome.commands);
+    Object.assign(chrome.commands, {
+      getAll: async () => (await getAll()).map((c) => (c.name === 'focus-pet' ? { ...c, shortcut: '' } : c)),
+    });
+  });
+  await opt.selectOption('#lang', 'es'); // draws the page again, in Spanish
+  await waitFor('the Spanish shortcuts', () => opt.textContent('#shortcutList dt'), (text) => text === 'Abrir pop_OUT');
+  assert.equal((await keys())[2], '', 'no key shown for it');
+  assert.equal(await opt.textContent('#shortcutList dd:nth-of-type(3)'), 'sin asignar');
+  const warningColour = (sel: string) => opt.$eval(sel, (e) => getComputedStyle(e).color);
+  assert.equal(await warningColour('#shortcutList .unset'), await warningColour('#shortcutUnset'));
+  assert.equal(await opt.isVisible('#shortcutUnset'), true);
+  assert.match((await opt.textContent('#shortcutUnset')) ?? '', /«sin asignar».*otra extensión/);
+  assert.equal(await opt.isVisible('#changeShortcuts'), true, 'and the way to set it');
   await opt.close();
+  await probe.evaluate((settings) => chrome.storage.local.set({ settings }), initial.settings);
 });
 
 // EXT-19: typed preset edits used to vanish when the language changed or the tab was closed.
