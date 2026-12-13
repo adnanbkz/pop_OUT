@@ -83,6 +83,21 @@
                 android:value="false" />
         </service>
 
+        <!-- Compose's text library brings EmojiCompat, which at start-up asks the phone's font
+             provider for an emoji font, and that provider may download one. pop_OUT never asks:
+             emoji are drawn with the phone's own font. The other start-up steps stay.
+             MissingClass: the class arrives with those libraries at run time, where lint can't see it. -->
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            android:exported="false"
+            tools:ignore="MissingClass"
+            tools:node="merge">
+            <meta-data
+                android:name="androidx.emoji2.text.EmojiCompatInitializer"
+                tools:node="remove" />
+        </provider>
+
     </application>
 
 </manifest>
