@@ -42,6 +42,17 @@ test('every feature tile says which apps have it, in every language (SIT-01)', a
   }
 });
 
+test('the presets tile promises website presets only if every app it names has them (SIT-01)', async ({ page }) => {
+  await page.goto(SITE);
+  const i18n = await readI18n(page);
+  // Linux presets list apps, not websites: a browser counts as one app (desktop/README.md,
+  // "How Linux differs"). While the tile names Linux, its label must not mention sites.
+  const where = html.match(/data-i18n="feat5"[\s\S]*?data-where="([^"]+)"/)[1];
+  if (!where.split('-').includes('linux')) return;
+  const siteWord = { en: /site/i, es: /web/i, fr: /site/i, zh: /网站/, ar: /مواقع/ };
+  for (const lang of LANGS) expect(i18n[lang].feat5, lang).not.toMatch(siteWord[lang]);
+});
+
 test('pets heading counts the pets of every app it names (SIT-01)', async ({ page }) => {
   await page.goto(SITE);
   const i18n = await readI18n(page);
