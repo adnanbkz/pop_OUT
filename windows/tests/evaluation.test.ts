@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { BrainEvent } from '../src/shared/brain.ts';
+import { react, type BrainEvent } from '../src/shared/brain.ts';
 import { createSession, defaultSettings } from '../src/shared/engine.ts';
 import { createSerialQueue, Evaluator, type EvaluationHost } from '../src/shared/evaluation.ts';
+import { NudgeToastMemory, toastTagFor } from '../src/shared/toast.ts';
 import type { ActiveWindow, Session } from '../src/shared/types.ts';
 
 const t0 = 1_700_000_000_000;
@@ -160,6 +161,97 @@ test('after a wake the sleep is skipped, even when a window event is the first c
   h.clock = t0 + 3 * 60_000; // two minutes asleep (short enough to look like real time)
   await ev.run(true, false);
   assert.equal(h.session?.focusedMs, 0, 'the sleep did not count');
+});
+
+/**
+ * The app with the desktop pet hidden, as app.ts wires it: nudges and Instant Shield notices go out
+ * as one Windows notification, "welcome back" only takes that notification away (the hidden pet
+ * never pops out), and a check that finds the user on track closes a nudge. When the Shield tucks
+ * a window away, it puts `afterShield` in front the way win32.rs does (minimize, then
+ * SetForegroundWindow on the last allowed window), and Windows reports that as a window change.
+ * `calls` is what Windows was asked to show or hide.
+ */
+function hiddenPetApp(afterShield: ActiveWindow) {
+  const { h, host } = fakeHost(createSession('project', 'Report', 25, t0));
+  const memory = new NudgeToastMemory();
+  const calls: string[] = [];
+  const windowEvents: Promise<unknown>[] = [];
+  const ev: Evaluator = new Evaluator({
+    ...host,
+    enforceShield: async () => {
+      h.enforced += 1;
+      h.window = afterShield;
+      windowEvents.push(ev.run(true, false));
+      return true;
+    },
+    showEvent: async (event) => {
+      h.shown.push(event);
+      if (event.kind === 'back' && memory.isOpen()) {
+        if (memory.close('back')) calls.push('hide_toast:nudge');
+        return;
+      }
+      const tag = toastTagFor(event.kind, false);
+      if (!tag) {
+        calls.push(`show_overlay:${event.kind}`);
+        return;
+      }
+      calls.push(`show_toast:${tag}:${event.kind}`);
+      memory.shown(tag, event.kind, react(event, 'en', () => 0));
+    },
+    closeNudge: () => {
+      if (memory.close('back')) calls.push('hide_toast:nudge');
+    },
+  });
+  /** Windows reports a window change and the app checks it (and whatever the Shield did). */
+  const switchTo = async (next: ActiveWindow) => {
+    h.window = next;
+    await ev.run(true, false);
+    await Promise.all(windowEvents.splice(0));
+  };
+  return { h, ev, memory, calls, switchTo };
+}
+
+const sports = win('chrome.exe', 'Big match tonight - Acme Sports - Google Chrome');
+const desktop = win('explorer.exe', '');
+
+test('pet hidden: the Shield notice stays up after the Shield puts the work window back', async () => {
+  for (const afterShield of [code, desktop]) {
+    const { h, memory, calls, switchTo } = hiddenPetApp(afterShield);
+    await switchTo(code);
+    h.clock += 60_000;
+    await switchTo(youtube); // tucked away; work (or the desktop) comes back to the front
+    assert.equal(h.enforced, 1);
+    assert.notEqual(h.session?.status, 'distracted', afterShield.processName);
+    assert.deepEqual(calls, ['show_toast:nudge:blocked'], `${afterShield.processName}: not hidden, no pet`);
+    assert.equal(memory.allowTarget(), 'YouTube', '"Allow this session" still allows YouTube');
+  }
+});
+
+test('pet hidden: a Shield notice that replaced a nudge stays up, and the pet stays hidden', async () => {
+  const { h, ev, memory, calls, switchTo } = hiddenPetApp(code);
+  await switchTo(code);
+  h.clock += 60_000;
+  await switchTo(sports);
+  h.clock += 6_000; // past the grace period: nudged
+  await ev.run(false, false);
+  h.clock += 1_000;
+  await switchTo(youtube);
+  assert.ok(h.shown.some((e) => e.kind === 'back'), 'the Shield put the user back at work');
+  assert.deepEqual(calls, ['show_toast:nudge:distracted', 'show_toast:nudge:blocked']);
+  assert.equal(memory.allowTarget(), 'YouTube');
+});
+
+test('pet hidden: going back to work after a nudge takes the nudge away', async () => {
+  const { h, ev, memory, calls, switchTo } = hiddenPetApp(code);
+  await switchTo(code);
+  h.clock += 60_000;
+  await switchTo(sports);
+  h.clock += 6_000;
+  await ev.run(false, false);
+  h.clock += 1_000;
+  await switchTo(code);
+  assert.deepEqual(calls, ['show_toast:nudge:distracted', 'hide_toast:nudge']);
+  assert.equal(memory.isOpen(), false);
 });
 
 test('a failed job does not block the queue', async () => {

@@ -100,7 +100,7 @@ import { needsBusyCheck, planBubble, releaseHeld } from '../shared/quiet.ts';
 import { MAX_TRAY_RECENT, recentToStart, rememberTask, shortTask } from '../shared/recent.ts';
 import { recapOf, topDetour } from '../shared/timeline.ts';
 import { HOTKEY_MODES, hotkeyModifiers, refusedCombos } from '../shared/hotkeys.ts';
-import { NudgeToastMemory, toastButtons, toastTagFor } from '../shared/toast.ts';
+import { NudgeToastMemory, toastButtons, toastTagFor, type NudgeCloseReason } from '../shared/toast.ts';
 import { keepNudgeMirror, type NudgeMirror } from '../shared/nudge.ts';
 import { createPetSyncer, fmtClock, petTimer } from '../shared/petsync.ts';
 import { restoredSessionShieldPlan, sessionShieldPlan, validateIpOrCidr } from '../shared/shield.ts';
@@ -421,22 +421,20 @@ function renderDesktopPetControls(): void {
 let openNudge: { id: number | null } | null = null;
 
 /**
- * Close a nudge the user has already acted on (went back to work through Alt-Tab or the
- * taskbar, paused, or ended the session). Nudges don't auto-close quickly, so without this the
- * pet could stay in the middle of the screen. Rust ignores the id if that bubble is gone.
- */
-/**
  * The nudge notification on screen (the pet is hidden): a distraction nudge or an Instant Shield
- * one, which share the same notification. What it is about (for its buttons), and whether it is
- * up, so it's taken back the same way.
+ * one, which share the same notification. What it is about (for its buttons), and which kind it
+ * is, so it's taken back at the right time (see NudgeToastMemory.close).
  */
 const nudgeToast = new NudgeToastMemory();
 
-function closeOpenNudge(): void {
-  if (nudgeToast.isOpen()) {
-    nudgeToast.removed();
-    void hideWindowsToast('nudge');
-  }
+/**
+ * Close a nudge the user has already acted on (went back to work through Alt-Tab or the
+ * taskbar, paused, or ended the session). Nudges don't auto-close quickly, so without this the
+ * pet could stay in the middle of the screen. Rust ignores the id if that bubble is gone.
+ * Just being back at work (`back`) leaves an Instant Shield notification up.
+ */
+function closeOpenNudge(reason: NudgeCloseReason = 'answered'): void {
+  if (nudgeToast.close(reason)) void hideWindowsToast('nudge');
   if (!openNudge) return;
   const { id } = openNudge;
   openNudge = null;
@@ -462,9 +460,9 @@ function setNudgeMirror(next: NudgeMirror | null): void {
   syncTray(Date.now(), true);
 }
 
-/** The user answered the nudge (main window, tray or the pet): close it everywhere. */
-function answerNudge(): void {
-  closeOpenNudge();
+/** The user answered the nudge (main window, tray or the pet), or is back at work: close it everywhere. */
+function answerNudge(reason: NudgeCloseReason = 'answered'): void {
+  closeOpenNudge(reason);
   setNudgeMirror(null);
 }
 
@@ -582,12 +580,13 @@ async function triggerOverlayEvent(event: BrainEvent, opts: BubbleOptions = {}):
   if (plan.hold) heldBubble = event;
   if (!plan.show) {
     // A skipped "welcome back" still means the nudge it would have replaced is answered.
-    if (event.kind === 'back') answerNudge();
+    if (event.kind === 'back') answerNudge('back');
     return;
   }
-  // The nudge came as a Windows notification: "welcome back" just takes it away (no pop-out).
+  // The nudge came as a Windows notification: "welcome back" just takes a distraction nudge away
+  // (no pop-out). An Instant Shield notification stays up so the user can read it.
   if (event.kind === 'back' && nudgeToast.isOpen()) {
-    answerNudge();
+    answerNudge('back');
     return;
   }
   const reaction = react(event, state.settings.lang);
@@ -636,8 +635,9 @@ async function triggerOverlayEvent(event: BrainEvent, opts: BubbleOptions = {}):
       !state.settings.soundEnabled,
     ));
   const showId = asToast ? null : await showPetOverlay(payload);
-  // A distraction or Shield notification stays up until the user is back, answers, pauses or stops.
-  if (asToast) nudgeToast.shown(toastTag, reaction);
+  // A distraction nudge stays up until the user is back, answers, pauses or stops; a Shield
+  // notification until they answer, pause or stop (or a newer nudge replaces it).
+  if (asToast) nudgeToast.shown(toastTag, event.kind, reaction);
   // Any new bubble replaces the previous one; only a distraction nudge needs closing later.
   openNudge = event.kind === 'distracted' && !asToast ? { id: showId } : null;
   if (event.kind === 'distracted') {
@@ -858,7 +858,8 @@ const evaluator = new Evaluator({
   recordAllowed: () => void recordAllowedWindow(),
   enforceShield: (intercept, closeApp) => enforceWindowShield(intercept.processName, closeApp),
   showEvent: (event) => triggerOverlayEvent(event),
-  closeNudge: closeOpenNudge,
+  // The user is on track: a distraction nudge goes, a Shield notification stays (see toast.ts).
+  closeNudge: () => closeOpenNudge('back'),
 });
 
 function runEvaluationStep(fromOsEvent: boolean, checkIdle = false): Promise<void> {

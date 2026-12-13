@@ -33,6 +33,13 @@ export function toastButtons(reaction: Reaction, lang: Lang): ToastButton[] {
 }
 
 /**
+ * Why pop_OUT wants the nudge notification gone. `back`: the user is on track again (any check that
+ * finds them at work, or "welcome back"). `answered`: they answered it (a button, the tray, the
+ * close-bubble shortcut), paused, took a break, stopped or quit.
+ */
+export type NudgeCloseReason = 'back' | 'answered';
+
+/**
  * The nudge notification Windows is showing (one at a time: a new one replaces the last), so its
  * buttons answer that notification. A "Shield active, tucked YouTube away" notification is not
  * copied into the main window, so the main window's copy can be about an older nudge (Reddit):
@@ -40,31 +47,43 @@ export function toastButtons(reaction: Reaction, lang: Lang): ToastButton[] {
  */
 export class NudgeToastMemory {
   private target: string | null = null;
-  private open = false;
+  /** What the notification on screen is: a distraction nudge, an Instant Shield notice, or none. */
+  private kind: 'distraction' | 'shield' | null = null;
 
   /**
    * A notification went up. A distraction nudge and a Shield one ("tucked YouTube away") share
-   * the nudge notification, so either one is up until taken away. Good news is a separate
-   * notification and leaves the nudge alone.
+   * the nudge notification, so the newest one is what's up. Good news is a separate notification
+   * and leaves the nudge alone.
    */
-  shown(tag: ToastTag, reaction: Reaction): void {
+  shown(tag: ToastTag, event: BrainEvent['kind'], reaction: Reaction): void {
     if (tag !== 'nudge') return;
     this.target = reaction.allowTarget;
-    this.open = true;
-  }
-
-  /** The nudge notification was taken away (answered, back on track, quitting). */
-  removed(): void {
-    this.target = null;
-    this.open = false;
+    this.kind = event === 'blocked' ? 'shield' : 'distraction';
   }
 
   /**
-   * A nudge notification is up: going back to work, answering, pausing or stopping takes it away
-   * (and "welcome back" doesn't make the hidden pet pop out instead).
+   * Forget the notification if it should go for this reason; true when it should be hidden now.
+   * Being back at work answers a distraction nudge. A Shield notice stays: the Shield itself puts
+   * the user back on their work window, so taking the notice away then would hide it the moment it
+   * went up, and the user would never learn why YouTube vanished (or reach "Allow this session").
+   * It goes when they answer, pause or stop, when a newer nudge replaces it, or when it expires.
    */
+  close(reason: NudgeCloseReason): boolean {
+    if (this.kind === null) return false;
+    if (reason === 'back' && this.kind === 'shield') return false;
+    this.removed();
+    return true;
+  }
+
+  /** Forget the notification (it was taken away, or pop_OUT is quitting and takes all of them). */
+  removed(): void {
+    this.target = null;
+    this.kind = null;
+  }
+
+  /** A nudge notification is up, so "welcome back" doesn't make the hidden pet pop out instead. */
   isOpen(): boolean {
-    return this.open;
+    return this.kind !== null;
   }
 
   /** What "Allow this session" on the nudge notification allows, if anything. */

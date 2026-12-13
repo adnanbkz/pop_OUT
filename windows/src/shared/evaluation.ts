@@ -37,6 +37,7 @@ export interface EvaluationHost {
   /** Minimize (or close) the blocked window; true when it was. */
   enforceShield(intercept: ShieldIntercept, closeApp: boolean): Promise<boolean>;
   showEvent(event: BrainEvent): Promise<void>;
+  /** The user is on track and nothing new was said: close a distraction nudge still on screen. */
   closeNudge(): void;
 }
 

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { react } from '../src/shared/brain.ts';
 import { DICT, type Lang } from '../src/shared/i18n.ts';
@@ -46,51 +47,82 @@ test('"Allow this session" on a notification allows what that notification named
     'en',
     () => 0,
   );
-  memory.shown('nudge', reddit);
+  memory.shown('nudge', 'distracted', reddit);
   assert.equal(memory.allowTarget(), 'Reddit');
 
   // Still off track on Reddit, the Instant Shield tucks YouTube away: that notification replaces
   // the Reddit one, and its button must allow YouTube, not Reddit.
   const youtube = react({ kind: 'blocked', target: 'YouTube', task: 'Report' }, 'en', () => 0);
   assert.ok(toastButtons(youtube, 'en').some((b) => b.id === 'allow-once'));
-  memory.shown('nudge', youtube);
+  memory.shown('nudge', 'blocked', youtube);
   assert.equal(memory.allowTarget(), 'YouTube');
 
   // Good news is a separate notification: the nudge keeps its target.
-  memory.shown('news', react({ kind: 'milestone', percent: 50, leftMin: 12, task: 'Report' }, 'en', () => 0));
+  memory.shown('news', 'milestone', react({ kind: 'milestone', percent: 50, leftMin: 12, task: 'Report' }, 'en', () => 0));
   assert.equal(memory.allowTarget(), 'YouTube');
 
   // Taken away: a late click allows nothing.
-  memory.removed();
+  assert.equal(memory.close('answered'), true);
   assert.equal(memory.allowTarget(), null);
 });
 
-test('an Instant Shield notification is a nudge too: it stays known until taken away', () => {
-  const memory = new NudgeToastMemory();
-  assert.equal(memory.isOpen(), false, 'nothing shown yet');
-  // Good news alone is not a nudge.
-  memory.shown('news', react({ kind: 'milestone', percent: 50, leftMin: 12, task: 'Report' }, 'en', () => 0));
-  assert.equal(memory.isOpen(), false);
-
-  // The Shield tucks YouTube away with the pet hidden. Going back to work must take this
-  // notification away (not leave it in Action Center and pop the hidden pet out instead).
-  const youtube = react({ kind: 'blocked', target: 'YouTube', task: 'Report' }, 'en', () => 0);
-  memory.shown(toastTagFor('blocked', false) ?? 'news', youtube);
-  assert.equal(memory.isOpen(), true);
-
-  // Also when it replaced a distraction nudge.
-  memory.removed();
-  const reddit = react(
+const redditNudge = () =>
+  react(
     { kind: 'distracted', target: 'Reddit', task: 'Report', streakNudges: 0, visits: 1, focusedMin: 5 },
     'en',
     () => 0,
   );
-  memory.shown('nudge', reddit);
-  memory.shown('nudge', youtube);
-  assert.equal(memory.isOpen(), true);
-  memory.shown('news', react({ kind: 'done', task: 'Report', goalMin: 25 }, 'en', () => 0));
-  assert.equal(memory.isOpen(), true, 'good news leaves the nudge up');
+const youtubeShield = () => react({ kind: 'blocked', target: 'YouTube', task: 'Report' }, 'en', () => 0);
 
-  memory.removed();
+test('being back at work takes a distraction notification away', () => {
+  const memory = new NudgeToastMemory();
+  assert.equal(memory.isOpen(), false, 'nothing shown yet');
+  assert.equal(memory.close('back'), false, 'nothing to hide');
+  // Good news alone is not a nudge.
+  memory.shown('news', 'milestone', react({ kind: 'milestone', percent: 50, leftMin: 12, task: 'Report' }, 'en', () => 0));
   assert.equal(memory.isOpen(), false);
+
+  memory.shown(toastTagFor('distracted', false) ?? 'news', 'distracted', redditNudge());
+  assert.equal(memory.isOpen(), true);
+  assert.equal(memory.close('back'), true, 'back at work: hide it');
+  assert.equal(memory.isOpen(), false);
+  assert.equal(memory.allowTarget(), null);
+});
+
+// The Instant Shield tucks YouTube away and puts the work window back in front, so the very next
+// check finds the user at work. Taking the notice away then hid it the moment it went up (final
+// review, U3): the user never saw why YouTube vanished, nor its "Allow this session".
+test('an Instant Shield notification stays up when the user is back at work', () => {
+  const memory = new NudgeToastMemory();
+  memory.shown(toastTagFor('blocked', false) ?? 'news', 'blocked', youtubeShield());
+  assert.equal(memory.isOpen(), true, '"welcome back" must not pop the hidden pet out');
+  assert.equal(memory.close('back'), false, 'back at work: the notice stays');
+  assert.equal(memory.isOpen(), true);
+  assert.equal(memory.allowTarget(), 'YouTube', '"Allow this session" still works');
+
+  // Also when it replaced a distraction nudge; good news leaves it alone.
+  memory.removed();
+  memory.shown('nudge', 'distracted', redditNudge());
+  memory.shown('nudge', 'blocked', youtubeShield());
+  memory.shown('news', 'done', react({ kind: 'done', task: 'Report', goalMin: 25 }, 'en', () => 0));
+  assert.equal(memory.close('back'), false);
+  assert.equal(memory.allowTarget(), 'YouTube');
+
+  // Answering it (or pausing, stopping, quitting) takes it away.
+  assert.equal(memory.close('answered'), true);
+  assert.equal(memory.isOpen(), false);
+  assert.equal(memory.allowTarget(), null);
+
+  // A newer distraction nudge replaces the notice, and goes when the user is back.
+  memory.shown('nudge', 'blocked', youtubeShield());
+  memory.shown('nudge', 'distracted', redditNudge());
+  assert.equal(memory.close('back'), true);
+});
+
+test('the app treats only "back at work" as back: every other way of closing is an answer', () => {
+  const app = readFileSync(new URL('../src/ui/app.ts', import.meta.url), 'utf8');
+  // The check after every window switch, and "welcome back" (shown or skipped).
+  assert.match(app, /closeNudge: \(\) => closeOpenNudge\('back'\)/);
+  assert.match(app, /if \(event\.kind === 'back' && nudgeToast\.isOpen\(\)\) \{\s*answerNudge\('back'\);/);
+  assert.equal([...app.matchAll(/(?:closeOpenNudge|answerNudge)\('back'\)/g)].length, 3);
 });
