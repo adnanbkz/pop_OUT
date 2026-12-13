@@ -1,6 +1,6 @@
 // The playable simulator must never contradict itself.
 import { test, expect } from '@playwright/test';
-import { SITE, readI18n } from './helpers.mjs';
+import { SITE, readI18n, showStage } from './helpers.mjs';
 
 const timer = (page) => page.textContent('#simTimer');
 
@@ -127,6 +127,7 @@ test('the countdown celebrates at zero instead of silently wrapping (SIT-17)', a
 test('after a nudge the pet walks back to where the visitor dragged it (SIT-17)', async ({ page }) => {
   await page.goto(SITE);
   const pet = page.locator('#desktopPet');
+  await showStage(page);
   const box = await page.locator('#desktopPetBtn').boundingBox();
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();

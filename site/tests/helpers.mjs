@@ -25,6 +25,18 @@ export function watch(page) {
   return seen;
 }
 
+// Brings the whole simulator on screen, just under the sticky header, before a test presses at
+// coordinates (a mouse or a finger outside the window hits nothing). How far down the page the
+// simulator starts depends on the fonts: Linux's wider DejaVu Sans wraps the hero text onto more
+// lines and pushes the pet below the bottom of an 800 px tall window. "instant" skips the page's
+// smooth scrolling, so the positions read next are final.
+export async function showStage(page) {
+  await page.evaluate(() => {
+    const stageTop = document.getElementById('desktopStage').getBoundingClientRect().top + window.scrollY;
+    window.scrollTo({ top: stageTop - document.getElementById('navbar').offsetHeight - 8, behavior: 'instant' });
+  });
+}
+
 export async function setLang(page, lang) {
   await page.click(`.lang-btn[data-lang="${lang}"]`);
   await page.waitForFunction((l) => document.documentElement.lang === l, lang);
