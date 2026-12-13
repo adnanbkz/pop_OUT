@@ -82,7 +82,7 @@ Xcode opens a project. Press ▶ Run, then enable pop_OUT in Safari → Settings
 
 Edit presets, language, timings and pets in **Settings**.
 
-Keyboard: Alt+Shift+O opens pop_OUT, Alt+Shift+K pauses or resumes, and Alt+Shift+P moves to your pet's buttons when it pops out (Esc closes it). You can change them in your browser's extension shortcuts.
+Keyboard: Alt+Shift+O opens pop_OUT, Alt+Shift+K pauses or resumes, and Alt+Shift+G moves to your pet's buttons when it pops out (Esc closes it). On a Mac use Control+Shift+O, K and G. You can change them in your browser's extension shortcuts.
 
 ## How it works
 
@@ -98,7 +98,7 @@ npm run typecheck  # TypeScript checks
 npm test           # unit tests
 npm run test:e2e   # the built extension in a real headless Chromium (Playwright)
 npm run lint:firefox  # Mozilla's addons-linter on the Firefox Add-ons package
-npm run pets       # redraw the built-in pets (needs cwebp from libwebp: brew install webp)
+npm run pets       # redraw the built-in pets (needs cwebp: brew install webp, and Playwright's Chromium: npx playwright install chromium)
 ```
 
 Checks for every change, by folder: `extension/` and `windows/` run `npm ci && npm run typecheck && npm test && npm run build` (the extension's CI also runs `npm run lint:firefox` and `npm run test:e2e`; run `npx playwright install chromium` once first). `desktop/` runs `npm ci && npm test`. `site/` and `demo/` run `npm ci && npm test` from `site/tests` (the first time, `npx playwright install chromium`). Android and iOS have their own commands in their READMEs.

@@ -21,14 +21,14 @@ Android and iOS aren't in this release. They will come through Google Play and t
 
 **Browser extension**
 - **Take me back** in the nudge returns you to your work tab in one click. The nudge can also allow a site for this session, and the popup can add it to your preset.
-- A summary at the end of each session, and your last 7 days in the popup. Only numbers are kept, for 14 days, and **Delete daily totals** in Settings erases them.
-- Keyboard shortcuts: Alt+Shift+O opens pop_OUT, Alt+Shift+K pauses or resumes, and Alt+Shift+P moves to the pet's buttons when it pops out.
+- A summary when you reach your goal, and your last 7 days in the popup. Only numbers are kept, for 14 days, and **Delete daily totals** in Settings erases them.
+- Keyboard shortcuts: Alt+Shift+O opens pop_OUT, Alt+Shift+K pauses or resumes, and Alt+Shift+G moves to the pet's buttons when it pops out (Control+Shift+O, K and G on a Mac).
 - All ten pets, and the pet's message works with screen readers.
 - Time while your computer sleeps no longer counts as focus. Allowed sites can include a port (`localhost:3000`), `*.example.com` or a local folder.
 
 **Windows**
 - A session survives quitting, a crash, a restart or an update: it resumes if pop_OUT opens again within an hour, otherwise it is saved to your statistics. Time while the PC sleeps never counts.
-- Nudges have a fourth answer, **Always allow in {preset}**, and Insights can **Block** a detour or mark it **It's work**.
+- Nudges have a fourth answer, **Always allow in** your preset (for example, *Always allow in Work*), and Insights can **Block** a detour or mark it **It's work**.
 - The tray offers your last three tasks to start again. Started with Windows, pop_OUT waits in the tray.
 - During a presentation or a full-screen game or video, good news waits. With several monitors, the pet walks onto the one you're using.
 - Optional keyboard shortcuts (off by default), and Windows notifications when the desktop pet is hidden.

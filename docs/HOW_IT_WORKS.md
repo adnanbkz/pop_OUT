@@ -37,7 +37,7 @@ listeners and the browser wakes it only when one fires:
 - the "nudge" alarm, set only while you're on a distracting site,
 - the "break-end" alarm, set only during a timed break.
 
-While you're paused, away or waiting, nothing else is scheduled: at most the end of a break.
+While you're paused or away, nothing else is scheduled except the end of a break. On a new tab or a browser page, a nudge that was already counting down stays scheduled.
 
 Each wake does the same small job (`evaluateNow` in `background.ts`):
 
@@ -103,7 +103,7 @@ If a page can't be drawn on (new tab, browser pages, extension stores), a system
 The pet's picture travels inside the message (the background reads its own files), so the extension exposes
 no files to web pages and a website can't detect it. The overlay draws the pet on a canvas, which also works on
 pages that forbid images, and its frame timer runs only while the pet is visible. For screen readers a nudge is an
-alert dialog and other messages are a polite status; Alt+Shift+P (changeable in the browser) moves to the bubble's
+alert dialog and other messages are a polite status; Alt+Shift+G (Control+Shift+G on a Mac; changeable in the browser) moves to the bubble's
 buttons and Esc closes it. When the browser is in the background, reaching the goal or a milestone also shows a
 system notification.
 
