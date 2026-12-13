@@ -230,6 +230,7 @@ const en = {
   // Overlay actions
   ok: 'Got it',
   stateRestoredBackup: 'Your saved data was damaged, so pop_OUT loaded the last good copy.',
+  forgetSaveFailed: 'Couldn’t delete it from disk. pop_OUT will try again.',
   stateResetNotice: 'Your saved data couldn’t be read, so pop_OUT started with default settings. The damaged file was kept in pop_OUT’s data folder (state.corrupt-….json).',
   sessionRestoredNotice: 'Your session picked up where it stopped. Time while pop_OUT was closed didn’t count.',
   sessionRestoredBlockNotice: 'Your session picked up where it stopped, so its network block is going back on: Windows asks for admin rights first. Time while pop_OUT was closed didn’t count.',
@@ -547,6 +548,7 @@ const zh: Record<Key, string> = {
 
   ok: '知道了',
   stateRestoredBackup: '保存的数据已损坏，pop_OUT 已载入上一份完好的副本。',
+  forgetSaveFailed: '未能从磁盘中删除。pop_OUT 会再试一次。',
   stateResetNotice: '无法读取保存的数据，pop_OUT 已使用默认设置启动。损坏的文件已保留在 pop_OUT 的数据文件夹中（state.corrupt-….json）。',
   sessionRestoredNotice: '已从中断处继续你的专注会话。pop_OUT 关闭期间的时间不计入。',
   sessionRestoredBlockNotice: '已从中断处继续你的专注会话，因此会重新开启它的网络拦截：Windows 会先请求管理员权限。pop_OUT 关闭期间的时间不计入。',
@@ -861,6 +863,7 @@ const es: Record<Key, string> = {
 
   ok: 'Entendido',
   stateRestoredBackup: 'Tus datos guardados estaban dañados, así que pop_OUT cargó la última copia buena.',
+  forgetSaveFailed: 'No se pudo borrar del disco. pop_OUT lo volverá a intentar.',
   stateResetNotice: 'No se pudieron leer tus datos guardados, así que pop_OUT empezó con los ajustes por defecto. El archivo dañado se conservó en la carpeta de datos de pop_OUT (state.corrupt-….json).',
   sessionRestoredNotice: 'Tu sesión siguió donde se quedó. El tiempo con pop_OUT cerrado no contó.',
   sessionRestoredBlockNotice: 'Tu sesión siguió donde se quedó, así que su bloqueo de red vuelve a activarse: Windows pide permiso de administrador antes. El tiempo con pop_OUT cerrado no contó.',
@@ -1175,6 +1178,7 @@ const ar: Record<Key, string> = {
 
   ok: 'حسناً',
   stateRestoredBackup: 'كانت بياناتك المحفوظة تالفة، لذا حمّل pop_OUT آخر نسخة سليمة.',
+  forgetSaveFailed: 'تعذّر حذفه من القرص. سيحاول pop_OUT مرة أخرى.',
   stateResetNotice: 'تعذّرت قراءة بياناتك المحفوظة، لذا بدأ pop_OUT بالإعدادات الافتراضية. احتُفظ بالملف التالف في مجلد بيانات pop_OUT ‏(state.corrupt-….json).',
   sessionRestoredNotice: 'استؤنفت جلستك من حيث توقفت. لم يُحتسب الوقت الذي كان فيه pop_OUT مغلقاً.',
   sessionRestoredBlockNotice: 'استؤنفت جلستك من حيث توقفت، لذا سيُعاد تفعيل حجب الشبكة الخاص بها: يطلب Windows صلاحيات المسؤول أولاً. لم يُحتسب الوقت الذي كان فيه pop_OUT مغلقاً.',
@@ -1489,6 +1493,7 @@ const fr: Record<Key, string> = {
 
   ok: 'Compris',
   stateRestoredBackup: 'Tes données enregistrées étaient abîmées : pop_OUT a chargé la dernière copie intacte.',
+  forgetSaveFailed: 'Impossible de l’effacer du disque. pop_OUT réessaiera.',
   stateResetNotice: 'Impossible de lire tes données enregistrées : pop_OUT a démarré avec les réglages par défaut. Le fichier abîmé a été conservé dans le dossier de données de pop_OUT (state.corrupt-….json).',
   sessionRestoredNotice: 'Ta session a repris là où elle s’était arrêtée. Le temps où pop_OUT était fermé n’a pas compté.',
   sessionRestoredBlockNotice: 'Ta session a repris là où elle s’était arrêtée, donc son blocage réseau se réactive : Windows demande d’abord les droits administrateur. Le temps où pop_OUT était fermé n’a pas compté.',

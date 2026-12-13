@@ -145,6 +145,11 @@ function mergeSaved(base: PersistedState, saved: Partial<PersistedState>): Persi
  */
 let pendingForget: { dropDamagedCopies: boolean } | null = null;
 
+/** True while a save after a deletion has not worked yet (the app tries again when it quits). */
+export function forgetSavePending(): boolean {
+  return pendingForget !== null;
+}
+
 export async function savePersistedState(state: PersistedState): Promise<void> {
   if (pendingForget) return savePersistedStateForgetting(state, pendingForget.dropDamagedCopies);
   const json = JSON.stringify(state);

@@ -32,6 +32,7 @@ test('new labels exist in every language, and are translated', () => {
     'shieldUpdating',
     'shieldUpdateCancelled',
     'shieldUpdateFailed',
+    'forgetSaveFailed',
   ];
   for (const key of keys) {
     for (const lang of LANGS) assert.ok(DICT[lang][key].trim(), `${lang}.${key}`);

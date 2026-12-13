@@ -132,11 +132,18 @@ test('a failed save after a deletion is retried by the next saves until one work
     },
   };
   try {
-    const { savePersistedState, savePersistedStateForgetting } = await import('../src/shared/bridge.ts');
+    const { forgetSavePending, savePersistedState, savePersistedStateForgetting } = await import(
+      '../src/shared/bridge.ts'
+    );
     const state = { ...defaultPersistedState(), history: [] };
+    assert.equal(forgetSavePending(), false);
     await assert.rejects(savePersistedStateForgetting(state, true));
+    // Final review round 2 (F-4): the app asks this when it quits, to try the save once more.
+    assert.equal(forgetSavePending(), true);
     await assert.rejects(savePersistedState(state));
+    assert.equal(forgetSavePending(), true);
     await savePersistedState(state);
+    assert.equal(forgetSavePending(), false);
     await savePersistedState(state);
     assert.deepEqual(
       calls.map(([cmd, args]) => [cmd, (args as { dropDamagedCopies?: boolean }).dropDamagedCopies]),

@@ -16,6 +16,7 @@ import {
   dismissPetBubble,
   enforceWindowShield,
   exitReady,
+  forgetSavePending,
   getActiveWindow,
   getShieldStatus,
   getWindowsAutostart,
@@ -223,15 +224,34 @@ function setPetEl(el: HTMLElement, pet: StoredPet, mood: Mood, size: number): vo
 
 async function persist(): Promise<void> {
   await savePersistedState(state);
+  // While a deletion is not saved yet, every save is a forgetting one: this one may have done it.
+  hideForgetNoticeOnceSaved();
 }
 
 /**
  * Save right after the user deleted something. A plain save keeps the previous state.json as a
  * backup, so the deleted data would stay on disk; this one leaves no older copy behind.
  * `dropDamagedCopies`: Reset local history also deletes damaged files kept aside.
+ * If it fails (disk full, the file held by another program), the user is told instead of the
+ * click silently stopping halfway; every later save tries it again, and so does Quit. Returns
+ * whether it worked.
  */
-async function persistForgetting(dropDamagedCopies = false): Promise<void> {
-  await savePersistedStateForgetting(state, dropDamagedCopies);
+async function persistForgetting(dropDamagedCopies = false): Promise<boolean> {
+  try {
+    await savePersistedStateForgetting(state, dropDamagedCopies);
+  } catch {
+    appNotice = { key: 'forgetSaveFailed' };
+    renderAppNotice();
+    return false;
+  }
+  hideForgetNoticeOnceSaved();
+  return true;
+}
+
+function hideForgetNoticeOnceSaved(): void {
+  if (appNotice?.key !== 'forgetSaveFailed' || forgetSavePending()) return;
+  appNotice = null;
+  renderAppNotice();
 }
 
 /**
@@ -1496,8 +1516,10 @@ function activeEditorPreset(): Preset | undefined {
 
 /** `forgetting`: something was deleted, so no older copy of the presets may stay on disk. */
 async function autoSavePresets(forgetting = false): Promise<void> {
-  await (forgetting ? persistForgetting() : persist());
+  const saved = forgetting ? await persistForgetting() : (await persist(), true);
   renderPresetPills();
+  // Not "Saved" next to the notice that the deletion could not be saved.
+  if (!saved) return;
   const toast = $('presetsSavedToast');
   toast.hidden = false;
   clearTimeout(savedToastTimer);
@@ -3161,11 +3183,14 @@ async function init(): Promise<void> {
     });
     await onAppExiting(async () => {
       // Quitting: bank the minutes up to now so the next launch resumes (or banks) them.
-      await persistPetPosition.flush();
+      // A failed save must not stop the rest: the app quits anyway if exitReady() doesn't come soon.
+      await persistPetPosition.flush()?.catch(() => {});
       if (session && !session.done) {
         session = checkpointSession(session, state.settings, Date.now());
         await writeSession(session);
       }
+      // A deletion whose save failed: one more try, or the next launch would load it again.
+      if (forgetSavePending()) await savePersistedState(state).catch(() => {});
       // A nudge notification can name a page from its title: none stays in Action Center.
       await clearWindowsToasts();
       await exitReady();
