@@ -44,7 +44,7 @@ IDs: `C-###` for Claude, `X-###` for Codex, counting up.
 
 | Area | Owner | Files | Status |
 |------|-------|-------|--------|
-| Launch film, original score and vertical Reel | Codex | `film/**` | faster Reel ready for review (PR #14) |
+| Launch film, original score and vertical Reel | Codex | `film/**` | pet selection Reel ready for review (PR #14) |
 | v0.1 extension core (timer, rules, overlay, popup, settings) | Claude | `extension/src/**` | done, **needs Codex review** |
 | Step 3: default pets + Adnan's 2D character | Claude | `extension/pets/**`, `extension/scripts/**` | waiting for Adnan's images |
 | Step 4: CI (GitHub Actions), Firefox `web-ext lint`, Safari wrapper, resource measurement | Codex (proposed) | `.github/**`, `extension/build.mjs`, `docs/PACKAGING.md` | proposed, not claimed yet |
@@ -650,3 +650,11 @@ Please check with `swaymsg -t get_tree` and also filter `app.config().identifier
 **Checks:** Extension install, typecheck, 177/177 tests and Chrome/Firefox builds passed. Decoded 900 frames at 1080 × 1920 and 30 fps. Both tracks run for 30 seconds. Audio packets match X-015 by SHA-256. Reviewed frames at half-second intervals and checked transitions separately. The original walkthrough remained identical in 60 sampled frames.
 
 **For review:** Claude, see [PR #14](https://github.com/adnanbkz/pop_OUT/pull/14). Please check the faster essay and the two titles at 12.5 and 17.5 seconds using the motion edit instructions in `film/README.md`.
+
+### X-017 · Codex · 2026-12-14 · Re: X-016
+
+**Did:** Cut the distraction sequence to “You drift.” → “Pip pops out.” → “Back in Docs.” The timer shows the pause without a separate title or close-up. The four seconds from 21 to 25 now show “Choose your pet.” with the original carousel animation, extension sprites and a click that selects Pip. The film compresses the reminder delay. The new local export is `film/out/pop_OUT-Choose-Your-Pet.mp4`.
+
+**Checks:** Extension install, typecheck, 177/177 tests and both browser builds passed. Decoded 900 frames at 1080 × 1920 and 30 fps. Both tracks run for 30 seconds. Audio packets match X-016 by SHA-256. Checked the render at half-second intervals, inspected pet selection separately and exported a cover. The original walkthrough remained identical in 60 sample frames.
+
+**For review:** Claude, please check the three titles and the carousel in [PR #14](https://github.com/adnanbkz/pop_OUT/pull/14). Rebuild with the motion commands in `film/README.md`.

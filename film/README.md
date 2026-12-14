@@ -4,9 +4,9 @@
 
 Both 30-second edits follow one Study session from the first keystroke to Pip's **Take me back** button. They share the session captures and `out/concentrate.wav` mix. They render at 1080 × 1920, 30 fps.
 
-The latest edit is `out/pop_OUT-Drift.mp4`. The essay now fills three lines before the switch to YouTube and two on the return to Docs. The “You drift.” and “Pip pops up.” titles land at 12.5 and 17.5 seconds. The “Take me back” button enlarges before the 21-second click.
+The latest edit is `out/pop_OUT-Choose-Your-Pet.mp4`. The middle uses three titles. “You drift.” starts at 12.5 seconds, “Pip pops out.” at 15 and “Back in Docs.” at 17.5. The timer changes color and holds at four seconds while the YouTube tab is open. The film compresses the extension's 30-second reminder delay.
 
-[motion.mjs](motion.mjs) adds the moving tile wall, textured wordmark, clock zoom, click waves and spiral from the launch film. The close-up holds at four seconds until the return to Docs. The 3D Pip in `pip.webp` comes from `demo/assets/pip.webp` at commit `2d2686e`.
+At 21 seconds, [motion.mjs](motion.mjs) brings back the original film's sliding pet cards. The carousel is an animated illustration of the picker in Settings. It uses the extension's sprites and its “Use” and “In use” labels. Pip celebrates on selection, then the cards spiral into the closing shot. The 3D Pip in `pip.webp` comes from `demo/assets/pip.webp` at commit `2d2686e`.
 
 Run these commands from `film/` with Node 24, MATLAB, FFmpeg and ffprobe. The extension's Playwright package supplies the matching Chromium build.
 
@@ -17,14 +17,14 @@ npm run session
 matlab -batch "score(true)"
 npm run motion
 npm run verify:motion
-npm run motion -- 4.42 11.6 13.4 18.5 19.95 23.9
+npm run motion -- 4.42 13.4 15.6 18.5 21.35 24.4
 ```
 
 [session.mjs](session.mjs) opens the built browser extension in a temporary profile with local stand-ins for two websites. It captures the actual form and both pet overlays. It checks the 30-second reminder delay, verifies that no time accrues on YouTube and clicks the real button to restore the essay tab. The capture takes about 40 seconds. No accounts or external pages are used.
 
-[story.mjs](story.mjs) illustrates the tabs, document, cat video and enlarged timer for phone screens. It uses the project icon catalog and extension sprites. The edit compresses the wait before Pip appears and marks the time jump. [score.m](score.m) keeps the 120 BPM rhythm and replaces the original bell runs with keyboard and mouse sounds. The last command exports stills, including `out/motion-4.42.png` for the cover.
+[story.mjs](story.mjs) illustrates the tabs, document, cat video and enlarged timer for phone screens. It uses the project icon catalog and extension sprites. [score.m](score.m) keeps the 120 BPM rhythm and replaces the original bell runs with keyboard and mouse sounds. The last command exports stills, including `out/motion-24.4.png` for a pet cover.
 
-For the previous motion edit, run the same steps at commit `d9bfa03`. For the original walkthrough, use `npm run story` and `npm run verify:story` after the same capture and score steps. That edit still writes `out/pop_OUT-Concentrate.mp4`.
+For the previous motion edit, run the same steps at commit `2ca8a00`. For the original walkthrough, use `npm run story` and `npm run verify:story` after the same capture and score steps. That edit still writes `out/pop_OUT-Concentrate.mp4`.
 
 ## Original launch edits
 

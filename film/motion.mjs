@@ -306,10 +306,10 @@ export function choreography({ c, t, group, pet, picture, box, glow, rise, ease,
       [10.37, 'I sat down to write.'],
       [11.24, 'The room was quiet.'],
       [12.11, 'I could hear the rain.'],
-      [22.54, 'It never stopped.'],
-      [23.38, 'And I kept going.'],
+      [18.54, 'It never stopped.'],
+      [19.38, 'And I kept going.'],
     ];
-    const scroll = 116 * ease(22.32, 0.22) + 32 * ease(23.17, 0.21);
+    const scroll = 116 * ease(18.32, 0.22) + 32 * ease(19.17, 0.21);
     c.save();
     box(0, 49, 840, 392, 0);
     c.clip();
@@ -329,46 +329,60 @@ export function choreography({ c, t, group, pet, picture, box, glow, rise, ease,
     }
     c.restore();
   }
-  function pauseCloseup(panel, timer) {
-    // Follow the digits up out of their pill, then put them back before the nudge.
-    const k = ease(15.34, 0.34) * (1 - ease(17.16, 0.41));
-    if (k < 1) {
-      group(X, 882, 1 - 0.42 * k, -0.17 * k, () => group(-X, -882, 1, 0, panel), 1 - k);
-      group(0, 0, 1, 0, timer, 1 - k);
-    }
-    const x = X + 201 * (1 - k),
-      y = 1404 - 386 * k;
-    group(
-      x,
-      y,
-      0.55 + 0.45 * k,
-      0,
-      () => {
-        glow(0, 0, 615, coral, 0.17);
-        const turn = ease(16.42, 0.84);
-        for (let i = 0; i < 60; i++) {
-          group(0, 0, 1, ((i - 60 + 60 * k) * PI) / 30, () => {
-            const long = i % 5 === 0;
-            box(0, -389, 6, long ? 39 : 19, 3, i < turn * 60 ? coral : '#60413e');
+  // The launch carousel advances one card per beat, then lands on Pip.
+  function choosePet(click) {
+    const deck = ['kuma', 'miso', 'byte', 'axo', 'nori', 'kero', 'pip', 'ollie'];
+    const swatches = [mint, gold, '#a9a2ff', '#ffad9d', '#74d9ff', '#fed77b', '#a89aff', white];
+    const center = 1 + [21.39, 21.89, 22.39, 22.89, 23.39].reduce((n, at) => n + ease(at, 0.285), 0);
+    const selected = t >= 24;
+    const hit = exp(-9 * abs(t - 24));
+    const enter = rise(21, 0.33);
+    group(X, 402, 1 + 0.32 * (1 - enter), 0, () => {
+      text('Choose your', 0, -110, 832, white);
+      group(0, 106, spring(21.04, 0.55), 0, () => text('pet.', 0, 0, 396, mint));
+    });
+    glow(X, 1090, 680, swatches[Math.round(center)], 0.14);
+    for (const [i, name] of deck.entries()) {
+      const dx = i - center;
+      if (abs(dx) > 1.65) continue;
+      const p = max(0, 1 - abs(dx));
+      const chosen = name === 'pip' && selected;
+      const size = (0.94 + 0.49 * p) * spring(20.96, 0.68) * (1 - 0.065 * hit * p);
+      group(X + 597 * dx, 1082 - 32 * p, size, dx * 0.115, () => {
+        const focus = easeValue(p);
+        box(0, 0, 440, 478, 76, '#16161a', '#ffffff22', 2);
+        group(0, 0, 1, 0, () => box(0, 0, 440, 478, 76, swatches[i]), focus);
+        if (chosen) box(0, 0, 455, 493, 83, null, mint, 6);
+        pet(0, -32 + 6 * sin(8 * t + i), 356, chosen ? 4 : p > 0.42 ? 1 : 0, name);
+        group(0, 166, 1, 0, () => text(name.toUpperCase(), 0, 0, 25 * name.length, black, true), focus);
+        if (chosen) {
+          group(163, -181, spring(24, 0.5) * 0.8, 0, () => {
+            box(0, 0, 117, 117, 59, black);
+            c.lineWidth = 13;
+            c.lineCap = 'round';
+            c.lineJoin = 'round';
+            c.strokeStyle = mint;
+            c.stroke(check);
           });
         }
-        orb(0, 0, 338, '#563335', 3);
-        c.beginPath();
-        c.arc(0, 0, 338, -PI / 2, -PI / 2 + turn * PI * 2);
-        c.strokeStyle = coral;
-        c.lineWidth = 7;
-        c.stroke();
-        for (const dir of [-1, 1]) {
-          const bounce = spring(15.55 + (dir + 1) * 0.025, 0.55);
-          group(dir * 33, -153, bounce, 0, () => box(0, 0, 41, 95, 13, coral));
-        }
-
-        text('PAUSED', 0, 169, 216, coral, true);
+      });
+    }
+    const useY = 1500;
+    group(
+      X,
+      useY,
+      1 - 0.09 * hit,
+      0,
+      () => {
+        box(0, 0, 322, 102, 51, selected ? mint : white);
+        text(selected ? 'In use' : 'Use', 0, 0, selected ? 147 : 93, black);
       },
-      k,
+      rise(21.1, 0.36),
     );
-    text('00:04', x, y + 12 * k, 280 + 228 * k, coral, true);
-    group(0, 0, 1, 0, () => text('00:04', x, y + 12 * k, 280 + 228 * k, white, true), k);
+    click(X + 68, useY + 8, 24, 500, 164);
+  }
+  function easeValue(p) {
+    return p * p * (3 - 2 * p);
   }
   function cardStack() {
     const fade = rise(5, 0.3) * (1 - ease(5.55, 0.93));
@@ -443,7 +457,7 @@ export function choreography({ c, t, group, pet, picture, box, glow, rise, ease,
     punch,
     lure,
     fastEssay,
-    pauseCloseup,
+    choosePet,
     cardStack,
     firstLine,
     headline,

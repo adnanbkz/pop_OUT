@@ -352,17 +352,23 @@ function cats() {
   box(-438 + w, 149, 23, 23, 12, '#ff314c');
   text('10 Hours of Cats Knocking Over Cups', 0, 209, 743);
 }
+// The motion cut gives four seconds of the walkthrough to the pet carousel.
+const pipAt = motion ? 15 : 17.5;
+const returnAt = motion ? 17.5 : 21;
 function browser() {
-  const off = t >= 14 && t < 21;
+  const off = t >= 14 && t < returnAt;
 
   const active = off ? 1 : 0;
-  const dim = t >= 17.5 && t < 21 ? ease(17.5, 0.3) : t >= 21 ? 1 - ease(21, 0.36) : 0;
+  const dim =
+    t >= pipAt && t < returnAt ? ease(pipAt, 0.3) : t >= returnAt ? 1 - ease(returnAt, 0.36) : 0;
   const y = 882;
   const push = motion
-    ? 0.034 * sin(PI * ease(10, 4)) + 0.036 * sin(PI * ease(14, 3.5)) + 0.03 * sin(PI * ease(21, 4))
+    ? 0.034 * sin(PI * ease(10, 4)) +
+      0.036 * sin(PI * ease(14, 3.5)) +
+      0.03 * sin(PI * ease(returnAt, 3.5))
     : 0;
   const dolly = motion
-    ? 0.078 * (ease(11, 0.31) - ease(12.17, 0.32) + ease(22.42, 0.38) - ease(24.18, 0.32))
+    ? 0.078 * (ease(11, 0.31) - ease(12.17, 0.32) + ease(18.42, 0.38) - ease(20.18, 0.32))
     : 0;
   group(X, y + 355 * dolly, 1 - 0.045 * dim + push + dolly, -0.63 * push, () => {
     box(0, 0, 886, 655, 49, '#16171c', '#494b53', 3);
@@ -389,38 +395,30 @@ function browser() {
   if (motion && t < 14) fx.lure();
   if (t < 14.4) click(854, y - 253, 14, 301, 426);
 }
-function timer(showDigits = true) {
-  const off = t >= 14 && t < 21;
-  const count = floor(min(4, t - 10) + max(0, t - 21));
+function timer() {
+  const off = t >= 14 && t < returnAt;
+  const count = floor(min(4, t - 10) + max(0, t - returnAt));
   const col = off ? coral : mint;
-  const impact = exp(-6 * abs(t - (t < 18 ? 14 : 21)));
-  group(X, 1404, 1 + 0.065 * impact + 0.095 * sin(PI * ease(15.85, 1.52)), 0, () => {
+  const impact = exp(-6 * abs(t - (t < (motion ? 16 : 18) ? 14 : returnAt)));
+  group(X, 1404, 1 + 0.065 * impact + (motion ? 0 : 0.095 * sin(PI * ease(15.85, 1.52))), 0, () => {
     glow(0, 0, 412, col, 0.09);
     box(0, 0, 789, 202, 101, '#11161b', col, 3);
     pet(-291, 0, 143, off ? 3 : 1);
     text('Focus time', -92, -26, 192, white);
     text(off ? 'PAUSED' : 'RUNNING', -112, 33, off ? 141 : 167, col, true);
-    if (showDigits) text('00:0' + count, 201, 0, 280, col, true);
+    text('00:0' + count, 201, 0, 280, col, true);
   });
 }
 function walkthrough() {
-  const off = t >= 14 && t < 21;
-  const nudge = t >= 17.5 && t < 21;
-  const back = t >= 21;
+  const off = t >= 14 && t < returnAt;
+  const nudge = t >= pipAt && t < returnAt;
+  const back = t >= returnAt;
   const k = rise(10, 0.32);
   glow(540, 867, 720, off ? coral : mint, 0.1);
-  if (motion && t >= 12.5 && t < 14) fx.punch('You', 'drift.', 12.5, 340, 505, white);
-  else if (motion && t >= 15.5 && t < 16.5) {
-    heading('The timer', 308, 617, white, 15.46);
-    heading('pauses.', 452, 538, coral, 15.54);
-  } else if (motion && t >= 16.5 && t < 17.5) {
-    fx.punch('30 seconds', 'later…', 16.5, 777, 502, coral);
-  } else if (motion && nudge) {
-    if (t < 19.5) fx.punch('Pip pops', 'up.', 17.5, 660, 273, mint);
-    else fx.punch('Take me', 'back.', 19.5, 594, 485, mint);
-  } else if (motion && back) {
-    if (t < 22.5) fx.punch('Back in', 'Docs.', 21, 518, 512, white);
-    else fx.punch('Time', 'resumes.', 22.5, 396, 730, mint);
+  if (motion && t >= 12.5) {
+    if (back) fx.punch('Back in', 'Docs.', returnAt, 518, 512, white);
+    else if (nudge) fx.punch('Pip pops', 'out.', pipAt, 660, 360, mint);
+    else fx.punch('You', 'drift.', 12.5, 340, 505, white);
   } else if (!off && !back) {
     heading('Google Docs is', 300, 803, white, 10);
     heading('on your Study list.', 445, 823, mint, 10.11);
@@ -439,23 +437,16 @@ function walkthrough() {
     heading('Back in Docs.', 311, 753, white, 21);
     heading('Time resumes.', 448, 786, mint, 21.15);
   }
-  if (motion && t > 15.34 && t < 17.57)
-    fx.pauseCloseup(
-      () => panel(k, back, nudge),
-      () => timer(false),
-    );
-  else {
-    panel(k, back, nudge);
-    if (motion) timer();
-  }
+  panel(k, back, nudge);
+  if (motion) timer();
 }
 function panel(k, back, nudge) {
   group(X, 882, 1 + 0.38 * (1 - k), 0, () => group(-X, -882, 1, 0, browser), k);
   if (!motion) timer();
   if (nudge || back) {
-    const start = back ? 21.18 : 17.5;
+    const start = back ? returnAt + 0.18 : pipAt;
     const enter = motion ? spring(start, 0.61) : rise(start, 0.36),
-      hide = back ? ease(22.31, 0.27) : 0;
+      hide = back ? ease(motion ? 18.31 : 22.31, 0.27) : 0;
     const width = 1005;
     group(
       X,
@@ -467,9 +458,16 @@ function panel(k, back, nudge) {
         if (nudge) {
           const x = ((button.x - 220) * width) / 440,
             y = ((button.y - 117) * width) / 440;
-          group(x, y, 1, 0, () => box(0, 0, 263, 85, 50, null, mint, 6), rise(19, 0.35));
+          group(
+            x,
+            y,
+            1,
+            0,
+            () => box(0, 0, 263, 85, 50, null, mint, 6),
+            rise(motion ? 15.84 : 19, 0.35),
+          );
           if (motion) {
-            const zoom = ease(19.34, 0.33) * (1 - ease(20.71, 0.29));
+            const zoom = ease(16.08, 0.33) * (1 - ease(returnAt - 0.29, 0.29));
             group(
               x + 67 * zoom,
               y + 5 * zoom,
@@ -483,7 +481,7 @@ function panel(k, back, nudge) {
               min(1, zoom * 6),
             );
           }
-          click(x + 54, y + 9, 21, 418, 415);
+          click(x + 54, y + 9, returnAt, 418, 415);
         }
       },
       1 - hide,
@@ -528,12 +526,11 @@ function motionFrame() {
   else if (t < 10) {
     fx.cardStack();
     setup();
-  } else if (t < 25) {
-    const sweep = ease(24.53, 0.48);
-    group(X, 960, 1 - sweep, sweep * 1.82, () => group(-X, -960, 1, 0, walkthrough));
-    for (const beat of [14, 21]) {
+  } else if (t < 21) {
+    walkthrough();
+    for (const beat of [14, returnAt]) {
       if (t < beat || t > beat + 0.85) continue;
-      const back = beat === 21;
+      const back = beat === returnAt;
       const ox = back ? X + ((button.x - 220) * 1005) / 440 + 54 : 854;
       const oy = back ? 880 + ((button.y - 117) * 1005) / 440 + 9 : 629;
       fx.wave(ox, oy, beat, back ? mint : coral, () => {
@@ -544,12 +541,19 @@ function motionFrame() {
         t = now;
       });
     }
+  } else if (t < 25) {
+    const sweep = ease(24.53, 0.48);
+    group(X, 960, 1 - sweep, sweep * 1.82, () => group(-X, -960, 1, 0, () => fx.choosePet(click)));
   } else if (t < 27) {
     const exit = ease(26.8, 0.2);
     group(X, 700, 1 + exit * 3.4, exit * 0.28, () => group(-X, -700, 1, 0, takeaway), 1 - exit);
   } else brand();
   if (t > 4.04 && t < 5.24) fx.clockDive();
   if (t > 9.56 && t < 10.17) fx.startPortal();
+  if (abs(t - 21) < 0.16) {
+    const d = t - 21;
+    group(X - d * 11300, 960, 1, -0.28, () => box(0, 0, 1870 * exp(-abs(d) * 17), 2400, 0, mint));
+  }
   if (t > 24.49 && t < 25.5) fx.vortex();
 }
 export function frame(ctx, time) {
