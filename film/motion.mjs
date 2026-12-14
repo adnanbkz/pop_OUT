@@ -1,0 +1,394 @@
+// Alternate choreography for the same walkthrough. All timing is in seconds.
+import { loadImage, Path2D } from '@napi-rs/canvas';
+import { material, shape, rand } from './type.mjs';
+
+const { PI, sin, cos, abs, min, max, floor, exp } = Math;
+const X = 540,
+  Y = 960,
+  mint = '#5de7d3',
+  white = '#faf9f6',
+  black = '#060609',
+  gold = '#fbbf24',
+  coral = '#ff8d78';
+const colors = [mint, coral, gold, '#ad9dff', white];
+const tiles = [
+  'byte',
+  'study',
+  'miso',
+  'running',
+  'axo',
+  'Google Docs',
+  'nori',
+  'stopped',
+  'pip',
+  'kuma',
+  'study',
+  'back',
+  'ollie',
+  'YouTube',
+  'miso',
+  'running',
+  'kero',
+  'byte',
+  'study',
+  'pip',
+  'miso',
+];
+const pets = ['miso', 'pip', 'kero', 'axo', 'byte', 'nori', 'kuma', 'ollie'];
+const glyphs = [...'pop_OUT'].map((letter, i) => {
+  const g = shape(letter);
+  return { letter, ...g, face: material(letter, Math.round(2 * g.w), i) };
+});
+const span = glyphs.reduce((sum, g) => sum + g.w, 60);
+const chrome = material('The lost skill', 1050, 0);
+const surfaces = [9, 7, 8].map((i) => material('time counts.', 1350, i));
+const clockFace = new Path2D('M0 -55 A55 55 0 1 1 -0.01 -55 M0 -32 V0 L24 14');
+const check = new Path2D('M-42 -2 L-12 30 L45 -33');
+const page = new Path2D('M-34 -47 H34 V47 H-34 Z M-12 -17 H13 M-12 5 H13 M-12 26 H4');
+const keys = ['running', 'stopped', 'back'];
+export async function prepare(art) {
+  art.hero = await loadImage('pip.webp');
+  for (const name of pets)
+    if (!art[name]) art[name] = await loadImage('../extension/pets/' + name + '/sprites.webp');
+  for (const name of keys) art[name] = await loadImage('out/session/' + name + '.png');
+}
+export function choreography({ c, t, group, pet, picture, box, glow, rise, ease, spring, text, art }) {
+  function surface(face, x, y, w) {
+    const scale = w / (face.width - 110);
+    c.drawImage(
+      face,
+      x - (face.width * scale) / 2,
+      y - (face.height * scale) / 2,
+      face.width * scale,
+      face.height * scale,
+    );
+  }
+  function headline(word, y, w, color, at) {
+    // Wipe on in staggered vertical bands, with short, springy arrivals.
+    const h = (shape(word).h * w) / shape(word).w;
+    const sign = color === white ? -1 : 1;
+    if (t >= at + 0.48) {
+      text(word, X, y, w, color);
+      return;
+    }
+    if (t < at) return;
+    for (let i = 0; i < 6; i++) {
+      const index = sign < 0 ? i : 5 - i;
+      const start = at + 0.016 * index;
+      const p = rise(start, 0.34);
+      const bump = sin(p * PI) * 0.035;
+      if (p === 0) continue;
+      c.save();
+      box(X + ((i - 2.5) * w) / 6, y, w / 6 + 1, h + 20, 0);
+      c.clip();
+      group(X, y + sign * (1 - p) * (h + 28), 1 + bump, 0, () => text(word, 0, 0, w, color));
+      c.restore();
+    }
+  }
+  function firstLine() {
+    const k = rise(-0.08, 0.58),
+      finish = ease(0.52, 0.36);
+    group(0, -186, 1 + 0.32 * (1 - k), -0.1 * (1 - k), () => {
+      text('The lost skill', 0, 0, 662);
+      if (finish < 1) group(0, 0, 1, 0, () => surface(chrome, 0, 0, 662), 1 - finish);
+    });
+  }
+  function lockup(y, width, enter) {
+    const end = t >= 27;
+    const settle = ease(enter + (end ? 1.09 : 0.72), 0.31);
+    group(X, y, width / span, 0, () => {
+      let left = -span / 2;
+      glyphs.forEach((g, i) => {
+        const start = enter + i * (end ? 0.05 : 0.024);
+        const p = rise(start, end ? 0.42 : 0.335),
+          q = 1 - p;
+        const x = left + g.w / 2;
+        left += g.w + 10;
+        const a = i * 2.39 + 0.38;
+        group(
+          x + q * 702 * cos(a),
+          g.y + 80 + q * 1120 * sin(a),
+          1 + 0.8 * q,
+          2.7 * q * sin(i * 3 + 0.4),
+          () => {
+            c.scale(0.34 + 0.66 * p, 1);
+            if (settle < 1) surface(g.face, 0, 0, g.w);
+            group(0, 0, 1, 0, () => text(g.letter, 0, 0, g.w, i === 3 ? mint : white), settle);
+          },
+          min(1, p * 2),
+        );
+      });
+    });
+  }
+  function wallTile(i) {
+    const name = tiles[i % tiles.length],
+      mascot = pets.includes(name),
+      app = name === 'Google Docs' || name === 'YouTube';
+    box(0, 0, 365, 293, 33, mascot ? colors[i % 5] : app ? '#22252d' : '#111827', '#ffffff35');
+    c.clip();
+    if (mascot) {
+      if (name === 'pip') picture('hero', 0, 20 + 10 * cos(t * 9), 288);
+      else pet(0, 6 + 12 * sin(t * 9 + i), 277, 1 + (floor(t * 2 + i) % 2), name);
+    } else if (app) picture(name, 0, 0, 197);
+    else picture(name, 0, 34 + 63 * sin(4 * t + i), 384);
+  }
+  function wall(opening, brand) {
+    const appear = ease(2.84, 0.39),
+      zoom = ease(3.38, 0.33);
+    if (appear < 1) {
+      for (const side of [-1, 1]) {
+        group(X, Y + side * appear * 1050, 1 + 0.1 * appear, side * appear * 0.08, () => {
+          box(0, side * 610, 1500, 1221, 0);
+          c.clip();
+          group(-X, -Y, 1, 0, opening);
+        });
+      }
+    }
+    group(
+      X,
+      Y,
+      (0.035 + 0.965 * appear) * (1 + zoom * 1.8),
+      -0.2 + 0.22 * appear + 0.11 * zoom,
+      () => {
+        for (let j = 0; j < 7; j++)
+          for (let i = -1; i <= 3; i++) {
+            const id = j * 3 + ((i + 3) % 3);
+            const drift = (t - 3.39) * (j % 2 ? -1 : 1) * 394;
+            group((i - 1) * 385 + drift, (j - 3) * 313, 1, 0.39 * (1 - appear) * sin(id * 14), () =>
+              wallTile(id),
+            );
+          }
+      },
+      1 - ease(3.39, 0.31),
+    );
+    if (t >= 3.44) group(0, 0, 1, 0, brand, rise(3.44, 0.22));
+  }
+  function orb(x, y, r, col, w) {
+    c.beginPath();
+    c.arc(x, y, r, 0, PI * 2);
+    c.strokeStyle = col;
+    c.lineWidth = w;
+    c.stroke();
+  }
+  function clockDive() {
+    const zoom = ease(4.67, 0.445);
+    const alpha = 1 - ease(4.98, 0.24);
+    group(
+      X,
+      1543 - 583 * zoom,
+      1 + 19 * zoom ** 3,
+      0,
+      () => {
+        for (let i = 0; i < 3; i++) {
+          group(
+            (i - 1) * 201,
+            0,
+            0.72 * spring(4.04 + [0, 0.14, 0.07][i], 0.59),
+            0.13 * (i - 1) * cos(t * 6),
+            () => {
+              const g = c.createLinearGradient(-57, -95, 54, 112);
+              g.addColorStop(0, '#44444b');
+              g.addColorStop(0.55, '#1c1c22');
+              g.addColorStop(1, '#0e0e11');
+              box(0, 8, 212, 212, 57, '#25272c');
+              box(0, 0, 212, 212, 57, g, '#70717a', 3);
+              c.lineWidth = 12;
+              c.lineJoin = c.lineCap = 'round';
+              c.strokeStyle = [gold, mint, coral][i];
+              c.stroke([page, clockFace, check][i]);
+            },
+          );
+        }
+      },
+      alpha,
+    );
+  }
+  function vortex() {
+    const u = (t - 24.49) / 1.01;
+    for (let i = 0; i < 48; i++) {
+      const p = min(1, max(0, 1.39 * u - 0.37 * rand(i)));
+      const a = i * 2.39 + p * 6.4,
+        r = (1200 + rand(i + 8) * 630) * (1 - p) ** 1.72;
+      group(X + r * cos(a), 960 + r * sin(a) - 265 * p, 0.96 * (1 - p), a + PI / 2, () => {
+        if (i % 3 === 0) wallTile(i);
+        else if (i % 3 === 1) pet(0, 0, 302, 4, pets[i % pets.length]);
+        else box(0, 0, 119, 25, 11, colors[i % 5]);
+      });
+    }
+  }
+  // Concentric rings trace the click. The previous panel is clipped away inside them.
+  function wave(x, y, at, color, oldPanel) {
+    const p = rise(at, 0.68);
+    if (p < 1) {
+      c.save();
+      c.beginPath();
+      c.rect(-500, -600, 2300, 3300);
+      c.moveTo(x + 1600 * p, y);
+      c.arc(x, y, 1600 * p, 0, PI * 2);
+      c.clip('evenodd');
+      oldPanel();
+      c.restore();
+    }
+    for (let i = 0; i < 3; i++) {
+      const r = rise(at + i * 0.055, 0.73) * 1670;
+      if (r <= 0 || r >= 1650) continue;
+      group(
+        x,
+        y,
+        1,
+        0,
+        () => {
+          for (const [w, opacity] of [
+            [85, 0.035],
+            [44, 0.08],
+            [20, 0.17],
+            [i === 0 ? 10 : 4, 1],
+          ]) {
+            group(0, 0, 1, 0, () => orb(0, 0, r, w === 10 ? white : color, w), opacity);
+          }
+        },
+        1 - ease(at + 0.31, 0.46),
+      );
+    }
+  }
+  function startPortal() {
+    const k = ease(9.56, 0.43);
+    group(
+      X,
+      1355 - k * 395,
+      1,
+      0,
+      () => {
+        for (let j = 0; j < 3; j++) {
+          const s = max(0, min(1, k * 1.6 - 0.29 * j));
+          if (s > 0)
+            box(0, 0, 738 + (1800 - 738) * s, 109 + 2240 * s, 54 + 810 * s, [mint, white, black][j]);
+        }
+      },
+      1 - ease(9.98, 0.19),
+    );
+  }
+  function pauseCloseup(panel, timer) {
+    // Follow the digits up out of their pill, then put them back before the nudge.
+    const k = ease(15.71, 0.42) * (1 - ease(17.16, 0.41));
+    if (k < 1) {
+      group(X, 882, 1 - 0.42 * k, -0.17 * k, () => group(-X, -882, 1, 0, panel), 1 - k);
+      group(0, 0, 1, 0, timer, 1 - k);
+    }
+    const x = X + 201 * (1 - k),
+      y = 1404 - 386 * k;
+    group(
+      x,
+      y,
+      0.55 + 0.45 * k,
+      0,
+      () => {
+        glow(0, 0, 615, coral, 0.17);
+        const turn = ease(16, 1.26);
+        for (let i = 0; i < 60; i++) {
+          group(0, 0, 1, ((i - 60 + 60 * k) * PI) / 30, () => {
+            const long = i % 5 === 0;
+            box(0, -389, 6, long ? 39 : 19, 3, i < turn * 60 ? coral : '#60413e');
+          });
+        }
+        orb(0, 0, 338, '#563335', 3);
+        c.beginPath();
+        c.arc(0, 0, 338, -PI / 2, -PI / 2 + turn * PI * 2);
+        c.strokeStyle = coral;
+        c.lineWidth = 7;
+        c.stroke();
+        for (const dir of [-1, 1]) {
+          const bounce = spring(15.94 + (dir + 1) * 0.025, 0.55);
+          group(dir * 33, -153, bounce, 0, () => box(0, 0, 41, 95, 13, coral));
+        }
+
+        text('PAUSED', 0, 169, 216, coral, true);
+      },
+      k,
+    );
+    text('00:04', x, y + 12 * k, 280 + 228 * k, coral, true);
+    group(0, 0, 1, 0, () => text('00:04', x, y + 12 * k, 280 + 228 * k, white, true), k);
+  }
+  function cardStack() {
+    const fade = rise(5, 0.3) * (1 - ease(5.55, 0.93));
+    if (fade <= 0) return;
+    for (let i = 4; i > 0; i--) {
+      const p = rise(5 + 0.026 * i, 0.47);
+      group(
+        X + sin(i * 4.3) * i * 23 * fade,
+        1090 + 690 * (1 - p) + i * 24,
+        p * 0.97,
+        i * 0.055 * (i % 2 ? -1 : 1) * fade,
+        () => {
+          box(0, 0, 760, 886, 48, '#111722', '#5f6372', 3);
+          c.clip();
+          picture(i % 2 ? 'running' : 'study', 0, 0, 755);
+        },
+        fade,
+      );
+    }
+  }
+  function payoff() {
+    const local = (t - 25.18) / 0.46;
+    const index = min(2, max(0, floor(local)));
+    const u = local - index;
+    headline('time counts.', 1335, 837, mint, 25.19);
+    if (local < 0.22 || t > 26.88) return;
+    const swipe = index ? rise(25.18 + 0.46 * index, 0.23) : rise(25.3, 0.28);
+    group(
+      X,
+      1335,
+      1,
+      0,
+      () => {
+        if (index && swipe < 1) {
+          c.save();
+          box(490 * swipe, 0, 980 * (1 - swipe), 370, 0);
+          c.clip();
+          surface(surfaces[index - 1], 0, 0, 837);
+          c.restore();
+        }
+        c.save();
+        box(-490 + 490 * swipe, 0, 980 * swipe, 370, 0);
+        c.clip();
+        surface(surfaces[index], 0, 0, 837);
+        c.restore();
+        for (let i = 0; i < 27; i++) {
+          const x = rand(i) * 910 - 455;
+          const y = 134 + rand(i + 3) * 177 * u + 42 * rand(i + 4);
+          group(
+            x,
+            y,
+            rand(i + 1) * 0.52 + 0.22,
+            i + u * 2,
+            () => {
+              if (!index) {
+                for (let j = 0; j < 8; j++) {
+                  c.rotate(PI / 4);
+                  box(0, 16, 14, 24, 7, i % 2 ? white : coral);
+                }
+                box(0, 0, 16, 16, 8, gold);
+              } else if (index === 1) box(0, 0, 24, 24, 12, '#72d6fc');
+              else box(0, 0, 27, 16, 3, '#ccc8ba');
+            },
+            sin(u * PI),
+          );
+        }
+      },
+      1 - ease(26.56, 0.29),
+    );
+  }
+  return {
+    pauseCloseup,
+    cardStack,
+    firstLine,
+    headline,
+    lockup,
+    wall,
+    clockDive,
+    vortex,
+    wave,
+    startPortal,
+    payoff,
+  };
+}

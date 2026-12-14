@@ -17,6 +17,8 @@
     "verify:reel": "node verify.mjs --reel",
     "session": "node session.mjs",
     "story": "node render.mjs --story",
-    "verify:story": "node verify.mjs --story"
+    "verify:story": "node verify.mjs --story",
+    "motion": "node render.mjs --motion",
+    "verify:motion": "node verify.mjs --motion"
   }
 }

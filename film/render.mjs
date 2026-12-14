@@ -3,19 +3,21 @@ import { writeFileSync } from 'node:fs';
 import { once } from 'node:events';
 import { spawn } from 'node:child_process';
 
-import { width as w, height as h, output, reel, story } from './format.mjs';
+import { width as w, height as h, output, reel, story, motion } from './format.mjs';
 const { frame } = await import(story ? './story.mjs' : './film.mjs');
 const fps = 30;
 const canvas = createCanvas(w, h),
   c = canvas.getContext('2d');
 const sample = createCanvas(w, h),
   sc = sample.getContext('2d');
-const args = process.argv.slice(2).filter((arg) => arg !== '--reel' && arg !== '--story');
+const args = process.argv
+  .slice(2)
+  .filter((arg) => arg !== '--reel' && arg !== '--story' && arg !== '--motion');
 if (args.length) {
   for (const stamp of args) {
     frame(c, +stamp);
     writeFileSync(
-      (story ? 'out/story-' : reel ? 'out/reel-' : 'out/') + stamp + '.png',
+      (motion ? 'out/motion-' : story ? 'out/story-' : reel ? 'out/reel-' : 'out/') + stamp + '.png',
       canvas.toBuffer('image/png'),
     );
   }

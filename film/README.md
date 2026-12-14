@@ -2,7 +2,9 @@
 
 ## The lost skill · vertical walkthrough
 
-The current 30-second Reel follows one Study session from the first keystroke to Pip's **Take me back** button. It writes `out/pop_OUT-Concentrate.mp4` at 1080 × 1920, 30 fps. It leaves the two earlier exports alone.
+Both 30-second edits follow one Study session from the first keystroke to Pip's **Take me back** button. They share the script, session captures and `out/concentrate.wav` mix. They render at 1080 × 1920, 30 fps.
+
+The latest edit is `out/pop_OUT-Concentrate-Motion.mp4`. [motion.mjs](motion.mjs) adds the moving tile wall, textured wordmark, clock zoom, click waves and spiral from the launch film. The close-up holds at four seconds until the return to Docs. The 3D Pip in `pip.webp` comes from `demo/assets/pip.webp` at commit `2d2686e`.
 
 Run these commands from `film/` with Node 24, MATLAB, FFmpeg and ffprobe. The extension's Playwright package supplies the matching Chromium build.
 
@@ -11,14 +13,16 @@ Run these commands from `film/` with Node 24, MATLAB, FFmpeg and ffprobe. The ex
 npm ci
 npm run session
 matlab -batch "score(true)"
-npm run story
-npm run verify:story
-npm run story -- 4.5 9.5 14.5 20.95 24.7
+npm run motion
+npm run verify:motion
+npm run motion -- 4.42 9.5 14.5 20.95 24.7
 ```
 
 [session.mjs](session.mjs) opens the built browser extension in a temporary profile with local stand-ins for two websites. It captures the actual form and both pet overlays. It checks the 30-second reminder delay, verifies that no time accrues on YouTube and clicks the real button to restore the essay tab. The capture takes about 40 seconds. No accounts or external pages are used.
 
-[story.mjs](story.mjs) illustrates the tabs, document, cat video and enlarged timer for phone screens. It uses the project icon catalog and extension sprites. The edit compresses the wait before Pip appears and marks the time jump. [score.m](score.m) keeps the 120 BPM rhythm and replaces the original bell runs with keyboard and mouse sounds. The last command exports stills, including `out/story-4.5.png` for the cover.
+[story.mjs](story.mjs) illustrates the tabs, document, cat video and enlarged timer for phone screens. It uses the project icon catalog and extension sprites. The edit compresses the wait before Pip appears and marks the time jump. [score.m](score.m) keeps the 120 BPM rhythm and replaces the original bell runs with keyboard and mouse sounds. The last command exports stills, including `out/motion-4.42.png` for the cover.
+
+For the previous walkthrough, use `npm run story` and `npm run verify:story` after the same capture and score steps. That edit still writes `out/pop_OUT-Concentrate.mp4`.
 
 ## Original launch edits
 
