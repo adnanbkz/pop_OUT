@@ -1,4 +1,5 @@
-function score()
+function score(story)
+if nargin<1, story=false; end
 % 15 bars of original synth, percussion and picture cues. No sample files.
 fs=48000;
 mix=zeros(30*fs,2);
@@ -50,23 +51,40 @@ for b=0:14
             put(2*b+note(1),.39*tanh(v*1.6).*(1-exp(-130*t)).*fade(t,.04).*exp(-t*2),0);
         end
     end
-    if ismember(b,[1 2 3 6 7 9 10 11 12])
+    if ~story && ismember(b,[1 2 3 6 7 9 10 11 12])
         for note=[.25 .63 1.125 1.75; 3 5 4 2]
             bell(2*b+note(1),chords(r,note(2))+12,.145,(-1)^note(2)*.34);
         end
     end
 end
-% Individual letter plops, mouse switches and finger contacts
-for j=0:6
-    pop(.11*j,[50 57 60 64 65 69 72],j+1,.25,j/4-.75);
+if story
+    % Unpitched keyboard and mouse transients replace the pitched UI sequence.
+    for a=[5.65:.078:6.76 10.37:.145:13.12 22.54:.12:24.49]
+        t=time(.055);
+        key=filter(.3,[1 -.7],randn(size(t)));
+        put(a,.102*key.*exp(-t*143),.34*sin(97*a));
+        put(a+.026,.041*flipud(key).*exp(-t*181),-.1);
+    end
+    for a=[2 5 7.5 9.5 14 17.5 21 25 27]
+        t=time(.07);
+        put(a,.14*randn(size(t)).*exp(-175*t)+.21*sin(2*pi*138*t).*exp(-66*t),0);
+        put(a+.035,.09*randn(size(t)).*exp(-168*t),.15);
+    end
+    sweeps=[2 3.5 5 10 14 17.5 21 25 27];
+else
+    % Individual letter plops, mouse switches and finger contacts
+    for j=0:6
+        pop(.11*j,[50 57 60 64 65 69 72],j+1,.25,j/4-.75);
+    end
+    for a=[3 3.5 4.5 5 5.25 5.5 8.5 9.5 12 17:.5:18.5 19:.5:20.5 21 21.5 22 23 25 27 28]
+        t=time(.065);
+        put(a,.21*randn(size(t)).*exp(-t*185)+.36*sin(2*pi*680*t).*exp(-t*110),0);
+        put(a+.031,.12*randn(size(t)).*exp(-t*175),.2);
+        pop(a, [62 65 69 72],1+mod(round(2*a),4),.23,.3*sin(a));
+    end
+    sweeps=[1.75 3 4.5 7 9.5 12 14.5 16 19 21 23 25 27 28];
 end
-for a=[3 3.5 4.5 5 5.25 5.5 8.5 9.5 12 17:.5:18.5 19:.5:20.5 21 21.5 22 23 25 27 28]
-    t=time(.065);
-    put(a,.21*randn(size(t)).*exp(-t*185)+.36*sin(2*pi*680*t).*exp(-t*110),0);
-    put(a+.031,.12*randn(size(t)).*exp(-t*175),.2);
-    pop(a, [62 65 69 72],1+mod(round(2*a),4),.23,.3*sin(a));
-end
-for a=[1.75 3 4.5 7 9.5 12 14.5 16 19 21 23 25 27 28]
+for a=sweeps
     len=.34+.32*ismember(a,[3 7 16 19 27]);
     t=time(len+.48);
     for p=[-1 1]
@@ -77,20 +95,24 @@ for a=[1.75 3 4.5 7 9.5 12 14.5 16 19 21 23 25 27 28]
     t=time(.65);
     put(a,.44*sin(2*pi*(37*t+2*(1-exp(-20*t)))).*exp(-7*t),0);
 end
-for j=0:3
-    keys=[62 65 69 74];
-    bell(17+.5*j,keys(j+1),.32,j/2-.75);
-end
-for a=[12 14.5 27.97]
-    keys=[62 69 74 77 81];
-    for j=1:5
-        bell(a+.075*(j-1),keys(j),.25,(-1)^j*.42);
+if ~story
+    for j=0:3
+        keys=[62 65 69 74];
+        bell(17+.5*j,keys(j+1),.32,j/2-.75);
+    end
+    for a=[12 14.5 27.97]
+        keys=[62 69 74 77 81];
+        for j=1:5
+            bell(a+.075*(j-1),keys(j),.25,(-1)^j*.42);
+        end
     end
 end
 % Delay and soft clipping, then end on the logo's decay
 mix=mix+.14*circshift([mix(1:end-18000,[2 1]); zeros(18000,2)],18000);
 mix=.91*tanh(1.34*mix).*fade(time(30),.45);
-audiowrite(fullfile('out','score.wav'),mix,fs,'BitsPerSample',24);
+file='score.wav';
+if story, file='concentrate.wav'; end
+audiowrite(fullfile('out',file),mix,fs,'BitsPerSample',24);
 fprintf('%.2f seconds. Peak %.3f, RMS %.3f\n',size(mix,1)/fs,max(abs(mix(:))),sqrt(mean(mix(:).^2)));
     function x=time(d)
         x=(0:round(fs*d)-1)'/fs;

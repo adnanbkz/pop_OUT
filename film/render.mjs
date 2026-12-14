@@ -2,19 +2,22 @@ import { createCanvas } from '@napi-rs/canvas';
 import { writeFileSync } from 'node:fs';
 import { once } from 'node:events';
 import { spawn } from 'node:child_process';
-import { frame } from './film.mjs';
 
-import { width as w, height as h, output, reel } from './format.mjs';
+import { width as w, height as h, output, reel, story } from './format.mjs';
+const { frame } = await import(story ? './story.mjs' : './film.mjs');
 const fps = 30;
 const canvas = createCanvas(w, h),
   c = canvas.getContext('2d');
 const sample = createCanvas(w, h),
   sc = sample.getContext('2d');
-const args = process.argv.slice(2).filter((arg) => arg !== '--reel');
+const args = process.argv.slice(2).filter((arg) => arg !== '--reel' && arg !== '--story');
 if (args.length) {
   for (const stamp of args) {
     frame(c, +stamp);
-    writeFileSync((reel ? 'out/reel-' : 'out/') + stamp + '.png', canvas.toBuffer('image/png'));
+    writeFileSync(
+      (story ? 'out/story-' : reel ? 'out/reel-' : 'out/') + stamp + '.png',
+      canvas.toBuffer('image/png'),
+    );
   }
 } else {
   const encoder = spawn(
@@ -35,7 +38,7 @@ if (args.length) {
       '-i',
       'pipe:0',
       '-i',
-      'out/score.wav',
+      story ? 'out/concentrate.wav' : 'out/score.wav',
       '-filter:a',
       'volume=-2.7dB',
       '-c:a',

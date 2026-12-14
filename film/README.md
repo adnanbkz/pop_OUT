@@ -1,5 +1,29 @@
 # pop_OUT launch film
 
+## The lost skill · vertical walkthrough
+
+The current 30-second Reel follows one Study session from the first keystroke to Pip's **Take me back** button. It writes `out/pop_OUT-Concentrate.mp4` at 1080 × 1920, 30 fps. It leaves the two earlier exports alone.
+
+Run these commands from `film/` with Node 24, MATLAB, FFmpeg and ffprobe. The extension's Playwright package supplies the matching Chromium build.
+
+```sh
+(cd ../extension && npm ci && npm run build && npx playwright install chromium)
+npm ci
+npm run session
+matlab -batch "score(true)"
+npm run story
+npm run verify:story
+npm run story -- 4.5 9.5 14.5 20.95 24.7
+```
+
+[session.mjs](session.mjs) opens the built browser extension in a temporary profile with local stand-ins for two websites. It captures the actual form and both pet overlays. It checks the 30-second reminder delay, verifies that no time accrues on YouTube and clicks the real button to restore the essay tab. The capture takes about 40 seconds. No accounts or external pages are used.
+
+[story.mjs](story.mjs) illustrates the tabs, document, cat video and enlarged timer for phone screens. It uses the project icon catalog and extension sprites. The edit compresses the wait before Pip appears and marks the time jump. [score.m](score.m) keeps the 120 BPM rhythm and replaces the original bell runs with keyboard and mouse sounds. The last command exports stills, including `out/story-4.5.png` for the cover.
+
+## Original launch edits
+
+These earlier edits use the demo and image assets from commit `2d2686e`. Use that revision for the following rebuild steps. The beta changed the demo and the artwork paths.
+
 A 30-second, 1920 × 1080 film at 30 fps. At 120 BPM each beat is exactly 15 frames. The renderer writes `out/pop_OUT.mp4` with stereo AAC audio.
 
 ## Rebuild locally

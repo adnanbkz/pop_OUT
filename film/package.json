@@ -14,6 +14,9 @@
     "render": "node render.mjs",
     "verify": "node verify.mjs",
     "reel": "node render.mjs --reel",
-    "verify:reel": "node verify.mjs --reel"
+    "verify:reel": "node verify.mjs --reel",
+    "session": "node session.mjs",
+    "story": "node render.mjs --story",
+    "verify:story": "node verify.mjs --story"
   }
 }
