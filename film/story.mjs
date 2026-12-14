@@ -292,6 +292,7 @@ function essay() {
   picture('Google Docs', -356, -201, 51);
   text('My essay', -191, -201, 198, ink);
   box(0, -153, 754, 2, 1, '#d7d9de');
+  if (motion) return fx.fastEssay(ink);
   text('The Lost Skill', -135, -57, 462, ink);
   // The insertion point holds its place while the video tab is active.
   const a = 'I sat down to write.',
@@ -360,10 +361,14 @@ function browser() {
   const push = motion
     ? 0.034 * sin(PI * ease(10, 4)) + 0.036 * sin(PI * ease(14, 3.5)) + 0.03 * sin(PI * ease(21, 4))
     : 0;
-  group(X, y, 1 - 0.045 * dim + push, -0.63 * push, () => {
+  const dolly = motion
+    ? 0.078 * (ease(11, 0.31) - ease(12.17, 0.32) + ease(22.42, 0.38) - ease(24.18, 0.32))
+    : 0;
+  group(X, y + 355 * dolly, 1 - 0.045 * dim + push + dolly, -0.63 * push, () => {
     box(0, 0, 886, 655, 49, '#16171c', '#494b53', 3);
     c.clip();
     for (const i of [0, 1]) {
+      if (motion && i === 1 && t > 12.58 && t < 13.97) continue;
       const x = -219 + i * 438;
       const name = i ? 'YouTube' : 'Google Docs';
       if (i === active) box(x, -257, 415, 95, 24, '#333640');
@@ -381,6 +386,7 @@ function browser() {
     if (dim > 0) group(0, 0, 1, 0, () => box(0, 0, 886, 678, 0, '#070711'), 0.69 * dim);
     c.restore();
   });
+  if (motion && t < 14) fx.lure();
   if (t < 14.4) click(854, y - 253, 14, 301, 426);
 }
 function timer(showDigits = true) {
@@ -403,7 +409,19 @@ function walkthrough() {
   const back = t >= 21;
   const k = rise(10, 0.32);
   glow(540, 867, 720, off ? coral : mint, 0.1);
-  if (!off && !back) {
+  if (motion && t >= 12.5 && t < 14) fx.punch('You', 'drift.', 12.5, 340, 505, white);
+  else if (motion && t >= 15.5 && t < 16.5) {
+    heading('The timer', 308, 617, white, 15.46);
+    heading('pauses.', 452, 538, coral, 15.54);
+  } else if (motion && t >= 16.5 && t < 17.5) {
+    fx.punch('30 seconds', 'later…', 16.5, 777, 502, coral);
+  } else if (motion && nudge) {
+    if (t < 19.5) fx.punch('Pip pops', 'up.', 17.5, 660, 273, mint);
+    else fx.punch('Take me', 'back.', 19.5, 594, 485, mint);
+  } else if (motion && back) {
+    if (t < 22.5) fx.punch('Back in', 'Docs.', 21, 518, 512, white);
+    else fx.punch('Time', 'resumes.', 22.5, 396, 730, mint);
+  } else if (!off && !back) {
     heading('Google Docs is', 300, 803, white, 10);
     heading('on your Study list.', 445, 823, mint, 10.11);
   } else if (off && !nudge) {
@@ -421,7 +439,7 @@ function walkthrough() {
     heading('Back in Docs.', 311, 753, white, 21);
     heading('Time resumes.', 448, 786, mint, 21.15);
   }
-  if (motion && t > 15.71 && t < 17.57)
+  if (motion && t > 15.34 && t < 17.57)
     fx.pauseCloseup(
       () => panel(k, back, nudge),
       () => timer(false),
@@ -450,6 +468,21 @@ function panel(k, back, nudge) {
           const x = ((button.x - 220) * width) / 440,
             y = ((button.y - 117) * width) / 440;
           group(x, y, 1, 0, () => box(0, 0, 263, 85, 50, null, mint, 6), rise(19, 0.35));
+          if (motion) {
+            const zoom = ease(19.34, 0.33) * (1 - ease(20.71, 0.29));
+            group(
+              x + 67 * zoom,
+              y + 5 * zoom,
+              1 + 0.63 * zoom,
+              0,
+              () => {
+                glow(0, 0, 191, mint, 0.32);
+                box(0, 0, 260, 83, 42, white, mint, 4);
+                text('Take me back', 0, 0, 200, black);
+              },
+              min(1, zoom * 6),
+            );
+          }
           click(x + 54, y + 9, 21, 418, 415);
         }
       },

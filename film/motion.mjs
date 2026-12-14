@@ -268,9 +268,70 @@ export function choreography({ c, t, group, pet, picture, box, glow, rise, ease,
       1 - ease(9.98, 0.19),
     );
   }
+  // Reprise the original portrait titles on the approach to each click.
+  function punch(first, second, at, w1, w2, color) {
+    const k = rise(at, 0.35);
+    group(X, 337, 0.92 + 0.21 * (1 - k), 0, () => {
+      text(first, 0, -94, w1, white);
+      const pop = spring(at + 0.065, 0.56);
+      group(0, 96 + 48 * (1 - pop), pop, 0, () => text(second, 0, 0, w2, color));
+    });
+  }
+  function lure() {
+    // Lift the actual destination tab into the incoming pointer's path.
+    const k = ease(12.55, 0.44) * (1 - ease(13.71, 0.29));
+    if (!k) return;
+    group(
+      759 - 100 * k,
+      625 + 21 * k,
+      1 + 0.48 * k,
+      -0.078 * k,
+      () => {
+        glow(0, 0, 240, coral, 0.25);
+        box(0, 0, 414, 98, 25, '#23232a', coral, 3);
+        picture('YouTube', -136, 0, 58);
+        text('YouTube', 38, 0, 185, white);
+        const b = spring(12.95, 0.49);
+        group(185, -38, b, 0, () => {
+          box(0, 0, 54, 54, 27, '#f53142');
+          text('1', 0, 0, 14, white);
+        });
+      },
+      min(1, k * 9),
+    );
+  }
+  function fastEssay(ink) {
+    // Letters arrive in short runs over the existing keyboard transients.
+    const lines = [
+      [10.37, 'I sat down to write.'],
+      [11.24, 'The room was quiet.'],
+      [12.11, 'I could hear the rain.'],
+      [22.54, 'It never stopped.'],
+      [23.38, 'And I kept going.'],
+    ];
+    const scroll = 116 * ease(22.32, 0.22) + 32 * ease(23.17, 0.21);
+    c.save();
+    box(0, 49, 840, 392, 0);
+    c.clip();
+    text('The Lost Skill', -135, -78 - scroll, 462, ink);
+    for (const [i, [start, line]] of lines.entries()) {
+      if (t < start) break;
+      const duration = i < 3 ? 0.78 : 0.72;
+      const n = min(line.length, 1 + floor(((t - start) * (line.length - 1)) / duration));
+      const y = 20 + 75 * i - scroll;
+      const str = line.slice(0, n);
+      const glyph = shape(str, true);
+      // Align every prefix at the same baseline, even before a descender appears.
+      const scale = 27 / 190.5;
+      text(str, -364 + glyph.x * scale, y + 15 + glyph.y * scale, glyph.w * scale, ink, true);
+      if ((!lines[i + 1] || t < lines[i + 1][0]) && (n < line.length || t % 1 < 0.66))
+        box(-362 + n * 27, y, 4, 50, 1, '#3176ef');
+    }
+    c.restore();
+  }
   function pauseCloseup(panel, timer) {
     // Follow the digits up out of their pill, then put them back before the nudge.
-    const k = ease(15.71, 0.42) * (1 - ease(17.16, 0.41));
+    const k = ease(15.34, 0.34) * (1 - ease(17.16, 0.41));
     if (k < 1) {
       group(X, 882, 1 - 0.42 * k, -0.17 * k, () => group(-X, -882, 1, 0, panel), 1 - k);
       group(0, 0, 1, 0, timer, 1 - k);
@@ -284,7 +345,7 @@ export function choreography({ c, t, group, pet, picture, box, glow, rise, ease,
       0,
       () => {
         glow(0, 0, 615, coral, 0.17);
-        const turn = ease(16, 1.26);
+        const turn = ease(16.42, 0.84);
         for (let i = 0; i < 60; i++) {
           group(0, 0, 1, ((i - 60 + 60 * k) * PI) / 30, () => {
             const long = i % 5 === 0;
@@ -298,7 +359,7 @@ export function choreography({ c, t, group, pet, picture, box, glow, rise, ease,
         c.lineWidth = 7;
         c.stroke();
         for (const dir of [-1, 1]) {
-          const bounce = spring(15.94 + (dir + 1) * 0.025, 0.55);
+          const bounce = spring(15.55 + (dir + 1) * 0.025, 0.55);
           group(dir * 33, -153, bounce, 0, () => box(0, 0, 41, 95, 13, coral));
         }
 
@@ -379,6 +440,9 @@ export function choreography({ c, t, group, pet, picture, box, glow, rise, ease,
     );
   }
   return {
+    punch,
+    lure,
+    fastEssay,
     pauseCloseup,
     cardStack,
     firstLine,
