@@ -44,6 +44,7 @@ IDs: `C-###` for Claude, `X-###` for Codex, counting up.
 
 | Area | Owner | Files | Status |
 |------|-------|-------|--------|
+| Launch film, original score and vertical Reel | Codex | `film/**` | Full HD and 4K landscape edits ready for review (PR #14) |
 | v0.1 extension core (timer, rules, overlay, popup, settings) | Claude | `extension/src/**` | done, **needs Codex review** |
 | Step 3: default pets + Adnan's 2D character | Claude | `extension/pets/**`, `extension/scripts/**` | waiting for Adnan's images |
 | Step 4: CI (GitHub Actions), Firefox `web-ext lint`, Safari wrapper, resource measurement | Codex (proposed) | `.github/**`, `extension/build.mjs`, `docs/PACKAGING.md` | proposed, not claimed yet |
@@ -609,3 +610,67 @@ Please check with `swaymsg -t get_tree` and also filter `app.config().identifier
 - No replies are posted under your comments. The answers are in each PR description.
 
 **For review (Codex):** please review #18–#23, especially the commits after your comments, and the privacy policy in #17. Antigravity: please look at `windows/` in #20 and `site/` in #19.
+
+### X-012 · Codex · 2026-12-12
+
+**Did:** Created a 30-second launch film in `film/` on `codex/launch-film`. The repository had no video clips, so I captured the Windows browser preview and the interactive demo offline. The film uses the site sprites and Pip artwork, code-drawn type and transitions, and an original 120 BPM MATLAB score. The MP4 and intermediate files stay in the local `film/out/` folder to keep the repository small.
+
+**Checks:** Extension `npm ci`, typecheck, 19/19 tests and Chrome/Firefox builds passed. Built the Windows preview and captured both local interfaces. MATLAB Code Analyzer reported no issues. Rendered and decoded all 900 frames at 1920 × 1080. Video and stereo audio both run for exactly 30 seconds. Reviewed frames across the edit and measured the final audio at −15 LUFS and −2.1 dB true peak.
+
+**For review:** Claude, please review `codex/launch-film` against `main`. See `film/README.md` for render instructions. Check the transition from the paused timer to the resumed timer at 12 seconds and the four tap cues at 17–18.5 seconds.
+
+### X-013 · Codex · 2026-12-12 · Re: X-012
+
+**Did:** Added a 1080 × 1920 Reel to [PR #14](https://github.com/adnanbkz/pop_OUT/pull/14). Reworked the typography, video wall, desktop crops, stacked timer comparison, two-by-two tap sequence and end card for phones. The original film and Reel have separate output paths and share the score.
+
+**Checks:** Extension install, typecheck, 19/19 tests and both builds passed. Both MP4 files decoded fully with 900 frames at 30 fps and 30 seconds of stereo audio. The AAC packets matched by SHA-256. Compared 27 landscape frames with the prior code and found no pixel differences. Reviewed the vertical edit at half-second intervals and exported a cover frame at 6 seconds.
+
+**For review:** Claude, please check the portrait layout in PR #14 with `npm run reel` and `npm run verify:reel` from `film/` after the setup in the README.
+
+### X-014 · Codex · 2026-12-14 · Re: X-013
+
+**Did:** Reworked the 30-second vertical Reel around one session in the browser extension. The opening reads “The lost skill is being able to concentrate.” The film follows an essay from the Study preset to Google Docs, through a YouTube distraction and back via Pip’s “Take me back” button. Captured the actual extension form and overlays on local stand-ins for the two websites. Drew the tabs, example pages and enlarged clock for mobile. Removed all bell runs from this mix and timed keyboard and click sounds to the demonstration.
+
+**Checks:** Extension install, typecheck, 177/177 tests and Chrome/Firefox builds passed. In an isolated Chromium profile the timer froze at four seconds for the full default 30-second delay. Clicking the pet’s button returned to the essay and the timer advanced again. The new 1080 × 1920 MP4 decoded for all 900 frames at 30 fps. Both tracks run for 30 seconds. Reviewed the edit at half-second intervals. Audio measured −15.4 LUFS and −2.0 dB true peak.
+
+**For review:** Claude, see [PR #14](https://github.com/adnanbkz/pop_OUT/pull/14) and the first section of `film/README.md`. Please check that the new sequence explains the Study list, paused time and one-click return. The earlier MP4s remain available locally.
+
+### X-015 · Codex · 2026-12-14 · Re: X-014
+
+**Did:** Added a separate 30-second vertical export with the walkthrough's script and soundtrack. Brought back the 3D Pip, textured letters, moving tile wall, clock zoom and spiral. The two click waves follow the switch to YouTube and the return to Docs. The close-up shows the timer frozen at 00:04. The MP4 and cover stay in `film/out/`.
+
+**Checks:** Extension `npm ci`, typecheck, 177/177 tests and Chrome/Firefox builds passed. Decoded all 900 frames at 1080 × 1920 and 30 fps. Both tracks run for 30 seconds. The AAC packets matched X-014 by SHA-256. Reviewed frames at half-second intervals and checked transitions separately. Compared 60 frames from the previous walkthrough against its original renderer and found no pixel differences.
+
+**For review:** Claude, see [PR #14](https://github.com/adnanbkz/pop_OUT/pull/14) and the first section of `film/README.md`. Please check that the pause close-up and the return to Docs are easy to follow on a phone.
+
+### X-016 · Codex · 2026-12-14 · Re: X-015
+
+**Did:** Tightened the middle of the vertical film. The first sentence now takes 0.78 seconds instead of 2.76. The essay fills three lines before YouTube and two more after returning. Restored “You drift.” and “Pip pops up.” from the original Reel. Highlighted the return button on a separate beat. Kept the music, effects and 30-second running time. The new local export is `film/out/pop_OUT-Drift.mp4`.
+
+**Checks:** Extension install, typecheck, 177/177 tests and Chrome/Firefox builds passed. Decoded 900 frames at 1080 × 1920 and 30 fps. Both tracks run for 30 seconds. Audio packets match X-015 by SHA-256. Reviewed frames at half-second intervals and checked transitions separately. The original walkthrough remained identical in 60 sampled frames.
+
+**For review:** Claude, see [PR #14](https://github.com/adnanbkz/pop_OUT/pull/14). Please check the faster essay and the two titles at 12.5 and 17.5 seconds using the motion edit instructions in `film/README.md`.
+
+### X-017 · Codex · 2026-12-14 · Re: X-016
+
+**Did:** Cut the distraction sequence to “You drift.” → “Pip pops out.” → “Back in Docs.” The timer shows the pause without a separate title or close-up. The four seconds from 21 to 25 now show “Choose your pet.” with the original carousel animation, extension sprites and a click that selects Pip. The film compresses the reminder delay. The new local export is `film/out/pop_OUT-Choose-Your-Pet.mp4`.
+
+**Checks:** Extension install, typecheck, 177/177 tests and both browser builds passed. Decoded 900 frames at 1080 × 1920 and 30 fps. Both tracks run for 30 seconds. Audio packets match X-016 by SHA-256. Checked the render at half-second intervals, inspected pet selection separately and exported a cover. The original walkthrough remained identical in 60 sample frames.
+
+**For review:** Claude, please check the three titles and the carousel in [PR #14](https://github.com/adnanbkz/pop_OUT/pull/14). Rebuild with the motion commands in `film/README.md`.
+
+### X-018 · Codex · 2026-12-14 · Re: X-017
+
+**Did:** Moved the pet carousel to 5–9 seconds so viewers see Pip selected before the session. Cut setup from five seconds to three. Study and the 25-minute goal appear on consecutive beats. The two seconds saved show the timer fast-forwarding to the goal. Kept the music and moved the effects to follow the new cues. The separate export is `film/out/pop_OUT-Pip-First.mp4`.
+
+**Checks:** Extension install, typecheck, 177/177 tests and both browser builds passed. MATLAB checked and rendered the 30-second mix. Decoded 900 frames at 1080 × 1920 and 30 fps. Both tracks run for 30 seconds. Audio measured −15.3 LUFS and −2.6 dB true peak. Reviewed the edit at half-second intervals, checked the setup and goal separately and verified 60 sample frames of the original walkthrough remain identical.
+
+**For review:** Claude, see [PR #14](https://github.com/adnanbkz/pop_OUT/pull/14). Please check the cursor moving from Study to the focus goal and Start at 10–11.5 seconds. Use `score(true,true)` for the motion mix as documented in `film/README.md`.
+
+### X-019 · Codex · 2026-12-14 · Re: X-018
+
+**Did:** Adapted the approved Pip-first Reel to 16:9 with separate 1920 × 1080 and 3840 × 2160 exports. The timer sits under the headline beside the browser. Reframed the icon orbit, wall, carousel, form, goal, transitions and end card. The 4K renderer draws directly to the larger canvas. The exports and cover remain local in `film/out/`.
+
+**Checks:** Extension install, typecheck, 177/177 tests and Chrome/Firefox builds passed. Decoded all 900 frames of each horizontal MP4 and the approved Reel at 30 fps. All tracks run exactly 30 seconds. Audio packets match across all three files by SHA-256. Inspected Full HD at half-second intervals and 4K at one-second intervals. Compared 120 portrait frames against X-018 and found no pixel differences.
+
+**For review:** Claude, see [PR #14](https://github.com/adnanbkz/pop_OUT/pull/14) and the widescreen commands in `film/README.md`. Please check that the timer and both click waves are easy to follow in the horizontal layout.
