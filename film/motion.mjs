@@ -1,4 +1,5 @@
 // Alternate choreography for the same walkthrough. All timing is in seconds.
+import { wide } from './format.mjs';
 import { loadImage, Path2D } from '@napi-rs/canvas';
 import { material, shape, rand } from './type.mjs';
 
@@ -133,26 +134,28 @@ export function choreography({ c, t, group, pet, picture, box, glow, rise, ease,
     else picture(name, 0, 34 + 63 * sin(4 * t + i), 384);
   }
   function wall(opening, brand) {
+    const cx = wide ? 960 : X,
+      cy = wide ? 540 : Y;
     const appear = ease(2.84, 0.39),
       zoom = ease(3.38, 0.33);
     if (appear < 1) {
       for (const side of [-1, 1]) {
-        group(X, Y + side * appear * 1050, 1 + 0.1 * appear, side * appear * 0.08, () => {
-          box(0, side * 610, 1500, 1221, 0);
+        group(cx, cy + side * appear * 1050, 1 + 0.1 * appear, side * appear * 0.08, () => {
+          box(0, side * 610, wide ? 2400 : 1500, 1221, 0);
           c.clip();
-          group(-X, -Y, 1, 0, opening);
+          group(-cx, -cy, 1, 0, opening);
         });
       }
     }
     group(
-      X,
-      Y,
+      cx,
+      cy,
       (0.035 + 0.965 * appear) * (1 + zoom * 1.8),
       -0.2 + 0.22 * appear + 0.11 * zoom,
       () => {
         for (let j = 0; j < 7; j++)
-          for (let i = -1; i <= 3; i++) {
-            const id = j * 3 + ((i + 3) % 3);
+          for (let i = wide ? -2 : -1; i <= (wide ? 4 : 3); i++) {
+            const id = wide ? (j * 7 + i + 2) % tiles.length : j * 3 + ((i + 3) % 3);
             const drift = (t - 3.39) * (j % 2 ? -1 : 1) * 394;
             group((i - 1) * 385 + drift, (j - 3) * 313, 1, 0.39 * (1 - appear) * sin(id * 14), () =>
               wallTile(id),
@@ -174,8 +177,8 @@ export function choreography({ c, t, group, pet, picture, box, glow, rise, ease,
     const zoom = ease(4.67, 0.445);
     const alpha = 1 - ease(4.98, 0.24);
     group(
-      X,
-      1543 - 583 * zoom,
+      wide ? 1295 - 335 * zoom : X,
+      wide ? 878 - 338 * zoom : 1543 - 583 * zoom,
       1 + 19 * zoom ** 3,
       0,
       () => {
@@ -209,11 +212,17 @@ export function choreography({ c, t, group, pet, picture, box, glow, rise, ease,
       const p = min(1, max(0, 1.39 * u - 0.37 * rand(i)));
       const a = i * 2.39 + p * 6.4,
         r = (1200 + rand(i + 8) * 630) * (1 - p) ** 1.72;
-      group(X + r * cos(a), 960 + r * sin(a) - 265 * p, 0.96 * (1 - p), a + PI / 2, () => {
-        if (i % 3 === 0) wallTile(i);
-        else if (i % 3 === 1) pet(0, 0, 302, 4, pets[i % pets.length]);
-        else box(0, 0, 119, 25, 11, colors[i % 5]);
-      });
+      group(
+        (wide ? 960 - 490 * p : X) + r * cos(a),
+        (wide ? 540 : 960 - 265 * p) + r * sin(a),
+        0.96 * (1 - p),
+        a + PI / 2,
+        () => {
+          if (i % 3 === 0) wallTile(i);
+          else if (i % 3 === 1) pet(0, 0, 302, 4, pets[i % pets.length]);
+          else box(0, 0, 119, 25, 11, colors[i % 5]);
+        },
+      );
     }
   }
   // Concentric rings trace the click. The previous panel is clipped away inside them.
@@ -254,15 +263,22 @@ export function choreography({ c, t, group, pet, picture, box, glow, rise, ease,
   function startPortal() {
     const k = ease(11.56, 0.43);
     group(
-      X,
-      1355 - k * 395,
+      wide ? 1412 - 452 * k : X,
+      wide ? 806 - 266 * k : 1355 - k * 395,
       1,
       0,
       () => {
         for (let j = 0; j < 3; j++) {
           const s = max(0, min(1, k * 1.6 - 0.29 * j));
           if (s > 0)
-            box(0, 0, 738 + (1800 - 738) * s, 109 + 2240 * s, 54 + 810 * s, [mint, white, black][j]);
+            box(
+              0,
+              0,
+              738 + ((wide ? 2700 : 1800) - 738) * s,
+              109 + (wide ? 1650 : 2240) * s,
+              54 + (wide ? 540 : 810) * s,
+              [mint, white, black][j],
+            );
         }
       },
       1 - ease(11.98, 0.19),
@@ -331,27 +347,39 @@ export function choreography({ c, t, group, pet, picture, box, glow, rise, ease,
   }
   // The launch carousel advances one card per beat, then lands on Pip.
   function choosePet(click) {
+    if (wide) {
+      group(960, 158, 1 + 0.21 * (1 - rise(5, 0.33)), 0, () => {
+        text('Choose your', -150, 0, 842, white);
+        group(447, 0, spring(5.04, 0.55), 0, () => text('pet.', 0, 0, 267, mint));
+      });
+      group(960, 554, 0.78, 0, () => group(-X, -1050, 1, 0, () => petCards(click)));
+    } else petCards(click);
+  }
+  function petCards(click) {
     const deck = ['kuma', 'miso', 'byte', 'axo', 'nori', 'kero', 'pip', 'ollie'];
     const swatches = [mint, gold, '#a9a2ff', '#ffad9d', '#74d9ff', '#fed77b', '#a89aff', white];
     const center = 1 + [5.39, 5.89, 6.39, 6.89, 7.39].reduce((n, at) => n + ease(at, 0.285), 0);
     const selected = t >= 8;
     const hit = exp(-9 * abs(t - 8));
     const enter = rise(5, 0.33);
-    group(X, 402, 1 + 0.32 * (1 - enter), 0, () => {
-      text('Choose your', 0, -110, 832, white);
-      group(0, 106, spring(5.04, 0.55), 0, () => text('pet.', 0, 0, 396, mint));
-    });
+    if (!wide)
+      group(X, 402, 1 + 0.32 * (1 - enter), 0, () => {
+        text('Choose your', 0, -110, 832, white);
+        group(0, 106, spring(5.04, 0.55), 0, () => text('pet.', 0, 0, 396, mint));
+      });
     glow(X, 1090, 680, swatches[Math.round(center)], 0.14);
-    for (const [i, name] of deck.entries()) {
+    for (let i = wide ? -1 : 0; i < deck.length + (wide ? 1 : 0); i++) {
+      const idx = (i + deck.length) % deck.length,
+        name = deck[idx];
       const dx = i - center;
-      if (abs(dx) > 1.65) continue;
+      if (abs(dx) > (wide ? 2.75 : 1.65)) continue;
       const p = max(0, 1 - abs(dx));
       const chosen = name === 'pip' && selected;
       const size = (0.94 + 0.49 * p) * spring(4.96, 0.68) * (1 - 0.065 * hit * p);
       group(X + 597 * dx, 1082 - 32 * p, size, dx * 0.115, () => {
         const focus = easeValue(p);
         box(0, 0, 440, 478, 76, '#16161a', '#ffffff22', 2);
-        group(0, 0, 1, 0, () => box(0, 0, 440, 478, 76, swatches[i]), focus);
+        group(0, 0, 1, 0, () => box(0, 0, 440, 478, 76, swatches[idx]), focus);
         if (chosen) box(0, 0, 455, 493, 83, null, mint, 6);
         pet(0, -32 + 6 * sin(8 * t + i), 356, chosen ? 4 : p > 0.42 ? 1 : 0, name);
         group(0, 166, 1, 0, () => text(name.toUpperCase(), 0, 0, 25 * name.length, black, true), focus);
@@ -367,7 +395,7 @@ export function choreography({ c, t, group, pet, picture, box, glow, rise, ease,
         }
       });
     }
-    const useY = 1500;
+    const useY = wide ? 1537 : 1500;
     group(
       X,
       useY,

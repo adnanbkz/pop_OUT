@@ -3,21 +3,36 @@ import { writeFileSync } from 'node:fs';
 import { once } from 'node:events';
 import { spawn } from 'node:child_process';
 
-import { width as w, height as h, output, reel, story, motion } from './format.mjs';
+import { width as w, height as h, output, reel, story, motion, wide, uhd } from './format.mjs';
 const { frame } = await import(story ? './story.mjs' : './film.mjs');
 const fps = 30;
 const canvas = createCanvas(w, h),
   c = canvas.getContext('2d');
 const sample = createCanvas(w, h),
   sc = sample.getContext('2d');
+// All wide coordinates are in 1920 × 1080 units. Rasterize shapes at delivery resolution.
 const args = process.argv
   .slice(2)
-  .filter((arg) => arg !== '--reel' && arg !== '--story' && arg !== '--motion');
+  .filter(
+    (arg) =>
+      arg !== '--reel' && arg !== '--story' && arg !== '--motion' && arg !== '--wide' && arg !== '--4k',
+  );
+if (uhd) (args.length ? c : sc).scale(2, 2);
 if (args.length) {
   for (const stamp of args) {
     frame(c, +stamp);
     writeFileSync(
-      (motion ? 'out/motion-' : story ? 'out/story-' : reel ? 'out/reel-' : 'out/') + stamp + '.png',
+      (wide
+        ? output + '-'
+        : motion
+          ? 'out/motion-'
+          : story
+            ? 'out/story-'
+            : reel
+              ? 'out/reel-'
+              : 'out/') +
+        stamp +
+        '.png',
       canvas.toBuffer('image/png'),
     );
   }

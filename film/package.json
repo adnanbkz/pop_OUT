@@ -19,6 +19,10 @@
     "story": "node render.mjs --story",
     "verify:story": "node verify.mjs --story",
     "motion": "node render.mjs --motion",
-    "verify:motion": "node verify.mjs --motion"
+    "verify:motion": "node verify.mjs --motion",
+    "wide": "node render.mjs --wide",
+    "verify:wide": "node verify.mjs --wide",
+    "4k": "node render.mjs --4k",
+    "verify:4k": "node verify.mjs --4k"
   }
 }

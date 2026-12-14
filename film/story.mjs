@@ -1,7 +1,7 @@
-// The lost skill. A 30-second vertical walkthrough of the browser extension.
+// The lost skill. A 30-second walkthrough of the browser extension.
 import { loadImage, Path2D } from '@napi-rs/canvas';
 import { readFileSync } from 'node:fs';
-import { motion } from './format.mjs';
+import { motion, wide } from './format.mjs';
 import { CATALOG } from '../windows/src/shared/catalog.ts';
 import { shape, type, rand } from './type.mjs';
 
@@ -52,6 +52,13 @@ function group(x, y, s, r, draw, opacity = 1) {
   draw();
   c.restore();
 }
+// Position each shot element independently around its own pivot in the wide cut.
+function place(pivotY, x, y, scale, draw) {
+  if (!wide) return draw();
+  group(x - X * scale, y - pivotY * scale, scale, 0, draw);
+}
+const form = (draw) => place(1070, 1412, 540, 0.935, draw);
+const demo = (draw) => place(882, 1323, 540, 1.04, draw);
 function box(x, y, w, h, r, fill, line, lw = 2) {
   c.beginPath();
   c.roundRect(x - w / 2, y - h / 2, w, h, r);
@@ -145,16 +152,19 @@ function sparks(at) {
   }
 }
 function opening() {
+  place(862, 960, 540, 1.14, openingArt);
+}
+function openingArt() {
   // App icons crowd the margins, then collapse into the word "concentrate".
   const pull = ease(1.46, 0.54);
   for (let i = 0; i < 12; i++) {
     const a = (i / 12) * PI * 2 + t * 0.38;
-    const x = cos(a) * (561 + 36 * sin(t * 4 + i)),
-      y = sin(a) * 633;
+    const x = cos(a) * ((wide ? 737 : 561) + 36 * sin(t * 4 + i)),
+      y = sin(a) * (wide ? 418 : 633);
     group(
       X + x * (1 - pull),
       891 + y * (1 - pull) + pull * 131,
-      (0.68 + 0.54 * rand(i)) * (1 - pull),
+      (0.68 + 0.54 * rand(i)) * (1 - pull) * (wide ? 0.84 : 1),
       0.5 * sin(a * 3) + pull * 3,
       () => {
         box(0, 6, 171, 171, 46, '#14141a');
@@ -198,50 +208,73 @@ function brand() {
   const tail = t >= 27,
     enter = tail ? 27 : motion ? 3.44 : 3.5;
   const k = rise(enter, 0.43);
-  glow(X, 658, 620, mint, 0.12);
-  if (tail) sparks(27);
-  if (motion) {
-    group(X, 596 + 19 * sin(4 * t), spring(enter, 0.56), -0.06 + 0.068 * sin(5 * t), () =>
-      picture('hero', 0, 0, 512),
+  if (wide) {
+    glow(465, 514, 692, mint, 0.16);
+    if (tail) place(930, 960, 540, 1, () => sparks(27));
+    group(459, 525 + 21 * sin(4 * t), spring(enter, 0.56), -0.06 + 0.068 * sin(5 * t), () =>
+      picture('hero', 0, 0, 680),
     );
-    fx.lockup(966, 805, enter);
+    place(966, 1295, tail ? 329 : 313, 1.14, () => fx.lockup(966, 805, enter));
   } else {
-    group(X, 629 + 27 * sin(4 * t), spring(enter, 0.62), -0.06 + 0.055 * sin(4 * t), () =>
-      pet(0, 0, 534, tail ? 4 : 1),
-    );
-    group(0, 108 * (1 - k), 1, 0, () => mark(979, 789), k);
+    glow(X, 658, 620, mint, 0.12);
+    if (tail) sparks(27);
+    if (motion) {
+      group(X, 596 + 19 * sin(4 * t), spring(enter, 0.56), -0.06 + 0.068 * sin(5 * t), () =>
+        picture('hero', 0, 0, 512),
+      );
+      fx.lockup(966, 805, enter);
+    } else {
+      group(X, 629 + 27 * sin(4 * t), spring(enter, 0.62), -0.06 + 0.055 * sin(4 * t), () =>
+        pet(0, 0, 534, tail ? 4 : 1),
+      );
+      group(0, 108 * (1 - k), 1, 0, () => mark(979, 789), k);
+    }
   }
-  if (tail) {
-    heading('Pop out before', 1218, 692, white, 27.32);
-    heading('it’s too late.', 1332, 592, white, 27.51);
-    group(X, 1500, 1, 0, () => text('github.com/adnanbkz/pop_OUT', 0, 0, 739, mint, true), rise(27.84));
-  } else {
-    heading('A focus timer for', 1218, 699, white, 3.63);
-    heading('your browser.', 1332, 591, mint, 3.76);
-  }
+  place(1218, 1295, tail ? 581 : 552, 1, () => {
+    if (tail) {
+      heading('Pop out before', 1218, 692, white, 27.32);
+      heading('it’s too late.', 1332, 592, white, 27.51);
+      group(
+        X,
+        wide ? 1492 : 1500,
+        1,
+        0,
+        () => text('github.com/adnanbkz/pop_OUT', 0, 0, wide ? 737 : 739, mint, true),
+        rise(27.84),
+      );
+    } else {
+      heading('A focus timer for', 1218, 699, white, 3.63);
+      heading('your browser.', 1332, 591, mint, 3.76);
+    }
+  });
 }
 function setup() {
   const taskEnd = motion ? 9.8 : 7;
   const presetEnd = motion ? 10.49 : 8.63;
   const stage = t < taskEnd ? 'task' : t < presetEnd ? 'preset' : 'startBtn';
-  if (motion) {
-    if (t < 10) {
-      heading('Name your', 321, 663, white, 8.94);
-      heading('task.', 481, 388, mint, 9.01);
+  place(400, 495, 540, 1.12, () => {
+    if (motion) {
+      if (t < 10) {
+        heading('Name your', 321, 663, white, 8.94);
+        heading('task.', 481, 388, mint, 9.01);
+      } else {
+        group(X, 313, 1 + 0.21 * (1 - rise(10, 0.25)), 0, () => text('Study.', 0, 0, 534, white));
+        group(X, 486, spring(10.47, 0.45), 0, () => text('25 min.', 0, 0, 513, mint));
+      }
+    } else if (stage === 'task') {
+      heading('Name your', 321, 663, white, 4.97);
+      heading('task.', 481, 388, mint, 5.08);
+    } else if (stage === 'preset') {
+      heading('Choose the', 317, 729, white, 6.98);
+      heading('Study preset.', 476, 796, mint, 7.11);
     } else {
-      group(X, 313, 1 + 0.21 * (1 - rise(10, 0.25)), 0, () => text('Study.', 0, 0, 534, white));
-      group(X, 486, spring(10.47, 0.45), 0, () => text('25 min.', 0, 0, 513, mint));
+      heading('25 minutes.', 306, 710, white, 8.6);
+      heading('Start the timer.', 454, 753, mint, 8.71);
     }
-  } else if (stage === 'task') {
-    heading('Name your', 321, 663, white, 4.97);
-    heading('task.', 481, 388, mint, 5.08);
-  } else if (stage === 'preset') {
-    heading('Choose the', 317, 729, white, 6.98);
-    heading('Study preset.', 476, 796, mint, 7.11);
-  } else {
-    heading('25 minutes.', 306, 710, white, 8.6);
-    heading('Start the timer.', 454, 753, mint, 8.71);
-  }
+  });
+  form(() => setupFields(stage, presetEnd));
+}
+function setupFields(stage, presetEnd) {
   const w = 754,
     scale = w / 300,
     h = art.study.height / 3;
@@ -472,31 +505,33 @@ function walkthrough() {
   const nudge = t >= pipAt && t < returnAt;
   const back = t >= returnAt;
   const k = rise(10, 0.32);
-  glow(540, 867, 720, off ? coral : mint, 0.1);
-  if (motion && t >= 12.5) {
-    if (back) fx.punch('Back in', 'Docs.', returnAt, 518, 512, white);
-    else if (nudge) fx.punch('Pip pops', 'out.', pipAt, 660, 360, mint);
-    else fx.punch('You', 'drift.', 12.5, 340, 505, white);
-  } else if (!off && !back) {
-    heading('Google Docs is', 300, 803, white, 10);
-    heading('on your Study list.', 445, 823, mint, 10.11);
-  } else if (off && !nudge) {
-    if (t < 15.9) {
-      heading('YouTube isn’t', 312, 764, white, 14);
-      heading('on the list.', 451, 628, coral, 14.12);
+  demo(() => glow(540, 867, 720, off ? coral : mint, 0.1));
+  place(t < 12.5 ? 376 : 337, 407, 421, t < 12.5 ? 0.815 : 1.04, () => {
+    if (motion && t >= 12.5) {
+      if (back) fx.punch('Back in', 'Docs.', returnAt, 518, 512, white);
+      else if (nudge) fx.punch('Pip pops', 'out.', pipAt, 660, 360, mint);
+      else fx.punch('You', 'drift.', 12.5, 340, 505, white);
+    } else if (!off && !back) {
+      heading('Google Docs is', 300, 803, white, 10);
+      heading('on your Study list.', 445, 823, mint, 10.11);
+    } else if (off && !nudge) {
+      if (t < 15.9) {
+        heading('YouTube isn’t', 312, 764, white, 14);
+        heading('on the list.', 451, 628, coral, 14.12);
+      } else {
+        heading('The timer', 308, 617, white, 15.88);
+        heading('pauses.', 452, 538, coral, 15.99);
+      }
+    } else if (nudge) {
+      heading('30 seconds later,', 313, 834, white, 17.5);
+      heading('Pip steps in.', 455, 686, mint, 17.62);
     } else {
-      heading('The timer', 308, 617, white, 15.88);
-      heading('pauses.', 452, 538, coral, 15.99);
+      heading('Back in Docs.', 311, 753, white, 21);
+      heading('Time resumes.', 448, 786, mint, 21.15);
     }
-  } else if (nudge) {
-    heading('30 seconds later,', 313, 834, white, 17.5);
-    heading('Pip steps in.', 455, 686, mint, 17.62);
-  } else {
-    heading('Back in Docs.', 311, 753, white, 21);
-    heading('Time resumes.', 448, 786, mint, 21.15);
-  }
-  panel(k, back, nudge);
-  if (motion) timer();
+  });
+  demo(() => panel(k, back, nudge));
+  if (motion) place(1404, 407, 756, 0.79, timer);
 }
 function panel(k, back, nudge) {
   group(X, 882, 1 + 0.38 * (1 - k), 0, () => group(-X, -882, 1, 0, browser), k);
@@ -548,20 +583,24 @@ function panel(k, back, nudge) {
 }
 function takeaway() {
   const k = rise(25, 0.44);
-  glow(X, 913, 675, mint, 0.12);
-  group(X, 700, 1.8 - 0.8 * k, 0, () => {
-    for (let i = 0; i < 60; i++) {
-      const a = (PI * i) / 30;
-      group(0, 0, 1, a, () =>
-        box(0, -298, 6, i % 5 ? 18 : 37, 3, i < 60 * rise(25, 1.65) ? mint : '#464853'),
-      );
-    }
-    if (motion) group(0, 0, 1, 0.12 * sin(t * 6), () => picture('hero', 0, 0, 446));
-    else pet(0, 0, 477, 4);
+  place(700, 470, 540, 1.13, () => {
+    glow(X, wide ? 700 : 913, 675, mint, 0.12);
+    group(X, 700, 1.8 - 0.8 * k, 0, () => {
+      for (let i = 0; i < 60; i++) {
+        const a = (PI * i) / 30;
+        group(0, 0, 1, a, () =>
+          box(0, -298, 6, i % 5 ? 18 : 37, 3, i < 60 * rise(25, 1.65) ? mint : '#464853'),
+        );
+      }
+      if (motion) group(0, 0, 1, 0.12 * sin(t * 6), () => picture('hero', 0, 0, 446));
+      else pet(0, 0, 477, 4);
+    });
   });
-  heading('Only focused', 1168, 793, white, 25.03);
-  if (motion) fx.payoff();
-  else heading('time counts.', 1335, 837, mint, 25.19);
+  place(1250, 1317, 515, 1.055, () => {
+    heading('Only focused', 1168, 793, white, 25.03);
+    if (motion) fx.payoff();
+    else heading('time counts.', 1335, 837, mint, 25.19);
+  });
 }
 function motionFrame() {
   const filmTime = t;
@@ -586,7 +625,7 @@ function motionFrame() {
   else if (t < 5) brand();
   else if (filmTime < 9) fx.choosePet(click);
   else if (filmTime < 12) {
-    fx.cardStack();
+    form(fx.cardStack);
     setup();
   } else if (filmTime < 23) {
     walkthrough();
@@ -595,20 +634,26 @@ function motionFrame() {
       const back = beat === returnAt;
       const ox = back ? X + ((button.x - 220) * 1005) / 440 + 54 : 854;
       const oy = back ? 880 + ((button.y - 117) * 1005) / 440 + 9 : 629;
-      fx.wave(ox, oy, beat, back ? mint : coral, () => {
-        // Sample the previous tab for the part of the frame outside the click wave.
-        const now = t;
-        t = beat - 0.001;
-        panel(1, false, back);
-        t = now;
-      });
+      demo(() =>
+        fx.wave(ox, oy, beat, back ? mint : coral, () => {
+          // Sample the previous tab for the part of the frame outside the click wave.
+          const now = t;
+          t = beat - 0.001;
+          panel(1, false, back);
+          t = now;
+        }),
+      );
     }
   } else if (t < 25) {
     const sweep = ease(24.53, 0.48);
-    group(X, 960, 1 - sweep, sweep * 1.82, () => group(-X, -960, 1, 0, fx.goal));
+    place(975, 960, 540, 1.02, () =>
+      group(X, 960, 1 - sweep, sweep * 1.82, () => group(-X, -960, 1, 0, fx.goal)),
+    );
   } else if (t < 27) {
     const exit = ease(26.8, 0.2);
-    group(X, 700, 1 + exit * 3.4, exit * 0.28, () => group(-X, -700, 1, 0, takeaway), 1 - exit);
+    const x = wide ? 470 : X,
+      y = wide ? 540 : 700;
+    group(x, y, 1 + exit * 3.4, exit * 0.28, () => group(-x, -y, 1, 0, takeaway), 1 - exit);
   } else brand();
   t = filmTime;
   if (t > 4.04 && t < 5.24) fx.clockDive();
@@ -616,7 +661,9 @@ function motionFrame() {
   for (const cut of [9, 23])
     if (abs(t - cut) < 0.16) {
       const d = t - cut;
-      group(X - d * 11300, 960, 1, -0.28, () => box(0, 0, 1870 * exp(-abs(d) * 17), 2400, 0, mint));
+      group((wide ? 960 : X) - d * 11300, wide ? 540 : 960, 1, -0.28, () =>
+        box(0, 0, (wide ? 2510 : 1870) * exp(-abs(d) * 17), 2400, 0, mint),
+      );
     }
   if (t > 24.49 && t < 25.5) fx.vortex();
 }
@@ -624,7 +671,7 @@ export function frame(ctx, time) {
   c = ctx;
   t = max(0, time);
   c.fillStyle = black;
-  c.fillRect(0, 0, 1080, 1920);
+  c.fillRect(0, 0, wide ? 1920 : 1080, wide ? 1080 : 1920);
   if (motion) return motionFrame();
   if (t < 3.5) opening();
   else if (t < 5 || t >= 27) brand();

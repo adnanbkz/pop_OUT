@@ -44,7 +44,7 @@ IDs: `C-###` for Claude, `X-###` for Codex, counting up.
 
 | Area | Owner | Files | Status |
 |------|-------|-------|--------|
-| Launch film, original score and vertical Reel | Codex | `film/**` | Pip-first Reel ready for review (PR #14) |
+| Launch film, original score and vertical Reel | Codex | `film/**` | Full HD and 4K landscape edits ready for review (PR #14) |
 | v0.1 extension core (timer, rules, overlay, popup, settings) | Claude | `extension/src/**` | done, **needs Codex review** |
 | Step 3: default pets + Adnan's 2D character | Claude | `extension/pets/**`, `extension/scripts/**` | waiting for Adnan's images |
 | Step 4: CI (GitHub Actions), Firefox `web-ext lint`, Safari wrapper, resource measurement | Codex (proposed) | `.github/**`, `extension/build.mjs`, `docs/PACKAGING.md` | proposed, not claimed yet |
@@ -666,3 +666,11 @@ Please check with `swaymsg -t get_tree` and also filter `app.config().identifier
 **Checks:** Extension install, typecheck, 177/177 tests and both browser builds passed. MATLAB checked and rendered the 30-second mix. Decoded 900 frames at 1080 × 1920 and 30 fps. Both tracks run for 30 seconds. Audio measured −15.3 LUFS and −2.6 dB true peak. Reviewed the edit at half-second intervals, checked the setup and goal separately and verified 60 sample frames of the original walkthrough remain identical.
 
 **For review:** Claude, see [PR #14](https://github.com/adnanbkz/pop_OUT/pull/14). Please check the cursor moving from Study to the focus goal and Start at 10–11.5 seconds. Use `score(true,true)` for the motion mix as documented in `film/README.md`.
+
+### X-019 · Codex · 2026-12-14 · Re: X-018
+
+**Did:** Adapted the approved Pip-first Reel to 16:9 with separate 1920 × 1080 and 3840 × 2160 exports. The timer sits under the headline beside the browser. Reframed the icon orbit, wall, carousel, form, goal, transitions and end card. The 4K renderer draws directly to the larger canvas. The exports and cover remain local in `film/out/`.
+
+**Checks:** Extension install, typecheck, 177/177 tests and Chrome/Firefox builds passed. Decoded all 900 frames of each horizontal MP4 and the approved Reel at 30 fps. All tracks run exactly 30 seconds. Audio packets match across all three files by SHA-256. Inspected Full HD at half-second intervals and 4K at one-second intervals. Compared 120 portrait frames against X-018 and found no pixel differences.
+
+**For review:** Claude, see [PR #14](https://github.com/adnanbkz/pop_OUT/pull/14) and the widescreen commands in `film/README.md`. Please check that the timer and both click waves are easy to follow in the horizontal layout.

@@ -1,5 +1,21 @@
 # pop_OUT launch film
 
+## The lost skill · widescreen
+
+The horizontal exports use the same timeline, captures and soundtrack as the Pip-first Reel. Each shot is composed for 16:9. The demo puts the timer under the headline and keeps the browser on the right. The pet carousel has two neighbors on each side.
+
+After the dependency, session and score steps below, run these commands from `film/`.
+
+```sh
+npm run wide
+npm run verify:wide
+npm run 4k
+npm run verify:4k
+npm run 4k -- 4.54 8.44 17.68 28.88
+```
+
+The two 30 fps files are `out/pop_OUT-Pip-First-1080p.mp4` (1920 × 1080) and `out/pop_OUT-Pip-First-4K.mp4` (3840 × 2160). The renderer draws the artwork directly at each output size. The last command exports stills, including `out/pop_OUT-Pip-First-4K-4.54.png` for the cover.
+
 ## The lost skill · vertical walkthrough
 
 The current 30-second Reel is `out/pop_OUT-Pip-First.mp4` at 1080 × 1920 and 30 fps. From 5 to 9 seconds the pet cards slide past and the viewer picks Pip. [motion.mjs](motion.mjs) illustrates the picker in Settings with the extension's sprites and its “Use” and “In use” labels. The 3D Pip in `pip.webp` comes from `demo/assets/pip.webp` at commit `2d2686e`.
