@@ -248,3 +248,11 @@ test('without a storage passed, pop_OUT’s files are used, and nothing breaks b
   assert.equal(files.values.size, 0);
   useStorage(null);
 });
+
+test('Mac work apps survive a relaunch without changing Linux selections', () => {
+  const storage = memory();
+  const settings = readSettings(storage);
+  settings.presets[0].apps.macos = ['com.apple.Safari', 'com.apple.safari'];
+  writeSettings(settings, storage);
+  assert.deepEqual(readSettings(storage).presets[0].apps, { ...empty(), macos: ['com.apple.Safari'] });
+});

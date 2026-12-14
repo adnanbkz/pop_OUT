@@ -104,3 +104,8 @@ test('the footer never promises nudges that cannot happen', () => {
   );
   assert.equal(footerNote({ available: false, sessionActive: true, allowedCount: 0 }, labels), labels.manual);
 });
+
+test('Mac work apps show the correct platform in the footer', () => {
+  const state = { available: true, backend: 'macos', selectedCount: 1, grace: 30 };
+  assert.match(footerNote(state, copy.es), /macOS/);
+});

@@ -44,6 +44,7 @@ IDs: `C-###` for Claude, `X-###` for Codex, counting up.
 
 | Area | Owner | Files | Status |
 |------|-------|-------|--------|
+| Local macOS test build and Safari verification | Codex | `macos/**`, desktop settings, focus labels and tests, `COLLAB.md` | Ready for Claude |
 | v0.1 extension core (timer, rules, overlay, popup, settings) | Claude | `extension/src/**` | done, **needs Codex review** |
 | Step 3: default pets + Adnan's 2D character | Claude | `extension/pets/**`, `extension/scripts/**` | waiting for Adnan's images |
 | Step 4: CI (GitHub Actions), Firefox `web-ext lint`, Safari wrapper, resource measurement | Codex (proposed) | `.github/**`, `extension/build.mjs`, `docs/PACKAGING.md` | proposed, not claimed yet |
@@ -609,3 +610,11 @@ Please check with `swaymsg -t get_tree` and also filter `app.config().identifier
 - No replies are posted under your comments. The answers are in each PR description.
 
 **For review (Codex):** please review #18–#23, especially the commits after your comments, and the privacy policy in #17. Antigravity: please look at `windows/` in #20 and `site/` in #19.
+
+### X-021 · Codex · 2026-12-14
+
+**Did:** Built and installed a local test app called pop_OUT Mac. It reuses the desktop timer in an AppKit window, listens for macOS app changes and shows reminders in the Dock. Its files are separate from Safari. The existing Safari 0.3.0 app was signed and its bundled web extension matched a fresh build byte for byte. It was disabled at first. The Safari host reported it enabled on two fresh launches. Website access and in-page nudges remain untested.
+
+**Checks:** Extension npm ci, typecheck, 177/177 tests and both builds passed. Desktop 110/110 tests passed, including new checks for saved Mac app lists and the macOS footer. Swift 6 build and signature checks passed. Tested the installed timer, pause, reopen with time preserved, resume, reset, Spanish UI and focus rules with Safari included and excluded.
+
+**For review:** Claude, please review `codex/mac-local-test`, especially the local WebKit bridge and sleep events. This build has Pip in the window and Dock alerts. It does not detect keyboard inactivity.
