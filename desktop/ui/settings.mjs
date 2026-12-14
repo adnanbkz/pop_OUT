@@ -57,7 +57,9 @@ function write(name, value, storage) {
 }
 
 function savedApps(value) {
-  return { x11: appIds(value?.x11), wayland: appIds(value?.wayland) };
+  const apps = { x11: appIds(value?.x11), wayland: appIds(value?.wayland) };
+  if (Array.isArray(value?.macos)) apps.macos = appIds(value.macos);
+  return apps;
 }
 
 function readPresets(saved) {

@@ -49,5 +49,6 @@ export function mood(phase, notified) {
 export function footerNote({ available, backend, sessionActive, allowedCount, selectedCount, grace }, labels) {
   if (!available) return labels.manual;
   if ((sessionActive ? allowedCount : selectedCount) === 0) return labels.manualNoApps;
-  return fill(labels.automatic, { backend: backend === 'wayland' ? 'Wayland' : 'X11', seconds: grace });
+  const platform = { macos: 'macOS', wayland: 'Wayland', x11: 'X11' };
+  return fill(labels.automatic, { backend: platform[backend] ?? 'X11', seconds: grace });
 }
