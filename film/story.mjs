@@ -101,8 +101,8 @@ function mark(y, w) {
   });
 }
 const arrow = new Path2D('M0 0 L6 92 L29 69 L46 109 L65 101 L47 62 L81 61 Z');
-function click(x, y, at, moveX, moveY) {
-  const k = 1 - rise(at - 0.65, 0.62),
+function click(x, y, at, moveX, moveY, track = false) {
+  const k = track ? 0 : 1 - rise(at - 0.65, 0.62),
     age = t - at;
   if (age >= 0 && age < 0.5)
     group(
@@ -129,7 +129,9 @@ function click(x, y, at, moveX, moveY) {
       c.fillStyle = white;
       c.fill(arrow);
     },
-    rise(at - 0.66, 0.18) * (1 - ease(at + 0.04, 0.25)),
+    track
+      ? rise(9.8, 0.14) * (1 - ease(11.54, 0.18))
+      : rise(at - 0.66, 0.18) * (1 - ease(at + 0.04, 0.25)),
   );
 }
 function sparks(at) {
@@ -219,8 +221,18 @@ function brand() {
   }
 }
 function setup() {
-  const stage = t < 7 ? 'task' : t < 8.63 ? 'preset' : 'startBtn';
-  if (stage === 'task') {
+  const taskEnd = motion ? 9.8 : 7;
+  const presetEnd = motion ? 10.49 : 8.63;
+  const stage = t < taskEnd ? 'task' : t < presetEnd ? 'preset' : 'startBtn';
+  if (motion) {
+    if (t < 10) {
+      heading('Name your', 321, 663, white, 8.94);
+      heading('task.', 481, 388, mint, 9.01);
+    } else {
+      group(X, 313, 1 + 0.21 * (1 - rise(10, 0.25)), 0, () => text('Study.', 0, 0, 534, white));
+      group(X, 486, spring(10.47, 0.45), 0, () => text('25 min.', 0, 0, 513, mint));
+    }
+  } else if (stage === 'task') {
     heading('Name your', 321, 663, white, 4.97);
     heading('task.', 481, 388, mint, 5.08);
   } else if (stage === 'preset') {
@@ -233,9 +245,9 @@ function setup() {
   const w = 754,
     scale = w / 300,
     h = art.study.height / 3;
-  const k = rise(5, 0.45);
-  const y = 1086 + 650 * (1 - k) - 37 * ease(8.63);
-  const tilt = motion ? sin(PI * ease(6.78, 0.53)) - 0.75 * sin(PI * ease(8.42, 0.51)) : 0;
+  const k = motion ? rise(9, 0.23) : rise(5, 0.45);
+  const y = 1086 + 650 * (1 - k) - 37 * ease(presetEnd);
+  const tilt = motion ? sin(PI * ease(9.84, 0.28)) - 0.75 * sin(PI * ease(10.36, 0.28)) : 0;
   glow(X, y, 705, mint, 0.16);
   group(
     X,
@@ -244,15 +256,17 @@ function setup() {
     -0.06 * (1 - k) + 0.065 * tilt,
     () => {
       const focused = fields[stage];
-      const count = min(15, max(0, floor((t - 5.65) / 0.078) + 1));
+      const count = min(15, max(0, floor(motion ? (t - 9.18) / 0.04 : (t - 5.65) / 0.078) + 1));
       c.save();
       box(0, 0, 300, h, 18);
       c.clip();
-      picture(t < 7.5 ? 'task' + count : 'study', 0, 0, 300);
+      picture(t < (motion ? 10 : 7.5) ? 'task' + count : 'study', 0, 0, 300);
       c.restore();
       box(0, 0, 300, h, 18, null, '#ffffff3b', 1.2);
       if (stage === 'task') {
-        const zoom = ease(5.43, 0.26) * (1 - ease(6.78, 0.22));
+        const zoom = motion
+          ? ease(9.05, 0.14) * (1 - ease(9.68, 0.12))
+          : ease(5.43, 0.26) * (1 - ease(6.78, 0.22));
         const f = fields.task;
         if (zoom)
           group(0, f.y + f.height / 2 - h / 2, 1 + 0.21 * zoom, 0, () => {
@@ -277,6 +291,50 @@ function setup() {
         const cy = (f) => f.y + f.height / 2 - h / 2;
         const ring = (f) =>
           box(0, cy(f), f.width + 5, f.height + 5, f === fields.startBtn ? 27 : 10, null, mint, 2);
+        if (motion) {
+          const field = t < 10.49 ? fields.preset : t < 11 ? fields.goal : fields.startBtn;
+          const start = field === fields.preset ? 10 : field === fields.goal ? 10.5 : 11.5;
+          const dy = cy(field);
+          const bump = sin(PI * ease(start - 0.03, 0.36));
+          const zoom = 1 + (field === fields.startBtn ? 0.045 : 0.17) * bump;
+          group(0, dy, zoom, 0, () => {
+            box(0, 0, field.width + 4, field.height + 4, field === fields.startBtn ? 27 : 9, '#111827');
+            c.save();
+            box(0, 0, field.width, field.height, field === fields.startBtn ? 27 : 7);
+            c.clip();
+            const sheet = t < 10 ? art.task15 : art.study;
+            c.drawImage(
+              sheet,
+              field.x * 3,
+              field.y * 3,
+              field.width * 3,
+              field.height * 3,
+              -field.width / 2,
+              -field.height / 2,
+              field.width,
+              field.height,
+            );
+            c.restore();
+            box(
+              0,
+              0,
+              field.width + 4,
+              field.height + 4,
+              field === fields.startBtn ? 27 : 9,
+              null,
+              mint,
+              2,
+            );
+          });
+          // One continuous pointer follows the fields on successive beats.
+          const mx = 105 - 207 * ease(10.19, 0.25) + 149 * ease(10.7, 0.45);
+          const my =
+            cy(fields.preset) +
+            (cy(fields.goal) - cy(fields.preset)) * ease(10.19, 0.25) +
+            (cy(fields.startBtn) - cy(fields.goal)) * ease(10.7, 0.45);
+          group(mx, my, 0.4, 0, () => click(0, 0, start, 0, 0, true));
+          return;
+        }
         ring(t < 9.08 && stage === 'startBtn' ? fields.goal : focused);
         group(0, cy(focused), 0.4, 0, () =>
           click(stage === 'preset' ? 263 : 100, 0, stage === 'preset' ? 7.5 : 9.5, 267, 300),
@@ -352,7 +410,7 @@ function cats() {
   box(-438 + w, 149, 23, 23, 12, '#ff314c');
   text('10 Hours of Cats Knocking Over Cups', 0, 209, 743);
 }
-// The motion cut gives four seconds of the walkthrough to the pet carousel.
+// Walkthrough cues use the original 10-second start as their local clock.
 const pipAt = motion ? 15 : 17.5;
 const returnAt = motion ? 17.5 : 21;
 function browser() {
@@ -506,6 +564,9 @@ function takeaway() {
   else heading('time counts.', 1335, 837, mint, 25.19);
 }
 function motionFrame() {
+  const filmTime = t;
+  // Move the entire browser demo two seconds later without retiming its actions.
+  if (filmTime >= 12 && filmTime < 23) t = filmTime - 2;
   fx = choreography.choreography({
     c,
     t,
@@ -523,10 +584,11 @@ function motionFrame() {
   if (t < 2.84) opening();
   else if (t < 3.7) fx.wall(opening, brand);
   else if (t < 5) brand();
-  else if (t < 10) {
+  else if (filmTime < 9) fx.choosePet(click);
+  else if (filmTime < 12) {
     fx.cardStack();
     setup();
-  } else if (t < 21) {
+  } else if (filmTime < 23) {
     walkthrough();
     for (const beat of [14, returnAt]) {
       if (t < beat || t > beat + 0.85) continue;
@@ -543,17 +605,19 @@ function motionFrame() {
     }
   } else if (t < 25) {
     const sweep = ease(24.53, 0.48);
-    group(X, 960, 1 - sweep, sweep * 1.82, () => group(-X, -960, 1, 0, () => fx.choosePet(click)));
+    group(X, 960, 1 - sweep, sweep * 1.82, () => group(-X, -960, 1, 0, fx.goal));
   } else if (t < 27) {
     const exit = ease(26.8, 0.2);
     group(X, 700, 1 + exit * 3.4, exit * 0.28, () => group(-X, -700, 1, 0, takeaway), 1 - exit);
   } else brand();
+  t = filmTime;
   if (t > 4.04 && t < 5.24) fx.clockDive();
-  if (t > 9.56 && t < 10.17) fx.startPortal();
-  if (abs(t - 21) < 0.16) {
-    const d = t - 21;
-    group(X - d * 11300, 960, 1, -0.28, () => box(0, 0, 1870 * exp(-abs(d) * 17), 2400, 0, mint));
-  }
+  if (t > 11.56 && t < 12) fx.startPortal();
+  for (const cut of [9, 23])
+    if (abs(t - cut) < 0.16) {
+      const d = t - cut;
+      group(X - d * 11300, 960, 1, -0.28, () => box(0, 0, 1870 * exp(-abs(d) * 17), 2400, 0, mint));
+    }
   if (t > 24.49 && t < 25.5) fx.vortex();
 }
 export function frame(ctx, time) {

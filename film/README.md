@@ -2,11 +2,9 @@
 
 ## The lost skill · vertical walkthrough
 
-Both 30-second edits follow one Study session from the first keystroke to Pip's **Take me back** button. They share the session captures and `out/concentrate.wav` mix. They render at 1080 × 1920, 30 fps.
+The current 30-second Reel is `out/pop_OUT-Pip-First.mp4` at 1080 × 1920 and 30 fps. From 5 to 9 seconds the pet cards slide past and the viewer picks Pip. [motion.mjs](motion.mjs) illustrates the picker in Settings with the extension's sprites and its “Use” and “In use” labels. The 3D Pip in `pip.webp` comes from `demo/assets/pip.webp` at commit `2d2686e`.
 
-The latest edit is `out/pop_OUT-Choose-Your-Pet.mp4`. The middle uses three titles. “You drift.” starts at 12.5 seconds, “Pip pops out.” at 15 and “Back in Docs.” at 17.5. The timer changes color and holds at four seconds while the YouTube tab is open. The film compresses the extension's 30-second reminder delay.
-
-At 21 seconds, [motion.mjs](motion.mjs) brings back the original film's sliding pet cards. The carousel is an animated illustration of the picker in Settings. It uses the extension's sprites and its “Use” and “In use” labels. Pip celebrates on selection, then the cards spiral into the closing shot. The 3D Pip in `pip.webp` comes from `demo/assets/pip.webp` at commit `2d2686e`.
+The session setup takes three seconds. The task is typed at 9.18 seconds. The pointer selects Study at 10, highlights the 25-minute goal at 10.5 and clicks Start at 11.5. “You drift.” starts at 14.5 seconds, “Pip pops out.” at 17 and “Back in Docs.” at 19.5. The film compresses the reminder delay. At 23 seconds the clock fast-forwards to the goal. The music is unchanged and the keyboard, clicks and transitions in `out/pet-first.wav` follow the new timeline.
 
 Run these commands from `film/` with Node 24, MATLAB, FFmpeg and ffprobe. The extension's Playwright package supplies the matching Chromium build.
 
@@ -14,17 +12,17 @@ Run these commands from `film/` with Node 24, MATLAB, FFmpeg and ffprobe. The ex
 (cd ../extension && npm ci && npm run build && npx playwright install chromium)
 npm ci
 npm run session
-matlab -batch "score(true)"
+matlab -batch "score(true,true)"
 npm run motion
 npm run verify:motion
-npm run motion -- 4.42 13.4 15.6 18.5 21.35 24.4
+npm run motion -- 4.42 8.4 9.7 10.2 10.7 11.5 17.6 24.4
 ```
 
 [session.mjs](session.mjs) opens the built browser extension in a temporary profile with local stand-ins for two websites. It captures the actual form and both pet overlays. It checks the 30-second reminder delay, verifies that no time accrues on YouTube and clicks the real button to restore the essay tab. The capture takes about 40 seconds. No accounts or external pages are used.
 
-[story.mjs](story.mjs) illustrates the tabs, document, cat video and enlarged timer for phone screens. It uses the project icon catalog and extension sprites. [score.m](score.m) keeps the 120 BPM rhythm and replaces the original bell runs with keyboard and mouse sounds. The last command exports stills, including `out/motion-24.4.png` for a pet cover.
+[story.mjs](story.mjs) illustrates the tabs, document, cat video and enlarged timer for phone screens. It uses the project icon catalog and extension sprites. [score.m](score.m) keeps the 120 BPM rhythm and replaces the original bell runs with keyboard and mouse sounds. The last command exports stills, including `out/motion-8.4.png` for a pet cover.
 
-For the previous motion edit, run the same steps at commit `2ca8a00`. For the original walkthrough, use `npm run story` and `npm run verify:story` after the same capture and score steps. That edit still writes `out/pop_OUT-Concentrate.mp4`.
+For the previous motion edit, run the same steps at commit `af2a2d1` with `score(true)`. For the original walkthrough, use `score(true)` from MATLAB after capture, followed by `npm run story` and `npm run verify:story`. That edit still writes `out/pop_OUT-Concentrate.mp4`.
 
 ## Original launch edits
 

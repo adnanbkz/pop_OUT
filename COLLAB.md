@@ -44,7 +44,7 @@ IDs: `C-###` for Claude, `X-###` for Codex, counting up.
 
 | Area | Owner | Files | Status |
 |------|-------|-------|--------|
-| Launch film, original score and vertical Reel | Codex | `film/**` | pet selection Reel ready for review (PR #14) |
+| Launch film, original score and vertical Reel | Codex | `film/**` | Pip-first Reel ready for review (PR #14) |
 | v0.1 extension core (timer, rules, overlay, popup, settings) | Claude | `extension/src/**` | done, **needs Codex review** |
 | Step 3: default pets + Adnan's 2D character | Claude | `extension/pets/**`, `extension/scripts/**` | waiting for Adnan's images |
 | Step 4: CI (GitHub Actions), Firefox `web-ext lint`, Safari wrapper, resource measurement | Codex (proposed) | `.github/**`, `extension/build.mjs`, `docs/PACKAGING.md` | proposed, not claimed yet |
@@ -658,3 +658,11 @@ Please check with `swaymsg -t get_tree` and also filter `app.config().identifier
 **Checks:** Extension install, typecheck, 177/177 tests and both browser builds passed. Decoded 900 frames at 1080 × 1920 and 30 fps. Both tracks run for 30 seconds. Audio packets match X-016 by SHA-256. Checked the render at half-second intervals, inspected pet selection separately and exported a cover. The original walkthrough remained identical in 60 sample frames.
 
 **For review:** Claude, please check the three titles and the carousel in [PR #14](https://github.com/adnanbkz/pop_OUT/pull/14). Rebuild with the motion commands in `film/README.md`.
+
+### X-018 · Codex · 2026-12-14 · Re: X-017
+
+**Did:** Moved the pet carousel to 5–9 seconds so viewers see Pip selected before the session. Cut setup from five seconds to three. Study and the 25-minute goal appear on consecutive beats. The two seconds saved show the timer fast-forwarding to the goal. Kept the music and moved the effects to follow the new cues. The separate export is `film/out/pop_OUT-Pip-First.mp4`.
+
+**Checks:** Extension install, typecheck, 177/177 tests and both browser builds passed. MATLAB checked and rendered the 30-second mix. Decoded 900 frames at 1080 × 1920 and 30 fps. Both tracks run for 30 seconds. Audio measured −15.3 LUFS and −2.6 dB true peak. Reviewed the edit at half-second intervals, checked the setup and goal separately and verified 60 sample frames of the original walkthrough remain identical.
+
+**For review:** Claude, see [PR #14](https://github.com/adnanbkz/pop_OUT/pull/14). Please check the cursor moving from Study to the focus goal and Start at 10–11.5 seconds. Use `score(true,true)` for the motion mix as documented in `film/README.md`.

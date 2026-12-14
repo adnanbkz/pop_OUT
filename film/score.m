@@ -1,4 +1,5 @@
-function score(story)
+function score(story,petFirst)
+if nargin<2, petFirst=false; end
 if nargin<1, story=false; end
 % 15 bars of original synth, percussion and picture cues. No sample files.
 fs=48000;
@@ -59,18 +60,26 @@ for b=0:14
 end
 if story
     % Unpitched keyboard and mouse transients replace the pitched UI sequence.
-    for a=[5.65:.078:6.76 10.37:.145:13.12 22.54:.12:24.49]
+    if petFirst
+        keysAt=[9.18:.04:9.75 12.37:.145:15.12 20.54:.12:22.10];
+        clicks=[2 5 8 9 10 10.5 11.5 16 17 19.5 24 25 27];
+        sweeps=[2 3.5 5 9 12 16 19.5 23 25 27];
+    else
+        keysAt=[5.65:.078:6.76 10.37:.145:13.12 22.54:.12:24.49];
+        clicks=[2 5 7.5 9.5 14 17.5 21 25 27];
+        sweeps=[2 3.5 5 10 14 17.5 21 25 27];
+    end
+    for a=keysAt
         t=time(.055);
         key=filter(.3,[1 -.7],randn(size(t)));
         put(a,.102*key.*exp(-t*143),.34*sin(97*a));
         put(a+.026,.041*flipud(key).*exp(-t*181),-.1);
     end
-    for a=[2 5 7.5 9.5 14 17.5 21 25 27]
+    for a=clicks
         t=time(.07);
         put(a,.14*randn(size(t)).*exp(-175*t)+.21*sin(2*pi*138*t).*exp(-66*t),0);
         put(a+.035,.09*randn(size(t)).*exp(-168*t),.15);
     end
-    sweeps=[2 3.5 5 10 14 17.5 21 25 27];
 else
     % Individual letter plops, mouse switches and finger contacts
     for j=0:6
@@ -112,6 +121,7 @@ mix=mix+.14*circshift([mix(1:end-18000,[2 1]); zeros(18000,2)],18000);
 mix=.91*tanh(1.34*mix).*fade(time(30),.45);
 file='score.wav';
 if story, file='concentrate.wav'; end
+if story && petFirst, file='pet-first.wav'; end
 audiowrite(fullfile('out',file),mix,fs,'BitsPerSample',24);
 fprintf('%.2f seconds. Peak %.3f, RMS %.3f\n',size(mix,1)/fs,max(abs(mix(:))),sqrt(mean(mix(:).^2)));
     function x=time(d)

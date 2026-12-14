@@ -5,7 +5,7 @@ export const reel = story || process.argv.includes('--reel');
 export const width = reel ? 1080 : 1920;
 export const height = reel ? 1920 : 1080;
 export const output = motion
-  ? 'out/pop_OUT-Choose-Your-Pet'
+  ? 'out/pop_OUT-Pip-First'
   : story
     ? 'out/pop_OUT-Concentrate'
     : reel

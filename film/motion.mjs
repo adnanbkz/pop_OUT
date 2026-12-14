@@ -252,7 +252,7 @@ export function choreography({ c, t, group, pet, picture, box, glow, rise, ease,
     }
   }
   function startPortal() {
-    const k = ease(9.56, 0.43);
+    const k = ease(11.56, 0.43);
     group(
       X,
       1355 - k * 395,
@@ -265,7 +265,7 @@ export function choreography({ c, t, group, pet, picture, box, glow, rise, ease,
             box(0, 0, 738 + (1800 - 738) * s, 109 + 2240 * s, 54 + 810 * s, [mint, white, black][j]);
         }
       },
-      1 - ease(9.98, 0.19),
+      1 - ease(11.98, 0.19),
     );
   }
   // Reprise the original portrait titles on the approach to each click.
@@ -333,13 +333,13 @@ export function choreography({ c, t, group, pet, picture, box, glow, rise, ease,
   function choosePet(click) {
     const deck = ['kuma', 'miso', 'byte', 'axo', 'nori', 'kero', 'pip', 'ollie'];
     const swatches = [mint, gold, '#a9a2ff', '#ffad9d', '#74d9ff', '#fed77b', '#a89aff', white];
-    const center = 1 + [21.39, 21.89, 22.39, 22.89, 23.39].reduce((n, at) => n + ease(at, 0.285), 0);
-    const selected = t >= 24;
-    const hit = exp(-9 * abs(t - 24));
-    const enter = rise(21, 0.33);
+    const center = 1 + [5.39, 5.89, 6.39, 6.89, 7.39].reduce((n, at) => n + ease(at, 0.285), 0);
+    const selected = t >= 8;
+    const hit = exp(-9 * abs(t - 8));
+    const enter = rise(5, 0.33);
     group(X, 402, 1 + 0.32 * (1 - enter), 0, () => {
       text('Choose your', 0, -110, 832, white);
-      group(0, 106, spring(21.04, 0.55), 0, () => text('pet.', 0, 0, 396, mint));
+      group(0, 106, spring(5.04, 0.55), 0, () => text('pet.', 0, 0, 396, mint));
     });
     glow(X, 1090, 680, swatches[Math.round(center)], 0.14);
     for (const [i, name] of deck.entries()) {
@@ -347,7 +347,7 @@ export function choreography({ c, t, group, pet, picture, box, glow, rise, ease,
       if (abs(dx) > 1.65) continue;
       const p = max(0, 1 - abs(dx));
       const chosen = name === 'pip' && selected;
-      const size = (0.94 + 0.49 * p) * spring(20.96, 0.68) * (1 - 0.065 * hit * p);
+      const size = (0.94 + 0.49 * p) * spring(4.96, 0.68) * (1 - 0.065 * hit * p);
       group(X + 597 * dx, 1082 - 32 * p, size, dx * 0.115, () => {
         const focus = easeValue(p);
         box(0, 0, 440, 478, 76, '#16161a', '#ffffff22', 2);
@@ -356,7 +356,7 @@ export function choreography({ c, t, group, pet, picture, box, glow, rise, ease,
         pet(0, -32 + 6 * sin(8 * t + i), 356, chosen ? 4 : p > 0.42 ? 1 : 0, name);
         group(0, 166, 1, 0, () => text(name.toUpperCase(), 0, 0, 25 * name.length, black, true), focus);
         if (chosen) {
-          group(163, -181, spring(24, 0.5) * 0.8, 0, () => {
+          group(163, -181, spring(8, 0.5) * 0.8, 0, () => {
             box(0, 0, 117, 117, 59, black);
             c.lineWidth = 13;
             c.lineCap = 'round';
@@ -377,18 +377,18 @@ export function choreography({ c, t, group, pet, picture, box, glow, rise, ease,
         box(0, 0, 322, 102, 51, selected ? mint : white);
         text(selected ? 'In use' : 'Use', 0, 0, selected ? 147 : 93, black);
       },
-      rise(21.1, 0.36),
+      rise(5.1, 0.36),
     );
-    click(X + 68, useY + 8, 24, 500, 164);
+    click(X + 68, useY + 8, 8, 500, 164);
   }
   function easeValue(p) {
     return p * p * (3 - 2 * p);
   }
   function cardStack() {
-    const fade = rise(5, 0.3) * (1 - ease(5.55, 0.93));
+    const fade = rise(9, 0.17) * (1 - ease(9.34, 0.46));
     if (fade <= 0) return;
     for (let i = 4; i > 0; i--) {
-      const p = rise(5 + 0.026 * i, 0.47);
+      const p = rise(9 + 0.018 * i, 0.26);
       group(
         X + sin(i * 4.3) * i * 23 * fade,
         1090 + 690 * (1 - p) + i * 24,
@@ -402,6 +402,43 @@ export function choreography({ c, t, group, pet, picture, box, glow, rise, ease,
         fade,
       );
     }
+  }
+  // Compress the rest of the 25-minute session into one revolution.
+  function goal() {
+    const elapsed = ease(23, 1);
+    // Hold each reading for all shutter samples, while the ring moves continuously.
+    const frame = Math.min(30, Math.max(0, Math.round((t - 23) * 30)));
+    const total = 7 + Math.round(1493 * easeValue(frame / 30));
+    const digits = (n) => String(n).padStart(2, '0');
+    const done = t >= 24;
+    const pop = spring(24, 0.5);
+    const grow = rise(22.94, 0.39);
+    glow(X, 947, 775, mint, 0.14);
+    group(X, 975 + (1 - grow) * 350, 0.65 + 0.35 * grow + 0.04 * sin(pop * PI), 0, () => {
+      for (let i = 0; i < 60; i++) {
+        group(0, 0, 1, (i * PI) / 30, () =>
+          box(0, -409, 6, i % 5 ? 21 : 44, 3, i < elapsed * 60 ? mint : '#3e4b54'),
+        );
+      }
+      orb(0, 0, 358, '#20343a', 4);
+      c.beginPath();
+      c.arc(0, 0, 358, -PI / 2, -PI / 2 + elapsed * 2 * PI);
+      c.strokeStyle = mint;
+      c.lineWidth = 9;
+      c.stroke();
+      pet(0, -132, 248, done ? 4 : 1);
+      text(digits(floor(total / 60)) + ':' + digits(total % 60), 0, 73, 535, white, true);
+      if (!done) text('FOCUS TIME', 0, 207, 265, mint, true);
+      else group(0, 207, pop, 0, () => text('Goal reached!', 0, 0, 379, mint));
+    });
+    if (done)
+      for (let i = 0; i < 38; i++) {
+        const a = i * 2.39,
+          r = 444 + rise(24, 0.77) * (220 + rand(i) * 516);
+        group(X + cos(a) * r, 975 + sin(a) * r, 1 - ease(24.22, 0.61), a + 5 * t, () =>
+          box(0, 0, 11, 38, 5, colors[i % 5]),
+        );
+      }
   }
   function payoff() {
     const local = (t - 25.18) / 0.46;
@@ -467,6 +504,7 @@ export function choreography({ c, t, group, pet, picture, box, glow, rise, ease,
     vortex,
     wave,
     startPortal,
+    goal,
     payoff,
   };
 }

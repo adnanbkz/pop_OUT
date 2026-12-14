@@ -40,7 +40,7 @@ if (args.length) {
       '-i',
       'pipe:0',
       '-i',
-      story ? 'out/concentrate.wav' : 'out/score.wav',
+      motion ? 'out/pet-first.wav' : story ? 'out/concentrate.wav' : 'out/score.wav',
       '-filter:a',
       'volume=-2.7dB',
       '-c:a',
