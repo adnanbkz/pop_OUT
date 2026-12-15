@@ -1,0 +1,355 @@
+/* pop_OUT website — Pixel skin
+ * Loaded after styles.css and drawn on top of it, like the Windows app's pixel.css: same colours
+ * (so contrast stays as checked in tests/a11y.spec.mjs), new shapes, type and motion.
+ * Fonts are bundled in assets/fonts (SIL Open Font License): nothing loads from another host.
+ */
+
+@font-face {
+  font-family: "popOUT Pixel Title";
+  src: url("assets/fonts/PopOutPixelTitle.woff2") format("woff2");
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "popOUT Pixel Text";
+  src: url("assets/fonts/PopOutPixelText.woff2") format("woff2");
+  font-display: swap;
+}
+
+:root {
+  --font-sans: "popOUT Pixel Text", "Cascadia Mono", Consolas, "PingFang SC", "Microsoft YaHei", "Segoe UI", monospace;
+  --font-mono: "popOUT Pixel Text", Consolas, monospace;
+  --font-pixel: "popOUT Pixel Title", "popOUT Pixel Text", "PingFang SC", "Microsoft YaHei", "Segoe UI", monospace;
+  --px-line: var(--ink);
+  --px-drop: 5px 5px 0 0 var(--soft-shadow-hard, rgba(31, 27, 24, 0.85));
+  --px-drop-sm: 3px 3px 0 0 var(--soft-shadow-hard, rgba(31, 27, 24, 0.85));
+  --px-bevel: inset -3px -3px 0 0 rgba(0, 0, 0, 0.22), inset 3px 3px 0 0 rgba(255, 255, 255, 0.35);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --soft-shadow-hard: rgba(0, 0, 0, 0.75);
+  }
+}
+
+/* ---------- Square everything, step every transition ---------- */
+*,
+*::before,
+*::after {
+  border-radius: 0 !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  transition-timing-function: steps(3, jump-end) !important;
+}
+
+img,
+svg,
+.pet-sprite,
+.shelf-sprite,
+.stage-sprite {
+  image-rendering: pixelated;
+}
+
+/* ---------- Type ---------- */
+body {
+  font-family: var(--font-sans);
+  font-size-adjust: 0.52;
+  -webkit-font-smoothing: none;
+  letter-spacing: 0.02em;
+  background-image: radial-gradient(circle at 1px 1px, var(--hairline) 1px, transparent 1.5px);
+  background-size: 8px 8px;
+}
+
+button,
+input,
+select {
+  font-family: inherit;
+  font-size-adjust: inherit;
+}
+
+.hero-title,
+.section-title,
+.nav-brand-name,
+.capsule-head h2,
+.timer-readout,
+.menubar-clock,
+.island-text,
+.hero-version,
+.version-pill {
+  font-family: var(--font-pixel);
+  font-weight: 400 !important;
+  letter-spacing: 0.02em !important;
+  font-size-adjust: none;
+}
+
+.hero-title {
+  font-size: clamp(1.5rem, 4vw, 2.9rem);
+  line-height: 1.45;
+  text-shadow: 4px 4px 0 var(--marker);
+}
+
+.section-title {
+  font-size: clamp(1.15rem, 2.6vw, 1.75rem);
+  line-height: 1.45;
+}
+
+.nav-brand-name {
+  font-size: 0.85rem;
+}
+
+.timer-readout,
+.menubar-clock,
+.island-text {
+  font-size: 0.62rem;
+}
+
+/* Pixel marker: a flat block under the key word, no soft wobble. */
+.hero-title .marker::before {
+  transform: none !important;
+  height: 0.5em;
+  bottom: 0;
+}
+
+/* ---------- Bar, buttons, pills ---------- */
+.navbar {
+  border-bottom: 3px solid var(--px-line) !important;
+  box-shadow: 0 3px 0 0 var(--soft-shadow-hard, rgba(31, 27, 24, 0.85)) !important;
+  background: var(--bg) !important;
+}
+
+.brand-squircle {
+  border: 2px solid var(--px-line);
+  box-shadow: var(--px-drop-sm);
+}
+
+.nav-cta,
+.pill-btn,
+.lang-switcher,
+.seg-btn,
+.share-btn,
+.plat-pick,
+.bubble-act,
+.motivate-toggle-btn,
+.shield-toggle-btn,
+.wallpaper-btn,
+.custom-pet-pill,
+.beta-pill,
+.hero-beta,
+.hero-version,
+.version-pill,
+.capsule-badge,
+.menubar-pill,
+.focus-status-pill,
+.pet-mini-pill {
+  border: 2px solid var(--px-line) !important;
+  box-shadow: var(--px-drop-sm) !important;
+}
+
+.lang-btn {
+  border: 0 !important;
+  box-shadow: none !important;
+}
+
+.lang-btn.active,
+.seg-btn.active,
+.seg-btn[aria-pressed="true"],
+.lang-btn[aria-pressed="true"] {
+  box-shadow: var(--px-bevel) !important;
+}
+
+.pill-btn.pill-primary,
+.pill-btn.primary,
+.nav-cta {
+  box-shadow: var(--px-bevel), var(--px-drop) !important;
+}
+
+.nav-cta:hover,
+.pill-btn:hover,
+.seg-btn:hover,
+.plat-pick:hover,
+.share-btn:hover {
+  transform: translate(-1px, -1px) !important;
+}
+
+.nav-cta:active,
+.pill-btn:active,
+.seg-btn:active,
+.plat-pick:active,
+.share-btn:active,
+.bubble-act:active {
+  transform: translate(3px, 3px) !important;
+  box-shadow: inset 3px 3px 0 0 rgba(0, 0, 0, 0.25) !important;
+}
+
+:focus-visible {
+  outline: 2px dashed var(--loop) !important;
+  outline-offset: 3px !important;
+}
+
+/* ---------- Cards and windows ---------- */
+.os-window,
+.desktop-stage,
+.alcove-item,
+.platform-tile,
+.download-capsule,
+.pet-nudge-bubble,
+.figma-card,
+.dc-chat,
+.yt-player,
+.dynamic-island,
+.os-dock {
+  border: 3px solid var(--px-line) !important;
+  box-shadow: var(--px-drop) !important;
+}
+
+.desktop-stage {
+  box-shadow: 8px 8px 0 0 var(--soft-shadow-hard, rgba(31, 27, 24, 0.85)) !important;
+}
+
+.os-menubar,
+.win-titlebar {
+  border-bottom: 3px solid var(--px-line) !important;
+}
+
+.traffic-lights span,
+.traffic-lights i,
+.traffic-lights > * {
+  border: 1px solid rgba(0, 0, 0, 0.5);
+}
+
+/* The pet's speech bubble on the simulated desktop: a pixel tail. */
+.pet-nudge-bubble::before,
+.pet-nudge-bubble::after {
+  border-radius: 0 !important;
+}
+
+/* Pedestals and shadows under the pets: flat pixel blocks. */
+.pet-pedestal,
+.pedestal-shadow,
+.pet-ground-shadow {
+  filter: none !important;
+}
+
+.pedestal-shadow,
+.pet-ground-shadow {
+  background: rgba(0, 0, 0, 0.22) !important;
+  height: 6px !important;
+}
+
+/* ---------- Footer ---------- */
+.footer {
+  border-top: 3px solid var(--px-line);
+}
+
+/* ---------- Live things blink like an old terminal ---------- */
+@keyframes px-blink {
+  0%,
+  49% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0.3;
+  }
+}
+
+.status-dot,
+.island-dot,
+.dock-dot {
+  animation: px-blink 1s steps(1, end) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .status-dot,
+  .island-dot,
+  .dock-dot {
+    animation: none;
+  }
+}
+
+/* ---------- Retro palette: no neon purple, no glows ----------
+ * The simulated desktop's wallpapers become flat, muted pixel landscapes, and the purple
+ * accent becomes brick. Text colours are unchanged (contrast is tested on them). */
+:root {
+  --loop: #b5523b;
+}
+
+.desktop-stage .wp-glow-1,
+.desktop-stage .wp-glow-2 {
+  stop-color: rgba(0, 0, 0, 0) !important;
+}
+
+.desktop-stage[data-wallpaper='twilight'] .wp-stop-1 { stop-color: #23202b; }
+.desktop-stage[data-wallpaper='twilight'] .wp-stop-2 { stop-color: #3a3442; }
+.desktop-stage[data-wallpaper='twilight'] .wp-stop-3 { stop-color: #2a2631; }
+.desktop-stage[data-wallpaper='twilight'] .wp-hill-1 { fill: #4a4352; }
+.desktop-stage[data-wallpaper='twilight'] .wp-hill-2 { fill: #37313f; }
+.desktop-stage[data-wallpaper='twilight'] .wp-hill-3 { fill: #26222c; }
+
+.desktop-stage[data-wallpaper='sunset'] .wp-stop-1 { stop-color: #3b2a2a; }
+.desktop-stage[data-wallpaper='sunset'] .wp-stop-2 { stop-color: #8a4e3a; }
+.desktop-stage[data-wallpaper='sunset'] .wp-stop-3 { stop-color: #c9894f; }
+.desktop-stage[data-wallpaper='sunset'] .wp-hill-1 { fill: #6e3d33; }
+.desktop-stage[data-wallpaper='sunset'] .wp-hill-2 { fill: #4e2d2a; }
+.desktop-stage[data-wallpaper='sunset'] .wp-hill-3 { fill: #321f20; }
+
+.desktop-stage[data-wallpaper='forest'] .wp-stop-1 { stop-color: #1d241b; }
+.desktop-stage[data-wallpaper='forest'] .wp-stop-2 { stop-color: #3a4a2f; }
+.desktop-stage[data-wallpaper='forest'] .wp-stop-3 { stop-color: #27321f; }
+.desktop-stage[data-wallpaper='forest'] .wp-hill-1 { fill: #4d5e37; }
+.desktop-stage[data-wallpaper='forest'] .wp-hill-2 { fill: #36442a; }
+.desktop-stage[data-wallpaper='forest'] .wp-hill-3 { fill: #222b1c; }
+
+.code-line .kw { color: #e3a07a; }
+
+[class*="glow"],
+[class*="aura"],
+.fg-orb {
+  filter: none !important;
+  box-shadow: none !important;
+}
+
+.hero-title {
+  text-shadow: 3px 3px 0 var(--soft-shadow-hard, rgba(31, 27, 24, 0.3));
+}
+
+/* ---------- Small phones: the thicker pixel borders must still fit the header ---------- */
+@media (max-width: 400px) {
+  .nav-cta,
+  .lang-switcher,
+  .version-pill,
+  .hero-version,
+  .brand-squircle {
+    box-shadow: none !important;
+  }
+
+  .lang-switcher {
+    border-width: 1px !important;
+  }
+
+  .nav-cta {
+    border-width: 1px !important;
+  }
+
+  .nav-brand-name {
+    font-size: 0.7rem;
+  }
+}
+
+/* Pixel titles are wide: let long words wrap on small phones. */
+.hero-title,
+.section-title,
+.capsule-head h2 {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 400px) {
+  .section-title,
+  .capsule-head h2 {
+    font-size: 1rem;
+  }
+
+  .hero-title {
+    font-size: 1.3rem;
+  }
+}

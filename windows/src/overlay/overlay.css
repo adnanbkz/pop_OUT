@@ -503,3 +503,349 @@ html[dir="rtl"] .quick-menu {
     transform: none;
   }
 }
+
+/* ============================================================================
+   Pixel skin (same look as the main window's pixel.css): square corners, 2-3 px borders,
+   hard drop shadows, bundled pixel fonts (public/fonts, SIL OFL), stepped motion.
+   ============================================================================ */
+
+@font-face {
+  font-family: "popOUT Pixel Title";
+  src: url("fonts/PopOutPixelTitle.woff2") format("woff2");
+  font-display: block;
+}
+
+@font-face {
+  font-family: "popOUT Pixel Text";
+  src: url("fonts/PopOutPixelText.woff2") format("woff2");
+  font-display: block;
+}
+
+:root {
+  --px-ink: #000;
+  --px-title: "popOUT Pixel Title", "popOUT Pixel Text", "Microsoft YaHei UI", "Segoe UI", monospace;
+  --shadow: 4px 4px 0 0 rgba(0, 0, 0, 0.55);
+}
+
+*,
+*::before,
+*::after {
+  border-radius: 0 !important;
+  backdrop-filter: none !important;
+}
+
+html,
+body {
+  font-family: "popOUT Pixel Text", "Cascadia Mono", Consolas, "Microsoft YaHei UI", "Segoe UI", monospace;
+  font-size-adjust: 0.52;
+  -webkit-font-smoothing: none;
+}
+
+.bubble,
+.quick-menu,
+.pet-pill {
+  border: 3px solid var(--bubble-fg);
+  box-shadow: var(--shadow);
+}
+
+.bubble {
+  animation: px-bubble-in 0.24s steps(3, jump-end) both;
+}
+
+.bubble.leaving {
+  animation: px-bubble-out 0.18s steps(2, jump-end) both;
+}
+
+/* Square pixel tail */
+.bubble::after {
+  width: 10px;
+  height: 10px;
+  right: -9px;
+  transform: none;
+  border: 0;
+  border-top: 3px solid var(--bubble-fg);
+  border-right: 3px solid var(--bubble-fg);
+  border-bottom: 3px solid var(--bubble-fg);
+}
+
+.overlay-root[data-side="right"] .bubble::after {
+  left: -9px;
+  transform: none;
+  border: 0;
+  border-top: 3px solid var(--bubble-fg);
+  border-left: 3px solid var(--bubble-fg);
+  border-bottom: 3px solid var(--bubble-fg);
+}
+
+.bubble-brand {
+  font-family: var(--px-title);
+  font-weight: 400;
+  font-size-adjust: 0.4;
+}
+
+.bubble-actions button {
+  border: 2px solid var(--px-ink);
+  box-shadow: inset -2px -2px 0 rgba(0, 0, 0, 0.3), inset 2px 2px 0 rgba(255, 255, 255, 0.3),
+    2px 2px 0 rgba(0, 0, 0, 0.5);
+  transition: none;
+}
+
+.bubble-actions button:hover {
+  transform: translate(-1px, -1px);
+}
+
+.bubble-actions button:active {
+  transform: translate(2px, 2px);
+  box-shadow: inset 2px 2px 0 rgba(0, 0, 0, 0.3);
+}
+
+.qm-item:hover {
+  background: var(--bubble-fg);
+  color: var(--bubble-bg);
+}
+
+.pet-glow {
+  display: none;
+}
+
+.pet-sprite {
+  image-rendering: pixelated;
+  filter: drop-shadow(3px 3px 0 rgba(0, 0, 0, 0.35));
+}
+
+.pet-shadow {
+  height: 6px;
+  background: rgba(0, 0, 0, 0.3);
+}
+
+.pet-stage.walking {
+  animation: px-walk-hop 0.28s steps(2, jump-none) infinite;
+}
+
+.pet-heart {
+  font-family: var(--px-title);
+  font-size-adjust: none;
+  font-size: 12px;
+  text-shadow: 2px 2px 0 rgba(0, 0, 0, 0.45);
+  animation-timing-function: steps(5, jump-end);
+}
+
+.pet-pill {
+  font-family: var(--px-title);
+  font-weight: 400;
+  font-size-adjust: none;
+  font-size: 9px;
+  padding: 3px 7px;
+}
+
+.pet-pill-dot {
+  box-shadow: none !important;
+}
+
+@keyframes px-walk-hop {
+  0% {
+    transform: translateY(0);
+  }
+  100% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes px-bubble-in {
+  from {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+@keyframes px-bubble-out {
+  to {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+}
+
+/* ==================== THE AMBUSH: "DON'T GET DISTRACTED!" ====================
+   Rust sizes the window wide and puts the pet at its top center (top of the screen);
+   the huge bubble hangs under the pet with its tail pointing up at it. */
+
+.bubble-shout[hidden] {
+  display: none !important;
+}
+
+.overlay-root[data-ambush="true"] {
+  flex-direction: column-reverse;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  padding: 4px 18px 18px;
+}
+
+.overlay-root[data-ambush="true"] .bubble {
+  flex: none;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 16px 20px 18px;
+  text-align: center;
+  background: #fff8d6;
+  color: #1b1b1b;
+  border: 4px solid #1b1b1b;
+  box-shadow: 0 0 0 4px #ffffff, 8px 8px 0 4px rgba(0, 0, 0, 0.55);
+  animation: px-shout-in 0.36s steps(4, jump-end) both;
+}
+
+/* Tail on top, pointing up at the pet */
+.overlay-root[data-ambush="true"] .bubble::after {
+  left: calc(50% - 9px);
+  right: auto;
+  top: -13px;
+  bottom: auto;
+  width: 18px;
+  height: 10px;
+  background: #fff8d6;
+  border: 0;
+  border-left: 4px solid #1b1b1b;
+  border-right: 4px solid #1b1b1b;
+  border-top: 4px solid #1b1b1b;
+}
+
+.overlay-root[data-ambush="true"] .bubble-head {
+  justify-content: center;
+}
+
+.overlay-root[data-ambush="true"] .bubble-brand {
+  flex: none;
+  color: #6b6b6b;
+}
+
+.overlay-root[data-ambush="true"] .bubble-x {
+  position: absolute;
+  top: 6px;
+  inset-inline-end: 6px;
+  color: #1b1b1b;
+}
+
+.bubble-shout {
+  margin: 4px 0 12px;
+  font-family: var(--px-title);
+  font-size-adjust: none;
+  font-size: 30px;
+  line-height: 1.35;
+  color: #e3242b;
+  text-shadow: 3px 3px 0 #1b1b1b;
+  overflow-wrap: anywhere;
+  animation: px-shake 0.5s steps(2, jump-end) 3;
+}
+
+.overlay-root[data-ambush="true"] .bubble-text {
+  font-size: 18px;
+  color: #1b1b1b;
+}
+
+.overlay-root[data-ambush="true"] .bubble-actions {
+  justify-content: center;
+}
+
+.overlay-root[data-ambush="true"] .bubble-actions button {
+  font-size: 16px;
+  padding: 7px 14px;
+}
+
+.overlay-root[data-ambush="true"] .bubble-actions button.ghost {
+  background: #ffffff;
+  color: #1b1b1b;
+}
+
+@keyframes px-shout-in {
+  0% {
+    transform: scale(0.2);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.08);
+    opacity: 1;
+  }
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+@keyframes px-shake {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  25% {
+    transform: translate(-4px, 2px);
+  }
+  50% {
+    transform: translate(4px, -2px);
+  }
+  75% {
+    transform: translate(-2px, -2px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .overlay-root[data-ambush="true"] .bubble,
+  .bubble-shout {
+    animation: none !important;
+  }
+}
+
+/* Retro palette for the pet window too: flat buttons, no neon. */
+:root,
+[data-theme="obsidian"] {
+  --bubble-bg: #312c39;
+  --bubble-fg: #f1e8d8;
+  --bubble-muted: #a89d8b;
+  --btn-bg: #e0b24f;
+  --btn-fg: #1d1b22;
+  --btn-ghost: #3a3443;
+  --btn-ghost-fg: #f1e8d8;
+  --danger: #e06a4c;
+}
+
+[data-theme="forest"] {
+  --bubble-bg: #2d3829;
+  --bubble-fg: #ebe6d3;
+  --bubble-muted: #a3a48a;
+  --btn-bg: #b7c46a;
+  --btn-fg: #1b2119;
+  --btn-ghost: #354231;
+  --btn-ghost-fg: #ebe6d3;
+  --danger: #d9714f;
+}
+
+[data-theme="sakura"] {
+  --bubble-bg: #392c37;
+  --bubble-fg: #f3e6e0;
+  --bubble-muted: #ad9a9c;
+  --btn-bg: #d9918a;
+  --btn-fg: #231b22;
+  --btn-ghost: #433441;
+  --btn-ghost-fg: #f3e6e0;
+  --danger: #e0745a;
+}
+
+[data-theme="paper"] { --btn-bg: #0d9488; }
+[data-theme="butter"] { --btn-bg: #225bff; }
+[data-theme="matcha"] { --btn-bg: #4c5924; }
+
+.brand-dot { background: #e0b24f; }
+.brand-dot[data-mood="alert"] { background: #e0b24f; }
+.brand-dot[data-mood="annoyed"] { background: #e06a4c; }
+.brand-dot[data-mood="happy"] { background: #8fb35a; }
+.brand-dot[data-mood="celebrate"] { background: #e0b24f; }
+
+.pet-heart { color: #e06a4c; }
+
+.pet-pill-dot[data-status="focus"] { background: #8fb35a; box-shadow: none; }
+.pet-pill-dot[data-status="distracted"] { background: #e06a4c; box-shadow: none; }
+.pet-pill-dot[data-status="paused"] { background: #e0b24f; }

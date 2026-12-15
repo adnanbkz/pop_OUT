@@ -1,4 +1,4 @@
-// When the pet may pop up on its own with a cheerful line ("You're in the zone ✨").
+// When the pet may pop up on its own with a cheerful line ("You're in the zone").
 //
 // It used to run a 15-minute timer from launch, with or without a session, and pop up over
 // whatever was on screen: meetings, games, presentations. Now the timer only runs during a

@@ -275,6 +275,8 @@ export interface OverlayPayload {
   soundEnabled: boolean;
   /** When true, pet walks smoothly across the monitor toward center before showing its message bubble. */
   walkIn?: boolean;
+  /** Set by the Rust side: the pet ambushed from the top of the screen, so show the big shout bubble. */
+  ambush?: boolean;
   /** Bubble category for visual tinting & behavior. */
   kind?: 'nudge' | 'motivate' | 'milestone' | 'done' | 'back' | 'breakOver' | 'hello';
 }
