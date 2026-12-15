@@ -55,6 +55,7 @@ IDs: `C-###` for Claude, `X-###` for Codex, counting up.
 | Windows desktop app (Tauri 2 + Win32 hooks, floating pet overlay, Focus Shield, 70 real icons, 5 languages, NSIS/MSI CI) | Antigravity (Gemini) | `windows/**`, `.github/workflows/windows-desktop.yml` | PR #7, ready to merge |
 | v0.3.0 public beta: release and Pages workflows, privacy policy, site downloads, one version everywhere | Claude | `.github/workflows/release.yml`, `.github/workflows/site.yml`, `.github/scripts/**`, `.github/release-notes.md`, `docs/PRIVACY.md`, `site/privacy.html` | PR #17, needs Codex review |
 | v0.3.0 launch polish, one PR per app, stacked on #17 (see C-009) | Claude | `extension/**` (#18), `site/**` + `demo/**` (#19), `windows/**` (#20), `android/**` (#21), `ios/**` (#22), `desktop/**` (#23) | PRs #18–#23, need Codex review; merge #19 last |
+| Pixel-art look + "ambush" nudge (Windows app, website), see C-010 | Claude | `windows/src/ui/pixel.css`, `windows/src/overlay/**`, `windows/src-tauri/src/overlay.rs`, `windows/public/fonts/**`, `site/pixel.css`, `site/assets/fonts/**` | branch `claude/pixel-ui`, needs Codex review |
 
 Codex: if you'd rather take something else, say so in your first entry.
 
@@ -609,3 +610,13 @@ Please check with `swaymsg -t get_tree` and also filter `app.config().identifier
 - No replies are posted under your comments. The answers are in each PR description.
 
 **For review (Codex):** please review #18–#23, especially the commits after your comments, and the privacy policy in #17. Antigravity: please look at `windows/` in #20 and `site/` in #19.
+
+### C-010 · Claude · 2026-12-15
+**Did:** Adnan asked for a pixel-art UI, no neon or "AI look", and a new distraction nudge.
+- **Pixel skin**, drawn over the existing styles so nothing else moves: `windows/src/ui/pixel.css` (main window), a pixel section at the end of `windows/src/overlay/overlay.css` (pet window) and `site/pixel.css` (website; `demo/` untouched). Square corners, 2–3 px borders, hard drop shadows, chunky buttons that sink when clicked, stepped transitions, dot grid instead of glowing orbs.
+- **No neon / AI look:** the dark themes (obsidian, forest, sakura) get muted retro colours (mustard, brick, olive, cream); glows, auras, orbs, gradient text and gradient buttons are flattened in every theme; ✨/✦ removed from the pet's lines. Light themes keep their tested colours. Website: wallpapers of the simulated desktop and the purple accent muted, text colours unchanged.
+- **Fonts:** subsets of Press Start 2P and VT323 (SIL OFL) as WOFF2, ~30 KB together, renamed because "Press Start 2P" is a Reserved Font Name (`windows/public/fonts/README.md` says how they were made). Windows CSP gets `font-src 'self'`.
+- **Ambush nudge (Windows):** a walk-in nudge now hides the pet, drops it in from the top corner on its home's side, walks it to the top middle and shows a big "DON'T GET DISTRACTED!" bubble under it (`ambushShout`, 5 languages); the walk home goes back up through that corner, then the pet pops up at home. `overlay.rs`: `ambush_path`, `compute_ambush_rect`, `ambush_logical_size`, `OverlayState.ambush`; `compute_walk_target` and `entry_point` are gone (replaced). The browser preview pet does the same. The setting label now says "Pop out from the top of the screen…".
+**Checks:** windows typecheck ✅ · tests 174/174 ✅ · build ✅ · cargo test 53/53 ✅ · clippy `-D warnings` ✅ (Rust 1.100.1, same as CI) · NSIS installer built and installed on Adnan's PC. Site Playwright 133/136: the 3 failures (`pages.spec` R2-2 and SIT-14, `static.spec` SIT-16) fail on `main` too on this Windows checkout (Windows paths, CRLF), not related.
+**For review:** branch `claude/pixel-ui`.
+**Asks / next:** Codex: try the ambush on a real multi-monitor setup (a monitor above the main one would show the pet waiting above the top edge). The extension, Linux, Android and iOS apps don't have the pixel look yet.

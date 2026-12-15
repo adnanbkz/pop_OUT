@@ -1,0 +1,737 @@
+/* ============================================================================
+   pop_OUT — Pixel skin
+   Loaded after style.css and drawn on top of it: the colours still come from each theme
+   (so contrast stays as tested), this file only changes the shapes, the type and the motion:
+   • square corners everywhere, 2 px borders, hard 4 px drop shadows (no blur, no glass)
+   • two bundled pixel fonts (public/fonts, SIL OFL, see its README): one made from Press Start 2P for titles and numbers,
+     one made from VT323 for everything else. Chinese and Arabic fall back to the system fonts.
+   • chunky "pressable" buttons that sink when clicked
+   • a dotted CRT grid behind everything, and transitions that move in steps, not glides
+   ============================================================================ */
+
+@font-face {
+  font-family: "popOUT Pixel Title";
+  src: url("fonts/PopOutPixelTitle.woff2") format("woff2");
+  font-display: block;
+}
+
+@font-face {
+  font-family: "popOUT Pixel Text";
+  src: url("fonts/PopOutPixelText.woff2") format("woff2");
+  font-display: block;
+}
+
+:root {
+  --px: 2px;
+  --px-font: "popOUT Pixel Text", "Cascadia Mono", Consolas, "Microsoft YaHei UI", "Segoe UI", monospace;
+  --px-title: "popOUT Pixel Title", "popOUT Pixel Text", "Microsoft YaHei UI", "Segoe UI", monospace;
+  --px-ink: #000;
+  --px-line: color-mix(in srgb, var(--fg) 70%, transparent);
+  --px-line-soft: color-mix(in srgb, var(--fg) 28%, transparent);
+  --px-drop: 4px 4px 0 0 rgba(0, 0, 0, 0.55);
+  --px-drop-sm: 3px 3px 0 0 rgba(0, 0, 0, 0.5);
+  --px-bevel: inset -3px -3px 0 0 rgba(0, 0, 0, 0.32), inset 3px 3px 0 0 rgba(255, 255, 255, 0.32);
+  --shadow-card: var(--px-drop);
+  --specular: none;
+}
+
+/* ---------- Retro palette: no neon, no glow ----------
+   The dark themes trade their neon teal, pink and mint for the muted colours of an old console
+   (mustard, brick, olive, cream). The light themes keep their colours (contrast-tested in
+   tests/contrast.test.ts); only the glows and gradients go, below. */
+:root,
+[data-theme="obsidian"] {
+  --bg: #1d1b22;
+  --bg-sidebar: #24212a;
+  --bg-elev: #2a2631;
+  --bg-card: #2a2631;
+  --bg-card-strong: #312c39;
+  --bg-card-hover: #3a3443;
+  --bg-input: #17151b;
+  --fg: #f1e8d8;
+  --fg-soft: #d8cdb9;
+  --muted: #a89d8b;
+  --border: #4a4352;
+  --border-strong: #6a6172;
+  --accent: #e0b24f;
+  --accent-2: #c8553d;
+  --accent-fg: #1d1b22;
+  --accent-soft: rgba(224, 178, 79, 0.16);
+  --ok: #8fb35a;
+  --ok-soft: rgba(143, 179, 90, 0.16);
+  --bad: #e06a4c;
+  --bad-soft: rgba(224, 106, 76, 0.16);
+  --warn: #e0b24f;
+  --warn-soft: rgba(224, 178, 79, 0.16);
+}
+
+[data-theme="forest"] {
+  --bg: #1b2119;
+  --bg-sidebar: #20281e;
+  --bg-elev: #263023;
+  --bg-card: #263023;
+  --bg-card-strong: #2d3829;
+  --bg-card-hover: #354231;
+  --bg-input: #151a14;
+  --fg: #ebe6d3;
+  --fg-soft: #d0cab3;
+  --muted: #a3a48a;
+  --border: #45503f;
+  --border-strong: #64705b;
+  --accent: #b7c46a;
+  --accent-2: #8c9e4a;
+  --accent-fg: #1b2119;
+  --accent-soft: rgba(183, 196, 106, 0.16);
+  --ok: #9cc062;
+  --ok-soft: rgba(156, 192, 98, 0.16);
+  --bad: #d9714f;
+  --bad-soft: rgba(217, 113, 79, 0.16);
+  --warn: #dfb655;
+  --warn-soft: rgba(223, 182, 85, 0.16);
+}
+
+[data-theme="sakura"] {
+  --bg: #231b22;
+  --bg-sidebar: #2a2129;
+  --bg-elev: #312630;
+  --bg-card: #312630;
+  --bg-card-strong: #392c37;
+  --bg-card-hover: #433441;
+  --bg-input: #1b151a;
+  --fg: #f3e6e0;
+  --fg-soft: #dccbc4;
+  --muted: #ad9a9c;
+  --border: #54434f;
+  --border-strong: #75616f;
+  --accent: #d9918a;
+  --accent-2: #c9a26b;
+  --accent-fg: #231b22;
+  --accent-soft: rgba(217, 145, 138, 0.16);
+  --ok: #9db86a;
+  --ok-soft: rgba(157, 184, 106, 0.16);
+  --bad: #e0745a;
+  --bad-soft: rgba(224, 116, 90, 0.16);
+  --warn: #dfb35e;
+  --warn-soft: rgba(223, 179, 94, 0.16);
+}
+
+/* Every theme: no glows, auras or orbs. */
+:root,
+[data-theme] {
+  --accent-glow: transparent;
+  --orb-1: transparent;
+  --orb-2: transparent;
+  --aura-focus: none;
+  --aura-bad: none;
+  --aura-warn: none;
+  --grain-opacity: 0;
+}
+
+/* Gradient text and gradient fills become flat colour. */
+.momentum-nums strong,
+.kpi-card strong {
+  background: none !important;
+  -webkit-background-clip: border-box !important;
+  background-clip: border-box !important;
+  color: var(--accent-ink) !important;
+  font-family: var(--px-title);
+  font-weight: 400 !important;
+  font-size-adjust: 0.46;
+}
+
+.cta-primary::after,
+.nav-tab.active::before,
+.done-aura,
+.pet-card-aura,
+[class*="aura"],
+[class*="glow"] {
+  background: none !important;
+  box-shadow: none !important;
+  filter: none !important;
+}
+
+.bar-fill,
+.dist-fill,
+.radar-grace-fill,
+.fluent-switch:checked,
+.corner-btn.active,
+.preset-pill.active,
+.profile-tab-card.active,
+.shield-mode-card.active,
+.shield-config-card,
+.shield-recovery-banner,
+.pedestal-disc {
+  background-image: none !important;
+}
+
+.bar-fill,
+.dist-fill,
+.radar-grace-fill {
+  background-color: var(--accent) !important;
+}
+
+.fluent-switch:checked {
+  background-color: var(--accent) !important;
+}
+
+/* No glowing text, no soft halos. */
+* {
+  text-shadow: none;
+}
+
+/* ---------- Everything square ---------- */
+*,
+*::before,
+*::after {
+  border-radius: 0 !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  transition-timing-function: steps(3, jump-end) !important;
+}
+
+img,
+svg,
+.pet-sprite,
+.brand-icon,
+[class*="sprite"] {
+  image-rendering: pixelated;
+}
+
+/* ---------- Type ---------- */
+html,
+body {
+  font-family: var(--px-font);
+  /* VT323 is drawn small for its size: scale every font to the same x-height, so all the
+     px sizes in style.css still read right. */
+  font-size-adjust: 0.52;
+  -webkit-font-smoothing: none;
+  font-smooth: never;
+  letter-spacing: 0.02em;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+  font-size-adjust: inherit;
+}
+
+h1,
+h2,
+h3,
+.wordmark,
+.view-head h2,
+.view-title,
+.session-task,
+.kpi-value,
+.big-time,
+.timer-time,
+.ring-time,
+.stat-value,
+.count-pill,
+.nav-kbd,
+.title-pill,
+.btn-solid,
+.cta-primary,
+.status-badge,
+.list-section-title,
+.field-label,
+.kpi-label {
+  font-family: var(--px-title);
+  font-weight: 400 !important;
+  letter-spacing: 0.03em;
+  font-size-adjust: 0.46;
+  text-transform: none;
+}
+
+.field-label,
+.kpi-label,
+.list-section-title {
+  text-transform: uppercase;
+}
+
+/* ---------- Page: CRT dot grid + scanlines instead of glowing orbs ---------- */
+body {
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(circle at 1px 1px, var(--px-line-soft) 1px, transparent 1.5px);
+  background-size: 8px 8px;
+}
+
+.atmo-orb {
+  display: none !important;
+}
+
+.atmo-grain {
+  opacity: 1 !important;
+  background: repeating-linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0) 0,
+    rgba(0, 0, 0, 0) 2px,
+    rgba(0, 0, 0, 0.07) 2px,
+    rgba(0, 0, 0, 0.07) 4px
+  ) !important;
+  animation: none !important;
+}
+
+/* ---------- Window chrome ---------- */
+.titlebar {
+  background: var(--bg-card-strong) !important;
+  border-bottom: 3px solid var(--px-line) !important;
+  box-shadow: 0 3px 0 0 rgba(0, 0, 0, 0.35) !important;
+}
+
+.wordmark {
+  font-size: 13px !important;
+  text-shadow: 2px 2px 0 rgba(0, 0, 0, 0.45);
+}
+
+.brand-badge,
+.tb-btn,
+.tb-lang,
+.tb-pet-toggle,
+.tb-close {
+  border: var(--px) solid var(--px-line) !important;
+  box-shadow: var(--px-drop-sm) !important;
+  background: var(--bg-card) !important;
+}
+
+.tb-pet-toggle.active {
+  background: var(--accent) !important;
+  color: var(--accent-fg) !important;
+}
+
+.sidebar {
+  background: var(--bg-card-strong) !important;
+  border-right: 3px solid var(--px-line) !important;
+  box-shadow: none !important;
+}
+
+html[dir="rtl"] .sidebar {
+  border-right: 0 !important;
+  border-left: 3px solid var(--px-line) !important;
+}
+
+.nav-tab {
+  border: var(--px) solid transparent !important;
+  box-shadow: none !important;
+}
+
+.nav-tab:hover {
+  border-color: var(--px-line-soft) !important;
+  background: var(--bg-card-hover) !important;
+}
+
+.nav-tab.active {
+  background: var(--accent) !important;
+  color: var(--accent-fg) !important;
+  border-color: var(--px-ink) !important;
+  box-shadow: var(--px-drop-sm), var(--px-bevel) !important;
+}
+
+.nav-tab.active .nav-icon,
+.nav-tab.active .nav-label,
+.nav-tab.active .nav-kbd {
+  color: var(--accent-fg) !important;
+}
+
+.nav-tab.active::before,
+.nav-tab.active::after {
+  display: none !important;
+}
+
+/* ---------- Cards ---------- */
+.glass-card,
+.kpi-card,
+.list-section-card,
+.setup-card,
+.session-hero,
+.shield-config-card,
+.shield-mode-card,
+.mood-bar-card,
+.modal-sheet,
+.sidebar-companion,
+.mini-stat,
+.stage,
+.saved-toast,
+.shield-recovery-banner {
+  background: var(--bg-card-strong) !important;
+  border: 3px solid var(--px-line) !important;
+  box-shadow: var(--px-drop) !important;
+}
+
+.glass-card::before,
+.glass-card::after,
+.session-hero::before,
+.stage::before {
+  border-radius: 0 !important;
+}
+
+.modal-backdrop {
+  background: rgba(0, 0, 0, 0.6) !important;
+  background-image: radial-gradient(circle at 1px 1px, rgba(255, 255, 255, 0.12) 1px, transparent 1.5px) !important;
+  background-size: 6px 6px !important;
+}
+
+/* Section headers get a little pixel bullet. */
+.section-dot {
+  width: 8px !important;
+  height: 8px !important;
+  box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.5);
+}
+
+/* ---------- Buttons: chunky and pressable ---------- */
+.btn-solid,
+.cta-primary,
+button[type="submit"] {
+  background: var(--accent) !important;
+  background-image: none !important;
+  color: var(--accent-fg) !important;
+  border: 3px solid var(--px-ink) !important;
+  box-shadow: var(--px-bevel), var(--px-drop) !important;
+  text-shadow: none !important;
+  transform: none;
+}
+
+.btn-solid:hover,
+.cta-primary:hover,
+button[type="submit"]:hover {
+  filter: brightness(1.08) !important;
+  transform: translate(-1px, -1px) !important;
+  box-shadow: var(--px-bevel), 5px 5px 0 0 rgba(0, 0, 0, 0.55) !important;
+}
+
+.btn-solid:active,
+.cta-primary:active,
+button[type="submit"]:active,
+.btn-soft:active,
+.mini-chip-btn:active,
+.dur-chip:active,
+.sim-chip:active {
+  transform: translate(3px, 3px) !important;
+  box-shadow: inset 3px 3px 0 0 rgba(0, 0, 0, 0.3) !important;
+}
+
+.btn-soft,
+.btn-danger-ghost,
+.mini-chip-btn,
+.dur-chip,
+.sim-chip,
+.corner-btn,
+.plus-fab,
+.icon-pill,
+.modal-close-btn,
+.shield-restore-btn,
+.size-pills button,
+.mood-pills button,
+.ambient-pills button {
+  background: var(--bg-card) !important;
+  background-image: none !important;
+  border: var(--px) solid var(--px-line) !important;
+  box-shadow: var(--px-drop-sm) !important;
+}
+
+.btn-soft:hover,
+.mini-chip-btn:hover,
+.dur-chip:hover,
+.sim-chip:hover,
+.corner-btn:hover,
+.plus-fab:hover,
+.size-pills button:hover,
+.mood-pills button:hover,
+.ambient-pills button:hover {
+  background: var(--bg-card-hover) !important;
+  border-color: var(--fg) !important;
+}
+
+.btn-danger-ghost {
+  color: var(--bad-ink) !important;
+  border-color: var(--bad) !important;
+}
+
+/* Picked chips and toggles: inverted, like a selected menu item on an old console. */
+.dur-chip.active,
+.sim-chip.active,
+.corner-btn.active,
+.size-pills button.active,
+.mood-pills button.active,
+.ambient-pills button.active,
+[aria-pressed="true"].mini-chip-btn,
+[aria-checked="true"] {
+  background: var(--accent) !important;
+  color: var(--accent-fg) !important;
+  border-color: var(--px-ink) !important;
+  box-shadow: var(--px-bevel), var(--px-drop-sm) !important;
+}
+
+/* Preset radio cards */
+[role="radio"] {
+  border: 3px solid var(--px-line-soft) !important;
+  box-shadow: var(--px-drop-sm) !important;
+  background: var(--bg-card) !important;
+}
+
+[role="radio"][aria-checked="true"] {
+  background: var(--accent-soft) !important;
+  color: var(--fg) !important;
+  border-color: var(--accent) !important;
+  box-shadow: 0 0 0 2px var(--px-ink), var(--px-drop) !important;
+}
+
+/* ---------- Pills, chips, badges ---------- */
+.count-pill,
+.title-pill,
+.status-badge,
+.streak-pill,
+.shield-live-pill,
+.session-header-pill,
+.session-shield-pill,
+.pet-speech-pill,
+.preview-chip,
+.sm-badge,
+.shield-safe-badge,
+.tb-pet-toggle {
+  border: var(--px) solid currentColor !important;
+  box-shadow: 2px 2px 0 0 rgba(0, 0, 0, 0.4) !important;
+}
+
+/* Round dots become pixel squares. */
+.status-dot,
+.tb-pet-dot,
+.milestone-dot,
+.modal-accent-dot,
+.sm-orb,
+[class*="-dot"] {
+  box-shadow: 1px 1px 0 rgba(0, 0, 0, 0.45) !important;
+}
+
+/* ---------- Fields ---------- */
+input[type="text"],
+input[type="number"],
+input[type="search"],
+input:not([type]),
+select,
+textarea {
+  background: var(--bg-input) !important;
+  border: 3px solid var(--px-line) !important;
+  box-shadow: inset 3px 3px 0 0 rgba(0, 0, 0, 0.35) !important;
+  caret-color: var(--accent);
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: var(--accent) !important;
+  outline: none !important;
+}
+
+:focus-visible {
+  outline: 2px dashed var(--accent) !important;
+  outline-offset: 3px !important;
+}
+
+/* Wrappers that draw the input frame themselves */
+.form-field,
+.modal-search-wrap,
+.file-drop {
+  border: 3px solid var(--px-line) !important;
+  background: var(--bg-input) !important;
+  box-shadow: inset 3px 3px 0 0 rgba(0, 0, 0, 0.3) !important;
+}
+
+.form-field input,
+.modal-search-wrap input {
+  border: 0 !important;
+  box-shadow: none !important;
+  background: transparent !important;
+}
+
+.file-drop {
+  border-style: dashed !important;
+}
+
+/* ---------- Switches: a square knob in a square track ---------- */
+.fluent-switch {
+  border: var(--px) solid var(--px-line) !important;
+  background: var(--bg-input) !important;
+  box-shadow: inset 2px 2px 0 rgba(0, 0, 0, 0.35) !important;
+}
+
+.fluent-switch::before,
+.fluent-switch::after,
+.fluent-switch span {
+  box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.45) !important;
+}
+
+/* ---------- Bars, rings, charts ---------- */
+progress,
+[class*="bar-fill"],
+[class*="-fill"] {
+  background-image: repeating-linear-gradient(
+    90deg,
+    rgba(0, 0, 0, 0) 0,
+    rgba(0, 0, 0, 0) 6px,
+    rgba(0, 0, 0, 0.22) 6px,
+    rgba(0, 0, 0, 0.22) 8px
+  ) !important;
+}
+
+svg circle,
+svg path {
+  shape-rendering: crispEdges;
+  stroke-linecap: square !important;
+  stroke-linejoin: miter !important;
+}
+
+/* ---------- Scrollbars ---------- */
+::-webkit-scrollbar {
+  width: 14px;
+  height: 14px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--bg-input);
+  border-left: 2px solid var(--px-line-soft);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--accent);
+  border: 2px solid var(--px-ink);
+  box-shadow: inset -2px -2px 0 rgba(0, 0, 0, 0.3), inset 2px 2px 0 rgba(255, 255, 255, 0.3);
+}
+
+/* ---------- Pet stage: a little pixel platform ---------- */
+.pedestal-disc {
+  height: 10px !important;
+  background: var(--accent) !important;
+  box-shadow: 0 4px 0 0 rgba(0, 0, 0, 0.45) !important;
+  filter: none !important;
+}
+
+.pedestal-sparkles,
+.pet-glow {
+  filter: none !important;
+}
+
+/* ---------- Motion: a blinking cursor feel on live things ---------- */
+@keyframes px-blink {
+  0%,
+  49% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0.25;
+  }
+}
+
+.status-dot,
+.tb-pet-toggle.active .tb-pet-dot,
+.shield-live-pill [class*="-dot"] {
+  animation: px-blink 1s steps(1, end) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .status-dot,
+  .tb-pet-toggle.active .tb-pet-dot,
+  .shield-live-pill [class*="-dot"] {
+    animation: none;
+  }
+}
+
+/* ---------- Browser preview pet (the stand-in for the desktop pet outside the app) ---------- */
+.preview-bubble,
+.preview-qmenu,
+.preview-pet-timer {
+  border: 3px solid var(--px-line) !important;
+  background: var(--bg-card-strong) !important;
+  box-shadow: var(--px-drop) !important;
+}
+
+/* The ambush shout in the browser preview: same look as the real pet window. */
+.preview-pet-dock.ambush {
+  display: flex;
+  flex-direction: column-reverse !important;
+  align-items: center !important;
+  gap: 10px;
+}
+
+.preview-pet-dock.ambush .preview-bubble {
+  width: min(600px, 92vw);
+  max-width: none !important;
+  text-align: center;
+  border: 4px solid var(--px-ink) !important;
+  background: #fff8d6 !important;
+  color: #1b1b1b !important;
+  box-shadow: 0 0 0 4px #ffffff, 8px 8px 0 4px rgba(0, 0, 0, 0.55) !important;
+  animation: px-shout-in 0.36s steps(4, jump-end) both;
+}
+
+.preview-pet-dock.ambush .preview-bubble .shout {
+  margin: 4px 0 10px;
+  font-family: var(--px-title);
+  font-size-adjust: none;
+  font-size: clamp(20px, 3.4vw, 30px);
+  line-height: 1.35;
+  color: #e3242b;
+  text-shadow: 3px 3px 0 #1b1b1b;
+  animation: px-shake 0.5s steps(2, jump-end) 3;
+}
+
+.preview-pet-dock.ambush .preview-bubble .row {
+  justify-content: center;
+}
+
+@keyframes px-shout-in {
+  0% {
+    transform: scale(0.2);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.08);
+    opacity: 1;
+  }
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+@keyframes px-shake {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  25% {
+    transform: translate(-4px, 2px);
+  }
+  50% {
+    transform: translate(4px, -2px);
+  }
+  75% {
+    transform: translate(-2px, -2px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .preview-pet-dock.ambush .preview-bubble,
+  .preview-pet-dock.ambush .preview-bubble .shout {
+    animation: none;
+  }
+}
+
+/* Preview pet walks in small steps, like the real pet window's 16 ms hops. */
+.preview-pet-dock.walking-glide {
+  transition-timing-function: steps(16, jump-end) !important;
+}
+
+.preview-pet-dock.ambush-drop {
+  transition-duration: 0.18s !important;
+  transition-timing-function: steps(4, jump-end) !important;
+}
+
+.preview-pet-dock.ambush .preview-bubble::before,
+.preview-pet-dock.ambush .preview-bubble::after {
+  display: none !important;
+}

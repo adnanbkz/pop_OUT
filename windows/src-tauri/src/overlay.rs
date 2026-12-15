@@ -4,9 +4,10 @@
 // - While the pet chills on your desktop, the transparent Tauri window stays small and tight
 //   around the pet's exact footprint (e.g. 104x118 logical px), never blocking desktop clicks.
 // - Periodic motivational bubbles expand cleanly inward from the resting corner.
-// - When you stray to a distraction (walkIn: true), the pet smoothly walks across the monitor
-//   from its edge/corner into the center spotlight, delivers its message bubble, and walks
-//   smoothly back home once you return to work.
+// - When you stray to a distraction (walkIn: true), the pet "ambushes" you: it vanishes from its
+//   spot, drops in from the top corner of the screen, walks to the top middle and shouts a huge
+//   "DON'T GET DISTRACTED" bubble under itself. Once you answer, it walks back out through that
+//   top corner and pops up at home again.
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::sync::{
@@ -143,6 +144,9 @@ pub struct OverlayState {
     pub door: Option<PetPosition>,
     /// The bubble on screen has a fourth answer ("Always allow in …") and needs a taller window.
     pub tall_bubble: bool,
+    /// The bubble on screen is the big ambush shout: the window is wide, centered under the pet
+    /// at the top of the screen, instead of a side bubble.
+    pub ambush: bool,
 }
 
 impl Default for OverlayState {
@@ -163,6 +167,7 @@ impl Default for OverlayState {
             applied: None,
             door: None,
             tall_bubble: false,
+            ambush: false,
         }
     }
 }
@@ -181,6 +186,13 @@ pub fn compact_logical_size(pet_size: &str) -> (u32, u32) {
 pub fn expanded_logical_size(pet_size: &str, tall: bool) -> (u32, u32) {
     let (cw, ch) = compact_logical_size(pet_size);
     (cw + 312, ch.max(if tall { 232 } else { 184 }))
+}
+
+/// The window for the ambush shout: wide enough for "DON'T GET DISTRACTED" in big pixel letters,
+/// with the pet on top and the bubble hanging under it.
+pub fn ambush_logical_size(pet_size: &str, tall: bool) -> (u32, u32) {
+    let (cw, ch) = compact_logical_size(pet_size);
+    (cw.max(620), ch + if tall { 330 } else { 280 })
 }
 
 fn scaled_size((lw, lh): (u32, u32), scale: f64) -> (u32, u32) {
@@ -212,30 +224,64 @@ pub fn compute_default_anchor(
     PetPosition { x, y }
 }
 
-/// Spotlight destination near the center of the monitor where the pet walks to
-/// deliver a distraction intervention.
-pub fn compute_walk_target(
-    work_area: Rect,
-    start_anchor: PetPosition,
-    compact_px: (u32, u32),
-) -> PetPosition {
+/// The three stops of an ambush on one monitor:
+/// - `hidden`: just above the top corner on the pet's side of the screen, out of sight;
+/// - `peek`: the same corner, dropped in just under the top edge ("there it is!");
+/// - `target`: the top middle of the screen, where it shouts its bubble.
+///
+/// The walk home goes back out through `hidden`, so the pet leaves the way it came.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AmbushPath {
+    pub hidden: PetPosition,
+    pub peek: PetPosition,
+    pub target: PetPosition,
+}
+
+pub fn ambush_path(work_area: Rect, home: PetPosition, compact_px: (u32, u32)) -> AmbushPath {
     let cw = compact_px.0 as i32;
     let ch = compact_px.1 as i32;
     let wa_right = work_area.x + work_area.width as i32;
-    let wa_bottom = work_area.y + work_area.height as i32;
     let mid_x = work_area.x + (work_area.width as i32) / 2;
+    let margin = 16;
+    let top = work_area.y + 8;
 
-    // Position the pet just past center so the pet + inward message bubble frame the middle of the screen.
-    let target_x = if start_anchor.x + cw / 2 >= mid_x {
-        mid_x + cw / 2
+    // Come in from the top corner on the same side as the pet's home.
+    let corner_x = if home.x + cw / 2 >= mid_x {
+        (wa_right - cw - margin).max(work_area.x)
     } else {
-        mid_x - (cw * 3) / 2
+        work_area.x + margin
     };
-    let target_y = work_area.y + ((work_area.height as i32) * 58) / 100 - ch / 2;
+    let target_x = (mid_x - cw / 2).clamp(work_area.x, (wa_right - cw).max(work_area.x));
 
-    PetPosition {
-        x: target_x.clamp(work_area.x + 16, (wa_right - cw - 16).max(work_area.x)),
-        y: target_y.clamp(work_area.y + 40, (wa_bottom - ch - 24).max(work_area.y)),
+    AmbushPath {
+        hidden: PetPosition {
+            x: corner_x,
+            y: work_area.y - ch,
+        },
+        peek: PetPosition { x: corner_x, y: top },
+        target: PetPosition { x: target_x, y: top },
+    }
+}
+
+/// The ambush window: the pet at the top center, the big bubble under it.
+pub fn compute_ambush_rect(
+    work_area: Rect,
+    anchor: PetPosition,
+    compact_px: (u32, u32),
+    ambush_px: (u32, u32),
+) -> WindowPlacement {
+    let (cw, ew, eh) = (compact_px.0 as i32, ambush_px.0 as i32, ambush_px.1 as i32);
+    let wa_right = work_area.x + work_area.width as i32;
+    let wa_bottom = work_area.y + work_area.height as i32;
+    let x = (anchor.x + cw / 2 - ew / 2).clamp(work_area.x, (wa_right - ew).max(work_area.x));
+    let y = anchor.y.clamp(work_area.y, (wa_bottom - eh).max(work_area.y));
+    WindowPlacement {
+        x,
+        y,
+        width: ambush_px.0,
+        height: ambush_px.1,
+        side: BubbleSide::Left,
+        vertical: VerticalAnchor::Top,
     }
 }
 
@@ -273,17 +319,6 @@ pub fn pick_walk_screen(
         return None;
     }
     Some(target)
-}
-
-/// The spot on another monitor's work area nearest the pet's home: it steps in from the edge that
-/// faces home, so the trip reads as "came over from there".
-pub fn entry_point(work: Rect, home: PetPosition, (cw, ch): (u32, u32)) -> PetPosition {
-    let right = work.x + work.width as i32;
-    let bottom = work.y + work.height as i32;
-    PetPosition {
-        x: home.x.clamp(work.x, (right - cw as i32).max(work.x)),
-        y: home.y.clamp(work.y, (bottom - ch as i32).max(work.y)),
-    }
 }
 
 pub fn ease_out_cubic(t: f64) -> f64 {
@@ -529,7 +564,12 @@ fn apply_layout(
         }
         st.expanded = expanded;
 
-        let p = compute_window_rect(work_area, anchor, compact_px, expanded_px, expanded);
+        let p = if expanded && st.ambush {
+            let ambush_px = scaled_size(ambush_logical_size(&st.pet_size, st.tall_bubble), scale);
+            compute_ambush_rect(work_area, anchor, compact_px, ambush_px)
+        } else {
+            compute_window_rect(work_area, anchor, compact_px, expanded_px, expanded)
+        };
         st.side = p.side;
         st.vertical = p.vertical;
         let show = should_show_overlay(st.always_visible, st.bubble, force_show);
@@ -644,8 +684,9 @@ fn live_compact_pos(win: &tauri::WebviewWindow) -> Option<PetPosition> {
         .map(|p| PetPosition { x: p.x, y: p.y })
 }
 
-fn insert_layout(payload: &mut Value, layout: ExpandedLayout, show_id: u64) {
+fn insert_layout(payload: &mut Value, layout: ExpandedLayout, show_id: u64, ambush: bool) {
     if let Some(obj) = payload.as_object_mut() {
+        obj.insert("ambush".into(), Value::Bool(ambush));
         obj.insert(
             "bubbleSide".into(),
             serde_json::to_value(layout.side).unwrap_or(Value::String("left".into())),
@@ -665,6 +706,7 @@ fn show_in_place(
     state_lock: &Mutex<OverlayState>,
     win: &tauri::WebviewWindow,
     mut payload: Value,
+    ambush: bool,
 ) -> Result<u64, String> {
     let show_id = {
         let mut st = state_lock
@@ -678,10 +720,11 @@ fn show_in_place(
         }
         // A new bubble always re-applies the window, which also puts it back on top.
         st.applied = None;
+        st.ambush = ambush;
         st.bubble.begin_show(false)
     };
     let layout = apply_layout(app, state_lock, true, true)?;
-    insert_layout(&mut payload, layout, show_id);
+    insert_layout(&mut payload, layout, show_id, ambush);
     app.emit_to("overlay", "pop-show", payload)
         .map_err(|e| format!("emit pop-show failed: {e}"))?;
     Ok(show_id)
@@ -719,7 +762,7 @@ pub fn show_overlay_bubble(
     let margin = (20.0 * scale).round() as i32;
 
     if !walk_in {
-        return show_in_place(app, state_lock, &win, payload);
+        return show_in_place(app, state_lock, &win, payload, false);
     }
 
     // On several monitors, walk onto the one the user is working on (the window in front), not
@@ -727,8 +770,8 @@ pub fn show_overlay_bubble(
     let screens = all_screens(&win);
     let focus_point = crate::platform::foreground_monitor_center();
 
-    // Compute smooth walk path from resting corner/edge into the center spotlight.
-    let (start_anchor, target_anchor, compact_px, home, door) = {
+    // The ambush, on the monitor the user is working on (or the pet's own).
+    let (path, compact_px, home, already_there) = {
         let st = state_lock
             .lock()
             .map_err(|_| "overlay state poisoned".to_string())?;
@@ -748,34 +791,24 @@ pub fn show_overlay_bubble(
             cur.x + compact_here.0 as i32 / 2,
             cur.y + compact_here.1 as i32 / 2,
         );
-        match pick_walk_screen(&screens, focus_point, pet_center) {
-            Some(there) => {
-                // That monitor may use another scale (125% laptop next to a 100% screen).
-                let compact_there = scaled_size(compact_logical_size(&st.pet_size), there.scale);
-                let entry = entry_point(there.work, home, compact_there);
-                (
-                    entry,
-                    compute_walk_target(there.work, entry, compact_there),
-                    compact_there,
-                    home,
-                    Some(entry),
-                )
-            }
-            None => (
-                cur,
-                compute_walk_target(work_area, home, compact_here),
-                compact_here,
-                home,
-                st.door,
+        let (work, compact) = match pick_walk_screen(&screens, focus_point, pet_center) {
+            // That monitor may use another scale (125% laptop next to a 100% screen).
+            Some(there) => (
+                there.work,
+                scaled_size(compact_logical_size(&st.pet_size), there.scale),
             ),
-        }
+            None => (work_area, compact_here),
+        };
+        let path = ambush_path(work, home, compact);
+        let distance = (path.target.x - cur.x)
+            .abs()
+            .max((path.target.y - cur.y).abs());
+        (path, compact, home, st.away_from_home && distance < 24)
     };
 
-    let distance = (target_anchor.x - start_anchor.x)
-        .abs()
-        .max((target_anchor.y - start_anchor.y).abs());
-    if distance < 24 {
-        return show_in_place(app, state_lock, &win, payload);
+    if already_there {
+        // Still up there from the last nudge: just shout again.
+        return show_in_place(app, state_lock, &win, payload, true);
     }
 
     let (walk_gen, my_gen, show_id) = {
@@ -785,24 +818,28 @@ pub fn show_overlay_bubble(
         if !st.away_from_home {
             st.home_anchor = Some(home);
         }
-        st.anchor = Some(start_anchor);
-        st.door = door;
+        st.anchor = Some(path.hidden);
+        // The way out is the way in: back up through the top corner, then pop up at home.
+        st.door = Some(path.hidden);
         st.away_from_home = true;
         st.expanded = false;
+        st.ambush = true;
         st.applied = None;
-        st.suppress_until = Some(Instant::now() + Duration::from_millis(900));
+        st.suppress_until = Some(Instant::now() + Duration::from_millis(1500));
         let next_gen = st.walk_gen.fetch_add(1, Ordering::SeqCst) + 1;
         let show_id = st.bubble.begin_show(true);
         (Arc::clone(&st.walk_gen), next_gen, show_id)
     };
 
+    // Vanish from home, then wait out of sight above the top corner. Move first, then size:
+    // moving onto a monitor with another scale makes Windows rescale the window, and the size
+    // set afterwards is the one that sticks.
+    let _ = win.hide();
     let _ = win.set_shadow(false);
     let _ = win.set_always_on_top(true);
-    // Move first, then size: moving onto a monitor with another scale makes Windows rescale the
-    // window, and the size set afterwards is the one that sticks.
     let _ = win.set_position(Position::Physical(PhysicalPosition {
-        x: start_anchor.x,
-        y: start_anchor.y,
+        x: path.hidden.x,
+        y: path.hidden.y,
     }));
     let _ = win.set_size(Size::Physical(PhysicalSize {
         width: compact_px.0,
@@ -810,7 +847,7 @@ pub fn show_overlay_bubble(
     }));
     let _ = win.show();
 
-    let facing = if target_anchor.x < start_anchor.x {
+    let facing = if path.target.x < path.peek.x {
         "left".to_string()
     } else {
         "right".to_string()
@@ -824,20 +861,35 @@ pub fn show_overlay_bubble(
         },
     );
 
-    let points = interpolate_walk_points(start_anchor, target_anchor, 36);
+    // A quick drop from above (all of a sudden), a beat to look around, then the walk.
+    let drop_in = interpolate_walk_points(path.hidden, path.peek, 8);
+    let walk = interpolate_walk_points(path.peek, path.target, 44);
+    let target_anchor = path.target;
     let app_handle = app.clone();
     std::thread::spawn(move || {
-        for pt in points {
+        let step = |pt: PetPosition| -> bool {
             if walk_gen.load(Ordering::SeqCst) != my_gen {
-                return;
+                return false;
             }
             if let Some(w) = app_handle.get_webview_window("overlay") {
                 if let Ok(mut st) = app_handle.state::<Mutex<OverlayState>>().lock() {
-                    st.suppress_until = Some(Instant::now() + Duration::from_millis(250));
+                    st.suppress_until = Some(Instant::now() + Duration::from_millis(400));
                 }
                 let _ = w.set_position(Position::Physical(PhysicalPosition { x: pt.x, y: pt.y }));
             }
             std::thread::sleep(Duration::from_millis(16));
+            true
+        };
+        for pt in drop_in {
+            if !step(pt) {
+                return;
+            }
+        }
+        std::thread::sleep(Duration::from_millis(220));
+        for pt in walk {
+            if !step(pt) {
+                return;
+            }
         }
 
         let state_ref = app_handle.state::<Mutex<OverlayState>>();
@@ -862,7 +914,7 @@ pub fn show_overlay_bubble(
             },
         );
         if let Ok(layout) = apply_layout(&app_handle, &state_ref, true, true) {
-            insert_layout(&mut payload, layout, show_id);
+            insert_layout(&mut payload, layout, show_id, true);
             let _ = app_handle.emit_to("overlay", "pop-show", payload);
         }
     });
@@ -875,6 +927,10 @@ pub fn set_expanded(
     state_lock: &Mutex<OverlayState>,
     expanded: bool,
 ) -> Result<ExpandedLayout, String> {
+    // Only bubbles use the ambush layout; the quick menu opens beside the pet as usual.
+    if let Ok(mut st) = state_lock.lock() {
+        st.ambush = false;
+    }
     apply_layout(app, state_lock, expanded, false)
 }
 
@@ -902,6 +958,7 @@ pub fn dismiss_bubble(
         if !st.bubble.accept_dismiss(show_id, away) {
             return Ok(());
         }
+        st.ambush = false;
         if st.bubble.walking {
             // Dismissed while still walking in: stop that walk where the pet is now.
             st.walk_gen.fetch_add(1, Ordering::SeqCst);
@@ -1083,14 +1140,23 @@ pub fn handle_overlay_moved(
         }
         let compact_px = scaled_size(compact_logical_size(&st.pet_size), scale);
         let expanded_px = scaled_size(expanded_logical_size(&st.pet_size, st.tall_bubble), scale);
-        let anchor = anchor_from_window_pos(
-            PetPosition { x: pos.x, y: pos.y },
-            compact_px,
-            expanded_px,
-            st.expanded,
-            st.side,
-            st.vertical,
-        );
+        let anchor = if st.expanded && st.ambush {
+            // The pet sits at the top center of the ambush window.
+            let ambush_px = scaled_size(ambush_logical_size(&st.pet_size, st.tall_bubble), scale);
+            PetPosition {
+                x: pos.x + ambush_px.0 as i32 / 2 - compact_px.0 as i32 / 2,
+                y: pos.y,
+            }
+        } else {
+            anchor_from_window_pos(
+                PetPosition { x: pos.x, y: pos.y },
+                compact_px,
+                expanded_px,
+                st.expanded,
+                st.side,
+                st.vertical,
+            )
+        };
         // A drag cancels any walk: the user just picked the pet's new home.
         st.walk_gen.fetch_add(1, Ordering::SeqCst);
         st.bubble.walking = false;
@@ -1231,22 +1297,13 @@ mod tests {
         assert_eq!(pick_walk_screen(&screens, None, pet_on_right), None);
         assert_eq!(pick_walk_screen(&screens, Some((-5000, 0)), pet_on_right), None);
 
-        // It steps in at the edge facing home (the right edge, as low as home allows)...
+        // It ambushes from the top corner facing home (the right one: home is off to the right)...
         let home = PetPosition { x: 4300, y: 1300 };
         let compact = (104, 118);
-        let entry = entry_point(left.work, home, compact);
-        assert_eq!(entry, PetPosition { x: 1920 - 104, y: 1032 - 118 });
-        // ...and walks toward the middle of that screen.
-        let target = compute_walk_target(left.work, entry, compact);
-        assert!(target.x < entry.x && target.x > 0);
-        assert!(target.x + 104 <= 1920, "stays on the left screen");
-
-        // A home already on that monitor's span is kept as is (stacked monitors).
-        let below = Rect { x: 0, y: 1080, width: 1920, height: 1032 };
-        assert_eq!(
-            entry_point(below, PetPosition { x: 500, y: 300 }, compact),
-            PetPosition { x: 500, y: 1080 }
-        );
+        let path = ambush_path(left.work, home, compact);
+        assert_eq!(path.peek, PetPosition { x: 1920 - 104 - 16, y: 8 });
+        // ...and shouts from the top middle of that screen.
+        assert_eq!(path.target, PetPosition { x: 960 - 52, y: 8 });
     }
 
     #[test]
@@ -1368,7 +1425,7 @@ mod tests {
     }
 
     #[test]
-    fn walks_from_corner_toward_screen_center_with_smooth_eased_waypoints() {
+    fn ambush_drops_in_from_the_top_corner_and_walks_to_the_top_middle() {
         let wa = Rect {
             x: 0,
             y: 0,
@@ -1376,21 +1433,60 @@ mod tests {
             height: 1032,
         };
         let compact = (104, 118);
-        let corner = compute_default_anchor(wa, compact, 20, "bottom-right");
-        let target = compute_walk_target(wa, corner, compact);
+        let home = compute_default_anchor(wa, compact, 20, "bottom-right");
+        let path = ambush_path(wa, home, compact);
 
-        assert!(target.x < corner.x, "should walk left from right corner toward center");
-        assert!(target.x >= wa.x + 16 && target.x <= wa.width as i32 - compact.0 as i32);
-        assert!(
-            target.y < corner.y,
-            "should walk up from bottom corner into mid focal band"
-        );
+        // Hidden above the top-right corner (home is on the right), then just under the top edge.
+        assert_eq!(path.hidden, PetPosition { x: 1920 - 104 - 16, y: -118 });
+        assert_eq!(path.peek, PetPosition { x: 1920 - 104 - 16, y: 8 });
+        // The top middle of the screen.
+        assert_eq!(path.target, PetPosition { x: 960 - 52, y: 8 });
 
-        let pts = interpolate_walk_points(corner, target, 20);
+        // A pet living on the left comes in from the top-left corner.
+        let left_home = compute_default_anchor(wa, compact, 20, "bottom-left");
+        assert_eq!(ambush_path(wa, left_home, compact).peek.x, 16);
+
+        // A second monitor further right: same rules, its own coordinates.
+        let right = Rect {
+            x: 1920,
+            y: -200,
+            width: 2560,
+            height: 1392,
+        };
+        let p2 = ambush_path(right, PetPosition { x: 4300, y: 900 }, compact);
+        assert_eq!(p2.hidden.y, -200 - 118);
+        assert_eq!(p2.target, PetPosition { x: 1920 + 1280 - 52, y: -192 });
+
+        let pts = interpolate_walk_points(path.peek, path.target, 20);
         assert_eq!(pts.len(), 20);
-        assert_eq!(*pts.last().unwrap(), target);
+        assert_eq!(*pts.last().unwrap(), path.target);
         // Ease-out cubic covers > 50% of distance by halfway point
-        let mid_progress = f64::from(corner.x - pts[9].x) / f64::from(corner.x - target.x);
+        let mid_progress =
+            f64::from(path.peek.x - pts[9].x) / f64::from(path.peek.x - path.target.x);
         assert!(mid_progress > 0.75);
+    }
+
+    #[test]
+    fn ambush_window_hangs_the_big_bubble_under_the_pet() {
+        let wa = Rect {
+            x: 0,
+            y: 0,
+            width: 1920,
+            height: 1032,
+        };
+        let compact = (104, 118);
+        let size = ambush_logical_size("sm", false);
+        assert_eq!(size, (620, 398));
+        assert_eq!(ambush_logical_size("sm", true), (620, 448));
+
+        let anchor = PetPosition { x: 908, y: 8 };
+        let p = compute_ambush_rect(wa, anchor, compact, size);
+        // Pet centered at the top of the window.
+        assert_eq!(p.x + 620 / 2, anchor.x + 104 / 2);
+        assert_eq!(p.y, anchor.y);
+        assert_eq!(p.vertical, VerticalAnchor::Top);
+        // Kept on screen near an edge.
+        let edge = compute_ambush_rect(wa, PetPosition { x: 10, y: 8 }, compact, size);
+        assert_eq!(edge.x, 0);
     }
 }

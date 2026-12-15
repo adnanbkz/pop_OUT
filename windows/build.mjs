@@ -10,10 +10,13 @@ function copyStatic() {
   mkdirSync(outdir, { recursive: true });
   cpSync('src/ui/index.html', `${outdir}/index.html`);
   cpSync('src/ui/style.css', `${outdir}/style.css`);
+  cpSync('src/ui/pixel.css', `${outdir}/pixel.css`);
   cpSync('src/overlay/overlay.html', `${outdir}/overlay.html`);
   cpSync('src/overlay/overlay.css', `${outdir}/overlay.css`);
   cpSync('public/pets', `${outdir}/pets`, { recursive: true });
   cpSync('public/icons', `${outdir}/icons`, { recursive: true });
+  // Pixel fonts (SIL Open Font License, see public/fonts/OFL-*.txt), bundled: nothing loads from the web.
+  cpSync('public/fonts', `${outdir}/fonts`, { recursive: true });
 }
 
 if (!watch) rmSync(outdir, { recursive: true, force: true });

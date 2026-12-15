@@ -39,6 +39,7 @@ const root = document.getElementById('overlayRoot') as HTMLElement;
 const bubble = document.getElementById('bubble') as HTMLElement;
 const moodDot = document.getElementById('moodDot') as HTMLElement;
 const bubbleText = document.getElementById('bubbleText') as HTMLElement;
+const bubbleShout = document.getElementById('bubbleShout') as HTMLElement;
 const bubbleActions = document.getElementById('bubbleActions') as HTMLElement;
 const dismissX = document.getElementById('dismissX') as HTMLButtonElement;
 const quickMenu = document.getElementById('quickMenu') as HTMLElement;
@@ -139,6 +140,12 @@ function effectiveIdleMood(): Mood {
   return petState.mood;
 }
 
+/** The ambush shout: the pet came down from the top of the screen; its big bubble hangs under it. */
+function setAmbush(on: boolean): void {
+  root.dataset.ambush = String(on);
+  bubbleShout.hidden = !on;
+}
+
 function setLayoutAttrs(side?: 'left' | 'right', vertical?: 'bottom' | 'top'): void {
   if (side) root.dataset.side = side;
   if (vertical) root.dataset.vertical = vertical;
@@ -196,6 +203,7 @@ function hideBubbleLocally(): void {
   bubbleOpen = false;
   bubble.hidden = true;
   bubble.classList.remove('leaving');
+  setAmbush(false);
   setLayoutAttrs();
   drawSprite(effectiveIdleMood());
   syncCountdown();
@@ -218,6 +226,7 @@ async function openQuickMenu(): Promise<void> {
     bubbleOpen = false;
     bubble.hidden = true;
   }
+  setAmbush(false);
   const layout = await setOverlayExpanded(true);
   menuOpen = true;
   quickMenu.hidden = false;
@@ -265,6 +274,8 @@ function showBubble(payload: PositionedOverlayPayload): void {
   setLayoutAttrs(payload.bubbleSide, payload.vertical);
 
   moodDot.dataset.mood = payload.mood;
+  setAmbush(Boolean(payload.ambush));
+  bubbleShout.textContent = payload.ambush ? t(payload.lang, 'ambushShout') : '';
   bubbleText.textContent = payload.text;
   drawSprite(payload.mood);
 
@@ -315,7 +326,7 @@ function showBubble(payload: PositionedOverlayPayload): void {
 }
 
 function spawnPatHearts(): void {
-  const symbols = ['♥', '✦', '♥'];
+  const symbols = ['♥', '♥', '♥'];
   symbols.forEach((sym, i) => {
     const el = document.createElement('span');
     el.className = 'pet-heart';

@@ -42,6 +42,13 @@ let previewPetState: DesktopPetState | null = null;
 /** The preview pet's image arrives only when it changes, like in the real pet window. */
 let previewPet: StoredPet | null = null;
 let previewTimerTick: number | undefined;
+/**
+ * The ambush, like the real pet window: the pet vanishes from home, drops in from the top corner,
+ * walks to the top middle and shouts. Set from the drop until it is back home.
+ */
+let previewAmbush = false;
+/** Where it came in (above the top corner): it leaves the same way. */
+let previewAmbushDoor: { x: number; y: number } | null = null;
 
 /** Count the preview pet's timer down by itself, like overlay.ts does, only while it runs. */
 function syncPreviewTimerTick(): void {
@@ -64,6 +71,27 @@ function previewPetPixels(sz: PetSize): number {
 function dismissPreviewBubbleAndWalkHome(): void {
   previewBubblePayload = null;
   clearTimeout(previewBubbleTimer);
+  if (previewAmbush && previewAwayFromHome && previewHomePos && previewPetPos && previewAmbushDoor) {
+    // Back out through the top corner, then pop up at home.
+    const door = { ...previewAmbushDoor };
+    const home = { ...previewHomePos };
+    previewFacing = door.x < previewPetPos.x ? 'left' : 'right';
+    previewWalking = true;
+    previewPetPos = { x: door.x, y: door.y };
+    renderPreviewDesktopPet(true);
+    clearTimeout(previewWalkTimer);
+    previewWalkTimer = window.setTimeout(() => {
+      previewAmbush = false;
+      previewAmbushDoor = null;
+      previewWalking = false;
+      previewFacing = null;
+      previewAwayFromHome = false;
+      previewPetPos = home;
+      renderPreviewDesktopPet(false);
+    }, 720);
+    return;
+  }
+  previewAmbush = false;
   if (previewAwayFromHome && previewHomePos && previewPetPos) {
     const home = { ...previewHomePos };
     previewFacing = home.x < previewPetPos.x ? 'left' : 'right';
@@ -109,8 +137,11 @@ function renderPreviewDesktopPet(glide = false): void {
   }
   const maxX = Math.max(8, window.innerWidth - px - 8);
   const maxY = Math.max(46, window.innerHeight - px - 28);
-  previewPetPos.x = Math.max(8, Math.min(maxX, previewPetPos.x));
-  previewPetPos.y = Math.max(46, Math.min(maxY, previewPetPos.y));
+  if (!previewAmbush) {
+    // (During an ambush the pet waits above the top edge, out of sight, on purpose.)
+    previewPetPos.x = Math.max(8, Math.min(maxX, previewPetPos.x));
+    previewPetPos.y = Math.max(46, Math.min(maxY, previewPetPos.y));
+  }
 
   const onRightHalf = previewPetPos.x + px / 2 >= window.innerWidth / 2;
   const nearTop = previewPetPos.y < 140;
@@ -125,6 +156,8 @@ function renderPreviewDesktopPet(glide = false): void {
     mount.replaceChildren(dock);
   }
   dock.classList.toggle('walking-glide', glide || previewWalking);
+  dock.classList.toggle('ambush-anchor', previewAmbush);
+  dock.classList.toggle('ambush', previewAmbush && Boolean(previewBubblePayload));
   dock.dataset.side = side;
   dock.dataset.vertical = vertical;
 
@@ -137,6 +170,12 @@ function renderPreviewDesktopPet(glide = false): void {
     bubble.className = 'preview-bubble';
     const p = document.createElement('p');
     p.textContent = bp.text;
+    if (previewAmbush) {
+      const shout = document.createElement('p');
+      shout.className = 'shout';
+      shout.textContent = t(bp.lang, 'ambushShout');
+      bubble.append(shout);
+    }
 
     const row = document.createElement('div');
     row.className = 'row';
@@ -311,7 +350,7 @@ function renderPreviewDesktopPet(glide = false): void {
             const liveHearts = document.querySelector<HTMLElement>('.preview-pet-hearts');
             liveActor?.classList.add('patted');
             if (liveHearts) {
-              ['♥', '✦', '♥'].forEach((sym, i) => {
+              ['♥', '♥', '♥'].forEach((sym, i) => {
                 const h = document.createElement('span');
                 h.className = 'preview-pet-heart';
                 h.textContent = sym;
@@ -352,6 +391,17 @@ function renderPreviewDesktopPet(glide = false): void {
 
 function positionPreviewDock(dock: HTMLElement, px: number): void {
   if (!previewPetPos) return;
+  if (dock.classList.contains('ambush-anchor')) {
+    // Always anchored by left/top so the drop and the walk glide; the shout hangs centered.
+    const shouting = dock.classList.contains('ambush');
+    dock.style.right = 'auto';
+    dock.style.bottom = 'auto';
+    dock.style.left = `${shouting ? previewPetPos.x + px / 2 : previewPetPos.x}px`;
+    dock.style.top = `${previewPetPos.y}px`;
+    dock.style.transform = shouting ? 'translateX(-50%)' : '';
+    return;
+  }
+  dock.style.transform = '';
   const side = dock.dataset.side;
   const vertical = dock.dataset.vertical;
   if (side === 'left') {
@@ -402,23 +452,35 @@ export function installPreviewPet(h: PreviewPetHost): PreviewPetUi {
       const px = previewPetPixels(previewPetState.petSize);
       if (!previewPetPos) previewPetPos = defaultPreviewPetPos(previewPetState.corner, px);
       if (!previewAwayFromHome) previewHomePos = { ...previewPetPos };
+      const home = previewHomePos ?? previewPetPos;
       const midX = Math.round(window.innerWidth / 2);
-      const fromRight = previewPetPos.x + px / 2 >= midX;
-      const targetX = fromRight
-        ? Math.min(window.innerWidth - px - 24, midX + Math.round(px * 0.8))
-        : Math.max(24, midX - Math.round(px * 1.8));
-      const targetY = Math.max(90, Math.min(window.innerHeight - px - 48, Math.round(window.innerHeight * 0.56)));
+      const top = 52;
+      const cornerX = home.x + px / 2 >= midX ? window.innerWidth - px - 16 : 16;
+      const target = { x: midX - Math.round(px / 2), y: top };
+      const door = { x: cornerX, y: -px - 12 };
 
+      // Vanish from home and wait above the top corner...
       previewBubblePayload = null;
       previewAwayFromHome = true;
-      previewFacing = targetX < previewPetPos.x ? 'left' : 'right';
+      previewAmbush = true;
+      previewAmbushDoor = door;
       previewWalking = true;
+      previewFacing = target.x < cornerX ? 'left' : 'right';
+      previewPetPos = { ...door };
       renderPreviewDesktopPet(false);
+      // ...drop in all of a sudden...
       requestAnimationFrame(() => {
-        previewPetPos = { x: targetX, y: targetY };
+        previewPetPos = { x: cornerX, y: top };
+        document.getElementById('previewPetDock')?.classList.add('ambush-drop');
         renderPreviewDesktopPet(true);
+        // ...look around for a beat, then walk to the top middle.
+        previewWalkTimer = window.setTimeout(() => {
+          document.getElementById('previewPetDock')?.classList.remove('ambush-drop');
+          previewPetPos = { ...target };
+          renderPreviewDesktopPet(true);
+          previewWalkTimer = window.setTimeout(showAfterArrival, 760);
+        }, 420);
       });
-      previewWalkTimer = window.setTimeout(showAfterArrival, 700);
       return;
     }
 
@@ -430,6 +492,8 @@ export function installPreviewPet(h: PreviewPetHost): PreviewPetUi {
   });
 
   window.addEventListener('popout:preview-pet-reset', () => {
+    previewAmbush = false;
+    previewAmbushDoor = null;
     previewPetPos = null;
     previewHomePos = null;
     previewAwayFromHome = false;
@@ -442,6 +506,10 @@ export function installPreviewPet(h: PreviewPetHost): PreviewPetUi {
 
   return {
     closeAll() {
+      if (previewAmbush) {
+        dismissPreviewBubbleAndWalkHome();
+        return;
+      }
       previewBubblePayload = null;
       previewQuickMenuOpen = false;
       renderPreviewDesktopPet();

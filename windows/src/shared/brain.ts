@@ -74,7 +74,7 @@ const phrases: Record<Lang, Pools> = {
       'Goal reached! "{task}" — {goalMin} focused minutes.',
     ],
     motivate: [
-      'You’re in the zone ✨ Keep rolling!',
+      'You’re in the zone. Keep rolling!',
       'One focused block at a time — you’ve got this.',
       'Quiet consistency beats frantic multitasking.',
       'Deep work looks great on you. Keep going!',
@@ -129,7 +129,7 @@ const phrases: Record<Lang, Pools> = {
       '目标达成！“{task}”已完成 {goalMin} 分钟深度专注。',
     ],
     motivate: [
-      '状态超棒 ✨ 继续保持这份心流！',
+      '状态超棒，继续保持这份心流！',
       '一次专注做好一件事，你已经很厉害了。',
       '稳稳推进，每一分钟都在积累成果。',
       '安静专注的节奏最有效率，加油！',
@@ -183,7 +183,7 @@ const phrases: Record<Lang, Pools> = {
       '¡Objetivo cumplido! "{task}": {goalMin} minutos en foco.',
     ],
     motivate: [
-      '¡Vas en racha ✨ sigue así!',
+      '¡Vas en racha, sigue así!',
       'Un paso a la vez — lo estás haciendo genial.',
       'Qué buen ritmo de foco llevas ahora mismo.',
       'Cada minuto enfocado suma más de lo que parece.',
@@ -238,7 +238,7 @@ const phrases: Record<Lang, Pools> = {
       'تحقق الهدف! "{task}": {goalMin} دقيقة من التركيز.',
     ],
     motivate: [
-      'أنت في قمة تركيزك ✨ واصل!',
+      'أنت في قمة تركيزك، واصل!',
       'خطوة مركّزة واحدة في كل مرة — أنت قادر عليها.',
       'إيقاع رائع! استمر في هذا التقدم الهادئ.',
       'كل دقيقة تركيز حقيقي تصنع فرقاً كبيراً.',
@@ -292,7 +292,7 @@ const phrases: Record<Lang, Pools> = {
       'Objectif atteint ! « {task} » : {goalMin} minutes en focus.',
     ],
     motivate: [
-      'Tu es dans ta zone ✨ Continue comme ça !',
+      'Tu es dans ta zone. Continue comme ça !',
       'Un pas à la fois — tu gères super bien.',
       'Super rythme de focus, garde le cap !',
       'Chaque minute concentrée compte vraiment.',
