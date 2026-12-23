@@ -10,6 +10,9 @@ export interface Task {
   /** Real focus spent on it, all days together. */
   focusedMs: number;
   sessions: number;
+  /** The last day it was worked on, and how much that day. */
+  workedOn?: string;
+  workedMs?: number;
   doneAt?: number;
   /** The profile and length used the last time. */
   presetId?: string;
@@ -75,15 +78,34 @@ export function moveTask(tasks: Task[], id: string, to: number): Task[] {
   return rest;
 }
 
-/** A session that worked on the task ended: add its real minutes. */
-export function creditTask(tasks: Task[], id: string, focusedMs: number, presetId: string, goalMin: number): Task[] {
+/**
+ * A session that worked on the task ended on `day`: add its real minutes. `dayMs` are the ones of
+ * that day, when it began the day before.
+ */
+export function creditTask(
+  tasks: Task[],
+  id: string,
+  focusedMs: number,
+  presetId: string,
+  goalMin: number,
+  day: string,
+  dayMs = focusedMs,
+): Task[] {
+  const more = Math.max(0, focusedMs);
   return edit(tasks, id, (t) => ({
     ...t,
-    focusedMs: t.focusedMs + Math.max(0, focusedMs),
+    focusedMs: t.focusedMs + more,
     sessions: t.sessions + 1,
     presetId,
     goalMin,
+    workedOn: day,
+    workedMs: workedOnDay(t, day) + Math.max(0, dayMs),
   }));
+}
+
+/** Focus spent on the task that day (only the last day it was worked on is kept). */
+export function workedOnDay(task: Task, day: string): number {
+  return task.workedOn === day ? (task.workedMs ?? 0) : 0;
 }
 
 /** Deleting the diary: only what is still to do stays, without what it has behind it. */
@@ -95,6 +117,12 @@ export function forgetPast(tasks: Task[]): Task[] {
 
 const isDay = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d\d-\d\d$/.test(v);
 const count = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0);
+
+/** At most MAX_TASKS: the first done ones of the list go, never one still to do. */
+function withoutOldest(tasks: Task[]): Task[] {
+  let extra = tasks.length - MAX_TASKS;
+  return tasks.filter((t) => t.status === 'open' || extra-- <= 0);
+}
 
 /** The list as saved on disk, whatever state it is in: keeps what makes sense, forgets old done tasks. */
 export function cleanTasks(raw: unknown, now: number): Task[] {
@@ -115,10 +143,11 @@ export function cleanTasks(raw: unknown, now: number): Task[] {
       status: done ? 'done' : 'open',
       focusedMs: count(t.focusedMs),
       sessions: Math.floor(count(t.sessions)),
+      ...(isDay(t.workedOn) && count(t.workedMs) ? { workedOn: t.workedOn, workedMs: count(t.workedMs) } : {}),
       ...(done ? { doneAt: t.doneAt } : {}),
       ...(typeof t.presetId === 'string' && t.presetId ? { presetId: t.presetId } : {}),
       ...(goalMin >= 1 && goalMin <= 600 ? { goalMin } : {}),
     });
   }
-  return out.slice(-MAX_TASKS);
+  return withoutOldest(out);
 }

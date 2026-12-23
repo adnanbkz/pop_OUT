@@ -73,9 +73,16 @@ function drawTimer(): void {
   if (timer) timerEl.textContent = fmtClock(timerLeftMs(timer, Date.now()));
 }
 
-/** Count down once a second, only while focus time is being counted. */
+/** With the desktop pet off this window is hidden, unless something has to be said. */
+function settle(): void {
+  player.hold(state?.visible === false && !open);
+  drawTimer();
+  syncCountdown();
+}
+
+/** Count down once a second, only while focus time is being counted and there is somebody to see it. */
 function syncCountdown(): void {
-  const counting = Boolean(state?.hasSession && state.timer?.endsAt);
+  const counting = Boolean((state?.visible || open) && state?.hasSession && state.timer?.endsAt);
   if (counting === (countdown !== undefined)) return;
   clearInterval(countdown);
   countdown = counting ? window.setInterval(drawTimer, 1000) : undefined;
@@ -104,8 +111,7 @@ void onPetSync((next) => {
   dress(next);
   place({ side: next.bubbleSide, vertical: next.vertical });
   stage.title = say('petHint');
-  drawTimer();
-  syncCountdown();
+  settle();
   // While it says something it goes on with that, and then does what goes with the news.
   if (open) player.backTo(next.clip);
   else rest();
@@ -122,6 +128,7 @@ function closeHere(): void {
   open = null;
   bubble.hidden = true;
   delete desk.dataset.ambush;
+  settle();
   rest();
 }
 
@@ -161,6 +168,7 @@ async function showBubble(b: BubbleShown): Promise<void> {
   closeHere();
   void closeMenu();
   open = b;
+  settle();
   dress(b);
   if (state) state = { ...state, lang: b.lang, theme: b.theme, petSize: b.petSize };
   const actions = buttonsFor(b);

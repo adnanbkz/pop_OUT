@@ -8,6 +8,33 @@ use tauri::{
 
 pub const TRAY_ID: &str = "main-tray";
 
+/// The pet's face at each size the tray uses. Windows blurs any other size to fit.
+const ICONS: [(i32, &[u8]); 5] = [
+    (16, include_bytes!("../../../design/icon/tray-16.png")),
+    (20, include_bytes!("../../../design/icon/tray-20.png")),
+    (24, include_bytes!("../../../design/icon/tray-24.png")),
+    (32, include_bytes!("../../../design/icon/tray-32.png")),
+    (48, include_bytes!("../../../design/icon/tray-48.png")),
+];
+
+/// The smallest picture that covers `side` pixels.
+fn icon_for(side: i32) -> &'static [u8] {
+    let fits = ICONS.iter().find(|(s, _)| *s >= side);
+    fits.unwrap_or(&ICONS[ICONS.len() - 1]).1
+}
+
+#[cfg(windows)]
+fn small_icon_side() -> i32 {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_CXSMICON};
+    // SAFETY: only reads a system setting.
+    unsafe { GetSystemMetrics(SM_CXSMICON) }
+}
+
+#[cfg(not(windows))]
+fn small_icon_side() -> i32 {
+    32
+}
+
 /// Recent tasks the tray offers to start again (one click each), newest first.
 pub const MAX_RECENT: usize = 3;
 const RECENT_IDS: [&str; MAX_RECENT] = ["start:0", "start:1", "start:2"];
@@ -179,8 +206,8 @@ pub fn init_tray<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
             }
         });
 
-    if let Some(icon) = app.default_window_icon() {
-        builder = builder.icon(icon.clone());
+    if let Ok(icon) = tauri::image::Image::from_bytes(icon_for(small_icon_side())) {
+        builder = builder.icon(icon);
     }
 
     builder.build(app)?;

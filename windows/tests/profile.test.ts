@@ -69,3 +69,19 @@ test('an address is only a distraction, and never one the computer needs', () =>
   assert.deepEqual(typedOffer('block', '8.0.0.0/4'), { kind: 'badAddress', reason: 'too_broad' });
   assert.equal(typedOffer('block', '8.8.8'), null, 'still typing');
 });
+
+test('an app and its web are two things that can be allowed one by one', () => {
+  const site = (text: string) => { const o = typedOffer('allow', text); return o?.kind === 'offers' ? o : null; };
+  const web = site('slack.com')?.site as Offer;
+  assert.deepEqual(web.entries, { apps: [], sites: ['slack.com'] });
+  const app = knownOffers('allow', 'slack').find((o) => o.label === 'Slack') as Offer;
+  const withApp = withOffer(preset, 'allow', app);
+  assert.deepEqual([has(withApp, 'allow', app), has(withApp, 'allow', site('slack')?.site as Offer)], [true, false]);
+  const both = withOffer(withApp, 'allow', web);
+  assert.deepEqual([both.apps.includes('slack.exe'), both.browserKeywords.includes('slack.com')], [true, true]);
+  assert.deepEqual(withoutOffer(both, 'allow', web), withApp, 'taking one away leaves the other');
+  assert.deepEqual(site('claude')?.app?.entries.apps, ['claude'], 'the other way round: the web is known, the app is typed');
+  assert.deepEqual(site('claude.exe')?.app?.entries.apps, ['claude.exe']);
+  assert.equal(typedOffer('allow', 'slack.exe'), null, 'this one is on the list already');
+  assert.equal(typedOffer('block', 'slack'), null);
+});

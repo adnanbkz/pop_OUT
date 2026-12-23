@@ -46,10 +46,10 @@
     "active": true,
     "targets": ["nsis", "msi"],
     "icon": [
-      "icons/32x32.png",
-      "icons/128x128.png",
-      "icons/128x128@2x.png",
-      "icons/icon.ico"
+      "../../design/icon/32x32.png",
+      "../../design/icon/128x128.png",
+      "../../design/icon/128x128@2x.png",
+      "../../design/icon/icon.ico"
     ],
     "license": "MIT",
     "category": "Productivity",

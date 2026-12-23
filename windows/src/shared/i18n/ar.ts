@@ -103,6 +103,7 @@ export const ar: Record<Key, string> = {
   stillPaused: 'قليلًا بعد',
   backSameWindow: 'عملك في تبويب آخر من هذه النافذة نفسها.',
   backNoWindow: 'لا أجد نافذة عملك. هل أُغلقت؟',
+  backRefused: 'لا يسمح لي Windows بإظهارها في المقدمة. إنها التي تومض في شريط المهام.',
 
   petHint: 'نقرة للتربيت، سحب للنقل، نقرة يمنى للمزيد',
   petMenuOpen: 'فتح pop_OUT',

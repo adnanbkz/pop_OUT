@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   addTask, cleanTasks, creditTask, forgetPast, MAX_OPEN_TASKS, MAX_TASK_TEXT, moveTask, removeTask, renameTask, setTaskDone, todayList,
+  workedOnDay,
   type Task,
 } from '../src/shared/today.ts';
 
@@ -50,10 +51,10 @@ test('today shows what is open, also from other days, and what was finished toda
 test('real minutes add up, and never go down', () => {
   let tasks = list('Report');
   const { id } = tasks[0];
-  tasks = creditTask(tasks, id, 10 * 60_000, 'work', 25);
-  tasks = creditTask(tasks, id, -5, 'study', 50);
+  tasks = creditTask(tasks, id, 10 * 60_000, 'work', 25, DAY);
+  tasks = creditTask(tasks, id, -5, 'study', 50, DAY);
   assert.deepEqual(tasks[0], { ...tasks[0], focusedMs: 600_000, sessions: 2, presetId: 'study', goalMin: 50 });
-  assert.deepEqual(creditTask(tasks, 'gone', 1, 'work', 25), tasks);
+  assert.deepEqual(creditTask(tasks, 'gone', 1, 'work', 25, DAY), tasks);
 });
 
 test('rename, move and remove', () => {
@@ -68,8 +69,8 @@ test('rename, move and remove', () => {
 });
 
 test('deleting the diary leaves what is still to do, with nothing behind it', () => {
-  let tasks = creditTask(list('A', 'B'), 't0', 0, 'work', 25);
-  tasks = creditTask(tasks, tasks[0].id, 60_000, 'work', 25);
+  let tasks = creditTask(list('A', 'B'), 't0', 0, 'work', 25, DAY);
+  tasks = creditTask(tasks, tasks[0].id, 60_000, 'work', 25, DAY);
   tasks = setTaskDone(tasks, tasks[1].id, true, now);
   assert.deepEqual(forgetPast(tasks), [{ id: tasks[0].id, text: 'A', day: DAY, status: 'open', focusedMs: 0, sessions: 0 }]);
 });
@@ -86,4 +87,34 @@ test('whatever the saved list looks like, only what makes sense comes back', () 
   assert.deepEqual(odd, { ...good, focusedMs: 0, sessions: 0 }, 'done without a date is open again');
   assert.deepEqual(cleanTasks([{ ...good, status: 'done', doneAt: now - 8 * 86_400_000 }], now), [], 'done a week ago is forgotten');
   assert.equal(cleanTasks([{ ...good, status: 'done', doneAt: now - 6 * 86_400_000 }], now).length, 1);
+});
+
+test('the minutes of today are only those of today', () => {
+  let tasks = list('Report');
+  const { id } = tasks[0];
+  tasks = creditTask(tasks, id, 30 * 60_000, 'work', 25, '2026-12-22');
+  assert.equal(workedOnDay(tasks[0], DAY), 0, 'yesterday does not count');
+  tasks = creditTask(tasks, id, 10 * 60_000, 'work', 25, DAY);
+  tasks = creditTask(tasks, id, 5 * 60_000, 'work', 25, DAY);
+  assert.deepEqual([workedOnDay(tasks[0], DAY), tasks[0].focusedMs], [15 * 60_000, 45 * 60_000]);
+  assert.deepEqual(cleanTasks(tasks, now), tasks, 'and it is saved');
+  const [odd] = cleanTasks([{ ...tasks[0], workedOn: 'today', workedMs: 5 }], now);
+  assert.equal('workedMs' in odd, false);
+  assert.equal(JSON.stringify(forgetPast(tasks)).includes('worked'), false);
+});
+
+test('a task still to do is never lost, however many were done this week', () => {
+  const task = (i: number, extra: object) => ({ id: `t${i}`, text: `T${i}`, day: DAY, status: 'done', focusedMs: 0, sessions: 0, doneAt: now - i, ...extra });
+  const open = { status: 'open', doneAt: undefined, focusedMs: 60_000 };
+  const saved = [task(0, open), ...Array.from({ length: 250 }, (_, i) => task(i + 1, {})), task(999, open)];
+  const kept = cleanTasks(saved, now);
+  assert.equal(kept.length, 200);
+  assert.deepEqual(kept.filter((t) => t.status === 'open').map((t) => [t.id, t.focusedMs]), [['t0', 60_000], ['t999', 60_000]]);
+  assert.deepEqual([kept[0].id, kept[1].id, kept.at(-2)?.id], ['t0', 't53', 't250'], 'the list keeps its order; the first ones done go');
+});
+
+test('a session over midnight gives today only the minutes of today', () => {
+  let tasks = list('Report');
+  tasks = creditTask(tasks, tasks[0].id, 50 * 60_000, 'work', 50, DAY, 20 * 60_000);
+  assert.deepEqual([workedOnDay(tasks[0], DAY), tasks[0].focusedMs], [20 * 60_000, 50 * 60_000]);
 });

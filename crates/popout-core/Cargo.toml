@@ -1,0 +1,15 @@
+[package]
+name = "popout-core"
+description = "Every rule of pop_OUT in one place: sessions, nudges, window matching, tasks and statistics. No clock, disk or network."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+
+[dev-dependencies]
+# As JavaScript does it, or the shared cases differ: decimals exact to the last digit
+# (float_roundtrip) and the names of an object in the order they were written (preserve_order).
+serde_json = { version = "1", features = ["float_roundtrip", "preserve_order"] }

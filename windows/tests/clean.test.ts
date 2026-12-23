@@ -85,3 +85,20 @@ test('the diary keeps 60 days in order, with real numbers', () => {
   assert.equal(kept.length, 60);
   assert.equal(kept.at(-1)?.date, '2026-03-31');
 });
+
+test('what somebody already had is never cut: long lists and pets with many drawings', () => {
+  const apps = Array.from({ length: 1200 }, (_, i) => `app${i}.exe`);
+  const preset = { ...base.settings.presets[0], apps, blockedKeywords: apps, blockedIps: apps };
+  const [kept] = clean({ settings: { presets: [preset] } }).settings.presets;
+  assert.deepEqual([kept.apps.length, kept.blockedKeywords.length, kept.blockedIps.length], [1200, 1200, 1200]);
+  const pet = (frames: unknown) => ({ manifest: { ...manifestFor(`P${frames}`), frames }, sheetUrl: 'data:image/png;base64,AA', builtin: false });
+  const { customPets } = clean({ customPets: [pet(25), pet(6.5), pet(0.5), pet(1001), pet(0), pet('6'), pet(1e9), pet(NaN)] });
+  assert.deepEqual(customPets.map((p) => p.manifest.frames), [25, 6, 1, 1001]);
+});
+
+test('a deleted profile leaves nothing of its name in the tasks', () => {
+  const task = { id: 'a', text: 'A', day: '2026-12-23', status: 'open', focusedMs: 5, sessions: 1, goalMin: 25 };
+  const left = clean({ tasks: [{ ...task, presetId: 'confidential-project-x1' }, { ...task, id: 'b', presetId: base.settings.presets[0].id }] });
+  assert.equal(JSON.stringify(left).includes('confidential'), false);
+  assert.deepEqual(left.tasks?.map((t) => t.presetId), [undefined, base.settings.presets[0].id]);
+});

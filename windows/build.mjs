@@ -12,7 +12,6 @@ function copyStatic() {
   mkdirSync(outdir, { recursive: true });
   cpSync('src/ui/index.html', `${outdir}/index.html`);
   cpSync('src/overlay/overlay.html', `${outdir}/overlay.html`);
-  cpSync('public/icons', `${outdir}/icons`, { recursive: true });
   // Shared with the other apps: the look, the letters (with their licence), the pets and what they
   // say. Everything is inside the app: nothing loads from the web.
   cpSync('../design/retro.css', `${outdir}/retro.css`);

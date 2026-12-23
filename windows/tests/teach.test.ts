@@ -91,3 +91,23 @@ test('presetTreats reports nothing for a fresh entry', () => {
   assert.equal(presetTreats(project(), { apps: [], sites: ['youtube'] }), 'block');
   assert.equal(presetTreats(project(), { apps: [], sites: ['github'] }), 'allow');
 });
+
+test('allowing a site does not let its app in', () => {
+  const app = win('Discord.exe', '#general');
+  const page = win('chrome.exe', '#general | Discord - Google Chrome');
+  const preset = teachPreset(project(), { apps: [], sites: ['discord'] }, 'allow');
+  assert.ok(preset.blockedKeywords.includes('discord.exe'));
+  assert.equal(evaluateActiveWindow(app, preset).explicitlyBlocked, true);
+  assert.equal(evaluateActiveWindow(page, preset).verdict, 'focus');
+  const both = teachPreset(project(), { apps: ['discord.exe'], sites: ['discord'] }, 'allow');
+  assert.equal(evaluateActiveWindow(app, both).verdict, 'focus');
+});
+
+test('allowing a site beats the block of one of its pages', () => {
+  const page = win('chrome.exe', 'News - example.com - Google Chrome');
+  const preset = { ...project(), blockedKeywords: ['https://example.com/games', 'other.org'] };
+  assert.equal(evaluateActiveWindow(page, preset).explicitlyBlocked, true, 'a title does not tell the page');
+  const taught = teachPreset(preset, { apps: [], sites: ['example.com'] }, 'allow');
+  assert.deepEqual(taught.blockedKeywords, ['other.org']);
+  assert.equal(evaluateActiveWindow(page, taught).verdict, 'focus');
+});

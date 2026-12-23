@@ -10,7 +10,8 @@ import type { DailyStat, PersistedState, Preset, Settings, StoredPet } from './t
 type Loose = Record<string, unknown>;
 const isObject = (v: unknown): v is Loose => typeof v === 'object' && v !== null && !Array.isArray(v);
 const isText = (v: unknown): v is string => typeof v === 'string';
-const texts = (v: unknown, max = 500): string[] =>
+/** No limit unless one is asked for: a list somebody made must come back whole. */
+const texts = (v: unknown, max = Infinity): string[] =>
   Array.isArray(v) ? [...new Set(v.filter(isText).map((x) => x.trim()).filter(Boolean))].slice(0, max) : [];
 const number = (v: unknown, min: number, max: number, otherwise: number): number =>
   typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : otherwise;
@@ -72,6 +73,9 @@ function cleanSettings(raw: unknown, base: Settings): Settings {
   };
 }
 
+/** The widest image WebView2 can draw. */
+const MAX_IMAGE_SIDE = 65_535;
+
 function cleanPets(raw: unknown): StoredPet[] {
   if (!Array.isArray(raw)) return [];
   const seen = new Set<string>();
@@ -81,7 +85,11 @@ function cleanPets(raw: unknown): StoredPet[] {
     try {
       // Checked like a new import, but it keeps the id it was saved with: settings name it.
       const id = isObject(p.manifest) && isText(p.manifest.id) ? p.manifest.id : '';
-      const manifest = validateManifest(p.manifest);
+      // Version 0.3 took any number of drawings per row, even 6.5: those pets stay. No image is
+      // wider than MAX_IMAGE_SIDE, so more than that was never a pet.
+      const { frames } = (p.manifest ?? {}) as { frames?: unknown };
+      const whole = typeof frames === 'number' && frames > 0 ? Math.max(1, Math.floor(frames)) : frames;
+      const manifest = validateManifest({ ...(p.manifest as object), frames: whole }, MAX_IMAGE_SIDE);
       const kept = id || manifest.id;
       if (seen.has(kept)) continue;
       seen.add(kept);

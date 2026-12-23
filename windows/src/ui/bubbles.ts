@@ -20,7 +20,7 @@ import { createPetSyncer, petTimer } from '../shared/petsync.ts';
 import { needsBusyCheck, planBubble, releaseHeld } from '../shared/quiet.ts';
 import { NudgeToastMemory, toastButtons, toastTagFor, type NudgeCloseReason } from '../shared/toast.ts';
 import type { Session } from '../shared/types.ts';
-import { app, currentPet, draw, lang, persist, resolvedTheme, running, tr } from './app-state.ts';
+import { app, currentPet, draw, drawWith, lang, persist, resolvedTheme, running, tr } from './app-state.ts';
 
 // ---------- The pet on the desktop ----------
 
@@ -282,7 +282,9 @@ export async function releaseHeldNews(): Promise<void> {
   }
   if (await isUserBusy()) return;
   held = null;
-  await speak(next.show, { busy: false });
+  // The person may have deleted one of their phrases while it waited.
+  const now = next.show.kind === 'motivate' ? { ...next.show, customPhrases: app.state.settings.motivationPhrases } : next.show;
+  await speak(now, { busy: false });
 }
 
 export async function testBubble(): Promise<void> {
@@ -347,7 +349,13 @@ let still = false;
  */
 export function holdPets(on: boolean): void {
   still = on || prefersReducedMotion();
-  players.forEach((p) => p.hold(still));
+  settlePets();
 }
+
+/** After every redraw: the pet of a view that is gone holds still too, until it is back. */
+function settlePets(): void {
+  players.forEach((p) => p.hold(still || !p.onPage));
+}
+drawWith('after', settlePets);
 
 

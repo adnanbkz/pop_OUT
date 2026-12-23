@@ -9,7 +9,7 @@ import {
   presetTreats,
   teachPreset,
 } from '../shared/match.ts';
-import { todayList } from '../shared/today.ts';
+import { todayList, workedOnDay, type Task } from '../shared/today.ts';
 import { app, drawWith, lang, minutes, running, tr } from './app-state.ts';
 import { askFirst, button, h, icon, iconButton, show } from './dom.ts';
 import { form } from './home.ts';
@@ -63,7 +63,8 @@ function weekChart(days: DiaryDay[]): HTMLElement {
 }
 
 function doneToday(): HTMLElement {
-  const tasks = todayList(app.state.tasks ?? [], today(), localDateKey).filter((t) => t.focusedMs >= 60_000 || t.status === 'done');
+  const spent = (t: Task) => Math.round(workedOnDay(t, today()) / 60_000);
+  const tasks = todayList(app.state.tasks ?? [], today(), localDateKey).filter((t) => spent(t) > 0 || t.status === 'done');
   return h(
     'section',
     {},
@@ -78,7 +79,7 @@ function doneToday(): HTMLElement {
               {},
               icon(t.status === 'done' ? 'check' : 'clock'),
               h('span.grow.cut', { title: t.text }, t.text),
-              h('span.muted', {}, minutes(Math.round(t.focusedMs / 60_000))),
+              spent(t) > 0 && h('span.muted', {}, minutes(spent(t))),
             ),
           ),
         )

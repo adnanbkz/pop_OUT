@@ -10,11 +10,13 @@ on:
     paths:
       - 'crates/**'
       - 'pets/**'
+      - 'design/icon/**'
       - '.github/workflows/pets.yml'
   pull_request:
     paths:
       - 'crates/**'
       - 'pets/**'
+      - 'design/icon/**'
       - '.github/workflows/pets.yml'
   workflow_dispatch:
 
@@ -46,6 +48,8 @@ jobs:
           cargo clippy --locked -p popout-pets --all-targets -- -D warnings
       - name: The pictures are the ones the code draws
         run: |
-          cargo run --locked --release -p popout-pets --bin petgen -- build ../pets/recipes/catalog.json ../pets/atlas
-          git status --porcelain -- ../pets/atlas | tee /tmp/changed
+          # Also fails on a picture that belongs to no pet.
+          cargo run --locked --release -p popout-pets --bin petgen -- check ../pets/recipes/catalog.json ../pets/atlas
+          cargo run --locked --release -p popout-pets --bin petgen -- app-icon ../design/icon
+          git status --porcelain -- ../design/icon | tee /tmp/changed
           test ! -s /tmp/changed

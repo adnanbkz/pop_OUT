@@ -20,6 +20,7 @@ import {
   resumeSession,
   scrubLegacyDistractions,
   secondsUntilNudge,
+  focusOnDayMs,
   sessionForDisk,
   skipUnobservedTime,
 } from '../src/shared/engine.ts';
@@ -588,12 +589,13 @@ test('the saved session drops allowed page titles and live visit counts', () => 
   let s = createSession('project', 'Private', 25, t0);
   s = allowTargetInSession(s, 'Severance payment calculator 20…');
   s = allowTargetInSession(s, 'YouTube');
-  s = allowTargetInSession(s, 'spotify.exe');
+  // A page may be called like a program: only the names this app gives are safe.
+  s = allowTargetInSession(s, 'Private Payroll.exe');
   s = { ...s, targetVisits: { 'Severance payment calculator 20…': 2 } };
   const onDisk = sessionForDisk(s);
-  assert.deepEqual(onDisk.tempAllowed, ['YouTube', 'spotify.exe']);
+  assert.deepEqual(onDisk.tempAllowed, ['YouTube']);
   assert.equal(onDisk.targetVisits, undefined);
-  assert.doesNotMatch(JSON.stringify(onDisk), /Severance/);
+  assert.doesNotMatch(JSON.stringify(onDisk), /Severance|Payroll/);
   // Memory keeps the allowance for the rest of this run.
   assert.equal(s.tempAllowed.length, 3);
 });
@@ -738,4 +740,23 @@ test('the name of the last distraction stays in memory and a restart begins a ne
   assert.ok(restored);
   assert.equal(restored.driftMs, 0);
   assert.equal(restored.lastNudgeAt, null);
+});
+
+test('once the goal is reached, the Shield leaves the window alone', () => {
+  const settings = { ...defaultSettings('en'), blockMode: 'strict' as const };
+  let s = evaluateTick(createSession('project', 'Report', 2, T0), settings, WORK, T0).session;
+  s = evaluateTick(s, settings, WORK, T0 + 60_000).session;
+  const early = evaluateTick(s, settings, CHAT, T0 + 90_000);
+  assert.equal(early.shieldIntercept?.processName, CHAT.processName);
+  const out = evaluateTick(s, settings, CHAT, T0 + 121_000);
+  assert.deepEqual([out.justCompleted, out.shieldIntercept], [true, null]);
+});
+
+test('the minutes of the last day are those the diary gives it', () => {
+  const s = { ...createSession('project', 'Report', 50, T0), focusedMs: 50 * 60_000, focusByDay: { '2026-12-22': 30 * 60_000, '2026-12-23': 20 * 60_000 } };
+  assert.equal(focusOnDayMs(s, true, '2026-12-23'), 20 * 60_000);
+  assert.equal(focusOnDayMs(s, true, '2026-12-24'), 0, 'banked the next day: nothing was done that day');
+  assert.equal(focusOnDayMs({ ...s, focusByDay: undefined }, true, '2026-12-23'), 50 * 60_000, 'not kept by day: all on the last one');
+  assert.equal(focusOnDayMs({ ...s, focusByDay: { '2026-12-23': 5 * 60_000 }, forgottenFocusMs: 45 * 60_000 }, true, '2026-12-23'), 5 * 60_000);
+  assert.equal(focusOnDayMs({ ...s, focusedMs: 9_000, focusByDay: { '2026-12-23': 9_000 } }, false, '2026-12-23'), 0, 'too short to count');
 });

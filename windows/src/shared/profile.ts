@@ -52,8 +52,11 @@ function offer(entry: string, isApp: boolean): Offer {
 }
 
 export function has(preset: Preset, side: Side, { entries }: Offer): boolean {
-  const list = side === 'block' ? preset.blockedKeywords : [...preset.apps, ...preset.browserKeywords];
-  return [...entries.apps, ...entries.sites].every((e) => list.some((x) => sameEntry(x, e)));
+  const inside = (list: string[], wanted: string[]) => wanted.every((e) => list.some((x) => sameEntry(x, e)));
+  // Slack the app and Slack in a browser are allowed one by one, and blocked by the same words.
+  return side === 'block'
+    ? inside(preset.blockedKeywords, [...entries.apps, ...entries.sites])
+    : inside(preset.apps, entries.apps) && inside(preset.browserKeywords, entries.sites);
 }
 
 /** Adding to one list takes it off the other, so the two never disagree. */
@@ -62,11 +65,10 @@ export function withOffer(preset: Preset, side: Side, { entries }: Offer): Prese
 }
 
 export function withoutOffer(preset: Preset, side: Side, { entries }: Offer): Preset {
-  const all = [...entries.apps, ...entries.sites];
-  const drop = (list: string[]) => list.filter((x) => !all.some((e) => sameEntry(x, e)));
+  const drop = (list: string[], gone: string[]) => list.filter((x) => !gone.some((e) => sameEntry(x, e)));
   return side === 'block'
-    ? { ...preset, blockedKeywords: drop(preset.blockedKeywords) }
-    : { ...preset, apps: drop(preset.apps), browserKeywords: drop(preset.browserKeywords) };
+    ? { ...preset, blockedKeywords: drop(preset.blockedKeywords, [...entries.apps, ...entries.sites]) }
+    : { ...preset, apps: drop(preset.apps, entries.apps), browserKeywords: drop(preset.browserKeywords, entries.sites) };
 }
 
 /** The apps open now, once each, that match what was typed. */
@@ -101,8 +103,8 @@ export type Typed =
   | null;
 
 /**
- * What the typed text can be when it is on no list: an app, a site or, among the distractions, an
- * internet address. When it may be either (a plain word), both are offered.
+ * What the typed text can be besides the well-known ones: an app, a site or, among the distractions,
+ * an internet address. When it may be either (a plain word), both are offered.
  */
 export function typedOffer(side: Side, text: string): Typed {
   const address = text.trim();
@@ -116,9 +118,16 @@ export function typedOffer(side: Side, text: string): Typed {
       : null;
   }
   const entry = normalizeEntry(text);
-  if (!entry || catalogItem(entry)) return null;
-  if (entry.endsWith('.exe')) return { kind: 'offers', app: offer(entry, true) };
-  if (entry.includes('.') && !entry.includes(' ')) return { kind: 'offers', site: offer(entry, false) };
+  if (!entry) return null;
+  const known = catalogItem(entry);
+  if (entry.endsWith('.exe')) return known?.value === entry ? null : { kind: 'offers', app: offer(entry, true) };
+  const isSite = entry.includes('.') && !entry.includes(' ');
+  if (known) {
+    // The well-known one is offered already, but only as an app or only as a site: offer the other.
+    if (known.value.endsWith('.exe')) return isSite || side === 'allow' ? { kind: 'offers', site: offer(entry, false) } : null;
+    return !isSite && side === 'allow' ? { kind: 'offers', app: offer(entry, true) } : null;
+  }
+  if (isSite) return { kind: 'offers', site: offer(entry, false) };
   // Blocked words are looked for in both, so there is nothing to choose.
   if (side === 'block') return { kind: 'offers', site: offer(entry, false) };
   return { kind: 'offers', app: offer(entry, true), site: offer(entry, false) };

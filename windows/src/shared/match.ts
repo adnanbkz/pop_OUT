@@ -981,16 +981,28 @@ function without(list: string[], drop: string[]): string[] {
   return list.filter((e) => !drop.some((d) => sameEntry(e, d)));
 }
 
+/** The address in an entry ("example.com/games" is on "example.com"), or '' for a word or an app. */
+function hostOf(entry: string): string {
+  const e = normalizeEntry(entry);
+  const host = e.split(/[/?#]/)[0];
+  return host.includes('.') && !e.endsWith('.exe') ? host : '';
+}
+
 /** The preset with these entries always allowed ('allow') or always counted as a distraction ('block'). */
 export function teachPreset(preset: Preset, entries: PresetEntries, as: 'allow' | 'block'): Preset {
   const all = [...entries.apps, ...entries.sites];
   if (as === 'allow') {
+    // Blocked sites are checked first, so a leftover block would win over the new allow. A title
+    // never tells the page, so blocking example.com/games blocks all of example.com. A blocked
+    // .exe never stops a site: it stays unless the app itself is allowed.
+    const hosts = entries.sites.map(hostOf).filter(Boolean);
+    const inTheWay = (x: string) =>
+      (normalizeEntry(x).endsWith('.exe') ? entries.apps : all).some((e) => sameEntry(x, e)) || hosts.includes(hostOf(x));
     return {
       ...preset,
       apps: withAdded(preset.apps, entries.apps),
       browserKeywords: withAdded(preset.browserKeywords, entries.sites),
-      // Blocked sites are checked first, so a leftover block would win over the new allow.
-      blockedKeywords: without(preset.blockedKeywords, all),
+      blockedKeywords: preset.blockedKeywords.filter((x) => !inTheWay(x)),
     };
   }
   return {
