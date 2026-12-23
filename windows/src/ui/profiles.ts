@@ -1,6 +1,7 @@
 // Profiles: for each kind of work, what goes with it and what takes you away.
 import { withoutMissingPresets } from '../../../crates/popout-wasm/core.ts';
 import { listRunningApps } from '../shared/bridge.ts';
+import { can, isManual, onWindows } from '../shared/platform.ts';
 import { slug } from '../shared/pets.ts';
 import {
   has,
@@ -35,6 +36,15 @@ function change(next: Preset): void {
   void profileChanged();
 }
 
+/** The rules know the apps of every system by their file name on Windows, which says nothing elsewhere. */
+const fullName = (entry: string, label: string) => (entry.endsWith('.exe') && !onWindows() ? label : entry);
+
+/** What the lists cannot do on this system, or null. */
+function limits(): HTMLElement | null {
+  if (isManual()) return h('p.small.muted', {}, tr('manualTimer'));
+  return can().sees === 'apps' ? h('p.small.muted', {}, tr('seesApps')) : null;
+}
+
 const KIND_ICON: Record<'app' | 'site' | 'address', IconName> = { app: 'app', site: 'globe', address: 'lock' };
 
 function list(preset: Preset, side: Side): HTMLElement {
@@ -52,7 +62,7 @@ function list(preset: Preset, side: Side): HTMLElement {
               'li',
               {},
               icon(KIND_ICON[item.kind]),
-              h('span.grow.cut', { title: item.entry }, item.label),
+              h('span.grow.cut', { title: fullName(item.entry, item.label) }, item.label),
               h(
                 'button',
                 {
@@ -95,7 +105,7 @@ function addTo(side: Side): void {
       'button.chip',
       {
         'aria-pressed': on,
-        title: offer.hint || null,
+        title: fullName(offer.hint, label) || null,
         onclick: () => {
           const preset = edited();
           change(on ? withoutOffer(preset, side, offer) : withOffer(preset, side, offer));
@@ -113,6 +123,7 @@ function addTo(side: Side): void {
     const text = input.value;
     const found = typedOffer(side, text);
     if (!found) return null;
+    if (found.kind !== 'offers' && !can().networkBlock) return h('p', { role: 'status' }, tr('addressNotHere'));
     if (found.kind === 'badAddress') {
       return h('p', { role: 'status' }, tr(found.reason === 'too_broad' ? 'ipErrTooBroad' : 'ipErrProtected'));
     }
@@ -131,8 +142,11 @@ function addTo(side: Side): void {
         h('p.small.muted', {}, tr('addAddressHint')),
       );
     }
-    const { app: asApp, site } = found;
+    const { app: asApp } = found;
     const name = text.trim();
+    // Where the page is not seen only an app can be found. A blocked word is looked for in its name.
+    const site = can().sees !== 'apps' || (side === 'block' && !name.includes('.')) ? found.site : undefined;
+    if (!asApp && !site) return limits();
     // A plain word says neither what it is; "slack.com" and "slack.exe" do.
     const unclear = side === 'allow' && !name.includes('.');
     return h(
@@ -143,13 +157,15 @@ function addTo(side: Side): void {
     );
   }
 
+  const known = (q: string) => knownOffers(side, q).filter((o) => can().sees !== 'apps' || o.entries.apps.length > 0);
+
   function fill(): void {
     const q = input.value;
     body.replaceChildren(
       ...[
         typed(),
         group(tr('addOpenNow'), openOffers(open, q).map((o) => chip(o))),
-        group(tr('addKnown'), knownOffers(side, q).map((o) => chip(o))),
+        group(tr('addKnown'), known(q).map((o) => chip(o))),
       ].filter((el) => el instanceof HTMLElement),
     );
   }
@@ -279,6 +295,7 @@ function drawProfiles(): void {
             }),
           ),
       inUse && h('p.small.muted', {}, tr('profileInUse')),
+      limits(),
       h('div.two', {}, list(preset, 'allow'), list(preset, 'block')),
       line(
         tr('unlisted'),

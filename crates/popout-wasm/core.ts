@@ -13,6 +13,7 @@ import type {
   Lang,
   Preset,
   RecentTask,
+  Sees,
   Session,
   Settings,
   ShieldPlan,
@@ -344,8 +345,9 @@ export const evaluateActiveWindow = (win: ActiveWindow, preset: Preset, tempAllo
   call('evaluateActiveWindow', [win, preset, tempAllowed]) as WindowEvaluation;
 export const isSafeDetourLabel = (name: string) => call('isSafeDetourLabel', [name]) as boolean;
 export const defaultPresets = (lang: Lang) => call('defaultPresets', [lang]) as Preset[];
-export const entriesForWindow = (processName: string, windowTitle: string, preset?: Preset) =>
-  call('entriesForWindow', [processName, windowTitle, preset]) as PresetEntries | null;
+/** `sees`: how much the system told about that window (see ActiveWindow). */
+export const entriesForWindow = (processName: string, windowTitle: string, preset?: Preset, sees?: Sees) =>
+  call('entriesForWindow', [processName, windowTitle, preset, sees]) as PresetEntries | null;
 export const entriesForDetour = (name: string) => call('entriesForDetour', [name]) as PresetEntries | null;
 export const sameEntry = (a: string, b: string) => call('sameEntry', [a, b]) as boolean;
 export const teachPreset = (preset: Preset, entries: PresetEntries, as: 'allow' | 'block') => call('teachPreset', [preset, entries, as]) as Preset;

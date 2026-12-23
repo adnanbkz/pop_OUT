@@ -1,6 +1,6 @@
 # popout-wasm
 
-The rules of pop_OUT ([`popout-core`](../popout-core)) for the Windows app and the browser extension.
+The rules of pop_OUT ([`popout-core`](../popout-core)) for the desktop app (`windows/`, on every system) and the browser extension.
 
 | File | What it is |
 |---|---|
@@ -48,6 +48,10 @@ button. The pet's own window does not load the rules at all: the main window sen
 The module imports nothing: it has no clock, no network and no screen. It is given the time and the
 window, and gives back an answer.
 
+Not every system tells the same about a window, so a window can say what is known of it, in `sees`:
+`titles` (what is understood when it is left out), `apps` (a browser is then one app, like any other) or
+`nothing` (a plain timer: no detours and no nudges). It is how one set of rules is honest on all of them.
+
 What is not the same as with the TypeScript files:
 
 - An answer is always a new object, never one of those passed in. Compare fields, not objects.
@@ -61,7 +65,7 @@ the copy of the rules that the Windows app had until that day.
 
 | | |
 |---|---|
-| Size | 331,127 bytes, **130,606 compressed** (gzip). The limit was 150 KB |
+| Size | 332,019 bytes, **131,049 compressed** (gzip). The limit was 150 KB |
 | Start | 1 ms |
 
 | Time of one `evaluateTick` | TypeScript | This |

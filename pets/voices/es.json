@@ -37,6 +37,9 @@
     ],
     "trayHello": [
       "He arrancado con Windows. Estoy junto al reloj: haz clic y empezamos."
+    ],
+    "loginHello": [
+      "Ya estoy en marcha, junto al reloj. Haz clic y empezamos."
     ]
   },
   "sunny": {

@@ -11,7 +11,7 @@ mod tray;
 
 use overlay::{ExpandedLayout, OverlayState, PetPosition};
 use platform::shield::{ShieldApplyResult, ShieldPlan, ShieldStatus};
-use platform::{ActiveWindowInfo, RunningAppInfo, SystemEvent};
+use platform::{ActiveWindowInfo, PlatformInfo, RunningAppInfo, SystemEvent};
 use serde::Serialize;
 use serde_json::Value;
 use std::sync::{
@@ -23,6 +23,8 @@ use tray::TrayLabels;
 
 struct AppPrefs {
     minimize_to_tray: AtomicBool,
+    /// Started at sign-in, and the window was not shown.
+    stayed_hidden: AtomicBool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -86,6 +88,12 @@ fn save_session(app: AppHandle, json: Option<String>) -> Result<(), String> {
 #[tauri::command]
 fn exit_ready(gate: State<'_, lifecycle::ExitGate>) {
     lifecycle::ui_saved(&gate);
+}
+
+/// The system, and what can be done here now. The page shows nothing that cannot be done.
+#[tauri::command]
+fn platform_info() -> PlatformInfo {
+    platform::info()
 }
 
 #[tauri::command]
@@ -195,19 +203,19 @@ fn update_tray(
 }
 
 /// Turn the global shortcuts on ("ctrl-alt-shift", "ctrl-alt") or off; returns the commands whose
-/// combination Windows refused (another app already has it). Waits on the system thread, so it
+/// combination the system refused (another app already has it). Waits on the system thread, so it
 /// runs off the main thread.
 #[tauri::command]
 async fn set_hotkeys(mode: String) -> Vec<String> {
-    let modifiers = hotkeys::modifiers_for(&mode);
-    tauri::async_runtime::spawn_blocking(move || platform::set_hotkeys(modifiers))
+    let combo = hotkeys::combo_for(&mode);
+    tauri::async_runtime::spawn_blocking(move || platform::set_hotkeys(combo))
         .await
         .map(hotkeys::failed_actions)
         .unwrap_or_default()
 }
 
-/// A Windows notification instead of the pet's bubble (the pet is hidden). Returns false when
-/// Windows won't show it, so the page lets the pet speak. Button clicks come back to the main
+/// A notification of the system instead of the pet's bubble (the pet is hidden). Returns false when
+/// the system won't show it, so the page lets the pet speak. Button clicks come back to the main
 /// window as "toast-action"; a click on the toast itself opens the window.
 #[tauri::command]
 fn show_toast(
@@ -218,14 +226,10 @@ fn show_toast(
     buttons: Vec<notify::ToastButton>,
     silent: bool,
 ) -> bool {
-    let xml = notify::toast_xml(&title, &text, &buttons, silent);
+    let notice = notify::Notice { tag, title, text, buttons, silent };
     let app_id = app.config().identifier.clone();
     let handle = app.clone();
-    let since_epoch = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .unwrap_or_default();
-    let expires_at = notify::windows_time_after(since_epoch, notify::toast_lifetime(&tag));
-    platform::show_toast(&app_id, &tag, &xml, expires_at, move |arguments| {
+    platform::show_notice(&app_id, &notice, move |arguments| {
         match notify::toast_action(&arguments) {
             Some(notify::TOAST_OPEN) => tray::show_main_window(&handle),
             Some(action) => {
@@ -238,13 +242,20 @@ fn show_toast(
 
 #[tauri::command]
 fn hide_toast(app: AppHandle, tag: String) {
-    platform::remove_toast(&app.config().identifier, &tag);
+    platform::remove_notice(&app.config().identifier, &tag);
 }
 
-/// True when Windows started pop_OUT at sign-in, so the page knows the window stayed hidden.
+/// Started at sign-in: the window stays hidden, but only if there is a tray to open it from.
+fn starts_hidden() -> bool {
+    platform::is_autostart_launch(std::env::args()) && platform::info().tray
+}
+
+/// True when pop_OUT was started at sign-in, so the page knows the window stayed hidden. It is what was
+/// done then, not asked again: on Linux the panel can come or go in the meantime, and the pet would say
+/// that it waits up there with the window open, or with nowhere to wait.
 #[tauri::command]
-fn launched_at_login() -> bool {
-    platform::is_autostart_launch(std::env::args())
+fn launched_at_login(prefs: State<'_, AppPrefs>) -> bool {
+    prefs.stayed_hidden.load(Ordering::Relaxed) && platform::info().tray
 }
 
 #[tauri::command]
@@ -321,12 +332,17 @@ fn set_minimize_to_tray(prefs: State<'_, AppPrefs>, enabled: bool) {
     prefs.minimize_to_tray.store(enabled, Ordering::Relaxed);
 }
 
+/// Out of the way: next to the clock, or just minimized where there is no tray to come back from.
 #[tauri::command]
 fn hide_main_window(app: AppHandle) -> Result<(), String> {
-    if let Some(win) = app.get_webview_window("main") {
-        win.hide().map_err(|e| format!("hide main failed: {e}"))?;
+    let Some(win) = app.get_webview_window("main") else {
+        return Ok(());
+    };
+    if platform::info().tray {
+        win.hide().map_err(|e| format!("hide main failed: {e}"))
+    } else {
+        win.minimize().map_err(|e| format!("minimize main failed: {e}"))
     }
-    Ok(())
 }
 
 #[tauri::command]
@@ -352,6 +368,7 @@ fn main() {
     if let Some(code) = platform::shield::maybe_handle_cli_shield_args() {
         std::process::exit(code);
     }
+    platform::prepare();
 
     tauri::Builder::default()
         // Registered first: launching pop_OUT again (Start menu, autostart plus a manual start)
@@ -365,24 +382,31 @@ fn main() {
         }))
         .manage(AppPrefs {
             minimize_to_tray: AtomicBool::new(true),
+            stayed_hidden: AtomicBool::new(false),
         })
         .manage(Mutex::new(OverlayState::default()))
         .manage(lifecycle::ExitGate::default())
         .setup(|app| {
             // Temp files a network-block change cut short left behind (they list blocked sites).
             // A second copy of the app never gets here: single-instance ends it first.
-            if let Ok(dir) = app.path().app_data_dir() {
-                platform::shield::remove_leftover_files(&dir);
+            let dir = app.path().app_data_dir().ok();
+            if let Some(dir) = &dir {
+                platform::shield::remove_leftover_files(dir);
             }
-            tray::init_tray(app.handle())?;
+            platform::set_up(app.handle(), dir.as_deref());
+            if platform::info().tray {
+                tray::init_tray(app.handle())?;
+            }
 
             // The main window starts hidden (tauri.conf.json). Started by hand: show it now.
-            // Started with Windows: stay in the tray; the page says so once (see app.ts).
-            if !platform::is_autostart_launch(std::env::args()) {
+            // Started at sign-in: stay in the tray; the page says so once (see app.ts).
+            if !starts_hidden() {
                 tray::show_main_window(app.handle());
+            } else {
+                app.state::<AppPrefs>().stayed_hidden.store(true, Ordering::Relaxed);
             }
 
-            // Start zero-polling Win32 foreground & browser-tab event monitor
+            // Start the event monitor of the window in front and its browser tab (no polling)
             let handle = app.handle().clone();
             platform::start_window_monitor(move |info| {
                 let _ = handle.emit_to("main", "win-active-changed", info);
@@ -405,9 +429,16 @@ fn main() {
                 SystemEvent::Hotkey(action) => {
                     let _ = handle.emit_to("main", "tray-command", action);
                 }
+                SystemEvent::InfoChanged => {
+                    let app = handle.clone();
+                    let _ = handle.run_on_main_thread(move || {
+                        let _ = tray::follow_panel(&app);
+                        let _ = app.emit_to("main", "platform-changed", platform::info());
+                    });
+                }
                 SystemEvent::DisplayChanged => {
                     let handle = handle.clone();
-                    // Off this thread, and a moment later, so Windows has finished moving things.
+                    // Off this thread, and a moment later, so the system has finished moving things.
                     std::thread::spawn(move || {
                         std::thread::sleep(std::time::Duration::from_millis(500));
                         let state = handle.state::<Mutex<OverlayState>>();
@@ -415,6 +446,9 @@ fn main() {
                     });
                 }
             });
+            // Until here nobody was listening, and the panel may have come or gone since the icon was
+            // put there. Without this, the window could stay hidden with nothing to open it from.
+            let _ = tray::follow_panel(app.handle());
 
             Ok(())
         })
@@ -423,7 +457,7 @@ fn main() {
                 if window.label() == "main" {
                     let prefs = window.state::<AppPrefs>();
                     api.prevent_close();
-                    if prefs.minimize_to_tray.load(Ordering::Relaxed) {
+                    if prefs.minimize_to_tray.load(Ordering::Relaxed) && platform::info().tray {
                         let _ = window.hide();
                     } else {
                         // Quit, but let the UI save the running session first.
@@ -451,6 +485,7 @@ fn main() {
             load_session,
             save_session,
             exit_ready,
+            platform_info,
             get_active_window,
             is_user_busy,
             watch_user_return,
@@ -480,6 +515,7 @@ fn main() {
             hide_main_window,
             set_compact_mode,
         ])
-        .run(tauri::generate_context!())
-        .expect("could not launch pop_OUT for Windows");
+        .build(tauri::generate_context!())
+        .expect("could not launch pop_OUT")
+        .run(|app, event| platform::on_run_event(app, &event));
 }

@@ -37,6 +37,9 @@
     ],
     "trayHello": [
       "I started with Windows and I’m by the clock. Click me when you like."
+    ],
+    "loginHello": [
+      "I’m awake already, next to the clock. Click me when you like."
     ]
   },
   "sunny": {

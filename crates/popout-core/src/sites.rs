@@ -14,6 +14,8 @@ pub const BROWSERS: &[&str] = &[
     "floorp.exe",
     "librewolf.exe",
     "chromium.exe",
+    // The one of the Mac. It is not in `APPS`: its name is already the right one.
+    "safari.exe",
 ];
 
 /// Windows that are neither work nor a distraction.
@@ -34,13 +36,19 @@ pub const NEUTRAL_APPS: &[&str] = &[
     "pop_out.exe",
 ];
 
+/// The terminal, whichever it is, on systems that have dozens of them (Linux, macOS). No program of
+/// Windows has this name. The profiles we make say Windows' one, and there it stands for this.
+pub const SYSTEM_TERMINAL: &str = "system-terminal.exe";
+pub const WINDOWS_TERMINAL: &str = "windowsterminal.exe";
+
 /// Every known app: its .exe and the name people know it by.
 pub const APPS: &[(&str, &str)] = &[
+    (SYSTEM_TERMINAL, "Terminal"),
     ("code.exe", "VS Code"),
     ("code - insiders.exe", "VS Code Insiders"),
     ("cursor.exe", "Cursor"),
     ("devenv.exe", "Visual Studio"),
-    ("windowsterminal.exe", "Windows Terminal"),
+    (WINDOWS_TERMINAL, "Windows Terminal"),
     ("wt.exe", "Windows Terminal"),
     ("powershell.exe", "PowerShell"),
     ("pwsh.exe", "PowerShell"),

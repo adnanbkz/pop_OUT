@@ -183,7 +183,7 @@ async function showBubble(b: BubbleShown): Promise<void> {
   bubble.hidden = false;
   const id = b.showId ?? 0;
   const layout = await fitOverlayBubble(id, Math.ceil(bubble.offsetHeight + BUBBLE_ROOM));
-  // A newer bubble came while Windows made room.
+  // A newer bubble came while the window grew.
   if (open !== b) return;
   if (!layout) {
     closeHere();

@@ -1,5 +1,5 @@
-// Shared data shapes for pop_OUT Windows desktop app.
-// Everything is persisted 100% locally in %APPDATA%/io.github.adnanbkz.popout/.
+// Shared data shapes of the desktop app. Everything is kept on this computer, in one folder of the
+// user (storage.rs says which on each system).
 import type { Pet } from '../../../pets/player.ts';
 
 export type Lang = 'en' | 'zh' | 'es' | 'ar' | 'fr';
@@ -11,7 +11,7 @@ export type AmbientSound = 'off' | 'rain' | 'brown' | 'drone';
 /**
  * nudge  = gentle mode: pet pops out and timer freezes on distractions (no window/network blocking)
  * shield = Zero-Admin Instant Shield: immediately minimizes explicitly blocked apps/tabs & restores work window
- * strict = Full OS Network Block: Instant Shield + Windows hosts (domains) + Windows Defender Firewall (IPs/CIDRs)
+ * strict = Full OS Network Block (only on Windows): Instant Shield + Windows hosts (domains) + Windows Defender Firewall (IPs/CIDRs)
  */
 export type BlockMode = 'nudge' | 'shield' | 'strict';
 
@@ -53,13 +53,13 @@ export interface Preset {
   id: string;
   name: string;
   emoji: string;
-  /** Allowed Windows apps (process names like "code.exe", "winword.exe", or UWP title keywords). */
+  /** Allowed apps, by the name the rules know them by on every system ("code.exe", "winword.exe"). */
   apps: string[];
   /** Allowed browser tab title / site keywords (e.g. "github", "docs.google", "wikipedia"). */
   browserKeywords: string[];
   /** Explicit distraction apps or browser keywords that always count as off-track. */
   blockedKeywords: string[];
-  /** Explicit IPv4 / IPv6 / CIDR addresses blocked via Windows Defender Firewall in Strict mode. */
+  /** Explicit IPv4 / IPv6 / CIDR addresses blocked via Windows Defender Firewall in strict mode. */
   blockedIps?: string[];
   /** If true, unmatched browser tabs count as focused unless they hit blockedKeywords. */
   allowUnknownBrowsers: boolean;
@@ -82,11 +82,11 @@ export interface Settings {
   graceSeconds: number;
   /** Seconds between repeat nudges if the user stays distracted. */
   nudgeRepeatSeconds: number;
-  /** Minutes without keyboard/mouse input (Win32 GetLastInputInfo) before pausing. */
+  /** Minutes without keyboard or mouse before pausing. */
   idleMinutes: number;
-  /** Which corner of the Windows work area the floating pet defaults to. */
+  /** Which corner of the screen the floating pet starts in. */
   overlayCorner: OverlayCorner;
-  /** Keep the draggable companion always visible on the Windows desktop (Codex Pet style). */
+  /** Keep the pet on the desktop, always in sight. */
   desktopPetEnabled: boolean;
   /** Size of the pet on the desktop: each of its pixels takes 2, 3 or 4 of the screen's. */
   petSize: PetSize;
@@ -106,11 +106,11 @@ export interface Settings {
   ambientVolume: number;
   /** How pop_OUT enforces blocked distractions during a focus session. */
   blockMode: BlockMode;
-  /** Optional: send graceful WM_CLOSE (instead of only minimizing) to blocked .exe apps. */
+  /** Optional: ask blocked apps to close, as their own close button does, instead of putting them away. */
   shieldCloseApps: boolean;
-  /** Hide to the Windows system tray instead of quitting when clicking X. */
+  /** The X hides the window in the tray instead of quitting. */
   minimizeToTray: boolean;
-  /** Register pop_OUT in HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run. */
+  /** Start pop_OUT when the user signs in. */
   launchAtStartup: boolean;
   /** Global keyboard shortcuts (P pause, B close the bubble, F start the last task). Off by default. */
   hotkeys: HotkeyMode;
@@ -121,13 +121,19 @@ export type HotkeyMode = 'off' | 'ctrl-alt-shift' | 'ctrl-alt';
 /**
  * focus      = allowed app or allowed browser tab; focus timer advances
  * distracted = non-allowed app or blocked browser tab; timer freezes, pet pops out after grace period
- * neutral    = Windows taskbar, Start menu, pop_OUT itself, empty browser new tab
+ * neutral    = taskbar, Start menu, desktop, pop_OUT itself, empty browser new tab
  * idle       = no keyboard/mouse input for idleMinutes; timer freezes
  * paused     = manually paused or on a 5-minute break
  */
 export type Status = 'focus' | 'distracted' | 'neutral' | 'idle' | 'paused';
 
 export type Mood = 'idle' | 'happy' | 'alert' | 'annoyed' | 'celebrate';
+
+/**
+ * How much the system tells about the window in front: the app and its title, only the app (a
+ * browser is then one app, whatever the page), or not even that.
+ */
+export type Sees = 'titles' | 'apps' | 'nothing';
 
 export interface ActiveWindow {
   processName: string;
@@ -136,6 +142,8 @@ export interface ActiveWindow {
   isSelf: boolean;
   idleSeconds: number;
   timestamp: number;
+  /** Left out: titles, as on Windows. */
+  sees?: Sees;
 }
 
 export interface RunningApp {
@@ -160,7 +168,7 @@ export interface Session {
   startedAt: number;
   /** Friendly name of the currently active app or browser page. */
   currentTarget: string;
-  /** Raw Windows process name (lowercase, e.g. "code.exe"). */
+  /** The app, by the name the rules know it by, in small letters ("code.exe"). */
   currentProcess: string;
   /** Raw window title. */
   currentTitle: string;
@@ -327,7 +335,7 @@ export interface PersistedState {
   tasks?: Task[];
   /** The new pets were announced to someone who already had pop_OUT. */
   metMofle?: boolean;
-  /** The one-time "I started with Windows, I'm in the tray" message was shown. */
+  /** The one-time "I started with the computer, I'm in the tray" message was shown. */
   trayHelloShown?: boolean;
 }
 

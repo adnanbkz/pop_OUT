@@ -1,7 +1,7 @@
-// Respect Windows' "Animation effects" off (prefers-reduced-motion): no walk across the screen.
+// Respect the system's "less motion" setting (prefers-reduced-motion): no walk across the screen.
 import type { Tone } from './types.ts';
 
-/** True when the user asked Windows (or the browser) for less motion. */
+/** True when the user asked the system for less motion. */
 export function prefersReducedMotion(): boolean {
   return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 }

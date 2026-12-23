@@ -13,6 +13,7 @@ import { PetPlayer } from '../../../pets/player.ts';
 import { pickLine, type SharedPool, type VoicePool } from '../shared/brain.ts';
 import type { Key } from '../shared/i18n.ts';
 import { fmtClock } from '../shared/petsync.ts';
+import { can, isManual } from '../shared/platform.ts';
 import { playChime } from '../shared/sound.ts';
 import { reasonToSpeak } from '../shared/speech.ts';
 import type { AmbientSound, Session, Task } from '../shared/types.ts';
@@ -28,6 +29,7 @@ import {
   newId,
   playAmbient,
   startSession,
+  statusWords,
   takeBreak,
   today,
   togglePause,
@@ -238,6 +240,7 @@ function setup(): HTMLElement[] {
         ),
         h('button.btn.main.big', { type: 'submit', disabled: shieldBusy(), 'data-k': 'start' }, icon('play', true), tr('start')),
       ),
+      isManual() && h('p.small.muted', {}, tr('manualTimer')),
     ),
   ];
 }
@@ -371,14 +374,14 @@ function drawWhere(el: HTMLElement, session: Session): void {
   if (el.dataset.key === key) return;
   el.dataset.key = key;
   el.classList.toggle('good', session.status === 'focus');
-  if (session.status === 'focus') el.replaceChildren(icon('check'), h('span.cut', {}, tr('whereWork', { target })));
+  if (session.status === 'focus' && !isManual()) el.replaceChildren(icon('check'), h('span.cut', {}, tr('whereWork', { target })));
   else if (session.status === 'distracted') {
     el.replaceChildren(
       icon('warn'),
       h('span.cut', {}, tr('whereAstray', { target })),
       button('tiny', tr('itIsWork'), () => allowForSession(target), { 'data-k': 'allow' }),
     );
-  } else el.replaceChildren(h('span', {}, tr(`status_${session.status}`)));
+  } else el.replaceChildren(h('span', {}, tr(statusWords(session))));
 }
 
 // ---------- After a session ----------
@@ -405,8 +408,9 @@ function finished(session: Session): HTMLElement[] {
     h(
       'section.panel',
       {},
-      h('div', {}, h('h1', {}, tr('finishAsk', { task: session.task })), h('p.muted', {}, howItWent(session))),
-      story(session),
+      h('div', {}, h('h1', {}, tr('finishAsk', { task: session.task })), !isManual() && h('p.muted', {}, howItWent(session))),
+      // Without seeing the apps nobody can say how it went.
+      !isManual() && story(session),
       h(
         'div.row.wrap',
         {},
@@ -462,6 +466,7 @@ export function drawHome(force = false): void {
     settings.petId,
     settings.presets.map((p) => p.id + p.name),
     settings.ambientSound,
+    can().sees,
     shieldBusy(),
     stopping,
     ending,

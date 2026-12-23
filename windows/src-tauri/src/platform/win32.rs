@@ -16,7 +16,7 @@
 use super::shield::is_protected_process;
 use super::{
     basename_from_path, notification_state_is_busy, now_millis, title_watch_pid, ActiveWindowInfo,
-    RunningAppInfo, SystemEvent,
+    RunningAppInfo, Sees, SystemEvent,
 };
 use std::cell::Cell;
 use std::ffi::OsString;
@@ -151,6 +151,7 @@ fn inspect_hwnd(hwnd: HWND) -> ActiveWindowInfo {
             is_self: false,
             idle_seconds,
             timestamp: ts,
+            sees: Sees::Titles,
         };
     }
 
@@ -170,6 +171,7 @@ fn inspect_hwnd(hwnd: HWND) -> ActiveWindowInfo {
         is_self: pid != 0 && pid == self_pid,
         idle_seconds,
         timestamp: ts,
+        sees: Sees::Titles,
     }
 }
 

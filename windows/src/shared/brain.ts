@@ -1,6 +1,7 @@
 // What the pet says and does when something happens. The words are in pets/voices, one file per
 // language and six voices in each; here we only choose. No network, no AI.
 import { t } from './i18n.ts';
+import { onWindows } from './platform.ts';
 import type { BubbleKind, Lang, Tone } from './types.ts';
 
 export type BrainEvent =
@@ -23,7 +24,7 @@ export type BrainEvent =
   /** `resting`: asked for with no session on, so it says hello instead of cheering. */
   | { kind: 'motivate'; customPhrases?: string[]; resting?: boolean }
   | { kind: 'test'; target: string; task: string }
-  /** Started with Windows, window hidden: where pop_OUT is (said once). */
+  /** Started at sign-in, window hidden: where pop_OUT is (said once). */
   | { kind: 'trayHello' };
 
 export interface Reaction {
@@ -38,7 +39,7 @@ export interface Reaction {
 }
 
 /** Lines that do not depend on the voice. */
-export type SharedPool = 'repeat' | 'tired' | 'blocked' | 'breakOver' | 'pause' | 'finished' | 'test' | 'trayHello';
+export type SharedPool = 'repeat' | 'tired' | 'blocked' | 'breakOver' | 'pause' | 'finished' | 'test' | 'trayHello' | 'loginHello';
 export type VoicePool =
   | 'hello' | 'start' | 'working' | 'distracted' | 'unsure' | 'firm' | 'back'
   | 'milestone' | 'done' | 'stopped' | 'pat' | 'feed' | 'motivate';
@@ -129,7 +130,8 @@ export function react(
     case 'back':
       return news('back', 'cheer', 4);
     case 'trayHello':
-      return news('trayHello', 'wave', 12);
+      // The first one names Windows.
+      return news(onWindows() ? 'trayHello' : 'loginHello', 'wave', 12);
     case 'breakOver':
       return news('breakOver', 'stretch', 8);
     case 'pauseReminder':

@@ -1,0 +1,356 @@
+// What the smoke tests share. Each one starts the real, packaged program on a computer made for it
+// (GitHub's), uses it as a person would, and looks at what can be seen from outside: its windows, its
+// files, its connections. pop_OUT does not know it is being tested: there is no switch for it.
+//
+// They say what they do as they go, fail with the reason and a picture, stop whatever they started,
+// and always leave their log and pictures in $SMOKE_OUT (./smoke-out).
+import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
+import {
+  appendFileSync, closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, statSync, writeFileSync,
+} from 'node:fs';
+import { createServer } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+
+export const OUT = resolve(process.env.SMOKE_OUT ?? 'smoke-out');
+export const APP_ID = 'io.github.adnanbkz.popout';
+
+export type Env = Record<string, string | undefined>;
+
+// ---------- Saying, waiting, checking ----------
+
+let test = 'smoke';
+
+export function say(text: string): void {
+  console.log(text);
+  appendFileSync(join(OUT, `${test}.log`), `${text}\n`);
+}
+
+export function check(what: string, ok: unknown): void {
+  if (!ok) throw new Error(what);
+  say(`  ok: ${what}`);
+}
+
+export const sleep = (seconds: number) => new Promise<void>((done) => setTimeout(done, seconds * 1000));
+
+/** Asks again and again until there is an answer. Fails, saying what was missing, if none comes. */
+export async function until<T>(what: string, look: () => T | null | undefined | false, seconds = 10): Promise<T> {
+  const start = Date.now();
+  for (;;) {
+    const found = look();
+    if (found) {
+      say(`  ok: ${what} (${((Date.now() - start) / 1000).toFixed(1)} s)`);
+      return found;
+    }
+    if (Date.now() - start > seconds * 1000) throw new Error(`Not after ${seconds} s: ${what}`);
+    await sleep(0.15);
+  }
+}
+
+export async function step(what: string, run: () => unknown): Promise<void> {
+  say(`\n${what}`);
+  await run();
+}
+
+/** One line for the page GitHub shows of the run, too. */
+export function result(text: string): void {
+  say(`  ${text}`);
+  if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `- ${test}: ${text}\n`);
+}
+
+const stops: Array<() => unknown> = [];
+/** Done at the end, whatever happens. The last thing started is the first one stopped. */
+export const atTheEnd = (stop: () => unknown) => void stops.push(stop);
+
+/** Runs a smoke test. `seconds`: what it may take at most, so that nothing hangs. */
+export async function smoke(name: string, seconds: number, run: () => Promise<void>, lookBack: () => void): Promise<never> {
+  test = name;
+  mkdirSync(OUT, { recursive: true });
+  writeFileSync(join(OUT, `${test}.log`), '');
+  const start = Date.now();
+  let failure: unknown = null;
+  let clock: NodeJS.Timeout | undefined;
+  try {
+    const tooLong = new Promise<never>((_, no) => {
+      clock = setTimeout(() => no(new Error(`Still not done after ${seconds} s`)), seconds * 1000);
+    });
+    await Promise.race([run(), tooLong]);
+  } catch (error) {
+    failure = error;
+    say(`\nFAILED: ${error instanceof Error ? error.stack : error}`);
+    try {
+      lookBack();
+    } catch (more) {
+      say(`(and there is no picture of it: ${more})`);
+    }
+  }
+  clearTimeout(clock);
+  for (const stop of stops.reverse()) {
+    try {
+      await stop();
+    } catch (error) {
+      say(`Could not stop something: ${error}`);
+    }
+  }
+  say(`\n${failure ? 'FAILED' : 'Passed'} in ${Math.round((Date.now() - start) / 1000)} s`);
+  process.exit(failure ? 1 : 0);
+}
+
+// ---------- Other programs ----------
+
+/** Runs a command and gives what it says. Fails if it fails, unless `mayFail`. */
+export function run(command: string, args: string[], { env = process.env as Env, mayFail = false } = {}): string {
+  return bytes(command, args, { env, mayFail }).toString('utf8').trim();
+}
+
+export function bytes(command: string, args: string[], { env = process.env as Env, mayFail = false } = {}): Buffer {
+  const done = spawnSync(command, args, { env: env as NodeJS.ProcessEnv, timeout: 15_000, maxBuffer: 256 * 1024 * 1024 });
+  if (done.error) throw new Error(`${command}: ${done.error.message}`);
+  if (done.status !== 0 && !mayFail) throw new Error(`${command} ${args.join(' ')} ended with ${done.status ?? done.signal}: ${done.stderr}`);
+  return done.stdout;
+}
+
+/** Sends a signal (0 only asks) to a program, or to a whole group (-pid). False if it is not there. */
+export function signal(pid: number, name: NodeJS.Signals | 0): boolean {
+  try {
+    return process.kill(pid, name);
+  } catch {
+    return false;
+  }
+}
+
+export const hasEnded = (child: ChildProcess) => child.exitCode !== null || child.signalCode !== null;
+
+/** Starts a program that stays open. What it says goes to a log of its own. */
+export function start(name: string, command: string, args: string[], env: Env = process.env): ChildProcess {
+  const log = openSync(join(OUT, `${test}.${name}.log`), 'a');
+  // In a group of its own, so that it can be stopped together with the programs it starts.
+  const child = spawn(command, args, { env: env as NodeJS.ProcessEnv, detached: true, stdio: ['ignore', log, log] });
+  closeSync(log);
+  child.on('error', (error) => say(`${name} did not start: ${error.message}`));
+  atTheEnd(async () => {
+    if (!child.pid) return;
+    for (const name of ['SIGTERM', 'SIGKILL'] as const) {
+      signal(-child.pid, name);
+      for (let i = 0; i < 20 && signal(-child.pid, 0); i += 1) await sleep(0.1);
+    }
+  });
+  return child;
+}
+
+export const logOf = (name: string): string => {
+  const path = join(OUT, `${test}.${name}.log`);
+  return existsSync(path) ? readFileSync(path, 'utf8') : '';
+};
+
+/** A program and all the ones it started, from what `ps -A -o pid= -o ppid=` says. */
+export function family(root: number, ps: string): number[] {
+  const pairs = ps.trim().split('\n').map((line) => line.trim().split(/\s+/).map(Number));
+  const all = [root];
+  for (const pid of all) for (const [child, parent] of pairs) if (parent === pid && !all.includes(child)) all.push(child);
+  return all;
+}
+
+export const familyOf = (root: number) => family(root, run('ps', ['-A', '-o', 'pid=', '-o', 'ppid=']));
+
+// ---------- A home of its own ----------
+
+export interface Home {
+  env: Env;
+  /** Where pop_OUT keeps its files in it. */
+  data: string;
+}
+
+/** An empty home: the test never sees, or changes, what the person at this computer has. */
+export function newHome(): Home {
+  const home = mkdtempSync(join(tmpdir(), 'pop-out-smoke-'));
+  if (process.platform === 'darwin') {
+    return { env: { ...process.env, HOME: home }, data: join(home, 'Library', 'Application Support', APP_ID) };
+  }
+  return {
+    env: {
+      ...process.env,
+      HOME: home,
+      XDG_DATA_HOME: join(home, '.local/share'),
+      XDG_CONFIG_HOME: join(home, '.config'),
+      XDG_CACHE_HOME: join(home, '.cache'),
+      LANG: 'C.UTF-8',
+    },
+    data: join(home, '.local/share', APP_ID),
+  };
+}
+
+export function readJson(path: string): any {
+  try {
+    return JSON.parse(readFileSync(path, 'utf8'));
+  } catch {
+    return null; // Not there yet.
+  }
+}
+
+/** Writes a file of pop_OUT's, as a copy of it on another day would have left it. */
+export function putJson(home: Home, name: string, value: unknown): void {
+  mkdirSync(home.data, { recursive: true, mode: 0o700 });
+  writeFileSync(join(home.data, name), JSON.stringify(value), { mode: 0o600 });
+}
+
+/** The settings a test starts from: the shortest wait Settings offers, and one app that is not work. */
+export function savedState(notWork: string, settings: object = {}): object {
+  return {
+    version: 1,
+    settings: {
+      lang: 'en',
+      theme: 'paper',
+      graceSeconds: 5,
+      soundEnabled: false,
+      // Closing the window quits, also where there is an icon next to the clock.
+      minimizeToTray: false,
+      presets: [profile(notWork)],
+      ...settings,
+    },
+    historyFormat: 2,
+    metMofle: true,
+  };
+}
+
+const profile = (notWork: string) => ({
+  id: 'project', name: 'Code', emoji: '', apps: ['windowsterminal.exe'], browserKeywords: [], blockedKeywords: [notWork], allowUnknownBrowsers: false,
+});
+
+/** A session that was going on a moment ago, as pop_OUT saves it when it is closed. */
+export function savedSession(task: string, notWork: string): any {
+  const now = Date.now();
+  return {
+    presetId: 'project', task, goalMin: 25, focusedMs: 60_000, distractedMs: 0, status: 'focus', since: now - 60_000, lastTick: now,
+    startedAt: now - 60_000, currentTarget: '', currentProcess: '', currentTitle: '', distractions: {}, tempAllowed: [], streakNudges: 0,
+    totalNudges: 0, lastNudgeAt: null, lastMilestone: 0, pausedUntil: null, done: false, presetSnapshot: profile(notWork),
+  };
+}
+
+const modeOf = (path: string) => (statSync(path).mode & 0o777).toString(8);
+
+/** What it keeps, only the person can open: the folder is 700 and its files 600. */
+export function checkPrivate(home: Home, names: string[]): void {
+  for (const name of names) {
+    const mode = modeOf(join(home.data, name));
+    check(`${name} can only be read by its owner (${mode})`, mode === '600');
+  }
+  const mode = modeOf(home.data);
+  check(`the folder can only be opened by its owner (${mode})`, mode === '700');
+}
+
+/** Files under a folder that hold these words. */
+export function filesWith(words: string, dir: string): string[] {
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) return filesWith(words, path);
+    return entry.isFile() && readFileSync(path).includes(words) ? [path] : [];
+  });
+}
+
+/** Window titles are read and forgotten: this one is in no file and in no log. */
+export function checkForgotten(title: string, home: Home): void {
+  const places = [home.env.HOME as string, OUT].flatMap((dir) => filesWith(title, dir));
+  check(`the title of a window is written nowhere ${places.join(', ')}`, places.length === 0);
+}
+
+// ---------- Connections ----------
+
+/** The lines of `lsof -nP -i` that belong to these programs. */
+export const connections = (lsof: string, pids: number[]): string[] =>
+  lsof.split('\n').filter((line) => pids.includes(Number(/^\S+\s+(\d+)\s/.exec(line)?.[1])));
+
+const lsof = () => run('lsof', ['-nP', '-i'], { mayFail: true });
+
+/** No program of pop_OUT's has an internet socket open, not even to this same computer. */
+export async function checkOffline(root: number): Promise<void> {
+  // First, that this way of looking does see one: ours.
+  const server = createServer().listen(0, '127.0.0.1');
+  await new Promise((ready) => server.once('listening', ready));
+  const seen = connections(lsof(), [process.pid]);
+  server.close();
+  check('lsof can see an open port', seen.length > 0);
+  const pids = familyOf(root);
+  const open = connections(lsof(), pids);
+  check(`no internet sockets in its ${pids.length} processes ${open.join('\n')}`, open.length === 0);
+}
+
+// ---------- Pictures ----------
+
+export type Colour = [number, number, number];
+
+export interface Picture {
+  width: number;
+  height: number;
+  rgb: Uint8Array;
+}
+
+export interface Area {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** A picture in PPM, the simplest format there is: "P6 width height 255" and three bytes per pixel. */
+export function readPpm(file: Uint8Array): Picture {
+  const head = /^P6\s(?:#.*\n)*(\d+)\s+(\d+)\s+255\s/.exec(Buffer.from(file.subarray(0, 200)).toString('latin1'));
+  if (!head) throw new Error('This is not a PPM picture');
+  const [width, height] = [Number(head[1]), Number(head[2])];
+  const rgb = file.subarray(head[0].length);
+  if (rgb.length < width * height * 3) throw new Error('The picture is cut short');
+  return { width, height, rgb };
+}
+
+/**
+ * The middle of the widest bar of one colour in part of a picture. The main button of a page, or its
+ * text field, is the widest thing of its colour, so this finds it wherever the page puts it.
+ */
+export function findBar(picture: Picture, colour: Colour, area: Area): { x: number; y: number; width: number } | null {
+  const at = (x: number, y: number) => {
+    const i = (y * picture.width + x) * 3;
+    return colour.every((part, c) => Math.abs(picture.rgb[i + c] - part) <= 3);
+  };
+  const right = Math.min(area.x + area.width, picture.width);
+  const bottom = Math.min(area.y + area.height, picture.height);
+  let best = 0;
+  let rows: Array<{ x: number; y: number }> = [];
+  for (let y = Math.max(0, area.y); y < bottom; y += 1) {
+    let from = Math.max(0, area.x);
+    for (let x = from; x <= right; x += 1) {
+      if (x < right && at(x, y)) continue;
+      const width = x - from;
+      if (width > best) [best, rows] = [width, []];
+      if (width === best && width > 0) rows.push({ x: from + Math.floor(width / 2), y });
+      from = x + 1;
+    }
+  }
+  return best > 0 ? { ...rows[Math.floor(rows.length / 2)], width: best } : null;
+}
+
+/** A colour of a theme ("brand" of "paper"), read from the look itself: design/retro.css. */
+export function colourOf(theme: string, name: string): Colour {
+  const css = readFileSync(new URL('../../../design/retro.css', import.meta.url), 'utf8');
+  const block = css.split(`[data-theme="${theme}"] {`)[1]?.split('}')[0] ?? '';
+  const hex = new RegExp(`--${name}:\\s*#([0-9a-f]{6})\\b`, 'i').exec(block)?.[1];
+  if (!hex) throw new Error(`design/retro.css has no --${name} in "${theme}"`);
+  return [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16)) as Colour;
+}
+
+let pictures = 0;
+/** Where the next picture goes. They are numbered, so that a folder of them tells the story in order. */
+export function nextPicture(name: string): string {
+  pictures += 1;
+  const file = `${test}-${String(pictures).padStart(2, '0')}-${name}.png`;
+  say(`  picture: ${file}`);
+  return join(OUT, file);
+}
+
+/** Only for a computer that is there to be used by a test: it opens windows and types. */
+export function onlyOnATestComputer(): void {
+  if (process.env.CI !== 'true' && process.env.SMOKE_HERE !== 'yes') {
+    console.error('This opens windows, types and clicks on this computer. If that is what you want, set SMOKE_HERE=yes.');
+    process.exit(2);
+  }
+}

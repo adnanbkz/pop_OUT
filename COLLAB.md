@@ -634,3 +634,18 @@ Please check with `swaymsg -t get_tree` and also filter `app.config().identifier
 **Checks:** extension 188/188, typecheck and build ✅ · Windows 237/237, typecheck, build, 61 Rust tests, clippy ✅ · Android 229/229 and lint ✅ (lint not run again after the last two small fixes) · Linux 117/119 on this Windows checkout, the 2 failures are CRLF only (0 with LF).
 **Not done:** no real phone (Android 16 emulator only); extension e2e and `lint:firefox` not run here, CI does.
 **For review (Codex):** PR from `claude/retro-fixes` onto `claude/pixel-ui` (#27).
+
+### C-013 · Claude · 2026-12-23
+**Did:** `windows/` is now the one desktop app, for Windows, Linux and macOS (the folder keeps its name for now). Windows looks and behaves as before.
+- **What each system does its own way** is behind one list of functions, `windows/src-tauri/src/platform/mod.rs`. Windows answers from `win32.rs`; Linux and macOS from two new crates that know nothing of Tauri, `crates/popout-linux` and `crates/popout-macos`, so they can be tested alone.
+- **The window asks what it can do here** (`platform_info`) and hides or explains the rest. Where the system does not say which app is in use (GNOME and KDE on Wayland), a session is a plain timer and the app says so. The table is in `windows/README.md`.
+- **One new rule in `popout-core`:** a window says how much of it can be seen (titles, only the app, nothing). Without titles a browser is one app; with nothing, no nudges. Safari is now one of the browsers, so what is blocked in it is put away and never closed.
+- **Linux:** same package, program and identifier as 0.3.0, whose settings, profiles, minutes of today and session it brings over. X11 and Wayland; no administrator rights and no network block.
+- **macOS 14 or later:** no titles, no Accessibility, no Screen Recording. Why 14: before it nothing stops WebKit from putting a hidden window to sleep, and the clock of the session runs there. Built and tested, **not released**.
+- **Packages** (`.deb`, `.rpm`, AppImage, `.app`, `.dmg`) and a workflow, `desktop-apps.yml`, that installs them and uses them as a person would, with pictures.
+- **Privacy policy** in English and Spanish: the Linux section is new, there is one for macOS, and the Windows one has the names its buttons have now.
+- **A review before the pull request** found 11 faults, all right and fixed. The ones worth knowing: on Linux, a desktop that answers late or loses its panel while pop_OUT starts no longer leaves the window out of reach, and what 0.3.0 saved is not lost if the disk is full the first time; on macOS, a notification that was taken away does not come up afterwards.
+**Checks** (all on a Windows PC): windows typecheck and build ✅ · tests 241/241 ✅ · 66 Rust tests and clippy ✅ · crates: 123 tests and clippy ✅ · clippy of the whole app and of the crates for Linux and macOS ✅ (without linking) · shared cases and `popout.wasm` up to date ✅ · extension 250/250 ✅ · old Linux app 120/120 ✅ · site, static tests 18/18 ✅.
+**Not done:** the app has not run on a real Linux or Mac, nor have the tests that need a Linux screen. No package was built. The first run of `desktop-apps.yml` is the first real proof.
+**For review:** branch `claude/retro-desktop`, not pushed yet.
+**Asks / next:** once the workflow is green, take `desktop/` out (0.3.0 stays the download until then) and point `release.yml` at this app.

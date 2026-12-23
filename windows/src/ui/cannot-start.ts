@@ -69,6 +69,6 @@ export async function cannotStart(error: unknown): Promise<void> {
       ),
     ),
   );
-  // Started with Windows, the window is in the tray and nobody would read this.
+  // Started when the user signed in, the window is in the tray and nobody would read this.
   if (await launchedAtLogin()) await showMainWindow();
 }

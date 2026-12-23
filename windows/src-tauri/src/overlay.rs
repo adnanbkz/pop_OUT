@@ -1,5 +1,5 @@
-// Anchor-preserving, freely draggable Windows desktop pet window manager
-// with smooth walk-across-the-screen distraction animations.
+// The window of the pet on the desktop: it stays where the user drags it, and walks across the screen
+// when it has something to say. What each system does its own way is in platform/.
 //
 // - While the pet chills on your desktop, the transparent Tauri window stays small and tight
 //   around the pet, never blocking desktop clicks.
@@ -594,7 +594,7 @@ fn apply_layout(
         vertical: placement.vertical,
     };
     if !changed {
-        // Same size, place and visibility as last time: nothing to tell Windows.
+        // Same size, place and visibility as last time: nothing to tell the system.
         return Ok(layout);
     }
 
@@ -1317,7 +1317,7 @@ mod tests {
         // The user works on the left screen: the pet goes there.
         let there = pick_walk_screen(&screens, Some((960, 540)), pet_on_right).expect("left");
         assert_eq!(there, left);
-        // Same monitor as the pet, or Windows can't tell: the pet's own monitor, as before.
+        // Same monitor as the pet, or the system can't tell: the pet's own monitor, as before.
         assert_eq!(pick_walk_screen(&screens, Some((3200, 720)), pet_on_right), None);
         assert_eq!(pick_walk_screen(&screens, None, pet_on_right), None);
         assert_eq!(pick_walk_screen(&screens, Some((-5000, 0)), pet_on_right), None);

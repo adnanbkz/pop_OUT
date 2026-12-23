@@ -121,6 +121,8 @@ test('a problem with a picture is told in the language of the app', () => {
 test('no claims nobody has measured in the app, the installer or the README', () => {
   for (const lang of LANGS) for (const key of KEYS) assert.doesNotMatch(DICT[lang][key], /CPU|معالج/, `${lang}.${key}`);
   const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
-  assert.doesNotMatch(read('../src-tauri/tauri.conf.json'), /near-zero CPU/);
+  for (const own of ['', 'windows.', 'linux.', 'macos.']) {
+    assert.doesNotMatch(read(`../src-tauri/tauri.${own}conf.json`), /near-zero CPU/);
+  }
   assert.doesNotMatch(read('../README.md'), /~0% CPU|Zero-polling|15 unit tests|3 curated themes/);
 });

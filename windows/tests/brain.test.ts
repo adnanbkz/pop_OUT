@@ -9,7 +9,7 @@ const VOICE_NAMES: Voice[] = ['sunny', 'calm', 'nerdy', 'dramatic', 'sleepy', 'c
 /** The blanks each pool may have. */
 const SHARED: Record<SharedPool, string[]> = {
   repeat: ['visits', 'target'], tired: ['focusedMin'], blocked: ['target', 'task'], breakOver: ['task', 'leftMin'],
-  pause: ['minutes'], finished: ['task'], test: ['target', 'task'], trayHello: [],
+  pause: ['minutes'], finished: ['task'], test: ['target', 'task'], trayHello: [], loginHello: [],
 };
 const OWN: Record<VoicePool, string[]> = {
   hello: [], start: ['task', 'minutes'], working: [], distracted: ['target', 'task'], unsure: ['target', 'task'],
@@ -38,7 +38,7 @@ test('every line fits in the bubble, has only blanks it can fill in, and is said
       for (const [pool, lines] of Object.entries(pools as Record<string, string[]>)) {
         const at = `${lang}.${voice}.${pool}`;
         const allowed = { ...SHARED, ...OWN }[pool as SharedPool | VoicePool];
-        assert.ok(pool === 'trayHello' || lines.length >= 3, `${at}: ${lines.length} lines`);
+        assert.ok(pool.endsWith('Hello') || lines.length >= 3, `${at}: ${lines.length} lines`);
         for (const line of lines) {
           assert.ok([...line].length <= (lang === 'zh' ? 36 : 72), `${at} is long: ${line}`);
           assert.equal(line, line.trim(), at);

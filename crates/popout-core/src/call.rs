@@ -6,8 +6,8 @@ use crate::raw::Raw;
 use crate::title::EdgeProfiles;
 use crate::today::{FinishAnswer, Task};
 use crate::types::{
-    ActiveWindow, BlockMode, BrainEvent, DailyStat, Lang, Preset, RecentTask, Session, Settings,
-    Status,
+    ActiveWindow, BlockMode, BrainEvent, DailyStat, Lang, Preset, RecentTask, Sees, Session,
+    Settings, Status,
 };
 use crate::watch::Watch;
 use crate::zone::Zone;
@@ -380,6 +380,7 @@ fn answer<S: Serializer>(
             a.text(0)?,
             a.text(1)?,
             a.maybe_preset(2).as_ref(),
+            Sees::from_text(a.raw(3).text()),
             profiles,
         )
         .serialize(out),

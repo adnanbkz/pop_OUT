@@ -22,6 +22,7 @@ const shared = {
   zero: settings('normal', { graceSeconds: 0, nudgeRepeatSeconds: 0, idleMinutes: 0 }),
   huge: settings('normal', { graceSeconds: 600, idleMinutes: 60 }),
   shield: settings('normal', { blockMode: 'shield' }),
+  noBrowsers: settings('normal', { blockMode: 'shield', presets: [{ ...preset, blockedKeywords: ['chrome.exe', 'safari.exe', 'steam.exe'] }] }),
   code: win('Code.exe', 'a.ts - Visual Studio Code'),
   github: win('chrome.exe', 'owner/repo - GitHub - Google Chrome'),
   youtube: win('chrome.exe', 'lofi - YouTube - Google Chrome'),
@@ -319,6 +320,64 @@ const phones = [
   ]],
 ];
 
+// ---------- systems that see less than Windows ----------
+
+// `sees` comes with the window: "apps" (no titles, as on a Mac) or "nothing" (GNOME and KDE on Wayland).
+const noTitles = (processName, more) => ({ ...win(processName), sees: 'apps', ...more });
+const blind = (idleSeconds = 0) => ({ ...win(''), sees: 'nothing', idleSeconds });
+const app = (window, more, has) => call('evaluateActiveWindow', [window, $('preset', more), more.tempAllowed ?? []], { has });
+const lessSeen = [
+  ['no titles: a browser is one app', [
+    app(noTitles('chrome.exe'), {}, { verdict: 'distracted', reason: 'unlisted', target: 'Chrome', statsKey: 'Chrome' }),
+    app(noTitles('chrome.exe'), { apps: ['chrome.exe'] }, { verdict: 'focus', reason: 'allowed', target: 'Chrome' }),
+    app(noTitles('Safari.exe'), { apps: ['safari.exe'] }, { verdict: 'focus', reason: 'allowed', target: 'Safari' }),
+    app(noTitles('chrome.exe'), { tempAllowed: ['Chrome'] }, { verdict: 'focus', reason: 'allowed' }),
+    app(noTitles('chrome.exe'), { blockedKeywords: ['chrome.exe'] }, { verdict: 'distracted', reason: 'blocked', explicitlyBlocked: true, statsKey: 'Chrome' }),
+    // Its switch is the one for apps: nobody can tell what page it is on.
+    app(noTitles('chrome.exe'), { allowUnknownApps: true }, { verdict: 'focus', reason: 'unlisted' }),
+    app(noTitles('chrome.exe'), { allowUnknownBrowsers: true }, { verdict: 'distracted', reason: 'unlisted' }),
+    app(noTitles('code.exe'), {}, { verdict: 'focus', reason: 'allowed', target: 'VS Code' }),
+    app(noTitles(''), {}, { verdict: 'neutral' }),
+    // The terminals of Linux and macOS all come as one app, which the profiles we make already allow.
+    app(noTitles('system-terminal.exe'), { apps: ['windowsterminal.exe'] }, { verdict: 'focus', reason: 'allowed', target: 'Terminal' }),
+    app(win('system-terminal.exe', 'vim'), { apps: [], blockedKeywords: ['windowsterminal.exe'] }, { verdict: 'distracted', reason: 'blocked', statsKey: 'Terminal' }),
+    app(win('windowsterminal.exe'), { apps: ['system-terminal.exe'] }, { verdict: 'distracted', reason: 'unlisted', target: 'Windows Terminal' }),
+    app(noTitles('pop-out-windows.exe', { isSelf: true }), {}, { verdict: 'neutral' }),
+    // With titles nothing changes: a browser that has not said its page yet is neither.
+    app(win('chrome.exe'), { apps: ['chrome.exe'] }, { verdict: 'neutral' }),
+    app({ ...win('chrome.exe'), sees: 'titles' }, { apps: ['chrome.exe'] }, { verdict: 'neutral' }),
+    app({ ...win('chrome.exe'), sees: 'everything' }, { apps: ['chrome.exe'] }, { verdict: 'neutral' }),
+    call('isNeutralWindow', [noTitles('chrome.exe'), $('preset')], { want: false }),
+    call('friendlyTarget', [noTitles('chrome.exe'), $('preset')], { want: 'Chrome' }),
+    call('entriesForWindow', ['chrome.exe', '', $('preset'), 'apps'], { want: { apps: ['chrome.exe'], sites: [] } }),
+    call('entriesForWindow', ['chrome.exe', '', $('preset')], { want: null }),
+    call('entriesForWindow', ['', '', $('preset'), 'apps'], { want: null }),
+  ]],
+  // The app closes what is blocked if the user wants, but never a browser: it has other pages in it.
+  ['no titles: a blocked browser is still known as one', [
+    start(), look(noTitles('chrome.exe'), 0, 'noBrowsers', { shieldIntercept: { processName: 'chrome.exe', target: 'Chrome', isBrowser: true } }),
+    look(noTitles('safari.exe'), SECOND, 'noBrowsers', { shieldIntercept: { processName: 'safari.exe', target: 'Safari', isBrowser: true } }),
+    look(noTitles('steam.exe'), 2 * SECOND, 'noBrowsers', { shieldIntercept: { processName: 'steam.exe', target: 'Steam', isBrowser: false } }),
+  ]],
+  ['no apps: a timer the user runs, and only being away stops it', [
+    start(2), look(blind(), 0, 'normal', { events: [], recordAllowed: false, session: { status: 'focus', currentTarget: '', distractions: {} } }),
+    look(blind(), MINUTE, 'normal', { events: [{ kind: 'milestone', percent: 50 }], session: { status: 'focus', focusedMs: MINUTE } }),
+    look(blind(61), 90 * SECOND, 'normal', { events: [], session: { status: 'idle' } }),
+    look(blind(1), 100 * SECOND, 'normal', { events: [], session: { status: 'focus', distractions: {} } }),
+    look(blind(), 3 * MINUTE, 'normal', { justCompleted: true }),
+  ]],
+  ['no apps: a break still stops the clock', [
+    start(), look(blind(), 0, 'normal', nothing), pause(MINUTE, 5), look(blind(), 2 * MINUTE, 'normal', { session: { status: 'paused' } }),
+    look(blind(), 6 * MINUTE, 'normal', { events: [{ kind: 'breakOver' }], session: { status: 'focus', focusedMs: MINUTE } }),
+  ]],
+  ['no apps: nothing to put away either', [
+    call('evaluateActiveWindow', [blind(), $('preset')], { want: { verdict: 'focus', target: '', statsKey: '', explicitlyBlocked: false, reason: 'allowed' } }),
+    call('entriesForWindow', ['', '', $('preset'), 'nothing'], { want: null }),
+    // The connection to the screen is lost in the middle: from seeing apps to a timer, without a nudge.
+    start(), look('vlc', 0, 'normal', nothing), look(blind(), MINUTE, 'normal', { events: [], session: { status: 'focus' } }),
+  ]],
+];
+
 // ---------- damaged data and very long texts ----------
 
 const long = 'very long '.repeat(1000);
@@ -345,7 +404,7 @@ const damaged = [
 export function newRules() {
   const zone = 'Europe/Madrid';
   const groups = [
-    ['why a window got its verdict', verdicts()], ...unlisted, ...forgotten, ...tones, ...tasks, ['days in a row', chains()], ...checks, ...phones, ...damaged,
+    ['why a window got its verdict', verdicts()], ...unlisted, ...forgotten, ...tones, ...tasks, ['days in a row', chains()], ...checks, ...phones, ...lessSeen, ...damaged,
   ];
   return {
     about: 'The rules of 0.4, written by hand.',

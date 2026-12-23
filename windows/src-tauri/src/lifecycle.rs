@@ -61,8 +61,8 @@ pub fn request_graceful_exit<R: Runtime>(app: &AppHandle<R>) {
     });
 }
 
-/// Windows is ending the session (shutdown, restart, sign-out): let the UI save, waiting here
-/// on the system-monitor thread (never the main thread) for at most SAVE_TIMEOUT. Windows may
+/// The system is ending the session (shutdown, restart, sign-out): let the UI save, waiting here
+/// on the system-monitor thread (never the main thread) for at most SAVE_TIMEOUT. The system may
 /// end the process right after, so this does not try to exit on its own.
 pub fn save_before_shutdown<R: Runtime>(app: &AppHandle<R>) {
     let rx = ask_ui_to_save(app);

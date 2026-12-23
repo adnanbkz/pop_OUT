@@ -37,6 +37,9 @@
     ],
     "trayHello": [
       "J’ai démarré avec Windows. Clique sur moi, près de l’horloge."
+    ],
+    "loginHello": [
+      "Je suis déjà là, près de l’horloge. Clique sur moi."
     ]
   },
   "sunny": {

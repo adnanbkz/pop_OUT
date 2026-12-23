@@ -1,5 +1,7 @@
-// Atomic local JSON state storage inside %APPDATA%/io.github.adnanbkz.popout/.
-// Nothing ever leaves this PC.
+// Atomic local JSON state storage in the app's own folder: %APPDATA%/io.github.adnanbkz.popout/ on
+// Windows, ~/.local/share/io.github.adnanbkz.popout/ on Linux and ~/Library/Application Support/
+// io.github.adnanbkz.popout/ on a Mac. Nothing ever leaves this PC, and where other people of the
+// same computer could read it (not on Windows, whose folder is already private), only its owner can.
 //
 // Crash safety:
 // - Each save goes to a temp file that is flushed to disk (sync_all) before it replaces
@@ -10,9 +12,11 @@
 // - After a deletion, the save leaves no older copy behind (write_state_forgetting_old_copies).
 // - A save that fails, or is cut short, leaves no temp file with the data behind.
 use serde::Serialize;
+use std::collections::BTreeMap;
 use std::fs::{self, File};
 use std::io::{self, ErrorKind, Write};
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::Duration;
 
@@ -26,6 +30,14 @@ const SESSION_FILE: &str = "session.json";
 /// save never waits.
 const RENAME_RETRIES: u32 = 3;
 const RENAME_RETRY_WAIT: Duration = Duration::from_millis(40);
+
+/// What `bring_over` could not write (a full disk, say), by the file it was for. The page reads it from
+/// here as if it were there, so the first save that works has it too. Always empty except on Linux.
+static UNWRITTEN: Mutex<BTreeMap<PathBuf, String>> = Mutex::new(BTreeMap::new());
+
+fn unwritten() -> MutexGuard<'static, BTreeMap<PathBuf, String>> {
+    UNWRITTEN.lock().unwrap_or_else(PoisonError::into_inner)
+}
 
 /// What load_state hands to the UI. `recovery` tells it to show a notice:
 /// "restoredBackup" (state.json was damaged, the last good copy was loaded) or
@@ -77,6 +89,9 @@ pub fn read_state(dir: &Path) -> LoadedState {
     remove_stale_temp(dir, STATE_FILE);
     remove_stale_temp(dir, BACKUP_FILE);
     let main = state_path(dir);
+    if let Some(brought) = unwritten().get(&main) {
+        return LoadedState { json: Some(brought.clone()), recovery: None };
+    }
     let main_damaged = match fs::read_to_string(&main) {
         Ok(text) if is_valid_state(&text) => {
             return LoadedState {
@@ -117,7 +132,7 @@ fn write_file_atomic_with(
     contents: &str,
     mut rename: impl FnMut(&Path, &Path) -> io::Result<()>,
 ) -> Result<(), String> {
-    fs::create_dir_all(dir).map_err(|e| format!("create_dir_all failed: {e}"))?;
+    create_private_dir(dir).map_err(|e| format!("create_dir_all failed: {e}"))?;
     let target = dir.join(name);
     let tmp = temp_path(dir, name);
     let result = write_synced(&tmp, name, contents).and_then(|()| {
@@ -128,12 +143,30 @@ fn write_file_atomic_with(
         // The temp file holds everything being saved (for session.json: the task name, detours
         // and allowed sites). A failed save must not leave it behind.
         let _ = fs::remove_file(&tmp);
+    } else {
+        unwritten().remove(&target);
     }
     result
 }
 
+fn create_private_dir(dir: &Path) -> io::Result<()> {
+    let mut builder = fs::DirBuilder::new();
+    builder.recursive(true);
+    #[cfg(unix)]
+    std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
+    builder.create(dir)
+}
+
+fn create_private_file(path: &Path) -> io::Result<File> {
+    let mut options = File::options();
+    options.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    options.open(path)
+}
+
 fn write_synced(path: &Path, name: &str, contents: &str) -> Result<(), String> {
-    let mut file = File::create(path).map_err(|e| format!("create temp {name} failed: {e}"))?;
+    let mut file = create_private_file(path).map_err(|e| format!("create temp {name} failed: {e}"))?;
     file.write_all(contents.as_bytes())
         .map_err(|e| format!("write temp {name} failed: {e}"))?;
     // Without this the rename can reach the disk before the data does, and a power cut
@@ -225,6 +258,9 @@ fn remove_corrupt_copies(dir: &Path) -> Result<(), String> {
 pub fn read_session(dir: &Path) -> Option<String> {
     remove_stale_temp(dir, SESSION_FILE);
     let path = dir.join(SESSION_FILE);
+    if let Some(brought) = unwritten().get(&path) {
+        return Some(brought.clone());
+    }
     match fs::read_to_string(&path) {
         Ok(text) if is_valid_state(&text) => Some(text),
         Ok(_) => {
@@ -242,6 +278,7 @@ pub fn write_session(dir: &Path, json: Option<&str>) -> Result<(), String> {
     }
     // A temp copy from a save that was cut short goes too.
     remove_stale_temp(dir, SESSION_FILE);
+    unwritten().remove(&dir.join(SESSION_FILE));
     match fs::remove_file(dir.join(SESSION_FILE)) {
         Ok(()) => Ok(()),
         Err(e) if e.kind() == ErrorKind::NotFound => Ok(()),
@@ -249,9 +286,133 @@ pub fn write_session(dir: &Path, json: Option<&str>) -> Result<(), String> {
     }
 }
 
+/// What pop_OUT for Linux 0.3 saved in this same folder, brought over once. `convert` turns the texts
+/// of settings.json, session.json and today.json into those of state.json and session.json; None
+/// means there is nothing of 0.3 in them, and then nothing is touched. Has to run before anything
+/// else here reads the folder: both versions call the running session session.json.
+///
+/// The old files go only after the new ones are safe. If the app stops in the middle, the next start
+/// does it again, and what this version has saved by then is never replaced. That is why the page has to
+/// see what could not be written: it would start from nothing, save that, and the next start would take
+/// it for the good one.
+#[cfg(any(target_os = "linux", test))]
+pub fn bring_over(
+    dir: &Path,
+    convert: impl FnOnce([Option<&str>; 3]) -> Option<(String, Option<String>)>,
+) -> Result<bool, String> {
+    const SETTINGS: &str = "settings.json";
+    const TODAY: &str = "today.json";
+    let old = [SETTINGS, SESSION_FILE, TODAY].map(|name| fs::read_to_string(dir.join(name)).ok());
+    let Some((state, session)) = convert([old[0].as_deref(), old[1].as_deref(), old[2].as_deref()]) else {
+        return Ok(false);
+    };
+    let mut written = Ok(());
+    let mut put = |name: &str, text: String| {
+        if let Err(why) = write_file_atomic(dir, name, &text) {
+            unwritten().insert(dir.join(name), text);
+            written = Err(why);
+        }
+    };
+    if !state_path(dir).exists() && !dir.join(BACKUP_FILE).exists() {
+        put(STATE_FILE, state);
+    }
+    if let Some(session) = session {
+        put(SESSION_FILE, session);
+    }
+    written?;
+    for name in [SETTINGS, TODAY] {
+        match fs::remove_file(dir.join(name)) {
+            Err(e) if e.kind() != ErrorKind::NotFound => return Err(format!("remove {name} failed: {e}")),
+            _ => {}
+        }
+    }
+    Ok(true)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Stands in for the real conversion, which is tested in crates/popout-linux.
+    fn converted([settings, session, today]: [Option<&str>; 3]) -> Option<(String, Option<String>)> {
+        settings.or(today)?;
+        let state = format!("{{\"from\":{}}}", settings.unwrap_or("null"));
+        Some((state, session.map(|s| s.replace("old", "new"))))
+    }
+
+    #[test]
+    fn what_linux_0_3_saved_is_brought_over_once_and_never_over_newer_data() {
+        let dir = temp_dir("bring_over");
+        fs::create_dir_all(&dir).unwrap();
+        let put = |name: &str, text: &str| fs::write(dir.join(name), text).unwrap();
+        let get = |name: &str| fs::read_to_string(dir.join(name)).ok();
+        let new = converted;
+        // A folder of this version, or an empty one: left alone.
+        assert_eq!(bring_over(&dir, new), Ok(false));
+        put(SESSION_FILE, r#"{"goalMin":25}"#);
+        assert_eq!(bring_over(&dir, new), Ok(false));
+        assert_eq!(get(SESSION_FILE).as_deref(), Some(r#"{"goalMin":25}"#));
+
+        put("settings.json", "1");
+        put("today.json", "2");
+        put(SESSION_FILE, r#"{"task":"old"}"#);
+        assert_eq!(bring_over(&dir, new), Ok(true));
+        assert_eq!(read_state(&dir).json.as_deref(), Some(r#"{"from":1}"#));
+        assert_eq!(read_session(&dir).as_deref(), Some(r#"{"task":"new"}"#));
+        assert_eq!((get("settings.json"), get("today.json")), (None, None), "no second copy stays");
+        assert_eq!(bring_over(&dir, new), Ok(false));
+
+        // 0.3 was opened again afterwards: what this version has is newer and stays.
+        put("settings.json", "3");
+        assert_eq!(bring_over(&dir, new), Ok(true));
+        assert_eq!(get(STATE_FILE).as_deref(), Some(r#"{"from":1}"#));
+        assert_eq!(get("settings.json"), None);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    // The page started from nothing, saved that, and the next start deleted the only good copy.
+    #[test]
+    fn what_could_not_be_brought_over_is_not_lost() {
+        let dir = temp_dir("bring_over_blocked");
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("settings.json"), "1").unwrap();
+        fs::write(dir.join(SESSION_FILE), r#"{"task":"old"}"#).unwrap();
+        // Nothing can be written: there is a folder where each file is prepared.
+        let in_the_way = [STATE_FILE, SESSION_FILE].map(|name| temp_path(&dir, name));
+        for folder in &in_the_way {
+            fs::create_dir(folder).unwrap();
+        }
+        assert!(bring_over(&dir, converted).is_err());
+        assert!(write_state_atomic(&dir, "{}").is_err());
+        assert!(dir.join("settings.json").exists(), "the next start can try again");
+        assert_eq!(read_state(&dir).json.as_deref(), Some(r#"{"from":1}"#), "the page has it already");
+        assert_eq!(read_session(&dir).as_deref(), Some(r#"{"task":"new"}"#));
+
+        // It can be written again: from here on, what counts is what the page saves.
+        for folder in &in_the_way {
+            fs::remove_dir(folder).unwrap();
+        }
+        let saved = r#"{"from":1,"and":"today"}"#;
+        write_state_atomic(&dir, saved).unwrap();
+        write_session(&dir, None).unwrap();
+        assert_eq!(read_state(&dir).json.as_deref(), Some(saved));
+        assert_eq!(read_session(&dir), None);
+        assert_eq!(bring_over(&dir, converted), Ok(true), "the next start");
+        assert_eq!(read_state(&dir).json.as_deref(), Some(saved));
+        assert!(!dir.join("settings.json").exists());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn only_the_owner_can_read_what_is_saved() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = temp_dir("private");
+        write_state_atomic(&dir, "{}").unwrap();
+        let mode = |path: &Path| fs::metadata(path).unwrap().permissions().mode() & 0o777;
+        assert_eq!((mode(&dir), mode(&state_path(&dir))), (0o700, 0o600));
+        let _ = fs::remove_dir_all(&dir);
+    }
 
     fn temp_dir(tag: &str) -> PathBuf {
         let dir =

@@ -1,4 +1,6 @@
-// Well-known Windows apps and websites, to add them to a profile without typing their file names.
+// Well-known apps and websites, to add them to a profile without typing their file names. The apps go by
+// the file name they have on Windows, on the other systems too.
+import { onWindows } from './platform.ts';
 
 export type CatalogKind = 'app' | 'site' | 'distraction';
 export type CatalogCategory = 'code' | 'work' | 'study' | 'media';
@@ -17,7 +19,7 @@ export interface CatalogItem {
 export const CATALOG: CatalogItem[] = [
   { value: 'code.exe', label: 'VS Code', kind: 'app', category: 'code', aliases: ['code', 'code - insiders.exe', 'vscode'] },
   { value: 'cursor.exe', label: 'Cursor', kind: 'app', category: 'code', aliases: ['cursor'] },
-  { value: 'windowsterminal.exe', label: 'Windows Terminal', kind: 'app', category: 'code', aliases: ['wt.exe', 'wt', 'cmd.exe', 'terminal'] },
+  { value: 'windowsterminal.exe', label: 'Windows Terminal', kind: 'app', category: 'code', aliases: ['wt.exe', 'wt', 'cmd.exe', 'terminal', 'system-terminal.exe'] },
   { value: 'powershell.exe', label: 'PowerShell', kind: 'app', category: 'code', aliases: ['pwsh.exe', 'pwsh', 'powershell'] },
   { value: 'devenv.exe', label: 'Visual Studio', kind: 'app', category: 'code', aliases: ['devenv', 'visual studio'] },
   { value: 'idea64.exe', label: 'IntelliJ IDEA', kind: 'app', category: 'code', aliases: ['idea64', 'rider64.exe', 'clion64.exe', 'jetbrains'] },
@@ -98,6 +100,8 @@ export function catalogItem(entry: string): CatalogItem | null {
 /** How to call an entry of a profile on screen: "code.exe" is VS Code, "vlc.exe" is Vlc. */
 export function entryLabel(entry: string): string {
   const known = catalogItem(entry);
+  // Elsewhere it stands for whichever terminal they use.
+  if (known?.value === 'windowsterminal.exe' && !onWindows()) return 'Terminal';
   if (known) return known.label;
   if (!/\.exe$/i.test(entry)) return entry;
   const name = bare(entry);

@@ -1,6 +1,9 @@
-// Only for a browser (npm run preview): there is no Windows to ask, so this shows the pet's page in
+// Only for a browser (npm run preview): there is no system to ask, so this shows the pet's page in
 // a frame and lets you choose which app is supposedly in front. The real app never loads it.
+// It plays at being Windows; ?system=linux, ?system=macos or ?system=wayland (GNOME, which tells
+// nothing) in the address shows the window as it is there.
 import { connectPreview, previewReceive } from '../shared/bridge.ts';
+import { can, setPlatform, WINDOWS as EVERYTHING, type PlatformInfo } from '../shared/platform.ts';
 import type { ActiveWindow } from '../shared/types.ts';
 import { app } from './app-state.ts';
 import { sendPetAgain } from './bubbles.ts';
@@ -15,13 +18,23 @@ const WINDOWS: Record<string, Partial<ActiveWindow>> = {
   Away: { processName: 'Code.exe', windowTitle: 'app.ts - pop_OUT - Visual Studio Code', idleSeconds: 3600 },
 };
 
+const SYSTEMS: Record<string, PlatformInfo> = {
+  linux: { ...EVERYTHING, system: 'linux', networkBlock: false },
+  macos: { ...EVERYTHING, system: 'macos', networkBlock: false, sees: 'apps' },
+  wayland: {
+    ...EVERYTHING, system: 'linux', networkBlock: false, sees: 'nothing', floatingPet: false, tray: false,
+    putAway: false, closeApps: false, goBack: false, hotkeys: false,
+  },
+};
+
 interface PetPage extends Window {
   popOut: { receive: typeof previewReceive; connect: typeof connectPreview };
 }
 
 export async function startPreview(): Promise<void> {
+  setPlatform(SYSTEMS[new URLSearchParams(window.location.search).get('system') ?? ''] ?? null);
   let inFront = WINDOWS.Work;
-  simulateWindow(() => ({ processName: '', windowTitle: '', exePath: '', isSelf: false, idleSeconds: 0, timestamp: Date.now(), ...inFront }));
+  simulateWindow(() => ({ processName: '', windowTitle: '', exePath: '', isSelf: false, idleSeconds: 0, timestamp: Date.now(), sees: can().sees, ...inFront }));
 
   const buttons = Object.entries(WINDOWS).map(([name, win]) =>
     h('button', {

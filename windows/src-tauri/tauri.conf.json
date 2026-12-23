@@ -20,7 +20,8 @@
         "decorations": false,
         "shadow": true,
         "center": true,
-        "visible": false
+        "visible": false,
+        "backgroundThrottling": "disabled"
       },
       {
         "label": "overlay",
@@ -35,7 +36,9 @@
         "skipTaskbar": true,
         "resizable": false,
         "focus": false,
-        "visible": false
+        "visible": false,
+        "acceptFirstMouse": true,
+        "backgroundThrottling": "disabled"
       }
     ],
     "security": {
@@ -44,37 +47,13 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis", "msi"],
     "icon": [
       "../../design/icon/32x32.png",
       "../../design/icon/128x128.png",
-      "../../design/icon/128x128@2x.png",
-      "../../design/icon/icon.ico"
+      "../../design/icon/128x128@2x.png"
     ],
     "license": "MIT",
     "category": "Productivity",
-    "shortDescription": "Local focus companion that pulls you out of autopilot",
-    "longDescription": "pop_OUT for Windows is an open-source, 100% local focus companion. It uses native Win32 events (no polling loop) to track your active Windows apps and browser tabs, and pops your animated pet out whenever you drift into autopilot.",
-    "windows": {
-      "webviewInstallMode": {
-        "type": "downloadBootstrapper"
-      },
-      "wix": {
-        "fragmentPaths": ["wix/uninstall-cleanup.wxs"],
-        "componentRefs": ["PopOutUninstallCleanup"]
-      },
-      "nsis": {
-        "installMode": "currentUser",
-        "languages": [
-          "English",
-          "SimpChinese",
-          "Spanish",
-          "Arabic",
-          "French"
-        ],
-        "displayLanguageSelector": true,
-        "installerHooks": "nsis/hooks.nsh"
-      }
-    }
+    "shortDescription": "Local focus companion that pulls you out of autopilot"
   }
 }

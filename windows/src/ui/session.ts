@@ -1,5 +1,5 @@
 // The running session: starting, pausing, checking the window in front, and ending it.
-// Nothing here runs on a clock of its own: Windows tells us when the window changes, and one timer
+// Nothing here runs on a clock of its own: the system tells us when the window changes, and one timer
 // waits for the next moment something can happen (a nudge, a milestone, the end).
 import {
   addTask,
@@ -38,10 +38,11 @@ import {
 import { Evaluator, type EvaluationResult } from '../shared/evaluation.ts';
 import { refusedCombos } from '../shared/hotkeys.ts';
 import type { Key } from '../shared/i18n.ts';
+import { can, isManual } from '../shared/platform.ts';
 import { setAmbientSound, stopAmbient } from '../shared/sound.ts';
 import { saveActiveSession } from '../shared/storage.ts';
 import type { ActiveWindow, Session } from '../shared/types.ts';
-import { app, draw, lang, persist, persistForgetting, running, say, tr } from './app-state.ts';
+import { app, draw, lang, persist, persistForgetting, running, say, settingsHere, tr } from './app-state.ts';
 import {
   answerNudge,
   closeAnyBubble,
@@ -126,9 +127,9 @@ const evaluator = new Evaluator({
   setSession: (next) => {
     app.session = next;
   },
-  settings: () => app.state.settings,
+  settings: settingsHere,
   readWindow: async (fromOsEvent, checkIdle) => {
-    // Windows is asked only at a deadline that needs it or when nothing is known yet.
+    // The system is asked only at a deadline that needs it or when nothing is known yet.
     if (!isTauriEnv() || (!fromOsEvent && (checkIdle || !app.latestWindow))) app.latestWindow = await windowSource();
     return app.latestWindow;
   },
@@ -194,7 +195,7 @@ function watchReturn(want: boolean): void {
   void watchUserReturn(want);
 }
 
-/** Windows says somebody touched the mouse or unlocked the computer. */
+/** The system says somebody touched the mouse or unlocked the computer. */
 export function userReturned(): void {
   if (watchingReturn) void check(false, true);
 }
@@ -325,7 +326,7 @@ const BACK_TROUBLE = { same: 'backSameWindow', gone: 'backNoWindow', refused: 'b
 async function takeBack(): Promise<void> {
   answerNudge();
   // The test bubble has the same button, and nowhere to go back to.
-  if (!running()) return;
+  if (!running() || !can().goBack) return;
   const went = await returnToWork();
   // The work is another tab of this same browser window, or its window was closed: we can't go there.
   if (went !== 'done') say({ key: BACK_TROUBLE[went] });
@@ -409,6 +410,9 @@ export async function forgetDiary(): Promise<void> {
 
 // ---------- Tray, shortcuts and answers from outside ----------
 
+/** "On task" is something only a system that sees the apps can say. */
+export const statusWords = (s: Session): Key => (s.status === 'focus' && isManual() ? 'whereManual' : `status_${s.status}`);
+
 let lastTraySync = 0;
 
 export function syncTray(force = false): void {
@@ -426,13 +430,13 @@ export function syncTray(force = false): void {
   if (session?.done) tip = `pop_OUT · ${tr('status_done')}`;
   if (live) {
     const left = live.goalMin * 60_000 - liveFocusedMs(live, now, state.settings.idleMinutes);
-    tip = `pop_OUT · ${tr('trayLeft', { min: Math.max(0, Math.ceil(left / 60_000)) })} · ${tr(`status_${live.status}`)}`;
+    tip = `pop_OUT · ${tr('trayLeft', { min: Math.max(0, Math.ceil(left / 60_000)) })} · ${tr(statusWords(live))}`;
   }
   const paused = live?.status === 'paused';
   void updateTrayState(tip, lang(), paused, live !== null, nudgeInWindow() !== null, recent, state.settings.hotkeys);
 }
 
-/** Combinations Windows refused the last time (another app has them). */
+/** Combinations the system refused the last time (another app has them). */
 export let refusedHotkeys: string[] = [];
 
 export async function applyHotkeys(): Promise<void> {
