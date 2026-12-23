@@ -267,6 +267,9 @@ fn main() -> Res<()> {
                 .into_iter()
                 .filter(|p| want.as_ref().is_none_or(|w| w.contains(&p.id)))
                 .collect();
+            if all.is_empty() {
+                return Err("no pet with that name".into());
+            }
             let cols = 10.min(all.len());
             let cell = CELL * scale;
             let mut pic = Picture::new(cols * cell, all.len().div_ceil(cols) * cell, MOSS);

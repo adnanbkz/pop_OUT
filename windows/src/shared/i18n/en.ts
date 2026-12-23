@@ -109,6 +109,7 @@ export const en = {
   stillPaused: 'A bit longer',
   backSameWindow: 'Your work is in another tab of this same window.',
   backNoWindow: 'I can’t find your work window. Did you close it?',
+  backRefused: 'Windows won’t let me bring it to the front. It’s the one flashing in the taskbar.',
 
   // The pet on the desktop and its menu
   petHint: 'Click to pet it, drag to move it, right-click for more',

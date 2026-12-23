@@ -103,6 +103,7 @@ export const fr: Record<Key, string> = {
   stillPaused: 'Encore un peu',
   backSameWindow: 'Votre travail est dans un autre onglet de cette même fenêtre.',
   backNoWindow: 'Je ne trouve pas votre fenêtre de travail. L’avez-vous fermée ?',
+  backRefused: 'Windows ne me laisse pas la mettre devant. C’est celle qui clignote dans la barre des tâches.',
 
   petHint: 'Cliquez pour le caresser, glissez pour le déplacer, clic droit pour le reste',
   petMenuOpen: 'Ouvrir pop_OUT',

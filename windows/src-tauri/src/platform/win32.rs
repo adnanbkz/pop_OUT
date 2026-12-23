@@ -236,12 +236,14 @@ fn last_work_window() -> Option<HWND> {
     (open && window_pid(hwnd) == LAST_ALLOWED_PID.load(Ordering::Relaxed)).then_some(hwnd)
 }
 
-fn bring_to_front(hwnd: HWND) {
+/// False when Windows did not allow it (it decides who may change the window in front); it flashes
+/// the window's button in the taskbar then.
+fn bring_to_front(hwnd: HWND) -> bool {
     unsafe {
         if IsIconic(hwnd) != 0 {
             ShowWindow(hwnd, SW_RESTORE);
         }
-        SetForegroundWindow(hwnd);
+        SetForegroundWindow(hwnd) != 0 || GetForegroundWindow() == hwnd
     }
 }
 
@@ -251,10 +253,8 @@ pub fn return_to_work() -> &'static str {
         None => "gone",
         // The distraction is another tab of the same browser window: only the user can change it.
         Some(work) if work == unsafe { GetForegroundWindow() } => "same",
-        Some(work) => {
-            bring_to_front(work);
-            "done"
-        }
+        Some(work) if bring_to_front(work) => "done",
+        Some(_) => "refused",
     }
 }
 

@@ -58,10 +58,11 @@ export function running(): Session | null {
 
 // ---------- Drawing ----------
 
-const drawers = new Map<View | 'frame', () => void>();
+type Drawn = View | 'frame' | 'after';
+const drawers = new Map<Drawn, () => void>();
 
-/** Each view says how it is drawn; only the one on screen is. */
-export function drawWith(view: View | 'frame', draw: () => void): void {
+/** Each view says how it is drawn; only the one on screen is. The frame goes first, 'after' last. */
+export function drawWith(view: Drawn, draw: () => void): void {
   drawers.set(view, draw);
 }
 
@@ -69,6 +70,7 @@ export function draw(view: View = app.view): void {
   drawers.get('frame')?.();
   // The small window has no views.
   if (view === app.view && !app.compact) drawers.get(view)?.();
+  drawers.get('after')?.();
 }
 
 export function say(notice: Notice | null): void {

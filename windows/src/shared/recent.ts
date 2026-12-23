@@ -1,6 +1,7 @@
 // Recent tasks, so the same focus block can start again in one click (tray, or the task box).
 // Most sessions repeat a task, so retyping it was friction. Only what's needed to start again is
 // kept (the words the user typed, the preset and the minutes), and only the last few.
+import type { Task } from './today.ts';
 import type { Preset, RecentTask } from './types.ts';
 
 /** How many recent tasks are remembered. */
@@ -41,9 +42,9 @@ export function recentToStart(recent: RecentTask, presets: Preset[]): RecentTask
  * Point whatever still names a missing preset (the last one used, recent tasks) at the first preset
  * left. A custom preset's id is made from its name ("acme-job-hunt-…"), so after Delete preset the
  * old id would keep that name in the saved file. Starting a recent task already falls back to the
- * first preset (recentToStart), so nothing changes for the user.
+ * first preset (recentToStart), so nothing changes for the user. The tasks of the day only forget it.
  */
-export function withoutMissingPresets<T extends { lastPresetId: string; recentTasks?: RecentTask[] }>(
+export function withoutMissingPresets<T extends { lastPresetId: string; recentTasks?: RecentTask[]; tasks?: Task[] }>(
   saved: T,
   presets: Preset[],
 ): T {
@@ -54,6 +55,9 @@ export function withoutMissingPresets<T extends { lastPresetId: string; recentTa
     ...saved,
     lastPresetId: keep(saved.lastPresetId),
     recentTasks: saved.recentTasks?.map((r) => ({ ...r, presetId: keep(r.presetId) })),
+    ...(saved.tasks
+      ? { tasks: saved.tasks.map(({ presetId, ...task }) => (presetId && ids.has(presetId) ? { ...task, presetId } : task)) }
+      : {}),
   };
 }
 

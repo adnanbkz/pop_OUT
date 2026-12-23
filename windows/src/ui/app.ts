@@ -166,6 +166,8 @@ function drawFrame(): void {
   root.dir = isRtl(lang()) ? 'rtl' : 'ltr';
   root.dataset.theme = resolvedTheme();
   $('app').classList.toggle('compact', app.compact);
+  // A session that starts or ends with the window in front fires no event of its own.
+  syncClock();
   if (app.compact) {
     drawCompact($('view'), () => void setCompact(false));
     return;

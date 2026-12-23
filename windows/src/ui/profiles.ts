@@ -133,12 +133,13 @@ function addTo(side: Side): void {
     }
     const { app: asApp, site } = found;
     const name = text.trim();
-    const both = asApp && site;
+    // A plain word says neither what it is; "slack.com" and "slack.exe" do.
+    const unclear = side === 'allow' && !name.includes('.');
     return h(
       'div.row.wrap.chips',
       {},
-      asApp && chip(asApp, tr(both ? 'addAsApp' : 'addThis', { name })),
-      site && chip(site, tr(both ? 'addAsSite' : 'addThis', { name })),
+      asApp && chip(asApp, tr(unclear ? 'addAsApp' : 'addThis', { name })),
+      site && chip(site, tr(unclear ? 'addAsSite' : 'addThis', { name })),
     );
   }
 

@@ -282,7 +282,8 @@ pub fn open_folder(dir: &std::path::Path) -> Result<(), String> {
     }
 }
 
-/// Brings the last work window to the front. "same": it already is; "gone": it was closed.
+/// Brings the last work window to the front. "same": it already is; "gone": it was closed;
+/// "refused": Windows did not allow it.
 pub fn return_to_work() -> &'static str {
     #[cfg(windows)]
     {

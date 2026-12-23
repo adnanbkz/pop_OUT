@@ -11,7 +11,7 @@ import { LANGUAGES, type Key } from '../shared/i18n.ts';
 import { loadLines } from '../shared/brain.ts';
 import { defaultPresets } from '../shared/match.ts';
 import type { BlockMode, Lang, OverlayCorner, PetSize, Settings, Theme, Tone } from '../shared/types.ts';
-import { app, draw, drawWith, lang, minutes, persist, resolvedTheme, running, tr } from './app-state.ts';
+import { app, draw, drawWith, lang, minutes, persist, persistForgetting, resolvedTheme, running, tr } from './app-state.ts';
 import { motivationSoon, resetPetPosition, setDesktopPet, syncPet, testBubble } from './bubbles.ts';
 import { button, chips, h, icon, iconButton, line, openDialog, show, stepper, swap, toggle, type Choice } from './dom.ts';
 import { act, applyHotkeys, check, planNextCheck, refusedHotkeys, syncTray } from './session.ts';
@@ -125,7 +125,7 @@ function reminders(s: Settings): HTMLElement[] {
       stepper('repeat', s.nudgeRepeatSeconds, { min: 30, max: 600, step: 30, show: seconds(s.nudgeRepeatSeconds), ...labels }, (n) => void set('nudgeRepeatSeconds', n)),
     ),
     line(tr('idleLabel'), tr('idleHint'), stepper('idle', s.idleMinutes, { min: 1, max: 60, step: 1, show: tr('minutesShort', { n: s.idleMinutes }), ...labels }, (n) => void setIdle(n))),
-    line(tr('soundLabel'), tr('soundHint'), toggle('sound', s.soundEnabled, (on) => void set('soundEnabled', on))),
+    line(tr('soundLabel'), tr('soundHint'), toggle('sound', s.soundEnabled, (on) => void set('soundEnabled', on).then(() => syncPet()))),
     line(
       tr('kindWords'),
       tr('kindWordsHint'),
@@ -153,13 +153,16 @@ async function setIdle(minutes: number): Promise<void> {
   if (running()) planNextCheck();
 }
 
+/** What somebody wrote and then removed must not stay in the backup copy. */
+const forgetting = async () => void (await persistForgetting());
+
 /** The person's own kind words; the pet says these instead of its own. */
 function ownWords(): void {
   const { settings } = app.state;
   const box = h('div.col');
-  const save = (phrases: string[]) => {
+  const save = (phrases: string[], saving = persist) => {
     settings.motivationPhrases = phrases;
-    void persist();
+    void saving();
     fill();
   };
   const fill = () => {
@@ -187,7 +190,7 @@ function ownWords(): void {
             'li',
             {},
             h('span.grow', {}, text),
-            iconButton('trash', tr('removeItem', { name: text }), () => save(settings.motivationPhrases.filter((_, i) => i !== at))),
+            iconButton('trash', tr('removeItem', { name: text }), () => save(settings.motivationPhrases.filter((_, i) => i !== at), forgetting)),
           ),
         ),
       ),

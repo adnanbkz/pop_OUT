@@ -511,11 +511,14 @@ export async function recordAllowedWindow(): Promise<void> {
 
 /**
  * Bring the last work window to the front. 'same': it is the window already there (the work is in
- * another tab of the same browser). 'gone': it was closed, or there was none yet.
+ * another tab of the same browser). 'gone': it was closed, or there was none yet. 'refused':
+ * Windows did not let it come forward; its button flashes in the taskbar instead.
  */
-export async function returnToWork(): Promise<'done' | 'same' | 'gone'> {
+export type WentBack = 'done' | 'same' | 'gone' | 'refused';
+
+export async function returnToWork(): Promise<WentBack> {
   if (!isTauriEnv()) return 'done';
-  return invoke<'done' | 'same' | 'gone'>('return_to_work').catch(() => 'gone' as const);
+  return invoke<WentBack>('return_to_work').catch(() => 'gone' as const);
 }
 
 /** Open the folder with everything pop_OUT has saved, so anyone can look at it. */

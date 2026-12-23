@@ -153,7 +153,10 @@ export function manifestFor(name: string): PetManifest {
   };
 }
 
-export function validateManifest(raw: unknown): PetManifest {
+/** Drawings per row a new pet may have. */
+const MAX_FRAMES = 24;
+
+export function validateManifest(raw: unknown, maxFrames = MAX_FRAMES): PetManifest {
   const m = raw as PetManifest;
   const ok =
     m &&
@@ -163,7 +166,7 @@ export function validateManifest(raw: unknown): PetManifest {
     m.frameHeight > 0 &&
     Number.isInteger(m.frames) &&
     m.frames > 0 &&
-    m.frames <= 24 &&
+    m.frames <= maxFrames &&
     m.fps > 0 &&
     m.rows &&
     MOODS.every((mood) => Number.isInteger(m.rows[mood]) && m.rows[mood] >= 0);

@@ -88,7 +88,7 @@ export async function bankSession(s: Session, completed: boolean, at: number): P
   const { state } = app;
   state.history = mergeSessionIntoHistory(state.history, s, completed, at);
   if (s.taskId) {
-    state.tasks = creditTask(state.tasks ?? [], s.taskId, focusForHistoryMs(s, completed), s.presetId, s.goalMin);
+    state.tasks = creditTask(state.tasks ?? [], s.taskId, focusForHistoryMs(s, completed), s.presetId, s.goalMin, localDateKey(at));
   }
   // Saved together with the diary, so a crash before the file is cleared can't count it twice.
   state.lastBankedSessionStart = s.startedAt;
@@ -146,6 +146,8 @@ async function afterCheck({ before, out, now, alive }: EvaluationResult): Promis
     if (app.shield.osActive && !shieldInUse()) void removeShield('sessionEnd');
   } else if (alive && session) {
     syncReturnWatch();
+    // A break of five minutes ends on its own: the sound comes back with it.
+    if (before.status === 'paused' && session.status !== 'paused') playAmbient();
     // Switching between two work apps changes nothing worth a write; once a minute covers it.
     saveCheckpoint(
       out.events.length > 0 ||
@@ -213,9 +215,9 @@ export async function startSession({ task, presetId, goalMin }: Start): Promise<
   app.ending = null;
   await persist();
 
-  playAmbient();
   const preset = state.settings.presets.find((p) => p.id === presetId);
   app.session = { ...createSession(presetId, task, goalMin, now, preset), ...(added ? { taskId: added.task.id } : {}) };
+  playAmbient();
   forgetHeld();
   evaluator.resetForNewSession();
   await shieldForNewSession(presetId, now, goalMin);
@@ -305,13 +307,15 @@ export async function profileChanged(): Promise<void> {
   void narrowShield();
 }
 
+const BACK_TROUBLE = { same: 'backSameWindow', gone: 'backNoWindow', refused: 'backRefused' } as const;
+
 async function takeBack(): Promise<void> {
   answerNudge();
   // The test bubble has the same button, and nowhere to go back to.
   if (!running()) return;
   const went = await returnToWork();
   // The work is another tab of this same browser window, or its window was closed: we can't go there.
-  if (went !== 'done') say({ key: went === 'same' ? 'backSameWindow' : 'backNoWindow' });
+  if (went !== 'done') say({ key: BACK_TROUBLE[went] });
 }
 
 // ---------- Ending ----------

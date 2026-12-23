@@ -10,6 +10,9 @@ export interface Task {
   /** Real focus spent on it, all days together. */
   focusedMs: number;
   sessions: number;
+  /** The last day it was worked on, and how much that day. */
+  workedOn?: string;
+  workedMs?: number;
   doneAt?: number;
   /** The profile and length used the last time. */
   presetId?: string;
@@ -75,15 +78,23 @@ export function moveTask(tasks: Task[], id: string, to: number): Task[] {
   return rest;
 }
 
-/** A session that worked on the task ended: add its real minutes. */
-export function creditTask(tasks: Task[], id: string, focusedMs: number, presetId: string, goalMin: number): Task[] {
+/** A session that worked on the task ended on `day`: add its real minutes. */
+export function creditTask(tasks: Task[], id: string, focusedMs: number, presetId: string, goalMin: number, day: string): Task[] {
+  const more = Math.max(0, focusedMs);
   return edit(tasks, id, (t) => ({
     ...t,
-    focusedMs: t.focusedMs + Math.max(0, focusedMs),
+    focusedMs: t.focusedMs + more,
     sessions: t.sessions + 1,
     presetId,
     goalMin,
+    workedOn: day,
+    workedMs: workedOnDay(t, day) + more,
   }));
+}
+
+/** Focus spent on the task that day (only the last day it was worked on is kept). */
+export function workedOnDay(task: Task, day: string): number {
+  return task.workedOn === day ? (task.workedMs ?? 0) : 0;
 }
 
 /** Deleting the diary: only what is still to do stays, without what it has behind it. */
@@ -115,6 +126,7 @@ export function cleanTasks(raw: unknown, now: number): Task[] {
       status: done ? 'done' : 'open',
       focusedMs: count(t.focusedMs),
       sessions: Math.floor(count(t.sessions)),
+      ...(isDay(t.workedOn) && count(t.workedMs) ? { workedOn: t.workedOn, workedMs: count(t.workedMs) } : {}),
       ...(done ? { doneAt: t.doneAt } : {}),
       ...(typeof t.presetId === 'string' && t.presetId ? { presetId: t.presetId } : {}),
       ...(goalMin >= 1 && goalMin <= 600 ? { goalMin } : {}),

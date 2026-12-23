@@ -103,6 +103,7 @@ export const zh: Record<Key, string> = {
   stillPaused: '再歇一会儿',
   backSameWindow: '你的工作在这个窗口的另一个标签页里。',
   backNoWindow: '我找不到你的工作窗口，是关掉了吗？',
+  backRefused: 'Windows 不让我把它放到最前面。任务栏里闪烁的那个就是。',
 
   petHint: '点一下摸摸它，拖动可以移动，右键有更多选项',
   petMenuOpen: '打开 pop_OUT',
