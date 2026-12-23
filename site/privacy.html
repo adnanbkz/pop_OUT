@@ -181,16 +181,20 @@
 </li>
 <li><strong>Keeps,</strong> in the app's private storage:
 <ul>
-<li>settings, profiles and imported pets (a picture is saved only when you tap <strong>Save pet</strong> or <strong>Use as still pet</strong>; if pop_OUT closes while it saves, the unused picture is deleted the next time pop_OUT starts);
+<li>settings, profiles and imported pets (a picture is saved only when you tap <strong>Bring it</strong>; if pop_OUT closes while it saves, the unused picture is deleted the next time pop_OUT starts);
 </li>
-<li>daily focus history: focus minutes, finished sessions, how many times a shield stepped in, and how many times each app <em>on your Distractions lists</em> (and, in a profile set to <em>Nudge</em>, on its <em>Blocked Apps</em> list) pulled you away; and a summary of your last session (task name, time and counts);
+<li>your tasks of the day: what you wrote, the day, when you finished it, and the time and sessions you gave it;
 </li>
-<li>while a session runs, that session (task, profile, progress, the name of the app in front and the app you allowed once), so it survives Android closing the app or a restart.
+<li>your diary: for each day, focus minutes, finished sessions, how many times a shield stepped in, and the names of the apps the pet asked you about, with how many times. Those can be apps on your Distractions or blocked lists and also apps on none of your lists. And a summary of your last session (task name, time, counts, your answer to &quot;Did you finish it?&quot;, and which stretches were on task, off task or away, without app names);
+</li>
+<li>while a session runs, that session (task, profile, progress, the name of the app in front, the app you allowed once and the apps you said are for the task), so it survives Android closing the app or a restart.
+</li>
+<li>The reason you tap when you stop early only picks the pet's reply: it is not kept.
 </li></ul>
 </li>
-<li><strong>For how long:</strong> the history is kept for 90 days; older days are deleted the next time pop_OUT opens. There is no background job, so if you stop opening the app, they stay on the phone until you open it again or uninstall it. The running session is cleared when it ends.
+<li><strong>For how long:</strong> the diary is kept for 90 days, and a finished task for 7; older ones are deleted the next time pop_OUT opens. A task still to do stays until you finish or delete it. There is no background job, so if you stop opening the app, they stay on the phone until you open it again or uninstall it. The running session is cleared when it ends.
 </li>
-<li><strong>To delete it:</strong> Settings → <strong>Delete focus history</strong> deletes the history and the last session summary from the phone's storage right away, and removes the end-of-session notice if it is still in the notification list. If the phone can't save the change (for example when its storage is full), pop_OUT tells you the history wasn't deleted, so you can try again. Uninstalling deletes everything. Android's cloud backup and the copy to a new phone (device-to-device transfer) are both turned off for pop_OUT, so nothing it keeps leaves the phone.
+<li><strong>To delete it:</strong> Diary → <strong>Delete my diary</strong> deletes all its days, the finished tasks, the time on the ones still to do and the last session summary from the phone's storage right away. The tasks still to do stay on the list; you delete those there. It also removes the end-of-session notice if it is still in the notification list. If the phone can't save the change (for example when its storage is full), pop_OUT tells you the diary wasn't deleted, so you can try again. Uninstalling deletes everything. Android's cloud backup and the copy to a new phone (device-to-device transfer) are both turned off for pop_OUT, so nothing it keeps leaves the phone.
 </li>
 <li><strong>Permissions:</strong>
 <ul>
@@ -400,16 +404,20 @@
 </li>
 <li><strong>Guarda,</strong> en el almacenamiento privado de la app:
 <ul>
-<li>ajustes, perfiles y mascotas importadas (una imagen solo se guarda cuando tocas <strong>Guardar mascota</strong> o <strong>Usar como mascota quieta</strong>; si pop_OUT se cierra mientras la guarda, la imagen sin usar se borra la próxima vez que se abre pop_OUT);
+<li>ajustes, perfiles y mascotas importadas (una imagen solo se guarda cuando tocas <strong>Traerla</strong>; si pop_OUT se cierra mientras la guarda, la imagen sin usar se borra la próxima vez que se abre pop_OUT);
 </li>
-<li>historial diario de foco: minutos de foco, sesiones terminadas, cuántas veces actuó un escudo y cuántas veces te distrajo cada app <em>de tus listas de Distracciones</em> (y, en un perfil con <em>Aviso</em>, de su lista de <em>Apps Bloqueadas</em>); y un resumen de tu última sesión (tarea, tiempo y recuentos);
+<li>tus tareas del día: lo que escribiste, el día, cuándo la terminaste, y el tiempo y las sesiones que le dedicaste;
 </li>
-<li>mientras hay una sesión en curso, esa sesión (tarea, perfil, progreso, el nombre de la app que está delante y la app que permitiste una vez), para que sobreviva a que Android cierre la app o a un reinicio.
+<li>tu diario: de cada día, los minutos de foco, las sesiones terminadas, cuántas veces actuó un escudo y el nombre de las apps por las que te preguntó la mascota, con cuántas veces. Pueden ser apps de tus listas de distracciones o bloqueadas y también apps que no están en ninguna lista. Y un resumen de tu última sesión (tarea, tiempo, recuentos, tu respuesta a si la terminaste, y qué ratos estuviste en la tarea, fuera de ella o sin el móvil, sin nombres de apps);
+</li>
+<li>mientras hay una sesión en curso, esa sesión (tarea, perfil, progreso, el nombre de la app que está delante, la app que permitiste una vez y las que dijiste que son para la tarea), para que sobreviva a que Android cierre la app o a un reinicio.
+</li>
+<li>El motivo que tocas al dejarlo antes de tiempo solo elige la respuesta de la mascota: no se guarda.
 </li></ul>
 </li>
-<li><strong>Durante cuánto tiempo:</strong> el historial se guarda 90 días; los días más antiguos se borran la próxima vez que abres pop_OUT. No hay ninguna tarea en segundo plano, así que si dejas de abrir la app, se quedan en el teléfono hasta que la vuelvas a abrir o la desinstales. La sesión en curso se borra al terminar.
+<li><strong>Durante cuánto tiempo:</strong> el diario se guarda 90 días, y una tarea terminada, 7; lo más antiguo se borra la próxima vez que abres pop_OUT. Una tarea pendiente se queda hasta que la terminas o la borras. No hay ninguna tarea en segundo plano, así que si dejas de abrir la app, se quedan en el teléfono hasta que la vuelvas a abrir o la desinstales. La sesión en curso se borra al terminar.
 </li>
-<li><strong>Para borrarlo:</strong> Ajustes → <strong>Borrar historial de foco</strong> borra al momento del almacenamiento del teléfono el historial y el resumen de la última sesión, y quita el aviso de fin de sesión si sigue en la lista de notificaciones. Si el teléfono no puede guardar el cambio (por ejemplo, con el almacenamiento lleno), pop_OUT te dice que el historial no se borró, para que lo vuelvas a intentar. Al desinstalar se borra todo. La copia de seguridad en la nube de Android y la copia a un teléfono nuevo (transferencia entre dispositivos) están desactivadas para pop_OUT, así que nada de lo que guarda sale del teléfono.
+<li><strong>Para borrarlo:</strong> Diario → <strong>Borrar mi diario</strong> borra al momento del almacenamiento del teléfono todos sus días, las tareas terminadas, el tiempo de las pendientes y el resumen de la última sesión. Las tareas pendientes siguen en la lista; esas se borran allí. También quita el aviso de fin de sesión si sigue en la lista de notificaciones. Si el teléfono no puede guardar el cambio (por ejemplo, con el almacenamiento lleno), pop_OUT te dice que el diario no se borró, para que lo vuelvas a intentar. Al desinstalar se borra todo. La copia de seguridad en la nube de Android y la copia a un teléfono nuevo (transferencia entre dispositivos) están desactivadas para pop_OUT, así que nada de lo que guarda sale del teléfono.
 </li>
 <li><strong>Permisos:</strong>
 <ul>
