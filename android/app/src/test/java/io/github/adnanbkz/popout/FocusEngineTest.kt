@@ -158,6 +158,21 @@ class FocusEngineTest {
     }
 
     @Test
+    fun allowOnceEndsWhenPopOutCanNoLongerSeeApps() {
+        // Without Usage Access nobody sees the user leave the app: kept, the network shield would
+        // leave it out for the rest of the session.
+        val granted = FocusEngine.allowOnce(
+            FocusEngine.startSession("Code", preset.id, durationMin = 25, now = at(0L)), tiktok
+        )
+        for (nowMs in listOf(5_000L, 300_000L)) {
+            val blind = FocusEngine.evaluateTick(
+                granted, preset, settings, "Pip", null, null, true, at(nowMs), tracking = false
+            )
+            assertEquals(null, blind.session.allowOncePkg)
+        }
+    }
+
+    @Test
     fun breakSuppressesNudgesAndFocusBanking() {
         var session = FocusEngine.startSession("Read", preset.id, durationMin = 25, now = at(0L))
         session = FocusEngine.startBreak(session, now = at(5_000L), breakMinutes = 5)

@@ -422,7 +422,10 @@ object FocusEngine {
                 )
             }
             return TickResult(
-                session = paused.copy(tracking = tracking),
+                session = paused.copy(
+                    tracking = tracking,
+                    allowOncePkg = paused.allowOncePkg.takeIf { tracking }
+                ),
                 effects = listOfNotNull(breakOver?.let { TickEffect.BreakOver(it) }),
                 addedFocusedSec = 0
             )
@@ -434,7 +437,9 @@ object FocusEngine {
         // "Allow once" can be granted while another app is in front (the pet's button over pop_OUT,
         // where App Shield sent the user), so it waits for the user to open that app. It ends only
         // when they leave it, below.
-        var allowOnce = session.allowOncePkg?.lowercase()
+        // Without Usage Access nobody would see them leave: it ends now, or the network shield
+        // would leave that app out for the rest of the session.
+        var allowOnce = session.allowOncePkg?.lowercase()?.takeIf { tracking }
         var offSince = session.offTaskSinceElapsedMs
         var detour = if (tracking) session.detour else Detour()
         var onTaskMs = 0L

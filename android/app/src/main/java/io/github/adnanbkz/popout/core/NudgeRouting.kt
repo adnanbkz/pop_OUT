@@ -15,7 +15,8 @@ enum class ServiceAction {
  * - A nudge goes to a notification when the pet is turned off or can't be drawn.
  * - App Shield brings pop_OUT to the front. Android only lets an app in the background open a
  *   screen when it may draw over other apps; without that permission the launch is blocked
- *   silently, so a notification goes out instead.
+ *   silently, so a notification goes out instead. On a locked phone pop_OUT opens behind the lock
+ *   screen, so it takes a notification too.
  * - The end of a break is said by the pet if the user can see it. On a break the phone is often
  *   lying around with the screen off or locked, and then it takes a notification.
  * - The end of a session is always announced.
@@ -33,7 +34,10 @@ object NudgeRouting {
             is TickEffect.ShowOverlay ->
                 if (petEnabled && canDrawOverlays) emptySet() else setOf(ServiceAction.NOTIFY)
             is TickEffect.EnforceAppShield ->
-                if (canDrawOverlays) setOf(ServiceAction.BRING_TO_FRONT) else setOf(ServiceAction.NOTIFY)
+                buildSet {
+                    if (canDrawOverlays) add(ServiceAction.BRING_TO_FRONT)
+                    if (!canDrawOverlays || !screenOn) add(ServiceAction.NOTIFY)
+                }
             is TickEffect.BreakOver ->
                 if (petEnabled && canDrawOverlays && screenOn) emptySet() else setOf(ServiceAction.NOTIFY)
             is TickEffect.SessionCompleted -> setOf(ServiceAction.NOTIFY)

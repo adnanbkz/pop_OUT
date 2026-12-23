@@ -310,3 +310,29 @@ test('a saved language this version does not know is replaced by a supported one
   await fake.chrome.storage.local.set({ settings: { lang: 'ar' } });
   assert.equal((await storage.getSettings()).lang, 'ar');
 });
+
+// "Café" and "Cafe" make the same id, and so do all names made only of emoji: importing the second
+// one threw the first away.
+test('a new pet never replaces another one whose name makes the same id', async () => {
+  useFake();
+  const names = ['Cafe', 'Café', '🦊', '🐼', 'pip'];
+  for (const name of names) await storage.addCustomPet(pet(name));
+  const mine = async () => (await storage.getPets()).filter((p) => !p.builtin);
+  assert.deepEqual((await mine()).map((p) => p.manifest.name), names);
+  assert.equal(new Set((await mine()).map((p) => p.manifest.id)).size, names.length);
+
+  // The same pet again is an update, in the place it had, whatever id it got the first time.
+  const before = (await mine()).find((p) => p.manifest.name === 'Café')!;
+  const accentApart = 'Cafe\u0301';
+  await storage.addCustomPet({ ...pet(accentApart), sheetUrl: picture('Z') });
+  const after = (await mine()).filter((p) => p.manifest.id === before.manifest.id);
+  assert.equal((await mine()).length, names.length);
+  assert.equal(after[0].sheetUrl, picture('Z'));
+});
+
+test('two imports at the same moment do not take the same id', async () => {
+  useFake();
+  await Promise.all(['Cafe', 'Café', 'CAFÉ'].map((name) => storage.addCustomPet(pet(name))));
+  const mine = (await storage.getPets()).filter((p) => !p.builtin);
+  assert.deepEqual(mine.map((p) => p.manifest.name).sort(), ['CAFÉ', 'Cafe', 'Café'].sort());
+});

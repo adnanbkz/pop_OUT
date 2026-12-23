@@ -29,6 +29,19 @@ class NudgeRoutingTest {
     }
 
     @Test
+    fun onALockedPhoneAppShieldAlsoSendsANotification() {
+        // pop_OUT opens behind the lock screen, and this may also be the news that a break is over.
+        assertEquals(
+            setOf(ServiceAction.BRING_TO_FRONT, ServiceAction.NOTIFY),
+            NudgeRouting.actionsFor(shield, petEnabled = true, canDrawOverlays = true, screenOn = false)
+        )
+        assertEquals(
+            setOf(ServiceAction.NOTIFY),
+            NudgeRouting.actionsFor(shield, petEnabled = true, canDrawOverlays = false, screenOn = false)
+        )
+    }
+
+    @Test
     fun appShieldWithOverlayPermissionBringsPopOutToTheFront() {
         // Allowed by Android because pop_OUT may draw over other apps, even with the pet off.
         for (petEnabled in listOf(true, false)) {

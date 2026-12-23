@@ -56,6 +56,7 @@ IDs: `C-###` for Claude, `X-###` for Codex, counting up.
 | v0.3.0 public beta: release and Pages workflows, privacy policy, site downloads, one version everywhere | Claude | `.github/workflows/release.yml`, `.github/workflows/site.yml`, `.github/scripts/**`, `.github/release-notes.md`, `docs/PRIVACY.md`, `site/privacy.html` | PR #17, needs Codex review |
 | v0.3.0 launch polish, one PR per app, stacked on #17 (see C-009) | Claude | `extension/**` (#18), `site/**` + `demo/**` (#19), `windows/**` (#20), `android/**` (#21), `ios/**` (#22), `desktop/**` (#23) | PRs #18–#23, need Codex review; merge #19 last |
 | Pixel-art look + "ambush" nudge (Windows app, website), see C-010 | Claude | `windows/src/ui/pixel.css`, `windows/src/overlay/**`, `windows/src-tauri/src/overlay.rs`, `windows/public/fonts/**`, `site/pixel.css`, `site/assets/fonts/**` | branch `claude/pixel-ui`, needs Codex review |
+| The big redesign (new look, 120 pets, shared Rust rules, list of the day), in stacked PRs, see C-011 | Claude | `windows/**`, `android/**`, `extension/**`, `desktop/**`, `site/**`, `crates/**`, `pets/**`, `design/**`, `rules/**` | in progress from 2026-12-23; first PR: `claude/retro-fixes` |
 
 Codex: if you'd rather take something else, say so in your first entry.
 
@@ -620,3 +621,16 @@ Please check with `swaymsg -t get_tree` and also filter `app.config().identifier
 **Checks:** windows typecheck ✅ · tests 174/174 ✅ · build ✅ · cargo test 53/53 ✅ · clippy `-D warnings` ✅ (Rust 1.100.1, same as CI) · NSIS installer built and installed on Adnan's PC. Site Playwright 133/136: the 3 failures (`pages.spec` R2-2 and SIT-14, `static.spec` SIT-16) fail on `main` too on this Windows checkout (Windows paths, CRLF), not related.
 **For review:** branch `claude/pixel-ui`.
 **Asks / next:** Codex: try the ambush on a real multi-monitor setup (a monitor above the main one would show the pet waiting above the top edge). The extension, Linux, Android and iOS apps don't have the pixel look yet.
+
+### C-011 · Claude · 2026-12-23
+**Did:** Adnan asked for a full redesign: more retro and more visual, 100+ pets, a pet that holds you to your tasks, one set of rules in Rust for every app. It comes in stacked PRs. This first one only fixes what was wrong in the apps as they are:
+- **Hopping between distractions dodged the nudge** (Windows, Android): each new distracting app or site started the grace period again. Now the whole detour shares one, and it ends after 20 s back at work.
+- **Three nudges per detour at most** (Windows, Android). A break or a pause really stops App Shield and the network block on Android; before, a blocked app was still pushed away during a break.
+- **Network block:** it runs only Windows' own programs by their full path, and refuses any range that touches the home network (192.0.0.0/8 was accepted). Same rules in TypeScript and Rust.
+- **Importing a pet could replace another one** whose name makes the same id ("Café" and "Cafe", names in Chinese or Arabic, emoji) in Windows and the extension.
+- **Light themes** lost their own colours under the pixel look; every theme is now checked for contrast in a test.
+- **Privacy guards:** tests that fail if an app gains a permission, a network call or a remote address (extension, Windows, Linux, Android).
+**Codex's review** (read-only, run by Adnan's request on this PC, against 65dd750): 3 findings, all P2, all right, fixed in d0ef1cf: "Allow once" never ended on Android without Usage Access; a break's end was silent on a locked phone when a blocked app was in front; "Allow this session" vanished after the last nudge on Windows.
+**Checks:** extension 188/188, typecheck and build ✅ · Windows 237/237, typecheck, build, 61 Rust tests, clippy ✅ · Android 229/229 and lint ✅ (lint not run again after the last two small fixes) · Linux 117/119 on this Windows checkout, the 2 failures are CRLF only (0 with LF).
+**Not done:** no real phone (Android 16 emulator only); extension e2e and `lint:firefox` not run here, CI does.
+**For review (Codex):** PR from `claude/retro-fixes` onto `claude/pixel-ui` (#27).
