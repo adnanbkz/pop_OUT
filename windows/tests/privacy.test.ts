@@ -40,7 +40,9 @@ const CSP: Record<string, string[]> = {
   // Imported pets are data: pictures. Nothing uses blob: today; it can only name data already in the app.
   'img-src': ["'self'", 'data:', 'blob:'],
   'font-src': ["'self'"], // the pixel fonts packaged with the app
-  'connect-src': ["'self'"], // the pets and what they say, packaged with the app
+  // The pets and what they say, packaged with the app, and Tauri's own channel between the window and the
+  // app's Rust part: a made-up address that WebView2 answers inside the app and never leaves it.
+  'connect-src': ["'self'", 'ipc:', 'http://ipc.localhost'],
 };
 
 /** What the windows may ask Tauri for, besides the app's own commands. */
@@ -371,7 +373,7 @@ test('the settings guard catches a looser policy, a remote page and an updater',
     return configProblems(conf);
   };
   const withCsp = (from: string, to: string) => change((c) => (c.app.security.csp = c.app.security.csp.replace(from, to)));
-  assert.deepEqual(withCsp("connect-src 'self'", "connect-src 'self' https://example.com"), ["csp connect-src: 'self' https://example.com"]);
+  assert.deepEqual(withCsp('http://ipc.localhost', 'http://ipc.localhost https://example.com'), ["csp connect-src: 'self' ipc: http://ipc.localhost https://example.com"]);
   assert.deepEqual(withCsp("'wasm-unsafe-eval'", "'wasm-unsafe-eval' 'unsafe-eval'"), ["csp script-src: 'self' 'wasm-unsafe-eval' 'unsafe-eval'"]);
   assert.deepEqual(withCsp("default-src 'none'; ", ''), ['csp default-src: missing']);
   assert.deepEqual(withCsp("default-src 'none'", "default-src 'none'; frame-src https:"), ['csp frame-src: https:']);

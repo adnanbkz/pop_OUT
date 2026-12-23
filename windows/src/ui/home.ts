@@ -14,6 +14,7 @@ import { pickLine, type SharedPool, type VoicePool } from '../shared/brain.ts';
 import type { Key } from '../shared/i18n.ts';
 import { fmtClock } from '../shared/petsync.ts';
 import { playChime } from '../shared/sound.ts';
+import { reasonToSpeak } from '../shared/speech.ts';
 import type { AmbientSound, Session, Task } from '../shared/types.ts';
 import { app, currentPet, drawWith, lang, minutes, persist, persistForgetting, resolvedTheme, running, say, tr } from './app-state.ts';
 import { clipFor, watchPlayer } from './bubbles.ts';
@@ -265,8 +266,7 @@ function during(session: Session): HTMLElement[] {
     clockText,
     h('span', {}, paused ? tr('status_paused') : tr('leftOf', { min: session.goalMin })),
   );
-  // Between two windows it goes on as it was.
-  const why = session.status === 'neutral' ? speech.why || 'focus' : session.status;
+  const why = reasonToSpeak(session.status, speech.why);
   const words = key ? tr(key) : line(session.focusedMs < 60_000 ? 'start' : 'working', { ...session, minutes: session.goalMin });
   return [
     scene(why, words, { live: session.status === 'neutral' ? 'work' : clipFor(session) }, clock),
