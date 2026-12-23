@@ -64,14 +64,14 @@
 </li>
 <li>your list of the day: each task as you typed it, its day, whether it is done, the focus minutes and sessions it took, and the profile and length last used with it. A finished task is deleted by itself after 7 days; one still to do stays until you finish it or take it off the list;
 </li>
-<li>the session in progress: task name, goal and time, how much of it belongs to each day, which profile it uses and a copy of that profile's lists, so it keeps working if you delete the profile. While it runs, it also keeps the names of the distracting sites you open and how many times, so the pet can point out a site you keep going back to; the sites you allowed for this session only; and which tab you last worked in (its number only, never what's in it), for &quot;Take me back&quot;;
+<li>the session in progress: task name, goal and time, how much of it belongs to each day, which profile it uses and a copy of that profile's lists, so it keeps working if you delete the profile. While it runs, it also keeps the names of the distracting sites you open and how many times, so the pet can point out a site you keep going back to; how long you have been off the task and how many reminders you got; the sites you allowed for this session only; and two tabs (their numbers only, never what's in them): the one you last worked in, for &quot;Take me back&quot;, and the one where the pet is waiting for an answer, with the site it asks about, to take the question away when it no longer makes sense;
 </li>
 <li>daily totals for the diary: focus time, sessions, goals reached, reminders and comebacks. Numbers only, never site names or tasks.
 </li>
 <li>When you stop a task, the pet asks why. Your answer only chooses what it replies: it is not kept anywhere.
 </li></ul>
 </li>
-<li><strong>For how long:</strong> the names of the distracting sites, the sites allowed for the session and the work tab are deleted when you reach the goal or stop. Stopping deletes the whole session; a finished one, with its copy of the profile's lists, is deleted when you answer &quot;Did you finish it?&quot;, when you start a new session or the next time the browser starts. Daily totals are kept for 14 days; older days are dropped when the browser starts or the extension updates, when you open the popup, and when a session is added to the totals.
+<li><strong>For how long:</strong> the names of the distracting sites, the sites allowed for the session and the two tabs are deleted when you reach the goal or stop. Stopping deletes the whole session; a finished one, with its copy of the profile's lists, is deleted when you answer &quot;Did you finish it?&quot;, when you start a new session or the next time the browser starts. Daily totals are kept for 14 days; older days are dropped when the browser starts or the extension updates, when you open the popup, and when a session is added to the totals.
 </li>
 <li><strong>To delete it:</strong> Settings → Diary → <strong>Delete my diary</strong> deletes the daily totals, the finished tasks and the minutes the running session had so far. Deleting a profile also removes its name from your tasks. Removing the extension deletes everything it saved.
 </li>
@@ -85,7 +85,7 @@
 </li>
 <li><em>Notifications</em>: a message when the pet can't be drawn on a page, or when you reach your goal or a milestone while the browser is in the background.
 </li>
-<li><em>Scripting</em>: to put the pet's small script into the page you're on when it pops out. That script only draws the pet and its bubble, and listens for Esc to close it; it doesn't read what's on the page.
+<li><em>Scripting</em>: to put the pet's small script into the page you're on when it pops out. That script only draws the pet and its bubble, listens for Esc to close it, and asks the browser whether something on the page is covering it: while it is, its answers don't count, so that a page can't trick you into giving one. Chrome and Edge can tell. In a browser that can't, like Firefox, the bubble leaves out the buttons that end the session or change a profile: those are in the window that opens from the pop_OUT icon. The script doesn't read what's on the page.
 </li>
 <li><em>Storage</em>: to keep the data above on your device.
 </li></ul>
@@ -119,7 +119,7 @@
 </li></ul>
 <p>Microsoft Edge WebView2, which draws the app's window, keeps its own working files in <code>%LOCALAPPDATA%\io.github.adnanbkz.popout</code>.</p>
 </li>
-<li><strong>For how long:</strong> statistics cover the last 60 days on which you focused; older days are dropped. <code>session.json</code> is deleted when the session ends. If pop_OUT next opens more than an hour after the session was last saved, the session is added to your statistics and the file is deleted. A leftover <code>session.json</code> with nothing to resume (a session already added, or a finished one) is deleted when pop_OUT opens. The note of the block is deleted when the block is removed. <code>state.json.bak</code> is replaced at every save that finds a readable <code>state.json</code>. A damaged file kept aside stays until you use <strong>Reset local history</strong> or delete it yourself. If saving <code>state.json</code>, <code>session.json</code> or the note of the block (<code>shield_receipt.json</code>) fails or is cut short, its temporary file (<code>….tmp</code>) is deleted right away, or the next time pop_OUT opens.
+<li><strong>For how long:</strong> statistics cover the last 60 days on which you focused; older days are dropped. <code>session.json</code> is deleted when the session ends. If pop_OUT next opens more than an hour after the session was last saved, the session is added to your statistics and the file is deleted. A leftover <code>session.json</code> with nothing to resume (a session already added, or a finished one) is deleted when pop_OUT opens. The note of the block is deleted when the block is removed. <code>state.json.bak</code> is replaced at every save that finds a readable <code>state.json</code>. A damaged file kept aside stays until you use <strong>Delete my diary</strong> or delete it yourself. If saving <code>state.json</code>, <code>session.json</code> or the note of the block (<code>shield_receipt.json</code>) fails or is cut short, its temporary file (<code>….tmp</code>) is deleted right away, or the next time pop_OUT opens.
 </li>
 <li><strong>Never saved:</strong> the reason you pick when you stop a session early. It only decides what the pet answers.
 </li>
@@ -187,14 +187,14 @@
 </li>
 <li>your diary: for each day, focus minutes, finished sessions, how many times a shield stepped in, and the names of the apps the pet asked you about, with how many times. Those can be apps on your Distractions or blocked lists and also apps on none of your lists. And a summary of your last session (task name, time, counts, your answer to &quot;Did you finish it?&quot;, and which stretches were on task, off task or away, without app names);
 </li>
-<li>while a session runs, that session (task, profile, progress, the name of the app in front, the app you allowed once and the apps you said are for the task), so it survives Android closing the app or a restart.
+<li>while a session runs, that session (task, profile, progress, the minutes of each day, the name of the app in front, the app you allowed once and the apps you said are for the task), so it survives Android closing the app or a restart.
 </li>
 <li>The reason you tap when you stop early only picks the pet's reply: it is not kept.
 </li></ul>
 </li>
-<li><strong>For how long:</strong> the diary is kept for 90 days, and a finished task for 7; older ones are deleted the next time pop_OUT opens. A task still to do stays until you finish or delete it. There is no background job, so if you stop opening the app, they stay on the phone until you open it again or uninstall it. The running session is cleared when it ends.
+<li><strong>For how long:</strong> the diary, with the last session summary, is kept for 90 days, and a finished task for 7; older ones are deleted the next time you open pop_OUT or come back to it. A task still to do stays until you finish or delete it. There is no background job, so if you stop opening the app, they stay on the phone until you open it again or uninstall it. The running session is cleared when it ends.
 </li>
-<li><strong>To delete it:</strong> Diary → <strong>Delete my diary</strong> deletes all its days, the finished tasks, the time on the ones still to do and the last session summary from the phone's storage right away. The tasks still to do stay on the list; you delete those there. It also removes the end-of-session notice if it is still in the notification list. If the phone can't save the change (for example when its storage is full), pop_OUT tells you the diary wasn't deleted, so you can try again. Uninstalling deletes everything. Android's cloud backup and the copy to a new phone (device-to-device transfer) are both turned off for pop_OUT, so nothing it keeps leaves the phone.
+<li><strong>To delete it:</strong> Diary → <strong>Delete my diary</strong> deletes all its days, the finished tasks, the time on the ones still to do, the last session summary and what the running session had so far (its minutes, counts and stretches) from the phone's storage right away. That session goes on, so how far its clock has got stays until it ends. The tasks still to do stay on the list; you delete those there. It also removes the end-of-session notice if it is still in the notification list. If the phone can't save the change (for example when its storage is full), pop_OUT tells you the diary wasn't deleted, so you can try again. Uninstalling deletes everything. Android's cloud backup and the copy to a new phone (device-to-device transfer) are both turned off for pop_OUT, so nothing it keeps leaves the phone.
 </li>
 <li><strong>Permissions:</strong>
 <ul>
@@ -250,7 +250,7 @@
 <ul>
 <li><strong>Stores.</strong> The Chrome Web Store, Firefox Add-ons, Google Play and the App Store have their own privacy policies.
 </li>
-<li><strong>Windows installer.</strong> If your PC doesn't have Microsoft Edge WebView2, the installer downloads it from Microsoft. The app itself never goes online, and it starts WebView2 with its online checks and its own updates turned off.
+<li><strong>Windows installer.</strong> If your PC doesn't have Microsoft Edge WebView2, the installer downloads it from Microsoft. The app itself never goes online, and it starts WebView2 with its network closed: left alone, WebView2 asks Microsoft for its settings and its updates.
 </li>
 <li><strong>Your system.</strong> Notifications are shown by your operating system, which may keep them in its notification list. Backups you make of your device (for example an iCloud backup of your iPhone, or a backup tool on your computer) can include pop_OUT's files, like any app's data.
 </li></ul>
@@ -287,14 +287,14 @@
 </li>
 <li>tu lista del día: cada tarea como la escribiste, su día, si está hecha, los minutos de foco y las sesiones que llevó, y el perfil y la duración que usaste con ella la última vez. Una tarea hecha se borra sola a los 7 días; una pendiente se queda hasta que la acabas o la quitas de la lista;
 </li>
-<li>la sesión en curso: tarea, objetivo y tiempo, cuánto de ese tiempo es de cada día, qué perfil usa y una copia de las listas de ese perfil, para que siga funcionando si borras el perfil. Mientras dura, también guarda los nombres de las webs que te distraen y cuántas veces las abres, para que la mascota te avise de una a la que vuelves una y otra vez; las webs que permitiste solo para esta sesión; y en qué pestaña trabajaste por última vez (solo su número, nunca lo que contiene), para «Llévame de vuelta»;
+<li>la sesión en curso: tarea, objetivo y tiempo, cuánto de ese tiempo es de cada día, qué perfil usa y una copia de las listas de ese perfil, para que siga funcionando si borras el perfil. Mientras dura, también guarda los nombres de las webs que te distraen y cuántas veces las abres, para que la mascota te avise de una a la que vuelves una y otra vez; cuánto llevas fuera de la tarea y cuántos avisos ha habido; las webs que permitiste solo para esta sesión; y dos pestañas (solo sus números, nunca lo que contienen): la última en la que trabajaste, para «Llévame de vuelta», y aquella en la que la mascota espera una respuesta, con la web por la que pregunta, para quitar la pregunta cuando ya no tiene sentido;
 </li>
 <li>totales diarios para el diario: tiempo de foco, sesiones, objetivos cumplidos, avisos y regresos. Solo números, nunca nombres de webs ni tareas.
 </li>
 <li>Cuando dejas una tarea, la mascota pregunta por qué. Tu respuesta solo elige lo que ella contesta: no se guarda en ningún sitio.
 </li></ul>
 </li>
-<li><strong>Durante cuánto tiempo:</strong> los nombres de las webs que te distraen, las webs permitidas en la sesión y la pestaña de trabajo se borran al cumplir el objetivo o al parar. Al parar se borra toda la sesión; una terminada, con su copia de las listas del perfil, se borra cuando respondes a «¿Has acabado?», cuando empiezas otra sesión o la próxima vez que se abre el navegador. Los totales diarios se guardan 14 días; los días más antiguos se borran al abrir el navegador o actualizarse la extensión, al abrir el popup y cuando una sesión se suma a los totales.
+<li><strong>Durante cuánto tiempo:</strong> los nombres de las webs que te distraen, las webs permitidas en la sesión y las dos pestañas se borran al cumplir el objetivo o al parar. Al parar se borra toda la sesión; una terminada, con su copia de las listas del perfil, se borra cuando respondes a «¿Has acabado?», cuando empiezas otra sesión o la próxima vez que se abre el navegador. Los totales diarios se guardan 14 días; los días más antiguos se borran al abrir el navegador o actualizarse la extensión, al abrir el popup y cuando una sesión se suma a los totales.
 </li>
 <li><strong>Para borrarlo:</strong> Ajustes → Diario → <strong>Borrar mi diario</strong> borra los totales diarios, las tareas hechas y los minutos que llevaba la sesión en curso. Al borrar un perfil, su nombre desaparece también de tus tareas. Al quitar la extensión se borra todo lo que guardó.
 </li>
@@ -308,7 +308,7 @@
 </li>
 <li><em>Notificaciones</em>: un mensaje cuando la mascota no se puede dibujar en una página, o cuando cumples el objetivo o un hito con el navegador en segundo plano.
 </li>
-<li><em>Scripting</em>: para poner el pequeño script de la mascota en la página en la que estás cuando aparece. Ese script solo dibuja la mascota y su bocadillo, y escucha la tecla Esc para cerrarlo; no lee lo que hay en la página.
+<li><em>Scripting</em>: para poner el pequeño script de la mascota en la página en la que estás cuando aparece. Ese script solo dibuja la mascota y su bocadillo, escucha la tecla Esc para cerrarlo y pregunta al navegador si algo de la página lo está tapando: mientras lo tape, sus respuestas no cuentan, para que una página no pueda engañarte y hacerte dar una. Chrome y Edge pueden saberlo. En un navegador que no puede, como Firefox, el bocadillo no lleva los botones que terminan la sesión o cambian un perfil: esos están en la ventana que se abre con el icono de pop_OUT. El script no lee lo que hay en la página.
 </li>
 <li><em>Almacenamiento</em>: para guardar en tu dispositivo los datos de arriba.
 </li></ul>
@@ -342,7 +342,7 @@
 </li></ul>
 <p>Microsoft Edge WebView2, que dibuja la ventana de la app, guarda sus propios archivos de trabajo en <code>%LOCALAPPDATA%\io.github.adnanbkz.popout</code>.</p>
 </li>
-<li><strong>Durante cuánto tiempo:</strong> las estadísticas cubren los últimos 60 días en los que te concentraste; los días más antiguos se borran. <code>session.json</code> se borra al terminar la sesión. Si pop_OUT se vuelve a abrir más de una hora después de guardar la sesión por última vez, la sesión se suma a tus estadísticas y el archivo se borra. Un <code>session.json</code> sobrante sin nada que retomar (una sesión ya sumada o una terminada) se borra al abrir pop_OUT. La nota del bloqueo se borra al quitar el bloqueo. <code>state.json.bak</code> se reemplaza en cada guardado que encuentra un <code>state.json</code> legible. Un archivo dañado apartado se queda hasta que uses <strong>Reiniciar historial local</strong> o lo borres tú. Si guardar <code>state.json</code>, <code>session.json</code> o la nota del bloqueo (<code>shield_receipt.json</code>) falla o se interrumpe, su archivo temporal (<code>….tmp</code>) se borra al momento, o la próxima vez que se abre pop_OUT.
+<li><strong>Durante cuánto tiempo:</strong> las estadísticas cubren los últimos 60 días en los que te concentraste; los días más antiguos se borran. <code>session.json</code> se borra al terminar la sesión. Si pop_OUT se vuelve a abrir más de una hora después de guardar la sesión por última vez, la sesión se suma a tus estadísticas y el archivo se borra. Un <code>session.json</code> sobrante sin nada que retomar (una sesión ya sumada o una terminada) se borra al abrir pop_OUT. La nota del bloqueo se borra al quitar el bloqueo. <code>state.json.bak</code> se reemplaza en cada guardado que encuentra un <code>state.json</code> legible. Un archivo dañado apartado se queda hasta que uses <strong>Borrar mi diario</strong> o lo borres tú. Si guardar <code>state.json</code>, <code>session.json</code> o la nota del bloqueo (<code>shield_receipt.json</code>) falla o se interrumpe, su archivo temporal (<code>….tmp</code>) se borra al momento, o la próxima vez que se abre pop_OUT.
 </li>
 <li><strong>Nunca se guarda:</strong> el motivo que eliges al dejar una sesión antes de tiempo. Solo decide qué te contesta la mascota.
 </li>
@@ -410,14 +410,14 @@
 </li>
 <li>tu diario: de cada día, los minutos de foco, las sesiones terminadas, cuántas veces actuó un escudo y el nombre de las apps por las que te preguntó la mascota, con cuántas veces. Pueden ser apps de tus listas de distracciones o bloqueadas y también apps que no están en ninguna lista. Y un resumen de tu última sesión (tarea, tiempo, recuentos, tu respuesta a si la terminaste, y qué ratos estuviste en la tarea, fuera de ella o sin el móvil, sin nombres de apps);
 </li>
-<li>mientras hay una sesión en curso, esa sesión (tarea, perfil, progreso, el nombre de la app que está delante, la app que permitiste una vez y las que dijiste que son para la tarea), para que sobreviva a que Android cierre la app o a un reinicio.
+<li>mientras hay una sesión en curso, esa sesión (tarea, perfil, progreso, los minutos de cada día, el nombre de la app que está delante, la app que permitiste una vez y las que dijiste que son para la tarea), para que sobreviva a que Android cierre la app o a un reinicio.
 </li>
 <li>El motivo que tocas al dejarlo antes de tiempo solo elige la respuesta de la mascota: no se guarda.
 </li></ul>
 </li>
-<li><strong>Durante cuánto tiempo:</strong> el diario se guarda 90 días, y una tarea terminada, 7; lo más antiguo se borra la próxima vez que abres pop_OUT. Una tarea pendiente se queda hasta que la terminas o la borras. No hay ninguna tarea en segundo plano, así que si dejas de abrir la app, se quedan en el teléfono hasta que la vuelvas a abrir o la desinstales. La sesión en curso se borra al terminar.
+<li><strong>Durante cuánto tiempo:</strong> el diario, con el resumen de la última sesión, se guarda 90 días, y una tarea terminada, 7; lo más antiguo se borra la próxima vez que abres pop_OUT o vuelves a él. Una tarea pendiente se queda hasta que la terminas o la borras. No hay ninguna tarea en segundo plano, así que si dejas de abrir la app, se quedan en el teléfono hasta que la vuelvas a abrir o la desinstales. La sesión en curso se borra al terminar.
 </li>
-<li><strong>Para borrarlo:</strong> Diario → <strong>Borrar mi diario</strong> borra al momento del almacenamiento del teléfono todos sus días, las tareas terminadas, el tiempo de las pendientes y el resumen de la última sesión. Las tareas pendientes siguen en la lista; esas se borran allí. También quita el aviso de fin de sesión si sigue en la lista de notificaciones. Si el teléfono no puede guardar el cambio (por ejemplo, con el almacenamiento lleno), pop_OUT te dice que el diario no se borró, para que lo vuelvas a intentar. Al desinstalar se borra todo. La copia de seguridad en la nube de Android y la copia a un teléfono nuevo (transferencia entre dispositivos) están desactivadas para pop_OUT, así que nada de lo que guarda sale del teléfono.
+<li><strong>Para borrarlo:</strong> Diario → <strong>Borrar mi diario</strong> borra al momento del almacenamiento del teléfono todos sus días, las tareas terminadas, el tiempo de las pendientes, el resumen de la última sesión y lo que llevaba la sesión en curso (sus minutos, recuentos y ratos). Esa sesión sigue, así que por dónde va su reloj se queda hasta que termina. Las tareas pendientes siguen en la lista; esas se borran allí. También quita el aviso de fin de sesión si sigue en la lista de notificaciones. Si el teléfono no puede guardar el cambio (por ejemplo, con el almacenamiento lleno), pop_OUT te dice que el diario no se borró, para que lo vuelvas a intentar. Al desinstalar se borra todo. La copia de seguridad en la nube de Android y la copia a un teléfono nuevo (transferencia entre dispositivos) están desactivadas para pop_OUT, así que nada de lo que guarda sale del teléfono.
 </li>
 <li><strong>Permisos:</strong>
 <ul>
@@ -473,7 +473,7 @@
 <ul>
 <li><strong>Tiendas.</strong> Chrome Web Store, Firefox Add-ons, Google Play y App Store tienen sus propias políticas de privacidad.
 </li>
-<li><strong>Instalador de Windows.</strong> Si tu PC no tiene Microsoft Edge WebView2, el instalador lo descarga de Microsoft. La app nunca se conecta a internet, y arranca WebView2 con sus comprobaciones en línea y sus propias actualizaciones desactivadas.
+<li><strong>Instalador de Windows.</strong> Si tu PC no tiene Microsoft Edge WebView2, el instalador lo descarga de Microsoft. La app nunca se conecta a internet, y arranca WebView2 con la red cerrada: por su cuenta, WebView2 pide a Microsoft su configuración y sus actualizaciones.
 </li>
 <li><strong>Tu sistema.</strong> Las notificaciones las muestra tu sistema operativo, que puede guardarlas en su lista de notificaciones. Las copias de seguridad que hagas de tu dispositivo (por ejemplo, la copia de tu iPhone en iCloud o una herramienta de copias en tu ordenador) pueden incluir los archivos de pop_OUT, como los de cualquier app.
 </li></ul>
