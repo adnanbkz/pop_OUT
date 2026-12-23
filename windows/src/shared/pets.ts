@@ -38,22 +38,83 @@ export function safeFps(fps: unknown): number {
   return Math.min(MAX_FPS, Math.max(1, n));
 }
 
-export function slug(name: string): string {
-  return (
-    name
-      .toLowerCase()
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-|-$/g, '') || 'pet'
-  );
+/** The same name typed on another system can store its accents differently; compare it in one form. */
+function plainName(name: string): string {
+  return name.trim().normalize('NFC');
 }
 
-/** Ensure custom pet IDs never collide with built-in IDs ("pip", "pop_miso", "pop_ollie"). */
+/** A short code that is always the same for the same name (FNV-1a). It tells names apart; it hides nothing. */
+function nameCode(name: string): string {
+  const text = plainName(name);
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 0x01000193);
+  return (hash >>> 0).toString(36);
+}
+
+/** The a-z and 0-9 of a name, joined with "-". Empty when it has none. */
+function asciiSlug(name: string): string {
+  return name
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+}
+
+/**
+ * An id made from a name: "Café Mochi" → "cafe-mochi". A name with no a-z or 0-9 ("小狐", "قطة",
+ * "🦊") gets a code instead: when they all became "pet", each import replaced the one before.
+ */
+export function slug(name: string): string {
+  return asciiSlug(name) || `pet-${nameCode(name)}`;
+}
+
+const MAX_ID_LENGTH = 64;
+/** Windows keeps these names for devices, so no file can ever be called after such an id. */
+const DEVICE_NAME = /^(con|prn|aux|nul|com\d|lpt\d)$/;
+
+/** `id` plus the code of `name`, cut to fit MAX_ID_LENGTH (a code has at most 7 characters). */
+function withNameCode(id: string, name: string): string {
+  return `${id.slice(0, MAX_ID_LENGTH - 8).replace(/-$/, '')}-${nameCode(name)}`;
+}
+
+/** A tidy id for an imported pet that is never a built-in pet's ("pip") or a Windows device name. */
 export function safeCustomPetId(rawId: string): string {
-  const base = slug(rawId);
-  if (BUILTIN_PET_IDS.includes(base)) return `${base}-custom`;
-  return base;
+  const full = slug(rawId);
+  const base = full.length > MAX_ID_LENGTH ? withNameCode(full, full) : full;
+  return BUILTIN_PET_IDS.includes(base) || DEVICE_NAME.test(base) ? `${base}-custom` : base;
+}
+
+/**
+ * Older versions gave the id "pet" to every name without a-z or 0-9; there, only the name tells pets
+ * apart. Any other name had its own id, so then "pet" is the pet's real id and stays.
+ */
+function idFromManifest(id: string, name: string): string {
+  const safe = safeCustomPetId(id);
+  return safe === 'pet' && !asciiSlug(name) ? slug(name) : safe;
+}
+
+/**
+ * The id to save an imported pet under, given the pets already saved. The same pet again (same id
+ * and name) keeps the id it has, even one from an older version, so it is updated in place. When
+ * a different pet has the id ("Café" after "Cafe"), a code is added, so nobody's pet is replaced.
+ * Call it right before saving: another import may have finished in the meantime.
+ */
+export function importedPetId(manifest: PetManifest, saved: StoredPet[]): string {
+  const { id } = manifest;
+  const name = plainName(manifest.name);
+  const ownId = withNameCode(id, name);
+  const again = saved.find(
+    ({ manifest: m }) =>
+      plainName(m.name) === name && (idFromManifest(m.id, m.name) === id || m.id.startsWith(ownId)),
+  );
+  if (again) return again.manifest.id;
+
+  const taken = new Set(saved.map((p) => p.manifest.id));
+  if (!taken.has(id)) return id;
+  let free = ownId;
+  for (let n = 2; taken.has(free); n++) free = `${ownId}-${n}`;
+  return free;
 }
 
 /** A pet import problem; the app shows it in the user's language (see importErrorText). */
@@ -113,7 +174,7 @@ export function validateManifest(raw: unknown): PetManifest {
   return {
     ...m,
     format: 1,
-    id: safeCustomPetId(m.id),
+    id: idFromManifest(m.id, m.name),
     fps: safeFps(m.fps),
   };
 }
@@ -172,7 +233,10 @@ export async function normalizeSheet(file: Blob, manifest: PetManifest): Promise
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new PetImportError('unreadable');
     ctx.drawImage(bitmap, 0, 0, wantW, wantH);
-    return canvas.toDataURL('image/png');
+    const sheetUrl = canvas.toDataURL('image/png');
+    // A canvas beyond the web view's size limit gives "data:," and no error: a blank pet.
+    if (!sheetUrl.startsWith('data:image/')) throw new PetImportError('unreadable');
+    return sheetUrl;
   } finally {
     bitmap.close();
   }

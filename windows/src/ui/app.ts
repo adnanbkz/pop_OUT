@@ -84,13 +84,13 @@ import {
   type PresetEntries,
 } from '../shared/match.ts';
 import {
-  importErrorText,
   buildPrompt,
+  importedPetId,
+  importErrorText,
   loadBuiltinPets,
   manifestFor,
   MOODS,
   normalizeSheet,
-  safeCustomPetId,
   slug,
   spriteStyle,
   validateManifest,
@@ -2899,8 +2899,9 @@ function bindEvents(): void {
         sheetFile.name.replace(/\.[a-z0-9]+$/i, '').replace(/[-_]+/g, ' ').trim() ||
         t(state.settings.lang, 'customPetName');
       const manifest = validateManifest(jsonFile ? JSON.parse(await jsonFile.text()) : manifestFor(baseName));
-      manifest.id = safeCustomPetId(manifest.id);
       const sheetUrl = await normalizeSheet(sheetFile, manifest);
+      // After the wait: another import may have saved its pet meanwhile.
+      manifest.id = importedPetId(manifest, state.customPets);
       state.customPets = state.customPets.filter((p) => p.manifest.id !== manifest.id);
       state.customPets.push({ manifest, sheetUrl, builtin: false });
       state.settings.petId = manifest.id;
