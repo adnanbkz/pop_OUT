@@ -51,7 +51,7 @@ class AccessibilityTest {
 
     private val state: PersistedState = StateCodec.defaultState()
     private val preset = state.presets.first { it.id == "code" }
-    private val noPermissions = PermissionSnapshot(overlay = false, usageStats = false, notifications = false, vpnPrepared = false)
+    private val noPermissions = PermissionSnapshot(overlay = false, usageStats = false, notifications = false, vpnAllowed = false)
 
     private fun show(content: @Composable () -> Unit) {
         rule.setContent {

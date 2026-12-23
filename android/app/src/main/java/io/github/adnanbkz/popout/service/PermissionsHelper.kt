@@ -26,7 +26,8 @@ data class PermissionSnapshot(
     val overlay: Boolean,
     val usageStats: Boolean,
     val notifications: Boolean,
-    val vpnPrepared: Boolean
+    /** The user agreed to Full Shield's local VPN. */
+    val vpnAllowed: Boolean
 )
 
 object PermissionsHelper {
@@ -38,7 +39,7 @@ object PermissionsHelper {
         overlay = hasOverlayPermission(context),
         usageStats = hasUsageStatsPermission(context),
         notifications = hasNotificationPermission(context),
-        vpnPrepared = isVpnPrepared(context)
+        vpnAllowed = hasVpnConsent(context)
     )
 
     fun hasOverlayPermission(context: Context): Boolean =
@@ -83,11 +84,36 @@ object PermissionsHelper {
         ) == PackageManager.PERMISSION_GRANTED
     }
 
-    fun isVpnPrepared(context: Context): Boolean = try {
-        VpnService.prepare(context) == null
+    /**
+     * Whether the user has agreed to Full Shield's VPN. Reads Android's own record of that answer.
+     * [takeOverVpn] looks like the way to ask, but it acts: it disconnects any other VPN.
+     */
+    fun hasVpnConsent(context: Context): Boolean = try {
+        val appOps = context.getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
+        val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            appOps.unsafeCheckOpNoThrow(OPSTR_ACTIVATE_VPN, Process.myUid(), context.packageName)
+        } else {
+            @Suppress("DEPRECATION")
+            appOps.checkOpNoThrow(OPSTR_ACTIVATE_VPN, Process.myUid(), context.packageName)
+        }
+        mode == AppOpsManager.MODE_ALLOWED
     } catch (_: Exception) {
         false
     }
+
+    /**
+     * Makes pop_OUT the phone's VPN app, or returns the consent screen to open first. Android allows
+     * one VPN at a time, so this disconnects the user's own. Call it only right after the user turned
+     * Full Shield on, never to look at the state ([hasVpnConsent]) or to bring the shield back.
+     */
+    fun takeOverVpn(context: Context): Intent? = try {
+        VpnService.prepare(context)
+    } catch (_: Exception) {
+        null
+    }
+
+    // The name of Android's record of the VPN consent. The constant itself isn't in the public SDK.
+    private const val OPSTR_ACTIVATE_VPN = "android:activate_vpn"
 
     fun openOverlaySettings(context: Context) {
         val intent = Intent(

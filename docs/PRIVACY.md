@@ -90,7 +90,7 @@ This policy covers every pop_OUT app: the browser extension, the Windows and Lin
 - **Permissions:**
   - *Usage access*: to see which app is open.
   - *Display over other apps*: to show the floating pet and, with App Shield, to bring pop_OUT back when you open a blocked app.
-  - *Notifications*: for the session notice, with buttons to take a break, resume or end; for the notice when a session ends; for nudges when the pet can't be shown; and for App Shield, when pop_OUT can't come to the front.
+  - *Notifications*: for the session notice, with buttons to take a break, resume or end; for the notices when a break or a session ends; for nudges when the pet can't be shown; and for App Shield, when pop_OUT can't come to the front.
   - *Foreground service*: keeps the session timer running while you use other apps; it shows as the session notice.
   - *VPN*, only for Full Shield: a VPN that stays on your phone. The app has no internet permission and sends no traffic anywhere; it only takes the apps you chose offline or, in a profile without blocked apps, blocks the addresses you chose.
   - *Vibration*: for short taps you can feel.
@@ -229,7 +229,7 @@ Esta política cubre todas las apps de pop_OUT: la extensión del navegador, las
 - **Permisos:**
   - *Acceso de uso*: para ver qué app está abierta.
   - *Mostrar sobre otras apps*: para la mascota flotante y, con el Escudo Apps, para volver a pop_OUT cuando abres una app bloqueada.
-  - *Notificaciones*: para el aviso de sesión, con botones para descansar, seguir o terminar; para el aviso del final de la sesión; para los avisos cuando la mascota no se puede mostrar; y para el Escudo Apps, cuando pop_OUT no puede ponerse delante.
+  - *Notificaciones*: para el aviso de sesión, con botones para descansar, seguir o terminar; para los avisos de que termina una pausa o la sesión; para los avisos cuando la mascota no se puede mostrar; y para el Escudo Apps, cuando pop_OUT no puede ponerse delante.
   - *Servicio en primer plano*: mantiene el temporizador de la sesión mientras usas otras apps; se ve como el aviso de sesión.
   - *VPN*, solo para el Escudo Total: una VPN que se queda en tu teléfono. La app no tiene permiso de internet y no envía tráfico a ningún sitio; solo deja sin conexión las apps que elegiste o, en un perfil sin apps bloqueadas, bloquea las direcciones que elegiste.
   - *Vibración*: para pequeños toques que notas en la mano.

@@ -1,5 +1,7 @@
 package io.github.adnanbkz.popout.service
 
+import android.app.AlarmManager
+import android.app.KeyguardManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -11,6 +13,8 @@ import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.content.res.Configuration
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
 import androidx.core.app.NotificationCompat
@@ -43,6 +47,7 @@ import kotlinx.coroutines.launch
  *   the time up to that moment and stops waking up (0% CPU) until the screen is back on.
  * - Sleeps to exact FocusEngine.nextWakeDelayMs() deadlines (break end, grace expiry, repeat
  *   nudge, milestone, minute change, session completion) instead of waking every second.
+ * - One alarm, set only during a break, says that it is over when the screen is off by then.
  * - The work itself (reading app switches, banking time) happens in AppRuntime.runTick, with the
  *   system queries off the main thread.
  * - Stops itself as soon as the session is no longer active, and picks a session back up after
@@ -57,6 +62,9 @@ class FocusSessionService : LifecycleService() {
     private var disarmJob: Job? = null
     private var receiverRegistered = false
     private var watchingSession = false
+
+    // The listener kind of alarm: it needs no permission and goes away with the service.
+    private val breakAlarm = AlarmManager.OnAlarmListener { onBreakAlarm() }
 
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -161,6 +169,7 @@ class FocusSessionService : LifecycleService() {
         schedulerJob = null
         disarmJob?.cancel()
         disarmJob = null
+        setBreakAlarm(0L)
         clearNudgeNotice(this)
         unregisterScreenReceiver()
         AppRuntime.flushPersistedState()
@@ -184,11 +193,32 @@ class FocusSessionService : LifecycleService() {
             AppRuntime.session
                 .map { it.active to it.breakUntilElapsedMs }
                 .distinctUntilChanged()
-                .collect {
+                .collect { (active, breakUntil) ->
+                    setBreakAlarm(if (active) breakUntil else 0L)
                     refreshSessionNotification()
                     FocusTileService.requestUpdate(this@FocusSessionService)
                 }
         }
+    }
+
+    /** Wakes the phone once, when the break ends. [atElapsedMs] 0 means no break: cancel it. */
+    private fun setBreakAlarm(atElapsedMs: Long) {
+        val alarms = getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        alarms.cancel(breakAlarm)
+        if (atElapsedMs <= AppRuntime.now().elapsedMs) return
+        alarms.setExact(
+            AlarmManager.ELAPSED_REALTIME_WAKEUP, atElapsedMs, BREAK_ALARM_TAG, breakAlarm, Handler(Looper.getMainLooper())
+        )
+    }
+
+    private fun onBreakAlarm() {
+        // With the screen on the scheduler wakes at the same moment and also knows the app in front.
+        if (isScreenInteractive()) {
+            if (AppRuntime.session.value.active) armDeadlineScheduler()
+            return
+        }
+        AppRuntime.endBreakWithScreenOff()?.let { handleServiceEffects(it.effects) }
+        refreshSessionNotification()
     }
 
     private fun registerScreenReceiver() {
@@ -273,14 +303,18 @@ class FocusSessionService : LifecycleService() {
         if (effects.isEmpty()) return
         val petEnabled = AppRuntime.state.value.settings.floatingPetEnabled
         val canDrawOverlays = PermissionsHelper.hasOverlayPermission(this)
+        // The pet is hidden behind the lock screen.
+        val screenOn = isScreenInteractive() &&
+            (getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager)?.isKeyguardLocked != true
         for (effect in effects) {
-            val actions = NudgeRouting.actionsFor(effect, petEnabled, canDrawOverlays)
+            val actions = NudgeRouting.actionsFor(effect, petEnabled, canDrawOverlays, screenOn)
             val shieldApp = (effect as? TickEffect.EnforceAppShield)?.appLabel
             if (ServiceAction.BRING_TO_FRONT in actions) bringPopOutToFront(shieldApp)
             if (ServiceAction.NOTIFY in actions) {
                 val message = when (effect) {
                     is TickEffect.ShowOverlay -> effect.message
                     is TickEffect.EnforceAppShield -> effect.message
+                    is TickEffect.BreakOver -> effect.message
                     is TickEffect.SessionCompleted -> effect.message
                     else -> null
                 }
@@ -408,6 +442,7 @@ class FocusSessionService : LifecycleService() {
 
         internal const val CHANNEL_SESSION = "popout_focus_session"
         private const val CHANNEL_NUDGE = "popout_companion_nudge"
+        private const val BREAK_ALARM_TAG = "popout-break-over"
         private const val NOTIF_ID_SESSION = 1001
         // Nudges and App Shield notices (only while a session runs), and the end of a session (stays).
         internal const val NOTIF_ID_NUDGE = 1002

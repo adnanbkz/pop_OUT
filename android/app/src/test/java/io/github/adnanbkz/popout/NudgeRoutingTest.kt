@@ -47,6 +47,16 @@ class NudgeRoutingTest {
     }
 
     @Test
+    fun theEndOfABreakIsANotificationUnlessThePetIsThereToSayIt() {
+        val over = TickEffect.BreakOver(msg)
+        assertTrue(NudgeRouting.actionsFor(over, petEnabled = true, canDrawOverlays = true, screenOn = true).isEmpty())
+        // The phone is lying on the table with the screen off: nobody sees the pet's bubble.
+        assertEquals(setOf(ServiceAction.NOTIFY), NudgeRouting.actionsFor(over, petEnabled = true, canDrawOverlays = true, screenOn = false))
+        assertEquals(setOf(ServiceAction.NOTIFY), NudgeRouting.actionsFor(over, petEnabled = false, canDrawOverlays = true, screenOn = true))
+        assertEquals(setOf(ServiceAction.NOTIFY), NudgeRouting.actionsFor(over, petEnabled = true, canDrawOverlays = false, screenOn = true))
+    }
+
+    @Test
     fun theEndOfASessionIsAlwaysAnnouncedAndBookkeepingIsSilent() {
         val summary = SessionSummary("Code", "code", 1500, 1500, 0, 0, 0L, reachedGoal = true)
         val done = TickEffect.SessionCompleted(summary, msg)

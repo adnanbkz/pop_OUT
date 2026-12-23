@@ -11,9 +11,11 @@ import io.github.adnanbkz.popout.core.AppCatalog
 import io.github.adnanbkz.popout.core.CompanionBrain
 import io.github.adnanbkz.popout.core.FocusEngine
 import io.github.adnanbkz.popout.core.I18n
+import io.github.adnanbkz.popout.core.NetworkCut
 import io.github.adnanbkz.popout.core.ForegroundChange
 import io.github.adnanbkz.popout.core.LanguageResolver
 import io.github.adnanbkz.popout.core.PresetRules
+import io.github.adnanbkz.popout.core.ShieldPlanner
 import io.github.adnanbkz.popout.core.ShieldValidator
 import io.github.adnanbkz.popout.core.SpriteKind
 import io.github.adnanbkz.popout.core.TickEffect
@@ -76,6 +78,9 @@ object AppRuntime {
     // Cached Usage Access check; refreshed when the session (re)starts watching and on resume.
     @Volatile
     private var trackingAllowed = false
+
+    /** What the network shield was last told to cut; null when it was told to stay down. */
+    private var networkCut: NetworkCut? = null
 
     /** Never save the running session less often than this, so a crash loses at most this much. */
     private const val SESSION_SAVE_EVERY_MS = 60_000L
@@ -155,6 +160,7 @@ object AppRuntime {
         writer = null
         appContext = null
         restoredSessionPending = false
+        networkCut = null
         _state.value = PersistedState(presets = AppCatalog.defaultPresets())
         _session.value = FocusSession()
         _overlayMessage.value = null
@@ -196,7 +202,7 @@ object AppRuntime {
         if (!_session.value.active) return
         if (startService) FocusSessionService.start(context)
         overlayAutoHide.onSessionStarted()
-        syncVpnForPreset(context, sessionPreset())
+        syncNetworkShield(context, force = true)
         if (_state.value.settings.floatingPetEnabled && PermissionsHelper.hasOverlayPermission(context)) {
             showOverlayForCurrentState(Mood.IDLE)
         }
@@ -315,7 +321,7 @@ object AppRuntime {
         val curSession = _session.value
         val ctx = appContext
         if (curSession.active && curSession.presetId == presetId && ctx != null) {
-            syncVpnForPreset(ctx, sessionPreset())
+            syncNetworkShield(ctx)
         }
     }
 
@@ -435,7 +441,7 @@ object AppRuntime {
         persistNow()
 
         FocusSessionService.start(context)
-        syncVpnForPreset(context, preset)
+        turnOnNetworkShield(context)
 
         if (_state.value.settings.floatingPetEnabled && PermissionsHelper.hasOverlayPermission(context)) {
             showOverlayForCurrentState(Mood.HAPPY)
@@ -496,7 +502,7 @@ object AppRuntime {
                 breakMinutes = 5
             )
         }
-        overlay?.hideBubble()
+        answerPet()
     }
 
     fun endBreak() {
@@ -504,7 +510,10 @@ object AppRuntime {
         if (!cur.active) return
         _session.value = FocusEngine.endBreak(cur, now())
         persistNow()
-        appContext?.let { FocusSessionService.nudgeWake(it) }
+        appContext?.let {
+            syncNetworkShield(it)
+            FocusSessionService.nudgeWake(it)
+        }
     }
 
     /**
@@ -521,7 +530,14 @@ object AppRuntime {
             )
             if (banked.session.active) banked.copy(session = FocusEngine.allowOnce(banked.session, packageName)) else banked
         }
+        answerPet()
+    }
+
+    /** The user took one of the pet's offers, so it has nothing left to be annoyed about. */
+    private fun answerPet() {
+        _overlayMessage.value = null
         overlay?.hideBubble()
+        overlay?.updateMood(Mood.IDLE)
     }
 
     /** The screen just went off: bank the time up to now. Nothing more counts until it's back on. */
@@ -541,6 +557,22 @@ object AppRuntime {
         if (!cur.active) return
         _session.value = FocusEngine.pauseForGap(cur, now())
         persistNow()
+    }
+
+    /**
+     * A break ran out with the screen off. The check itself has nothing to read then, so it runs at
+     * once, while the alarm that woke the phone still keeps it awake.
+     */
+    internal fun endBreakWithScreenOff(): TickResult? {
+        val cur = _session.value
+        val now = now()
+        if (!cur.active || cur.breakUntilElapsedMs == 0L || cur.isOnBreak(now.elapsedMs)) return null
+        val st = _state.value
+        val result = FocusEngine.evaluateTick(
+            cur, sessionPreset(st, cur), st.settings, activePet(st).name, null, null, false, now
+        )
+        applyTickResult(cur, result, now)
+        return result
     }
 
     /**
@@ -639,6 +671,7 @@ object AppRuntime {
                 is TickEffect.RecordBlock -> recordedBlock = true
                 is TickEffect.ShowOverlay -> messages += effect.message
                 is TickEffect.EnforceAppShield -> messages += effect.message
+                is TickEffect.BreakOver -> messages += effect.message
                 is TickEffect.SessionCompleted -> completed = effect
                 is TickEffect.ClearOverlay -> Unit
             }
@@ -646,6 +679,7 @@ object AppRuntime {
 
         // Update the session first, so the pet's timer pill never shows a stale time.
         _session.value = next
+        appContext?.let { syncNetworkShield(it) }
 
         val dateKey = FocusEngine.dateKeyFor(now.wallMs)
         val ended = !next.active
@@ -671,7 +705,6 @@ object AppRuntime {
         completed?.let { done ->
             publishOverlayMessage(done.message)
             overlayAutoHide.onSessionCompleted()
-            appContext?.let { FocusShieldVpnService.stop(it) }
         }
         updateOverlayTimer()
 
@@ -731,16 +764,38 @@ object AppRuntime {
         }
     }
 
-    internal fun syncVpnForPreset(context: Context, preset: Preset) {
-        if (
-            preset.blockMode == BlockMode.STRICT_SHIELD &&
-            (preset.blockApps.isNotEmpty() || preset.blockIps.isNotEmpty()) &&
-            PermissionsHelper.isVpnPrepared(context)
-        ) {
-            FocusShieldVpnService.start(context, preset.blockApps, preset.blockIps)
+    /**
+     * Brings the network shield in line with the session: down during a break, without the app that
+     * was allowed once, and back afterwards. Runs with every check but only acts on a change, so a
+     * shield that the user or another VPN switched off isn't forced back every few seconds. [force]
+     * is for a new start or a new consent.
+     */
+    internal fun syncNetworkShield(context: Context, force: Boolean = false) {
+        val cut = ShieldPlanner.cutNow(_session.value, sessionPreset(), now().elapsedMs)
+        if (!force && cut == networkCut) return
+        networkCut = cut
+        if (cut != null && PermissionsHelper.hasVpnConsent(context)) {
+            FocusShieldVpnService.start(context, cut.apps, cut.ips)
         } else {
             FocusShieldVpnService.stop(context)
         }
+    }
+
+    /**
+     * The user just started a Full Shield session, agreed to the VPN, or chose Full Shield in the
+     * profile [presetId] while it runs. Only then may pop_OUT take the VPN over from another app.
+     */
+    fun turnOnNetworkShield(context: Context, presetId: String = _session.value.presetId) {
+        if (!_session.value.active || presetId != _session.value.presetId) return
+        val wanted = ShieldPlanner.cutNow(_session.value, sessionPreset(), now().elapsedMs) != null
+        if (wanted && PermissionsHelper.hasVpnConsent(context)) PermissionsHelper.takeOverVpn(context)
+        syncNetworkShield(context, force = true)
+    }
+
+    /** The user allowed the floating pet while a session runs. */
+    fun showPetIfMissing() {
+        if (!_session.value.active || !_state.value.settings.floatingPetEnabled) return
+        if (overlay?.isShowing != true) showOverlayForCurrentState(Mood.IDLE)
     }
 
     internal fun showOverlayForCurrentState(mood: Mood = Mood.IDLE) {

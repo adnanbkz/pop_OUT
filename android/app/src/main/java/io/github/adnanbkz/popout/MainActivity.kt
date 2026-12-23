@@ -3,7 +3,6 @@ package io.github.adnanbkz.popout
 import android.Manifest
 import android.content.Intent
 import android.content.res.Configuration
-import android.net.VpnService
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -29,7 +28,7 @@ class MainActivity : ComponentActivity() {
             overlay = false,
             usageStats = false,
             notifications = false,
-            vpnPrepared = false
+            vpnAllowed = false
         )
     )
 
@@ -46,10 +45,8 @@ class MainActivity : ComponentActivity() {
         ActivityResultContracts.StartActivityForResult()
     ) {
         refreshPermissions()
-        val session = AppRuntime.session.value
-        if (session.active && PermissionsHelper.isVpnPrepared(this)) {
-            AppRuntime.syncVpnForPreset(this, AppRuntime.sessionPreset())
-        }
+        // The user just agreed, so a session that is waiting for the shield gets it now.
+        AppRuntime.turnOnNetworkShield(this)
     }
 
     private val spritePickerLauncher = registerForActivityResult(
@@ -150,7 +147,10 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun refreshPermissions() {
+        val before = permissionSnapshot
         permissionSnapshot = PermissionsHelper.snapshot(this)
+        // The user just allowed the floating pet in the middle of a session: it appears right away.
+        if (permissionSnapshot.overlay && !before.overlay) AppRuntime.showPetIfMissing()
     }
 
     private fun requestNotifications() {
@@ -166,15 +166,12 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun requestVpnConsent() {
-        val prepareIntent = try {
-            VpnService.prepare(this)
-        } catch (_: Exception) {
-            null
-        }
-        if (prepareIntent != null) {
-            vpnConsentLauncher.launch(prepareIntent)
+        val consentScreen = PermissionsHelper.takeOverVpn(this)
+        if (consentScreen != null) {
+            vpnConsentLauncher.launch(consentScreen)
         } else {
             refreshPermissions()
+            AppRuntime.turnOnNetworkShield(this)
         }
     }
 }

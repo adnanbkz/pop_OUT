@@ -92,6 +92,7 @@ class FloatingPetOverlay(
     private var petX: Int = 0
     private var petY: Int = 0
     private var isAttached: Boolean = false
+    val isShowing: Boolean get() = isAttached
     private var autoHideRunnable: Runnable? = null
 
     /**
