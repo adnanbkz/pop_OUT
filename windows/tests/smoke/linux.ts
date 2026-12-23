@@ -5,11 +5,12 @@
 // Run each test as
 //   xvfb-run -a -s "-screen 0 1280x800x24" dbus-run-session -- node tests/smoke/linux-….ts
 import type { ChildProcess } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
-  bytes, check, colourOf, familyOf, findBar, hasEnded, logOf, nextPicture, readJson, readPpm, result, run, signal, sleep, start, until,
-  type Area, type Env, type Home,
+  bytes, check, colourOf, familyOf, findBar, hasEnded, logOf, nextPicture, readJson, readPpm, result, run, signal, sleep, start, step,
+  until, writeFacts, type Area, type Env, type Home,
 } from './tools.ts';
 
 /** The program as the package installs it, unless another is given (the AppImage). */
@@ -22,17 +23,40 @@ export const hasOwner = (name: string, env: Env) =>
     .endsWith('true');
 
 export async function startDesktop({ env }: Home): Promise<void> {
-  start('openbox', 'openbox', [], env);
-  await until('there is a window manager', () => run('wmctrl', ['-m'], { env, mayFail: true }).includes('Name: Openbox'));
-  start('picom', 'picom', ['--config', '/dev/null', '--backend', 'xrender'], env);
-  start('dunst', 'dunst', [], env);
-  await until('there is somebody to show notifications', () => hasOwner('org.freedesktop.Notifications', env));
+  await step('A desktop', async () => {
+    start('openbox', 'openbox', [], env);
+    await until('there is a window manager', () => run('wmctrl', ['-m'], { env, mayFail: true }).includes('Name: Openbox'));
+  }, 'vital');
+  // Without it the pet stays inside the window, and the rest can still be tested.
+  await step('Windows can be see-through', async () => {
+    start('picom', 'picom', ['--config', '/dev/null', '--backend', 'xrender'], env);
+    await until('picom is at work', () => run('xdotool', ['search', '--class', '^picom$'], { env, mayFail: true }));
+  });
+  await showNotifications(env);
+}
+
+/**
+ * Starts the program that shows notifications. Its own ten seconds are not enough for a slow computer:
+ * one that has gone by itself is not taken away by pop_OUT, which is what the tests look for.
+ */
+export async function showNotifications(env: Env): Promise<void> {
+  await step('There are notifications', async () => {
+    const settings = join(mkdtempSync(join(tmpdir(), 'pop-out-dunst-')), 'dunstrc');
+    writeFileSync(settings, '[urgency_low]\n    timeout = 0\n[urgency_normal]\n    timeout = 0\n');
+    start('dunst', 'dunst', ['-config', settings], env);
+    await until('there is somebody to show them', () => hasOwner('org.freedesktop.Notifications', env));
+  });
 }
 
 /** Listens to what is said to the program that shows notifications. */
 export async function hearNotifications(env: Env): Promise<void> {
   start('bus', 'dbus-monitor', ['--session', "interface='org.freedesktop.Notifications'"], env);
-  await until('the test hears the bus', () => logOf('bus'));
+  // A question of the test's own has to be heard: something harmless that pop_OUT may ask too.
+  await until('the test hears the bus', () => {
+    const [to, path] = ['org.freedesktop.Notifications', '/org/freedesktop/Notifications'];
+    run('dbus-send', ['--session', '--print-reply', `--dest=${to}`, path, `${to}.GetServerInformation`], { env });
+    return /^method call .*member=GetServerInformation\b/m.test(logOf('bus'));
+  });
 }
 
 /** Whether it was asked for this, once `hearNotifications` was listening. */
@@ -70,10 +94,23 @@ export const bubble = () => {
   return pet && pet.width >= 300 ? pet : null;
 };
 
+/** What it says, once it stands still: the pet may walk to the middle of the screen with it. */
+export function bubbleAtRest(): Promise<Win> {
+  let before = '';
+  return until('the pet stands still', () => {
+    const pet = bubble();
+    const now = JSON.stringify(pet);
+    const rests = now === before;
+    before = now;
+    return rests ? pet : null;
+  });
+}
+
 export const inFront = () => run('xdotool', ['getactivewindow'], { mayFail: true });
 
-export function bringToFront(win: Win): void {
-  run('xdotool', ['windowactivate', '--sync', win.id]);
+export async function bringToFront(win: Win): Promise<void> {
+  run('xdotool', ['windowactivate', win.id]);
+  await until('it is in front', () => inFront() === win.id);
 }
 
 /** Opens another program and puts it in front. */
@@ -81,7 +118,7 @@ export async function openApp(name: string, args: string[], title: string, env: 
   start(name, name, args, env);
   // Without the title: one of them is a secret of the test.
   const win = await until(`${name} is open`, () => windowNamed(title));
-  bringToFront(win);
+  await bringToFront(win);
   return win;
 }
 
@@ -94,6 +131,17 @@ export async function click(x: number, y: number): Promise<void> {
 // ---------- What is on the screen ----------
 
 export const takePicture = (name: string) => void run('import', ['-window', 'root', nextPicture(name)]);
+
+/** What a failure leaves: what was going on, and a picture. */
+export function lookAround(home: Home): void {
+  writeFacts(home, {
+    'the window in front': inFront,
+    // Every window there is, without the titles of the other programs.
+    windows: () => run('xwininfo', ['-root', '-tree']).replace(/^(\s*0x[0-9a-f]+) "(.*)": \(/gm, (all, id, title) =>
+      (title.startsWith('pop_OUT') ? all : `${id} "…": (`)),
+  });
+  takePicture('failed');
+}
 
 /** The middle of the widest bar of this colour of the theme "paper" in a window. */
 export function barIn(win: Area, colour: string, atLeast: number): { x: number; y: number } | null {
@@ -110,23 +158,36 @@ export interface Running {
 
 export async function openPopOut(home: Home, seconds = 25): Promise<Running> {
   const child = start('pop_OUT', POP_OUT, [], home.env);
-  const win = await until('its window is on screen', () => {
-    if (hasEnded(child)) throw new Error(`pop_OUT ended by itself (${child.exitCode ?? child.signalCode}); see its log`);
-    return mainWindow();
-  }, seconds);
-  bringToFront(win);
+  try {
+    const win = await until('its window is on screen', () => {
+      if (hasEnded(child)) throw new Error(`pop_OUT ended by itself (${child.exitCode ?? child.signalCode}); see its log`);
+      return mainWindow();
+    }, seconds);
+    await bringToFront(win);
+  } catch (error) {
+    // Opened again while this one is there, it would only show this one.
+    if (child.pid) signal(-child.pid, 'SIGKILL');
+    throw error;
+  }
   return { child, pid: child.pid as number };
 }
 
 /** Closes its window as a person would. It has to save and go, with all the programs it started. */
-export async function quitPopOut({ child, pid }: Running): Promise<void> {
+export async function quitPopOut(running: Running | undefined): Promise<void> {
+  if (!running) throw new Error('pop_OUT did not open');
+  const { child, pid } = running;
   const pids = familyOf(pid);
-  const win = mainWindow();
-  if (!win) throw new Error('pop_OUT has no window to close');
-  run('wmctrl', ['-i', '-c', win.id]);
-  await until('pop_OUT quits when its window is closed', () => hasEnded(child));
-  check(`it says that all went well (${child.exitCode ?? child.signalCode})`, child.exitCode === 0);
-  await until('nothing of it is left running', () => pids.every((one) => !signal(one, 0)));
+  try {
+    const win = mainWindow();
+    if (!win) throw new Error('pop_OUT has no window to close');
+    run('wmctrl', ['-i', '-c', win.id]);
+    await until('pop_OUT quits when its window is closed', () => hasEnded(child));
+    check(`it says that all went well (${child.exitCode ?? child.signalCode})`, child.exitCode === 0);
+    await until('nothing of it is left running', () => pids.every((one) => !signal(one, 0)));
+  } finally {
+    // If it did not go, the next step starts without it all the same.
+    for (const one of pids) signal(one, 'SIGKILL');
+  }
 }
 
 export const sessionOf = (home: Home) => readJson(join(home.data, 'session.json'));
@@ -143,28 +204,31 @@ export const memoryMb = (smaps: string) => Number(/^Pss:\s+(\d+) kB$/m.exec(smap
 /** Processor time in seconds, from /proc/PID/stat. The name comes in brackets and may hold spaces. */
 export function cpuSeconds(stat: string): number {
   const fields = stat.slice(stat.lastIndexOf(')') + 2).split(' ');
-  return (Number(fields[11]) + Number(fields[12])) / 100;
+  return (Number(fields[11] ?? 0) + Number(fields[12] ?? 0)) / 100;
 }
 
-const sum = (pids: number[], file: string, read: (text: string) => number) => pids.reduce((total, pid) => {
+function read(pid: number, file: string): string {
   try {
-    return total + read(readFileSync(`/proc/${pid}/${file}`, 'utf8'));
+    return readFileSync(`/proc/${pid}/${file}`, 'utf8');
   } catch {
-    return total; // It ended meanwhile.
+    return ''; // It ended meanwhile.
   }
-}, 0);
+}
 
 /**
  * Memory and processor while somebody works. A screen without a graphics card makes both higher than on
  * a real computer, so the limits only catch something that went very wrong, like a loop that never rests.
  */
 export async function measure(root: number, seconds: number): Promise<void> {
-  const pids = familyOf(root);
-  const before = sum(pids, 'stat', cpuSeconds);
+  const time = (pid: number) => cpuSeconds(read(pid, 'stat'));
+  const before = familyOf(root).map((pid) => ({ pid, spent: time(pid) }));
   await sleep(seconds);
-  const cpu = ((sum(pids, 'stat', cpuSeconds) - before) / seconds) * 100;
-  const memory = sum(pids, 'smaps_rollup', memoryMb);
-  result(`${memory.toFixed(0)} MB of memory and ${cpu.toFixed(1)} % of one processor core, in ${pids.length} processes over ${seconds} s`);
+  const each = before.map(({ pid, spent }) => ({
+    name: read(pid, 'comm').trim(), cpu: Math.max(0, ((time(pid) - spent) / seconds) * 100), memory: memoryMb(read(pid, 'smaps_rollup')),
+  }));
+  const [cpu, memory] = [each.reduce((all, one) => all + one.cpu, 0), each.reduce((all, one) => all + one.memory, 0)];
+  result(`${memory.toFixed(0)} MB of memory and ${cpu.toFixed(1)} % of one processor core, in ${each.length} processes over ${seconds} s: `
+    + each.map((one) => `${one.name} ${one.memory.toFixed(0)} MB ${one.cpu.toFixed(1)} %`).join(', '));
   check('the numbers are real', memory > 20);
   check('memory stays under 700 MB', memory < 700);
   check('it takes less than half of one core', cpu < 50);

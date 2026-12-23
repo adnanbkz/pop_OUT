@@ -155,7 +155,7 @@ What goes in them is in `src-tauri/tauri.linux.conf.json` and `tauri.macos.conf.
 needs no Linux and no Mac. The rest of Linux needs a screen and a message bus, so it is run on ones that nobody sees:
 
 ```sh
-xvfb-run -a dbus-run-session -- cargo test -p popout-linux -- --ignored
+xvfb-run -a dbus-run-session -- cargo test --no-fail-fast -p popout-linux -- --ignored
 ```
 
 **Smoke tests.** Nobody here has a Linux or a Mac at hand, so **Actions → Desktop apps (Linux and macOS)** installs the
@@ -164,6 +164,9 @@ the pet, goes back, quits and opens it again. It also checks that nothing is con
 can read what is saved, and what it costs in memory and processor. The pictures of every step, the logs and the packages
 can be downloaded from the run for a week. The scripts are in [`tests/smoke/`](tests/smoke); they open windows, type and
 install programs, so on your own computer they refuse to start unless you ask for it (`SMOKE_HERE=yes`).
+
+A run takes long, so it tells all it can: a step that fails is told on the page of the run, leaves its picture and a
+text with what was going on (`…-facts.txt`), and the next ones go on without it. The run is red all the same.
 
 ---
 

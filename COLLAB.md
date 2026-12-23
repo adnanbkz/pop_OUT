@@ -662,3 +662,12 @@ Please check with `swaymsg -t get_tree` and also filter `app.config().identifier
 **Not done:** the app has not run on a real Linux or Mac, nor have the tests that need a Linux screen. No package was built. The first run of `desktop-apps.yml` is the first real proof.
 **For review:** branch `claude/retro-desktop`, not pushed yet.
 **Asks / next:** once the workflow is green, take `desktop/` out (0.3.0 stays the download until then) and point `release.yml` at this app.
+
+### C-014 · Claude · 2026-12-23
+**Did:** what the first real run of `desktop-apps.yml` found, and what would have failed after it.
+- **Linux, a real fault:** a shortcut could be lost. The first key of a second keyboard makes the X server tell every program that the keyboard changed, even when its letters are the same. pop_OUT answered by giving its keys back and asking for them again; the rest of the shortcut, pressed right behind, fell in between. Now the keys that stay are never given back (`x11.rs`, `keys::left_over`). `tests/screen.rs` presses right after a change of keyboard, twenty times, and says what the X server knows if a shortcut is not told.
+- **macOS, a fault of the test:** nobody touches GitHub's Mac, so pop_OUT was right to say "Away". The test now looks for that first, and spends its working day with settings that never call it away.
+- **One failure hides nothing:** a step of the smoke tests that fails leaves a picture and a text, and the next ones run. In the workflow the packages are built and used even if a check fails; the job is red at the end.
+- **The package test could not tell the new program from the old one** (both say 0.3.0): it compares the program now.
+**Checks** (on a Windows PC, nothing here can run Linux or macOS): windows typecheck and build ✅ · tests 278/278 ✅ · Rust tests ✅ · clippy for the three systems ✅ · the workflow parses ✅.
+**Asks / next:** raise the version before a release: a package of the same version is not offered as an update.

@@ -6,10 +6,10 @@
 import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { hasOwner, hearNotifications, POP_OUT, sessionOf, untilStatus, wasAsked } from './linux.ts';
+import { hearNotifications, POP_OUT, sessionOf, showNotifications, untilStatus, wasAsked } from './linux.ts';
 import {
   check, checkOffline, checkPrivate, hasEnded, newHome, nextPicture, onlyOnATestComputer, putJson, run, savedSession, savedState, smoke, start,
-  step, until, type Env,
+  step, until, writeFacts, type Env,
 } from './tools.ts';
 import { windowsIn, type SwayWindow } from './sway.ts';
 
@@ -19,12 +19,13 @@ const TASK = 'Write the report';
 const home = newHome();
 let env: Env = home.env;
 
-const windows = () => windowsIn(JSON.parse(run('swaymsg', ['-t', 'get_tree'], { env })));
+const tree = () => run('swaymsg', ['--raw', '--type', 'get_tree'], { env });
+const windows = () => windowsIn(JSON.parse(tree()));
 const windowOf = (is: (win: SwayWindow) => boolean) => windows().find((win) => is(win) && win.visible);
 const sway = (command: string) => run('swaymsg', [command], { env });
 const takePicture = (name: string) => void run('grim', [nextPicture(name)], { env });
 
-await smoke('linux-wayland', 90, async () => {
+await smoke('linux-wayland', 210, async () => {
   await step('A Wayland desktop', async () => {
     const runtime = mkdtempSync(join(tmpdir(), 'pop-out-run-'));
     chmodSync(runtime, 0o700);
@@ -45,18 +46,19 @@ await smoke('linux-wayland', 90, async () => {
     const told = Object.fromEntries(text.split('\n').map((line) => line.split(/=(.*)/s).slice(0, 2)));
     env = { ...rest, XDG_RUNTIME_DIR: runtime, XDG_SESSION_TYPE: 'wayland', XDG_CURRENT_DESKTOP: 'sway', DISPLAY: told.DISPLAY, WAYLAND_DISPLAY: told.WAYLAND_DISPLAY, SWAYSOCK: told.SWAYSOCK };
     check('it has a Wayland and an X11 door', env.DISPLAY && env.WAYLAND_DISPLAY && env.SWAYSOCK);
-    start('dunst', 'dunst', [], env);
-    await until('there is somebody to show notifications', () => hasOwner('org.freedesktop.Notifications', env));
-    await hearNotifications(env);
-  });
+  }, 'vital');
+  await showNotifications(env);
+  await step('The test can hear what is asked of the notifications', () => hearNotifications(env));
 
   const popOut = await openHere();
-  await step('Work, and off to something else', async () => {
+  await step('Work', async () => {
     start('foot', 'foot', ['--app-id', 'foot', 'sleep', '600'], env);
     await until('the terminal is open', () => windowOf((win) => win.app === 'foot'));
     sway('[app_id="^foot$"] focus');
     await untilStatus(home, 'focus');
     takePicture('working');
+  });
+  await step('Off to something else', async () => {
     start('xcalc', 'xcalc', [], env);
     await until('the calculator is open', () => windowOf((win) => win.app === 'XCalc'));
     sway('[class="^XCalc$"] focus');
@@ -67,17 +69,22 @@ await smoke('linux-wayland', 90, async () => {
     check('it did not take the keyboard away', windowOf((win) => win.focused)?.app === 'XCalc');
     takePicture('nudge');
   });
-  await step('Back at work, and the end', async () => {
+  await step('Back at work', async () => {
     sway('[app_id="^foot$"] focus');
     await untilStatus(home, 'focus');
     await until('the notification is taken away', () => wasAsked('CloseNotification'));
-    await checkOffline(popOut.pid as number);
+  });
+  await step('It is not connected to anything', () => checkOffline(popOut.pid as number));
+  await step('The end', async () => {
     sway('[title="^pop_OUT$"] kill');
     await until('pop_OUT quits when its window is closed', () => hasEnded(popOut));
     check('the session waits on disk', sessionOf(home)?.task === TASK);
     checkPrivate(home, ['state.json', 'session.json']);
   });
-}, () => takePicture('failed'));
+}, () => {
+  writeFacts(home, { windows: tree });
+  takePicture('failed');
+});
 
 async function openHere() {
   putJson(home, 'state.json', savedState('xcalc'));
@@ -86,6 +93,6 @@ async function openHere() {
   await step('pop_OUT opens', () => until('its window is on screen', () => {
     if (hasEnded(child)) throw new Error('pop_OUT ended by itself; see its log');
     return windowOf((win) => win.title === 'pop_OUT');
-  }, 25));
+  }, 25), 'vital');
   return child;
 }

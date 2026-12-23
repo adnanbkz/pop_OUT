@@ -71,6 +71,23 @@ pub fn with_locks(modifiers: u16, num_lock: u16) -> Vec<u16> {
     all
 }
 
+/// A key we were given: which one, with what held down, and the place of its shortcut in the list.
+pub type Grabbed = (u8, Vec<u16>, usize);
+
+/// What to give back when the keys are others: each one with what is held down.
+pub fn left_over(before: &[Grabbed], now: &[Grabbed]) -> Vec<(u8, u16)> {
+    let pairs = |all: &[Grabbed]| -> Vec<(u8, u16)> {
+        all.iter()
+            .flat_map(|(key, held, _)| held.iter().map(|held| (*key, *held)))
+            .collect()
+    };
+    let now = pairs(now);
+    pairs(before)
+        .into_iter()
+        .filter(|pair| !now.contains(pair))
+        .collect()
+}
+
 /// A key held down is told as pressed again and again, each time right after a release with the very
 /// same time. A finger is not that fast.
 #[derive(Default)]
@@ -208,6 +225,24 @@ mod tests {
             [12, 14],
             "a strange keyboard with NumLock on Alt"
         );
+    }
+
+    #[test]
+    fn only_what_nobody_wants_any_more_is_given_back() {
+        let before = [(33, vec![12, 14], 0), (56, vec![12, 14], 1)];
+        assert_eq!(left_over(&before, &before), [], "a keyboard just like it");
+        let swapped = [(56, vec![12, 14], 0), (33, vec![12, 14], 1)];
+        assert_eq!(
+            left_over(&before, &swapped),
+            [],
+            "the letters changed place"
+        );
+        let moved = [(26, vec![12, 14], 0), before[1].clone()];
+        assert_eq!(left_over(&before, &moved), [(33, 12), (33, 14)]);
+        let other_num_lock = [(33, vec![12, 14, 28, 30], 0), (56, vec![12, 14, 28, 30], 1)];
+        assert_eq!(left_over(&before, &other_num_lock), []);
+        assert_eq!(left_over(&other_num_lock, &before).len(), 4);
+        assert_eq!(left_over(&before, &[]).len(), 4, "switched off");
     }
 
     #[test]

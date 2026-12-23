@@ -11,6 +11,7 @@ use std::process::{Child, Command, Stdio};
 use std::sync::mpsc::{channel, Receiver, RecvTimeoutError};
 use std::time::{Duration, Instant};
 use x11rb::connection::Connection;
+use x11rb::errors::ReplyError;
 use x11rb::protocol::xproto::{
     AtomEnum, ChangeWindowAttributesAux, ConnectionExt as _, CreateWindowAux, EventMask, GrabMode,
     ModMask, PropMode, Window, WindowClass, KEY_PRESS_EVENT, KEY_RELEASE_EVENT,
@@ -25,17 +26,21 @@ use x11rb::{COPY_DEPTH_FROM_PARENT, CURRENT_TIME, NONE};
 const PATIENCE: Duration = Duration::from_secs(5);
 const OTHER_PROGRAM: &str = "POP_OUT_TEST_OTHER_PROGRAM";
 
-/// The first thing told that is what was expected; the others are let go.
-fn wait_for<T: Debug>(told: &Receiver<T>, what: &str, is_it: impl Fn(&T) -> bool) -> T {
+/// The first thing told that is what was expected, or what was told instead.
+fn expect<T>(told: &Receiver<T>, is_it: impl Fn(&T) -> bool) -> Result<T, Vec<T>> {
     let until = Instant::now() + PATIENCE;
     let mut others = Vec::new();
     loop {
         match told.recv_timeout(until.saturating_duration_since(Instant::now())) {
-            Ok(it) if is_it(&it) => return it,
+            Ok(it) if is_it(&it) => return Ok(it),
             Ok(other) => others.push(other),
-            Err(_) => panic!("{what}: not told, only {others:?}"),
+            Err(_) => return Err(others),
         }
     }
+}
+
+fn wait_for<T: Debug>(told: &Receiver<T>, what: &str, is_it: impl Fn(&T) -> bool) -> T {
+    expect(told, is_it).unwrap_or_else(|others| panic!("{what}: not told, only {others:?}"))
 }
 
 struct Desk {
@@ -184,7 +189,8 @@ impl Desk {
 
     // ---------- as a person ----------
 
-    fn key(&self, sign: u32) -> u8 {
+    /// The key that writes this sign, and all the signs it writes.
+    fn key(&self, sign: u32) -> (u8, Vec<u32>) {
         let (first, last) = (self.conn.setup().min_keycode, self.conn.setup().max_keycode);
         let keys = self
             .conn
@@ -192,11 +198,67 @@ impl Desk {
             .unwrap()
             .reply()
             .unwrap();
-        let at = keys
+        let (at, signs) = keys
             .keysyms
             .chunks(keys.keysyms_per_keycode.into())
-            .position(|signs| signs[0] == sign);
-        first + at.expect("the keyboard has this key") as u8
+            .enumerate()
+            .find(|(_, signs)| signs[0] == sign)
+            .expect("the keyboard has this key");
+        (first + at as u8, signs.to_vec())
+    }
+
+    /// Every program is told that the keyboard is another one, even if this is what it had.
+    fn write_key(&self, key: u8, signs: &[u32]) {
+        self.conn
+            .change_keyboard_mapping(1, key, signs.len() as u8, signs)
+            .unwrap()
+            .check()
+            .unwrap();
+    }
+
+    /// Asks for a key as another program would. False: somebody has it.
+    fn take(&self, held: ModMask, key: u8) -> Result<(), ReplyError> {
+        let how = GrabMode::ASYNC;
+        self.conn
+            .grab_key(false, self.root, held, key, how, how)?
+            .check()
+    }
+
+    fn give_back(&self, held: ModMask, key: u8) {
+        self.conn
+            .ungrab_key(key, self.root, held)
+            .unwrap()
+            .check()
+            .unwrap();
+    }
+
+    /// What the X server knows about a shortcut nobody heard of, to tell a key that was not asked for
+    /// from one that did not arrive.
+    fn about(&self, held: ModMask, keys: &[u8]) -> String {
+        let locks = [ModMask::from(0u16), ModMask::LOCK, ModMask::M2];
+        let owners = locks.map(|lock| match self.take(held | lock, keys[keys.len() - 1]) {
+            Ok(()) => {
+                self.give_back(held | lock, keys[keys.len() - 1]);
+                format!("with {lock:?} it is free")
+            }
+            Err(error) => format!("with {lock:?} somebody has it: {error:?}"),
+        });
+        let down = self.conn.query_keymap().unwrap().reply().unwrap().keys;
+        let down: Vec<usize> = (0..256)
+            .filter(|key| down[key / 8] & (1 << (key % 8)) != 0)
+            .collect();
+        let state = self.conn.query_pointer(self.root).unwrap().reply().unwrap();
+        let modifiers = self.conn.get_modifier_mapping().unwrap().reply().unwrap();
+        let events: Vec<Event> =
+            std::iter::from_fn(|| self.conn.poll_for_event().unwrap()).collect();
+        format!(
+            "pressed: {keys:?}, with {held:?}\nthe last one: {owners:#?}\nstill down: {down:?}, \
+             modifiers on: {:?}\nkeys of the modifiers, {} for each: {:?}\nwhat every program was \
+             told, this one too: {events:#?}",
+            state.mask,
+            modifiers.keycodes_per_modifier(),
+            modifiers.keycodes,
+        )
     }
 
     fn press(&self, keys: &[u8]) {
@@ -407,19 +469,10 @@ fn a_day_on_x11() {
     assert!(popout_linux::is_busy(), "a full screen is not interrupted");
 
     // Shortcuts. Another program has one of them.
-    let [ctrl, alt, p, b] = [0xffe3, 0xffe9, 0x70, 0x62].map(|sign| desk.key(sign));
+    let [(ctrl, _), (alt, _), (p, p_signs), (b, _), (j, j_signs)] =
+        [0xffe3, 0xffe9, 0x70, 0x62, 0x6a].map(|sign| desk.key(sign));
     let held = ModMask::CONTROL | ModMask::M1;
-    let take = |key| {
-        let asked = desk.conn.grab_key(
-            false,
-            desk.root,
-            held,
-            key,
-            GrabMode::ASYNC,
-            GrabMode::ASYNC,
-        );
-        asked.unwrap().check().is_ok()
-    };
+    let take = |key| desk.take(held, key).is_ok();
     assert!(take(b));
     let wanted = ['P', 'B'].map(|letter| Shortcut {
         letter,
@@ -431,13 +484,46 @@ fn a_day_on_x11() {
         "the second one is taken"
     );
     assert!(!take(p), "the first one is ours");
-    desk.press(&[ctrl, alt, p]);
-    wait_for(&events, "the shortcut", |event| *event == Told::Shortcut(0));
-    assert_eq!(popout_linux::set_shortcuts(&[]), [0; 0]);
-    let until = Instant::now() + PATIENCE;
-    while !take(p) {
-        assert!(Instant::now() < until, "it was not given back");
+    let shortcut = |what: &str, key: u8| {
+        let keys = [ctrl, alt, key];
+        desk.press(&keys);
+        let is_it = |event: &Told| *event == Told::Shortcut(0);
+        if let Err(others) = expect(&events, is_it) {
+            let about = desk.about(held, &keys);
+            desk.press(&keys);
+            let again = expect(&events, is_it);
+            panic!("{what}: not told, only {others:?}. Pressed again: {again:?}\n{about}");
+        }
+        // Pressed again in the same thousandth of a second, it would be a key held down.
+        std::thread::sleep(Duration::from_millis(20));
+        let more: Vec<Told> = events.try_iter().collect();
+        assert!(!more.iter().any(is_it), "{what}: told more than once");
+    };
+    // The first key of a keyboard makes the X server tell everybody that the keyboard is another one,
+    // even with the same letters. The rest of the shortcut comes right behind, and is not lost.
+    shortcut("the first keys of this keyboard", p);
+    for time in 1..=20 {
+        desk.write_key(p, &p_signs);
+        shortcut(&format!("the same keyboard again, {time}"), p);
     }
+    // And now the letter is on another key.
+    let until_free = |key| {
+        let until = Instant::now() + PATIENCE;
+        while !take(key) {
+            assert!(Instant::now() < until, "{key} was not given back");
+        }
+        desk.give_back(held, key);
+    };
+    desk.write_key(j, &p_signs);
+    desk.write_key(p, &j_signs);
+    until_free(p);
+    shortcut("the letter on another key", j);
+    desk.write_key(p, &p_signs);
+    desk.write_key(j, &j_signs);
+    until_free(j);
+    shortcut("the letter where it was", p);
+    assert_eq!(popout_linux::set_shortcuts(&[]), [0; 0]);
+    until_free(p);
 
     // Time away. Somebody has just pressed a key.
     popout_linux::watch_return(true);

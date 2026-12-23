@@ -1,7 +1,8 @@
 // With the pet hidden, the desktop's own notifications say it. The test listens to the session's
 // message bus, where they pass by, and looks at the picture of dunst showing one.
 import {
-  bubble, hearNotifications, openApp, openPopOut, petWindow, quitPopOut, sessionOf, startDesktop, takePicture, untilStatus, wasAsked,
+  bubble, hearNotifications, lookAround, openApp, openPopOut, petWindow, quitPopOut, sessionOf, startDesktop, takePicture, untilStatus,
+  wasAsked, type Running,
 } from './linux.ts';
 import { check, newHome, onlyOnATestComputer, putJson, savedSession, savedState, sleep, smoke, step, until } from './tools.ts';
 
@@ -10,18 +11,21 @@ onlyOnATestComputer();
 const TASK = 'Write the report';
 const home = newHome();
 
-await smoke('linux-notification', 90, async () => {
+await smoke('linux-notification', 180, async () => {
+  await startDesktop(home);
+  await step('The test can hear what is asked of the notifications', () => hearNotifications(home.env), 'vital');
+  let popOut: Running | undefined;
   await step('A session in progress, with the pet hidden', async () => {
     putJson(home, 'state.json', savedState('xcalc', { desktopPetEnabled: false }));
     putJson(home, 'session.json', savedSession(TASK, 'xcalc'));
-    await startDesktop(home);
-    await hearNotifications(home.env);
-  });
-  const popOut = await openPopOut(home);
-  await step('Off to something else', async () => {
+    popOut = await openPopOut(home);
+  }, 'vital');
+  await step('Work', async () => {
     await openApp('xterm', ['-geometry', '80x20+20+20', '-T', 'Work', '-e', 'sleep', '600'], 'Work', home.env);
     await untilStatus(home, 'focus');
     check('the pet is not on screen', !petWindow());
+  });
+  await step('Off to something else', async () => {
     await openApp('xcalc', ['-geometry', '+60+80'], 'Calculator', home.env);
     await until('the desktop is asked to show a notification', () => wasAsked('Notify'), 20);
     await sleep(1);
@@ -36,4 +40,4 @@ await smoke('linux-notification', 90, async () => {
     takePicture('taken-away');
   });
   await step('The end', () => quitPopOut(popOut));
-}, () => takePicture('failed'));
+}, () => lookAround(home));

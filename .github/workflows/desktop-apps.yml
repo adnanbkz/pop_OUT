@@ -28,6 +28,9 @@ concurrency:
 
 # Everything is pinned: actions by commit (a tag like @v4 can be moved), the Rust version, and the
 # versions of the crates and npm packages (their lock files).
+#
+# A run is slow, so it tells all it can: a check that fails (those with `continue-on-error`) does not
+# stop the packages from being built and used. The last step of its job is the one that fails for it.
 
 jobs:
   linux:
@@ -70,17 +73,30 @@ jobs:
           npm test
           npm run build
       - name: What is asked of Linux
+        id: linux
+        continue-on-error: true
         working-directory: crates
         run: |
           cargo clippy --locked -p popout-linux -p popout-macos --all-targets -- -D warnings
           cargo test --locked -p popout-linux -p popout-macos
-          xvfb-run -a dbus-run-session -- cargo test --locked -p popout-linux -- --ignored
+      # --no-fail-fast: each file of tests runs, whatever the one before it says.
+      - name: What is asked of Linux, on a screen
+        id: linux-on-a-screen
+        continue-on-error: true
+        working-directory: crates
+        env:
+          RUST_BACKTRACE: '1'
+        run: xvfb-run -a dbus-run-session -- cargo test --locked --no-fail-fast -p popout-linux -- --ignored
       - name: The program
+        id: program
+        continue-on-error: true
         working-directory: windows/src-tauri
         run: |
           cargo clippy --locked --all-targets -- -D warnings
           cargo test --locked
       - name: Nothing in it can talk to the internet
+        id: no-internet
+        continue-on-error: true
         working-directory: windows/src-tauri
         run: |
           for crate in reqwest hyper; do
@@ -90,6 +106,8 @@ jobs:
       # The packages carry every crate's license and copyright notice. This fails if a Cargo.lock
       # changed and nobody ran `npm run licenses`.
       - name: Third-party licenses match Cargo.lock
+        id: licenses
+        continue-on-error: true
         run: npm run licenses -- --check
       - name: Build the .deb, .rpm and AppImage
         run: npx tauri build -- --locked
@@ -97,6 +115,8 @@ jobs:
       # a license text their notices name, and writes <AppImage>.sources.txt: the exact source package
       # and version of every bundled library, with a link to its source code.
       - name: List the sources of the AppImage's libraries
+        id: appimage-sources
+        continue-on-error: true
         run: npm run appimage-sources
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -108,14 +128,27 @@ jobs:
             windows/src-tauri/target/release/bundle/appimage/*.sources.txt
           if-no-files-found: error
           retention-days: 7
+      # The checks above let the ones after them speak; here is where they count.
+      - name: Every check went well
+        if: ${{ !cancelled() }}
+        env:
+          STEPS: ${{ toJSON(steps) }}
+        run: |
+          failed=$(jq -r 'to_entries[] | select(.value.outcome == "failure") | .key' <<<"$STEPS")
+          if [ -n "$failed" ]; then
+            for step in $failed; do echo "::error::This check failed, see its step: $step"; done
+            exit 1
+          fi
 
   # On a computer of its own: the one that builds has every development library, and would not notice
   # that the package forgot to ask for one.
   linux-smoke:
     name: Linux x64, used as a person would
     needs: linux
+    # Also when a check of that job failed: if there are packages, they have something to say.
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-22.04
-    timeout-minutes: 20
+    timeout-minutes: 40
     env:
       SMOKE_OUT: ${{ github.workspace }}/smoke-out
     defaults:
@@ -219,16 +252,22 @@ jobs:
           npm test
           npm run build
       - name: What is asked of macOS
+        id: macos
+        continue-on-error: true
         working-directory: crates
         run: |
           cargo clippy --locked -p popout-linux -p popout-macos --all-targets -- -D warnings
           cargo test --locked -p popout-linux -p popout-macos
       - name: The program
+        id: program
+        continue-on-error: true
         working-directory: windows/src-tauri
         run: |
           cargo clippy --locked --all-targets -- -D warnings
           cargo test --locked
       - name: Nothing in it can talk to the internet
+        id: no-internet
+        continue-on-error: true
         working-directory: windows/src-tauri
         run: |
           for crate in reqwest hyper; do
@@ -249,3 +288,14 @@ jobs:
             smoke-out/
           if-no-files-found: warn
           retention-days: 7
+      # The checks above let the ones after them speak; here is where they count.
+      - name: Every check went well
+        if: ${{ !cancelled() }}
+        env:
+          STEPS: ${{ toJSON(steps) }}
+        run: |
+          failed=$(jq -r 'to_entries[] | select(.value.outcome == "failure") | .key' <<<"$STEPS")
+          if [ -n "$failed" ]; then
+            for step in $failed; do echo "::error::This check failed, see its step: $step"; done
+            exit 1
+          fi

@@ -2,7 +2,7 @@
 //! at the one in front, its name and its title; it never reads keys, except the shortcuts it asked
 //! for, nor what is inside a window.
 use crate::hub::{lock, Hub, Screen};
-use crate::keys::{self, halves, middle, screen_at, whole, Area, Held, Keyboard};
+use crate::keys::{self, halves, middle, screen_at, whole, Area, Grabbed, Held, Keyboard};
 use crate::names::{is_own, parse_wm_class, program_name, rule_name, OWN_NAME};
 use crate::state::{open_list, ScreenCan};
 use crate::work::Windows;
@@ -71,8 +71,7 @@ struct X11 {
 #[derive(Default)]
 struct Shortcuts {
     wanted: Vec<Shortcut>,
-    /// The keys we were given: which one, with what held down, and its place in the list.
-    had: Vec<(u8, Vec<u16>, usize)>,
+    had: Vec<Grabbed>,
 }
 
 /// Returns when the connection is lost, or at once if there is no screen of this computer.
@@ -220,9 +219,10 @@ impl X11 {
                 }
                 Event::KeyRelease(key) => held.released(key.detail, key.time),
                 Event::MappingNotify(change) if change.request != Mapping::POINTER => {
-                    // Another keyboard, or another language: the letters may be on other keys.
-                    let wanted = lock(&self.shortcuts).wanted.clone();
-                    self.grab(&wanted);
+                    // Another keyboard, or another language: the letters may be on other keys. It is
+                    // also told when a second keyboard with the same letters is used, with its first
+                    // key.
+                    self.grab(None);
                 }
                 // Among them the errors about windows that were closed meanwhile.
                 _ => {}
@@ -445,13 +445,18 @@ impl X11 {
         Some((keyboard, num_lock))
     }
 
-    /// Asks for these keys instead of the ones before, and returns the places of the refused ones.
-    fn grab(&self, wanted: &[Shortcut]) -> Vec<usize> {
+    /// Asks for these shortcuts instead of the ones before, or for the same ones where their letters
+    /// are now, and returns the places of the refused ones.
+    ///
+    /// The keys that stay are never let go, and the others only at the end: this takes a few trips to
+    /// the X server, and a shortcut pressed meanwhile would be nobody's.
+    fn grab(&self, wanted: Option<&[Shortcut]>) -> Vec<usize> {
         let mut shortcuts = lock(&self.shortcuts);
-        for (key, held, _) in std::mem::take(&mut shortcuts.had) {
-            self.ungrab(key, &held);
+        if let Some(wanted) = wanted {
+            shortcuts.wanted = wanted.to_vec();
         }
-        shortcuts.wanted = wanted.to_vec();
+        let wanted = shortcuts.wanted.clone();
+        let before = std::mem::take(&mut shortcuts.had);
         let keyboard = (!wanted.is_empty()).then(|| self.keyboard()).flatten();
         let mut refused = Vec::new();
         for (place, shortcut) in wanted.iter().enumerate() {
@@ -459,6 +464,9 @@ impl X11 {
             let had = keyboard.as_ref().and_then(|(keyboard, num_lock)| {
                 let key = keyboard.key_of(shortcut.letter)?;
                 let held = keys::with_locks(keys::CTRL | keys::ALT | shift, *num_lock);
+                if before.iter().any(|had| had.0 == key && had.1 == held) {
+                    return Some((key, held));
+                }
                 // Another program has it if any of them is refused: half a shortcut would work or
                 // not depending on CapsLock.
                 let all = held.iter().all(|held| {
@@ -474,7 +482,7 @@ impl X11 {
                         .is_ok_and(|asked| asked.check().is_ok())
                 });
                 if !all {
-                    self.ungrab(key, &held);
+                    held.iter().for_each(|held| self.ungrab(key, *held));
                 }
                 all.then_some((key, held))
             });
@@ -483,15 +491,16 @@ impl X11 {
                 None => refused.push(place),
             }
         }
+        for (key, held) in keys::left_over(&before, &shortcuts.had) {
+            self.ungrab(key, held);
+        }
         let _ = self.conn.flush();
         refused
     }
 
     /// Giving back one that was not ours does nothing: it only touches the ones of this connection.
-    fn ungrab(&self, key: u8, held: &[u16]) {
-        for held in held {
-            let _ = self.conn.ungrab_key(key, self.root, ModMask::from(*held));
-        }
+    fn ungrab(&self, key: u8, held: u16) {
+        let _ = self.conn.ungrab_key(key, self.root, ModMask::from(held));
     }
 }
 
@@ -644,7 +653,7 @@ impl Screen for std::sync::Arc<X11> {
     }
 
     fn set_shortcuts(&self, wanted: &[Shortcut]) -> Vec<usize> {
-        self.grab(wanted)
+        self.grab(Some(wanted))
     }
 
     fn middle(&self) -> Option<(i32, i32)> {

@@ -2,8 +2,9 @@
 // (GitHub's), uses it as a person would, and looks at what can be seen from outside: its windows, its
 // files, its connections. pop_OUT does not know it is being tested: there is no switch for it.
 //
-// They say what they do as they go, fail with the reason and a picture, stop whatever they started,
-// and always leave their log and pictures in $SMOKE_OUT (./smoke-out).
+// They say what they do as they go. A step that fails is told with the reason, a picture and what was
+// going on, and the next ones run all the same: each run on GitHub is slow, and has to tell all it can.
+// They stop whatever they started, and always leave their log and pictures in $SMOKE_OUT (./smoke-out).
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import {
   appendFileSync, closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, statSync, writeFileSync,
@@ -47,43 +48,85 @@ export async function until<T>(what: string, look: () => T | null | undefined | 
   }
 }
 
-export async function step(what: string, run: () => unknown): Promise<void> {
+/** The steps that failed, by their names. */
+const failures: string[] = [];
+let doing = '';
+/** The time is over: whatever fails from here on fails because everything is being closed. */
+let isOver = false;
+let lookBack = () => {};
+/** Thrown when there is no point in going on. What went wrong has been told by then. */
+class Enough extends Error {}
+
+/**
+ * One part of a test. If it fails, the next ones run all the same, unless it is `vital`: without a
+ * desktop, or without pop_OUT on it, they would have nothing to say. Returns whether it went well.
+ */
+export async function step(what: string, run: () => unknown, vital: 'vital' | '' = ''): Promise<boolean> {
+  if (isOver) throw new Enough();
+  doing = what;
   say(`\n${what}`);
-  await run();
+  try {
+    await run();
+    return true;
+  } catch (error) {
+    if (isOver) throw new Enough();
+    failed(what, error);
+    if (vital) throw new Enough();
+    return false;
+  }
+}
+
+function failed(what: string, error: unknown): void {
+  failures.push(what);
+  const why = error instanceof Error ? error.message : String(error);
+  say(`  FAILED: ${error instanceof Error ? error.stack : error}`);
+  // GitHub shows these two on the page of the run, without having to open the log.
+  summary(`**${what}**: ${why}`);
+  if (process.env.GITHUB_ACTIONS === 'true') {
+    const inOneLine = `${what}: ${why}`.replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
+    console.log(`::error title=${test}::${inOneLine}`);
+  }
+  try {
+    lookBack();
+  } catch (more) {
+    say(`(and there is no picture of it: ${more})`);
+  }
+}
+
+function summary(text: string): void {
+  if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `- ${test}: ${text}\n`);
 }
 
 /** One line for the page GitHub shows of the run, too. */
 export function result(text: string): void {
   say(`  ${text}`);
-  if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `- ${test}: ${text}\n`);
+  summary(text);
 }
 
 const stops: Array<() => unknown> = [];
 /** Done at the end, whatever happens. The last thing started is the first one stopped. */
 export const atTheEnd = (stop: () => unknown) => void stops.push(stop);
 
-/** Runs a smoke test. `seconds`: what it may take at most, so that nothing hangs. */
-export async function smoke(name: string, seconds: number, run: () => Promise<void>, lookBack: () => void): Promise<never> {
+/**
+ * Runs a smoke test. `seconds`: what it may take at most, so that nothing hangs. `whenItFails` leaves
+ * what explains a failure, right after it.
+ */
+export async function smoke(name: string, seconds: number, run: () => Promise<void>, whenItFails: () => void): Promise<never> {
   test = name;
+  lookBack = whenItFails;
   mkdirSync(OUT, { recursive: true });
   writeFileSync(join(OUT, `${test}.log`), '');
   const start = Date.now();
-  let failure: unknown = null;
   let clock: NodeJS.Timeout | undefined;
   try {
     const tooLong = new Promise<never>((_, no) => {
-      clock = setTimeout(() => no(new Error(`Still not done after ${seconds} s`)), seconds * 1000);
+      clock = setTimeout(() => no(new Error(`Still not done after ${seconds} s, in "${doing}"`)), seconds * 1000);
     });
     await Promise.race([run(), tooLong]);
   } catch (error) {
-    failure = error;
-    say(`\nFAILED: ${error instanceof Error ? error.stack : error}`);
-    try {
-      lookBack();
-    } catch (more) {
-      say(`(and there is no picture of it: ${more})`);
-    }
+    if (!(error instanceof Enough)) failed('The whole test', error);
   }
+  isOver = true;
   clearTimeout(clock);
   for (const stop of stops.reverse()) {
     try {
@@ -92,8 +135,9 @@ export async function smoke(name: string, seconds: number, run: () => Promise<vo
       say(`Could not stop something: ${error}`);
     }
   }
-  say(`\n${failure ? 'FAILED' : 'Passed'} in ${Math.round((Date.now() - start) / 1000)} s`);
-  process.exit(failure ? 1 : 0);
+  const time = `in ${Math.round((Date.now() - start) / 1000)} s`;
+  say(failures.length ? `\nFAILED ${time}:\n${failures.map((what) => `  ${what}`).join('\n')}` : `\nPassed ${time}`);
+  process.exit(failures.length ? 1 : 0);
 }
 
 // ---------- Other programs ----------
@@ -175,6 +219,8 @@ export function newHome(): Home {
       XDG_CONFIG_HOME: join(home, '.config'),
       XDG_CACHE_HOME: join(home, '.cache'),
       LANG: 'C.UTF-8',
+      // If the program breaks, its log says where.
+      RUST_BACKTRACE: '1',
     },
     data: join(home, '.local/share', APP_ID),
   };
@@ -194,7 +240,11 @@ export function putJson(home: Home, name: string, value: unknown): void {
   writeFileSync(join(home.data, name), JSON.stringify(value), { mode: 0o600 });
 }
 
-/** The settings a test starts from: the shortest wait Settings offers, and one app that is not work. */
+/**
+ * The settings a test starts from: the shortest wait Settings offers, one app that is not work, and an
+ * hour without touching anything before it counts as being away. Nobody touches the computer of a test:
+ * it may have been alone for a long time when the test starts.
+ */
 export function savedState(notWork: string, settings: object = {}): object {
   return {
     version: 1,
@@ -202,6 +252,7 @@ export function savedState(notWork: string, settings: object = {}): object {
       lang: 'en',
       theme: 'paper',
       graceSeconds: 5,
+      idleMinutes: 60,
       soundEnabled: false,
       // Closing the window quits, also where there is an icon next to the clock.
       minimizeToTray: false,
@@ -217,11 +268,15 @@ const profile = (notWork: string) => ({
   id: 'project', name: 'Code', emoji: '', apps: ['windowsterminal.exe'], browserKeywords: [], blockedKeywords: [notWork], allowUnknownBrowsers: false,
 });
 
-/** A session that was going on a moment ago, as pop_OUT saves it when it is closed. */
+/**
+ * A session that was going on a moment ago, as pop_OUT saves it when it is closed. It is of two hours
+ * because being away counts after half of it at most, whatever the settings say. It says nothing of
+ * what the person was doing: whatever it says later, pop_OUT has seen for itself.
+ */
 export function savedSession(task: string, notWork: string): any {
   const now = Date.now();
   return {
-    presetId: 'project', task, goalMin: 25, focusedMs: 60_000, distractedMs: 0, status: 'focus', since: now - 60_000, lastTick: now,
+    presetId: 'project', task, goalMin: 120, focusedMs: 60_000, distractedMs: 0, status: 'neutral', since: now - 60_000, lastTick: now,
     startedAt: now - 60_000, currentTarget: '', currentProcess: '', currentTitle: '', distractions: {}, tempAllowed: [], streakNudges: 0,
     totalNudges: 0, lastNudgeAt: null, lastMilestone: 0, pausedUntil: null, done: false, presetSnapshot: profile(notWork),
   };
@@ -340,11 +395,33 @@ export function colourOf(theme: string, name: string): Colour {
 
 let pictures = 0;
 /** Where the next picture goes. They are numbered, so that a folder of them tells the story in order. */
-export function nextPicture(name: string): string {
+export function nextPicture(name: string, kind = 'png'): string {
   pictures += 1;
-  const file = `${test}-${String(pictures).padStart(2, '0')}-${name}.png`;
-  say(`  picture: ${file}`);
+  const file = `${test}-${String(pictures).padStart(2, '0')}-${name}.${kind}`;
+  say(`  ${kind === 'png' ? 'picture' : 'written'}: ${file}`);
   return join(OUT, file);
+}
+
+/**
+ * Writes down what a picture of a failure does not show: what pop_OUT had saved, which programs were
+ * there, and whatever else each system can tell. Never the titles of the windows of others: one of them
+ * is a secret of the test, which must not be found in any file.
+ */
+export function writeFacts(home: Home, more: Record<string, () => string> = {}): void {
+  const all: Record<string, () => string> = {
+    'session.json': () => readFileSync(join(home.data, 'session.json'), 'utf8'),
+    'state.json': () => readFileSync(join(home.data, 'state.json'), 'utf8'),
+    programs: () => run('ps', ['x', '-o', 'pid,ppid,stat,time,comm']),
+    ...more,
+  };
+  const text = Object.entries(all).map(([what, look]) => {
+    try {
+      return `== ${what}\n${look()}\n`;
+    } catch (error) {
+      return `== ${what}\n(${error instanceof Error ? error.message : error})\n`;
+    }
+  });
+  writeFileSync(nextPicture('facts', 'txt'), text.join('\n'));
 }
 
 /** Only for a computer that is there to be used by a test: it opens windows and types. */

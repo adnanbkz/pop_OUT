@@ -22,6 +22,23 @@ test('the settings and the session it writes are ones pop_OUT accepts as they ar
   assert.equal(session.task, 'Write the report');
   assert.equal(session.startedAt, saved.startedAt);
   assert.equal(session.focusedMs, 60_000);
+  assert.notEqual(session.status, 'focus', 'only pop_OUT says that somebody is working');
+});
+
+test('nobody touches the computer of a test: that is being away only when the test wants it', () => {
+  const start = Date.now();
+  const statusAfter = (settings: object, idleSeconds: number) => {
+    const state = cleanState(savedState('calculator', settings), defaultPersistedState(), start);
+    const { session } = restoreSession(savedSession('Write the report', 'calculator'), start);
+    assert.ok(session);
+    return evaluateTick(session, state.settings, {
+      processName: 'system-terminal.exe', windowTitle: '', exePath: '', isSelf: false, idleSeconds, timestamp: start + 1000, sees: 'apps',
+    }, start + 1000).session.status;
+  };
+  // A job on GitHub is stopped after 45 minutes.
+  assert.equal(statusAfter({}, 45 * 60), 'focus');
+  assert.equal(statusAfter({ idleMinutes: 1 }, 61), 'idle');
+  assert.equal(statusAfter({ idleMinutes: 1 }, 5), 'focus');
 });
 
 test('for the rules, a terminal is work and the calculator is not: the pet speaks after 5 seconds', () => {
