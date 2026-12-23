@@ -34,6 +34,8 @@ export interface BootOptions {
   minAlarmDelayMs?: number;
   /** Start with this tab open. */
   url?: string;
+  /** The browser's preferred languages. English unless a test asks for others. */
+  languages?: string[];
 }
 
 interface Alarm {
@@ -363,13 +365,25 @@ export class FakeBrowser {
   }
 }
 
+/**
+ * Node has a `navigator` of its own that speaks this computer's language, so without this the pet
+ * would talk Spanish in the tests of a Spanish PC. Only the languages are replaced: storage.ts
+ * needs Node's real navigator.locks.
+ */
+export function setBrowserLanguages(languages: string[] = ['en-US']): void {
+  Object.defineProperties(globalThis.navigator, {
+    language: { value: languages[0], configurable: true, enumerable: true },
+    languages: { value: languages, configurable: true, enumerable: true },
+  });
+}
+
 /** Load a fresh copy of the real background script against a new fake browser. */
 export async function bootBackground(opts: BootOptions = {}): Promise<FakeBrowser> {
   const code = await backgroundBundle();
   const fake = new FakeBrowser(opts);
   const g = globalThis as any;
   g.chrome = fake.chrome;
-  g.navigator ??= { language: 'en' };
+  setBrowserLanguages(opts.languages);
   const file = (url: string) => readFileSync(`${extensionDir}${url.replace('ext://', '')}`);
   g.fetch = async (url: string) => ({
     json: async () => JSON.parse(file(url).toString('utf8')),

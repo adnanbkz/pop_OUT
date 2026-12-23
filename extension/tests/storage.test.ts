@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { bootBackground, FakeBrowser } from './helpers/fake-browser.ts';
+import { bootBackground, FakeBrowser, setBrowserLanguages } from './helpers/fake-browser.ts';
 import { loadAsPage, loadSource } from './helpers/load-source.ts';
 
 const storage = await loadSource<typeof import('../src/shared/storage.ts')>('src/shared/storage.ts');
@@ -18,7 +18,7 @@ function useFake(): FakeBrowser {
   const fake = new FakeBrowser();
   const g = globalThis as any;
   g.chrome = fake.chrome;
-  g.navigator ??= { language: 'en' };
+  setBrowserLanguages();
   g.fetch = async (url: string) => ({
     json: async () => JSON.parse(readFileSync(new URL(url.replace('ext://', ''), extensionDir), 'utf8')),
   });

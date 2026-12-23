@@ -547,6 +547,25 @@ test('a work tab closed before the nudge: no "Take me back" button that would do
   assert.equal(fake.session.workTab, null, 'forgotten');
 });
 
+// The bubble's texts follow the browser's language. The fake browser used to take this computer's, so
+// the English label above failed on a PC in Spanish. It is English now unless a test asks otherwise.
+test('the fake browser speaks the language a test asks for, never this computer\'s', async () => {
+  const thisComputer = Object.getOwnPropertyDescriptor(globalThis, 'navigator')!;
+  Object.defineProperty(globalThis, 'navigator', { value: { language: 'fr-FR', languages: ['fr-FR'] }, configurable: true });
+  try {
+    const firstLabel = async (opts: Parameters<typeof bootBackground>[0]) => {
+      const fake = await bootBackground({ url: YOUTUBE, ...opts });
+      await start(fake);
+      await fake.advance(30_000);
+      return fake.log.injected.at(-1)?.labels.first;
+    };
+    assert.equal(await firstLabel({}), "I'm on it");
+    assert.equal(await firstLabel({ languages: ['es-ES', 'en'] }), 'Vuelvo a lo mío');
+  } finally {
+    Object.defineProperty(globalThis, 'navigator', thisComputer);
+  }
+});
+
 test('after a browser restart, "Take me back" never leads to a tab of the last run', async () => {
   const fake = await bootBackground(); // tab 1: github
   await start(fake);
