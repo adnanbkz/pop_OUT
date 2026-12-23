@@ -22,6 +22,9 @@ export function createSerialQueue(): <T>(job: () => Promise<T>) => Promise<T> {
   };
 }
 
+/** The title of the pet's window (tauri.conf.json): it tells it apart from the main one. */
+export const PET_WINDOW_TITLE = 'pop_OUT Pet';
+
 /** What the evaluator needs from the app. Everything that waits is a Promise. */
 export interface EvaluationHost {
   now(): number;
@@ -124,7 +127,10 @@ export class Evaluator {
       await this.host.showEvent(event);
     }
     const current = this.host.getSession();
-    if (current && alive() && current.status !== 'distracted' && out.events.length === 0) this.host.closeNudge();
+    // A press on the bubble puts the pet's window in front before the button comes up. That is
+    // somebody answering, not somebody back at work: closing it now would lose their click.
+    const onThePet = win?.isSelf === true && win.windowTitle === PET_WINDOW_TITLE;
+    if (current && alive() && current.status !== 'distracted' && out.events.length === 0 && !onThePet) this.host.closeNudge();
 
     return { before, out, now, alive: alive() };
   }

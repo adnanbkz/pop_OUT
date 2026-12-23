@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { react, type BrainEvent } from '../src/shared/brain.ts';
-import { createSerialQueue, Evaluator, type EvaluationHost, type EvaluationResult } from '../src/shared/evaluation.ts';
+import { createSerialQueue, Evaluator, PET_WINDOW_TITLE, type EvaluationHost, type EvaluationResult } from '../src/shared/evaluation.ts';
 import { NudgeToastMemory, toastTagFor, type NudgeCloseReason } from '../src/shared/toast.ts';
 import type { ActiveWindow, Session } from '../src/shared/types.ts';
 import { createSession, defaultSettings, markAsleep, resetForNewSession } from './core.ts';
@@ -321,4 +322,37 @@ test('a failed job does not block the queue', async () => {
   await assert.rejects(a);
   assert.equal(await b, 2);
   assert.deepEqual(order, ['a', 'b']);
+});
+
+test('pressing the bubble does not close it: the window in front is then the pet', async () => {
+  const { h, host } = fakeHost(createSession('project', 'Report', 25, t0));
+  h.settings.blockMode = 'nudge';
+  const ev = new Evaluator(host);
+  h.window = youtube;
+  await ev.run(true, false);
+  h.clock += 5_000;
+  await ev.run(false, false);
+  assert.deepEqual(h.shown.map((e) => e.kind), ['distracted']);
+  assert.equal(h.closes, 0);
+
+  // The mouse button is down on "Take me back": Windows puts the pet's window in front.
+  h.clock += 500;
+  h.window = { ...win('pop-out-windows.exe', PET_WINDOW_TITLE), isSelf: true };
+  await ev.run(true, false);
+  assert.equal(h.closes, 0, 'the bubble went away before the button came up, and the click with it');
+
+  // Anywhere else the nudge is over: at work, and in the main window, which has its own copy.
+  h.window = { ...win('pop-out-windows.exe', 'pop_OUT'), isSelf: true };
+  await ev.run(true, false);
+  assert.equal(h.closes, 1);
+  h.window = code;
+  await ev.run(true, false);
+  assert.equal(h.shown.at(-1)?.kind, 'back');
+});
+
+test('the title that tells the pet apart is the one its window has', () => {
+  const conf = JSON.parse(readFileSync(new URL('../src-tauri/tauri.conf.json', import.meta.url), 'utf8')) as {
+    app: { windows: Array<{ label: string; title: string }> };
+  };
+  assert.equal(conf.app.windows.find((w) => w.label === 'overlay')?.title, PET_WINDOW_TITLE);
 });

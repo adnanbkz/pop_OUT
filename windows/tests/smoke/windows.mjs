@@ -118,6 +118,8 @@ async function runValue() {
   const { stdout } = await run('reg', ['query', RUN_KEY, '/v', 'pop_OUT']).catch(() => ({ stdout: '' }));
   return /REG_SZ\s+(.+?)\s*$/m.exec(stdout)?.[1] ?? null;
 }
+/** Whether this person has the place in the registry where that is written. */
+const hasRunKey = () => run('reg', ['query', RUN_KEY]).then(() => true, () => false);
 
 async function whyNot() {
   if (process.platform !== 'win32') return 'this test is for Windows';
@@ -166,6 +168,9 @@ public static class Desk {
   [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
   [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
   [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int how);
+  [StructLayout(LayoutKind.Sequential)] public struct Spot { public int X, Y; }
+  [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(Spot p);
+  [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr h, uint what);
   [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int t, uint flags);
   [DllImport("user32.dll")] static extern IntPtr SetThreadDpiAwarenessContext(IntPtr c);
   [DllImport("user32.dll")] static extern void mouse_event(uint flags, int x, int y, uint data, IntPtr extra);
@@ -173,7 +178,9 @@ public static class Desk {
   [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool Process32FirstW(IntPtr s, ref Entry e);
   [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool Process32NextW(IntPtr s, ref Entry e);
   [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
-  public class Win { public long hwnd; public uint pid; public string title; public bool visible, minimized, onTop; public int x, y, width, height; }
+  [DllImport("user32.dll")] static extern bool ClientToScreen(IntPtr h, ref Spot p);
+  /// pageX and pageY: where what is inside starts, without the frame that Windows puts around it.
+  public class Win { public long hwnd; public uint pid; public string title, program; public bool visible, minimized, onTop; public int x, y, width, height, pageX, pageY; }
 
   /// Real pixels, also on a screen at 125 %.
   public static void RealPixels() { SetThreadDpiAwarenessContext(new IntPtr(-4)); }
@@ -182,8 +189,16 @@ public static class Desk {
     GetWindowThreadProcessId(h, out w.pid); GetWindowText(h, s, 300); GetWindowRect(h, out r);
     w.hwnd = h.ToInt64(); w.title = s.ToString(); w.visible = IsWindowVisible(h); w.minimized = IsIconic(h);
     w.onTop = (GetWindowLong(h, -20) & 8) != 0; w.x = r.Left; w.y = r.Top; w.width = r.Right - r.Left; w.height = r.Bottom - r.Top;
+    Spot p = new Spot(); ClientToScreen(h, ref p); w.pageX = p.X; w.pageY = p.Y;
     return w; }
-  public static Win Front() { return Look(GetForegroundWindow()); }
+  static Win Named(Win w) {
+    try { w.program = System.Diagnostics.Process.GetProcessById((int)w.pid).ProcessName; } catch { w.program = "a program that ended"; }
+    return w; }
+  public static Win Front() { return Named(Look(GetForegroundWindow())); }
+  /// The window that a click there would land on.
+  public static Win Under(int x, int y) {
+    Spot p = new Spot(); p.X = x; p.Y = y;
+    return Named(Look(GetAncestor(WindowFromPoint(p), 2))); }
   /// The windows of these processes, or all of them if none is given.
   public static Win[] Windows(uint[] pids) {
     List<Win> all = new List<Win>();
@@ -210,6 +225,13 @@ public static class Desk {
     if (Arrived(h)) return true;
     ShowWindow(h, 6); ShowWindow(h, 9); SetForegroundWindow(h);
     return Arrived(h); }
+  [DllImport("user32.dll")] static extern void SwitchToThisWindow(IntPtr h, bool asWithTheKeyboard);
+  /// Up from the taskbar, once, after some time down there. ToFront insists, and would fight with an app that
+  /// puts the window away.
+  public static void ComeUp(long hwnd) {
+    IntPtr h = new IntPtr(hwnd);
+    ShowWindow(h, 6); System.Threading.Thread.Sleep(600);
+    SwitchToThisWindow(h, true); }
   static bool Arrived(IntPtr h) {
     for (int i = 0; i < 20 && GetForegroundWindow() != h; i++) System.Threading.Thread.Sleep(20);
     return GetForegroundWindow() == h; }
@@ -225,6 +247,8 @@ public static class Desk {
 '@
 $do = @{
   front = { [Desk]::Front() }
+  under = { param($q) [Desk]::Under($q.x, $q.y) }
+  comeUp = { param($q) [Desk]::ComeUp([long]$q.hwnd) }
   windows = { param($q) [Desk]::Windows([uint32[]]@($q.pids)) }
   family = { param($q) [Desk]::Family([uint32]$q.pid, $q.child) }
   toFront = { param($q) [Desk]::ToFront([long]$q.hwnd) }
@@ -260,14 +284,17 @@ $do.mouse = { param($q)
   $down, $up = if ($q.right) { 8, 16 } else { 2, 4 }
   [void][Real.Mouse]::SetCursorPos($q.x, $q.y); Start-Sleep -Milliseconds 120
   [Real.Mouse]::mouse_event(1, 1, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 60
+  $under = [Desk]::Under($q.x, $q.y); $before = [Desk]::Front()
   [Real.Mouse]::mouse_event($down, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 90
+  $held = [Desk]::Front()
   if ($null -ne $q.toX) {
     foreach ($i in 1..20) {
       [void][Real.Mouse]::SetCursorPos($q.x + ($q.toX - $q.x) * $i / 20, $q.y + ($q.toY - $q.y) * $i / 20)
       Start-Sleep -Milliseconds 30
     }
   }
-  [Real.Mouse]::mouse_event($up, 0, 0, 0, [IntPtr]::Zero) }
+  [Real.Mouse]::mouse_event($up, 0, 0, 0, [IntPtr]::Zero)
+  @{ under = $under; before = $before; held = $held } }
 $do.desktop = { param($q)
   $all = [Windows.Forms.SystemInformation]::VirtualScreen
   $picture = New-Object Drawing.Bitmap $all.Width, $all.Height
@@ -278,7 +305,11 @@ $do.toasts = { param($q)
   [Windows.UI.Notifications.ToastNotificationManager]::History.GetHistory($q.app) | ForEach-Object { $_.Tag } }
 $do.toastSetting = { param($q)
   [void][Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime]
-  "$([Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($q.app).Setting)" }`;
+  # Asked in this way because .Setting alone stays empty, with no reason, when Windows does not know the app.
+  $says = try { "$([Windows.UI.Notifications.ToastNotifier].GetProperty('Setting').GetValue([Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($q.app)))" }
+    catch { "unknown, $($_.Exception.InnerException.Message)" }
+  $services = Get-Service WpnService, WpnUserService* -ErrorAction SilentlyContinue | ForEach-Object { "$($_.Name) $($_.Status)" }
+  "$says ($((Get-CimInstance Win32_OperatingSystem).Caption); $($services -join ', '))" }`;
 
 const desk = {
   waiting: new Map(),
@@ -326,20 +357,40 @@ const IN_PAGE = `
   const row = (title) => [...document.querySelectorAll('.line')].find((l) => l.querySelector('b')?.textContent === title);
   const part = (title) => [...document.querySelectorAll('section')].find((s) => s.querySelector('h2')?.textContent === title);
   const buttons = (box) => [...box.querySelectorAll('button')].filter(shown);
-  /** The middle of a button somebody could press now, or words that say why not. */
-  const reach = (text, inside) => {
-    const box = inside ? (row(inside) ?? part(inside)) : (document.querySelector('dialog[open]') ?? document);
-    if (!box) return { problem: 'there is no "' + inside + '" on the page' };
-    const el = buttons(box).find((b) => nameOf(b) === text);
-    if (!el) return { problem: 'no button "' + text + '", only: ' + buttons(box).map(nameOf).join(' | ') };
-    if (el.disabled) return { problem: '"' + text + '" is off' };
-    el.scrollIntoView({ block: 'center', inline: 'center' });
+  /** The middle of something somebody could press now, or words that say why not. block: where to scroll it to. */
+  const middle = (el, text, block = 'center') => {
+    el.scrollIntoView({ block, inline: 'center' });
     const r = el.getBoundingClientRect();
     const [x, y] = [r.x + r.width / 2, r.y + r.height / 2];
     const hit = document.elementFromPoint(x, y);
     if (!el.contains(hit)) return { problem: '"' + text + '" is under ' + (hit?.outerHTML.slice(0, 80) ?? 'nothing: it is off the window') };
     return { el, x, y };
+  };
+  const switchOf = (title) => row(title)?.querySelector('.switch');
+  const reach = (text, inside, block) => {
+    const box = inside ? (row(inside) ?? part(inside)) : (document.querySelector('dialog[open]') ?? document);
+    if (!box) return { problem: 'there is no "' + inside + '" on the page' };
+    const el = buttons(box).find((b) => nameOf(b) === text);
+    if (!el) return { problem: 'no button "' + text + '", only: ' + buttons(box).map(nameOf).join(' | ') };
+    if (el.disabled) return { problem: '"' + text + '" is off' };
+    return middle(el, text, block);
   };`;
+
+/**
+ * What the pages ask their own Rust side, for the log of a step that fails: these calls, with words that
+ * can be written down, and with their answer if it says something. The others only by name.
+ */
+const TOLD = {
+  overlay_action: ({ action }) => action,
+  dismiss_overlay_bubble: ({ showId }) => `${showId}`,
+  show_toast: ({ tag }) => tag,
+  set_autostart: ({ enabled }) => `${enabled}`,
+  enforce_window_shield: ({ expectedProcess }) => expectedProcess,
+  return_to_work: () => '',
+  apply_os_shield: () => '',
+  clear_os_shield: () => '',
+};
+const ANSWERS = ['show_toast', 'set_autostart', 'enforce_window_shield', 'return_to_work', 'apply_os_shield', 'clear_os_shield'];
 
 class Page {
   constructor(name, socket) {
@@ -400,14 +451,17 @@ class Page {
       app.errors.push(`${this.name}: ${params.entry.source}: ${params.entry.text} ${params.entry.url ?? ''}`);
     } else if (method === 'Network.requestWillBeSent') {
       // What the page asks its own Rust side, for example "show_toast".
-      const command = /^http:\/\/ipc\.localhost\/(\w+)$/.exec(params.request.url)?.[1];
-      if (command === 'show_toast' && params.request.method === 'POST') {
-        this.asked.set(params.requestId, { command, args: JSON.parse(params.request.postData ?? '{}') });
+      const command = /^http:\/\/ipc\.localhost\/([\w%]+)$/.exec(params.request.url)?.[1];
+      if (command && params.request.method === 'POST') {
+        const args = TOLD[command] ? JSON.parse(params.request.postData ?? '{}') : {};
+        const call = { at: Date.now(), page: this.name, command: decodeURIComponent(command), args };
+        app.calls.push(call);
+        if (ANSWERS.includes(command)) this.asked.set(params.requestId, call);
       }
     } else if (method === 'Network.loadingFinished' && this.asked.has(params.requestId)) {
       const call = this.asked.get(params.requestId);
       this.send('Network.getResponseBody', { requestId: params.requestId })
-        .then(({ body }) => app.answers.push({ ...call, answer: JSON.parse(body) }))
+        .then(({ body }) => (call.answer = JSON.parse(body)))
         .catch((e) => log(`could not read the answer to ${call.command}: ${e.message}`));
     }
   }
@@ -425,7 +479,11 @@ class Page {
     return result.value;
   }
 
-  /** Presses the button with those words. `inside`: the title of the row or box it is in. */
+  /**
+   * Presses the button with those words. `inside`: the title of the row or box it is in. The page does it
+   * itself, with no mouse, so it works with the window behind another one; whoever calls this looks at what
+   * came of it. For the presses made as a person does, see pressMain and answerPet.
+   */
   async press(text, inside) {
     const problem = await until(`the button "${text}"`, async () => {
       const seen = await this.run(
@@ -521,8 +579,16 @@ const app = {
   lang: 'en',
   /** Everything the two pages complained about, in every start. */
   errors: [],
-  /** What Rust answered to the calls worth looking at (see Page.hear). */
-  answers: [],
+  /** What the pages asked Rust, in every start, and what it answered (see TOLD). */
+  calls: [],
+  /** The first of those calls since a moment. */
+  called: (command, since, test = () => true) => app.calls.find((c) => c.command === command && c.at >= since && test(c)),
+  /** The last ones, in words, with the seconds of the log. */
+  trail: () =>
+    app.calls.slice(-16).map(({ at, page, command, args, answer }) => {
+      const result = answer === undefined ? '' : ` = ${JSON.stringify(answer).slice(0, 160)}`;
+      return `${((at - began) / 1000).toFixed(2)} ${page} ${command}${TOLD[command] ? `(${TOLD[command](args)})` : ''}${result}`;
+    }).join(', '),
 
   running: () => app.pid !== 0 && app.exitCode === null,
 
@@ -560,6 +626,20 @@ const app = {
       throw new Stop(`the app's pages did not open, and every other step needs them: ${e.message}; ${await app.whyClosed()}`);
     });
     start.newFolder &&= exists(path.join(BROWSER_DATA, 'EBWebView'));
+    // What the mouse did in each page, to explain a press that came to nothing.
+    for (const page of [app.main, app.pet]) {
+      await page.run(() => {
+        window.touched = [];
+        for (const kind of ['pointerdown', 'pointerup', 'click', 'contextmenu']) {
+          const hear = (e) => {
+            const el = e.target instanceof Element ? e.target.closest('button, label, input, #stage, #bubble, #menu') : null;
+            const where = el?.matches('button') ? `"${nameOf(el)}"` : el ? el.id || el.tagName.toLowerCase() : 'nothing to press';
+            window.touched = [...window.touched.slice(-7), `${kind} on ${where}`];
+          };
+          addEventListener(kind, hear, true);
+        }
+      });
+    }
     app.family = await desk.all('family', { pid: app.pid, child: WEBVIEW });
     const took = Date.now() - at;
     // The same news about the window in front that the app gets, to explain a step that fails.
@@ -644,7 +724,8 @@ const say = (key, vars) => t(app.lang, key, vars);
 const isOurs = ({ hwnd, pid }) => pid === app.pid || [windows.work, windows.youTube].some((w) => w?.hwnd === hwnd);
 const isForeign = (win) => !isOurs(win);
 /** Which window this is, in words that can be written down. The titles of a person's windows are theirs. */
-const whose = (win) => (isOurs(win) ? `"${win.title}"` : CI ? `another window, "${win.title}"` : 'a window that is not of this test');
+const whose = (win) =>
+  isOurs(win) ? `"${win.title}"` : CI ? `another window, "${win.title}" of ${win.program ?? 'some program'}` : 'a window that is not of this test';
 
 /**
  * The app calls the window in front by its name, which can be the title of a page. So, on a person's
@@ -674,29 +755,109 @@ const settings = () => saved('state.json')?.settings ?? {};
 
 // ---------- What a person does ----------
 
-const go = (tab) => app.main.press(say(tab));
-/** The control of a settings row, by its title. */
+async function go(tab) {
+  const label = say(tab);
+  await app.main.press(label);
+  await until(`the page "${label}"`, () =>
+    app.main.run((name) => nameOf(document.querySelector('.tab[aria-current="page"]')) === name, label),
+  );
+}
+
+/** The main window in view and in front, as from the icon next to the clock. */
+const openMain = () => app.main.run(() => window.__TAURI_INTERNALS__.invoke('overlay_action', { action: 'open-main', target: null }));
+
+/** A place in a page, in pixels of the screen. */
+async function onScreen(page, { x, y }) {
+  const win = await (page === app.pet ? app.petWindow() : app.mainWindow());
+  const ratio = await page.run(() => window.devicePixelRatio);
+  return { x: Math.round(win.pageX + x * ratio), y: Math.round(win.pageY + y * ratio), hwnd: win.hwnd };
+}
+
+/**
+ * A click on a page of the app: with the real mouse on GitHub, through DevTools on a person's computer.
+ * Returns a function that tells what is known about it, for when nothing comes of it.
+ */
+async function click(page, at, right = false) {
+  const { x, y } = await onScreen(page, at);
+  await page.run(() => void (window.touched = []));
+  let where = 'it was made through DevTools';
+  if (CI) {
+    const { under, before, held } = await desk.one('mouse', { x, y, right });
+    where = `at ${x},${y} was ${whose(under)}, in front was ${whose(before)}, and with the button down ${whose(held)}`;
+  } else {
+    const button = right ? 'right' : 'left';
+    for (const kind of ['mouseMoved', 'mousePressed', 'mouseReleased']) {
+      await page.send('Input.dispatchMouseEvent', { type: kind, ...at, button, buttons: right ? 2 : 1, clickCount: 1 });
+    }
+  }
+  return async () => {
+    const touched = await page.run(() => window.touched.join(', ')).catch((e) => e.message);
+    return `The click: ${where}; the ${page.name} page noticed: ${(await shy(touched)) || 'nothing'}`;
+  };
+}
+
+/** Waits for what a click should change. If that does not come, the failure tells where the click went. */
+const proves = (story, what, test, ms) =>
+  until(what, test, ms).catch(async (e) => {
+    throw e instanceof Stop ? e : new Error(`${e.message}. ${await story()}`);
+  });
+
+/**
+ * Clicks on something of the main window as a person does: brings the window to the front, and scrolls until
+ * no other window is on top (the pet stands in front of everything). `find` runs in the page and gets a place
+ * to scroll to and `args`.
+ */
+async function pressMain(what, find, ...args) {
+  await openMain();
+  let problem = '';
+  for (const block of ['center', 'start', 'end', 'nearest']) {
+    const at = await app.main.run(find, block, ...args);
+    problem = at.problem;
+    if (problem) continue;
+    const { x, y, hwnd } = await onScreen(app.main, at);
+    const on = CI ? await desk.one('under', { x, y }) : { hwnd };
+    if (on.hwnd === hwnd) return click(app.main, at);
+    problem = `at ${x},${y} is ${whose(on)}`;
+  }
+  throw new Error(`nobody could press ${what}: ${problem}`);
+}
+
+/** The switches of the settings this test uses, and the name each one is saved with. */
+const SWITCHES = { deskPet: 'desktopPetEnabled', trayLabel: 'minimizeToTray', autostart: 'launchAtStartup' };
+/** Turns a switch of the settings on or off, and sees that it stays so and is saved. */
 async function toggle(title, on) {
   await go('navSettings');
-  const problem = await app.main.run(
-    (label, want) => {
-      const box = row(label)?.querySelector('input[type=checkbox]');
-      if (!box) return `there is no switch "${label}"`;
-      if (box.checked !== want) box.click();
-      return null;
+  const label = say(title);
+  const isOn = () => app.main.run((name) => row(name)?.querySelector('input[role=switch]')?.checked ?? null, label);
+  const was = await isOn();
+  check(was !== null, `there is no switch "${label}"`);
+  if (was === on) return;
+  const story = await pressMain(
+    `the switch "${label}"`,
+    (block, name) => {
+      const { x, y, problem } = middle(switchOf(name), name, block);
+      return { x, y, problem };
     },
-    say(title),
-    on,
+    label,
   );
-  check(!problem, problem);
+  await proves(story, `the switch "${label}" to be ${on ? 'on' : 'off'}, and saved so`, async () => (await isOn()) === on && settings()[SWITCHES[title]] === on);
 }
 
 /** What the app does with a distraction: "nudge", "shield" (minimize it) or "strict" (the network too). */
 async function blockMode(mode) {
   if (settings().blockMode === mode) return;
   await go('navSettings');
-  await app.main.press(say({ nudge: 'blockNudge', shield: 'blockShield', strict: 'blockStrict' }[mode]), say('blockLabel'));
-  await until(`the "${mode}" mode to be saved`, () => settings().blockMode === mode);
+  const label = say({ nudge: 'blockNudge', shield: 'blockShield', strict: 'blockStrict' }[mode]);
+  const story = await pressMain(
+    `"${label}"`,
+    (block, name, inside) => {
+      const { x, y, problem } = reach(name, inside, block);
+      return { x, y, problem };
+    },
+    label,
+    say('blockLabel'),
+  );
+  await proves(story, `the "${mode}" mode to be saved`, () => settings().blockMode === mode);
 }
 
 /** Types into the field that has the focus, as the keyboard would. */
@@ -717,10 +878,19 @@ const pageText = (selector) => app.main.run((s) => document.querySelector(s)?.in
 async function begin(task, minutes = 25) {
   await go('navHome');
   await type('[data-k="task"]', task);
-  await type('[data-k="minutes"]', String(minutes));
-  await app.main.press(say('start'));
+  const now = await app.main.run(() => document.querySelector('[data-k="minutes"]').value);
+  if (now === String(minutes)) {
+    await app.main.press(say('start'));
+  } else {
+    // A field keeps what was typed when one leaves it or presses Enter, and here Enter also starts.
+    await type('[data-k="minutes"]', String(minutes));
+    const enter = { key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 };
+    await app.main.send('Input.dispatchKeyEvent', { type: 'keyDown', text: '\r', ...enter });
+    await app.main.send('Input.dispatchKeyEvent', { type: 'keyUp', ...enter });
+  }
   await until('the clock of the session', () => onPage('.clock'), 25_000);
-  await until('the session to be saved', () => session()?.task === task);
+  const saved = await until('the session to be saved', () => session()?.task === task && session());
+  check(saved.goalMin === minutes, `the session is of ${saved.goalMin} minutes, not of ${minutes}`);
 }
 
 /** Waits until the app counts the window in front as work. */
@@ -743,10 +913,8 @@ async function stop() {
 /** Every step starts here: the app open, its window in view, no session, the pet on the desktop. */
 async function tidy() {
   if (!app.running()) await app.start();
-  await app.main.run(() => {
-    document.querySelectorAll('dialog').forEach((d) => d.close());
-    return window.__TAURI_INTERNALS__.invoke('overlay_action', { action: 'open-main', target: null });
-  });
+  await app.main.run(() => document.querySelectorAll('dialog').forEach((d) => d.close()));
+  await openMain();
   if (await onPage('#view.mini')) await app.main.press(say('expand'));
   await go('navHome');
   for (const [mark, leave] of [
@@ -814,11 +982,30 @@ const windows = {
   async isFront(which) {
     return (await desk.one('front')).hwnd === this[which].hwnd;
   },
-  minimized(which) {
-    return until(`${which} to be minimized`, async () => {
-      const { pid, hwnd } = this[which];
-      return (await desk.all('windows', { pids: [pid] })).find((w) => w.hwnd === hwnd)?.minimized;
+  async state(which) {
+    const { pid, hwnd } = this[which];
+    const win = (await desk.all('windows', { pids: [pid] })).find((w) => w.hwnd === hwnd);
+    if (!win) return { words: `${which} is gone` };
+    const how = win.minimized ? 'minimized' : win.visible ? 'open' : 'hidden';
+    return { ...win, words: `${which} is ${how} at ${win.x},${win.y}, ${win.width} x ${win.height}` };
+  },
+  /**
+   * YouTube comes up once, as from the taskbar, and the app has to put it away: it says it did, and Windows
+   * agrees, also a moment later. A window that goes down while it is still coming up can end open but off the
+   * screen. With front() this could never work: it insists, and takes out what the app has just put away.
+   */
+  async putAway() {
+    await desk.all('stir');
+    const at = Date.now();
+    await desk.all('comeUp', { hwnd: this.youTube.hwnd });
+    const now = async () => `${(await this.state('youTube')).words}, and in front is ${whose(await desk.one('front'))}`;
+    await until('the app to put YouTube away', async () => {
+      const tries = app.calls.filter((c) => c.command === 'enforce_window_shield' && c.at >= at);
+      if (tries.some((c) => c.answer === true)) return true;
+      throw new Error(`it tried ${tries.length} times; ${await now()}`);
     });
+    await sleep(800);
+    check((await this.state('youTube')).minimized, `the app says it put YouTube away, but ${await now()}`);
   },
   async close() {
     // While we hold a process that has not ended, Windows does not give its number to another one.
@@ -829,22 +1016,6 @@ const windows = {
     }
   },
 };
-
-/** A place in the pet's window, in pixels of the screen. */
-async function onScreen({ x, y }) {
-  const win = await app.petWindow();
-  const ratio = await app.pet.run(() => window.devicePixelRatio);
-  return { x: Math.round(win.x + x * ratio), y: Math.round(win.y + y * ratio) };
-}
-
-/** A click on the pet's window: with the real mouse on GitHub, through DevTools on a person's computer. */
-async function clickPet(at, right = false) {
-  if (CI) return desk.all('mouse', { ...(await onScreen(at)), right });
-  const button = right ? 'right' : 'left';
-  for (const kind of ['mouseMoved', 'mousePressed', 'mouseReleased']) {
-    await app.pet.send('Input.dispatchMouseEvent', { type: kind, ...at, button, buttons: right ? 2 : 1, clickCount: 1 });
-  }
-}
 
 /** The middle of the pet in its window, once it has stopped coming out or moving: a person waits too. */
 const petMiddle = () =>
@@ -863,14 +1034,26 @@ const petMiddle = () =>
     return now.all === before.all && now.at;
   });
 
-/** Presses a button of the pet's bubble or menu. */
+/** Presses a button of the pet's bubble or menu, once it has stopped growing, and sees that the app hears it. */
 async function answerPet(text) {
-  const at = await app.pet.run((label) => {
-    const { x, y, problem } = reach(label);
-    return { x, y, problem };
-  }, text);
-  check(!at.problem, `the pet: ${at.problem}`);
-  await clickPet(at);
+  const look = async () => {
+    const { x, y, problem } = await app.pet.run((label) => {
+      const place = reach(label);
+      return { x: place.x, y: place.y, problem: place.problem };
+    }, text);
+    check(!problem, `the pet: ${problem}`);
+    return { x, y, all: JSON.stringify(await onScreen(app.pet, { x, y })) };
+  };
+  const at = await until(`"${text}" to be still`, async () => {
+    const before = await look();
+    await sleep(120);
+    const now = await look();
+    return now.all === before.all && now;
+  });
+  const since = Date.now();
+  const story = await click(app.pet, { x: at.x, y: at.y });
+  // Every one of its buttons tells the app. That the bubble closes proves nothing: it also does by itself.
+  await proves(story, `the app to hear "${text}"`, () => app.called('overlay_action', since, (c) => c.page === 'pet'));
 }
 
 /** What the pet says now, or null. */
@@ -888,8 +1071,8 @@ const bubble = () =>
 
 /** Right click on the pet: the words of its menu. */
 async function openMenu() {
-  await clickPet(await petMiddle(), true);
-  return until("the pet's menu", () =>
+  const story = await click(app.pet, await petMiddle(), true);
+  return proves(story, "the pet's menu", () =>
     app.pet.run(() => {
       const menu = document.getElementById('menu');
       return !menu.hidden && !menu.classList.contains('measuring') && buttons(menu).map(nameOf);
@@ -991,6 +1174,24 @@ const picturesOf = async (name) => {
   if (CI) await desk.all('desktop', { file: path.join(OUT, `${name}-desktop.png`) }).catch((e) => log(`no picture of the desktop: ${e.message}`));
 };
 
+/** What was going on when a step failed. Nobody can go and look at GitHub's machine, so the log has to say it. */
+async function scene() {
+  const touched = (page) => page.run(() => window.touched?.join(', '));
+  const parts = [
+    ['in front', async () => whose(await desk.one('front'))],
+    ['our windows', async () => `${(await windows.state('work')).words}; ${(await windows.state('youTube')).words}`],
+    ['its windows', async () => {
+      const own = await desk.all('windows', { pids: [app.pid] });
+      return own.filter((w) => w.title.startsWith('pop_OUT')).map((w) => `${w.title} ${w.visible ? 'open' : 'hidden'} at ${w.x},${w.y}, ${w.width} x ${w.height}`).join('; ');
+    }],
+    ['what Windows told it', async () => shy(await app.main.run(() => window.fronts.join(', ')))],
+    ['the mouse in the main window', async () => shy(await touched(app.main))],
+    ['the mouse in the pet', async () => shy(await touched(app.pet))],
+    ['its last calls', async () => app.trail()],
+  ];
+  for (const [what, look] of parts) log(`      ${what}: ${(await look().catch((e) => e.message)) || 'nothing'}`);
+}
+
 /**
  * Runs one step. A step that fails does not stop the others, because one run should tell everything;
  * unless nothing after it could work: `vital`, or an error of the kind Stop.
@@ -1027,6 +1228,7 @@ async function step(id, title, work, { limit = 90, needsApp = true, vital = fals
     result.ok = false;
     result.why = e.message;
     log(`    FAILED: ${e.message}`);
+    if (app.main) await Promise.race([scene(), sleep(8000)]);
     if (vital || e instanceof Stop) stopped ||= `the run ended at "${title}"`;
   }
   clearTimeout(timer);
@@ -1194,12 +1396,16 @@ async function distraction({ note, look, picture }) {
   }
   await picture('bubble');
 
+  const pressed = Date.now();
   await answerPet(say('takeBack'));
-  await until('the bubble to close', async () => (await bubble()) === null);
+  // It may already say "welcome back" in another one.
+  await until('its question to go', async () => (await bubble())?.words !== first.words);
   const refused = say('backRefused');
   const back = await until('the work window, or a word about why not', async () => {
     if (await windows.isFront('work')) return 'the work window came to the front';
-    return (await pageText('#strips')).includes(refused) && 'Windows refused, and the app says so';
+    if ((await pageText('#strips')).includes(refused)) return 'Windows refused, and the app says so';
+    const went = app.called('return_to_work', pressed);
+    throw new Error(`the app ${went ? `tried, and it was: ${went.answer}` : 'did not even try'}; in front is ${whose(await desk.one('front'))}`);
   });
   note(`"${say('takeBack')}": ${back}`);
   // A click made through DevTools is not a real one, so Windows may say no. A real click must work.
@@ -1211,17 +1417,17 @@ async function distraction({ note, look, picture }) {
   await chooseInMenu('pause');
   await until('the pause', () => session()?.status === 'paused');
   await chooseInMenu('resume');
+  // A real click leaves the keyboard with the pet, so a person goes back to their window.
+  await windows.front('work');
   await until('the session to go on', () => session()?.status === 'focus');
 
   const second = await drift();
   note(`again after ${second.after.toFixed(1)} s: "${second.words}"`);
   await answerPet(say('itIsWork'));
-  const allowed = await until('YouTube to count as work in this session', () => {
-    const now = session();
-    return now?.status === 'focus' && now.tempAllowed;
-  });
-  check(allowed.includes('YouTube'), `YouTube is not among the ${allowed.length} names allowed in this session`);
-  await until('the bubble to close', async () => (await bubble()) === null);
+  await until('YouTube to be allowed in this session', () => session()?.tempAllowed.includes('YouTube'));
+  await until('its question to go', async () => (await bubble())?.words !== second.words);
+  await windows.front('youTube');
+  await until('YouTube to count as work', () => session()?.status === 'focus');
   const { distractions, totalNudges } = session();
   check(distractions.YouTube === 2 && totalNudges === 2, `counted: ${distractions.YouTube} times YouTube, ${totalNudges} reminders, ${Object.keys(distractions).length} names`);
 }
@@ -1232,11 +1438,10 @@ async function putAway({ note, picture }) {
   await begin('Smoke test: put away');
   await windows.front('work');
   await counting();
-  await windows.front('youTube');
-  const at = Date.now();
-  await windows.minimized('youTube');
+  // More than once, because it does not go wrong every time.
+  for (let i = 0; i < 3; i++) await windows.putAway();
   const said = await until('the pet to say so', bubble);
-  note(`YouTube was minimized ${Date.now() - at} ms after it came to the front: "${said.words}"`);
+  note(`YouTube came up from the taskbar three times and was minimized three times: "${said.words}"`);
   await picture('bubble');
   await answerPet(say('itIsWork'));
   await until('YouTube to count as work', () => session()?.tempAllowed.includes('YouTube'));
@@ -1251,7 +1456,7 @@ async function petMenu({ note, picture }) {
   const at = await petMiddle();
   const target = { x: start.x - 260, y: start.y - 170 };
   if (CI) {
-    const from = await onScreen(at);
+    const from = await onScreen(app.pet, at);
     await desk.all('mouse', { ...from, toX: from.x - 260, toY: from.y - 170 });
   } else {
     // The person's mouse is theirs: the window is moved by Windows, and the app hears the same news.
@@ -1403,15 +1608,14 @@ async function notifications({ note, look, picture }) {
   await counting();
   const setting = CI ? await desk.one('toastSetting', { app: opts.id }).catch((e) => e.message) : 'unknown';
   if (CI) note(`Windows says notifications for pop_OUT are: ${setting}`);
-  app.answers = [];
+  const since = Date.now();
   await windows.front('youTube');
-  const asked = (tag) => app.answers.find((a) => a.command === 'show_toast' && a.args.tag === tag);
-  const nudge = await until('the app to ask Windows for a notification', () => asked('nudge'), 16_000);
+  const asked = (tag) => app.calls.filter((c) => c.command === 'show_toast' && c.at >= since && c.args.tag === tag && c.answer !== undefined);
+  const nudge = await until('the app to ask Windows for a notification', () => asked('nudge')[0], 16_000);
   note(`asked Windows to show "${await shy(nudge.args.text)}"; accepted: ${nudge.answer}`);
 
   if (!nudge.answer) {
     // Not installed, so Windows shows none. Then the pet has to come out although it is hidden.
-    check(opts.exe || setting !== 'Enabled', 'Windows did not accept the notification of the installed app');
     const said = await until('the pet to come out instead', bubble);
     check(said.words === nudge.args.text && (await app.petWindow()).visible, 'the pet did not say it');
     look(`Windows showed no notification (${opts.exe ? 'it needs the installed app' : setting}): the pet came out instead, as it should`);
@@ -1431,20 +1635,36 @@ async function notifications({ note, look, picture }) {
   await until('YouTube to count as work', () => session()?.tempAllowed.includes('YouTube'));
   if (!CI) return;
 
+  // Seen from another page, where somebody has to hear that the time is up too.
+  await go('navSettings');
   const goal = async () => {
     await desk.all('stir');
-    return onPage('[data-k="yes"]');
+    if (await onPage('[data-k="done"]')) return true;
+    throw new Error(`${Math.round((session()?.focusedMs ?? 0) / 1000)} s of work were saved, and the pet's clock says ${await petClock()}`);
   };
   await until('the goal of one minute', goal, 80_000);
-  const text = await pageText('section.panel');
-  check(text.includes(say('finishAsk', { task })), `the end says: ${text}`);
-  const news = app.answers.filter((a) => a.args.tag === 'news');
-  check(news.length > 0 && news.every((a) => a.answer === nudge.answer), `good news: ${JSON.stringify(news)}`);
-  note(`good news for Windows to show: ${news.map((a) => `"${a.args.text}"`).join(', ')}`);
+  const news = await until('Windows to answer about the good news', () => asked('news').length && asked('news'));
+  check(news.every((c) => c.answer === nudge.answer), `Windows took some news and not others: ${news.map((c) => c.answer)}`);
+  const last = news.at(-1).args.text;
+  if (nudge.answer) {
+    note(`Windows took the good news: "${last}"`);
+  } else {
+    const said = await until('the hidden pet to come out with the good news', bubble);
+    check(said.words === last && (await app.petWindow()).visible, `the pet says "${said.words}", and the news was "${last}"`);
+    note(`the hidden pet came out with the good news: "${last}"`);
+  }
   await picture('goal');
+  const strip = await pageText('#strips');
+  check(strip.includes(say('finishAsk', { task })), `the settings page does not say that the time is up: ${strip}`);
+  await app.main.run(() => document.querySelector('[data-k="done"]').click());
+  const text = await until('the question of the end', async () => (await onPage('[data-k="yes"]')) && pageText('section.panel'));
+  check(text.includes(say('finishAsk', { task })), `the end says: ${text}`);
+  note('the settings page said that the time was up, and its button leads to the question');
   await app.main.press(say('finishYes'));
   const today = await until('the diary', () => saved('state.json')?.history?.at(-1));
   check(today.sessionsCompleted >= 1 && today.focusedMs >= 60_000, `the diary has ${JSON.stringify(today)}`);
+  // At the end, so that the rest is seen anyway.
+  check(opts.exe || nudge.answer || !setting.startsWith('Enabled'), 'Windows has notifications on for the installed app, and did not accept this one');
 }
 
 /** Ends the app as a person can: closing its window, with the setting that says so. Returns how long it took. */
@@ -1460,8 +1680,29 @@ async function quit() {
   return Date.now() - at;
 }
 
-async function quitAndSignIn({ note }) {
+async function quitAndSignIn({ note, picture }) {
+  // Somebody new who starts it with Windows: only the pet comes, so once it says that it is there.
+  check(!saved('state.json')?.trayHelloShown, 'the first hello was already given, before any start with Windows');
+  await quit();
+  await app.start(['--autostart']);
+  const hello = await until('the first hello', bubble, 8000);
+  await picture('hello');
+  const pet = await app.petWindow();
+  check(pet.visible && hello.whole, 'the pet said hello where nobody sees it');
+  if (CI) {
+    const middle = await app.pet.run(() => {
+      const r = document.getElementById('bubble').getBoundingClientRect();
+      return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+    });
+    const top = await desk.one('under', await onScreen(app.pet, middle));
+    check(top.hwnd === pet.hwnd, `${whose(top)} is on top of the first hello`);
+  }
+  check(!(await app.mainWindow()).visible, 'started with Windows, its window came to the front');
+  await until('the app to remember that it said hello', () => saved('state.json')?.trayHelloShown === true);
+  note(`the first start with Windows says: "${hello.words}"`);
+
   const task = 'Smoke test: quitting';
+  await openMain();
   await begin(task);
   const took = await quit();
   check(session()?.task === task, 'it did not save the session before it ended');
@@ -1473,12 +1714,15 @@ async function quitAndSignIn({ note }) {
   check(!(await app.mainWindow()).visible, 'started with Windows, its window came to the front');
   check((await app.petWindow()).visible, 'started with Windows, the pet is not there');
   check(await onPage('.clock'), 'the session did not come back');
-  note('started as at sign-in: only the pet, and the session is back');
+  check((await bubble())?.words !== hello.words, 'it says hello again');
+  note('started as at sign-in: only the pet, with no second hello, and the session is back');
   await toggle('trayLabel', true);
   await until('that to be saved', () => settings().minimizeToTray === true);
 }
 
 async function signInSwitch({ note }) {
+  // Somebody new can have no such place yet, and then the app has to make it.
+  note(`before: the place in the registry for what starts with Windows ${(await hasRunKey()) ? 'is there' : 'does not exist'}`);
   await toggle('autostart', true);
   const value = await until('the registry value', runValue);
   check(value.toLowerCase() === `"${EXE}" --autostart`.toLowerCase(), `Windows would run: ${value}`);
@@ -1492,9 +1736,19 @@ async function signInSwitch({ note }) {
 
 const firewall = async () => (await run('netsh', ['advfirewall', 'firewall', 'show', 'rule', 'name=all'], { maxBuffer: 1 << 28 })).stdout;
 const lookUp = (name) => dns.lookup(name).then((x) => x.address, (e) => e.code);
-const isNowhere = (address) => ['0.0.0.0', '::'].includes(address);
-/** A real address: not "nowhere", and not the code of an error either. */
-const isSomewhere = (address) => net.isIP(address) > 0 && !isNowhere(address);
+/**
+ * A real address. A blocked name has none: for a name that leads to 0.0.0.0, Windows gives that address or,
+ * in newer versions, says that the name has no address (ENOENT, ENOTFOUND).
+ */
+const isSomewhere = (address) => net.isIP(address) > 0 && !['0.0.0.0', '::'].includes(address);
+/** Where Windows has an address of a blocked name from, for the log. */
+async function whereFrom(name) {
+  const { stdout: kept } = await run('ipconfig', ['/displaydns'], { maxBuffer: 1 << 26 }).catch((e) => ({ stdout: e.message }));
+  const { stdout: rights } = await run('icacls', [HOSTS]).catch((e) => ({ stdout: e.message }));
+  const lines = kept.split(/\r?\n/);
+  const about = lines.filter((line, i) => lines.slice(Math.max(0, i - 8), i + 1).some((l) => l.includes(name)) && line.trim());
+  return `what Windows remembers of it: ${about.slice(0, 24).map((l) => l.trim()).join(' / ') || 'nothing'}; who can read the hosts file: ${rights.split(/\r?\n/).map((l) => l.replace(HOSTS, '').trim()).filter(Boolean).slice(0, 8).join(' / ')}`;
+}
 const connect = (host) =>
   new Promise((done) => {
     const socket = net.connect({ host, port: 443, timeout: 4000 });
@@ -1502,6 +1756,8 @@ const connect = (host) =>
     socket.on('connect', end('open')).on('timeout', end('no answer'));
     socket.on('error', (e) => done(e.code));
   });
+/** A name of our own in the hosts file: it shows whether Windows reads that file at all. */
+const OUR_NAME = 'pop-out-smoke.test';
 /** What the block leaves around when it is not clean. */
 const blockFiles = () =>
   [
@@ -1517,7 +1773,7 @@ const network = {
   async prepare() {
     if (this.hosts) return;
     this.original = readHosts();
-    const ours = '\r\n# caf\xe9, for the pop_OUT test\r\n127.0.0.1\tpop-out-smoke.test \n\r\n';
+    const ours = `\r\n# caf\xe9, for the pop_OUT test\r\n127.0.0.1\t${OUR_NAME} \n\r\n`;
     this.hosts = Buffer.concat([this.original, Buffer.from(ours, 'latin1')]);
     fs.writeFileSync(HOSTS, this.hosts);
     this.rules = await firewall();
@@ -1548,7 +1804,7 @@ async function networkBlock({ note, picture }) {
   let ip = '';
   for (const address of ADDRESSES) ip ||= (await connect(address)) === 'open' ? address : '';
   check(ip, `inconclusive: ${ADDRESSES.join(' and ')} did not answer before the block either`);
-  note(`before: www.youtube.com is ${site}, and ${ip} answers`);
+  note(`before: www.youtube.com is ${site}, and ${ip} answers; our own line of the hosts file gives ${await lookUp(OUR_NAME)}`);
 
   await go('navPresets');
   await app.main.press(say('listAdd'), say('listBad'));
@@ -1571,18 +1827,28 @@ async function networkBlock({ note, picture }) {
   for (const part of [/Enabled:\s+Yes/, /Direction:\s+Out/, new RegExp(`RemoteIP:\\s+${ip.replaceAll('.', '\\.')}/32`), /Action:\s+Block/]) {
     check(part.test(rule), `the firewall rule has no ${part}: ${rule}`);
   }
-  await until('www.youtube.com to have no address', async () => isNowhere(await lookUp('www.youtube.com')));
+  const nowhere = await until('www.youtube.com to lead nowhere', async () => {
+    const answer = await lookUp('www.youtube.com');
+    if (isSomewhere(answer)) throw new Error(`Windows still gives ${answer}`);
+    return answer;
+  }, 10_000).catch(async (e) => {
+    throw new Error(`${e.message}; our own line gives ${await lookUp(OUR_NAME)}; ${await whereFrom('www.youtube.com')}`);
+  });
+  // No answer at all would look the same with the network down.
+  const other = await lookUp('github.com');
+  check(isSomewhere(other), `inconclusive: github.com, which is not blocked, has no address either (${other})`);
+  const web = await connect('www.youtube.com');
+  check(web !== 'open', 'www.youtube.com still opens');
   const during = await connect(ip);
   check(during !== 'open', `${ip} still answers`);
-  note(`during: www.youtube.com leads nowhere, and ${ip} does not answer (${during})`);
+  note(`during: www.youtube.com leads nowhere (${nowhere}) and does not open (${web}), github.com is ${other}, and ${ip} does not answer (${during})`);
   note(`${lines.length - 2} lines in the hosts file and one firewall rule`);
   await go('navSettings');
   await picture('on');
 
   // With the block, a distraction is also put away at once.
-  await windows.front('youTube');
-  await windows.minimized('youTube');
-  note('YouTube was put away as soon as it came to the front');
+  await windows.putAway();
+  note('YouTube was also put away when it came up');
 
   await stop();
   await network.isGone('after the session');
@@ -1693,7 +1959,10 @@ const FILES = ['state.json', 'state.json.bak', 'session.json'];
 const ASIDE = `${DATA}.before-the-smoke-test`;
 const UNFINISHED = `${ASIDE}.unfinished`;
 
-function putBack() {
+/** Windows says no while another program, an antivirus for example, is reading what is inside. */
+const rename = (from, to) => until(`the folder ${path.basename(to)}`, () => (fs.renameSync(from, to), true));
+
+async function putBack() {
   if (!exists(ASIDE)) return;
   if (app.running()) throw new Error(`the app is still open, so its files stay in ${ASIDE}; the next run puts them back`);
   fs.mkdirSync(DATA, { recursive: true });
@@ -1701,18 +1970,18 @@ function putBack() {
     if (exists(path.join(ASIDE, file))) fs.copyFileSync(path.join(ASIDE, file), path.join(DATA, file));
     else fs.rmSync(path.join(DATA, file), { force: true });
   }
-  fs.renameSync(ASIDE, UNFINISHED);
+  await rename(ASIDE, UNFINISHED);
   fs.rmSync(UNFINISHED, { recursive: true });
 }
 
-function putAside() {
+async function putAside() {
   if (exists(ASIDE)) log('the last run was killed: putting back what it had put aside');
-  putBack();
+  await putBack();
   fs.rmSync(UNFINISHED, { recursive: true, force: true });
   fs.mkdirSync(UNFINISHED, { recursive: true });
   const there = FILES.filter((file) => exists(path.join(DATA, file)));
   for (const file of there) fs.copyFileSync(path.join(DATA, file), path.join(UNFINISHED, file));
-  fs.renameSync(UNFINISHED, ASIDE);
+  await rename(UNFINISHED, ASIDE);
   for (const file of there) fs.rmSync(path.join(DATA, file));
 }
 
@@ -1772,7 +2041,7 @@ fs.mkdirSync(OUT, { recursive: true });
 try {
   log(`pop_OUT ${opts.exe ? EXE : `from ${opts.installer}`}, identifier ${opts.id}`);
   if (CI) await windowsLog.on().catch((e) => log((windowsLog.trouble = `Windows cannot write down the connections: ${e.message}`)));
-  else putAside();
+  else await putAside();
   await desk.start();
   sockets.watch();
   await windows.openWork();
