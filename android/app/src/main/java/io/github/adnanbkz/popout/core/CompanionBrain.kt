@@ -11,6 +11,7 @@ object CompanionBrain {
         REPEAT,
         BLOCKED,
         BACK,
+        BREAK_OVER,
         MILESTONE,
         DONE,
         PAT,
@@ -30,6 +31,7 @@ object CompanionBrain {
             EventKind.REPEAT to "Still on {app}",
             EventKind.BLOCKED to "Shield stepped in",
             EventKind.BACK to "Welcome back",
+            EventKind.BREAK_OVER to "Break's over",
             EventKind.MILESTONE to "{pct}% done",
             EventKind.DONE to "Goal reached",
             EventKind.PAT to "{pet} purrs",
@@ -41,6 +43,7 @@ object CompanionBrain {
             EventKind.REPEAT to "Sigues en {app}",
             EventKind.BLOCKED to "Escudo activado",
             EventKind.BACK to "De vuelta",
+            EventKind.BREAK_OVER to "Se acabó la pausa",
             EventKind.MILESTONE to "{pct}% completado",
             EventKind.DONE to "Objetivo logrado",
             EventKind.PAT to "{pet} feliz",
@@ -52,6 +55,7 @@ object CompanionBrain {
             EventKind.REPEAT to "还在 {app}",
             EventKind.BLOCKED to "护盾已拦截",
             EventKind.BACK to "欢迎回来",
+            EventKind.BREAK_OVER to "休息结束",
             EventKind.MILESTONE to "已完成 {pct}%",
             EventKind.DONE to "目标达成",
             EventKind.PAT to "{pet} 很开心",
@@ -63,6 +67,7 @@ object CompanionBrain {
             EventKind.REPEAT to "ما زلت في {app}",
             EventKind.BLOCKED to "الدرع تدخّل",
             EventKind.BACK to "أهلاً بعودتك",
+            EventKind.BREAK_OVER to "انتهت الاستراحة",
             EventKind.MILESTONE to "أنجزت {pct}%",
             EventKind.DONE to "تحقق الهدف",
             EventKind.PAT to "{pet} سعيد",
@@ -74,6 +79,7 @@ object CompanionBrain {
             EventKind.REPEAT to "Toujours sur {app}",
             EventKind.BLOCKED to "Bouclier activé",
             EventKind.BACK to "Bon retour",
+            EventKind.BREAK_OVER to "Pause terminée",
             EventKind.MILESTONE to "{pct}% atteint",
             EventKind.DONE to "Objectif atteint",
             EventKind.PAT to "{pet} ronronne",
@@ -102,6 +108,10 @@ object CompanionBrain {
             EventKind.BACK to listOf(
                 "Nice save. {mins}m focused so far.",
                 "Back in flow on {task}."
+            ),
+            EventKind.BREAK_OVER to listOf(
+                "Ready for {task}? {mins}m to go.",
+                "Recharged? Let's get back to {task}."
             ),
             EventKind.MILESTONE to listOf(
                 "{mins}m locked in on {task}. Keep rolling.",
@@ -141,6 +151,10 @@ object CompanionBrain {
                 "Bien recuperado. Llevas {mins}m enfocado.",
                 "De nuevo en flujo con {task}."
             ),
+            EventKind.BREAK_OVER to listOf(
+                "¿Seguimos con {task}? Quedan {mins}m.",
+                "¿Con energía de nuevo? Volvamos a {task}."
+            ),
             EventKind.MILESTONE to listOf(
                 "{mins}m sólidos en {task}. Sigue así.",
                 "Gran ritmo: {pct}% de tu sesión completado."
@@ -178,6 +192,10 @@ object CompanionBrain {
             EventKind.BACK to listOf(
                 "干得好，已专注 {mins} 分钟。",
                 "重新进入 {task} 的心流。"
+            ),
+            EventKind.BREAK_OVER to listOf(
+                "准备好继续 {task} 了吗？还剩 {mins} 分钟。",
+                "充好电了吗？回到 {task} 吧。"
             ),
             EventKind.MILESTONE to listOf(
                 "已在 {task} 专注 {mins} 分钟，保持状态。",
@@ -217,6 +235,10 @@ object CompanionBrain {
                 "عودة موفقة. {mins} دقيقة تركيز حتى الآن.",
                 "عدت إلى التدفق في {task}."
             ),
+            EventKind.BREAK_OVER to listOf(
+                "هل نكمل {task}؟ بقي {mins} دقيقة.",
+                "استعدت نشاطك؟ لنعد إلى {task}."
+            ),
             EventKind.MILESTONE to listOf(
                 "{mins} دقيقة متواصلة في {task}. استمر.",
                 "إيقاع رائع — أنجزت {pct}%."
@@ -255,6 +277,10 @@ object CompanionBrain {
                 "Bien repris. {mins} min de focus cumulées.",
                 "De retour dans le flow sur {task}."
             ),
+            EventKind.BREAK_OVER to listOf(
+                "On reprend {task} ? Encore {mins} min.",
+                "Rechargé ? Retour sur {task}."
+            ),
             EventKind.MILESTONE to listOf(
                 "{mins} min sur {task}. Continuez ainsi.",
                 "Bon rythme : {pct}% de votre bloc."
@@ -287,7 +313,7 @@ object CompanionBrain {
         val mood = when (kind) {
             EventKind.GENTLE -> Mood.ALERT
             EventKind.FIRM, EventKind.REPEAT, EventKind.BLOCKED -> Mood.ANNOYED
-            EventKind.BACK, EventKind.PAT, EventKind.TEST -> Mood.HAPPY
+            EventKind.BACK, EventKind.BREAK_OVER, EventKind.PAT, EventKind.TEST -> Mood.HAPPY
             EventKind.MILESTONE, EventKind.DONE -> Mood.CELEBRATE
         }
         val cleanTask = task.trim().ifEmpty { I18n.t(lang, "nav_focus") }

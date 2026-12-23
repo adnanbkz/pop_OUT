@@ -287,7 +287,7 @@ fun SettingsScreen(
                 PermissionActionRow(
                     label = tr("perm_vpn"),
                     hint = tr("perm_vpn_hint"),
-                    granted = permissions.vpnPrepared,
+                    granted = permissions.vpnAllowed,
                     onGrant = onRequestVpnPermission
                 )
             }

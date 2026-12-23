@@ -45,13 +45,14 @@ class FocusShieldVpnService : VpnService() {
         when (intent?.action) {
             ACTION_STOP -> {
                 teardown()
-                stopSelf()
+                // With the id, so a shield that was asked for again meanwhile isn't stopped with it.
+                stopSelf(startId)
                 return START_NOT_STICKY
             }
             ACTION_START -> {
                 val rawApps = intent.getStringArrayListExtra(EXTRA_BLOCKED_APPS).orEmpty()
                 val rawIps = intent.getStringArrayListExtra(EXTRA_IPS).orEmpty()
-                startShield(rawApps, rawIps)
+                startShield(rawApps, rawIps, startId)
                 return START_NOT_STICKY
             }
         }
@@ -69,7 +70,7 @@ class FocusShieldVpnService : VpnService() {
         super.onDestroy()
     }
 
-    private fun startShield(rawApps: List<String>, rawIps: List<String>) {
+    private fun startShield(rawApps: List<String>, rawIps: List<String>, startId: Int) {
         teardown()
 
         // Blocked apps win over IPs; see ShieldPlanner for why.
@@ -81,8 +82,9 @@ class FocusShieldVpnService : VpnService() {
         }
 
         if (pfd == null) {
+            // Also when another VPN app is the phone's VPN now: the user's choice stands.
             _status.value = ShieldRuntimeStatus(vpnActive = false)
-            stopSelf()
+            stopSelf(startId)
             return
         }
 
@@ -244,7 +246,11 @@ class FocusShieldVpnService : VpnService() {
                 putStringArrayListExtra(EXTRA_BLOCKED_APPS, ArrayList(blockedApps))
                 putStringArrayListExtra(EXTRA_IPS, ArrayList(ips))
             }
-            context.startService(intent)
+            try {
+                context.startService(intent)
+            } catch (_: Exception) {
+                // Android refused a start from the background; the status stays "off", which is true.
+            }
         }
 
         fun stop(context: Context) {

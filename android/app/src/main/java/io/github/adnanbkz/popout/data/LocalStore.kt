@@ -9,6 +9,7 @@ import io.github.adnanbkz.popout.model.AppCategory
 import io.github.adnanbkz.popout.model.AppThemeMode
 import io.github.adnanbkz.popout.model.BlockMode
 import io.github.adnanbkz.popout.model.DailyStat
+import io.github.adnanbkz.popout.model.Detour
 import io.github.adnanbkz.popout.model.FocusSession
 import io.github.adnanbkz.popout.model.Lang
 import io.github.adnanbkz.popout.model.PersistedState
@@ -166,8 +167,37 @@ object StateCodec {
         s.currentAppLabel?.let { put("currentAppLabel", it) }
         put("currentCategory", s.currentCategory.name)
         s.offTaskSinceElapsedMs?.let { put("offTaskSinceElapsedMs", it) }
-        s.lastNudgeElapsedMs?.let { put("lastNudgeElapsedMs", it) }
-        put("nudgeCountForCurrentPkg", s.nudgeCountForCurrentPkg)
+        put("detour", encodeDetour(s))
+    }
+
+    /** The app's name isn't written: only the app in front is saved, so this just says if it's that one. */
+    private fun encodeDetour(s: FocusSession): JSONObject = JSONObject().apply {
+        val d = s.detour
+        put("driftMs", d.driftMs)
+        put("workMs", d.workMs)
+        put("nudges", d.nudges)
+        d.lastNudgeElapsedMs?.let { put("lastNudgeElapsedMs", it) }
+        val inFront = d.pkg != null && d.pkg == s.currentPkg
+        put("inFront", inFront)
+        put("counted", inFront && d.counted)
+        put("welcomeDue", d.welcomeDue)
+        put("shieldTries", d.shieldTries)
+        d.lastShieldElapsedMs?.let { put("lastShieldElapsedMs", it) }
+    }
+
+    private fun decodeDetour(o: JSONObject?, currentPkg: String?): Detour {
+        if (o == null) return Detour()
+        return Detour(
+            driftMs = o.optLong("driftMs", 0L).coerceAtLeast(0L),
+            workMs = o.optLong("workMs", 0L).coerceAtLeast(0L),
+            nudges = o.optInt("nudges", 0).coerceAtLeast(0),
+            lastNudgeElapsedMs = if (o.has("lastNudgeElapsedMs")) o.optLong("lastNudgeElapsedMs") else null,
+            pkg = currentPkg.takeIf { o.optBoolean("inFront", false) },
+            counted = o.optBoolean("counted", false),
+            welcomeDue = o.optBoolean("welcomeDue", false),
+            shieldTries = o.optInt("shieldTries", 0).coerceAtLeast(0),
+            lastShieldElapsedMs = if (o.has("lastShieldElapsedMs")) o.optLong("lastShieldElapsedMs") else null
+        )
     }
 
     private fun decodeSession(o: JSONObject): FocusSession? {
@@ -196,8 +226,7 @@ object StateCodec {
             currentCategory = AppCategory.entries.firstOrNull { it.name == o.optString("currentCategory") }
                 ?: AppCategory.SELF,
             offTaskSinceElapsedMs = if (o.has("offTaskSinceElapsedMs")) o.optLong("offTaskSinceElapsedMs") else null,
-            lastNudgeElapsedMs = if (o.has("lastNudgeElapsedMs")) o.optLong("lastNudgeElapsedMs") else null,
-            nudgeCountForCurrentPkg = o.optInt("nudgeCountForCurrentPkg", 0)
+            detour = decodeDetour(o.optJSONObject("detour"), o.optStringOrNull("currentPkg"))
         )
     }
 

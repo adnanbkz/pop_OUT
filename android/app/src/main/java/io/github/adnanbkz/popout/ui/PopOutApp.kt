@@ -139,7 +139,7 @@ fun PopOutApp(
         fun startSessionNow(task: String, mins: Int) {
             if (activePreset.blockMode == BlockMode.STRICT_SHIELD &&
                 (activePreset.blockApps.isNotEmpty() || activePreset.blockIps.isNotEmpty()) &&
-                !PermissionsHelper.isVpnPrepared(context)
+                !PermissionsHelper.hasVpnConsent(context)
             ) {
                 requestVpn()
             }
@@ -404,7 +404,7 @@ fun PopOutApp(
                     PermissionActionRow(
                         label = tr("perm_vpn"),
                         hint = tr("perm_vpn_hint"),
-                        granted = permissions.vpnPrepared,
+                        granted = permissions.vpnAllowed,
                         onGrant = requestVpn
                     )
                 }

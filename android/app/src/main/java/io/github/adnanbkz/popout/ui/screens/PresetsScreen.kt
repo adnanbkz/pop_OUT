@@ -87,6 +87,7 @@ import io.github.adnanbkz.popout.model.BlockMode
 import io.github.adnanbkz.popout.model.InstalledAppInfo
 import io.github.adnanbkz.popout.model.PersistedState
 import io.github.adnanbkz.popout.model.Preset
+import io.github.adnanbkz.popout.service.AppRuntime
 import io.github.adnanbkz.popout.service.PermissionsHelper
 import io.github.adnanbkz.popout.ui.components.AppIconBadge
 import io.github.adnanbkz.popout.ui.components.presetIconVector
@@ -332,7 +333,9 @@ fun PresetsScreen(
                             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                         }
                         onUpdatePreset(activePreset.id) { it.copy(blockMode = BlockMode.STRICT_SHIELD) }
-                        if (!PermissionsHelper.isVpnPrepared(context)) {
+                        if (PermissionsHelper.hasVpnConsent(context)) {
+                            AppRuntime.turnOnNetworkShield(context, activePreset.id)
+                        } else {
                             onRequestVpnConsent()
                         }
                     },

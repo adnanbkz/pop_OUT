@@ -1,6 +1,7 @@
 package io.github.adnanbkz.popout.service
 
 import android.Manifest
+import android.app.AlarmManager
 import android.app.Application
 import android.app.Notification
 import android.app.NotificationManager
@@ -15,6 +16,7 @@ import io.github.adnanbkz.popout.R
 import io.github.adnanbkz.popout.core.Confirmations
 import io.github.adnanbkz.popout.core.FocusEngine
 import io.github.adnanbkz.popout.core.TickEffect
+import io.github.adnanbkz.popout.core.TimePoint
 import io.github.adnanbkz.popout.data.LocalStore
 import io.github.adnanbkz.popout.data.StateCodec
 import io.github.adnanbkz.popout.model.Mood
@@ -102,6 +104,50 @@ class SessionServiceTest {
         val ids = nm.activeNotifications.map { it.id }
         assertFalse(FocusSessionService.NOTIF_ID_NUDGE in ids)
         assertTrue(FocusSessionService.NOTIF_ID_DONE in ids)
+    }
+
+    @Test
+    fun theEndOfABreakIsAnnouncedWithTheScreenOffByOneAlarm() {
+        // Nothing runs while the screen is off, so nobody told the user that the break was over.
+        val alarms = shadowOf(context.getSystemService(AlarmManager::class.java))
+        var clock = AppRuntime.now()
+        AppRuntime.clock = { clock }
+        val service = send(null, FocusSessionService.ACTION_BREAK)
+        await { AppRuntime.session.value.breakUntilElapsedMs > 0L }
+        val alarm = alarms.scheduledAlarms.single()
+        assertEquals(AppRuntime.session.value.breakUntilElapsedMs, alarm.triggerAtMs)
+        assertEquals(AlarmManager.ELAPSED_REALTIME_WAKEUP, alarm.type)
+
+        clock = TimePoint(clock.wallMs + 300_000L, alarm.triggerAtMs)
+        alarm.onAlarmListener!!.onAlarm()
+        val notice = shadowOf(nm).getNotification(FocusSessionService.NOTIF_ID_NUDGE)
+        assertEquals("Break's over", notice.extras.getString(Notification.EXTRA_TITLE))
+        assertEquals(0L, AppRuntime.session.value.breakUntilElapsedMs)
+        assertEquals(listOf("5m Break", "End Session"), sessionButtons())
+        service.destroy()
+    }
+
+    @Test
+    fun resumingOrEndingCancelsTheBreaksAlarm() {
+        val alarms = shadowOf(context.getSystemService(AlarmManager::class.java))
+        val service = send(null, FocusSessionService.ACTION_BREAK)
+        await { alarms.scheduledAlarms.size == 1 }
+        send(service, FocusSessionService.ACTION_RESUME)
+        await { alarms.scheduledAlarms.isEmpty() }
+
+        send(service, FocusSessionService.ACTION_BREAK)
+        await { alarms.scheduledAlarms.size == 1 }
+        service.destroy()
+        assertTrue(alarms.scheduledAlarms.isEmpty())
+    }
+
+    private fun await(done: () -> Boolean) {
+        val deadline = System.currentTimeMillis() + 5_000
+        while (!done() && System.currentTimeMillis() < deadline) {
+            shadowOf(Looper.getMainLooper()).idle()
+            Thread.sleep(5)
+        }
+        assertTrue(done())
     }
 
     @Test

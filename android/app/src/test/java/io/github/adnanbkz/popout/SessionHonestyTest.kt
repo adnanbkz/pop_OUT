@@ -41,6 +41,15 @@ class SessionHonestyTest {
     }
 
     @Test
+    fun shieldOnIsNotShownDuringABreak() {
+        // Seen on the phone: "Shield On" next to "Break", when nothing is blocked on a break.
+        val full = code(BlockMode.STRICT_SHIELD)
+        assertFalse(SessionHonesty.shieldOn(tracked, full, canDrawOverlays = true, vpnActive = true, onBreak = true))
+        assertFalse(SessionHonesty.shieldOn(tracked, full, canDrawOverlays = true, vpnActive = false, onBreak = true))
+        assertTrue(SessionHonesty.shieldOn(tracked, full, canDrawOverlays = true, vpnActive = false, onBreak = false))
+    }
+
+    @Test
     fun shieldOnIsNotShownWhenTheProfileBlocksNothing() {
         // The review's repro: a Code profile in App Shield mode with every blocked app removed
         // still showed the green "Shield On", though no app could ever be blocked.

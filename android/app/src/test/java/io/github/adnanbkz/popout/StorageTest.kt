@@ -7,6 +7,7 @@ import io.github.adnanbkz.popout.data.LocalStore
 import io.github.adnanbkz.popout.data.StateCodec
 import io.github.adnanbkz.popout.model.AppCategory
 import io.github.adnanbkz.popout.model.DailyStat
+import io.github.adnanbkz.popout.model.Detour
 import io.github.adnanbkz.popout.model.PersistedState
 import io.github.adnanbkz.popout.model.PetDescriptor
 import io.github.adnanbkz.popout.model.SessionSummary
@@ -91,11 +92,28 @@ class StorageTest {
                 currentAppLabel = "YouTube",
                 currentCategory = AppCategory.ALLOW,
                 offTaskSinceElapsedMs = 40_000L,
-                lastNudgeElapsedMs = 41_000L,
-                nudgeCountForCurrentPkg = 1
+                detour = Detour(
+                    driftMs = 9_000L,
+                    workMs = 4_000L,
+                    nudges = 2,
+                    lastNudgeElapsedMs = 41_000L,
+                    pkg = "com.google.android.youtube",
+                    counted = true,
+                    welcomeDue = true,
+                    shieldTries = 1,
+                    lastShieldElapsedMs = 39_000L
+                )
             )
         val state = StateCodec.defaultState().copy(runningSession = running)
         assertEquals(running, StateCodec.decode(StateCodec.encode(state)).runningSession)
+
+        // The privacy policy says only the app in front is saved, so a distraction the user already
+        // left isn't named in the file. Its nudges still count.
+        val left = running.copy(currentPkg = "com.android.launcher3", currentAppLabel = "Launcher", allowOncePkg = null)
+        val raw = StateCodec.encode(state.copy(runningSession = left, presets = emptyList()))
+        assertFalse(raw.contains("com.google.android.youtube"))
+        val restored = StateCodec.decode(raw).runningSession!!.detour
+        assertEquals(running.detour.copy(pkg = null, counted = false), restored)
 
         // Finished sessions are never written as "running".
         val finished = state.copy(runningSession = running.copy(active = false))

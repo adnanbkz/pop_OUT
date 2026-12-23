@@ -153,6 +153,29 @@ data class SessionSummary(
 )
 
 /**
+ * One stretch away from the task. It covers every distraction the user hops through, so opening
+ * another one doesn't restart the grace period or the nudges. Only 20 s of real work, a break or
+ * time away starts a new one (see FocusEngine).
+ */
+data class Detour(
+    /** Time on distractions and blocked apps so far. */
+    val driftMs: Long = 0L,
+    /** Real work since the last distraction. Less than 20 s is only a peek. */
+    val workMs: Long = 0L,
+    val nudges: Int = 0,
+    val lastNudgeElapsedMs: Long? = null,
+    /** The app of the current visit. It stays while the user passes through the home screen. */
+    val pkg: String? = null,
+    /** This visit is already in the distraction count. */
+    val counted: Boolean = false,
+    /** The pet nudged and hasn't welcomed the user back yet. */
+    val welcomeDue: Boolean = false,
+    /** How many times App Shield stepped in since the blocked app came to the front. */
+    val shieldTries: Int = 0,
+    val lastShieldElapsedMs: Long? = null
+)
+
+/**
  * A running (or just finished) focus session.
  *
  * Durations are measured on the monotonic clock (SystemClock.elapsedRealtime, fields ending in
@@ -186,9 +209,9 @@ data class FocusSession(
     val currentPkg: String? = null,
     val currentAppLabel: String? = null,
     val currentCategory: AppCategory = AppCategory.SELF,
+    /** When the distraction in front was opened; null on any other app. */
     val offTaskSinceElapsedMs: Long? = null,
-    val lastNudgeElapsedMs: Long? = null,
-    val nudgeCountForCurrentPkg: Int = 0,
+    val detour: Detour = Detour(),
     val completed: Boolean = false,
     val completedSummary: SessionSummary? = null
 ) {

@@ -1,11 +1,15 @@
 package io.github.adnanbkz.popout
 
 import io.github.adnanbkz.popout.core.AppCatalog
+import io.github.adnanbkz.popout.core.FocusEngine
+import io.github.adnanbkz.popout.core.NetworkCut
 import io.github.adnanbkz.popout.core.ShieldMode
 import io.github.adnanbkz.popout.core.ShieldPlanner
+import io.github.adnanbkz.popout.core.TimePoint
 import io.github.adnanbkz.popout.model.BlockMode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -49,6 +53,38 @@ class ShieldPlanTest {
     fun nothingToBlockKeepsTheVpnOff() {
         assertEquals(ShieldMode.OFF, ShieldPlanner.plan(emptyList(), emptyList()).mode)
         assertEquals(ShieldMode.OFF, ShieldPlanner.plan(listOf("com.android.systemui"), listOf("10.0.0.1")).mode)
+    }
+
+    // --- What the VPN cuts at each moment of a session ---
+
+    private val strict = AppCatalog.defaultPresets().first().copy(
+        blockMode = BlockMode.STRICT_SHIELD,
+        blockApps = listOf(tiktok, instagram),
+        blockIps = listOf("203.0.113.10")
+    )
+    private val running = FocusEngine.startSession("Essay", strict.id, durationMin = 25, now = TimePoint(0L, 0L))
+
+    @Test
+    fun fullShieldCutsOnlyWhileTheUserIsMeantToFocus() {
+        assertEquals(NetworkCut(strict.blockApps, strict.blockIps), ShieldPlanner.cutNow(running, strict, 0L))
+        assertNull(ShieldPlanner.cutNow(running.copy(active = false), strict, 0L))
+        assertNull(ShieldPlanner.cutNow(running, strict.copy(blockMode = BlockMode.SOFT_APP), 0L))
+        assertNull(ShieldPlanner.cutNow(running, strict.copy(blockApps = emptyList(), blockIps = emptyList()), 0L))
+
+        val onBreak = FocusEngine.startBreak(running, TimePoint(0L, 0L))
+        assertNull(ShieldPlanner.cutNow(onBreak, strict, 299_999L))
+        assertEquals(NetworkCut(strict.blockApps, strict.blockIps), ShieldPlanner.cutNow(onBreak, strict, 300_000L))
+    }
+
+    @Test
+    fun anAppAllowedOnceIsLeftOutAndNothingElseIsCutInstead() {
+        val allowed = FocusEngine.allowOnce(running, tiktok)
+        assertEquals(listOf(instagram), ShieldPlanner.cutNow(allowed, strict, 0L)?.apps)
+        // It was the only blocked app: cutting the profile's IPs for every app would hit it again.
+        assertNull(ShieldPlanner.cutNow(allowed, strict.copy(blockApps = listOf(tiktok)), 0L))
+        // Allowing a distraction that isn't blocked changes nothing.
+        val other = FocusEngine.allowOnce(running, "com.google.android.youtube")
+        assertEquals(NetworkCut(strict.blockApps, strict.blockIps), ShieldPlanner.cutNow(other, strict, 0L))
     }
 
     private val allInstalled: (String) -> Boolean = { true }

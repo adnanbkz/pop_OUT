@@ -675,7 +675,8 @@ private fun RunningFocusContent(
                     session = session,
                     preset = preset,
                     canDrawOverlays = canDrawOverlays,
-                    vpnActive = shieldStatus.vpnActive
+                    vpnActive = shieldStatus.vpnActive,
+                    onBreak = onBreak
                 )
                 if (!session.tracking && !shieldOn) {
                     Surface(shape = CircleShape, color = palette.warning.copy(alpha = 0.16f)) {
