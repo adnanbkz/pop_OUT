@@ -20,11 +20,11 @@ pub struct BubblePlan {
 
 /// Bubbles worth asking the system about before they show.
 pub fn needs_busy_check(kind: &str, wants_walk: bool) -> bool {
-    wants_walk || matches!(kind, "milestone" | "motivate" | "back")
+    wants_walk || matches!(kind, "milestone" | "motivate" | "back" | "pauseReminder")
 }
 
-/// During a presentation or a game good news waits, "welcome back" is skipped (it would be stale
-/// later), and nudges show without the walk.
+/// During a presentation or a game good news and the question about a pause wait, "welcome back" is
+/// skipped (it would be stale later), and nudges show without the walk.
 pub fn plan_bubble(kind: &str, busy: bool, user_asked: bool) -> BubblePlan {
     let plan = |show, hold, allow_walk| BubblePlan {
         show,
@@ -35,7 +35,7 @@ pub fn plan_bubble(kind: &str, busy: bool, user_asked: bool) -> BubblePlan {
         return plan(true, false, true);
     }
     match kind {
-        "milestone" | "motivate" => plan(false, true, false),
+        "milestone" | "motivate" | "pauseReminder" => plan(false, true, false),
         "back" => plan(false, false, false),
         _ => plan(true, false, false),
     }
@@ -49,7 +49,7 @@ pub struct HeldRelease {
 }
 
 /// A bubble that waited: shown while focus is counted, kept while the user is elsewhere, dropped
-/// when the session is over.
+/// when the session is over. The question about a pause only makes sense during that pause.
 pub fn release_held(held: Option<BrainEvent>, session: Option<&Session>) -> HeldRelease {
     let (Some(held), Some(session)) = (held, session.filter(|s| !s.done)) else {
         return HeldRelease {
@@ -57,6 +57,13 @@ pub fn release_held(held: Option<BrainEvent>, session: Option<&Session>) -> Held
             keep: false,
         };
     };
+    if matches!(held, BrainEvent::PauseReminder { .. }) {
+        let still_paused = session.status == Status::Paused;
+        return HeldRelease {
+            show: still_paused.then_some(held),
+            keep: false,
+        };
+    }
     if session.status != Status::Focus {
         return HeldRelease {
             show: None,

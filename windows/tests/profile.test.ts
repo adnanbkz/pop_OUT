@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { has, knownOffers, openOffers, profileItems, typedOffer, withoutItem, withoutOffer, withOffer, type Offer } from '../src/shared/profile.ts';
 import type { Preset, RunningApp } from '../src/shared/types.ts';
+import './core.ts';
 
 const preset: Preset = {
   id: 'p', name: 'Work', emoji: '', apps: ['code.exe'], browserKeywords: ['github'], blockedKeywords: ['youtube', 'steam.exe', 'discord'],

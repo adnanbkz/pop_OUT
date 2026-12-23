@@ -8,7 +8,7 @@ use std::time::Duration;
 
 /// The buttons a toast may have, as the main window names them. Anything else is dropped, so the
 /// page can never make a toast do something the app doesn't handle.
-pub const TOAST_ACTIONS: [&str; 3] = ["take-back", "break5", "allow-once"];
+pub const TOAST_ACTIONS: [&str; 5] = ["take-back", "break5", "allow-once", "resume", "stop"];
 /// Clicking the toast itself (not a button) opens the main window.
 pub const TOAST_OPEN: &str = "open";
 
@@ -156,6 +156,8 @@ mod tests {
     fn clicks_map_back_to_known_commands_only() {
         assert_eq!(toast_action("take-back"), Some("take-back"));
         assert_eq!(toast_action("allow-once"), Some("allow-once"));
+        assert_eq!(toast_action("resume"), Some("resume"));
+        assert_eq!(toast_action("stop"), Some("stop"));
         assert_eq!(toast_action("open"), Some("open"));
         assert_eq!(toast_action("quit"), None);
         assert_eq!(escape_xml("a\u{1}b"), "ab");

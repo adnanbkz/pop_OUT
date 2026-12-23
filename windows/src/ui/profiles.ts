@@ -1,4 +1,5 @@
 // Profiles: for each kind of work, what goes with it and what takes you away.
+import { withoutMissingPresets } from '../../../crates/popout-wasm/core.ts';
 import { listRunningApps } from '../shared/bridge.ts';
 import { slug } from '../shared/pets.ts';
 import {
@@ -13,7 +14,6 @@ import {
   type Offer,
   type Side,
 } from '../shared/profile.ts';
-import { withoutMissingPresets } from '../shared/recent.ts';
 import type { Preset, RunningApp } from '../shared/types.ts';
 import { app, drawWith, persistForgetting, running, tr } from './app-state.ts';
 import { askFirst, button, h, icon, iconButton, line, openDialog, show, toggle, type IconName } from './dom.ts';

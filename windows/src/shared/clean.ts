@@ -1,10 +1,9 @@
 // Reads the saved state whatever shape it is in. The file can come from an older version, be edited
 // by hand or be half written: every value that makes no sense goes back to its default, and nothing
 // else is lost with it.
+import { cleanRecentTasks, cleanTasks, withoutMissingPresets } from '../../../crates/popout-wasm/core.ts';
 import { cleanHotkeyMode } from './hotkeys.ts';
 import { validateManifest } from './pets.ts';
-import { cleanRecentTasks, withoutMissingPresets } from './recent.ts';
-import { cleanTasks } from './today.ts';
 import type { DailyStat, PersistedState, Preset, Settings, StoredPet } from './types.ts';
 
 type Loose = Record<string, unknown>;
@@ -22,7 +21,8 @@ function cleanPreset(raw: unknown, untitled: string): Preset | null {
   if (!isObject(raw) || !isText(raw.id) || !raw.id) return null;
   return {
     id: raw.id,
-    name: (isText(raw.name) && raw.name.trim().slice(0, 60)) || untitled,
+    // By letters, not by length: half an emoji would make storage.rs take the whole file for damaged.
+    name: (isText(raw.name) && [...raw.name.trim()].slice(0, 60).join('')) || untitled,
     emoji: isText(raw.emoji) ? raw.emoji : '',
     apps: texts(raw.apps),
     browserKeywords: texts(raw.browserKeywords),

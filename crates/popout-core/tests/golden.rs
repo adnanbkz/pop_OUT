@@ -204,7 +204,7 @@ fn run_groups(name: &str, file: &Value, report: &mut Report) {
                 report.check(digest(&got) == want.as_str().unwrap(), place, &got, want);
             }
             if let Some(want) = case.get("want") {
-                let (got, want) = (without(&got, &case["without"]), fill(want, &shared));
+                let want = fill(want, &shared);
                 report.check(text_of(&got) == text_of(&want), place, &got, &want);
             }
         }

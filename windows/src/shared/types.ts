@@ -1,7 +1,6 @@
 // Shared data shapes for pop_OUT Windows desktop app.
 // Everything is persisted 100% locally in %APPDATA%/io.github.adnanbkz.popout/.
 import type { Pet } from '../../../pets/player.ts';
-import type { Task } from './today.ts';
 
 export type Lang = 'en' | 'zh' | 'es' | 'ar' | 'fr';
 
@@ -147,7 +146,7 @@ export interface RunningApp {
 
 export interface Session {
   presetId: string;
-  /** The task of the day this session works on, if it is on the list (see today.ts). */
+  /** The task of the day this session works on, if it is on the list. */
   taskId?: string;
   task: string;
   goalMin: number;
@@ -165,7 +164,7 @@ export interface Session {
   currentProcess: string;
   /** Raw window title. */
   currentTitle: string;
-  /** Visits per distraction during this session, under a privacy-safe name (see match.ts statsKey). */
+  /** Visits per distraction during this session, under a privacy-safe name (statsKey). */
   distractions: Record<string, number>;
   /** Visits per exact target (may be a title fragment), for the live "N times" nudge. Memory only. */
   targetVisits?: Record<string, number>;
@@ -199,11 +198,13 @@ export interface Session {
   driftMs?: number;
   /** Work done since the last distraction; ends the detour once it reaches BACK_ON_TRACK_MS. */
   onTaskMs?: number;
+  /** This detour went through something on the blocked list, so the pet does not give it extra time. */
+  detourBlocked?: boolean;
   /** Distraction the user was last on without working since, so Alt-Tab and back is one visit. Memory only. */
   lastDetour?: string;
   /** Focused ms per local day (YYYY-MM-DD), so a session that crosses midnight is filed under both days. */
   focusByDay?: Record<string, number>;
-  /** How the session went, stretch by stretch: [status, ms] (no apps or titles; see timeline.ts). */
+  /** How the session went, stretch by stretch: [status, ms] (no apps or titles). */
   timeline?: Array<[Status, number]>;
   /**
    * In session.json: the network block was on when this was saved. Quit removes it, so a resumed
@@ -320,14 +321,33 @@ export interface PersistedState {
   lastBankedSessionStart?: number;
   /** 2 = distraction stats never hold window titles (older history was scrubbed once on load). */
   historyFormat?: 2;
-  /** The last few tasks started, newest first, to start again in one click (see recent.ts). */
+  /** The last few tasks started, newest first, to start again in one click. */
   recentTasks?: RecentTask[];
-  /** The tasks of the day (see today.ts). */
+  /** The tasks of the day. */
   tasks?: Task[];
   /** The new pets were announced to someone who already had pop_OUT. */
   metMofle?: boolean;
   /** The one-time "I started with Windows, I'm in the tray" message was shown. */
   trayHelloShown?: boolean;
+}
+
+/** A task of the day: only what the person typed and the minutes really worked. */
+export interface Task {
+  id: string;
+  text: string;
+  /** YYYY-MM-DD it is planned for. Open tasks stay on the list the next days. */
+  day: string;
+  status: 'open' | 'done';
+  /** Real focus spent on it, all days together. */
+  focusedMs: number;
+  sessions: number;
+  /** The last day it was worked on, and how much that day. */
+  workedOn?: string;
+  workedMs?: number;
+  doneAt?: number;
+  /** The profile and length used the last time. */
+  presetId?: string;
+  goalMin?: number;
 }
 
 /** A task the user ran before: what they typed, with which preset, for how long. */

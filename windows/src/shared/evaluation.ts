@@ -4,12 +4,13 @@
 // - Several checks could run at once (a window event while a deadline check waited on Windows),
 //   so one could work on a session another had just changed or ended. A check after Stop could
 //   crash (session was null) or show a nudge for a session that was over.
-// - The sleep guard and the Instant Shield's "don't minimize the same window twice" memory were
-//   loose variables, hard to test.
 // Now checks run one at a time, in order, and every check looks at the session again after each
-// wait. The app (app.ts) plugs in the parts that talk to Windows and draw the UI.
+// wait. The app (session.ts) plugs in the parts that talk to Windows and draw the UI.
+//
+// What the check decides, and what it remembers from the last one (the computer slept, this window was
+// just put away), is in the shared rules: see checkWindow in core.ts.
+import { checkWindow, countShieldBlock, type EngineOutput, type ShieldIntercept } from '../../../crates/popout-wasm/core.ts';
 import type { BrainEvent } from './brain.ts';
-import { evaluateTick, skipUnobservedTime, type EngineOutput, type ShieldIntercept } from './engine.ts';
 import type { ActiveWindow, Session, Settings } from './types.ts';
 
 /** Runs async jobs one after another, in the order they were added. A failed job doesn't block the next. */
@@ -21,9 +22,6 @@ export function createSerialQueue(): <T>(job: () => Promise<T>) => Promise<T> {
     return run;
   };
 }
-
-/** The Instant Shield doesn't minimize the same blocked window again within this time. */
-export const INTERCEPT_REPEAT_MS = 2_500;
 
 /** What the evaluator needs from the app. Everything that waits is a Promise. */
 export interface EvaluationHost {
@@ -51,9 +49,6 @@ export interface EvaluationResult {
 }
 
 export class Evaluator {
-  private asleepSince: number | null = null;
-  private lastInterceptKey = '';
-  private lastInterceptAt = 0;
   private readonly enqueue = createSerialQueue();
   /** A check that is queued but not started yet; an identical request just joins it. */
   private readonly waiting = new Map<string, Promise<EvaluationResult | null>>();
@@ -62,18 +57,6 @@ export class Evaluator {
 
   constructor(host: EvaluationHost) {
     this.host = host;
-  }
-
-  /** Windows said the PC is going to sleep: the next check skips the time until it runs. */
-  markAsleep(at: number): void {
-    this.asleepSince = at;
-  }
-
-  /** A new session starts with no memory of the last one's sleep or blocked windows. */
-  resetForNewSession(): void {
-    this.asleepSince = null;
-    this.lastInterceptKey = '';
-    this.lastInterceptAt = 0;
   }
 
   /**
@@ -99,14 +82,6 @@ export class Evaluator {
     return job;
   }
 
-  private shouldEnforce(intercept: ShieldIntercept, now: number): boolean {
-    const key = `${intercept.processName.toLowerCase()}|${intercept.target.toLowerCase()}`;
-    if (key === this.lastInterceptKey && now - this.lastInterceptAt <= INTERCEPT_REPEAT_MS) return false;
-    this.lastInterceptKey = key;
-    this.lastInterceptAt = now;
-    return true;
-  }
-
   private async step(fromOsEvent: boolean, checkIdle: boolean): Promise<EvaluationResult | null> {
     const first = this.host.getSession();
     if (!first || first.done) return null;
@@ -115,33 +90,27 @@ export class Evaluator {
 
     const win = await this.host.readWindow(fromOsEvent, checkIdle);
     // Stopped (or replaced) while Windows was answering: nothing left to check.
-    let session = this.host.getSession();
+    const session = this.host.getSession();
     if (!session || session.startedAt !== startedAt || session.done) return null;
 
     const now = this.host.now();
-    if (this.asleepSince !== null) {
-      // First look after a wake (whichever event comes first): the sleep was not watched.
-      this.asleepSince = null;
-      session = skipUnobservedTime(session, now);
-    }
-    const before = session;
     const settings = this.host.settings();
-    const out = evaluateTick(session, settings, win, now);
+    const checked = checkWindow(session, settings, win, now);
+    if (!checked) return null;
+    const { before, out, enforce } = checked;
     this.host.setSession(out.session);
 
-    if (out.recordAllowed) {
-      this.lastInterceptKey = '';
-      this.host.recordAllowed();
-    }
+    if (out.recordAllowed) this.host.recordAllowed();
 
     const intercept = out.shieldIntercept;
-    if (intercept && this.shouldEnforce(intercept, now)) {
+    if (intercept && enforce) {
       const closeApp = !intercept.isBrowser && settings.shieldCloseApps;
       const enforced = await this.host.enforceShield(intercept, closeApp);
       const current = this.host.getSession();
       if (enforced && current && alive() && !current.done) {
-        this.host.setSession({ ...current, shieldBlocks: (current.shieldBlocks ?? 0) + 1 });
-        await this.host.showEvent({ kind: 'blocked', target: intercept.target, task: current.task });
+        const [counted, event] = countShieldBlock(current, intercept);
+        this.host.setSession(counted);
+        await this.host.showEvent(event);
       }
     }
 

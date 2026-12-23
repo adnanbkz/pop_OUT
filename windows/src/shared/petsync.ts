@@ -4,7 +4,6 @@
 // image (up to ~1.3 MB for an imported pet) and five window operations in Rust. Now the main window
 // sends a small snapshot only when something visible changes, the image only when the pet itself
 // changes, and the pet counts its own timer down while focus time is running.
-import { liveFocusedMs } from './engine.ts';
 import type { Pet } from '../../../pets/player.ts';
 import type { DesktopPetState, PetTimer, Session } from './types.ts';
 
@@ -20,13 +19,14 @@ export function fmtClock(ms: number): string {
 }
 
 /**
- * Time left on the running session. While focus time is being counted it has `endsAt` (when the
- * goal would be reached if focus goes on), so the pet can count down by itself. Otherwise the
- * clock is frozen at `leftMs`. Null when there is no running session.
+ * Time left on the running session, given the focus it has right now (liveFocusedMs). While focus
+ * time is being counted it has `endsAt` (when the goal would be reached if focus goes on), so the pet
+ * can count down by itself. Otherwise the clock is frozen at `leftMs`. Null when there is no running
+ * session. The number is passed in so that the pet's page does not have to load the rules.
  */
-export function petTimer(session: Session | null, now: number, idleMinutes: number): PetTimer | null {
+export function petTimer(session: Session | null, focusedMs: number, now: number): PetTimer | null {
   if (!session || session.done) return null;
-  const leftMs = Math.max(0, session.goalMin * 60_000 - liveFocusedMs(session, now, idleMinutes));
+  const leftMs = Math.max(0, session.goalMin * 60_000 - focusedMs);
   const counting = session.status === 'focus' && leftMs > 0;
   // Whole seconds, so the same countdown always gives the same snapshot.
   return counting ? { leftMs, endsAt: Math.round((now + leftMs) / 1000) * 1000 } : { leftMs, endsAt: null };

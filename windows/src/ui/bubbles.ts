@@ -1,6 +1,18 @@
 // What the pet says out loud: nudges, good news and small talk. This file decides when it speaks
 // and how (its own bubble, or a Windows notification while it is hidden), and keeps the same nudge
 // in the main window for people who use the keyboard.
+import {
+  entriesForWindow,
+  keepNudgeMirror,
+  liveFocusedMs,
+  mayShowScheduledMotivation,
+  needsBusyCheck,
+  planBubble,
+  releaseHeld,
+  wantsMotivationTimer,
+  type NudgeMirror,
+  type PresetEntries,
+} from '../../../crates/popout-wasm/core.ts';
 import type { PetPlayer } from '../../../pets/player.ts';
 import { react, type BrainEvent } from '../shared/brain.ts';
 import {
@@ -12,12 +24,8 @@ import {
   showWindowsToast,
   syncDesktopPet,
 } from '../shared/bridge.ts';
-import { entriesForWindow, type PresetEntries } from '../shared/match.ts';
-import { mayShowScheduledMotivation, wantsMotivationTimer } from '../shared/motivation.ts';
 import { prefersReducedMotion, shouldWalkIn } from '../shared/motion.ts';
-import { keepNudgeMirror, type NudgeMirror } from '../shared/nudge.ts';
 import { createPetSyncer, petTimer } from '../shared/petsync.ts';
-import { needsBusyCheck, planBubble, releaseHeld } from '../shared/quiet.ts';
 import { NudgeToastMemory, toastButtons, toastTagFor, type NudgeCloseReason } from '../shared/toast.ts';
 import type { Session } from '../shared/types.ts';
 import { app, currentPet, draw, drawWith, lang, persist, resolvedTheme, running, tr } from './app-state.ts';
@@ -50,6 +58,7 @@ export function syncPet(force = false): void {
   if (!pet) return;
   const { session } = app;
   const { settings } = app.state;
+  const now = Date.now();
   petSyncer.push(
     {
       visible: settings.desktopPetEnabled,
@@ -61,7 +70,7 @@ export function syncPet(force = false): void {
       petSize: settings.petSize,
       petPosition: settings.petPosition,
       status: session ? (session.done ? 'focus' : session.status) : 'ready',
-      timer: petTimer(session, Date.now(), settings.idleMinutes),
+      timer: petTimer(session, session ? liveFocusedMs(session, now, settings.idleMinutes) : 0, now),
       hasSession: running() !== null,
       isPaused: session?.status === 'paused',
       soundEnabled: settings.soundEnabled,
@@ -103,7 +112,11 @@ let openNudge: { id: number | null } | null = null;
 /** The nudge notification on screen while the pet is hidden (see NudgeToastMemory). */
 export const nudgeToast = new NudgeToastMemory();
 
-/** The nudge as the main window and the tray show it (see nudge.ts). */
+/**
+ * The nudge as the main window and the tray show it. The pet's window never takes the keyboard (so
+ * it can't steal typing), which also means a keyboard or a screen reader can't reach its buttons:
+ * the main window has the same nudge, and going there does not close it.
+ */
 let mirror: NudgeMirror | null = null;
 let onMirror = () => {};
 
@@ -145,9 +158,21 @@ export function answerNudge(reason: NudgeCloseReason = 'answered'): void {
   setNudge(null);
 }
 
+/** The question about a forgotten pause: on the pet (its id) or, with the pet hidden, from Windows. */
+let pauseQuestion: { id: number | null; asToast: boolean } | null = null;
+
+/** The pause ended or another one began (here, in the tray, with a shortcut): the question is old. */
+export function closePauseQuestion(): void {
+  if (!pauseQuestion) return;
+  const { id, asToast } = pauseQuestion;
+  pauseQuestion = null;
+  void (asToast ? hideWindowsToast('news') : dismissPetBubble(id));
+}
+
 /** Close whatever the pet is saying; a pet that came to the middle of the screen goes home. */
 export function closeAnyBubble(): void {
   answerNudge();
+  closePauseQuestion();
   void dismissPetBubble(null);
 }
 
@@ -193,8 +218,9 @@ function aboutOf(event: BrainEvent): string | undefined {
   return tr('aboutAstray', { target: event.target, time });
 }
 
-/** Good news kept for later because Windows said the user was busy (see quiet.ts). */
+/** Good news, or the question about a pause, kept for later because Windows said the user was busy. */
 let held: BrainEvent | null = null;
+let heldAt = 0;
 
 export const hasHeld = () => held !== null;
 export function forgetHeld(): void {
@@ -217,7 +243,10 @@ export async function speak(event: BrainEvent, opts: SpeakOptions = {}): Promise
   const busy =
     opts.busy ?? (!opts.userAsked && needsBusyCheck(event.kind, wantsWalk) ? await isUserBusy() : false);
   const plan = planBubble(event.kind, busy, opts.userAsked === true);
-  if (plan.hold) held = event;
+  if (plan.hold) {
+    held = event;
+    heldAt = Date.now();
+  }
   if (!plan.show) {
     // A skipped "welcome back" still means the nudge it would have replaced is answered.
     if (event.kind === 'back') answerNudge('back');
@@ -261,6 +290,7 @@ export async function speak(event: BrainEvent, opts: SpeakOptions = {}): Promise
   if (asToast) nudgeToast.shown(tag, event.kind, reaction);
   // Any new bubble replaces the previous one; only a distraction nudge needs closing later.
   openNudge = event.kind === 'distracted' && !asToast ? { id } : null;
+  if (event.kind === 'pauseReminder') pauseQuestion = { id, asToast };
   if (event.kind === 'distracted') {
     setNudge({
       text: reaction.text,
@@ -273,7 +303,14 @@ export async function speak(event: BrainEvent, opts: SpeakOptions = {}): Promise
   }
 }
 
-/** At a check while focus time is counted: show the good news held during a busy moment, if it's over. */
+/** What changed while it waited: the phrases the person has now, and how long the pause lasts already. */
+function broughtUpToDate(event: BrainEvent): BrainEvent {
+  if (event.kind === 'motivate') return { ...event, customPhrases: app.state.settings.motivationPhrases };
+  if (event.kind === 'pauseReminder') return { ...event, minutes: event.minutes + Math.floor((Date.now() - heldAt) / 60_000) };
+  return event;
+}
+
+/** At a check: show what was held during a busy moment (good news, the question about a pause), if it's over. */
 export async function releaseHeldNews(): Promise<void> {
   const next = releaseHeld(held, app.session);
   if (!next.show) {
@@ -282,9 +319,7 @@ export async function releaseHeldNews(): Promise<void> {
   }
   if (await isUserBusy()) return;
   held = null;
-  // The person may have deleted one of their phrases while it waited.
-  const now = next.show.kind === 'motivate' ? { ...next.show, customPhrases: app.state.settings.motivationPhrases } : next.show;
-  await speak(now, { busy: false });
+  await speak(broughtUpToDate(next.show), { busy: false });
 }
 
 export async function testBubble(): Promise<void> {
@@ -297,7 +332,7 @@ let motivationTimer: number | undefined;
 
 /**
  * Asked for by the user ("Say one now", the pet's menu): always. From the timer: only while focus
- * time is counted and nothing is full screen (see motivation.ts).
+ * time is counted and nothing is full screen.
  */
 export async function motivate(source: 'user' | 'timer'): Promise<void> {
   if (source === 'timer' && !mayShowScheduledMotivation(app.state.settings, app.session)) return;

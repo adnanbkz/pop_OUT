@@ -1,5 +1,6 @@
 // Settings, in the order people look for them: where the pet lives, how it behaves, and what
 // pop_OUT does with Windows.
+import { defaultPresets } from '../../../crates/popout-wasm/core.ts';
 import {
   openDataFolder,
   resetDesktopPetPosition,
@@ -9,7 +10,6 @@ import {
 import { HOTKEY_MODES, hotkeyModifiers } from '../shared/hotkeys.ts';
 import { LANGUAGES, type Key } from '../shared/i18n.ts';
 import { loadLines } from '../shared/brain.ts';
-import { defaultPresets } from '../shared/match.ts';
 import type { BlockMode, Lang, OverlayCorner, PetSize, Settings, Theme, Tone } from '../shared/types.ts';
 import { app, draw, drawWith, lang, minutes, persist, persistForgetting, resolvedTheme, running, tr } from './app-state.ts';
 import { motivationSoon, resetPetPosition, setDesktopPet, syncPet, testBubble } from './bubbles.ts';

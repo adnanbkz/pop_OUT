@@ -1,9 +1,9 @@
 // What the main window knows while it is open, in one place, and how it is saved.
 import type { Pet } from '../../../pets/player.ts';
 import { petsFromBook, type PetBook } from '../../../pets/player.ts';
-import { forgetSavePending, savePersistedState, savePersistedStateForgetting } from '../shared/bridge.ts';
 import { fmtMinutes, t, type Key } from '../shared/i18n.ts';
 import { petFromStored } from '../shared/pets.ts';
+import { forgetSavePending, savePersistedState, savePersistedStateForgetting } from '../shared/storage.ts';
 import type { ActiveWindow, PersistedState, Session, ShieldStatus, Theme } from '../shared/types.ts';
 
 export type View = 'home' | 'pets' | 'profiles' | 'diary' | 'settings';

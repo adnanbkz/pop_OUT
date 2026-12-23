@@ -1,18 +1,24 @@
 // The main window: the bar with the tabs, what needs to be read above the page, and the start-up.
+import {
+  checkpointSession,
+  focusForHistoryMs,
+  initCore,
+  markAsleep,
+  restoredSessionShieldPlan,
+  restoreSession,
+  scrubLegacyDistractions,
+} from '../../../crates/popout-wasm/core.ts';
 import type { PetBook } from '../../../pets/player.ts';
 import { loadLines } from '../shared/brain.ts';
 import {
   closeOrHideWindow,
   exitReady,
-  forgetSavePending,
   getActiveWindow,
   getShieldStatus,
   getWindowsAutostart,
   hideToTray,
   isTauriEnv,
   launchedAtLogin,
-  loadActiveSession,
-  loadPersistedState,
   onActiveWindowChanged,
   onAppExiting,
   onOverlayAction,
@@ -28,14 +34,14 @@ import {
   showMainWindow,
 } from '../shared/bridge.ts';
 import { debounce } from '../shared/debounce.ts';
-import { checkpointSession, focusForHistoryMs, restoreSession, scrubLegacyDistractions } from '../shared/engine.ts';
 import { isRtl, type Key } from '../shared/i18n.ts';
 import { withCurrentPets } from '../shared/pets.ts';
 import { fitPixels } from '../shared/pixel.ts';
-import { restoredSessionShieldPlan } from '../shared/shield.ts';
+import { forgetSavePending, loadActiveSession, loadPersistedState } from '../shared/storage.ts';
 import type { Session } from '../shared/types.ts';
 import { app, draw, drawWith, lang, persist, resolvedTheme, running, say, setPetBook, tr, type View } from './app-state.ts';
 import { clearToasts, holdPets, nudgeInWindow, sendPetAgain, speak, syncPet, whenNudgeChanges } from './bubbles.ts';
+import { cannotStart } from './cannot-start.ts';
 import { $, button, h, icon, iconButton, swap, type IconName } from './dom.ts';
 import { drawCompact, form, tick } from './home.ts';
 import {
@@ -45,10 +51,10 @@ import {
   bankMinutes,
   bankSession,
   check,
-  evaluator,
   playAmbient,
   saveCheckpoint,
   syncTray,
+  userReturned,
   writeSession,
 } from './session.ts';
 import { removeShield, shieldInUse, shieldMessage, turnOnShield, whenShieldChanges } from './shield.ts';
@@ -105,7 +111,7 @@ function bar(): HTMLElement[] {
 
 // ---------- What needs to be read ----------
 
-/** The nudge, for people who came to the window instead of answering the pet (see nudge.ts). */
+/** The nudge, for people who came to the window instead of answering the pet. */
 function nudgeStrip(): HTMLElement | null {
   const nudge = nudgeInWindow();
   if (!nudge) return null;
@@ -251,15 +257,13 @@ async function listenToWindows(): Promise<void> {
     if (!running()) return;
     // Keep the minutes up to the moment the PC went to sleep, and save them.
     app.session = checkpointSession(app.session as Session, app.state.settings, at);
-    evaluator.markAsleep(at);
+    markAsleep();
     saveCheckpoint(true);
   });
   await onPowerResume(() => {
     if (running()) void check(false, true);
   });
-  await onUserReturned(() => {
-    if (running()?.status === 'idle') void check(false, true);
-  });
+  await onUserReturned(userReturned);
   await onAppExiting(async () => {
     // A failed save must not stop the rest: the app quits anyway if exitReady() is late.
     await savePosition.flush()?.catch(() => {});
@@ -313,8 +317,21 @@ async function introducePets(): Promise<void> {
   await persist();
 }
 
+/** The rules come first: without them not even the saved settings can be read. */
+async function startRules(): Promise<void> {
+  const file = await fetch('popout.wasm');
+  if (!file.ok) throw new Error(`popout.wasm: ${file.status}`);
+  await initCore(await file.arrayBuffer());
+}
+
 async function init(): Promise<void> {
   fitPixels();
+  try {
+    await startRules();
+  } catch (error) {
+    await cannotStart(error);
+    return;
+  }
   const [loaded, book] = await Promise.all([
     loadPersistedState(),
     fetch('art/pets.json').then((r) => r.json() as Promise<PetBook>),

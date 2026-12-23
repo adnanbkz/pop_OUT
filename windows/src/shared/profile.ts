@@ -1,8 +1,7 @@
 // A profile as the person sees it: two lists, what goes with the task and what takes them away.
 // It is saved in more pieces (apps, sites, blocked, addresses), which only the engine needs.
+import { normalizeEntry, sameEntry, teachPreset, validateIpOrCidr, type PresetEntries } from '../../../crates/popout-wasm/core.ts';
 import { CATALOG, catalogItem, entryLabel, type CatalogItem } from './catalog.ts';
-import { normalizeEntry, sameEntry, teachPreset, type PresetEntries } from './match.ts';
-import { validateIpOrCidr } from './shield.ts';
 import type { Preset, RunningApp } from './types.ts';
 
 export type Side = 'allow' | 'block';

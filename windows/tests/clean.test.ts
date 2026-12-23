@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { cleanState } from '../src/shared/clean.ts';
-import { defaultSettings } from '../src/shared/engine.ts';
 import { manifestFor } from '../src/shared/pets.ts';
 import { defaultState } from './state.ts';
+import { defaultSettings } from './core.ts';
 
 const now = new Date(2026, 11, 23, 12).getTime();
 const base = defaultState();
@@ -74,6 +74,12 @@ test('a pet that cannot be drawn is left out, and one from the web never gets in
     customPets: [good, { ...good }, null, { sheetUrl: good.sheetUrl }, { ...good, manifest: { ...good.manifest, id: 'b', rows: {} } }, { ...good, manifest: { ...good.manifest, id: 'c' }, sheetUrl: 'https://example.com/a.png' }],
   }).customPets;
   assert.deepEqual(pets, [good]);
+});
+
+test('a long profile name is never cut in the middle of an emoji', () => {
+  // Half of one is not text outside JavaScript: storage.rs would take the whole file for damaged.
+  const [profile] = clean({ settings: { presets: [{ ...base.settings.presets[0], name: `${'a'.repeat(59)}🎉 and more` }] } }).settings.presets;
+  assert.equal(profile.name, `${'a'.repeat(59)}🎉`);
 });
 
 test('the diary keeps 60 days in order, with real numbers', () => {

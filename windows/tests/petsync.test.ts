@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createSession, defaultSettings, evaluateTick } from '../src/shared/engine.ts';
 import { createPetSyncer, fmtClock, petSyncKey, petTimer, timerLeftMs } from '../src/shared/petsync.ts';
 import type { Pet } from '../../pets/player.ts';
 import type { ActiveWindow, DesktopPetState, Session } from '../src/shared/types.ts';
+import { createSession, defaultSettings, evaluateTick, liveFocusedMs } from './core.ts';
 
 const t0 = 1_700_000_000_000;
 const code: ActiveWindow = {
@@ -14,6 +14,9 @@ const code: ActiveWindow = {
   idleSeconds: 0,
   timestamp: t0,
 };
+
+/** As bubbles.ts asks for it. */
+const timerOf = (session: Session | null, now: number) => petTimer(session, session ? liveFocusedMs(session, now, 5) : 0, now);
 
 function pet(id: string, url = `art/${id}.png`): Pet {
   return { id, name: id, builtin: false, sheet: { url, columns: 4, rows: 5, pixelated: false }, clips: {} };
@@ -30,7 +33,7 @@ function snapshot(session: Session | null, now: number, over: Partial<DesktopPet
     petSize: 'sm',
     petPosition: null,
     status: session?.status ?? 'ready',
-    timer: petTimer(session, now, 5),
+    timer: timerOf(session, now),
     hasSession: Boolean(session && !session.done),
     isPaused: false,
     soundEnabled: true,
@@ -45,7 +48,7 @@ test('during focus the pet snapshot stays the same second after second (no sync 
   const keys = new Set<string>();
   for (let i = 0; i < 60; i++) keys.add(petSyncKey(snapshot(s, t0 + 300 + i * 1000)));
   assert.equal(keys.size, 1, 'one minute of focus, one snapshot');
-  const timer = petTimer(s, t0 + 10_000, 5)!;
+  const timer = timerOf(s, t0 + 10_000)!;
   assert.ok(timer.endsAt);
   assert.equal(fmtClock(timerLeftMs(timer, t0 + 10_000)), '24:50', 'the pet counts down by itself');
 });
@@ -61,8 +64,8 @@ test('the pet clock freezes off track and the snapshot changes only when the sta
   assert.equal(a.timer?.endsAt, null);
   assert.equal(a.timer?.leftMs, 24 * 60_000);
   assert.equal(petSyncKey(a), petSyncKey(b));
-  assert.equal(petTimer(null, t0, 5), null);
-  assert.equal(petTimer({ ...s, done: true }, t0, 5), null);
+  assert.equal(timerOf(null, t0), null);
+  assert.equal(timerOf({ ...s, done: true }, t0), null);
 });
 
 test('the pet image is sent once, then only when the pet changes', () => {

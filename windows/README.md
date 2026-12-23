@@ -104,19 +104,17 @@ windows/
 │   │   ├── types.ts        # Settings, presets, session, active window, daily stats
 │   │   ├── i18n/           # The app's texts, one file per language (AR is RTL)
 │   │   ├── brain.ts        # Picks what the pet says (no AI / no network), from ../pets/voices
-│   │   ├── today.ts        # The list of the day
-│   │   ├── diary.ts        # Weeks and days in a row
 │   │   ├── profile.ts      # A profile as two lists: goes with the task, distracts me
 │   │   ├── clean.ts        # Reads saved data and puts right what is damaged, field by field
-│   │   ├── match.ts        # Windows .exe + browser tab title matcher
+│   │   ├── storage.ts      # Saves and loads, and what to do with a damaged file
 │   │   ├── pets.ts         # Pets you bring, the text for an image AI, 12 FPS safety cap
-│   │   ├── engine.ts       # Pure, deterministic session state machine & 7-day insights
 │   │   ├── evaluation.ts   # Runs session checks one at a time (sleep guard, Instant Shield)
 │   │   ├── sound.ts        # Offline Web Audio gentle chimes (0 KB assets)
 │   │   └── bridge.ts       # Tauri v2 invoke/event bridge (+ browser preview fallback)
 │   ├── ui/                 # One file per page (home, pets, profiles, diary, settings)
 │   │   ├── session.ts      # Starting, checking and ending a session
 │   │   ├── bubbles.ts      # When the pet speaks, and how
+│   │   ├── cannot-start.ts # What the window says if the rules cannot start
 │   │   └── preview.ts      # `npm run preview`: the app in a browser (never loaded by the app)
 │   └── overlay/            # The pet's own see-through window
 ├── src-tauri/
@@ -136,8 +134,14 @@ windows/
 │   ├── nsis/hooks.nsh      # Uninstaller removes a leftover Network Block
 │   ├── wix/uninstall-cleanup.wxs # Same for the .msi uninstaller
 │   └── tauri.conf.json     # Main + overlay windows, strict CSP, NSIS/MSI bundle
-└── tests/                  # Unit tests (`npm test`): matcher, engine, 5-language texts, pets, contrast…
+└── tests/                  # Tests of the app (`npm test`): sessions, saving, 5-language texts, pets, contrast…
 ```
+
+**The rules are not here.** What counts as focus, when the pet speaks and how days are counted live once,
+in Rust, for all the apps: [`crates/popout-core`](../crates/popout-core). This app loads them as
+`popout.wasm`, a file inside the app, and calls them through
+[`crates/popout-wasm/core.ts`](../crates/popout-wasm). It is saved in the repository, so building the
+app does not build it. The cases every app must pass are in [`rules/`](../rules).
 
 Shared with the other apps: `../design` (colours, shapes and letters), `../pets` (drawings, voices and the
 player that moves them) and `../crates/popout-pets` (the program that draws every pet and place).

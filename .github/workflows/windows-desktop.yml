@@ -8,6 +8,8 @@ on:
       # The look, the pets and what they say are shared by the apps.
       - 'design/**'
       - 'pets/**'
+      # The rules, which the app uses as WebAssembly.
+      - 'crates/popout-wasm/**'
       - '.github/workflows/windows-desktop.yml'
   pull_request:
     paths:
@@ -15,6 +17,8 @@ on:
       # The look, the pets and what they say are shared by the apps.
       - 'design/**'
       - 'pets/**'
+      # The rules, which the app uses as WebAssembly.
+      - 'crates/popout-wasm/**'
       - '.github/workflows/windows-desktop.yml'
   workflow_dispatch:
   # The Release workflow calls this one to build the installers it attaches to a release.

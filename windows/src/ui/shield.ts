@@ -1,8 +1,8 @@
 // The network block (hosts file and firewall) as the window sees it. Windows asks for permission
 // on every change, so changes run one after another and the page says what is going on.
+import { sessionShieldPlan, SHIELD_PLAN_MARGIN_MS, shieldPlanAfterTeaching } from '../../../crates/popout-wasm/core.ts';
 import { applyOsShield, clearOsShield } from '../shared/bridge.ts';
 import type { Key } from '../shared/i18n.ts';
-import { sessionShieldPlan, SHIELD_PLAN_MARGIN_MS, shieldPlanAfterTeaching } from '../shared/shield.ts';
 import type { ShieldApplyResult, ShieldPlan } from '../shared/types.ts';
 import { app, draw, running } from './app-state.ts';
 
