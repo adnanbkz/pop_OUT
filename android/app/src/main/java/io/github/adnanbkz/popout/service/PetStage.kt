@@ -21,13 +21,24 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
-/** A question about an app has no sense once the person is back at work, or in another app. */
-internal fun PetMessage.isOver(session: FocusSession): Boolean = pkg != null && when (session.currentCategory) {
-    AppCategory.ALLOW -> true
-    AppCategory.DISTRACT, AppCategory.BLOCKED, AppCategory.UNLISTED -> !pkg.equals(session.currentPkg, ignoreCase = true)
-    // Here, or on the way somewhere: the question can still be answered.
-    AppCategory.SELF, AppCategory.NEUTRAL -> false
+/**
+ * A question about an app ([pkg]) has no sense once the person is back at work, in another app or on
+ * a break. The only other question there is (null) is about a pause, and it ends with the pause.
+ */
+internal fun questionIsOver(pkg: String?, session: FocusSession, nowElapsedMs: Long): Boolean = when {
+    pkg == null -> !session.isPaused
+    session.isOnBreak(nowElapsedMs) -> true
+    else -> when (session.currentCategory) {
+        AppCategory.ALLOW -> true
+        AppCategory.DISTRACT, AppCategory.BLOCKED, AppCategory.UNLISTED -> !pkg.equals(session.currentPkg, ignoreCase = true)
+        // Here, or on the way somewhere: the question can still be answered.
+        AppCategory.SELF, AppCategory.NEUTRAL -> false
+    }
 }
+
+/** False for what only tells something, or is the menu of the pet. */
+internal fun PetMessage.isOver(session: FocusSession, nowElapsedMs: Long): Boolean =
+    (pkg != null || PetAnswer.STAY_PAUSED in answers) && questionIsOver(pkg, session, nowElapsedMs)
 
 /**
  * What the pet is saying, and when it stands over other apps. There is one message at a time: the

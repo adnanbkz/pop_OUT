@@ -27,6 +27,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.adnanbkz.popout.core.DisclosureGate
 import io.github.adnanbkz.popout.core.PresetRules
 import io.github.adnanbkz.popout.core.SensitivePermission
+import io.github.adnanbkz.popout.model.FinishAnswer
 import io.github.adnanbkz.popout.service.AppRuntime
 import io.github.adnanbkz.popout.service.FocusShieldVpnService
 import io.github.adnanbkz.popout.service.PermissionSnapshot
@@ -136,19 +137,24 @@ private fun Tabs(permissions: PermissionSnapshot, todayAsked: Int, actions: AppA
     // What is written or open on a tab is still there after looking at another one.
     val kept = rememberSaveableStateHolder()
 
+    val finished = session.completedSummary?.takeIf { it.answer == FinishAnswer.PENDING }
+
     // While writing, the keyboard needs the room of the bar.
     val writing = WindowInsets.isImeVisible
     Column(Modifier.fillMaxSize().background(Retro.palette.card)) {
-        Box(Modifier.weight(1f).fillMaxWidth().then(if (writing) Modifier.imePadding() else Modifier)) {
-            kept.SaveableStateProvider(tab) {
-                when (tab) {
-                    Tab.TODAY -> TodayScreen(state, session, message, pet, tasks, today, permissions, shield, actions)
-                    Tab.PETS -> PetsScreen(pets, pet, AppRuntime.library.book.facesPerRow, actions)
-                    Tab.PROFILES -> ProfilesScreen(state, preset, PresetRules.canDelete(state, preset.id, session), permissions, actions)
-                    Tab.DIARY -> DiaryScreen(state, preset, tasks, today, actions)
-                    Tab.SETTINGS -> SettingsScreen(settings, permissions, shield, actions)
+        Column(Modifier.weight(1f).fillMaxWidth().then(if (writing) Modifier.imePadding() else Modifier)) {
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                kept.SaveableStateProvider(tab) {
+                    when (tab) {
+                        Tab.TODAY -> TodayScreen(state, session, message, pet, tasks, today, permissions, shield, actions)
+                        Tab.PETS -> PetsScreen(pets, pet, AppRuntime.library.book.facesPerRow, actions)
+                        Tab.PROFILES -> ProfilesScreen(state, preset, PresetRules.canDelete(state, preset.id, session), permissions, actions)
+                        Tab.DIARY -> DiaryScreen(state, preset, tasks, today, actions)
+                        Tab.SETTINGS -> SettingsScreen(settings, permissions, shield, actions)
+                    }
                 }
             }
+            if (finished != null && tab != Tab.TODAY) FinishedStrip(finished.task) { tab = Tab.TODAY }
         }
         if (writing) return@Column
         if (session.active && tab != Tab.TODAY) {

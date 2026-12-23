@@ -146,10 +146,28 @@ class DetourTest {
     fun aSecondDistractionInTheSameDetourIsCountedAsItsOwnVisit() {
         val r = play(start(), settings(grace = 10, repeat = 60), 0 to chat, 10 to chat, 20 to video, 25 to video, 40 to video)
         assertEquals(2, r.session.distractCount)
-        val recorded = r.effects.filterIsInstance<TickEffect.RecordDistraction>().map { it.appLabel }
-        assertEquals(listOf(AppCatalog.labelFor(chat), AppCatalog.labelFor(video)), recorded)
         // It doesn't bring a nudge of its own before the next one is due.
         assertEquals(listOf(10 to "nudge"), r.said)
+    }
+
+    private fun named(r: Played) = r.effects.filterIsInstance<TickEffect.RecordDistraction>().map { it.appLabel }
+
+    @Test
+    fun theDiaryNamesAnAppOnlyWhenThePetAskedAboutIt() {
+        // Review P2: every app opened after the first question was written down, asked about or not.
+        val s = settings(grace = 10, repeat = 60)
+        val quiet = play(start(), s, 0 to chat, 10 to chat, 20 to video, 25 to video, 40 to video)
+        assertEquals(listOf(AppCatalog.labelFor(chat)), named(quiet))
+
+        val asked = play(quiet.session, s, 70 to video, 130 to video)
+        assertEquals(listOf(70 to "nudge", 130 to "nudge"), asked.said)
+        assertEquals("once a visit", listOf(AppCatalog.labelFor(video)), named(asked))
+
+        // It has asked three times: it is quiet now, and what comes next is nobody's business.
+        val after = play(asked.session, s, 140 to unlisted, 260 to unlisted, 270 to chat, 380 to chat)
+        assertEquals(emptyList<Pair<Int, String>>(), after.said)
+        assertEquals(emptyList<String>(), named(after))
+        assertEquals("still counted", 4, after.session.distractCount)
     }
 
     @Test
@@ -317,7 +335,7 @@ class DetourTest {
 
     @Test
     fun aBreakEndedByHandOrLongAgoIsNotAnnounced() {
-        val byHand = FocusEngine.endBreak(onBreakFrom(0), at(60))
+        val byHand = FocusEngine.endBreak(onBreakFrom(0), preset, settings(grace = 8), at(60)).session
         assertTrue(breakOvers(tick(byHand, settings(grace = 8), preset, 65)).isEmpty())
 
         // The phone was asleep or the app was killed: saying it ten minutes late helps nobody.

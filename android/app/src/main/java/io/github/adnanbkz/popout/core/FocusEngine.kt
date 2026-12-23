@@ -48,8 +48,11 @@ sealed interface TickEffect {
 data class TickResult(
     val session: FocusSession,
     val effects: List<TickEffect>,
-    val addedFocusedSec: Int
-)
+    /** The focus seconds of this check, by the local day they were worked in. */
+    val addedByDay: Map<String, Int> = emptyMap()
+) {
+    val addedFocusedSec: Int get() = addedByDay.values.sum()
+}
 
 object FocusEngine {
 
@@ -110,7 +113,7 @@ object FocusEngine {
      * (see [stopSession]); otherwise the seconds since the last tick would be lost.
      */
     fun stopSessionEarly(session: FocusSession, now: TimePoint): FocusSession {
-        val summary = summaryOf(session, session.focusedSec, now, session.focusedSec >= session.durationSec)
+        val summary = summaryOf(session, now, reachedGoal = session.focusedSec >= session.durationSec)
         return session.copy(
             active = false,
             completed = true,
@@ -136,13 +139,13 @@ object FocusEngine {
         screenInteractive: Boolean = true,
         helpers: Set<String> = emptySet()
     ): TickResult {
-        if (!session.active) return TickResult(session, emptyList(), 0)
+        if (!session.active) return TickResult(session, emptyList())
         val banked = evaluateTick(
             session, preset, settings, null, null, screenInteractive, now,
             changes = changes, tracking = tracking, quiet = true, helpers = helpers
         )
         if (!banked.session.active) return banked
-        return TickResult(stopSessionEarly(banked.session, now), banked.effects, banked.addedFocusedSec)
+        return TickResult(stopSessionEarly(banked.session, now), banked.effects, banked.addedByDay)
     }
 
     /** Starts a break on a session whose time was just banked; without [breakMinutes] it is a pause with no end. */
@@ -168,13 +171,13 @@ object FocusEngine {
         breakMinutes: Int? = 5,
         helpers: Set<String> = emptySet()
     ): TickResult {
-        if (!session.active) return TickResult(session, emptyList(), 0)
+        if (!session.active) return TickResult(session, emptyList())
         val banked = evaluateTick(
             session, preset, settings, null, null, true, now,
             changes = changes, tracking = tracking, quiet = true, helpers = helpers
         )
         if (!banked.session.active) return banked
-        return TickResult(startBreak(banked.session, now, breakMinutes), banked.effects, banked.addedFocusedSec)
+        return TickResult(startBreak(banked.session, now, breakMinutes), banked.effects, banked.addedByDay)
     }
 
     /**
@@ -184,14 +187,37 @@ object FocusEngine {
     fun breakAlarmAt(session: FocusSession, nowElapsedMs: Long): Long? =
         session.breakUntilElapsedMs.takeIf { session.active && !session.isPaused && it > nowElapsedMs }
 
-    /** Ends a break or a pause early. It is never focus time. */
-    fun endBreak(session: FocusSession, now: TimePoint): FocusSession =
+    /**
+     * Ends a break or a pause early. It is never focus time, but the app switches made meanwhile
+     * are applied, or the session would go on as if the app from before it were still in front.
+     */
+    fun endBreak(
+        session: FocusSession,
+        preset: Preset,
+        settings: Settings,
+        now: TimePoint,
+        changes: List<ForegroundChange> = emptyList(),
+        tracking: Boolean = session.tracking,
+        helpers: Set<String> = emptySet()
+    ): TickResult {
+        if (!session.active || session.breakUntilElapsedMs == 0L) return TickResult(session, emptyList())
+        val endingNow = session.copy(breakUntilElapsedMs = min(session.breakUntilElapsedMs, now.elapsedMs))
+        val upToNow = evaluateTick(
+            endingNow, preset, settings, null, null, true, now,
+            changes = changes, tracking = tracking, quiet = true, helpers = helpers
+        )
+        return upToNow.copy(session = upToNow.session.copy(breakUntilElapsedMs = 0L))
+    }
+
+    /** "Delete my diary" in the middle of a session: what it had so far is forgotten, and its clock goes on. */
+    fun forgetSoFar(session: FocusSession): FocusSession =
         session.copy(
-            breakUntilElapsedMs = 0L,
-            lastTickElapsedMs = max(session.lastTickElapsedMs, now.elapsedMs),
-            lastTickWallMs = now.wallMs,
-            focusCarryMs = 0,
-            timeline = Timeline.add(session.timeline, StretchKind.AWAY, now.elapsedMs - session.lastTickElapsedMs)
+            focusedByDay = emptyMap(),
+            untrackedSec = 0,
+            distractCount = 0,
+            blockedCount = 0,
+            timeline = emptyList(),
+            visits = emptyMap()
         )
 
     /** Lets [packageName] count as allowed until the user has opened it and then left it. */
@@ -209,18 +235,20 @@ object FocusEngine {
      */
     fun allowForSession(session: FocusSession, packageName: String): FocusSession {
         val pkg = packageName.lowercase()
+        val counted = session.detour.counted && session.detour.pkg == pkg
         return session.copy(
             sessionAllowed = session.sessionAllowed + pkg,
-            distractCount = session.distractCount - if (countedVisit(session, pkg)) 1 else 0,
+            // The count may have been deleted with the diary since then.
+            distractCount = max(0, session.distractCount - if (counted) 1 else 0),
             currentCategory = if (session.currentPkg == pkg) AppCategory.ALLOW else session.currentCategory,
             offTaskSinceElapsedMs = null,
             detour = Detour()
         )
     }
 
-    /** Whether the visit to [packageName] going on now is already in the distraction count. */
-    fun countedVisit(session: FocusSession, packageName: String): Boolean =
-        session.detour.counted && session.detour.pkg == packageName.lowercase()
+    /** Whether the visit to [packageName] going on now is already in the diary. */
+    fun visitInDiary(session: FocusSession, packageName: String): Boolean =
+        session.detour.asked && session.detour.pkg == packageName.lowercase()
 
     /**
      * The screen was off (or we otherwise couldn't watch): start counting again from [now] without
@@ -292,10 +320,11 @@ object FocusEngine {
         if (allowOncePkg != null && pkg == allowOncePkg.lowercase()) return AppCategory.ALLOW
         if (ShieldValidator.isProtectedPackage(pkg)) return AppCategory.NEUTRAL
 
-        val inBlocked = matchesAny(pkg, preset.blockApps)
+        val decides = entriesFor(pkg, preset)
+        val inBlocked = preset.blockApps.any(decides)
         if (inBlocked && preset.blockMode != BlockMode.GENTLE) return AppCategory.BLOCKED
-        if (pkg in sessionAllowed || matchesAny(pkg, preset.allowApps)) return AppCategory.ALLOW
-        if (inBlocked || matchesAny(pkg, preset.distractApps)) return AppCategory.DISTRACT
+        if (pkg in sessionAllowed || preset.allowApps.any(decides)) return AppCategory.ALLOW
+        if (inBlocked || preset.distractApps.any(decides)) return AppCategory.DISTRACT
         return if (preset.countOtherApps || pkg in helpers) AppCategory.NEUTRAL else AppCategory.UNLISTED
     }
 
@@ -331,12 +360,13 @@ object FocusEngine {
             workMs = 0L,
             listed = detour.listed || category != AppCategory.UNLISTED,
             pkg = pkg,
-            counted = detour.counted && detour.pkg == pkg
+            counted = detour.counted && detour.pkg == pkg,
+            asked = detour.asked && detour.pkg == pkg
         )
         isRealWork(pkg, category, preset) -> {
             val workMs = detour.workMs + spentMs
             if (workMs >= BACK_ON_TRACK_MS) Detour(welcomeDue = detour.welcomeDue)
-            else detour.copy(workMs = workMs, pkg = null, counted = false)
+            else detour.copy(workMs = workMs, pkg = null, counted = false, asked = false)
         }
         // The home screen, system screens and apps outside the profile neither help nor hurt.
         else -> detour
@@ -367,20 +397,27 @@ object FocusEngine {
     private fun maxNudges(settings: Settings): Int = if (settings.tone == Tone.SOFT) MAX_NUDGES_SOFT else MAX_NUDGES
 
     /**
-     * A profile entry matches whole parts of a package name, so "com.google.android.apps.docs"
-     * covers "com.google.android.apps.docs.editors.sheets" and "youtube" covers
-     * "com.google.android.youtube", but "docs" no longer matches "com.example.googledocs".
+     * Which entries of [preset] decide about the app [packageName]: its own, on whichever list it is,
+     * and only without one the entries that cover it. Google Drive's name is how the one of Google
+     * Sheets begins, so Sheets goes where Drive is until the person puts it on a list.
      */
-    internal fun matchesPackage(pkg: String, token: String): Boolean =
-        pkg == token || pkg.startsWith("$token.") || pkg.endsWith(".$token") || pkg.contains(".$token.")
-
-    /** Whether the profile entry [entry] covers the app [packageName]. */
-    internal fun covers(entry: String, packageName: String): Boolean {
-        val token = packageToken(entry)
-        return token.isNotEmpty() && matchesPackage(packageName.trim().lowercase(), token)
+    internal fun entriesFor(packageName: String, preset: Preset): (String) -> Boolean {
+        val own = (preset.blockApps + preset.allowApps + preset.distractApps).any { isEntryOf(it, packageName) }
+        return { entry -> if (own) isEntryOf(entry, packageName) else covers(entry, packageName) }
     }
 
-    private fun matchesAny(pkg: String, patterns: List<String>): Boolean = patterns.any { covers(it, pkg) }
+    /** Whether the profile entry [entry] is the app [packageName] itself. */
+    internal fun isEntryOf(entry: String, packageName: String): Boolean = packageToken(entry) == packageToken(packageName)
+
+    /**
+     * An entry covers the apps with those whole parts in their name, so "com.king" and "youtube"
+     * cover "com.king.candycrushsaga" and "com.google.android.youtube", but "docs" doesn't cover
+     * "com.example.googledocs".
+     */
+    internal fun covers(entry: String, packageName: String): Boolean {
+        val token = packageToken(entry)
+        return token.isNotEmpty() && ".${packageToken(packageName)}.".contains(".$token.")
+    }
 
     private fun packageToken(raw: String): String = raw.trim().lowercase().trim('.')
 
@@ -419,7 +456,7 @@ object FocusEngine {
         helpers: Set<String> = emptySet()
     ): TickResult {
         if (!session.active) {
-            return TickResult(session = session, effects = emptyList(), addedFocusedSec = 0)
+            return TickResult(session = session, effects = emptyList())
         }
 
         fun classify(pkg: String?, allowOnce: String?) =
@@ -461,8 +498,7 @@ object FocusEngine {
                     tracking = tracking,
                     allowOncePkg = paused.allowOncePkg.takeIf { tracking }
                 ),
-                effects = listOfNotNull(breakOver?.let { TickEffect.BreakOver(it) }),
-                addedFocusedSec = 0
+                effects = listOfNotNull(breakOver?.let { TickEffect.BreakOver(it) })
             )
         }
 
@@ -477,13 +513,17 @@ object FocusEngine {
         var allowOnce = session.allowOncePkg?.lowercase()?.takeIf { tracking }
         var offSince = session.offTaskSinceElapsedMs
         var detour = if (tracking) session.detour else Detour()
-        var onTaskMs = 0L
+        // The time that counts, by the local day it was worked in.
+        val worked = mutableListOf<Pair<String, Long>>()
+        fun work(fromElapsedMs: Long, ms: Long) {
+            if (ms > 0L) worked += FocusHistory.splitAcrossDays(now.wallMs - (windowEnd - fromElapsedMs), ms)
+        }
         // The part of the window that was still the break.
         var timeline = Timeline.add(session.timeline, StretchKind.AWAY, min(creditFrom, windowEnd) - windowStart)
 
         if (!tracking) {
-            onTaskMs = max(0L, watchedMs)
-            timeline = Timeline.add(timeline, StretchKind.FOCUS, onTaskMs)
+            work(creditFrom, watchedMs)
+            timeline = Timeline.add(timeline, StretchKind.FOCUS, watchedMs)
         } else {
             val points: List<Pair<String?, Long>> = when {
                 changes.isNotEmpty() -> changes.map { c ->
@@ -495,8 +535,9 @@ object FocusEngine {
             var segStart = windowStart
             fun spend(until: Long) {
                 val category = classify(pkg, allowOnce)
-                val spentMs = max(0L, until - max(segStart, creditFrom))
-                if (earnsCredit(category, preset)) onTaskMs += spentMs
+                val from = max(segStart, creditFrom)
+                val spentMs = max(0L, until - from)
+                if (earnsCredit(category, preset)) work(from, spentMs)
                 timeline = Timeline.add(timeline, stretchOf(category, preset), spentMs)
                 detour = follow(detour, pkg, category, preset, spentMs)
             }
@@ -516,8 +557,9 @@ object FocusEngine {
 
         // 2. Turn it into whole seconds, carrying the remainder to the next tick.
         val remainingSec = max(0, session.durationSec - session.focusedSec)
-        val totalMs = session.focusCarryMs + onTaskMs
-        val creditSec = min((totalMs / 1000L).toInt(), remainingSec)
+        val totalMs = session.focusCarryMs + worked.sumOf { it.second }
+        val addedByDay = wholeSeconds(worked, session.focusCarryMs, remainingSec)
+        val creditSec = addedByDay.values.sum()
         val carryMs = if (creditSec < remainingSec) (totalMs - creditSec * 1000L).toInt() else 0
         val newFocusedSec = session.focusedSec + creditSec
 
@@ -537,6 +579,9 @@ object FocusEngine {
         val base = session.copy(
             focusedSec = newFocusedSec,
             focusCarryMs = carryMs,
+            focusedByDay = addedByDay.entries.fold(session.focusedByDay) { days, (day, sec) ->
+                days + (day to (days[day] ?: 0) + sec)
+            },
             untrackedSec = session.untrackedSec + if (tracking) 0 else creditSec,
             lastTickElapsedMs = windowEnd,
             lastTickWallMs = now.wallMs,
@@ -554,7 +599,7 @@ object FocusEngine {
 
         // 3. Goal reached: completion wins over everything else.
         if (newFocusedSec >= session.durationSec) {
-            val summary = summaryOf(base, newFocusedSec, now, reachedGoal = true)
+            val summary = summaryOf(base, now, reachedGoal = true)
             effects += TickEffect.SessionCompleted(summary)
             val completedSession = base.copy(
                 active = false,
@@ -566,7 +611,7 @@ object FocusEngine {
                 completed = true,
                 completedSummary = summary
             )
-            return TickResult(session = completedSession, effects = effects, addedFocusedSec = creditSec)
+            return TickResult(session = completedSession, effects = effects, addedByDay = addedByDay)
         }
 
         val pct = if (session.durationSec > 0) (newFocusedSec * 100) / session.durationSec else 0
@@ -583,7 +628,7 @@ object FocusEngine {
             val remind = !quiet && session.isPaused && !session.pauseReminded && pausedMs >= PAUSE_REMINDER_MS
             if (remind) effects += TickEffect.Say(PetEvent.PauseReminder((pausedMs / 60_000L).toInt()))
             val next = base.copy(offTaskSinceElapsedMs = null, detour = Detour(), pauseReminded = session.pauseReminded || remind)
-            return TickResult(session = next, effects = effects, addedFocusedSec = creditSec)
+            return TickResult(session = next, effects = effects, addedByDay = addedByDay)
         }
 
         // 5. Blocked app enforcement (SOFT_APP or STRICT_SHIELD). One visit is one block in the
@@ -593,7 +638,7 @@ object FocusEngine {
             val lastTry = detour.lastShieldElapsedMs
             val throttled = lastTry != null && nowEl - lastTry < SHIELD_THROTTLE_MS
             if (quiet || throttled || detour.shieldTries >= MAX_NUDGES) {
-                return TickResult(base, withBreakOver(effects, breakOver), creditSec)
+                return TickResult(base, withBreakOver(effects, breakOver), addedByDay)
             }
             val newVisit = detour.shieldTries == 0
             if (newVisit) effects += TickEffect.RecordBlock
@@ -604,7 +649,7 @@ object FocusEngine {
                 // The user is about to be sent to pop_OUT; that isn't coming back by choice.
                 detour = detour.copy(shieldTries = detour.shieldTries + 1, lastShieldElapsedMs = nowEl, welcomeDue = false)
             )
-            return TickResult(session = next, effects = effects, addedFocusedSec = creditSec)
+            return TickResult(session = next, effects = effects, addedByDay = addedByDay)
         }
 
         // 6. Off task -> grace delay + repeat nudges, shared by the whole detour
@@ -617,24 +662,25 @@ object FocusEngine {
                     PetEvent.Astray(
                         target = label,
                         pkg = pkg,
-                        unlisted = category == AppCategory.UNLISTED,
+                        asks = settings.tone == Tone.SOFT || (detour.nudges == 0 && !detour.listed),
                         reminders = detour.nudges,
                         visits = (visits[pkg] ?: 0) + if (detour.counted) 0 else 1,
                         focusedMin = newFocusedSec / 60,
                         awaySec = (detour.driftMs / 1_000L).toInt()
                     )
                 )
-                detour = detour.copy(nudges = detour.nudges + 1, lastNudgeElapsedMs = nowEl, welcomeDue = true)
+                // Only what the pet asked about gets its name in the diary, once a visit.
+                if (!detour.asked) effects += TickEffect.RecordDistraction(label)
+                detour = detour.copy(nudges = detour.nudges + 1, lastNudgeElapsedMs = nowEl, welcomeDue = true, asked = true)
             }
             // Once the grace period is used up, each distraction the user opens counts once.
             if (!quiet && !detour.counted && detour.driftMs >= graceMs(detour, settings)) {
                 distractCount += 1
                 visits = visits + (pkg to (visits[pkg] ?: 0) + 1)
-                effects += TickEffect.RecordDistraction(label)
                 detour = detour.copy(counted = true)
             }
             val next = base.copy(distractCount = distractCount, visits = visits, detour = detour)
-            return TickResult(session = next, effects = withBreakOver(effects, breakOver), addedFocusedSec = creditSec)
+            return TickResult(session = next, effects = withBreakOver(effects, breakOver), addedByDay = addedByDay)
         }
 
         // 7. On task, or stopped on the home screen or a system screen: no nudge either way. The pet
@@ -652,7 +698,24 @@ object FocusEngine {
         }
 
         val next = base.copy(detour = detour, lastMilestone = lastMilestone)
-        return TickResult(session = next, effects = withBreakOver(effects, breakOver), addedFocusedSec = creditSec)
+        return TickResult(session = next, effects = withBreakOver(effects, breakOver), addedByDay = addedByDay)
+    }
+
+    /**
+     * The whole seconds in [worked] after the [carryMs] of the last check, at most [limit]. One
+     * that is under way at midnight goes to the day it is completed in.
+     */
+    private fun wholeSeconds(worked: List<Pair<String, Long>>, carryMs: Int, limit: Int): Map<String, Int> {
+        val byDay = LinkedHashMap<String, Int>()
+        var ms = carryMs.toLong()
+        var given = 0
+        for ((day, part) in worked) {
+            ms += part
+            val upTo = min((ms / 1000L).toInt(), limit)
+            if (upTo > given) byDay[day] = (byDay[day] ?: 0) + upTo - given
+            given = max(given, upTo)
+        }
+        return byDay
     }
 
     private fun stretchOf(category: AppCategory, preset: Preset): StretchKind = when {
@@ -666,13 +729,12 @@ object FocusEngine {
 
     private fun summaryOf(
         session: FocusSession,
-        focusedSec: Int,
         now: TimePoint,
         reachedGoal: Boolean
     ) = SessionSummary(
         task = session.task,
         presetId = session.presetId,
-        focusedSec = focusedSec,
+        focusedSec = session.focusedByDay.values.sum(),
         goalSec = session.durationSec,
         distractCount = session.distractCount,
         blockedCount = session.blockedCount,

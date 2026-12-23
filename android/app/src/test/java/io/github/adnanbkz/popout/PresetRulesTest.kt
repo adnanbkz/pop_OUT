@@ -4,8 +4,10 @@ import io.github.adnanbkz.popout.core.FocusEngine
 import io.github.adnanbkz.popout.core.PresetRules
 import io.github.adnanbkz.popout.core.TimePoint
 import io.github.adnanbkz.popout.data.StateCodec
+import io.github.adnanbkz.popout.model.AppCategory
 import io.github.adnanbkz.popout.model.FocusSession
 import io.github.adnanbkz.popout.model.Preset
+import io.github.adnanbkz.popout.model.Settings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
@@ -76,12 +78,90 @@ class PresetRulesTest {
         assertFalse(PresetRules.isLocked(PresetRules.withGoodApp(locked, youtube), youtube))
     }
 
+    private val drive = "com.google.android.apps.docs"
+    private val sheets = "com.google.android.apps.docs.editors.sheets"
+    private val slides = "com.google.android.apps.docs.editors.slides"
+
+    /** A profile as 0.3.0 wrote it. */
+    private fun from030(lists: String): Preset = StateCodec.decodeOrNull(
+        """{"version":1,"activePresetId":"work","presets":[{"id":"work","name":"Work","iconKey":"work","accentHex":4281908728,
+          $lists,"blockIps":[],"blockMode":"soft_app","countOtherApps":false}]}"""
+    )!!.presets.single()
+
+    private val workFrom030 = from030(
+        """"allowApps":["com.google.android.gm","com.google.android.apps.docs","com.google.android.apps.docs.editors.docs","com.Slack","notion.id"],
+          "distractApps":["com.google.android.youtube","com.instagram.android","com.zhiliaoapp.musically","com.netflix.mediaclient","tv.twitch.android.app"],
+          "blockApps":["com.zhiliaoapp.musically","com.netflix.mediaclient"]"""
+    )
+
+    private fun Preset.sees(app: String) = FocusEngine.classifyPackage(app, this, null)
+
     @Test
-    fun anOlderShortEntryThatCoversTheAppIsMovedWithIt() {
+    fun theWorkProfileOf030StillHasSheetsAndSlides() {
+        // Their names begin with Drive's, and that is how Drive's entry has always had them too.
+        for (app in listOf(drive, sheets, slides, "com.google.android.apps.docs.editors.docs")) {
+            assertEquals(app, AppCategory.ALLOW, workFrom030.sees(app))
+            assertEquals("a new install: $app", AppCategory.ALLOW, base.presets.first { it.id == "work" }.sees(app))
+        }
+        val start = FocusEngine.startSession("Budget", "work", 25, TimePoint(1_000L, 1_000L))
+        val later = FocusEngine.evaluateTick(start, workFrom030, Settings(), slides, "Slides", true, TimePoint(21_000L, 21_000L))
+        assertEquals(20, later.addedFocusedSec)
+        assertTrue("nobody asks about it", later.effects.isEmpty())
+    }
+
+    @Test
+    fun movingAnAppLeavesTheOnesItsNameBeginsWith() {
+        // Review P2: putting Sheets on the other list took Drive out of the profile.
+        val edited = PresetRules.withBadApp(workFrom030, sheets)
+        assertEquals(workFrom030.allowApps, edited.allowApps)
+        assertEquals(AppCategory.DISTRACT, edited.sees(sheets))
+        assertEquals(listOf(AppCategory.ALLOW, AppCategory.ALLOW), listOf(edited.sees(drive), edited.sees(slides)))
+        // The screens say the same: the chips of the diary, the apps to go to and the list to add from.
+        assertTrue(PresetRules.isBad(edited, sheets) && !PresetRules.isGood(edited, sheets))
+        assertTrue(PresetRules.isGood(edited, slides) && !PresetRules.isBad(edited, slides))
+        val back = PresetRules.withGoodApp(edited, sheets)
+        assertEquals(AppCategory.ALLOW, back.sees(sheets))
+        assertEquals(workFrom030.distractApps, back.distractApps)
+    }
+
+    @Test
+    fun aGroupTypedByHandStillLocksItsApps() {
+        // 0.3.0 took any name with a dot.
+        val king = from030(""""allowApps":[],"distractApps":[],"blockApps":["com.king"]""")
+        assertEquals(AppCategory.BLOCKED, king.sees("com.king.candycrushsaga"))
+        assertTrue(PresetRules.isLocked(king, "com.king.candycrushsaga"))
+        assertEquals(AppCategory.UNLISTED, king.sees("com.kingdom.maps"))
+        // One of them goes with the task: the others keep their lock.
+        val one = PresetRules.withGoodApp(king, "com.king.candycrushsaga")
+        assertEquals(AppCategory.ALLOW, one.sees("com.king.candycrushsaga"))
+        assertFalse(PresetRules.isLocked(one, "com.king.candycrushsaga"))
+        assertEquals(AppCategory.BLOCKED, one.sees("com.king.farmheroessaga"))
+    }
+
+    @Test
+    fun aLockOf030StillReachesAnAppThatWasAlsoOnTheOtherList() {
+        // There the lists were apart: "com.king" typed under the locks, and one game under the distractions.
+        val candy = "com.king.candycrushsaga"
+        val old = from030(""""allowApps":[],"distractApps":["$candy"],"blockApps":["com.king"]""")
+        assertEquals(AppCategory.BLOCKED, old.sees(candy))
+        assertTrue(PresetRules.isLocked(old, candy))
+        // Taking that lock off is for good, and only for that game.
+        val unlocked = PresetRules.withLock(old, candy, locked = false)
+        val saved = StateCodec.decode(StateCodec.encode(base.copy(presets = listOf(unlocked)))).presets.single()
+        assertEquals(AppCategory.DISTRACT, saved.sees(candy))
+        assertFalse(PresetRules.isLocked(saved, candy))
+        assertEquals(AppCategory.BLOCKED, saved.sees("com.king.farmheroessaga"))
+    }
+
+    @Test
+    fun anOlderShortEntryLetsGoOfTheAppAndKeepsTheOthers() {
         // Profiles of older versions may say just "youtube".
         val old = blank.copy(blockApps = listOf("youtube"), distractApps = listOf("com.google"))
         assertTrue(PresetRules.isLocked(old, youtube))
         val good = PresetRules.withGoodApp(old, youtube)
-        assertEquals(Triple(listOf(youtube), emptyList<String>(), emptyList<String>()), lists(good))
+        assertEquals(AppCategory.ALLOW, good.sees(youtube))
+        assertFalse(PresetRules.isLocked(good, youtube))
+        assertEquals(AppCategory.BLOCKED, good.sees("com.google.android.youtube.tv"))
+        assertEquals(AppCategory.DISTRACT, good.sees("com.google.android.gm"))
     }
 }

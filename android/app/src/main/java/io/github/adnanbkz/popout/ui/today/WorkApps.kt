@@ -15,7 +15,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import io.github.adnanbkz.popout.core.FocusEngine
+import io.github.adnanbkz.popout.core.PresetRules
 import io.github.adnanbkz.popout.model.Preset
 import io.github.adnanbkz.popout.ui.AppActions
 import io.github.adnanbkz.popout.ui.kit.AppIcon
@@ -29,8 +29,8 @@ import io.github.adnanbkz.popout.ui.kit.tr
 @Composable
 internal fun WorkApps(preset: Preset, actions: AppActions) {
     val installed = rememberInstalledApps() ?: return
-    val mine = remember(installed, preset.allowApps) {
-        installed.filter { app -> preset.allowApps.any { FocusEngine.covers(it, app.packageName) } }.take(MOST)
+    val mine = remember(installed, preset) {
+        installed.filter { PresetRules.isGood(preset, it.packageName) }.take(MOST)
     }
     if (mine.isEmpty()) return
     Column {

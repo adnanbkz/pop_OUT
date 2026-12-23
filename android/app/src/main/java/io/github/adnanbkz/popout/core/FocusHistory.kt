@@ -5,16 +5,28 @@ import io.github.adnanbkz.popout.model.PersistedState
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import kotlin.math.min
 
 /** The days behind the diary: how they are added up, how long they are kept and how they go. */
 object FocusHistory {
 
-    fun dateKeyFor(nowMs: Long, zoneId: ZoneId = ZoneId.systemDefault()): String =
-        Instant.ofEpochMilli(nowMs).atZone(zoneId).toLocalDate().toString()
+    private fun dayOf(ms: Long, zoneId: ZoneId): LocalDate = Instant.ofEpochMilli(ms).atZone(zoneId).toLocalDate()
 
-    fun msSinceMidnight(nowMs: Long, zoneId: ZoneId = ZoneId.systemDefault()): Long {
-        val midnight = Instant.ofEpochMilli(nowMs).atZone(zoneId).toLocalDate().atStartOfDay(zoneId)
-        return nowMs - midnight.toInstant().toEpochMilli()
+    fun dateKeyFor(nowMs: Long, zoneId: ZoneId = ZoneId.systemDefault()): String = dayOf(nowMs, zoneId).toString()
+
+    /** Splits the [ms] that began at [startMs] at every local midnight: how much each day has. */
+    fun splitAcrossDays(startMs: Long, ms: Long, zoneId: ZoneId = ZoneId.systemDefault()): List<Pair<String, Long>> {
+        val parts = mutableListOf<Pair<String, Long>>()
+        val end = startMs + ms
+        var at = startMs
+        while (at < end) {
+            val day = dayOf(at, zoneId)
+            val midnight = day.plusDays(1).atStartOfDay(zoneId).toInstant().toEpochMilli()
+            val until = min(end, midnight)
+            parts += day.toString() to until - at
+            at = until
+        }
+        return parts
     }
 
     /** Days of focus history kept on the phone, today included. Older days are deleted. */
@@ -26,12 +38,32 @@ object FocusHistory {
      * when nothing is dropped, so callers can tell whether to save.
      */
     fun pruneStats(stats: Map<String, DailyStat>, today: LocalDate): Map<String, DailyStat> {
-        val oldest = today.minusDays((HISTORY_DAYS - 1).toLong())
+        val oldest = oldestDay(today)
         val kept = stats.filterKeys { key ->
             val date = runCatching { LocalDate.parse(key) }.getOrNull()
             date != null && !date.isBefore(oldest)
         }
         return if (kept.size == stats.size) stats else kept
+    }
+
+    private fun oldestDay(today: LocalDate): LocalDate = today.minusDays((HISTORY_DAYS - 1).toLong())
+
+    /**
+     * Everything that was kept long enough goes at once: old days, tasks finished over a week ago
+     * and the last summary, which lasts as long as the diary. Returns the same object when nothing
+     * goes, so callers can tell whether to save.
+     */
+    fun withoutExpired(
+        state: PersistedState,
+        today: LocalDate,
+        nowMs: Long,
+        zoneId: ZoneId = ZoneId.systemDefault()
+    ): PersistedState {
+        val stats = pruneStats(state.stats, today)
+        val tasks = DayTasks.withoutExpired(state.tasks, nowMs)
+        val summary = state.lastSessionSummary?.takeIf { dayOf(it.completedAtMs, zoneId) >= oldestDay(today) }
+        if (stats === state.stats && tasks.size == state.tasks.size && summary === state.lastSessionSummary) return state
+        return state.copy(stats = stats, tasks = tasks, lastSessionSummary = summary)
     }
 
     /** "Delete my diary": days, distractions, finished tasks and the last summary go; what is

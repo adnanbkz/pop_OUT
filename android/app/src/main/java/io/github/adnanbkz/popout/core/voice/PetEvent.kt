@@ -10,8 +10,8 @@ sealed interface PetEvent {
     data class Astray(
         val target: String,
         val pkg: String,
-        /** On neither list of the profile: the pet asks instead of telling. */
-        val unlisted: Boolean,
+        /** Ask instead of telling: the gentle tone, or the first reminder of a detour only through apps on neither list. */
+        val asks: Boolean,
         /** Reminders already given in this detour. */
         val reminders: Int,
         /** Times this app took them away in this session, this one included. */

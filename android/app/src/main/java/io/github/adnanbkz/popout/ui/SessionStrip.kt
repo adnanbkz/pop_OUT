@@ -76,6 +76,28 @@ fun SessionStrip(session: FocusSession, preset: Preset, message: PetMessage?, id
     }
 }
 
+/** The time ran out while they were on another tab. With pop_OUT in front no notification says it. */
+@Composable
+fun FinishedStrip(task: String, onOpen: () -> Unit) {
+    val touch = remember { MutableInteractionSource() }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .background(Retro.palette.well)
+            .defaultMinSize(minHeight = 52.dp)
+            .clickable(touch, indication = null, role = Role.Button, onClick = onOpen)
+            .semantics { liveRegion = LiveRegionMode.Polite }
+            .padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        PixelIcon(PixelIcon.CLOCK)
+        Words(tr("status_done"), style = Retro.letters.heading)
+        Hint(task, Modifier.weight(1f))
+        PixelIcon(PixelIcon.NEXT)
+    }
+}
+
 /** After an update: there are many more pets now. Said once. [mine]: theirs is one they brought. */
 @Composable
 fun NewPetsStrip(count: Int, mine: Boolean, onSee: () -> Unit, onClose: () -> Unit) {

@@ -222,6 +222,8 @@ data class Detour(
     val pkg: String? = null,
     /** This visit is already in the distraction count. */
     val counted: Boolean = false,
+    /** The pet has asked about this visit, so the diary has the name of its app. */
+    val asked: Boolean = false,
     /** The pet nudged and hasn't welcomed the user back yet. */
     val welcomeDue: Boolean = false,
     /** How many times App Shield stepped in since the blocked app came to the front. */
@@ -244,6 +246,8 @@ data class FocusSession(
     val durationSec: Int = 25 * 60,
     val startedAtMs: Long = 0L,
     val focusedSec: Int = 0,
+    /** The seconds of each local day (YYYY-MM-DD). Less than [focusedSec] once the diary was deleted halfway. */
+    val focusedByDay: Map<String, Int> = emptyMap(),
     /** Focused milliseconds that don't make a whole second yet; kept so nothing is lost between ticks. */
     val focusCarryMs: Int = 0,
     val lastTickElapsedMs: Long = 0L,

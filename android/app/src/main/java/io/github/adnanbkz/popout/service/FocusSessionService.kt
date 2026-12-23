@@ -25,7 +25,6 @@ import io.github.adnanbkz.popout.core.NudgeRouting
 import io.github.adnanbkz.popout.core.ServiceAction
 import io.github.adnanbkz.popout.core.SessionNotices
 import io.github.adnanbkz.popout.core.TickEffect
-import io.github.adnanbkz.popout.model.AppCategory
 import io.github.adnanbkz.popout.model.PetAnswer
 import io.github.adnanbkz.popout.model.PetMessage
 import kotlinx.coroutines.Job
@@ -54,8 +53,8 @@ class FocusSessionService : LifecycleService() {
     // The notification's End was tapped once and waits for a second tap (see ACTION_END_TAP).
     private var endArmed = false
     private var disarmJob: Job? = null
-    // The notification on show asks about an app that takes the person away.
-    private var askingNotice = false
+    // What the notification on show asks, to take it away once there is nothing left to answer.
+    private var asked: PetMessage? = null
     private var receiverRegistered = false
     private var watchingSession = false
 
@@ -100,6 +99,11 @@ class FocusSessionService : LifecycleService() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
+        val running = AppRuntime.session.value
+        if (intent != null && running.active && intent.getLongExtra(EXTRA_SESSION, running.startedAtMs) != running.startedAtMs) {
+            // A button of the notification of an earlier session.
+            return if (watchingSession) START_STICKY else beginSession()
+        }
         when (intent?.action) {
             ACTION_STOP -> {
                 if (AppRuntime.session.value.active) {
@@ -139,7 +143,8 @@ class FocusSessionService : LifecycleService() {
                     stopSchedulerAndService()
                     return START_NOT_STICKY
                 }
-                PetAnswer.entries.firstOrNull { it.name == intent.getStringExtra(EXTRA_ANSWER) }?.let(AppRuntime::answer)
+                PetAnswer.entries.firstOrNull { it.name == intent.getStringExtra(EXTRA_ANSWER) }
+                    ?.let { AppRuntime.answerNotice(it, intent.getStringExtra(EXTRA_PKG)) }
                 return if (watchingSession) START_STICKY else beginSession()
             }
             ACTION_WAKE -> {
@@ -202,6 +207,7 @@ class FocusSessionService : LifecycleService() {
                 .distinctUntilChanged()
                 .collect {
                     setBreakAlarm(FocusEngine.breakAlarmAt(AppRuntime.session.value, AppRuntime.now().elapsedMs))
+                    clearAnsweredNotice()
                     refreshSessionNotification()
                     FocusTileService.requestUpdate(this@FocusSessionService)
                 }
@@ -396,21 +402,21 @@ class FocusSessionService : LifecycleService() {
         clockStopped = AppRuntime.clockStopped()
     )
 
-    /** Back at work: a question about another app has nothing left to ask. */
+    /** Back at work, in another app, or the pause ended: the question has nothing left to ask. */
     private fun clearAnsweredNotice() {
-        if (!askingNotice || AppRuntime.session.value.currentCategory != AppCategory.ALLOW) return
-        askingNotice = false
+        if (asked?.isOver(AppRuntime.session.value, AppRuntime.now().elapsedMs) != true) return
+        asked = null
         clearNudgeNotice(this)
     }
 
     private fun postNotice(effect: TickEffect, message: PetMessage) {
         if (!PermissionsHelper.hasNotificationPermission(this)) return
-        askingNotice = message.pkg != null
+        asked = message
         val notice = SessionNotification.reminder(
             context = this,
             effect = effect,
             message = message,
-            task = AppRuntime.session.value.task,
+            session = AppRuntime.session.value,
             lang = AppRuntime.state.value.settings.lang,
             profile = AppRuntime.profileName(),
             wayBack = AppRuntime.wayBack(this)
@@ -428,6 +434,10 @@ class FocusSessionService : LifecycleService() {
         const val ACTION_RESUME = "io.github.adnanbkz.popout.session.RESUME"
         const val ACTION_ANSWER = "io.github.adnanbkz.popout.session.ANSWER"
         const val EXTRA_ANSWER = "extra_answer"
+        /** The app the question was about. */
+        const val EXTRA_PKG = "extra_pkg"
+        /** When the session of the notification began. */
+        const val EXTRA_SESSION = "extra_session"
 
         internal const val CHANNEL_SESSION = "popout_focus_session"
         internal const val CHANNEL_NUDGE = "popout_companion_nudge"

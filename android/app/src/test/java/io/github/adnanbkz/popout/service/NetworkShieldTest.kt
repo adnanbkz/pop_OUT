@@ -9,12 +9,16 @@ import android.os.Looper
 import android.os.ParcelFileDescriptor
 import android.os.Process
 import androidx.test.core.app.ApplicationProvider
+import io.github.adnanbkz.popout.core.DisclosureGate
 import io.github.adnanbkz.popout.core.FocusEngine
+import io.github.adnanbkz.popout.core.SensitivePermission
 import io.github.adnanbkz.popout.core.TimePoint
 import io.github.adnanbkz.popout.data.LocalStore
 import io.github.adnanbkz.popout.data.StateCodec
 import io.github.adnanbkz.popout.model.BlockMode
 import io.github.adnanbkz.popout.model.FocusSession
+import io.github.adnanbkz.popout.ui.PhoneScreens
+import io.github.adnanbkz.popout.ui.RuntimeActions
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -49,6 +53,7 @@ class NetworkShieldTest {
         AppRuntime.resetForTest()
         AppRuntime.clock = { clock }
         allowVpn(AppOpsManager.MODE_ALLOWED)
+        allowUsage(AppOpsManager.MODE_ALLOWED)
     }
 
     @After
@@ -61,6 +66,9 @@ class NetworkShieldTest {
 
     private fun allowVpn(mode: Int) = shadowOf(context.getSystemService(AppOpsManager::class.java))
         .setMode("android:activate_vpn", Process.myUid(), context.packageName, mode)
+
+    private fun allowUsage(mode: Int) = shadowOf(context.getSystemService(AppOpsManager::class.java))
+        .setMode(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), context.packageName, mode)
 
     private fun advance(ms: Long) {
         clock = TimePoint(clock.wallMs + ms, clock.elapsedMs + ms)
@@ -90,14 +98,18 @@ class NetworkShieldTest {
 
     /** A Full Shield session that was already running when pop_OUT's process came back. */
     private fun launch(change: (FocusSession) -> FocusSession = { it }) {
+        open(change(FocusEngine.startSession("Essay", "code", durationMin = 25, now = clock)))
+        AppRuntime.resumeRestoredSession(context, startService = false)
+    }
+
+    /** pop_OUT opens with Full Shield in the profile on the screen. */
+    private fun open(running: FocusSession? = null) {
         val state = StateCodec.defaultState()
         val presets = state.presets.map {
             if (it.id == "code") it.copy(blockMode = BlockMode.STRICT_SHIELD, blockApps = listOf(tiktok, instagram)) else it
         }
-        val session = change(FocusEngine.startSession("Essay", "code", durationMin = 25, now = clock, tracking = false))
-        LocalStore(context).save(state.copy(presets = presets, runningSession = session))
+        LocalStore(context).save(state.copy(presets = presets, runningSession = running))
         AppRuntime.ensureInit(context)
-        AppRuntime.resumeRestoredSession(context, startService = false)
     }
 
     private fun await(what: String, done: () -> Boolean) {
@@ -141,7 +153,44 @@ class NetworkShieldTest {
         assertTrue(orders().isEmpty())
         advance(60_000)
         AppRuntime.endBreak()
+        await("back") { AppRuntime.session.value.breakUntilElapsedMs == 0L }
         assertEquals(listOf("$tiktok+$instagram"), orders())
+    }
+
+    @Test
+    fun justTheClockCutsNothing() {
+        // Review P1: a session that promised to be just the clock took the locked apps offline.
+        allowUsage(AppOpsManager.MODE_IGNORED)
+        launch { it.copy(tracking = false) }
+        assertTrue(orders().isEmpty())
+        advance(5_000)
+        tick()
+        assertTrue(orders().isEmpty())
+    }
+
+    @Test
+    fun startingJustTheClockDoesNotAskForTheVpn() {
+        allowVpn(AppOpsManager.MODE_IGNORED)
+        open()
+        val asked = mutableListOf<SensitivePermission?>()
+        val screens = object : PhoneScreens {
+            override fun usageAccess() = Unit
+            override fun overlay() = Unit
+            override fun notifications() = Unit
+            override fun vpnConsent() = Unit
+            override fun picturePicker() = Unit
+            override fun policy() = Unit
+        }
+        val actions = RuntimeActions(context, screens, DisclosureGate { asked += it }) { _, _ -> }
+
+        allowUsage(AppOpsManager.MODE_IGNORED)
+        actions.startNow("Essay", 25)
+        assertEquals(emptyList<SensitivePermission?>(), asked)
+
+        // With Usage Access it is a Full Shield session, and that one needs it.
+        allowUsage(AppOpsManager.MODE_ALLOWED)
+        actions.startNow("Essay", 25)
+        assertEquals(listOf<SensitivePermission?>(SensitivePermission.VPN), asked)
     }
 
     @Test

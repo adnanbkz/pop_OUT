@@ -35,7 +35,7 @@ class SharedCasesTest {
     /** The calls of [file] to one of [fns] that say in full what they expect. */
     private fun cases(file: String, vararg fns: String): List<Case> {
         val root = open(file)
-        val shared = root.getJSONObject("shared")
+        val shared = root.optJSONObject("shared") ?: JSONObject()
         val out = mutableListOf<Case>()
         val groups = root.getJSONArray("groups")
         for (g in 0 until groups.length()) {
@@ -149,6 +149,24 @@ class SharedCasesTest {
         for (case in cases("new-rules", "carriedDays")) {
             val waited = DayTasks.carriedDays(task(case.args[0] as JSONObject), case.args[1] as String)
             assertEquals(case.where, long(case.want), waited.toLong())
+        }
+    }
+
+    @Test
+    fun timeAcrossMidnightIsSharedBetweenItsDays() {
+        // Countries change their clocks by law, so this Java may know a zone better than the file does.
+        val zones = open("calendar").getJSONObject("zones")
+        fun sameClock(zone: ZoneId): Boolean {
+            val changes = zones.optJSONArray(zone.id) ?: return true
+            return (0 until changes.length()).map { changes.getJSONArray(it) }.all {
+                zone.rules.getOffset(Instant.ofEpochMilli(it.getLong(0))).totalSeconds == it.getInt(1) * 60
+            }
+        }
+        val known = cases("calendar", "splitAcrossDays").filter { sameClock(it.zone) }
+        assertTrue("days of 23 and 25 hours too", known.any { it.zone.id == "Europe/Madrid" })
+        for (case in known) {
+            val days = FocusHistory.splitAcrossDays(long(case.args[0]), long(case.args[1]), case.zone)
+            assertEquals(case.where, stretches(case.want), days)
         }
     }
 

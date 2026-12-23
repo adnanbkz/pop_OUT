@@ -26,12 +26,12 @@ class BrainTest {
     private val scene = Brain.Scene(Lang.EN, "Essay", profile = "Study")
 
     private val astray = PetEvent.Astray(
-        "YouTube", "com.google.android.youtube", unlisted = false, reminders = 0, visits = 1, focusedMin = 12, awaySec = 9
+        "YouTube", "com.google.android.youtube", asks = false, reminders = 0, visits = 1, focusedMin = 12, awaySec = 9
     )
 
     private val everything = listOf(
         astray, astray.copy(reminders = 1), astray.copy(reminders = 2), astray.copy(visits = 3), astray.copy(focusedMin = 60),
-        astray.copy(unlisted = true), astray.copy(unlisted = true, reminders = 1),
+        astray.copy(asks = true), astray.copy(asks = true, reminders = 1),
         PetEvent.Blocked("TikTok", "com.zhiliaoapp.musically"), PetEvent.Blocked("TikTok", "com.zhiliaoapp.musically", breakJustEnded = true),
         PetEvent.Back(10), PetEvent.BreakOver(10), PetEvent.PauseReminder(15), PetEvent.Milestone(50, 12), PetEvent.Done(25),
         PetEvent.Finished, PetEvent.Stopped(3), PetEvent.Started(25), PetEvent.Hello, PetEvent.Working, PetEvent.Cheer,
@@ -74,8 +74,8 @@ class BrainTest {
         // Gentle: never upset, never keeping count.
         assertEquals("point", clip(astray.copy(reminders = 2), Tone.SOFT))
         assertEquals("tap", clip(astray.copy(visits = 5), Tone.SOFT))
-        // On neither list: it asks.
-        assertEquals("curious", clip(astray.copy(unlisted = true)))
+        // Asking has a face of its own, not one that tells off.
+        assertEquals("curious", clip(astray.copy(asks = true)))
     }
 
     @Test

@@ -36,7 +36,11 @@ object PresetRules {
     /** The apps under "Distracts me", the ones with a lock first. */
     fun badApps(preset: Preset): List<String> = (preset.blockApps + preset.distractApps).distinct()
 
-    fun isLocked(preset: Preset, packageName: String): Boolean = preset.blockApps.any { FocusEngine.covers(it, packageName) }
+    fun isLocked(preset: Preset, packageName: String): Boolean = preset.blockApps.any(FocusEngine.entriesFor(packageName, preset))
+
+    fun isGood(preset: Preset, packageName: String): Boolean = preset.allowApps.any(FocusEngine.entriesFor(packageName, preset))
+
+    fun isBad(preset: Preset, packageName: String): Boolean = badApps(preset).any(FocusEngine.entriesFor(packageName, preset))
 
     /** [packageName] goes with the task: it leaves the other list. */
     fun withGoodApp(preset: Preset, packageName: String): Preset =
@@ -45,9 +49,9 @@ object PresetRules {
     fun withBadApp(preset: Preset, packageName: String): Preset =
         without(preset, packageName).let { it.copy(distractApps = it.distractApps + packageName) }
 
-    /** On neither list. An older entry that covers the app goes too, or the app would still be on it. */
+    /** Without an entry of its own. One that covers it stays: other apps are there because of it. */
     fun without(preset: Preset, packageName: String): Preset {
-        fun List<String>.rest() = filterNot { FocusEngine.covers(it, packageName) }
+        fun List<String>.rest() = filterNot { FocusEngine.isEntryOf(it, packageName) }
         return preset.copy(
             allowApps = preset.allowApps.rest(),
             distractApps = preset.distractApps.rest(),
@@ -58,4 +62,13 @@ object PresetRules {
     /** The lock keeps the app on the "distracts me" list, so taking the lock off doesn't lose it. */
     fun withLock(preset: Preset, packageName: String, locked: Boolean): Preset =
         withBadApp(preset, packageName).let { if (locked) it.copy(blockApps = it.blockApps + packageName) else it }
+
+    /**
+     * For a profile of an older version, where a lock also reached the apps it covers that were on the
+     * "distracts me" list: those get a lock of their own, now that their own entry decides.
+     */
+    fun withOlderLocks(preset: Preset): Preset =
+        preset.copy(blockApps = preset.blockApps + preset.distractApps.filter { app ->
+            preset.blockApps.any { FocusEngine.covers(it, app) } && preset.blockApps.none { FocusEngine.isEntryOf(it, app) }
+        })
 }

@@ -102,13 +102,16 @@ object DayTasks {
         return (to.toEpochDay() - from.toEpochDay()).toInt().coerceAtLeast(0)
     }
 
-    /** The list as it was saved: keeps what makes sense and forgets tasks done over a week ago. */
-    fun clean(saved: List<DayTask>, nowMs: Long): List<DayTask> {
+    /** Without the tasks finished over a week ago. */
+    fun withoutExpired(tasks: List<DayTask>, nowMs: Long): List<DayTask> =
+        tasks.filterNot { it.doneAtMs != null && nowMs - it.doneAtMs > KEEP_DONE_MS }
+
+    /** The list as it was saved: keeps what makes sense. */
+    fun clean(saved: List<DayTask>): List<DayTask> {
         val seen = HashSet<String>()
         return saved.mapNotNull { t ->
             val text = tidy(t.text)
-            val old = t.doneAtMs != null && nowMs - t.doneAtMs > KEEP_DONE_MS
-            if (t.id.isEmpty() || t.id in seen || text.isEmpty() || !dayShape.matches(t.day) || old) return@mapNotNull null
+            if (t.id.isEmpty() || t.id in seen || text.isEmpty() || !dayShape.matches(t.day)) return@mapNotNull null
             seen += t.id
             val worked = t.workedOn != null && dayShape.matches(t.workedOn) && t.workedMs > 0L
             t.copy(

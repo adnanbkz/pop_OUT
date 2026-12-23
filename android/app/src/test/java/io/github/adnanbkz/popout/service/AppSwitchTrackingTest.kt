@@ -137,6 +137,47 @@ class AppSwitchTrackingTest {
         assertEquals(0, session().focusedSec)
     }
 
+    // --- Review P1: ending a break by hand forgot what was opened during it ---
+
+    private fun endBreakByHand() {
+        AppRuntime.endBreak()
+        val deadline = System.currentTimeMillis() + 5_000
+        while (session().breakUntilElapsedMs != 0L && System.currentTimeMillis() < deadline) {
+            shadowOf(Looper.getMainLooper()).idle()
+            Thread.sleep(5)
+        }
+        assertEquals(0L, session().breakUntilElapsedMs)
+    }
+
+    @Test
+    fun aLockedAppOpenedInABreakIsSeenWhenTheBreakIsEndedByHand() {
+        launchWith(FocusEngine.startBreak(startedOnPopOut(), clock))
+        advance(10_000)
+        open(tiktok)
+        advance(50_000)
+        endBreakByHand()
+        assertEquals("the break is never focus time", 0, session().focusedSec)
+        advance(5_000)
+        assertTrue(tick().effects.any { it is TickEffect.EnforceAppShield })
+        assertEquals(0, session().focusedSec)
+        assertEquals(1, session().blockedCount)
+    }
+
+    @Test
+    fun goingBackToWorkDuringABreakCountsFromTheMomentItIsEndedByHand() {
+        // The other way round: a break taken in the locked app, and back at work before ending it.
+        launchWith(FocusEngine.startBreak(startedOnPopOut().copy(currentPkg = tiktok, currentCategory = AppCategory.BLOCKED), clock))
+        advance(10_000)
+        open("com.github.android")
+        advance(50_000)
+        endBreakByHand()
+        assertEquals(0, session().focusedSec)
+        advance(5_000)
+        assertFalse(tick().effects.any { it is TickEffect.EnforceAppShield })
+        assertEquals(AppCategory.ALLOW, session().currentCategory)
+        assertEquals(5, session().focusedSec)
+    }
+
     @Test
     fun anAppOpenedLongBeforeAGapIsStillTheOneInFront() {
         // pop_OUT was killed a minute after the user opened YouTube, and comes back 20 minutes later.

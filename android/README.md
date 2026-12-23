@@ -14,8 +14,8 @@ A pixel pet that keeps you company with your tasks and comes to get you when you
 ## How it holds you to your task
 
 - The clock moves only in the apps that go with the task, or in pop_OUT. Anywhere else it stops, and the pet, the notification and the screen say so. A profile can also count other apps.
-- After a grace time the pet asks about it: "Take me back", "Give me 5 min", "It's for the task", or "Always goes with ...". About an app on neither list it asks instead of telling. Going from one distraction to another is one detour, so it can't dodge the pet.
-- **Gentle** reminds twice at most, with softer words. **Normal**, three times. With **Firm**, the pet walks to the middle of the screen.
+- After a grace time the pet asks about it: "Take me back", "Give me 5 min", "It's for the task", or "Always goes with ...". About an app on neither list it waits twice as long, and the first time it asks instead of telling. Going from one distraction to another is one detour, so it can't dodge the pet.
+- **Gentle** reminds twice at most, and always asks. **Normal**, three times. With **Firm**, the pet walks to the middle of the screen.
 - A pause without an end gets one reminder after 15 minutes, and no more. If the screen is off, it waits until you are back.
 - What the locks do, by profile: **Just tell me**; **Bring me back** (pop_OUT comes to the front; it needs "Display over other apps", and without it you get a notification); or **Cut the network too** (a local `VpnService` that sends nothing anywhere, down during breaks and always closed when you turn it off). System screens, the phone, keyboards and launchers can never be locked.
 - Without Usage Access it is "Just the clock", and it says so: it never claims you were on track when it couldn't see.
@@ -42,7 +42,7 @@ A pixel pet that keeps you company with your tasks and comes to get you when you
 What is shared with the other apps is not copied here:
 
 - The pictures, `pets.json`, the voices and the licence of the font are copied from `../pets` and `../design/fonts` when building (task `sharedAssets` in `app/build.gradle.kts`).
-- `SharedCasesTest` runs the cases of `../rules/cases` that this app has a rule for.
+- `SharedCasesTest` and `SharedHistoriesTest` run the cases of `../rules/cases` that this app has a rule for.
 - `PaletteTest` compares the six themes with `../design/retro.css` and checks their contrast.
 - The icons of the app are drawn by `tools/icons.py` from `../design/icon`; run it again if those pictures change. The letters in `res/font` are `../design/fonts` converted to TTF.
 

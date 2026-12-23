@@ -69,7 +69,7 @@ class Brain(private val linesOf: (Lang) -> Lines, private val picker: LinePicker
     ): PetMessage {
         val soft = scene.tone == Tone.SOFT
         val (pool, clip) = when {
-            event.unlisted -> (if (event.reminders > 0) "firm" else "unsure") to "curious"
+            event.asks -> (if (event.reminders > 0) "firm" else "unsure") to "curious"
             event.reminders > 1 && !soft -> "firm" to "upset"
             event.reminders > 0 -> "firm" to "point"
             event.focusedMin >= LONG_FOCUS_MIN && event.visits == 1 -> "tired" to "stretch"
