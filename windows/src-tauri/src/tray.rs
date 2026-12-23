@@ -75,7 +75,7 @@ fn default_break5_label() -> String {
 pub struct TrayState {
     pub has_session: bool,
     pub is_paused: bool,
-    /// A nudge is waiting for an answer. The pet window never takes keyboard focus, so the
+    /// A nudge is waiting for an answer. The pet window never keeps the keyboard, so the
     /// tray (and the main window) give keyboard and screen-reader users a way to answer it.
     pub has_nudge: bool,
     /// How many recent tasks there are to start again (only offered with no session running).

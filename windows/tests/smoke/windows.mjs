@@ -232,6 +232,11 @@ public static class Desk {
     IntPtr h = new IntPtr(hwnd);
     ShowWindow(h, 6); System.Threading.Thread.Sleep(600);
     SwitchToThisWindow(h, true); }
+  /// What a press with the mouse does before anything else: the window that was pressed comes to the front.
+  public static bool Pressed(long hwnd) {
+    IntPtr h = new IntPtr(hwnd);
+    Stir(); SetForegroundWindow(h);
+    return Arrived(h); }
   static bool Arrived(IntPtr h) {
     for (int i = 0; i < 20 && GetForegroundWindow() != h; i++) System.Threading.Thread.Sleep(20);
     return GetForegroundWindow() == h; }
@@ -249,6 +254,7 @@ $do = @{
   front = { [Desk]::Front() }
   under = { param($q) [Desk]::Under($q.x, $q.y) }
   comeUp = { param($q) [Desk]::ComeUp([long]$q.hwnd) }
+  pressed = { param($q) [Desk]::Pressed([long]$q.hwnd) }
   windows = { param($q) [Desk]::Windows([uint32[]]@($q.pids)) }
   family = { param($q) [Desk]::Family([uint32]$q.pid, $q.child) }
   toFront = { param($q) [Desk]::ToFront([long]$q.hwnd) }
@@ -294,6 +300,10 @@ $do.mouse = { param($q)
     }
   }
   [Real.Mouse]::mouse_event($up, 0, 0, 0, [IntPtr]::Zero)
+  if ($q.twice) {
+    Start-Sleep -Milliseconds 90; [Real.Mouse]::mouse_event($down, 0, 0, 0, [IntPtr]::Zero)
+    Start-Sleep -Milliseconds 60; [Real.Mouse]::mouse_event($up, 0, 0, 0, [IntPtr]::Zero)
+  }
   @{ under = $under; before = $before; held = $held } }
 $do.desktop = { param($q)
   $all = [Windows.Forms.SystemInformation]::VirtualScreen
@@ -775,19 +785,23 @@ async function onScreen(page, { x, y }) {
 
 /**
  * A click on a page of the app: with the real mouse on GitHub, through DevTools on a person's computer.
- * Returns a function that tells what is known about it, for when nothing comes of it.
+ * Windows knows nothing of a click made through DevTools, so there the window is put in front first, as a
+ * press with the mouse does. Returns a function that tells what is known about it, for when nothing comes of it.
  */
-async function click(page, at, right = false) {
-  const { x, y } = await onScreen(page, at);
+async function click(page, at, { right = false, twice = false } = {}) {
+  const { x, y, hwnd } = await onScreen(page, at);
   await page.run(() => void (window.touched = []));
   let where = 'it was made through DevTools';
   if (CI) {
-    const { under, before, held } = await desk.one('mouse', { x, y, right });
+    const { under, before, held } = await desk.one('mouse', { x, y, right, twice });
     where = `at ${x},${y} was ${whose(under)}, in front was ${whose(before)}, and with the button down ${whose(held)}`;
   } else {
     const button = right ? 'right' : 'left';
-    for (const kind of ['mouseMoved', 'mousePressed', 'mouseReleased']) {
-      await page.send('Input.dispatchMouseEvent', { type: kind, ...at, button, buttons: right ? 2 : 1, clickCount: 1 });
+    for (const clickCount of twice ? [1, 2] : [1]) {
+      check(await desk.one('pressed', { hwnd }), 'inconclusive: Windows did not let this test put the window in front, as a press does');
+      for (const kind of ['mouseMoved', 'mousePressed', 'mouseReleased']) {
+        await page.send('Input.dispatchMouseEvent', { type: kind, ...at, button, buttons: right ? 2 : 1, clickCount });
+      }
     }
   }
   return async () => {
@@ -1034,8 +1048,24 @@ const petMiddle = () =>
     return now.all === before.all && now.at;
   });
 
-/** Presses a button of the pet's bubble or menu, once it has stopped growing, and sees that the app hears it. */
-async function answerPet(text) {
+/**
+ * The pet only borrows the keyboard: a press puts its window in front, and when it is over the window that was
+ * there has to be in front again. Otherwise what the person types is lost.
+ */
+const keyboardBack = (story, before) =>
+  proves(story, `${whose(before)} to have the keyboard again`, async () => {
+    const now = await desk.one('front');
+    if (now.hwnd !== before.hwnd) throw new Error(`it is in ${whose(now)}`);
+    return true;
+  });
+
+/**
+ * Presses a button of the pet's bubble or menu, once it has stopped growing, and sees that the app hears it.
+ * `before`: the window that had the keyboard, if the pet already borrowed it to open its menu. `elsewhere`: this
+ * button brings another window to the front.
+ */
+async function answerPet(text, { before, elsewhere = false } = {}) {
+  before ??= await desk.one('front');
   const look = async () => {
     const { x, y, problem } = await app.pet.run((label) => {
       const place = reach(label);
@@ -1054,6 +1084,7 @@ async function answerPet(text) {
   const story = await click(app.pet, { x: at.x, y: at.y });
   // Every one of its buttons tells the app. That the bubble closes proves nothing: it also does by itself.
   await proves(story, `the app to hear "${text}"`, () => app.called('overlay_action', since, (c) => c.page === 'pet'));
+  if (!elsewhere) await keyboardBack(story, before);
 }
 
 /** What the pet says now, or null. */
@@ -1071,7 +1102,7 @@ const bubble = () =>
 
 /** Right click on the pet: the words of its menu. */
 async function openMenu() {
-  const story = await click(app.pet, await petMiddle(), true);
+  const story = await click(app.pet, await petMiddle(), { right: true });
   return proves(story, "the pet's menu", () =>
     app.pet.run(() => {
       const menu = document.getElementById('menu');
@@ -1079,9 +1110,10 @@ async function openMenu() {
     }),
   );
 }
-async function chooseInMenu(key) {
+async function chooseInMenu(key, { elsewhere } = {}) {
+  const before = await desk.one('front');
   await openMenu();
-  await answerPet(say(key));
+  await answerPet(say(key), { before, elsewhere });
 }
 
 const petClock = () => app.pet.run(() => (document.getElementById('timer').hidden ? null : document.getElementById('timer').textContent));
@@ -1397,7 +1429,7 @@ async function distraction({ note, look, picture }) {
   await picture('bubble');
 
   const pressed = Date.now();
-  await answerPet(say('takeBack'));
+  await answerPet(say('takeBack'), { elsewhere: true });
   // It may already say "welcome back" in another one.
   await until('its question to go', async () => (await bubble())?.words !== first.words);
   const refused = say('backRefused');
@@ -1417,17 +1449,21 @@ async function distraction({ note, look, picture }) {
   await chooseInMenu('pause');
   await until('the pause', () => session()?.status === 'paused');
   await chooseInMenu('resume');
-  // A real click leaves the keyboard with the pet, so a person goes back to their window.
-  await windows.front('work');
   await until('the session to go on', () => session()?.status === 'focus');
 
   const second = await drift();
   note(`again after ${second.after.toFixed(1)} s: "${second.words}"`);
+  const told = () => app.main.run(() => window.fronts);
+  const heard = await told();
   await answerPet(say('itIsWork'));
   await until('YouTube to be allowed in this session', () => session()?.tempAllowed.includes('YouTube'));
   await until('its question to go', async () => (await bubble())?.words !== second.words);
-  await windows.front('youTube');
+  // Nobody touches YouTube again: the person just goes on watching, and those minutes are work.
   await until('YouTube to count as work', () => session()?.status === 'focus');
+  check(await windows.isFront('youTube'), 'YouTube is not in front any more');
+  const news = (await told()).filter((line) => !heard.includes(line));
+  check(!news.some((line) => line.endsWith(' the app')), `a press on the pet counted as leaving YouTube: ${news.join(', ')}`);
+  note('after "it is for the task", YouTube has the keyboard and counts as work, with nobody touching it');
   const { distractions, totalNudges } = session();
   check(distractions.YouTube === 2 && totalNudges === 2, `counted: ${distractions.YouTube} times YouTube, ${totalNudges} reminders, ${Object.keys(distractions).length} names`);
 }
@@ -1454,6 +1490,7 @@ async function putAway({ note, picture }) {
 async function petMenu({ note, picture }) {
   const start = await app.petWindow();
   const at = await petMiddle();
+  const before = await desk.one('front');
   const target = { x: start.x - 260, y: start.y - 170 };
   if (CI) {
     const from = await onScreen(app.pet, at);
@@ -1471,12 +1508,21 @@ async function petMenu({ note, picture }) {
     return p && p.x === moved.x && p.y === moved.y;
   });
   note(`moved from ${start.x},${start.y} to ${moved.x},${moved.y}, and saved`);
+  // Only a real drag puts the pet in front, and that is only tried on GitHub.
+  if (CI) await keyboardBack(() => 'The pet was dragged with the mouse', before);
+  await keyboardBack(await click(app.pet, await petMiddle()), before);
+  await openMenu();
+  const escape = { key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 };
+  for (const type of ['keyDown', 'keyUp']) await app.pet.send('Input.dispatchKeyEvent', { type, ...escape });
+  await until('Escape to close the menu', () => app.pet.run(() => document.getElementById('menu').hidden));
+  await keyboardBack(() => 'Escape closed the menu of the pet', before);
+  note('the keyboard goes back after a click on the pet, and after closing its menu with Escape');
 
   const words = await openMenu();
   const expected = ['petMenuOpen', 'petMenuMotivate', 'petMenuReset', 'petMenuHide'].map((k) => say(k));
   check(words.join() === expected.join(), `its menu has: ${words.join(' | ')}`);
   await picture('menu');
-  await answerPet(say('petMenuMotivate'));
+  await answerPet(say('petMenuMotivate'), { before });
   const said = await until('something nice', bubble);
   note(`something nice: "${said.words}"`);
   check(said.whole, 'the bubble does not fit in its window');
@@ -1537,6 +1583,22 @@ async function secondCopy({ note }) {
   await sleep(500);
   check(app.running(), 'closing the window ended the app');
   check((await app.petWindow()).visible, 'the pet went away with the window');
+  await windows.front('work');
+  const opened = async () => {
+    const main = await app.mainWindow();
+    return main.visible && (await desk.one('front')).hwnd === main.hwnd;
+  };
+  const hide = async () => {
+    await app.main.press(say('winClose'));
+    await until('the main window to go', async () => !(await app.mainWindow()).visible);
+    await windows.front('work');
+  };
+  await chooseInMenu('petMenuOpen', { elsewhere: true });
+  await until('the main window in front, from the menu of the pet', opened);
+  await hide();
+  await proves(await click(app.pet, await petMiddle(), { twice: true }), 'the main window in front, after two clicks on the pet', opened);
+  await hide();
+  note('the main window comes to the front from the menu of the pet, and with two clicks on it');
   const at = Date.now();
   const code = await new Promise((done) => {
     const copy = spawn(EXE, [], { stdio: 'ignore' });
