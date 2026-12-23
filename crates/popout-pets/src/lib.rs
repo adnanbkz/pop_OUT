@@ -3,6 +3,7 @@
 //! `canvas` has the shapes, `pose` the animations, `critter` the common body, `pets` the pets
 //! themselves. `bin/petgen.rs` turns them into the images the apps ship.
 
+pub mod app_icon;
 pub mod atlas;
 pub mod canvas;
 pub mod catalog;

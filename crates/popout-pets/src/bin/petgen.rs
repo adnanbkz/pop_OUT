@@ -5,11 +5,12 @@
 //! petgen sheet <file.png> <pet> [scale]    every clip of one pet
 //! petgen strip <file.png> <pet> <clip,clip> [scale]
 //! petgen lineup <file.png> [scale] [pet,pet]    pets standing side by side
+//! petgen app-icon <dir>                    the icon files of the desktop apps
 //! petgen places <dir>                      where the pets live
 //! petgen atlas <file.png> <pet>            the transparent image the apps use, without a catalogue
 
 use popout_pets::canvas::{Canvas, CELL};
-use popout_pets::{atlas, catalog, icon, pets, place, Palette, Pet};
+use popout_pets::{app_icon, atlas, catalog, icon, pets, place, Palette, Pet};
 use std::fs::{self, File};
 use std::io::BufWriter;
 use std::path::Path;
@@ -199,6 +200,27 @@ fn main() -> Res<()> {
                 names(rows..clips.len())
             );
             pic.save(first)
+        }
+        Some("app-icon") => {
+            let mofle = find("mofle")?;
+            let write = |name: &str, bytes: Vec<u8>| fs::write(Path::new(first).join(name), bytes);
+            for (name, side) in [
+                ("32x32.png", 32),
+                ("64x64.png", 64),
+                ("128x128.png", 128),
+                ("128x128@2x.png", 256),
+                ("icon.png", 512),
+            ] {
+                write(name, app_icon::free(&mofle, side).png()?)?;
+            }
+            write("tile.png", app_icon::tile(&mofle, 1024, false).png()?)?;
+            // The tray picks the one that fits the screen, so it is never stretched.
+            for side in [16, 20, 24, 32, 48] {
+                let name = format!("tray-{side}.png");
+                write(&name, app_icon::free(&mofle, side).png()?)?;
+            }
+            write("icon.ico", app_icon::ico(&mofle)?)?;
+            Ok(write("icon.icns", app_icon::icns(&mofle)?)?)
         }
         Some("places") => {
             fs::write(Path::new(first).join("icons.png"), icon::png()?)?;

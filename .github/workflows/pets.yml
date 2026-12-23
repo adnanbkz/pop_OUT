@@ -10,11 +10,13 @@ on:
     paths:
       - 'crates/**'
       - 'pets/**'
+      - 'design/icon/**'
       - '.github/workflows/pets.yml'
   pull_request:
     paths:
       - 'crates/**'
       - 'pets/**'
+      - 'design/icon/**'
       - '.github/workflows/pets.yml'
   workflow_dispatch:
 
@@ -47,5 +49,6 @@ jobs:
       - name: The pictures are the ones the code draws
         run: |
           cargo run --locked --release -p popout-pets --bin petgen -- build ../pets/recipes/catalog.json ../pets/atlas
-          git status --porcelain -- ../pets/atlas | tee /tmp/changed
+          cargo run --locked --release -p popout-pets --bin petgen -- app-icon ../design/icon
+          git status --porcelain -- ../pets/atlas ../design/icon | tee /tmp/changed
           test ! -s /tmp/changed
