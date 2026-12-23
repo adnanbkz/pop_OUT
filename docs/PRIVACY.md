@@ -1,6 +1,6 @@
 # Privacy policy
 
-*Last updated: 13 December 2026* · [Español](#política-de-privacidad)
+*Last updated: 23 December 2026* · [Español](#política-de-privacidad)
 
 pop_OUT is a free, open-source focus companion. **It does not collect, send, sell or share any data.** There is no account, server, analytics, advertising or tracking, and none of the apps makes network requests. Everything pop_OUT knows stays on your device, and you can delete it at any time.
 
@@ -17,17 +17,19 @@ This policy covers every pop_OUT app: the browser extension, the Windows and Lin
 
 ### Browser extension (Chrome, Edge, Brave, Firefox)
 
-- **Reads, while a session runs:** the address of the active tab, to compare it with your preset; whether the browser window is in front; and whether you're idle. The popup also reads the active tab's address each time you open it, and *Test pop-up on the current tab* in Settings reads the addresses of the tabs in your window, to show the test on the last web page you used. When a nudge or "Take me back" needs it, the extension also reads the address of the tab you last worked in, to check that it still shows an allowed site. None of these addresses are saved. It can't see incognito or private windows unless you allow that in the browser's extension settings.
+- **Reads, while a session runs:** the address of the active tab, to compare it with the two lists of your profile (what goes with the task and what distracts you); whether the browser window is in front; and whether you're idle. The popup also reads the active tab's address each time you open it, and *Try it* in Settings reads the addresses of the tabs in your window, to show the test on the last web page you used. When a nudge or "Take me back" needs it, the extension also reads the address of the tab you last worked in, to check that it still shows an allowed site. None of these addresses are saved. It can't see incognito or private windows unless you allow that in the browser's extension settings.
 - **Keeps,** in the browser's local extension storage on this device (never synced):
-  - your settings, presets and imported pets, the preset and length you used last, and whether you closed the welcome card and the incognito tip;
-  - the session in progress: task name, goal and time, which preset it uses and a copy of that preset's sites, so it keeps working if you delete the preset. While it runs, it also keeps the names of the distracting sites you open and how many times, so the pet can point out a site you keep going back to; the sites you allowed for this session only; and which tab you last worked in (its number only, never what's in it), for "Take me back";
-  - daily totals for the popup's 7-day chart: focus time, sessions, goals reached, nudges and comebacks. Numbers only, never site names or tasks.
-- **For how long:** the names of the distracting sites, the sites allowed for the session and the work tab are deleted when you reach the goal or stop. Stopping deletes the whole session; a finished one, with its copy of the preset's sites, is deleted when you start a new session or the next time the browser starts. Daily totals are kept for 14 days; older days are dropped when the browser starts or the extension updates, when you open the popup, and when a session is added to the totals.
-- **To delete it:** Settings → General → **Delete daily totals** deletes the totals. Removing the extension deletes everything it saved.
+  - your settings, profiles and imported pets, the profile and length you used last, and which notices you have already seen (the welcome card, the incognito tip, the news about the pets);
+  - your list of the day: each task as you typed it, its day, whether it is done, the focus minutes and sessions it took, and the profile and length last used with it. A finished task is deleted by itself after 7 days; one still to do stays until you finish it or take it off the list;
+  - the session in progress: task name, goal and time, how much of it belongs to each day, which profile it uses and a copy of that profile's lists, so it keeps working if you delete the profile. While it runs, it also keeps the names of the distracting sites you open and how many times, so the pet can point out a site you keep going back to; the sites you allowed for this session only; and which tab you last worked in (its number only, never what's in it), for "Take me back";
+  - daily totals for the diary: focus time, sessions, goals reached, reminders and comebacks. Numbers only, never site names or tasks.
+  - When you stop a task, the pet asks why. Your answer only chooses what it replies: it is not kept anywhere.
+- **For how long:** the names of the distracting sites, the sites allowed for the session and the work tab are deleted when you reach the goal or stop. Stopping deletes the whole session; a finished one, with its copy of the profile's lists, is deleted when you answer "Did you finish it?", when you start a new session or the next time the browser starts. Daily totals are kept for 14 days; older days are dropped when the browser starts or the extension updates, when you open the popup, and when a session is added to the totals.
+- **To delete it:** Settings → Diary → **Delete my diary** deletes the daily totals, the finished tasks and the minutes the running session had so far. Deleting a profile also removes its name from your tasks. Removing the extension deletes everything it saved.
 - **Permissions:**
   - *Tabs* and *site access*: to see the active tab's address and to draw your pet on the page.
   - *Idle*: to pause when you step away.
-  - *Alarms*: to wake up only when something is due (the next minute of the timer, a nudge, the end of a break) instead of running all the time.
+  - *Alarms*: to wake up only when something is due (the next minute of the timer, a reminder, the end of a break, one question after a pause of 15 minutes) instead of running all the time.
   - *Notifications*: a message when the pet can't be drawn on a page, or when you reach your goal or a milestone while the browser is in the background.
   - *Scripting*: to put the pet's small script into the page you're on when it pops out. That script only draws the pet and its bubble, and listens for Esc to close it; it doesn't read what's on the page.
   - *Storage*: to keep the data above on your device.
@@ -141,7 +143,7 @@ Any change to this policy is published in this file with a new date, and the ful
 
 # Política de privacidad
 
-*Última actualización: 13 de diciembre de 2026* · [English](#privacy-policy)
+*Última actualización: 23 de diciembre de 2026* · [English](#privacy-policy)
 
 pop_OUT es un compañero de concentración gratuito y de código abierto. **No recoge, envía, vende ni comparte ningún dato.** No hay cuenta, servidor, analíticas, publicidad ni seguimiento, y ninguna de las apps hace peticiones de red. Todo lo que pop_OUT sabe se queda en tu dispositivo, y puedes borrarlo cuando quieras.
 
@@ -158,17 +160,19 @@ Esta política cubre todas las apps de pop_OUT: la extensión del navegador, las
 
 ### Extensión del navegador (Chrome, Edge, Brave, Firefox)
 
-- **Lee, mientras hay una sesión:** la dirección de la pestaña activa, para compararla con tu preset; si la ventana del navegador está delante; y si estás inactivo. El popup también lee la dirección de la pestaña activa cada vez que lo abres, y *Probar el pop-up en la pestaña actual* en Ajustes lee las direcciones de las pestañas de tu ventana, para mostrar la prueba en la última página web que usaste. Cuando un aviso o «Llévame de vuelta» lo necesita, la extensión también lee la dirección de la última pestaña en la que trabajaste, para comprobar que sigue en una web permitida. Ninguna de estas direcciones se guarda. No puede ver las ventanas de incógnito o privadas salvo que lo permitas en los ajustes de extensiones del navegador.
+- **Lee, mientras hay una sesión:** la dirección de la pestaña activa, para compararla con las dos listas de tu perfil (lo que va con la tarea y lo que te distrae); si la ventana del navegador está delante; y si estás inactivo. El popup también lee la dirección de la pestaña activa cada vez que lo abres, y *Probar* en Ajustes lee las direcciones de las pestañas de tu ventana, para mostrar la prueba en la última página web que usaste. Cuando un aviso o «Llévame de vuelta» lo necesita, la extensión también lee la dirección de la última pestaña en la que trabajaste, para comprobar que sigue en una web permitida. Ninguna de estas direcciones se guarda. No puede ver las ventanas de incógnito o privadas salvo que lo permitas en los ajustes de extensiones del navegador.
 - **Guarda,** en el almacenamiento local de la extensión en este dispositivo (nunca se sincroniza):
-  - tus ajustes, presets y mascotas importadas, el preset y la duración que usaste la última vez, y si cerraste la tarjeta de bienvenida y el aviso de incógnito;
-  - la sesión en curso: tarea, objetivo y tiempo, qué preset usa y una copia de las webs de ese preset, para que siga funcionando si borras el preset. Mientras dura, también guarda los nombres de las webs que te distraen y cuántas veces las abres, para que la mascota te avise de una a la que vuelves una y otra vez; las webs que permitiste solo para esta sesión; y en qué pestaña trabajaste por última vez (solo su número, nunca lo que contiene), para «Llévame de vuelta»;
-  - totales diarios para la gráfica de 7 días del popup: tiempo de foco, sesiones, objetivos cumplidos, avisos y regresos. Solo números, nunca nombres de webs ni tareas.
-- **Durante cuánto tiempo:** los nombres de las webs que te distraen, las webs permitidas en la sesión y la pestaña de trabajo se borran al cumplir el objetivo o al parar. Al parar se borra toda la sesión; una terminada, con su copia de las webs del preset, se borra cuando empiezas otra sesión o la próxima vez que se abre el navegador. Los totales diarios se guardan 14 días; los días más antiguos se borran al abrir el navegador o actualizarse la extensión, al abrir el popup y cuando una sesión se suma a los totales.
-- **Para borrarlo:** Ajustes → General → **Borrar totales diarios** borra los totales. Al quitar la extensión se borra todo lo que guardó.
+  - tus ajustes, perfiles y mascotas importadas, el perfil y la duración que usaste la última vez, y qué avisos has visto ya (la tarjeta de bienvenida, el de incógnito, la novedad de las mascotas);
+  - tu lista del día: cada tarea como la escribiste, su día, si está hecha, los minutos de foco y las sesiones que llevó, y el perfil y la duración que usaste con ella la última vez. Una tarea hecha se borra sola a los 7 días; una pendiente se queda hasta que la acabas o la quitas de la lista;
+  - la sesión en curso: tarea, objetivo y tiempo, cuánto de ese tiempo es de cada día, qué perfil usa y una copia de las listas de ese perfil, para que siga funcionando si borras el perfil. Mientras dura, también guarda los nombres de las webs que te distraen y cuántas veces las abres, para que la mascota te avise de una a la que vuelves una y otra vez; las webs que permitiste solo para esta sesión; y en qué pestaña trabajaste por última vez (solo su número, nunca lo que contiene), para «Llévame de vuelta»;
+  - totales diarios para el diario: tiempo de foco, sesiones, objetivos cumplidos, avisos y regresos. Solo números, nunca nombres de webs ni tareas.
+  - Cuando dejas una tarea, la mascota pregunta por qué. Tu respuesta solo elige lo que ella contesta: no se guarda en ningún sitio.
+- **Durante cuánto tiempo:** los nombres de las webs que te distraen, las webs permitidas en la sesión y la pestaña de trabajo se borran al cumplir el objetivo o al parar. Al parar se borra toda la sesión; una terminada, con su copia de las listas del perfil, se borra cuando respondes a «¿Has acabado?», cuando empiezas otra sesión o la próxima vez que se abre el navegador. Los totales diarios se guardan 14 días; los días más antiguos se borran al abrir el navegador o actualizarse la extensión, al abrir el popup y cuando una sesión se suma a los totales.
+- **Para borrarlo:** Ajustes → Diario → **Borrar mi diario** borra los totales diarios, las tareas hechas y los minutos que llevaba la sesión en curso. Al borrar un perfil, su nombre desaparece también de tus tareas. Al quitar la extensión se borra todo lo que guardó.
 - **Permisos:**
   - *Pestañas* y *acceso a sitios*: para ver la dirección de la pestaña activa y dibujar tu mascota en la página.
   - *Inactividad*: para pausar cuando te alejas.
-  - *Alarmas*: para despertar solo cuando toca algo (el siguiente minuto del temporizador, un aviso, el final de un descanso) en vez de estar siempre en marcha.
+  - *Alarmas*: para despertar solo cuando toca algo (el siguiente minuto del temporizador, un aviso, el final de un descanso, una pregunta a los 15 minutos de pausa) en vez de estar siempre en marcha.
   - *Notificaciones*: un mensaje cuando la mascota no se puede dibujar en una página, o cuando cumples el objetivo o un hito con el navegador en segundo plano.
   - *Scripting*: para poner el pequeño script de la mascota en la página en la que estás cuando aparece. Ese script solo dibuja la mascota y su bocadillo, y escucha la tecla Esc para cerrarlo; no lee lo que hay en la página.
   - *Almacenamiento*: para guardar en tu dispositivo los datos de arriba.

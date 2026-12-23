@@ -2,7 +2,7 @@
   "name": "pop-out-extension",
   "version": "0.3.0",
   "private": true,
-  "description": "pop_OUT browser extension: a local-only focus timer with a pet that pulls you out of autopilot.",
+  "description": "pop_OUT browser extension: a local-only pixel pet that keeps you company with your tasks.",
   "license": "MIT",
   "type": "module",
   "scripts": {
@@ -10,10 +10,9 @@
     "watch": "node build.mjs --watch",
     "typecheck": "tsc --noEmit",
     "test": "node --test tests/*.test.ts",
-    "test:e2e": "node build.mjs && node --test e2e/*.e2e.ts",
+    "test:e2e": "node build.mjs && node --test --test-concurrency=1 e2e/*.e2e.ts",
     "lint:firefox": "node build.mjs --firefox-amo && addons-linter --warnings-as-errors --boring dist/firefox-amo",
-    "source:zip": "node build.mjs --firefox-amo && git archive --format=zip --prefix=pop_OUT-extension-source/ --output=dist/pop_OUT-extension-source.zip HEAD",
-    "pets": "node scripts/make-pip.mjs && node scripts/make-pets.mjs"
+    "source:zip": "node build.mjs --firefox-amo && node scripts/source-zip.mjs"
   },
   "devDependencies": {
     "@types/chrome": "^0.0.287",

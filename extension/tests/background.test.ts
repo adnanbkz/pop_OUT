@@ -2,16 +2,23 @@
 // Each test is a bug the review reproduced (EXT-xx), so reverting a fix makes it fail.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bootBackground } from './helpers/fake-browser.ts';
+import { bootBackground, ownFile } from './helpers/fake-browser.ts';
 import { loadSource } from './helpers/load-source.ts';
 
-const { defaultSettings } = await loadSource<typeof import('../src/shared/storage.ts')>('src/shared/storage.ts');
+const { defaultSettings } = await loadSource<typeof import('../src/shared/clean.ts')>('src/shared/clean.ts');
+
+const { DICT } = await loadSource<typeof import('../src/shared/i18n.ts')>('src/shared/i18n.ts');
 
 const MIN = 60_000;
 const GITHUB = 'https://github.com/adnanbkz/pop_OUT';
 const YOUTUBE = 'https://www.youtube.com/watch?v=1';
 
-const start = (fake: Awaited<ReturnType<typeof bootBackground>>, goalMin = 25, presetId = 'project') =>
+type Fake = Awaited<ReturnType<typeof bootBackground>>;
+/** What the buttons of the last bubble ask for. */
+const asks = (fake: Fake) => (fake.bubble?.buttons ?? []).map((b) => b.send);
+const goesBack = (fake: Fake) => asks(fake).some((cmd) => cmd?.type === 'back-to-work');
+
+const start = (fake: Fake, goalMin = 25, presetId = 'project') =>
   fake.send({ type: 'start', presetId, task: 'Essay', goalMin });
 
 // ---------- EXT-01: browsers without some APIs ----------
@@ -105,15 +112,16 @@ test('staying distracted escalates, and coming back says welcome back', async ()
   const fake = await bootBackground({ url: YOUTUBE });
   await start(fake);
   await fake.advance(30_000);
-  assert.equal(fake.log.injected.at(-1)?.mood, 'alert', 'first nudge is gentle');
+  assert.equal(fake.bubble?.clip, 'tap', 'first nudge is gentle');
   await fake.goTo('https://reddit.com/'); // another site: same streak
   await fake.advance(2 * MIN);
   assert.equal(fake.session.totalNudges, 2);
-  assert.equal(fake.log.injected.at(-1)?.mood, 'annoyed', 'second nudge is firm');
+  assert.equal(fake.bubble?.clip, 'point', 'second nudge is firm');
 
   await fake.goTo(GITHUB);
   assert.equal(fake.session.status, 'focus');
-  assert.equal(fake.log.injected.at(-1)?.mood, 'happy', 'welcome back');
+  assert.equal(fake.bubble?.clip, 'cheer', 'welcome back');
+  assert.deepEqual(fake.answers, [], 'good news asks nothing');
   assert.equal(fake.alarm('nudge'), undefined);
 });
 
@@ -178,21 +186,59 @@ test('the goal is reached when it is due, not at the next minute', async () => {
   assert.equal(fake.alarms.size, 0, 'nothing left scheduled');
 });
 
-test('an 8 h pause wakes nothing and writes nothing', async () => {
+test('an 8 h pause asks once, after 15 minutes, and then wakes and writes nothing', async () => {
   const fake = await bootBackground();
   await start(fake);
   await fake.send({ type: 'pause', minutes: null });
   assert.equal(fake.session.status, 'paused');
-  assert.equal(fake.alarms.size, 0, 'no alarm while paused');
-  const writes = fake.log.writes;
-  await fake.advance(8 * 60 * MIN);
-  await fake.goTo(YOUTUBE); // browsing while paused changes nothing either
+  assert.deepEqual([...fake.alarms.keys()], ['pause-reminder'], 'one alarm, no other');
+  assert.equal(fake.alarm('pause-reminder'), fake.now + 15 * MIN);
+  let writes = fake.log.writes;
+  await fake.goTo(YOUTUBE); // browsing while paused changes nothing
   await fake.goTo(GITHUB);
   assert.equal(fake.log.writes, writes);
+
+  await fake.advance(15 * MIN);
+  assert.equal(fake.log.injected.length, 1);
+  assert.equal(fake.bubble?.kind, 'pause');
+  assert.deepEqual(asks(fake), [{ type: 'resume' }, undefined, { type: 'stop' }], 'carry on, a bit longer, or leave it');
+  assert.equal(fake.session.status, 'paused', 'asking changes nothing');
+  assert.equal(fake.alarms.size, 0, 'and it is not asked again');
+
+  writes = fake.log.writes;
+  await fake.advance(8 * 60 * MIN);
+  await fake.goTo(YOUTUBE);
+  await fake.goTo(GITHUB);
+  assert.equal(fake.log.writes, writes);
+  assert.equal(fake.log.injected.length, 1);
 
   await fake.send({ type: 'resume' });
   assert.equal(fake.session.status, 'focus');
   assert.equal(fake.session.focusedMs, 0, 'the pause was not counted');
+});
+
+test('carrying on before the 15 minutes, or a break with an end, brings no question', async () => {
+  const fake = await bootBackground();
+  await start(fake);
+  await fake.send({ type: 'pause', minutes: null });
+  await fake.advance(10 * MIN);
+  await fake.send({ type: 'resume' });
+  assert.equal(fake.alarm('pause-reminder'), undefined);
+  await fake.send({ type: 'pause', minutes: 5 });
+  assert.deepEqual([...fake.alarms.keys()], ['break-end']);
+  await fake.advance(5 * MIN);
+  assert.deepEqual(fake.log.injected.map((b) => b.kind), ['news'], 'only "the break is over"');
+});
+
+test('a second pause gets its own question', async () => {
+  const fake = await bootBackground();
+  await start(fake);
+  for (let i = 1; i <= 2; i++) {
+    await fake.send({ type: 'pause', minutes: null });
+    await fake.advance(20 * MIN);
+    assert.equal(fake.log.injected.filter((b) => b.kind === 'pause').length, i);
+    await fake.send({ type: 'resume' });
+  }
 });
 
 test('a 5-minute break ends by itself', async () => {
@@ -381,7 +427,7 @@ test('a goal reached while you work in another app also sends a notification', a
   await fake.advance(MIN);
   assert.equal(fake.session.done, true);
   assert.equal(fake.log.notified.length, 1);
-  assert.match(fake.log.notified[0], /Essay/);
+  assert.match(fake.log.notified[0], /Essay|1 min/); // some of its lines name the task, all of them the minutes
   const bubble = fake.log.injected.at(-1);
   assert.equal(bubble?.text, fake.log.notified[0], 'the pet waits on the page too');
   assert.equal(bubble?.autoHide, 0, 'and stays until you dismiss it');
@@ -405,11 +451,20 @@ test('the built-in pet travels inside the message, not as a link to an extension
   const fake = await bootBackground({ url: YOUTUBE });
   await fake.send({ type: 'test-pop' });
   await fake.settle();
-  const sheet = fake.log.injected.at(-1)?.sheetUrl ?? '';
-  assert.match(sheet, /^data:image\/webp;base64,UklGR/, 'a WebP, inline');
-  const { readFileSync } = await import('node:fs');
-  const webp = readFileSync(new URL('../pets/pip/sprites.webp', import.meta.url));
-  assert.equal(Buffer.from(sheet.split(',')[1], 'base64').equals(webp), true, 'byte for byte');
+  const sheet = fake.bubble?.pet?.sheet.url ?? '';
+  assert.match(sheet, /^data:image\/png;base64,/, 'a PNG, inline');
+  assert.equal(Buffer.from(sheet.split(',')[1], 'base64').equals(ownFile('ext://art/mofle.png')), true, 'byte for byte');
+  assert.doesNotMatch(JSON.stringify(fake.bubble), /ext:/, 'and no address of the extension anywhere else');
+});
+
+test('a pop-up brings the chosen pet only, and stays light', async () => {
+  const fake = await bootBackground({ url: YOUTUBE });
+  await fake.send({ type: 'test-pop' });
+  await fake.settle();
+  const message = JSON.stringify(fake.bubble);
+  // Up to 0.3 the picture alone was 78 KB (Pip), and up to 400 KB with an imported pet.
+  assert.ok(message.length < 60_000, `${message.length} bytes`);
+  assert.doesNotMatch(message, /"bio"|"species"/, 'nothing the bubble does not show');
 });
 
 // ---------- EXT-09: the keyboard can reach the pet ----------
@@ -438,7 +493,7 @@ test('the nudge offers to allow its site, which then counts for this session onl
   const fake = await bootBackground({ url: YOUTUBE });
   await start(fake);
   await fake.advance(30_000);
-  assert.equal(fake.log.injected.at(-1)?.allowHost, 'youtube.com');
+  assert.ok(asks(fake).some((cmd) => cmd?.type === 'allow-host' && cmd.host === 'youtube.com' && !cmd.toPreset));
   const shown = fake.log.injected.length;
 
   assert.deepEqual(await fake.sendFromPage({ type: 'allow-host', host: 'youtube.com' }), { ok: true });
@@ -475,8 +530,10 @@ test('"Add to preset" in the popup saves the site in the running preset', async 
   const fake = await bootBackground({ url: YOUTUBE });
   await start(fake);
   await fake.send({ type: 'allow-host', host: 'https://www.YouTube.com/', toPreset: true });
-  assert.deepEqual((fake.store.settings as any).presets.find((p: any) => p.id === 'project').sites, [...project().sites, 'youtube.com']);
-  assert.equal(fake.session.allowed, undefined, 'kept in the preset, not as a session extra');
+  const saved = (fake.store.settings as any).presets.find((p: any) => p.id === 'project');
+  assert.deepEqual(saved.sites, [...project().sites, 'youtube.com']);
+  assert.ok(!saved.blocked.includes('youtube.com'), 'and off the other list');
+  assert.deepEqual(fake.session.allowed, [], 'kept in the preset, not as a session extra');
   assert.equal(fake.session.status, 'focus');
 });
 
@@ -491,11 +548,40 @@ test('"Add to preset" with the preset deleted allows the site for this session',
   assert.equal(fake.session.status, 'focus');
 });
 
-test('the test pop-up offers no "Allow" button', async () => {
+test('the test pop-up shows the buttons, but none of them does anything', async () => {
   const fake = await bootBackground({ url: YOUTUBE });
   await fake.send({ type: 'test-pop' });
   await fake.settle();
-  assert.equal(fake.log.injected.at(-1)?.allowHost, undefined);
+  assert.ok(fake.answers.length >= 3);
+  assert.deepEqual(asks(fake).filter(Boolean), []);
+});
+
+test('"Always goes with" from the nudge changes the profile, only for the site it asked about', async () => {
+  const fake = await bootBackground({ url: 'https://www.youtube.com/watch?v=1' });
+  await start(fake);
+  const always = { type: 'allow-host', host: 'evil.example', toPreset: true };
+  await fake.sendFromPage(always);
+  assert.equal(fake.store.settings, undefined, 'nobody had asked yet: it only counts for this session');
+  await fake.send({ type: 'stop' });
+
+  await start(fake);
+  await fake.advance(30_000);
+  assert.ok(fake.answers.includes('Always goes with “Code”'), fake.answers.join());
+  await fake.sendFromPage(always);
+  const saved = (fake.store.settings as any).presets.find((p: any) => p.id === 'project');
+  assert.ok(saved.sites.includes('youtube.com') && !saved.sites.includes('evil.example'));
+  assert.equal(fake.session.status, 'focus');
+});
+
+test('a page can only send what a bubble can: no sessions, tasks or diary', async () => {
+  const fake = await bootBackground({ url: YOUTUBE });
+  await fake.sendFromPage({ type: 'start', presetId: 'project', task: 'x', goalMin: 5 });
+  assert.equal(fake.session, undefined);
+  await fake.sendFromPage({ type: 'task-add', text: 'spam' });
+  assert.equal(fake.store.tasks, undefined);
+  fake.store.totals = { '2023-11-14': { focusedMs: 60_000, sessions: 1, goals: 0, nudges: 0, comebacks: 0 } };
+  await fake.sendFromPage({ type: 'forget-diary' });
+  assert.ok(fake.store.totals);
 });
 
 // ---------- EXT-U2: "Take me back" returns to the tab you were working in ----------
@@ -506,7 +592,7 @@ test('the nudge takes you back to the tab you were working in', async () => {
   await fake.openTab(YOUTUBE);
   await fake.advance(30_000);
   const nudge = fake.log.injected.at(-1);
-  assert.equal(nudge?.goBack, true);
+  assert.equal(goesBack(fake), true);
   assert.equal(nudge?.tabId, 2, 'drawn on the YouTube tab');
 
   await fake.sendFromPage({ type: 'back-to-work' });
@@ -514,7 +600,7 @@ test('the nudge takes you back to the tab you were working in', async () => {
   assert.deepEqual(fake.log.activated, [1]);
   assert.deepEqual(fake.log.focusedWindows, [1], 'its window comes to the front too');
   assert.equal(fake.session.status, 'focus');
-  assert.equal(fake.log.injected.at(-1)?.mood, 'happy', 'welcome back, on the work tab');
+  assert.equal(fake.bubble?.clip, 'cheer', 'welcome back, on the work tab');
 });
 
 test('browsing away inside the work tab gives the plain "I\'m on it"', async () => {
@@ -522,7 +608,7 @@ test('browsing away inside the work tab gives the plain "I\'m on it"', async () 
   await start(fake);
   await fake.goTo(YOUTUBE); // same tab
   await fake.advance(30_000);
-  assert.equal(fake.log.injected.at(-1)?.goBack, false);
+  assert.equal(goesBack(fake), false);
 });
 
 test('a work tab closed since then: "Take me back" does nothing and breaks nothing', async () => {
@@ -541,9 +627,8 @@ test('a work tab closed before the nudge: no "Take me back" button that would do
   await fake.openTab(YOUTUBE);
   fake.closeTab(1);
   await fake.advance(30_000);
-  const nudge = fake.log.injected.at(-1);
-  assert.equal(nudge?.goBack, false);
-  assert.equal(nudge?.labels.first, "I'm on it");
+  assert.equal(goesBack(fake), false);
+  assert.equal(fake.answers[0], 'I’m on it');
   assert.equal(fake.session.workTab, null, 'forgotten');
 });
 
@@ -557,10 +642,10 @@ test('the fake browser speaks the language a test asks for, never this computer\
       const fake = await bootBackground({ url: YOUTUBE, ...opts });
       await start(fake);
       await fake.advance(30_000);
-      return fake.log.injected.at(-1)?.labels.first;
+      return fake.answers[0];
     };
-    assert.equal(await firstLabel({}), "I'm on it");
-    assert.equal(await firstLabel({ languages: ['es-ES', 'en'] }), 'Vuelvo a lo mío');
+    assert.equal(await firstLabel({}), 'I’m on it');
+    assert.equal(await firstLabel({ languages: ['es-ES', 'en'] }), DICT.es.imOnIt);
   } finally {
     Object.defineProperty(globalThis, 'navigator', thisComputer);
   }
@@ -574,7 +659,7 @@ test('after a browser restart, "Take me back" never leads to a tab of the last r
   await fake.restart(['https://news.ycombinator.com/', YOUTUBE]);
   assert.equal(fake.session.workTab, null);
   await fake.advance(30_000);
-  assert.equal(fake.log.injected.at(-1)?.goBack, false);
+  assert.equal(goesBack(fake), false);
   await fake.sendFromPage({ type: 'back-to-work' });
   await fake.settle();
   assert.deepEqual(fake.log.activated, [], 'Hacker News is not brought forward');
@@ -590,7 +675,7 @@ test('a work tab that drifted to a distracting site is not offered', async () =>
   assert.equal(fake.session.workTab, null);
   await fake.openTab('https://www.reddit.com/');
   await fake.advance(30_000);
-  assert.equal(fake.log.injected.at(-1)?.goBack, false, 'no button that leads to YouTube');
+  assert.equal(goesBack(fake), false, 'no button that leads to YouTube');
   await fake.sendFromPage({ type: 'back-to-work' });
   await fake.settle();
   assert.deepEqual(fake.log.activated, []);
@@ -602,7 +687,7 @@ test('a work tab that moved on while you were in another tab is not offered', as
   await fake.openTab(YOUTUBE);
   fake.tabs.get(1)!.url = 'https://www.reddit.com/'; // a link or a redirect, out of sight
   await fake.advance(30_000);
-  assert.equal(fake.log.injected.at(-1)?.goBack, false);
+  assert.equal(goesBack(fake), false);
   assert.equal(fake.session.workTab, null);
 });
 
@@ -612,7 +697,7 @@ test('"Take me back" brings forward the window the work tab is in now', async ()
   await fake.openTab(YOUTUBE);
   fake.tabs.get(1)!.windowId = 2; // dragged out into its own window
   await fake.advance(30_000);
-  assert.equal(fake.log.injected.at(-1)?.goBack, true);
+  assert.equal(goesBack(fake), true);
   await fake.sendFromPage({ type: 'back-to-work' });
   await fake.settle();
   assert.deepEqual(fake.log.activated, [1]);
@@ -627,7 +712,7 @@ test('a pause on the work tab keeps it', async () => {
   await fake.send({ type: 'resume' });
   assert.equal(fake.session.status, 'distracted');
   await fake.advance(30_000);
-  assert.equal(fake.log.injected.at(-1)?.goBack, true);
+  assert.equal(goesBack(fake), true);
 });
 
 test('a work tab that drifted during a pause is caught before the nudge', async () => {
@@ -638,19 +723,19 @@ test('a work tab that drifted during a pause is caught before the nudge', async 
   await fake.openTab('https://www.reddit.com/');
   await fake.send({ type: 'resume' });
   await fake.advance(30_000);
-  assert.equal(fake.log.injected.at(-1)?.goBack, false);
+  assert.equal(goesBack(fake), false);
 });
 
 test('the work tab is only taken from a tab you are looking at', async () => {
   const fake = await bootBackground({ url: YOUTUBE }); // tab 1: distracting from the start
   await start(fake);
-  assert.equal(fake.session.workTab, undefined);
+  assert.equal(fake.session.workTab, null);
   await fake.setWindowFocused(false); // Project counts time in other apps: focus, but not this tab
   assert.equal(fake.session.status, 'focus');
-  assert.equal(fake.session.workTab, undefined);
+  assert.equal(fake.session.workTab, null);
   await fake.setWindowFocused(true);
   await fake.advance(30_000);
-  assert.equal(fake.log.injected.at(-1)?.goBack, false, 'nowhere to go back to');
+  assert.equal(goesBack(fake), false, 'nowhere to go back to');
 });
 
 test('a finished session forgets the work tab', async () => {
@@ -670,11 +755,12 @@ test('the pause shortcut pauses a running session and resumes it', async () => {
   fake.chrome.commands.onCommand.fire('toggle-pause');
   await fake.settle();
   assert.equal(fake.session.status, 'paused');
-  assert.equal(fake.alarms.size, 0);
+  assert.deepEqual([...fake.alarms.keys()], ['pause-reminder']);
   fake.chrome.commands.onCommand.fire('toggle-pause');
   await fake.settle();
   assert.equal(fake.session.status, 'focus');
   assert.equal(fake.session.pausedUntil, null);
+  assert.equal(fake.alarm('pause-reminder'), undefined);
 });
 
 test('the pause shortcut ends a 5-minute break early', async () => {
@@ -786,30 +872,31 @@ test('an Arabic nudge comes with its buttons already in Arabic', async () => {
   await start(fake);
   await fake.openTab(YOUTUBE);
   await fake.advance(30_000);
-  const nudge = fake.log.injected.at(-1)!;
+  const nudge = fake.bubble!;
   assert.equal(nudge.lang, 'ar');
-  assert.deepEqual(nudge.labels, {
-    first: 'أعدني إلى عملي',
-    break5: 'استراحة 5 د',
-    allow: 'السماح بـ \u2068youtube.com\u2069 في هذه الجلسة',
-  });
-  assert.ok(nudge.text.includes('\u2068youtube.com\u2069') || nudge.text.includes('\u2068Essay\u2069'), nudge.text);
+  const { ar } = DICT;
+  assert.deepEqual(fake.answers.slice(0, 3), [ar.takeBack, ar.giveMe5, ar.itIsWork]);
+  assert.match(nudge.closeLabel, /[\u0600-\u06ff]/);
+  // The site and the task keep their own direction inside the sentence.
+  assert.ok(nudge.about.includes('\u2068youtube.com\u2069'), nudge.about);
+  assert.doesNotMatch(nudge.text.replaceAll(/\u2068[^\u2069]*\u2069/g, ''), /[a-z]/i, nudge.text);
 });
 
-test('a bubble with nothing to answer gets a plain OK in the user language', async () => {
+test('a bubble with nothing to answer has no buttons but the one to close it', async () => {
   const fake = await bootBackground();
   fake.store.settings = { ...defaultSettings(), lang: 'zh' };
   await start(fake, 4);
   await fake.advance(MIN); // 25 % of the goal
-  const milestone = fake.log.injected.at(-1)!;
-  assert.match(milestone.text, /25%/);
-  assert.deepEqual(milestone.labels, { first: '好的', break5: '休息 5 分钟', allow: '' });
+  assert.match(fake.bubble!.text, /25%/);
+  assert.deepEqual(fake.answers, []);
+  assert.equal(fake.bubble!.closeLabel, DICT.zh.close);
 });
 
-test('the test pop-up names "your task" in the user language', async () => {
+test('the test pop-up names a task in the user language', async () => {
   const fake = await bootBackground({ url: YOUTUBE });
   fake.store.settings = { ...defaultSettings(), lang: 'fr' };
   await fake.send({ type: 'test-pop' });
   await fake.settle();
-  assert.match(fake.log.injected.at(-1)!.text, /ta tâche/);
+  assert.match(fake.bubble!.text, /youtube\.com/);
+  assert.doesNotMatch(fake.bubble!.text, /your project/);
 });

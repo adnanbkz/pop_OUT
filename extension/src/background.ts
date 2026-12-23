@@ -2,33 +2,52 @@
 //
 // It does NOT run a loop. The browser wakes it up on events (tab switched,
 // URL changed, window focus changed, idle state changed, settings saved, a keyboard shortcut) or on
-// one of three one-shot alarms, set only when something is due:
+// one of four one-shot alarms, set only when something is due:
 //   - "check": while you're focused, the next minute / milestone / goal,
 //   - "nudge": while you're on a distracting site, when the pet should pop out,
-//   - "break-end": when a timed break ends.
+//   - "break-end": when a timed break ends,
+//   - "pause-reminder": 15 minutes into a pause without an end, once.
 // It updates the session and goes back to sleep. That is why it costs ~0% CPU.
 // The rules themselves live in shared/engine.ts.
-import { react, type Event } from './shared/brain';
+import type { Pet } from '../../pets/player.ts';
+import { linesOf, react, type Event } from './shared/brain';
 import {
   alarmPlan,
-  creditableMs,
+  bank,
   forgetSites,
   isWorkUrl,
   newSession,
   nudgeStep,
+  pause,
+  remindStep,
   rulesFor,
   step,
   withAllowed,
   type AlarmPlan,
   type Context,
-  FOREVER,
 } from './shared/engine';
-import { t, tf } from './shared/i18n';
+import { ownBase64 } from './shared/files';
+import { presetLabel, t } from './shared/i18n';
 import { hostOf, isBrokenPattern, normalizePattern } from './shared/match';
-import { bytesToBase64 } from './shared/pets';
-import { addSession, worthCounting } from './shared/stats';
-import { dropOldTotals, getPet, getSession, getSettings, getTotals, saveSession, saveSettings, saveTotals } from './shared/storage';
-import type { Command, PopMessage, Session, Settings, Status, StoredPet, TabMessage } from './shared/types';
+import { popMessage, type Offers } from './shared/message';
+import { getPet, renameClashingPets } from './shared/petstore';
+import { withSite } from './shared/presets';
+import { addSession, dayKey, minutesByDay, newInSession, worthCounting } from './shared/stats';
+import {
+  dropOld,
+  getNote,
+  getSession,
+  getSettings,
+  getTasks,
+  getTotals,
+  saveSession,
+  saveSettings,
+  saveTasks,
+  saveTotals,
+  setNote,
+} from './shared/storage';
+import { addTask, creditTask, forgetPast, removeTask, setTaskDone } from './shared/today';
+import type { Command, PopMessage, Session, Settings, Status, TabMessage } from './shared/types';
 
 /** The once-a-minute alarm of older versions. Cleared on update. */
 const LEGACY_TICK = 'tick';
@@ -96,9 +115,10 @@ function evaluate(): Promise<void> {
 interface EvalOptions {
   /** Change the session before the rules run (pause, resume, startup). */
   change?: (session: Session, now: number) => void;
-  /** The nudge alarm rang: pop out if it's time. */
-  nudge?: boolean;
-  /** An alarm that just rang. It no longer exists, so set it again if it's still needed. */
+  /**
+   * An alarm that just rang. It no longer exists, so it's set again if it's still needed. For
+   * "nudge" and "pause-reminder" the pet also speaks, if it's really time.
+   */
   rang?: keyof AlarmPlan;
   /** Set every alarm again, e.g. after a restart or an update that may have lost them. */
   resetAlarms?: boolean;
@@ -114,10 +134,10 @@ async function evaluateNow(opts: EvalOptions = {}): Promise<void> {
   opts.change?.(start, now);
   const ctx = await readContext(settings);
   let { session, pops } = step(start, settings, ctx, now);
-  if (opts.nudge) {
-    const nudged = nudgeStep(session, now);
-    session = nudged.session;
-    if (nudged.pop) pops.push(nudged.pop);
+  if (opts.rang === 'nudge' || opts.rang === 'pause-reminder') {
+    const said = opts.rang === 'nudge' ? nudgeStep(session, now, settings.tone) : remindStep(session, now);
+    session = said.session;
+    if (said.pop) pops.push(said.pop);
   }
 
   // A nudge offers "Take me back" only if the work tab still makes sense; if not, forget it.
@@ -131,17 +151,22 @@ async function evaluateNow(opts: EvalOptions = {}): Promise<void> {
     if (opts.rang) before[opts.rang] = null;
   }
   await syncAlarms(before, session);
-  if (session.done && !stored.done) await recordTotals(session, now);
+  if (session.done && !stored.done) await record(session, now);
   // Nothing changed (say, a tab switch while paused): don't write or redraw anything.
   if (JSON.stringify(session) !== JSON.stringify(stored)) {
     await saveSession(session);
     await updateBadge(session);
   }
   for (const event of pops) {
-    // A nudge can offer to allow its site for the rest of the session, and to go back to the tab
-    // you were working in (unless that's this very tab: you browsed away inside it).
+    // A nudge can offer to say that its site goes with the task, now or always, and to go back to
+    // the tab you were working in (unless that's this very tab: you browsed away inside it).
     const work = session.workTab;
-    const nudge = { allowHost: event.kind === 'distracted' ? event.site : '', goBack: !!work && work.tabId !== ctx.tabId };
+    const preset = settings.presets.find((p) => p.id === session.presetId);
+    const nudge: Offers = {
+      allowHost: session.currentHost,
+      goBack: !!work && work.tabId !== ctx.tabId,
+      presetName: preset && presetLabel(preset, settings.lang),
+    };
     await pop(settings, ctx, event, event.kind === 'distracted' ? nudge : {});
   }
 }
@@ -159,15 +184,42 @@ async function workTabNow(session: Session, settings: Settings): Promise<chrome.
   return tab?.id !== undefined && isWorkUrl(tab.url ?? '', rules) ? tab : null;
 }
 
-/** A session ended (goal reached, or stopped before): add it to today's totals, once. */
-async function recordTotals(session: Session, now: number): Promise<void> {
+/** A session ended (goal reached, or left before): add it to the diary and to its task, once. */
+async function record(session: Session, now: number): Promise<void> {
   if (!worthCounting(session)) return;
   try {
     await saveTotals(addSession(await getTotals(), session, now));
+    const { focusedMs } = newInSession(session);
+    if (session.taskId && focusedMs > 0) {
+      const today = dayKey(now);
+      const dayMs = minutesByDay(session, now)[today];
+      await saveTasks(creditTask(await getTasks(), session.taskId, focusedMs, session.presetId, session.goalMin, today, dayMs));
+    }
   } catch {
-    // Storage full (imported pets can fill it): the bars miss a day, but the goal and Stop must
-    // still work, so this never stops the session from being saved.
+    // Storage full (imported pets can fill it): the diary misses a session, but the goal and Stop
+    // must still work, so this never stops the session from being saved.
   }
+}
+
+/** A session shorter than this isn't a finished one, whatever the task says. */
+const REAL_SESSION_MS = 60_000;
+
+/**
+ * End the session that is running, if there is one. It counts up to this moment. One whose time was
+ * up is already in the diary. Returns it as it ended.
+ */
+async function endSession(finished = false): Promise<Session | null> {
+  const stored = await getSession();
+  if (stored && !stored.done) {
+    const now = Date.now();
+    bank(stored, now);
+    stored.focusedMs = Math.min(stored.goalMin * 60_000, stored.focusedMs);
+    await record({ ...stored, done: finished && stored.focusedMs >= REAL_SESSION_MS }, now);
+  }
+  await syncAlarms(null, null);
+  await saveSession(null);
+  await updateBadge(null);
+  return stored;
 }
 
 /**
@@ -189,22 +241,32 @@ async function syncAlarms(before: AlarmPlan | null, session: Session | null): Pr
 
 // ---------- showing the pet ----------
 
-/** The last built-in sheet sent to a page, already turned into a data: URL. */
+/** The last of our pictures sent to a page, already turned into a data: URL. */
 let inlined: { url: string; data: string } | null = null;
+let letters: Promise<string> | null = null;
 
 /**
  * Pages get the pet's picture inside the message, never as a link to a file of the extension.
  * Files that pages may load would let any website check whether pop_OUT is installed, so the
  * manifest exposes none (no web_accessible_resources). The background can read its own files.
  */
-async function inlineSheet(pet: StoredPet): Promise<StoredPet> {
-  if (pet.sheetUrl.startsWith('data:')) return pet; // imported pets are stored this way already
-  if (inlined?.url !== pet.sheetUrl) {
-    const bytes = new Uint8Array(await (await fetch(pet.sheetUrl)).arrayBuffer());
-    const type = pet.sheetUrl.endsWith('.webp') ? 'image/webp' : 'image/png';
-    inlined = { url: pet.sheetUrl, data: `data:${type};base64,${bytesToBase64(bytes)}` };
+async function forPage(pet: Pet): Promise<Pet> {
+  const { id, name, builtin, sheet, clips, signature } = pet;
+  const small = { id, name, builtin, sheet, clips, signature };
+  if (sheet.url.startsWith('data:')) return small; // imported pets are stored this way already
+  if (inlined?.url !== sheet.url) {
+    inlined = { url: sheet.url, data: `data:image/png;base64,${await ownBase64(sheet.url.slice(1))}` };
   }
-  return { ...pet, sheetUrl: inlined.data };
+  return { ...small, sheet: { ...sheet, url: inlined.data } };
+}
+
+/** The pixel letters. Without them the bubble uses the system's. */
+function lettersForPage(): Promise<string> {
+  letters ??= ownBase64('fonts/Jersey10.woff2');
+  return letters.catch(() => {
+    letters = null;
+    return '';
+  });
 }
 
 /**
@@ -217,24 +279,20 @@ async function pop(
   settings: Settings,
   ctx: Pick<Context, 'tabId' | 'windowFocused'>,
   event: Event,
-  extra: Pick<PopMessage, 'allowHost' | 'goBack'> = {},
+  offers: Offers = {},
 ): Promise<void> {
-  const reaction = react(event, settings.lang);
-  const stored = await getPet(settings.petId);
-  // If the picture can't be read, the bubble still shows, just without the pet.
-  const pet = await inlineSheet(stored).catch(() => stored);
-  const lang = settings.lang;
-  const labels = {
-    first: t(lang, extra.goBack ? 'takeMeBack' : reaction.offerBreak ? 'backToWork' : 'ok'),
-    break5: t(lang, 'break5'),
-    allow: extra.allowHost ? tf(lang, 'allowSite', { site: extra.allowHost }) : '',
-  };
-  const msg: PopMessage = { type: 'pop', ...reaction, pet, lang, labels, ...extra };
-  // With the browser in the background (Work and Project count time spent in other apps),
-  // a pet drawn on the page can't be seen. The goal and the milestones are worth
-  // interrupting for, so they also go to a system notification.
-  const celebrate = event.kind === 'done' || event.kind === 'milestone';
-  void draw(ctx.tabId, msg, reaction.text, celebrate && !ctx.windowFocused);
+  const pet = await getPet(settings.petId).catch(() => null);
+  const lines = await linesOf(settings.lang).catch(() => ({}));
+  const reaction = react(event, settings.lang, lines, { voice: pet?.voice, tone: settings.tone });
+  // Without its words a reminder still has to be clear; good news can go unsaid.
+  if (!reaction.text && reaction.kind !== 'news') reaction.text = t(settings.lang, 'homeAstray');
+  if (!reaction.text) return;
+  const [drawn, font] = await Promise.all([pet && forPage(pet).catch(() => null), lettersForPage()]);
+  const msg: PopMessage = { ...popMessage(event, reaction, settings, offers), pet: drawn, font };
+  // With the browser in the background (a profile can count time spent in other apps), a pet drawn
+  // on the page can't be seen. News that is worth interrupting for also goes to a notification.
+  const worth = ['done', 'milestone', 'breakOver', 'pause'].includes(event.kind);
+  void draw(ctx.tabId, msg, reaction.text, worth && !ctx.windowFocused);
 }
 
 async function draw(tabId: number | undefined, msg: PopMessage, text: string, alsoNotify: boolean): Promise<void> {
@@ -295,24 +353,30 @@ function fromWebPage(sender: chrome.runtime.MessageSender): boolean {
   return !!sender.tab && !(sender.url ?? '').startsWith(chrome.runtime.getURL(''));
 }
 
+/** All that a bubble can ask for. Tasks, the diary and new sessions belong to pop_OUT's own pages. */
+const FROM_BUBBLE: Command['type'][] = ['pause', 'resume', 'stop', 'allow-host', 'back-to-work'];
+
 /**
- * Stop counting a site as a distraction (the pet's "Allow" button, or "Add to preset" in the popup).
+ * Stop counting a site as a distraction (the pet's "It's for the task" and "Always goes with").
  * The bubble lives inside a web page, so for a message from a tab the site is read from that tab:
  * the page itself can never choose what gets allowed.
  */
 async function allowHost(cmd: Extract<Command, { type: 'allow-host' }>, sender: chrome.runtime.MessageSender): Promise<void> {
   const fromPage = fromWebPage(sender);
-  const host = fromPage ? hostOf(sender.tab?.url ?? '') : normalizePattern(cmd.host);
+  const page = fromPage ? (sender.tab?.url ?? '') : '';
+  const host = fromPage ? hostOf(page) : normalizePattern(cmd.host);
   if (!host || isBrokenPattern(host)) return;
   const stored = await getSession();
   if (!stored || stored.done) return;
   let forSession = true;
-  if (cmd.toPreset && !fromPage) {
+  // "Always" changes the profile. From a page, only while the pet is asking about that very site.
+  const asked = stored.status === 'distracted' && stored.streakNudges > 0 && stored.currentHost === host;
+  if (cmd.toPreset && (!fromPage || asked)) {
     const settings = await getSettings();
-    const preset = settings.presets.find((p) => p.id === stored.presetId);
-    // A preset deleted meanwhile: allow the site for this session instead.
-    if (preset) {
-      if (!preset.sites.includes(host)) preset.sites.push(host);
+    const at = settings.presets.findIndex((p) => p.id === stored.presetId);
+    // A profile deleted meanwhile: allow the site for this session instead.
+    if (at >= 0) {
+      settings.presets[at] = withSite(settings.presets[at], 'sites', host, page || `https://${host}/`);
       await saveSettings(settings);
       forSession = false;
     }
@@ -326,40 +390,69 @@ async function allowHost(cmd: Extract<Command, { type: 'allow-host' }>, sender: 
   });
 }
 
+async function start(cmd: Pick<Extract<Command, { type: 'start' }>, 'task' | 'presetId' | 'goalMin'>): Promise<void> {
+  const settings = await getSettings();
+  const preset = settings.presets.find((p) => p.id === cmd.presetId);
+  // A profile deleted in Settings while the popup was open: say so instead of
+  // starting a session that could never count anything.
+  if (!preset) throw new Error('unknown-preset');
+  // Another window's popup may have started one: its minutes are not lost.
+  if (await getSession()) await endSession();
+  const now = Date.now();
+  const session = newSession(cmd, preset, now);
+  const tasks = await getTasks();
+  // On the list of the day, so the minutes add up. A full list doesn't stop anyone from working.
+  const added = addTask(tasks, { id: crypto.randomUUID(), text: cmd.task }, dayKey(now));
+  if (added) {
+    session.taskId = added.task.id;
+    if (added.tasks !== tasks) await saveTasks(added.tasks).catch(() => undefined);
+  }
+  await saveSession(session);
+  syncIdleInterval(settings);
+  await evaluateNow({ resetAlarms: true });
+}
+
+async function finishTask(id: string | undefined): Promise<void> {
+  if (id) await saveTasks(setTaskDone(await getTasks(), id, true, Date.now()));
+}
+
+/** "Delete my diary": the days, the finished tasks, and what the running session had so far. */
+async function forgetDiary(): Promise<void> {
+  await evaluateNow({
+    change: (s, now) => {
+      bank(s, now);
+      s.lastTick = now;
+      s.forgotten = { focusedMs: s.focusedMs, nudges: s.totalNudges, comebacks: s.comebacks ?? 0 };
+      s.focusByDay = {};
+    },
+  });
+  await saveTotals(null);
+  await saveTasks(forgetPast(await getTasks()));
+}
+
 async function handleNow(cmd: Command, sender: chrome.runtime.MessageSender = {}): Promise<void> {
+  if (fromWebPage(sender) && !FROM_BUBBLE.includes(cmd.type)) return;
   switch (cmd.type) {
-    case 'start': {
-      const settings = await getSettings();
-      const preset = settings.presets.find((p) => p.id === cmd.presetId);
-      // A preset deleted in Settings while the popup was open: say so instead of
-      // starting a session that could never count anything.
-      if (!preset) throw new Error('unknown-preset');
-      await saveSession(newSession(cmd, preset, Date.now()));
-      syncIdleInterval(settings);
-      await evaluateNow({ resetAlarms: true });
+    case 'start':
+      await start(cmd);
       break;
-    }
-    case 'stop': {
-      // A session stopped before its goal still counts in the totals, up to this moment. A finished
-      // one was counted when it reached the goal ("New session" also sends stop).
-      const stored = await getSession();
-      if (stored && !stored.done) {
-        const now = Date.now();
-        const focusedMs = Math.min(stored.goalMin * 60_000, stored.focusedMs + creditableMs(stored, now));
-        await recordTotals({ ...stored, focusedMs }, now);
-      }
-      await syncAlarms(null, null);
-      await saveSession(null);
-      await updateBadge(null);
+    case 'stop':
+      await endSession();
+      break;
+    case 'finish':
+      await finishTask((await endSession(true))?.taskId);
+      break;
+    case 'answer-finish': {
+      const ended = await getSession();
+      if (!ended?.done) break; // answered already, in another window
+      if (cmd.answer === 'almost') await start({ task: ended.task, presetId: ended.presetId, goalMin: 10 });
+      else await endSession();
+      if (cmd.answer === 'yes') await finishTask(ended.taskId);
       break;
     }
     case 'pause':
       // The rules bank the focus time up to now first, then see the pause.
-      await evaluateNow({
-        change: (s, now) => {
-          s.pausedUntil = cmd.minutes ? now + cmd.minutes * 60_000 : FOREVER;
-        },
-      });
+      await evaluateNow({ change: (s, now) => pause(s, cmd.minutes, now) });
       break;
     case 'resume':
       await evaluateNow({
@@ -371,20 +464,27 @@ async function handleNow(cmd: Command, sender: chrome.runtime.MessageSender = {}
     case 'test-pop': {
       const settings = await getSettings();
       const ctx = await readContext(settings);
-      const fake = (await getSession()) ?? ({ task: t(settings.lang, 'yourTask') } as Session);
-      // No "Allow" button: a test must not change what counts.
-      await pop(settings, ctx, {
-        kind: 'distracted',
-        site: hostOf(ctx.url) || 'example.com',
-        task: fake.task,
-        streakNudges: 0,
-        visits: 1,
-        focusedMin: 0,
-      });
+      const task = (await getSession())?.task ?? t(settings.lang, 'testTask');
+      await pop(settings, ctx, { kind: 'test', site: hostOf(ctx.url) || 'youtube.com', task }, { allowHost: 'youtube.com' });
       break;
     }
     case 'allow-host':
       await allowHost(cmd, sender);
+      break;
+    case 'task-add': {
+      const added = addTask(await getTasks(), { id: crypto.randomUUID(), text: cmd.text }, dayKey(Date.now()));
+      if (!added) throw new Error('list-full');
+      await saveTasks(added.tasks);
+      break;
+    }
+    case 'task-done':
+      await saveTasks(setTaskDone(await getTasks(), cmd.id, cmd.done, Date.now()));
+      break;
+    case 'task-remove':
+      await saveTasks(removeTask(await getTasks(), cmd.id));
+      break;
+    case 'forget-diary':
+      await forgetDiary();
       break;
     case 'back-to-work': {
       const stored = await getSession();
@@ -416,8 +516,8 @@ async function togglePause(): Promise<void> {
 
 /** Browser restarted: the time it was closed isn't focus, and old alarms may be gone. */
 async function startupNow(): Promise<void> {
-  await dropOldTotals(Date.now()); // "kept 14 days" must hold even if no session ended since
-  // A finished session was only kept to show "Goal reached!". After a restart it has
+  await dropOld(Date.now()); // "kept 14 days" must hold even if no session ended since
+  // A finished session was only kept to ask "Did you finish it?". After a restart it has
   // served its purpose, so it's deleted instead of staying in storage indefinitely.
   if ((await getSession())?.done) {
     await saveSession(null);
@@ -432,6 +532,7 @@ async function startupNow(): Promise<void> {
       // gets a fresh grace period instead of an instant nudge.
       s.status = 'neutral';
       s.nudgeAt = null;
+      s.strayAt = null;
       s.streakNudges = 0;
       s.checkAt = null;
       // Tab ids start over in a new browser run, so the old work tab's id may now belong to any
@@ -442,13 +543,27 @@ async function startupNow(): Promise<void> {
   await updateBadge(await getSession()); // the badge isn't kept across restarts
 }
 
+/** The look of this version: 1 was the first one (up to 0.3), 2 brought 120 pets. */
+const LOOK = 2;
+
+/** Coming from an older version: the pet the person had stays, in its new drawing. */
+async function updateLook(): Promise<void> {
+  const { settings } = await chrome.storage.local.get('settings');
+  const petId = await renameClashingPets(settings?.petId).catch(() => undefined);
+  if (petId) await saveSettings({ ...settings, petId });
+  if ((await getNote<number>('look')) === LOOK) return;
+  // Never chose one: it was Pip then, and it still is.
+  if (!settings?.petId) await chrome.storage.local.set({ settings: { ...settings, petId: 'pip' } });
+  await chrome.storage.local.set({ look: LOOK, petNews: true });
+}
+
 /** Extension updated (or reloaded): alarms may be gone, but the session keeps running. */
 async function updatedNow(): Promise<void> {
   await chrome.alarms.clear(LEGACY_TICK);
   // Someone updating already uses pop_OUT: the welcome card in Settings is for new installs only.
-  const { welcomed } = await chrome.storage.local.get('welcomed');
-  if (!welcomed) await chrome.storage.local.set({ welcomed: true });
-  await dropOldTotals(Date.now());
+  if (!(await getNote('welcomed'))) await setNote('welcomed', true);
+  await updateLook();
+  await dropOld(Date.now());
   // Older versions kept the visited sites in a finished session: wipe them now.
   const stored = await getSession();
   if (stored?.done && (stored.currentHost || Object.keys(stored.distractions ?? {}).length)) {
@@ -472,7 +587,7 @@ chrome.alarms.onAlarm.addListener(({ name }) => {
   if (name === LEGACY_TICK) void chrome.alarms.clear(LEGACY_TICK);
   if (!(name in alarmPlan(null))) return;
   const rang = name as keyof AlarmPlan;
-  void enqueue(() => evaluateNow({ rang, nudge: rang === 'nudge' }));
+  void enqueue(() => evaluateNow({ rang }));
 });
 
 chrome.runtime.onStartup.addListener(() => {
@@ -482,7 +597,10 @@ chrome.runtime.onStartup.addListener(() => {
 
 chrome.runtime.onInstalled.addListener((details) => {
   void getSettings().then(syncIdleInterval);
-  if (details.reason === 'install') void chrome.runtime.openOptionsPage();
+  if (details.reason === 'install') {
+    void setNote('look', LOOK);
+    void chrome.runtime.openOptionsPage();
+  }
   // A browser update ("chrome_update") comes with a restart, which onStartup handles.
   if (details.reason === 'update') void enqueue(updatedNow);
 });

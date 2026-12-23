@@ -4,14 +4,16 @@ import assert from 'node:assert/strict';
 import { loadSource } from './helpers/load-source.ts';
 
 type Engine = typeof import('../src/shared/engine.ts');
-const { creditableMs, decideStatus, isWorkUrl, newSession, nextCheckAt, nudgeStep, rulesFor, step, alarmPlan, FOREVER } =
+const { creditableMs, decideStatus, isWorkUrl, newSession, nextCheckAt, nudgeStep, pause, remindStep, rulesFor, step, withAllowed, alarmPlan, FOREVER } =
   await loadSource<Engine>('src/shared/engine.ts');
-const { defaultSettings } = await loadSource<typeof import('../src/shared/storage.ts')>('src/shared/storage.ts');
+const { defaultSettings } = await loadSource<typeof import('../src/shared/clean.ts')>('src/shared/clean.ts');
 
 const MIN = 60_000;
 const T0 = 1_700_000_000_000;
 const settings = defaultSettings();
 const project = settings.presets.find((p) => p.id === 'project')!;
+/** A profile with these sites and nothing else. */
+const only = (sites: string[], countOutsideBrowser = false) => ({ sites, blocked: [] as string[], askUnlisted: true, countOutsideBrowser });
 const onGithub = { url: 'https://github.com/x', windowFocused: true, idle: false };
 const onYoutube = { url: 'https://youtube.com/', windowFocused: true, idle: false };
 const onNewTab = { url: 'chrome://newtab/', windowFocused: true, idle: false };
@@ -25,7 +27,7 @@ test('a new session starts focused on an allowed site, with a check due', () => 
   assert.equal(s.status, 'focus');
   assert.equal(s.checkAt, T0 + MIN, 'next minute of the badge');
   assert.equal(s.nudgeAt, null);
-  assert.deepEqual(s.preset, { sites: project.sites, countOutsideBrowser: true });
+  assert.deepEqual(s.preset, { sites: project.sites, blocked: project.blocked, askUnlisted: true, countOutsideBrowser: true });
 });
 
 test('time between checks is credited exactly', () => {
@@ -70,7 +72,7 @@ test('the goal completes exactly when the check rings', () => {
   s = step(s, settings, onGithub, s.checkAt!).session;
   assert.equal(s.done, true);
   assert.equal(s.focusedMs, MIN);
-  assert.deepEqual(alarmPlan(s), { check: null, nudge: null, 'break-end': null });
+  assert.deepEqual(alarmPlan(s), { check: null, nudge: null, 'break-end': null, 'pause-reminder': null });
 });
 
 test('the first distraction arms one nudge after the grace period', () => {
@@ -128,7 +130,7 @@ test('pausing banks focus first and stops all checks', () => {
   const paused = step({ ...s, pausedUntil: FOREVER }, settings, onGithub, T0 + 20_000).session;
   assert.equal(paused.status, 'paused');
   assert.equal(paused.focusedMs, 20_000);
-  assert.deepEqual(alarmPlan(paused), { check: null, nudge: null, 'break-end': null });
+  assert.deepEqual(alarmPlan(paused), { check: null, nudge: null, 'break-end': null, 'pause-reminder': null });
   const brk = step({ ...s, pausedUntil: T0 + 5 * MIN }, settings, onGithub, T0).session;
   assert.equal(alarmPlan(brk)['break-end'], T0 + 5 * MIN);
 });
@@ -150,16 +152,16 @@ test('a deleted preset falls back to the copy taken at start', () => {
 test('local files: neutral unless their folder is allowed', () => {
   const s = focusedSession();
   const pdf = { url: 'file:///Users/me/Study/ch3.pdf', windowFocused: true, idle: false };
-  assert.equal(decideStatus(s, { sites: ['github.com'], countOutsideBrowser: false }, pdf, T0), 'neutral');
-  assert.equal(decideStatus(s, { sites: ['file:///Users/me/Study'], countOutsideBrowser: false }, pdf, T0), 'focus');
+  assert.equal(decideStatus(s, only(['github.com']), pdf, T0), 'neutral');
+  assert.equal(decideStatus(s, only(['file:///Users/me/Study']), pdf, T0), 'focus');
 });
 
 test('the browser in the background counts only if the preset says so', () => {
   const s = focusedSession();
   const away = { ...onYoutube, windowFocused: false };
-  assert.equal(decideStatus(s, { sites: [], countOutsideBrowser: true }, away, T0), 'focus');
-  assert.equal(decideStatus(s, { sites: [], countOutsideBrowser: false }, away, T0), 'neutral');
-  assert.equal(decideStatus(s, { sites: [], countOutsideBrowser: true }, { ...away, idle: true }, T0), 'idle');
+  assert.equal(decideStatus(s, only([], true), away, T0), 'focus');
+  assert.equal(decideStatus(s, only([]), away, T0), 'neutral');
+  assert.equal(decideStatus(s, only([], true), { ...away, idle: true }, T0), 'idle');
 });
 
 // EXT-08: the site names only live as long as the session.
@@ -193,10 +195,66 @@ test('the work tab is remembered while you work in it, and forgotten when it mov
 });
 
 test('a work page is one of the allowed sites, never a browser page', () => {
-  const rules = { sites: ['github.com'], countOutsideBrowser: false };
+  const rules = only(['github.com']);
   assert.equal(isWorkUrl('https://gist.github.com/x', rules), true);
   assert.equal(isWorkUrl('https://youtube.com/', rules), false);
   assert.equal(isWorkUrl('chrome://newtab/', rules), false);
   assert.equal(isWorkUrl('', rules), false);
   assert.equal(isWorkUrl('https://github.com/', undefined), false);
+});
+
+// ---------- the pause reminder ----------
+
+test('a pause without an end asks once; one with an end never does', () => {
+  const s = focusedSession();
+  pause(s, null, T0);
+  assert.equal(alarmPlan(s)['pause-reminder'], T0 + 15 * MIN);
+  const paused = step(s, settings, onGithub, T0).session;
+  assert.equal(remindStep(paused, T0 + 14 * MIN).pop, null, 'too early');
+  const asked = remindStep(paused, T0 + 15 * MIN);
+  assert.equal(asked.pop?.kind, 'pause');
+  assert.equal(alarmPlan(asked.session)['pause-reminder'], null);
+  assert.equal(remindStep(asked.session, T0 + 60 * MIN).pop, null);
+
+  pause(s, 5, T0);
+  assert.deepEqual(alarmPlan(s), { check: s.checkAt, nudge: null, 'break-end': T0 + 5 * MIN, 'pause-reminder': null });
+});
+
+test('"the break is over" is said on time, and not when the computer wakes up hours later', () => {
+  const s = focusedSession();
+  pause(s, 5, T0);
+  const paused = step(s, settings, onGithub, T0).session;
+  assert.deepEqual(step(paused, settings, onGithub, T0 + 5 * MIN).pops.map((p) => p.kind), ['breakOver']);
+  assert.deepEqual(step(paused, settings, onGithub, T0 + 5 * 60 * MIN).pops, []);
+});
+
+// ---------- the second review ----------
+
+// P1: someone coming from 0.3.0 has settings without a tone and presets with one list only. Starting
+// failed on the missing lists, and with no tone the most nudges allowed was "undefined": none.
+test('settings and presets of 0.3.0 start a session and nudge, even if nobody completed them', () => {
+  const { blocked, askUnlisted, ...oldPreset } = project;
+  const { tone, theme, ...rest } = settings;
+  const old = { ...rest, presets: [oldPreset] } as unknown as typeof settings;
+  let s = newSession({ task: 'Essay', goalMin: 25 }, oldPreset as typeof project, T0);
+  assert.deepEqual(s.preset, { sites: project.sites, blocked: [], askUnlisted: true, countOutsideBrowser: true });
+  s = step(s, old, onGithub, T0).session;
+  assert.equal(s.status, 'focus');
+  s = step(s, old, onYoutube, T0).session;
+  assert.equal(s.nudgeAt, T0 + 30_000);
+  const nudge = nudgeStep(s, T0 + 30_000, old.tone);
+  assert.equal(nudge.pop?.kind, 'distracted');
+  assert.equal(nudgeStep(nudge.session, nudge.session.nudgeAt!, 'shouting' as never).pop?.kind, 'distracted', 'an unknown tone is the normal one');
+});
+
+// P2: the length of the entry decided, so a block with its scheme or a longer path beat the "allow".
+test('what was allowed for this session beats any block', () => {
+  const s = { ...focusedSession(), allowed: ['youtube.com'] };
+  for (const block of ['youtube.com', 'https://www.youtube.com/', 'http://youtube.com/watch', 'youtube.com/watch']) {
+    const rules = withAllowed({ ...only(['github.com']), blocked: [block] }, s)!;
+    const page = { ...onYoutube, url: 'https://www.youtube.com/watch?v=1' };
+    assert.equal(decideStatus(s, rules, page, T0), 'focus', block);
+    assert.equal(isWorkUrl(page.url, rules), true, block);
+    assert.equal(decideStatus({ ...s, allowed: [] }, withAllowed({ ...only(['github.com']), blocked: [block] }, { ...s, allowed: [] }), page, T0), 'distracted', block);
+  }
 });

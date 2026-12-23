@@ -6,8 +6,9 @@
 // browser, tests can replay a whole session (hours of it, sleeps included)
 // with a fake clock in a few milliseconds.
 import type { Event } from './brain';
-import { hostOf, isFileUrl, isNeutralUrl, matchesAny } from './match';
-import type { Preset, PresetRules, Session, Settings, Status } from './types';
+import { bestMatch, hostOf, isFileUrl, isNeutralUrl, matchesAny } from './match';
+import { dayKey } from './stats';
+import type { Preset, PresetRules, Session, Settings, Status, Tone } from './types';
 
 /** Browsers don't fire an alarm sooner than 30 s after it is set (Chrome 120+ for published extensions). */
 export const MIN_ALARM_MS = 30_000;
@@ -15,6 +16,12 @@ export const MIN_ALARM_MS = 30_000;
 export const LATE_MARGIN_MS = 30_000;
 /** While you stay on a distracting site, the pet comes back this often. */
 export const RENUDGE_MS = 2 * 60_000;
+/** After this many nudges in one detour the pet lets you be. */
+export const MAX_NUDGES: Record<Tone, number> = { soft: 2, normal: 3 };
+/** A pause without an end: after this long the pet asks, once, if you want to carry on. */
+export const PAUSE_REMINDER_MS = 15 * 60_000;
+/** Later than this, "the break is over" is old news (the computer was asleep), so it isn't said. */
+const BREAK_OVER_LATE_MS = 2 * 60_000;
 /** An indefinite pause ("Pause" in the popup) is stored as this end time. */
 export const FOREVER = Number.MAX_SAFE_INTEGER;
 
@@ -51,11 +58,24 @@ export function newSession(cmd: { task: string; goalMin: number }, preset: Prese
     lastMilestone: 0,
     pausedUntil: null,
     done: false,
-    preset: { sites: [...preset.sites], countOutsideBrowser: preset.countOutsideBrowser },
+    preset: rulesOf(preset),
     nudgeAt: null,
     checkAt: null,
   };
 }
+
+/** Presets saved by version 0.3 had one list: clean.ts completes them, and this doesn't rely on it. */
+function rulesOf({ sites, blocked, askUnlisted, countOutsideBrowser }: Preset): PresetRules {
+  return {
+    sites: [...(sites ?? [])],
+    blocked: [...(blocked ?? [])],
+    askUnlisted: askUnlisted ?? true,
+    countOutsideBrowser: Boolean(countOutsideBrowser),
+  };
+}
+
+/** An unknown tone (a newer version's, or none in old settings) must not leave the pet silent. */
+const maxNudges = (tone: Tone | undefined) => MAX_NUDGES[tone ?? 'normal'] ?? MAX_NUDGES.normal;
 
 /**
  * The preset as it is in Settings now, so edits apply straight away.
@@ -63,22 +83,44 @@ export function newSession(cmd: { task: string; goalMin: number }, preset: Prese
  */
 export function rulesFor(session: Session, settings: Settings): PresetRules | undefined {
   const live = settings.presets.find((p) => p.id === session.presetId);
-  return live ? { sites: [...live.sites], countOutsideBrowser: live.countOutsideBrowser } : session.preset;
+  return live ? rulesOf(live) : session.preset;
 }
 
-/** A page of one of the allowed sites: where the work is. */
-export function isWorkUrl(url: string, rules: PresetRules | undefined): boolean {
-  return !!rules && !isNeutralUrl(url) && matchesAny(url, rules.sites);
+/** A profile's rules in this session. `allowed` goes before both lists: it is what you just said. */
+export interface SessionRules extends PresetRules {
+  allowed?: string[];
 }
 
-export function decideStatus(session: Session, rules: PresetRules | undefined, ctx: Context, now: number): Status {
+/** What a page is for this session: work, a distraction, or on neither list (undefined). */
+function listed(url: string, rules: SessionRules): 'work' | 'distraction' | undefined {
+  if (matchesAny(url, rules.allowed ?? [])) return 'work';
+  const good = bestMatch(url, rules.sites);
+  // Sessions saved by older versions carry rules with one list only.
+  const bad = bestMatch(url, rules.blocked ?? []);
+  if (!good && !bad) return undefined;
+  return good >= bad ? 'work' : 'distraction';
+}
+
+/** A page that counts as work: on the good list, or on none when the profile lets those be. */
+export function isWorkUrl(url: string, rules: SessionRules | undefined): boolean {
+  if (!rules || isNeutralUrl(url)) return false;
+  const what = listed(url, rules);
+  return what === 'work' || (!what && rules.askUnlisted === false && !isFileUrl(url));
+}
+
+/** The pet has to ask about this page: it is on neither list. */
+function mustAsk(url: string, rules: SessionRules | undefined): boolean {
+  return !!rules && listed(url, rules) === undefined;
+}
+
+export function decideStatus(session: Session, rules: SessionRules | undefined, ctx: Context, now: number): Status {
   if (session.pausedUntil !== null && session.pausedUntil > now) return 'paused';
   if (ctx.idle) return 'idle';
   if (!rules) return 'neutral';
   if (!ctx.windowFocused) return rules.countOutsideBrowser ? 'focus' : 'neutral';
   if (isNeutralUrl(ctx.url)) return 'neutral';
   const allowed = isWorkUrl(ctx.url, rules);
-  // A local file (a PDF, notes) has no site name. It counts when an allowed pattern names its
+  // A local file (a PDF, notes) has no site name. It counts when the good list names its
   // folder; otherwise it's neutral, because pop_OUT can't tell a lecture PDF from a meme.
   if (isFileUrl(ctx.url)) return allowed ? 'focus' : 'neutral';
   return allowed ? 'focus' : 'distracted';
@@ -100,6 +142,15 @@ export function creditableMs(session: Session, now: number): number {
   // The browser may fire an alarm up to 30 s after it was set even if it was due sooner.
   const latest = Math.max(due, MIN_ALARM_MS) + LATE_MARGIN_MS;
   return gap <= latest ? gap : due;
+}
+
+/** Add the time earned since the last check to the session, and to the day it was earned on. */
+export function bank(session: Session, now: number): void {
+  const ms = creditableMs(session, now);
+  if (!ms) return;
+  const day = dayKey(now);
+  session.focusedMs += ms;
+  session.focusByDay = { ...session.focusByDay, [day]: (session.focusByDay?.[day] ?? 0) + ms };
 }
 
 /**
@@ -130,10 +181,9 @@ export function forgetSites(session: Session): Session {
   return { ...session, distractions: {}, currentHost: '', allowed: [] };
 }
 
-/** The preset's sites plus the ones allowed for this session only (the pet's "Allow" button). */
-export function withAllowed(rules: PresetRules | undefined, session: Session): PresetRules | undefined {
-  if (!rules || !session.allowed?.length) return rules;
-  return { ...rules, sites: [...rules.sites, ...session.allowed] };
+/** The profile's rules plus the sites allowed for this session only ("It's for the task"). */
+export function withAllowed(rules: PresetRules | undefined, session: Session): SessionRules | undefined {
+  return rules && session.allowed?.length ? { ...rules, allowed: session.allowed } : rules;
 }
 
 /** Bring the session up to date with what the user is doing now. */
@@ -144,8 +194,14 @@ export function step(prev: Session, settings: Settings, ctx: Context, now: numbe
   const goalMs = s.goalMin * 60_000;
 
   // 1. Bank the focus time since the last check (never sleep time, see creditableMs).
-  s.focusedMs += creditableMs(s, now);
-  if (s.pausedUntil !== null && s.pausedUntil <= now) s.pausedUntil = null;
+  bank(s, now);
+  if (s.pausedUntil !== null && s.pausedUntil <= now) {
+    if (now - s.pausedUntil <= BREAK_OVER_LATE_MS && !ctx.idle) {
+      pops.push({ kind: 'breakOver', task: s.task, leftMin: Math.ceil((goalMs - s.focusedMs) / 60_000) });
+    }
+    s.pausedUntil = null;
+  }
+  if (s.pausedUntil === null) s.remindAt = null;
 
   // 2. Work out the new status.
   const rules = rulesFor(s, settings);
@@ -163,11 +219,14 @@ export function step(prev: Session, settings: Settings, ctx: Context, now: numbe
     if (prevStatus !== 'distracted' || host !== s.currentHost) {
       s.distractions[host] = (s.distractions[host] ?? 0) + 1;
     }
-    // One grace period per streak. Hopping to another distracting site, or through
-    // a new tab, keeps the pending nudge instead of starting the countdown again.
-    if (s.nudgeAt == null) {
+    if (mustAsk(ctx.url, allowedNow)) s.asking = true;
+    else delete s.asking;
+    s.strayAt ??= now;
+    // One grace period per detour. Hopping to another distracting site, or through a new tab,
+    // keeps the pending nudge instead of starting the countdown again. After a few nudges the pet
+    // lets you be: nothing more is planned until you have been back at work.
+    if (s.nudgeAt == null && s.streakNudges < maxNudges(settings.tone)) {
       s.nudgeAt = now + Math.max(MIN_ALARM_MS, settings.graceSeconds * 1000);
-      s.streakNudges = 0;
     }
   } else if (status !== 'neutral') {
     // Back on track, away or paused: the streak is over.
@@ -176,9 +235,11 @@ export function step(prev: Session, settings: Settings, ctx: Context, now: numbe
       s.comebacks = (s.comebacks ?? 0) + 1;
     }
     s.nudgeAt = null;
+    s.strayAt = null;
     s.streakNudges = 0;
   }
-  // A new tab or browser page ("neutral") keeps the streak and its pending nudge as they are.
+  if (status !== 'distracted') delete s.asking;
+  // A new tab or browser page ("neutral") keeps the detour and its pending nudge as they are.
   s.status = status;
   s.currentHost = host;
   // Remember where you work, so a nudge can take you back there. Only while you're looking at
@@ -200,6 +261,7 @@ export function step(prev: Session, settings: Settings, ctx: Context, now: numbe
     s.done = true;
     s.focusedMs = goalMs;
     s.nudgeAt = null;
+    s.strayAt = null;
     s.pausedUntil = null;
     pops.push({ kind: 'done', task: s.task, goalMin: s.goalMin });
   } else if (status === 'focus') {
@@ -222,16 +284,21 @@ export function step(prev: Session, settings: Settings, ctx: Context, now: numbe
  * The nudge alarm rang. Call it on the result of step(), so the status is fresh.
  * Returns the pet's message if it's really time to pop out.
  */
-export function nudgeStep(prev: Session, now: number): { session: Session; pop: Event | null } {
+export function nudgeStep(prev: Session, now: number, tone: Tone = 'normal'): { session: Session; pop: Event | null } {
   const s = structuredClone(prev);
   if (s.done || s.status !== 'distracted') {
     // Left before the grace period ended (or only reached a new tab): nothing to say.
-    // The streak is kept, so coming back to work still gets a "welcome back".
+    // The detour is kept, so coming back to work still gets a "welcome back".
     s.nudgeAt = null;
     return { session: s, pop: null };
   }
   // 1 s of slack for clock adjustments; an alarm from an older nudge doesn't count.
   if (s.nudgeAt == null || s.nudgeAt > now + 1000) return { session: s, pop: null };
+  // The tone was made gentler during this detour: it has had its nudges.
+  if (s.streakNudges >= maxNudges(tone)) {
+    s.nudgeAt = null;
+    return { session: s, pop: null };
+  }
   const pop: Event = {
     kind: 'distracted',
     site: s.currentHost,
@@ -239,11 +306,30 @@ export function nudgeStep(prev: Session, now: number): { session: Session; pop: 
     streakNudges: s.streakNudges,
     visits: s.distractions[s.currentHost] ?? 1,
     focusedMin: Math.floor(s.focusedMs / 60_000),
+    awayMs: s.strayAt == null ? 0 : now - s.strayAt,
+    ask: s.asking === true,
   };
   s.streakNudges += 1;
   s.totalNudges += 1;
-  s.nudgeAt = now + RENUDGE_MS;
+  s.nudgeAt = s.streakNudges < maxNudges(tone) ? now + RENUDGE_MS : null;
   return { session: s, pop };
+}
+
+/**
+ * The pause reminder rang. It is said once in each pause: a pause of eight hours gets one question
+ * and then silence.
+ */
+export function remindStep(prev: Session, now: number): { session: Session; pop: Event | null } {
+  const s = structuredClone(prev);
+  if (s.done || s.status !== 'paused' || s.remindAt == null || s.remindAt > now + 1000) return { session: s, pop: null };
+  s.remindAt = null;
+  return { session: s, pop: { kind: 'pause', task: s.task, minutes: Math.round(PAUSE_REMINDER_MS / 60_000) } };
+}
+
+/** Pause for some minutes, or until the user says so (then the pet asks once, see remindStep). */
+export function pause(session: Session, minutes: number | null, now: number): void {
+  session.pausedUntil = minutes ? now + minutes * 60_000 : FOREVER;
+  session.remindAt = minutes ? null : now + PAUSE_REMINDER_MS;
 }
 
 /** Alarm end times a session needs. null = no alarm. */
@@ -251,6 +337,7 @@ export interface AlarmPlan {
   check: number | null;
   nudge: number | null;
   'break-end': number | null;
+  'pause-reminder': number | null;
 }
 
 export function alarmPlan(session: Session | null): AlarmPlan {
@@ -260,5 +347,6 @@ export function alarmPlan(session: Session | null): AlarmPlan {
     check: live?.checkAt ?? null,
     nudge: live?.nudgeAt ?? null,
     'break-end': breakEnd !== null && breakEnd < FOREVER ? breakEnd : null,
+    'pause-reminder': breakEnd === FOREVER ? (live?.remindAt ?? null) : null,
   };
 }

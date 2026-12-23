@@ -1,8 +1,8 @@
-// Why the timer is doing what it does, in a few words for the popup ("youtube.com isn't in
-// Project", "Break: 3:12 left"). A status alone ("Waiting", "Away") reads as if it were stuck.
-// Built from what the session already keeps: nothing new is stored to explain it.
+// Why the clock is doing what it does, in a few words for the popup ("Break: 3:12 left"). A status
+// alone ("Waiting") reads as if it were stuck. Built from what the session already keeps: nothing
+// new is stored to explain it.
 import { FOREVER } from './engine';
-import { presetLabel, t, tf } from './i18n';
+import { t, tf } from './i18n';
 import { isFileUrl } from './match';
 import type { Session, Settings } from './types';
 
@@ -18,21 +18,20 @@ export function clock(ms: number): string {
 }
 
 /**
- * The reason line under the status. `tabUrl` is the tab the popup was opened on: it only tells
- * a local file from a new tab, and it's read when the popup draws, never stored.
+ * The line beside the task. `tabUrl` is the tab the popup was opened on: it only tells a local file
+ * from a new tab, and it's read when the popup draws, never stored.
  */
 export function statusReason(session: Session, settings: Settings, tabUrl: string, now: number): string {
-  const lang = settings.lang;
+  const { lang } = settings;
   if (session.done) return '';
   switch (session.status) {
     case 'focus':
-      return '';
+      return t(lang, 'status_focus');
     case 'distracted': {
-      const preset = settings.presets.find((p) => p.id === session.presetId);
-      const name = preset ? presetLabel(preset, lang) : t(lang, 'thisPreset');
-      return session.currentHost
-        ? tf(lang, 'whyOffSite', { site: session.currentHost, preset: name })
-        : tf(lang, 'whyOffPage', { preset: name });
+      if (!session.currentHost) return t(lang, 'whyPage');
+      return session.asking
+        ? tf(lang, 'whyUnlisted', { site: session.currentHost })
+        : tf(lang, 'whereAstray', { target: session.currentHost });
     }
     case 'neutral':
       return t(lang, isFileUrl(tabUrl) ? 'whyLocalFile' : 'whyBrowserPage');

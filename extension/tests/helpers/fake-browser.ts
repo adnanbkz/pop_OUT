@@ -7,6 +7,8 @@
 import { build } from 'esbuild';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import type { PopMessage } from '../../src/shared/types.ts';
+import { COPIED } from '../../shared-files.mjs';
 
 type Listener = (...args: any[]) => unknown;
 
@@ -44,6 +46,29 @@ interface Alarm {
 }
 
 const extensionDir = fileURLToPath(new URL('../../', import.meta.url));
+
+/**
+ * The file behind an address of the extension ("ext://art/pets.json"). The pets, their words and the
+ * letters are copied from the rest of the repository when it is built, so they are read from there.
+ */
+export function ownFile(url: string): Buffer {
+  const path = url.replace(/^ext:\/\/\/?/, '');
+  for (const [from, to] of Object.entries(COPIED as Record<string, string>)) {
+    if (path === to || path.startsWith(`${to}/`)) return readFileSync(`${extensionDir}../${from}${path.slice(to.length)}`);
+  }
+  return readFileSync(`${extensionDir}src/${path}`);
+}
+
+/** What fetch() gives for the extension's own files, and nothing else. */
+export async function fakeFetch(url: string) {
+  const bytes = ownFile(url);
+  return {
+    ok: true,
+    json: async () => JSON.parse(bytes.toString('utf8')),
+    arrayBuffer: async () => new Uint8Array(bytes).buffer,
+  };
+}
+
 let bundle: string | undefined;
 
 async function backgroundBundle(): Promise<string> {
@@ -84,17 +109,8 @@ export class FakeBrowser {
     writes: 0,
     /** Every storage key read, in order. */
     reads: [] as string[],
-    injected: [] as {
-      tabId: number;
-      text: string;
-      mood: string;
-      autoHide: number;
-      sheetUrl: string;
-      allowHost?: string;
-      goBack?: boolean;
-      lang: string;
-      labels: { first: string; break5: string; allow: string };
-    }[],
+    /** Every pop-up drawn on a page, with the message it got. */
+    injected: [] as (PopMessage & { tabId: number })[],
     notified: [] as string[],
     /** Messages sent to tabs that aren't a pop-up, e.g. the keyboard shortcut. */
     tabMessages: [] as { tabId: number; msg: unknown }[],
@@ -166,23 +182,9 @@ export class FakeBrowser {
       },
       tabs: {
         query: async () => [{ ...self.tab }],
-        sendMessage: async (
-          tabId: number,
-          msg: {
-            type: string;
-            text: string;
-            mood: string;
-            autoHide: number;
-            pet: { sheetUrl: string };
-            allowHost?: string;
-            goBack?: boolean;
-            lang: string;
-            labels: { first: string; break5: string; allow: string };
-          },
-        ) => {
-          if (msg.type !== 'pop') return void self.log.tabMessages.push({ tabId, msg });
-          const { text, mood, autoHide, allowHost, goBack, lang, labels } = msg;
-          self.log.injected.push({ tabId, text, mood, autoHide, sheetUrl: msg.pet.sheetUrl, allowHost, goBack, lang, labels });
+        sendMessage: async (tabId: number, msg: PopMessage | { type: 'focus-pet' }) => {
+          if (msg.type === 'pop') self.log.injected.push({ tabId, ...structuredClone(msg) });
+          else self.log.tabMessages.push({ tabId, msg });
         },
         get: async (tabId: number) => {
           const tab = self.tabs.get(tabId);
@@ -242,6 +244,14 @@ export class FakeBrowser {
       },
     };
     for (const api of opts.missing ?? []) delete this.chrome[api];
+  }
+
+  /** The last pop-up drawn on a page, and the words on its buttons. */
+  get bubble(): (PopMessage & { tabId: number }) | undefined {
+    return this.log.injected.at(-1);
+  }
+  get answers(): string[] {
+    return (this.bubble?.buttons ?? []).map((b) => b.label);
   }
 
   get session(): any {
@@ -384,11 +394,7 @@ export async function bootBackground(opts: BootOptions = {}): Promise<FakeBrowse
   const g = globalThis as any;
   g.chrome = fake.chrome;
   setBrowserLanguages(opts.languages);
-  const file = (url: string) => readFileSync(`${extensionDir}${url.replace('ext://', '')}`);
-  g.fetch = async (url: string) => ({
-    json: async () => JSON.parse(file(url).toString('utf8')),
-    arrayBuffer: async () => new Uint8Array(file(url)).buffer,
-  });
+  g.fetch = fakeFetch;
   Date.now = () => fake.now;
   new Function(code)();
   return fake;

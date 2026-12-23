@@ -27,7 +27,8 @@ Each app stores the picture a little differently:
   saved as a still pet, shown whole in a square.
 - **Linux:** no import yet; it only has Pip.
 
-The built-in pets of the extension ship as lossless WebP sheets (`sprites.webp`), the same pixels as the PNG.
+This is the format of the pets **you bring**. The 120 built-in ones of the extension and the Windows app have more
+movements and their own format: `pets/atlas/`, drawn by `crates/popout-pets`.
 
 ## pet.json
 
@@ -59,9 +60,9 @@ backgrounds; if the result has those, ask the AI to fix them or clean them up be
 
 ## How it's animated (browser extension)
 
-In the popup and Settings, the pet is a `<div>` whose background is the sheet. A CSS animation with `steps(4)`
-slides the background one cell at a time, so the browser does the work without any JavaScript per frame.
+In the popup and Settings, the pet is a `<div>` whose background is the sheet. `pets/player.ts` shows one drawing,
+waits as long as that drawing lasts and shows the next: nothing runs while the pet rests, while the page is hidden or
+while the pet is not on screen. A pet you brought has five rows of drawings, so each movement uses the one closest to it.
 
-On a web page, the pet is drawn on a `<canvas>` instead, because some pages forbid loading images. Only the row
-of the current mood is decoded, and a small timer (6 frames a second for the built-in pets) changes the frame
-only while the pet is visible. With "reduce motion" turned on in your system, the pet stays still.
+On a web page, the same player draws on a `<canvas>` instead, because some pages forbid loading images. Only your
+pet's picture travels to the page. With "reduce motion" turned on in your system, the pet stays still.
