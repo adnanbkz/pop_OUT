@@ -138,12 +138,20 @@ const parseCsp = (csp: string): Record<string, string[]> =>
   Object.fromEntries(csp.split(';').map((part) => part.trim().split(/\s+/)).filter(([name]) => name).map(([name, ...sources]) => [name, sources]));
 
 /**
- * How WebView2, which draws the windows, is started. The first two are Tauri's own, and have to be
- * repeated because custom ones replace them; one turns off SmartScreen's online checks. The last is
- * ours: without it, WebView2 asks Microsoft for new parts of itself a minute after every start.
+ * How WebView2, which draws the windows, is started. It is a whole Edge, and left alone it goes online
+ * by itself: on its first start it asks Microsoft for its settings, with a number that identifies it, a
+ * minute after each start it looks for new parts of itself, and it looks for a proxy in the local network.
  */
-const WEBVIEW_ARGS =
-  '--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required --disable-component-update';
+const WEBVIEW_ARGS = [
+  // Tauri's own two, repeated because custom options replace them. This one turns off SmartScreen's online checks.
+  '--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection',
+  '--autoplay-policy=no-user-gesture-required',
+  '--disable-component-update',
+  '--disable-background-networking',
+  '--no-proxy-server',
+  // And whatever is left finds nobody: no name leads to an address. The app's own pages do not need one.
+  '--host-resolver-rules="MAP * ~NOTFOUND"',
+].join(' ');
 
 /** What the settings of a system open up beyond today's. */
 function configProblems(conf: any, system: System): string[] {
@@ -417,7 +425,7 @@ test('the settings guard catches a looser policy, a remote page and an updater',
   assert.deepEqual(change((c) => (c.app.security.dangerousDisableAssetCspModification = true)), ['security.dangerousDisableAssetCspModification']);
   assert.deepEqual(change((c) => (c.build.frontendDist = 'https://example.com')), ['build.frontendDist']);
   assert.deepEqual(change((c) => (c.app.windows[1].url = 'https://example.com')), ['window overlay: https://example.com']);
-  // WebView2 would go back to asking Microsoft for updates.
+  // WebView2 would go back to talking to Microsoft.
   assert.deepEqual(change((c) => delete c.app.windows[0].additionalBrowserArgs), ['window main: additionalBrowserArgs']);
   assert.deepEqual(change((c) => (c.plugins = { updater: { endpoints: ['https://example.com'] } })), ['plugins.updater']);
   assert.deepEqual(change((c) => (c.bundle.createUpdaterArtifacts = true)), ['bundle.createUpdaterArtifacts']);
