@@ -1454,10 +1454,11 @@ function renderFocusView(): void {
   const graceBar = $('radarGraceBar');
   const graceFill = $('radarGraceFill');
 
+  // Also after the last nudge: the pet has gone quiet, but "it is work" must still have an answer.
+  allowBtn.hidden = session.status !== 'distracted' || !session.currentTarget;
   if (session.status === 'distracted' && secLeft !== null) {
     cd.hidden = false;
     cd.textContent = t(lang, 'radarPopIn', { sec: secLeft });
-    allowBtn.hidden = !session.currentTarget;
     graceBar.hidden = false;
     const totalWindow =
       session.lastNudgeAt === null ? state.settings.graceSeconds : state.settings.nudgeRepeatSeconds;
@@ -1465,7 +1466,6 @@ function renderFocusView(): void {
     graceFill.style.width = `${pct}%`;
   } else {
     cd.hidden = true;
-    allowBtn.hidden = true;
     graceBar.hidden = true;
   }
 
