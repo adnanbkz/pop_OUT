@@ -91,6 +91,15 @@ function idFromManifest(id: string, name: string): string {
   return safe === 'pet' && !asciiSlug(name) ? slug(name) : safe;
 }
 
+/** `id` if it is free. If not, with a code made from the name, and then with a number too. */
+function freeId(id: string, name: string, taken: Set<string>): string {
+  if (!taken.has(id)) return id;
+  const ownId = withNameCode(id, name);
+  let free = ownId;
+  for (let n = 2; taken.has(free); n++) free = `${ownId}-${n}`;
+  return free;
+}
+
 /**
  * The id to save an imported pet under, given the pets already saved. The same pet again (same id
  * and name) keeps the id it has, even one from an older version, so it is updated in place. When
@@ -105,13 +114,24 @@ export function importedPetId(manifest: PetManifest, saved: StoredPet[]): string
     ({ manifest: m }) =>
       plainName(m.name) === name && (idFromManifest(m.id, m.name) === id || m.id.startsWith(ownId)),
   );
-  if (again) return again.manifest.id;
+  return again ? again.manifest.id : freeId(id, name, new Set(saved.map((p) => p.manifest.id)));
+}
 
-  const taken = new Set(saved.map((p) => p.manifest.id));
-  if (!taken.has(id)) return id;
-  let free = ownId;
-  for (let n = 2; taken.has(free); n++) free = `${ownId}-${n}`;
-  return free;
+/**
+ * Saved pets, each with an id of its own. The first pet with an id keeps it (it is the one shown
+ * under it), and a different one gets another. Only a copy, the same in everything, is left out.
+ */
+export function withOwnIds(pets: StoredPet[]): StoredPet[] {
+  const taken = new Set(pets.map((p) => p.manifest.id));
+  return pets.flatMap((p, i) => {
+    const { id, name } = p.manifest;
+    const before = pets.slice(0, i).filter((q) => q.manifest.id === id);
+    if (!before.length) return p;
+    if (before.some((q) => JSON.stringify(q) === JSON.stringify(p))) return [];
+    const free = freeId(id, name, taken);
+    taken.add(free);
+    return { ...p, manifest: { ...p.manifest, id: free } };
+  });
 }
 
 /** A pet import problem; the app shows it in the user's language (see importErrorText). */
@@ -261,13 +281,16 @@ export function petFromStored({ manifest: m, sheetUrl }: StoredPet): Pet {
 /**
  * Brings the pets of an older version up to date: the old ids of ours, and an imported pet whose
  * id one of our new pets has now ("luna") gets another one, so it is still there and still chosen.
+ * Not with importedPetId: these are all different pets, even two with the same name.
  */
 export function withCurrentPets(state: PersistedState, ourIds: string[]): PersistedState {
   reservePetIds(ourIds);
   let { petId } = state.settings;
+  const taken = new Set(state.customPets.map((p) => p.manifest.id));
   const customPets = state.customPets.map((p) => {
     if (!ourIds.includes(p.manifest.id)) return p;
-    const id = importedPetId({ ...p.manifest, id: safeCustomPetId(p.manifest.id) }, state.customPets.filter((x) => x !== p));
+    const id = freeId(safeCustomPetId(p.manifest.id), p.manifest.name, taken);
+    taken.add(id);
     if (petId === p.manifest.id) petId = id;
     return { ...p, manifest: { ...p.manifest, id } };
   });

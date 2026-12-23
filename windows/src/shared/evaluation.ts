@@ -81,6 +81,11 @@ export class Evaluator {
     return job;
   }
 
+  /** Something else that must not happen in the middle of a check: it waits for its turn. */
+  between<T>(job: () => Promise<T>): Promise<T> {
+    return this.enqueue(job);
+  }
+
   private async step(fromOsEvent: boolean, checkIdle: boolean): Promise<EvaluationResult | null> {
     const first = this.host.getSession();
     if (!first || first.done) return null;

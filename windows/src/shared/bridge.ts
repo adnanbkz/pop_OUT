@@ -159,10 +159,14 @@ export const onPetWalk = (cb: (e: { walking: boolean; facing: 'left' | 'right' |
   on('pet-walk-state', cb);
 let previewShowId = 0;
 
-/** Shows a bubble and returns its id (pass it to dismissPetBubble to close only that bubble). */
+/**
+ * Shows a bubble and returns its id (pass it to dismissPetBubble to close only that bubble), or null
+ * if it could not be shown: whoever speaks has more to do afterwards. While the pet's window is still
+ * opening, Rust keeps the bubble for it.
+ */
 export async function showPetOverlay(payload: OverlayPayload): Promise<number | null> {
   if (isTauriEnv()) {
-    return invoke<number>('show_overlay', { payload });
+    return invoke<number>('show_overlay', { payload }).catch(() => null);
   }
   previewShowId += 1;
   previewSend('pop-show', { ...payload, showId: previewShowId });

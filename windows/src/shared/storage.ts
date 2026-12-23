@@ -33,17 +33,26 @@ export type StateRecovery = 'restoredBackup' | 'reset' | null;
 export interface LoadedPersistedState {
   state: PersistedState;
   recovery: StateRecovery;
+  /** The file has tasks or days too old to keep. They are not in `state`, but still on the disk. */
+  dropped?: boolean;
+}
+
+function readSaved(raw: string, defaults: PersistedState): { state: PersistedState; dropped: boolean } | null {
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+    const state = cleanState(parsed, defaults, Date.now());
+    const { tasks, history } = parsed as Record<string, unknown>;
+    const less = (now: unknown[] | undefined, saved: unknown) => Array.isArray(saved) && saved.length > (now?.length ?? 0);
+    return { state, dropped: less(state.tasks, tasks) || less(state.history, history) };
+  } catch {
+    return null;
+  }
 }
 
 /** Turn saved JSON into a full state, or null if it isn't usable (bad JSON or wrong shape). */
 export function parseSavedState(raw: string, defaults: PersistedState): PersistedState | null {
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
-    return cleanState(parsed, defaults, Date.now());
-  } catch {
-    return null;
-  }
+  return readSaved(raw, defaults)?.state ?? null;
 }
 
 export async function loadPersistedState(): Promise<LoadedPersistedState> {
@@ -53,8 +62,8 @@ export async function loadPersistedState(): Promise<LoadedPersistedState> {
       // Rust already checked the JSON, fell back to state.json.bak and moved a damaged file aside.
       const loaded = await invoke<{ json: string | null; recovery: StateRecovery }>('load_state');
       if (!loaded.json) return { state: defaults, recovery: loaded.recovery ?? null };
-      const state = parseSavedState(loaded.json, defaults);
-      return state ? { state, recovery: loaded.recovery ?? null } : { state: defaults, recovery: 'reset' };
+      const saved = readSaved(loaded.json, defaults);
+      return saved ? { ...saved, recovery: loaded.recovery ?? null } : { state: defaults, recovery: 'reset' };
     } catch {
       return { state: defaults, recovery: null };
     }
@@ -66,8 +75,8 @@ export async function loadPersistedState(): Promise<LoadedPersistedState> {
     return { state: defaults, recovery: null };
   }
   if (!raw) return { state: defaults, recovery: null };
-  const state = parseSavedState(raw, defaults);
-  if (state) return { state, recovery: null };
+  const saved = readSaved(raw, defaults);
+  if (saved) return { ...saved, recovery: null };
   // Keep the damaged copy aside instead of letting the next save overwrite it.
   try {
     localStorage.setItem(`${LOCAL_STORAGE_KEY}_corrupt_${Date.now()}`, raw);

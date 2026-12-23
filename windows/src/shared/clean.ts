@@ -3,7 +3,7 @@
 // else is lost with it.
 import { cleanRecentTasks, cleanTasks, withoutMissingPresets } from '../../../crates/popout-wasm/core.ts';
 import { cleanHotkeyMode } from './hotkeys.ts';
-import { validateManifest } from './pets.ts';
+import { validateManifest, withOwnIds } from './pets.ts';
 import type { DailyStat, PersistedState, Preset, Settings, StoredPet } from './types.ts';
 
 type Loose = Record<string, unknown>;
@@ -78,7 +78,6 @@ const MAX_IMAGE_SIDE = 65_535;
 
 function cleanPets(raw: unknown): StoredPet[] {
   if (!Array.isArray(raw)) return [];
-  const seen = new Set<string>();
   const pets: StoredPet[] = [];
   for (const p of raw as Array<Partial<StoredPet> | null>) {
     if (!isObject(p) || !isText(p.sheetUrl) || !p.sheetUrl.startsWith('data:image/')) continue;
@@ -90,15 +89,12 @@ function cleanPets(raw: unknown): StoredPet[] {
       const { frames } = (p.manifest ?? {}) as { frames?: unknown };
       const whole = typeof frames === 'number' && frames > 0 ? Math.max(1, Math.floor(frames)) : frames;
       const manifest = validateManifest({ ...(p.manifest as object), frames: whole }, MAX_IMAGE_SIDE);
-      const kept = id || manifest.id;
-      if (seen.has(kept)) continue;
-      seen.add(kept);
-      pets.push({ manifest: { ...manifest, id: kept }, sheetUrl: p.sheetUrl, builtin: false });
+      pets.push({ manifest: { ...manifest, id: id || manifest.id }, sheetUrl: p.sheetUrl, builtin: false });
     } catch {
       // Without a name or a grid it can't be drawn, and it would break every later import.
     }
   }
-  return pets;
+  return withOwnIds(pets);
 }
 
 function cleanHistory(raw: unknown): DailyStat[] {

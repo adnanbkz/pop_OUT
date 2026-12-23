@@ -1,4 +1,4 @@
-// The whole main window on each system: ui/app.ts as it is, a made-up page (page.ts) and a made-up
+// The whole main window on each system: ui/app.ts as it is, a made-up page (systems-page.ts) and a made-up
 // system that says what it can do, answers what the app asks and writes down what it is told.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -8,7 +8,7 @@ import { hotkeyCombo } from '../src/shared/hotkeys.ts';
 import { DICT, LANGUAGES, type Key } from '../src/shared/i18n.ts';
 import { wordsHere, WINDOWS, type PlatformInfo } from '../src/shared/platform.ts';
 import type { ActiveWindow, Sees } from '../src/shared/types.ts';
-import { body, happens, words, type Element } from './page.ts';
+import { body, happens, words, type Element } from './systems-page.ts';
 
 const LINUX: PlatformInfo = { ...WINDOWS, system: 'linux', networkBlock: false };
 const MACOS: PlatformInfo = { ...WINDOWS, system: 'macos', networkBlock: false, sees: 'apps' };
