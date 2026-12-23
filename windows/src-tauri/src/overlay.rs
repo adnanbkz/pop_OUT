@@ -610,12 +610,24 @@ fn apply_layout(
     }));
 
     if should_show {
-        let _ = win.show();
+        show_pet(&win);
     } else {
         let _ = win.hide();
     }
 
     Ok(layout)
+}
+
+/// Shows the pet and leaves the keyboard where it is: Tauri's `show` also gives it to the window, so
+/// after opening pop_OUT nobody could type a task before clicking. On the main thread, where `show`
+/// has done its work when it returns.
+fn show_pet(win: &tauri::WebviewWindow) {
+    let pet = win.clone();
+    let _ = win.run_on_main_thread(move || {
+        crate::platform::keep_keyboard(|| {
+            let _ = pet.show();
+        });
+    });
 }
 
 pub fn sync_desktop_pet(
@@ -854,7 +866,7 @@ pub fn show_overlay_bubble(
         width: compact_px.0,
         height: compact_px.1,
     }));
-    let _ = win.show();
+    show_pet(&win);
 
     let facing = if path.target.x < path.peek.x {
         "left".to_string()

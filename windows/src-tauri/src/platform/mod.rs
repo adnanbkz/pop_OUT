@@ -45,6 +45,18 @@ pub(crate) fn title_watch_pid(foreground_pid: u32, own_pid: u32) -> Option<u32> 
     (foreground_pid != 0 && foreground_pid != own_pid).then_some(foreground_pid)
 }
 
+/// The window in front when Windows reports a change: the one there `now`, or the `reported` one if
+/// there is none yet (0). They can differ: when the pet comes out Windows names it, although the app
+/// the person is using stays in front.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub(crate) fn window_in_front(reported: isize, now: isize) -> isize {
+    if now == 0 {
+        reported
+    } else {
+        now
+    }
+}
+
 /// Extract the executable file name (e.g. "Code.exe") from a full Windows or Unix path.
 pub fn basename_from_path(path: &str) -> String {
     path.rsplit(['\\', '/'])
@@ -282,6 +294,18 @@ pub fn open_folder(dir: &std::path::Path) -> Result<(), String> {
     }
 }
 
+/// Does `work` (showing the pet) and leaves the keyboard with the window that had it.
+pub fn keep_keyboard(work: impl FnOnce()) {
+    #[cfg(windows)]
+    {
+        win32::keep_keyboard(work);
+    }
+    #[cfg(not(windows))]
+    {
+        work();
+    }
+}
+
 /// Brings the last work window to the front. "same": it already is; "gone": it was closed;
 /// "refused": Windows did not allow it.
 pub fn return_to_work() -> &'static str {
@@ -377,6 +401,13 @@ mod tests {
         assert_eq!(title_watch_pid(4242, 100), Some(4242));
         assert_eq!(title_watch_pid(100, 100), None);
         assert_eq!(title_watch_pid(0, 100), None);
+    }
+
+    #[test]
+    fn news_about_another_window_does_not_hide_the_one_in_front() {
+        assert_eq!(window_in_front(1, 1), 1);
+        assert_eq!(window_in_front(1, 2), 2);
+        assert_eq!(window_in_front(1, 0), 1);
     }
 
     #[test]

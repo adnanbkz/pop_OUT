@@ -126,7 +126,7 @@ This policy covers every pop_OUT app: the browser extension, the Windows and Lin
 ## Things outside pop_OUT
 
 - **Stores.** The Chrome Web Store, Firefox Add-ons, Google Play and the App Store have their own privacy policies.
-- **Windows installer.** If your PC doesn't have Microsoft Edge WebView2, the installer downloads it from Microsoft. The app itself never goes online.
+- **Windows installer.** If your PC doesn't have Microsoft Edge WebView2, the installer downloads it from Microsoft. The app itself never goes online, and it starts WebView2 with its online checks and its own updates turned off.
 - **Your system.** Notifications are shown by your operating system, which may keep them in its notification list. Backups you make of your device (for example an iCloud backup of your iPhone, or a backup tool on your computer) can include pop_OUT's files, like any app's data.
 
 ## Deleting your data
@@ -271,7 +271,7 @@ Esta política cubre todas las apps de pop_OUT: la extensión del navegador, las
 ## Cosas fuera de pop_OUT
 
 - **Tiendas.** Chrome Web Store, Firefox Add-ons, Google Play y App Store tienen sus propias políticas de privacidad.
-- **Instalador de Windows.** Si tu PC no tiene Microsoft Edge WebView2, el instalador lo descarga de Microsoft. La app nunca se conecta a internet.
+- **Instalador de Windows.** Si tu PC no tiene Microsoft Edge WebView2, el instalador lo descarga de Microsoft. La app nunca se conecta a internet, y arranca WebView2 con sus comprobaciones en línea y sus propias actualizaciones desactivadas.
 - **Tu sistema.** Las notificaciones las muestra tu sistema operativo, que puede guardarlas en su lista de notificaciones. Las copias de seguridad que hagas de tu dispositivo (por ejemplo, la copia de tu iPhone en iCloud o una herramienta de copias en tu ordenador) pueden incluir los archivos de pop_OUT, como los de cualquier app.
 
 ## Borrar tus datos

@@ -15,8 +15,8 @@
 
 use super::shield::is_protected_process;
 use super::{
-    basename_from_path, notification_state_is_busy, now_millis, title_watch_pid, ActiveWindowInfo,
-    RunningAppInfo, SystemEvent,
+    basename_from_path, notification_state_is_busy, now_millis, title_watch_pid, window_in_front,
+    ActiveWindowInfo, RunningAppInfo, SystemEvent,
 };
 use std::cell::Cell;
 use std::ffi::OsString;
@@ -55,12 +55,13 @@ use windows_sys::Win32::UI::Shell::{SHQueryUserNotificationState, QUERY_USER_NOT
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DispatchMessageW, EnumWindows, GetForegroundWindow,
     GetMessageW, GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId, IsIconic,
-    IsWindow, IsWindowVisible, PostMessageW, PostThreadMessageW, RegisterClassW,
-    SetForegroundWindow, ShowWindow, TranslateMessage, EVENT_OBJECT_LOCATIONCHANGE,
+    IsWindow, IsWindowVisible, KillTimer, PostMessageW, PostThreadMessageW, RegisterClassW,
+    SetForegroundWindow, SetTimer, ShowWindow, TranslateMessage, EVENT_OBJECT_LOCATIONCHANGE,
     EVENT_OBJECT_NAMECHANGE, EVENT_SYSTEM_FOREGROUND, MSG, OBJID_CURSOR, OBJID_WINDOW,
     PBT_APMRESUMEAUTOMATIC, PBT_APMSUSPEND, SW_MINIMIZE, SW_RESTORE, WINEVENT_OUTOFCONTEXT,
     WINEVENT_SKIPOWNPROCESS, WM_APP, WM_CLOSE, WM_DISPLAYCHANGE, WM_HOTKEY, WM_POWERBROADCAST,
-    WM_QUERYENDSESSION, WM_WTSSESSION_CHANGE, WNDCLASSW, WS_OVERLAPPED, WTS_SESSION_UNLOCK,
+    WM_QUERYENDSESSION, WM_TIMER, WM_WTSSESSION_CHANGE, WNDCLASSW, WS_OVERLAPPED,
+    WTS_SESSION_UNLOCK,
 };
 
 const RUN_SUBKEY: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\Run";
@@ -73,6 +74,9 @@ static LAST_ALLOWED_HWND: AtomicIsize = AtomicIsize::new(0);
 static LAST_ALLOWED_PID: AtomicU32 = AtomicU32::new(0);
 /// Posted to the window-hook thread with the new foreground app's process id.
 const WM_APP_FOLLOW_TITLES: u32 = WM_APP + 2;
+/// After a change of window, look once more. When the front jumps back and forth, Windows can name a
+/// window well before it is really there (0.6 s, measured) and say nothing when it finally is.
+const LOOK_AGAIN_MS: u32 = 1000;
 
 thread_local! {
     // Live on the window-hook thread, which installs and moves the title hook.
@@ -247,6 +251,18 @@ fn bring_to_front(hwnd: HWND) -> bool {
     }
 }
 
+/// Does `work`; if one of our windows took the keyboard meanwhile, the window that had it gets it back.
+pub fn keep_keyboard(work: impl FnOnce()) {
+    unsafe {
+        let before = GetForegroundWindow();
+        work();
+        let now = GetForegroundWindow();
+        if !before.is_null() && now != before && window_pid(now) == std::process::id() {
+            SetForegroundWindow(before);
+        }
+    }
+}
+
 /// "Take me back": the last work window comes to the front. The other window is left as it is.
 pub fn return_to_work() -> &'static str {
     match last_work_window() {
@@ -300,7 +316,9 @@ unsafe extern "system" fn win_event_proc(
     if hwnd.is_null() {
         return;
     }
+    let mut hwnd = hwnd;
     if event == EVENT_SYSTEM_FOREGROUND {
+        hwnd = window_in_front(hwnd as isize, GetForegroundWindow() as isize) as HWND;
         // Move the title hook to the app now in front. Done from the message loop, not here,
         // so a hook is never removed from inside a callback.
         let mut pid: u32 = 0;
@@ -407,9 +425,23 @@ where
             }
 
             let mut msg: MSG = std::mem::zeroed();
+            let mut look_again = 0;
             while GetMessageW(&mut msg, null_mut(), 0, 0) > 0 {
                 if msg.hwnd.is_null() && msg.message == WM_APP_FOLLOW_TITLES {
                     follow_titles(msg.wParam as u32);
+                    look_again = SetTimer(null_mut(), look_again, LOOK_AGAIN_MS, None);
+                    continue;
+                }
+                if msg.hwnd.is_null() && msg.message == WM_TIMER {
+                    KillTimer(null_mut(), look_again);
+                    look_again = 0;
+                    let fg = GetForegroundWindow();
+                    if !fg.is_null() {
+                        follow_titles(window_pid(fg));
+                        if let Some(tx) = EVENT_TX.get() {
+                            let _ = tx.send(inspect_hwnd(fg));
+                        }
+                    }
                     continue;
                 }
                 TranslateMessage(&msg);

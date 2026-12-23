@@ -20,7 +20,8 @@
         "decorations": false,
         "shadow": true,
         "center": true,
-        "visible": false
+        "visible": false,
+        "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required --disable-component-update"
       },
       {
         "label": "overlay",
@@ -35,7 +36,8 @@
         "skipTaskbar": true,
         "resizable": false,
         "focus": false,
-        "visible": false
+        "visible": false,
+        "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required --disable-component-update"
       }
     ],
     "security": {
