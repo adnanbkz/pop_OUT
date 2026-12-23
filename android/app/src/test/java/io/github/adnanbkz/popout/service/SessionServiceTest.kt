@@ -17,14 +17,15 @@ import io.github.adnanbkz.popout.core.Confirmations
 import io.github.adnanbkz.popout.core.FocusEngine
 import io.github.adnanbkz.popout.core.TickEffect
 import io.github.adnanbkz.popout.core.TimePoint
+import io.github.adnanbkz.popout.core.voice.PetEvent
 import io.github.adnanbkz.popout.data.LocalStore
 import io.github.adnanbkz.popout.data.StateCodec
-import io.github.adnanbkz.popout.model.Mood
-import io.github.adnanbkz.popout.model.OverlayMessage
+import io.github.adnanbkz.popout.model.PetAnswer
 import io.github.adnanbkz.popout.model.SessionSummary
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -75,11 +76,11 @@ class SessionServiceTest {
         val service = send(null, FocusSessionService.ACTION_END_TAP)
         shadowOf(Looper.getMainLooper()).idle()
         assertTrue(AppRuntime.session.value.active)
-        assertEquals(listOf("5m Break", "Tap again to end"), sessionButtons())
+        assertEquals(listOf("5 min break", "Tap again to stop"), sessionButtons())
 
-        // No second tap: the button goes back to "End Session" by itself.
+        // No second tap: the button goes back to "I’m stopping" by itself.
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(Confirmations.NOTIFICATION_END_WINDOW_MS))
-        assertEquals(listOf("5m Break", "End Session"), sessionButtons())
+        assertEquals(listOf("5 min break", "I’m stopping"), sessionButtons())
         assertTrue(AppRuntime.session.value.active)
         service.destroy()
     }
@@ -121,9 +122,9 @@ class SessionServiceTest {
         clock = TimePoint(clock.wallMs + 300_000L, alarm.triggerAtMs)
         alarm.onAlarmListener!!.onAlarm()
         val notice = shadowOf(nm).getNotification(FocusSessionService.NOTIF_ID_NUDGE)
-        assertEquals("Break's over", notice.extras.getString(Notification.EXTRA_TITLE))
+        assertEquals("The break is over", notice.extras.getString(Notification.EXTRA_TITLE))
         assertEquals(0L, AppRuntime.session.value.breakUntilElapsedMs)
-        assertEquals(listOf("5m Break", "End Session"), sessionButtons())
+        assertEquals(listOf("5 min break", "I’m stopping"), sessionButtons())
         service.destroy()
     }
 
@@ -139,6 +140,52 @@ class SessionServiceTest {
         await { alarms.scheduledAlarms.size == 1 }
         service.destroy()
         assertTrue(alarms.scheduledAlarms.isEmpty())
+    }
+
+    @Test
+    fun aPauseWithoutAnEndSetsNoAlarm() {
+        // Review P0: an open pause is saved as "until Long.MAX_VALUE", which is no moment to wake a phone.
+        val alarms = shadowOf(context.getSystemService(AlarmManager::class.java))
+        val service = send(null, FocusSessionService.ACTION_BREAK)
+        await { alarms.scheduledAlarms.size == 1 }
+        AppRuntime.takeBreak(null)
+        await { AppRuntime.session.value.isPaused }
+        await { alarms.scheduledAlarms.isEmpty() }
+        // The kind with a listener, the one that needs no permission on Android 12 and later.
+        send(service, FocusSessionService.ACTION_BREAK)
+        await { alarms.scheduledAlarms.size == 1 }
+        assertNull(alarms.scheduledAlarms.single().operation)
+        service.destroy()
+    }
+
+    @Test
+    fun anAnswerOnAReminderDoesWhatItSays() {
+        val answer = Intent(context, FocusSessionService::class.java).setAction(FocusSessionService.ACTION_ANSWER)
+            .putExtra(FocusSessionService.EXTRA_ANSWER, PetAnswer.FIVE_MINUTES.name)
+        val service = Robolectric.buildService(FocusSessionService::class.java, answer).create().startCommand(0, 1)
+        await { AppRuntime.session.value.breakUntilElapsedMs > 0L }
+        val back = Intent(answer).putExtra(FocusSessionService.EXTRA_ANSWER, PetAnswer.CARRY_ON.name)
+        service.withIntent(back).startCommand(0, 2)
+        await { AppRuntime.session.value.breakUntilElapsedMs == 0L }
+        // Something that isn't an answer changes nothing.
+        service.withIntent(Intent(answer).putExtra(FocusSessionService.EXTRA_ANSWER, "SELL_EVERYTHING")).startCommand(0, 3)
+        assertTrue(AppRuntime.session.value.active)
+        service.destroy()
+    }
+
+    @Test
+    fun justThisOnceLetsThemInAndTakesThemThere() {
+        val game = "com.example.game"
+        val door = android.content.ComponentName(game, "$game.Main")
+        shadowOf(context.packageManager).apply {
+            installPackage(android.content.pm.PackageInfo().apply { packageName = game })
+            addActivityIfNotPresent(door)
+            addIntentFilterForActivity(door, android.content.IntentFilter(Intent.ACTION_MAIN).apply { addCategory(Intent.CATEGORY_LAUNCHER) })
+        }
+        AppRuntime.petSays(PetEvent.Blocked("Game", game))
+        AppRuntime.answer(PetAnswer.JUST_ONCE)
+        await { AppRuntime.session.value.allowOncePkg == game }
+        assertEquals(door, shadowOf(context as Application).nextStartedActivity.component)
     }
 
     private fun await(done: () -> Boolean) {
@@ -177,11 +224,10 @@ class SessionServiceTest {
 
     @Test
     fun theEndOfASessionHasItsOwnNoticeSoClearingNudgesKeepsIt() {
-        val msg = OverlayMessage(Mood.HAPPY, "Done", "25 min")
         val summary = SessionSummary("Essay", "code", 1500, 1500, 0, 0, 0L, reachedGoal = true)
-        assertEquals(FocusSessionService.NOTIF_ID_DONE, FocusSessionService.noticeIdFor(TickEffect.SessionCompleted(summary, msg)))
-        assertEquals(FocusSessionService.NOTIF_ID_NUDGE, FocusSessionService.noticeIdFor(TickEffect.EnforceAppShield("com.google.android.youtube", "YouTube", msg)))
-        assertEquals(FocusSessionService.NOTIF_ID_NUDGE, FocusSessionService.noticeIdFor(TickEffect.ShowOverlay(msg)))
+        assertEquals(FocusSessionService.NOTIF_ID_DONE, FocusSessionService.noticeIdFor(TickEffect.SessionCompleted(summary)))
+        assertEquals(FocusSessionService.NOTIF_ID_NUDGE, FocusSessionService.noticeIdFor(TickEffect.EnforceAppShield("com.google.android.youtube", "YouTube", PetEvent.Blocked("YouTube", "com.google.android.youtube"))))
+        assertEquals(FocusSessionService.NOTIF_ID_NUDGE, FocusSessionService.noticeIdFor(TickEffect.Say(PetEvent.Back(leftMin = 10))))
     }
 
     private fun postNotice(id: Int) {

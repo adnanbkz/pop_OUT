@@ -1,63 +1,62 @@
 package io.github.adnanbkz.popout.service
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.SystemClock
 import androidx.annotation.VisibleForTesting
-import io.github.adnanbkz.popout.MainActivity
 import io.github.adnanbkz.popout.core.AppCatalog
-import io.github.adnanbkz.popout.core.CompanionBrain
+import io.github.adnanbkz.popout.core.DayTasks
 import io.github.adnanbkz.popout.core.FocusEngine
+import io.github.adnanbkz.popout.core.FocusHistory
 import io.github.adnanbkz.popout.core.I18n
-import io.github.adnanbkz.popout.core.NetworkCut
-import io.github.adnanbkz.popout.core.ForegroundChange
 import io.github.adnanbkz.popout.core.LanguageResolver
+import io.github.adnanbkz.popout.core.NetworkCut
 import io.github.adnanbkz.popout.core.PresetRules
+import io.github.adnanbkz.popout.core.SessionHonesty
 import io.github.adnanbkz.popout.core.ShieldPlanner
-import io.github.adnanbkz.popout.core.ShieldValidator
 import io.github.adnanbkz.popout.core.SpriteKind
 import io.github.adnanbkz.popout.core.TickEffect
 import io.github.adnanbkz.popout.core.TickResult
 import io.github.adnanbkz.popout.core.TimePoint
+import io.github.adnanbkz.popout.core.pets.Pet
+import io.github.adnanbkz.popout.core.voice.Brain
+import io.github.adnanbkz.popout.core.voice.PetEvent
 import io.github.adnanbkz.popout.data.LatestOnlyWriter
 import io.github.adnanbkz.popout.data.LocalStore
-import io.github.adnanbkz.popout.data.SpriteImporter
-import io.github.adnanbkz.popout.data.SpritePreparation
-import io.github.adnanbkz.popout.model.AppThemeMode
-import io.github.adnanbkz.popout.model.BlockMode
+import io.github.adnanbkz.popout.data.PetLibrary
+import io.github.adnanbkz.popout.model.AppCategory
+import io.github.adnanbkz.popout.model.CustomPet
+import io.github.adnanbkz.popout.model.FinishAnswer
 import io.github.adnanbkz.popout.model.FocusSession
 import io.github.adnanbkz.popout.model.Lang
-import io.github.adnanbkz.popout.model.Mood
-import io.github.adnanbkz.popout.model.OverlayMessage
 import io.github.adnanbkz.popout.model.PersistedState
-import io.github.adnanbkz.popout.model.PetDescriptor
-import io.github.adnanbkz.popout.model.PetSize
+import io.github.adnanbkz.popout.model.PetAnswer
+import io.github.adnanbkz.popout.model.PetMessage
 import io.github.adnanbkz.popout.model.Preset
 import io.github.adnanbkz.popout.model.Settings
 import java.time.LocalDate
-import kotlinx.coroutines.CancellationException
+import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asExecutor
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import java.io.File
-import java.util.UUID
 
 /**
- * Process-wide reactive runtime connecting Compose UI, LocalStore,
- * FocusSessionService, FloatingPetOverlay, and FocusShieldVpnService.
+ * The state of the app and everything that can be done with it. The screens, the session service,
+ * the floating pet and the network shield all talk to each other through here. What each part does
+ * on its own lives in [PetStage], [SpriteImports], [AppWindowReader] and the pure rules in core.
  */
+// The only contexts kept here (in the store and the stage) are the application's, which live as long as this does.
+@SuppressLint("StaticFieldLeak")
 object AppRuntime {
 
     // One background lane for disk writes, so saves always land in order.
@@ -69,21 +68,29 @@ object AppRuntime {
     private var store: LocalStore? = null
     private var writer: LatestOnlyWriter<PersistedState>? = null
     private var appContext: Context? = null
-    private var overlay: FloatingPetOverlay? = null
     private var initialized = false
     private var lastDiskFlushElapsedMs: Long = 0L
     private var bootCount: Int = -1
     private var restoredSessionPending = false
 
-    // Cached Usage Access check; refreshed when the session (re)starts watching and on resume.
-    @Volatile
-    private var trackingAllowed = false
+    /** The pets and their words. */
+    lateinit var library: PetLibrary
+        private set
+    private lateinit var brain: Brain
+
+    private val windows = AppWindowReader()
 
     /** What the network shield was last told to cut; null when it was told to stay down. */
     private var networkCut: NetworkCut? = null
 
+    /** The app for the task where the person was last, for "Take me back". Only in memory. */
+    private var lastWorkPkg: String? = null
+
     /** Never save the running session less often than this, so a crash loses at most this much. */
     private const val SESSION_SAVE_EVERY_MS = 60_000L
+
+    /** After this long, asking whether yesterday's task was finished makes no sense any more. */
+    private const val ASK_UNTIL_MS = 24 * 60 * 60_000L
 
     private val _state = MutableStateFlow(PersistedState(presets = AppCatalog.defaultPresets()))
     val state: StateFlow<PersistedState> = _state.asStateFlow()
@@ -91,64 +98,87 @@ object AppRuntime {
     private val _session = MutableStateFlow(FocusSession())
     val session: StateFlow<FocusSession> = _session.asStateFlow()
 
-    private val _overlayMessage = MutableStateFlow<OverlayMessage?>(null)
-    val overlayMessage: StateFlow<OverlayMessage?> = _overlayMessage.asStateFlow()
-
-    private val _overlayPreviewActive = MutableStateFlow(false)
-    val overlayPreviewActive: StateFlow<Boolean> = _overlayPreviewActive.asStateFlow()
-
-    // A picked picture on its way to becoming a custom pet (shown as a preview before saving).
-    private val _spriteImport = MutableStateFlow<SpriteImportState?>(null)
-    val spriteImport: StateFlow<SpriteImportState?> = _spriteImport.asStateFlow()
-    private var spriteImportJob: Job? = null
-
-    // Takes the floating pet off screen once the celebration or the preview is over.
-    private val overlayAutoHide = OverlayAutoHide(
-        timer = { delayMs, action ->
-            val job = mainScope.launch {
-                delay(delayMs)
-                action()
-            }
-            val cancel: () -> Unit = { job.cancel() }
-            cancel
-        },
-        sessionActive = { _session.value.active },
-        hide = {
-            _overlayPreviewActive.value = false
-            hideOverlay()
-        }
+    private val stage: PetStage = PetStage(
+        scope = mainScope,
+        session = { _session.value },
+        settings = { _state.value.settings },
+        pet = { activePet() },
+        nowElapsedMs = { now().elapsedMs },
+        clockStopped = { clockStopped() },
+        profileName = { profileName() },
+        onAnswer = ::answer,
+        onPat = ::patFloatingPet,
+        onMoved = { x, y -> updatePersisted { it.copy(settings = it.settings.copy(floatingPetX = x, floatingPetY = y)) } }
     )
+
+    /** What the pet is saying now, inside the app and out. */
+    val message: StateFlow<PetMessage?> = stage.message
+
+    private val imports = SpriteImports(mainScope)
+
+    /** A picked picture on its way to becoming a pet. */
+    val spriteImport: StateFlow<SpriteImportState?> = imports.state
+
+    // --- Starting up ---
 
     @Synchronized
     fun ensureInit(context: Context) {
         if (initialized) return
         val appCtx = context.applicationContext
         appContext = appCtx
+        stage.attach(appCtx)
         val localStore = LocalStore(appCtx)
         store = localStore
         writer = LatestOnlyWriter(diskExecutor, localStore::save)
+        library = PetLibrary(appCtx)
+        brain = Brain(library::linesOf)
         bootCount = ForegroundTracker.bootCount(appCtx)
-        trackingAllowed = PermissionsHelper.hasUsageStatsPermission(appCtx)
+        windows.refreshPermission(appCtx)
         val loaded = localStore.load(today())
         // Follow the phone's language (or Android's per-app setting) from the very first screen.
         val synced = loaded.copy(settings = languageSynced(appCtx, loaded.settings), runningSession = null)
         _state.value = synced
         // A session that was running when the app was killed (or the phone restarted) carries on.
-        loaded.runningSession?.takeIf { it.active }?.let { saved ->
+        val saved = loaded.runningSession?.takeIf { it.active }
+        if (saved != null) {
             val now = now()
             val sameBoot = FocusEngine.isSameBoot(saved, now, bootCount)
             _session.value = FocusEngine.restoreSession(saved, now, sameBoot)
             restoredSessionPending = true
+        } else {
+            askAgainIfFinished(loaded)
         }
         // Only after the session is back: a save also writes the running session, so saving the
         // new language before this point wrote "no session" and could lose it.
         if (synced.settings != loaded.settings) persistNow()
         initialized = true
+        mainScope.launch(Dispatchers.IO) { library.warmUp(synced.settings.lang) }
+    }
+
+    /** The app was closed before "Did you finish it?" was answered: the question is still there. */
+    private fun askAgainIfFinished(loaded: PersistedState) {
+        val summary = loaded.lastSessionSummary ?: return
+        if (summary.answer != FinishAnswer.PENDING || now().wallMs - summary.completedAtMs !in 0..ASK_UNTIL_MS) return
+        _session.value = FocusSession(
+            task = summary.task,
+            presetId = summary.presetId,
+            durationSec = summary.goalSec,
+            focusedSec = summary.focusedSec,
+            taskId = summary.taskId,
+            completed = true,
+            completedSummary = summary
+        )
     }
 
     /** Today's date, for the kept focus history. Tests move it forward. */
     @VisibleForTesting
     internal var today: () -> LocalDate = { LocalDate.now() }
+
+    /** The phone's two clocks. Tests set them, to play a session through minutes in an instant. */
+    @VisibleForTesting
+    internal var clock: () -> TimePoint = { TimePoint(System.currentTimeMillis(), SystemClock.elapsedRealtime()) }
+
+    fun now(): TimePoint = clock()
 
     /** Tests only: forget everything, as if the process had just started. */
     @VisibleForTesting
@@ -161,35 +191,23 @@ object AppRuntime {
         appContext = null
         restoredSessionPending = false
         networkCut = null
+        lastWorkPkg = null
         _state.value = PersistedState(presets = AppCatalog.defaultPresets())
         _session.value = FocusSession()
-        _overlayMessage.value = null
-        spriteImportJob?.cancel()
-        spriteImportJob = null
-        _spriteImport.value = null
+        stage.reset()
+        imports.cancel()
     }
 
     /** Tests only: show the preview of [sheet], as if a picked picture had just been read. */
     @VisibleForTesting
-    internal fun previewSpriteForTest(sheet: Bitmap, kind: SpriteKind) {
-        _spriteImport.value = SpriteImportState.Preview(sheet, kind)
-    }
+    internal fun previewSpriteForTest(sheet: Bitmap, kind: SpriteKind) = imports.previewForTest(sheet, kind)
 
     /** Tests only: the import's background work, to wait for it. */
     @VisibleForTesting
-    internal val spriteImportJobForTest: Job? get() = spriteImportJob
-
-    /** The phone's two clocks. Tests set them, to play a session through minutes in an instant. */
-    @VisibleForTesting
-    internal var clock: () -> TimePoint = { TimePoint(System.currentTimeMillis(), SystemClock.elapsedRealtime()) }
-
-    fun now(): TimePoint = clock()
+    internal val spriteImportJobForTest: Job? get() = imports.job
 
     /** Re-checks Usage Access (one quick system call); done when watching (re)starts, not every tick. */
-    fun refreshTrackingPermission(context: Context): Boolean {
-        trackingAllowed = PermissionsHelper.hasUsageStatsPermission(context)
-        return trackingAllowed
-    }
+    fun refreshTrackingPermission(context: Context): Boolean = windows.refreshPermission(context)
 
     /**
      * After the app was killed mid-session: bring back the session service, the network shield and
@@ -201,35 +219,27 @@ object AppRuntime {
         restoredSessionPending = false
         if (!_session.value.active) return
         if (startService) FocusSessionService.start(context)
-        overlayAutoHide.onSessionStarted()
         syncNetworkShield(context, force = true)
-        if (_state.value.settings.floatingPetEnabled && PermissionsHelper.hasOverlayPermission(context)) {
-            showOverlayForCurrentState(Mood.IDLE)
-        }
+        stage.onSessionStarted()
         persistNow()
     }
 
-    fun allPets(st: PersistedState = _state.value): List<PetDescriptor> =
-        AppCatalog.builtInPets + st.customPets
+    /** pop_OUT came to the screen, or left it. */
+    fun onAppVisible(visible: Boolean) = stage.onAppVisible(visible)
 
-    fun activePet(st: PersistedState = _state.value): PetDescriptor =
-        allPets(st).firstOrNull { it.id == st.settings.petId } ?: AppCatalog.builtInPets.first()
+    internal val appInFront: Boolean get() = stage.appInFront
 
-    fun activePreset(st: PersistedState = _state.value): Preset =
-        st.presets.firstOrNull { it.id == st.activePresetId } ?: st.presets.first()
+    /** It is turned on, and the person hasn't sent it away for this session. */
+    internal val petMayComeOut: Boolean get() = stage.mayComeOut
 
-    /** The profile the running session enforces (not necessarily the one selected in the UI). */
-    fun sessionPreset(st: PersistedState = _state.value, s: FocusSession = _session.value): Preset =
-        PresetRules.sessionPreset(st, s)
+    /** What opens the app where the person was working, for a notification's button. */
+    internal fun wayBack(context: Context): Intent = PermissionsHelper.wayBack(context, lastWorkPkg)
 
-    fun customSpriteFile(pet: PetDescriptor): File? {
-        val fileName = pet.customFileName ?: return null
-        return store?.customSpriteFile(fileName)
-    }
+    // --- Saving ---
 
-    private fun updatePersisted(flushNow: Boolean = true, transform: (PersistedState) -> PersistedState) {
+    private fun updatePersisted(transform: (PersistedState) -> PersistedState) {
         _state.update(transform)
-        if (flushNow) persistNow()
+        persistNow()
     }
 
     fun flushPersistedState() = persistNow()
@@ -241,9 +251,11 @@ object AppRuntime {
         writer?.submit(_state.value.copy(runningSession = running))
     }
 
+    // --- Settings and language ---
+
     fun updateSettings(transform: (Settings) -> Settings) {
-        updatePersisted(flushNow = true) { it.copy(settings = transform(it.settings)) }
-        refreshOverlayIfVisible()
+        updatePersisted { it.copy(settings = transform(it.settings)) }
+        stage.refresh()
     }
 
     private fun languageSynced(context: Context, settings: Settings): Settings =
@@ -262,18 +274,6 @@ object AppRuntime {
         if (after.lang != before.lang) onLanguageChanged(context.applicationContext)
     }
 
-    /**
-     * pop_OUT came to the screen: delete days that fell out of the kept focus history. Android can
-     * keep the app's process alive for days, so doing this only at start-up wasn't enough to keep
-     * the promise. Cheap (at most 90 dates to check), and it saves only when a day went.
-     */
-    fun pruneHistory() {
-        val date = today()
-        val stats = _state.value.stats
-        if (FocusEngine.pruneStats(stats, date) === stats) return
-        updatePersisted(flushNow = true) { it.copy(stats = FocusEngine.pruneStats(it.stats, date)) }
-    }
-
     /** The user picked a language in the app; null means "follow the phone". */
     fun setLanguage(choice: Lang?) {
         val ctx = appContext ?: return
@@ -287,234 +287,341 @@ object AppRuntime {
 
     /** Text Android shows for pop_OUT outside the app follows the new language too. */
     private fun onLanguageChanged(context: Context) {
+        stage.hush()
         FocusSessionService.ensureChannels(context)
         if (_session.value.active) FocusSessionService.nudgeWake(context)
     }
 
-    fun setTheme(theme: AppThemeMode) = updateSettings { it.copy(theme = theme) }
+    // --- Pets ---
 
-    fun setPet(petId: String) = updateSettings { it.copy(petId = petId) }
+    /** The pets of the person first, then the ones that come with the app. */
+    fun allPets(st: PersistedState = _state.value): List<Pet> = st.customPets.mapNotNull(::broughtPet) + library.book.pets
 
-    fun setFloatingPetEnabled(enabled: Boolean) {
-        updateSettings { it.copy(floatingPetEnabled = enabled) }
-        if (!enabled) {
-            overlayAutoHide.cancel()
-            _overlayPreviewActive.value = false
-            hideOverlay()
-        } else if (_session.value.active) {
-            showOverlayForCurrentState(Mood.IDLE)
+    fun activePet(st: PersistedState = _state.value): Pet =
+        library.book.find(st.settings.petId)
+            ?: st.customPets.firstOrNull { it.id == st.settings.petId }?.let(::broughtPet)
+            ?: library.book.first
+
+    private fun broughtPet(pet: CustomPet): Pet? =
+        store?.customSpriteFile(pet.fileName)?.let { Pet.imported(pet, it.path) }
+
+    fun setPet(petId: String) {
+        stage.hush()
+        updateSettings { it.copy(petId = petId) }
+    }
+
+    /** Takes a pet the person brought off the phone, picture included. */
+    fun removeCustomPet(petId: String) {
+        val pet = _state.value.customPets.firstOrNull { it.id == petId } ?: return
+        updatePersisted { st ->
+            st.copy(
+                customPets = st.customPets - pet,
+                settings = if (st.settings.petId == petId) st.settings.copy(petId = library.book.first.id) else st.settings
+            )
+        }
+        stage.refresh()
+        val localStore = store ?: return
+        diskExecutor.execute { localStore.deleteCustomSprite(pet.fileName) }
+    }
+
+    /** Reads a picked picture in the background and shows it; nothing is saved until the person agrees. */
+    fun beginSpriteImport(context: Context, uri: Uri) = imports.begin(context, uri)
+
+    fun confirmSpriteImport(name: String) {
+        imports.confirm(store ?: return, name) { pet ->
+            updatePersisted { st ->
+                st.copy(customPets = st.customPets + pet, settings = st.settings.copy(petId = pet.id))
+            }
+            stage.refresh()
         }
     }
 
-    fun setFloatingPetSize(size: PetSize) = updateSettings { it.copy(floatingPetSize = size) }
+    fun cancelSpriteImport() = imports.cancel()
 
-    fun setActivePreset(presetId: String) {
-        updatePersisted(flushNow = true) { st ->
-            if (st.presets.any { it.id == presetId }) st.copy(activePresetId = presetId) else st
+    // --- What the pet says ---
+
+    private fun wordsFor(event: PetEvent): PetMessage {
+        val st = _state.value
+        val scene = Brain.Scene(
+            lang = st.settings.lang,
+            task = _session.value.task,
+            voice = activePet(st).voice,
+            tone = st.settings.tone,
+            profile = profileName()
+        )
+        return brain.react(event, scene, now().wallMs)
+    }
+
+    /** A line for the screens, which choose for themselves how long to show it. */
+    fun lineFor(event: PetEvent): String = wordsFor(event).text
+
+    fun petSays(event: PetEvent) = stage.say(wordsFor(event))
+
+    /** Hello from the pet over the other apps, to see how it looks there. False without the permission. */
+    fun tryFloatingPet(context: Context): Boolean {
+        ensureInit(context)
+        if (!PermissionsHelper.hasOverlayPermission(context)) return false
+        stage.showPreview(wordsFor(PetEvent.Test(I18n.t(_state.value.settings.lang, "thisAppFallback"))))
+        return true
+    }
+
+    private fun patFloatingPet() = stage.openMenu(wordsFor(PetEvent.Pat))
+
+    /** The overlay permission was just given, or taken away. */
+    fun showPetIfMissing() = stage.refresh()
+
+    fun profileName(): String = AppCatalog.profileName(sessionPreset(), _state.value.settings.lang)
+
+    /** The person answered the pet, in the app, on its bubble or on a notification. */
+    fun answer(answer: PetAnswer) {
+        val ctx = appContext ?: return
+        val pkg = stage.message.value?.pkg ?: _session.value.detour.pkg
+        when (answer) {
+            PetAnswer.TAKE_ME_BACK -> {
+                stage.hush()
+                PermissionsHelper.openApp(ctx, lastWorkPkg)
+            }
+            PetAnswer.FIVE_MINUTES, PetAnswer.BREAK -> takeBreak(5)
+            PetAnswer.FOR_THE_TASK -> pkg?.let(::allowForSession)
+            PetAnswer.JUST_ONCE -> if (pkg != null) {
+                allowOnce(pkg)
+                // The lock brought them here: saying yes takes them where they were going.
+                if (_session.value.currentPkg != pkg) PermissionsHelper.openApp(ctx, pkg)
+            }
+            PetAnswer.ALWAYS_ALLOW -> pkg?.let(::alwaysAllow)
+            PetAnswer.CARRY_ON -> endBreak()
+            PetAnswer.STAY_PAUSED -> stage.hush()
+            PetAnswer.STOP -> stopFocusSession(ctx)
+            PetAnswer.OPEN_APP -> {
+                stage.hush()
+                PermissionsHelper.openApp(ctx, null)
+            }
+            PetAnswer.HIDE_PET -> stage.hideForSession()
         }
+        FocusSessionService.clearNudgeNotice(ctx)
+    }
+
+    // --- Tasks of the day ---
+
+    private fun todayKey(): String = today().toString()
+
+    fun tasksToday(st: PersistedState = _state.value) =
+        DayTasks.listFor(st.tasks, todayKey()) { FocusHistory.dateKeyFor(it) }
+
+    /** False when the list is full. */
+    fun addTask(text: String): Boolean {
+        val added = DayTasks.add(_state.value.tasks, UUID.randomUUID().toString(), text, todayKey()) ?: return false
+        updatePersisted { it.copy(tasks = added.tasks) }
+        return true
+    }
+
+    fun setTaskDone(id: String, done: Boolean) =
+        updatePersisted { it.copy(tasks = DayTasks.setDone(it.tasks, id, done, now().wallMs)) }
+
+    fun removeTask(id: String) = updatePersisted { it.copy(tasks = DayTasks.remove(it.tasks, id)) }
+
+    // --- Profiles ---
+
+    fun activePreset(st: PersistedState = _state.value): Preset =
+        st.presets.firstOrNull { it.id == st.activePresetId } ?: st.presets.first()
+
+    /** The profile the running session enforces (not necessarily the one selected in the UI). */
+    fun sessionPreset(st: PersistedState = _state.value, s: FocusSession = _session.value): Preset =
+        PresetRules.sessionPreset(st, s)
+
+    fun setActivePreset(presetId: String) = updatePersisted { st ->
+        if (st.presets.any { it.id == presetId }) st.copy(activePresetId = presetId) else st
     }
 
     fun updatePreset(presetId: String, transform: (Preset) -> Preset) {
-        updatePersisted(flushNow = true) { st ->
-            st.copy(presets = st.presets.map { if (it.id == presetId) transform(it) else it })
-        }
-        val curSession = _session.value
-        val ctx = appContext
-        if (curSession.active && curSession.presetId == presetId && ctx != null) {
-            syncNetworkShield(ctx)
-        }
+        updatePersisted { st -> st.copy(presets = st.presets.map { if (it.id == presetId) transform(it) else it }) }
+        val running = _session.value
+        if (running.active && running.presetId == presetId) appContext?.let { syncNetworkShield(it) }
     }
 
-    fun createPreset(name: String, iconKey: String, accentHex: Long): Preset {
-        val cleanName = name.trim().ifEmpty { "Focus" }.take(20)
-        val preset = Preset(
-            id = "custom_${UUID.randomUUID().toString().take(8)}",
-            name = cleanName,
-            iconKey = iconKey,
-            accentHex = accentHex,
-            allowApps = emptyList(),
-            distractApps = listOf("com.google.android.youtube", "com.instagram.android"),
-            blockApps = listOf("com.zhiliaoapp.musically"),
-            blockIps = emptyList(),
-            blockMode = BlockMode.SOFT_APP
-        )
-        updatePersisted(flushNow = true) { st ->
-            st.copy(presets = st.presets + preset, activePresetId = preset.id)
-        }
+    fun createPreset(name: String): Preset {
+        val preset = AppCatalog.newPreset("custom_${UUID.randomUUID().toString().take(8)}", name)
+        updatePersisted { st -> st.copy(presets = st.presets + preset, activePresetId = preset.id) }
         return preset
     }
 
     /** Deletes a profile, except the one the running session uses (see PresetRules). */
-    fun deletePreset(presetId: String) {
-        updatePersisted(flushNow = true) { st -> PresetRules.delete(st, presetId, _session.value) }
-    }
+    fun deletePreset(presetId: String) = updatePersisted { st -> PresetRules.delete(st, presetId, _session.value) }
+
+    // --- The diary ---
 
     /**
-     * Reads a picked picture in the background and shows a preview; nothing is saved until the
-     * user confirms. (It used to decode the full picture on the main thread and save it at once.)
+     * pop_OUT came to the screen: delete days that fell out of the kept focus history. Android can
+     * keep the app's process alive for days, so doing this only at start-up wasn't enough to keep
+     * the promise. Cheap (at most 90 dates to check), and it saves only when a day went.
      */
-    fun beginSpriteImport(context: Context, uri: Uri) {
-        val resolver = context.applicationContext.contentResolver
-        spriteImportJob?.cancel()
-        _spriteImport.value = SpriteImportState.Working
-        spriteImportJob = mainScope.launch {
-            val prepared = withContext(Dispatchers.IO) {
-                SpriteImporter.prepare(open = { resolver.openInputStream(uri) })
-            }
-            _spriteImport.value = when (prepared) {
-                is SpritePreparation.Ready -> SpriteImportState.Preview(prepared.sheet, prepared.kind)
-                is SpritePreparation.Failed -> SpriteImportState.Failed(prepared.reasonKey)
-            }
-        }
-    }
-
-    fun confirmSpriteImport(name: String) {
-        val preview = _spriteImport.value as? SpriteImportState.Preview ?: return
-        val localStore = store ?: return
-        // The dialog offers no Cancel while saving (see SpriteImportState.Saving).
-        _spriteImport.value = SpriteImportState.Saving
-        spriteImportJob = mainScope.launch {
-            var written: PetDescriptor? = null
-            try {
-                withContext(Dispatchers.IO) { written = localStore.saveCustomSprite(preview.sheet, name) }
-            } catch (e: CancellationException) {
-                // Cancelled anyway (for example by a new import). The write can't stop halfway, so
-                // it has finished by now; no pet will point to that picture, so it must not stay.
-                written?.customFileName?.let { file ->
-                    withContext(NonCancellable + Dispatchers.IO) { localStore.deleteCustomSprite(file) }
-                }
-                throw e
-            }
-            val created = written
-            if (created == null) {
-                _spriteImport.value = SpriteImportState.Failed(SpriteImportState.ERR_SAVE)
-                return@launch
-            }
-            updatePersisted(flushNow = true) { st ->
-                st.copy(
-                    customPets = st.customPets + created,
-                    settings = st.settings.copy(petId = created.id)
-                )
-            }
-            refreshOverlayIfVisible()
-            _spriteImport.value = null
-        }
+    fun pruneHistory() {
+        val date = today()
+        val stats = _state.value.stats
+        if (FocusHistory.pruneStats(stats, date) === stats) return
+        updatePersisted { it.copy(stats = FocusHistory.pruneStats(it.stats, date)) }
     }
 
     /**
-     * Settings → "Delete focus history". Profiles, pets and settings stay. [done] is called on the
-     * main thread once the deletion has reached the disk (true) or the write failed (false), so the
-     * screen never says "deleted" while the old file still holds the history.
+     * "Delete my diary". Profiles, pets, settings and tasks still to do stay. [done] is called on
+     * the main thread once the deletion has reached the disk (true) or the write failed (false), so
+     * the screen never says "deleted" while the old file still holds the history.
      */
     fun deleteHistory(done: (Boolean) -> Unit = {}) {
-        updatePersisted(flushNow = true) { FocusEngine.withoutHistory(it) }
-        // A finished session's card on the Focus screen and the end-of-session notice repeat the
-        // last summary (task and minutes), so they go too. A running session is left alone.
-        if (_session.value.completedSummary != null) resetCompletedSession()
+        updatePersisted { FocusHistory.withoutHistory(it) }
+        // A finished session on the screen and the end-of-session notice repeat the last summary
+        // (task and minutes), so they go too. A running session is left alone.
+        if (_session.value.completedSummary != null) closeSummary()
         appContext?.let { FocusSessionService.clearDoneNotice(it) }
         val w = writer ?: return done(false)
         w.afterWrites { ok -> mainScope.launch { done(ok) } }
     }
 
-    fun cancelSpriteImport() {
-        spriteImportJob?.cancel()
-        spriteImportJob = null
-        _spriteImport.value = null
-    }
+    // --- The session ---
 
+    /** Starts a session with the profile on the screen. The task goes on the list of the day too. */
     fun startFocusSession(context: Context, task: String, durationMin: Int) {
         ensureInit(context)
         val preset = activePreset()
-        val tracking = refreshTrackingPermission(context)
-        val started = FocusEngine.startSession(
+        val listed = DayTasks.add(_state.value.tasks, UUID.randomUUID().toString(), task, todayKey())
+        if (listed != null) _state.update { it.copy(tasks = listed.tasks) }
+        _session.value = FocusEngine.startSession(
             task = task,
             presetId = preset.id,
             durationMin = durationMin,
             now = now(),
-            tracking = tracking
+            tracking = refreshTrackingPermission(context),
+            taskId = listed?.task?.id
         )
-        _session.value = started
-        _overlayMessage.value = null
-        _overlayPreviewActive.value = false
-        overlayAutoHide.onSessionStarted()
         restoredSessionPending = false
+        lastWorkPkg = null
+        windows.forgetHelpers()
         persistNow()
 
+        FocusSessionService.clearDoneNotice(context)
         FocusSessionService.start(context)
         turnOnNetworkShield(context)
-
-        if (_state.value.settings.floatingPetEnabled && PermissionsHelper.hasOverlayPermission(context)) {
-            showOverlayForCurrentState(Mood.HAPPY)
-        }
+        stage.onSessionStarted()
+        petSays(PetEvent.Started(durationMin))
     }
 
-    /** Ends the session. The seconds since the last check are banked first, so none are lost. */
-    fun stopFocusSession(context: Context) {
+    /**
+     * Ends the session before its time. [reply] is the text the pet answers with when the person
+     * said why; the reason itself is not kept anywhere.
+     */
+    fun stopFocusSession(context: Context, reply: String? = null) = endSession(context, taskDone = false, reply)
+
+    /** "I'm done": the task is finished, whatever the clock says. */
+    fun finishFocusSession(context: Context) = endSession(context, taskDone = true, reply = null)
+
+    /** The seconds since the last check are banked first, so none are lost. */
+    private fun endSession(context: Context, taskDone: Boolean, reply: String?) {
         ensureInit(context)
-        bankThen(context) { cur, now, changes, tracking ->
+        bankThen(context) { cur, window, now ->
             val st = _state.value
             FocusEngine.stopSession(
                 session = cur,
                 preset = sessionPreset(st, cur),
                 settings = st.settings,
-                petName = activePet(st).name,
                 now = now,
-                changes = changes,
-                tracking = tracking
+                changes = window.changesSince(cur),
+                tracking = window.tracking,
+                helpers = window.helpers
             )
         }.invokeOnCompletion {
             mainScope.launch {
                 if (_session.value.active) return@launch
-                FocusShieldVpnService.stop(context)
-                // If the last banked seconds reached the goal, the pet celebrates and leaves by
-                // itself (see applyTickResult); otherwise it leaves now.
-                val reachedGoal = _session.value.completedSummary?.reachedGoal == true
-                if (!reachedGoal) overlayAutoHide.hideNow()
+                FocusShieldVpnService.stop()
+                sayGoodbye(taskDone, reply)
             }
         }
     }
 
-    fun resetCompletedSession() {
+    private fun sayGoodbye(taskDone: Boolean, reply: String?) {
+        val summary = _session.value.completedSummary ?: return
+        if (taskDone) answerFinish(FinishAnswer.YES)
+        // If the last banked seconds reached the goal, the pet is already celebrating (see
+        // applyTickResult) and leaves by itself; otherwise it leaves now.
+        if (summary.reachedGoal) return
+        val words = wordsFor(if (taskDone) PetEvent.Finished else PetEvent.Stopped(summary.focusedSec / 60))
+        stage.say(if (reply != null) words.copy(text = I18n.t(_state.value.settings.lang, reply)) else words)
+        stage.leave()
+    }
+
+    /** "Did you finish it?" Yes also ticks the task off the list. */
+    fun answerFinish(answer: FinishAnswer) {
+        val summary = _session.value.completedSummary ?: return
+        val answered = summary.copy(answer = answer)
+        val early = answer == FinishAnswer.YES && !summary.reachedGoal && summary.focusedSec >= 60
+        _session.update { it.copy(completedSummary = answered) }
+        updatePersisted { st ->
+            val id = summary.taskId
+            st.copy(
+                lastSessionSummary = answered,
+                tasks = if (answer == FinishAnswer.YES && id != null) DayTasks.setDone(st.tasks, id, true, now().wallMs) else st.tasks,
+                stats = if (early) FocusHistory.recordSessionCompleted(st.stats, FocusHistory.dateKeyFor(now().wallMs)) else st.stats
+            )
+        }
+        appContext?.let { FocusSessionService.clearDoneNotice(it) }
+    }
+
+    /** "Nearly": a bit more of the same, with the same profile. */
+    fun carryOnFor(context: Context, minutes: Int) {
+        val summary = _session.value.completedSummary ?: return
+        if (summary.answer == FinishAnswer.PENDING) answerFinish(FinishAnswer.LATER)
+        setActivePreset(summary.presetId)
+        startFocusSession(context, summary.task, minutes)
+    }
+
+    /** Back to the first screen after a session. */
+    fun closeSummary() {
         if (_session.value.active) return
         _session.value = FocusSession()
-        _overlayMessage.value = null
-        overlayAutoHide.hideNow()
+        stage.hush()
+        stage.leave()
     }
 
     /** Called when the session service is destroyed: never leave an orphaned pet on screen. */
-    fun onSessionServiceGone() {
-        overlayAutoHide.onServiceGone()
-    }
+    fun onSessionServiceGone() = stage.onServiceGone()
 
-    /** Starts a 5-minute break; the focus time before it is banked first. */
-    fun startBreak5m() {
+    /** Starts a break of [minutes], or a pause without an end. The focus time before it is banked first. */
+    fun takeBreak(minutes: Int?) {
         val ctx = appContext ?: return
-        bankThen(ctx) { cur, now, changes, tracking ->
+        stage.hush()
+        bankThen(ctx) { cur, window, now ->
             val st = _state.value
             FocusEngine.beginBreak(
                 session = cur,
                 preset = sessionPreset(st, cur),
                 settings = st.settings,
-                petName = activePet(st).name,
                 now = now,
-                changes = changes,
-                tracking = tracking,
-                breakMinutes = 5
+                changes = window.changesSince(cur),
+                tracking = window.tracking,
+                breakMinutes = minutes,
+                helpers = window.helpers
             )
         }
-        answerPet()
     }
 
     fun endBreak() {
         val cur = _session.value
-        if (!cur.active) return
+        if (!cur.active || cur.breakUntilElapsedMs == 0L) return
         _session.value = FocusEngine.endBreak(cur, now())
         persistNow()
+        stage.hush()
+        stage.refresh()
         appContext?.let {
             syncNetworkShield(it)
             FocusSessionService.nudgeWake(it)
         }
     }
+
+    /** Banks the time up to now without a word from the pet, then changes the session. */
+    private fun bankAnd(context: Context, change: (FocusSession) -> FocusSession = { it }) =
+        bankThen(context) { cur, window, now ->
+            val banked = tick(cur, window, now, quiet = true)
+            if (banked.session.active) banked.copy(session = change(banked.session)) else banked
+        }
 
     /**
      * Lets [packageName] count as allowed until the user has gone back to it and left it again;
@@ -522,33 +629,37 @@ object AppRuntime {
      */
     fun allowOnce(packageName: String) {
         val ctx = appContext ?: return
-        bankThen(ctx) { cur, now, changes, tracking ->
-            val st = _state.value
-            val banked = FocusEngine.evaluateTick(
-                cur, sessionPreset(st, cur), st.settings, activePet(st).name,
-                null, null, true, now, changes = changes, tracking = tracking, quiet = true
-            )
-            if (banked.session.active) banked.copy(session = FocusEngine.allowOnce(banked.session, packageName)) else banked
-        }
-        answerPet()
+        stage.hush()
+        bankAnd(ctx) { FocusEngine.allowOnce(it, packageName) }
     }
 
-    /** The user took one of the pet's offers, so it has nothing left to be annoyed about. */
-    private fun answerPet() {
-        _overlayMessage.value = null
-        overlay?.hideBubble()
-        overlay?.updateMood(Mood.IDLE)
+    /** "It's for the task": the app counts as work until this session ends. */
+    fun allowForSession(packageName: String) {
+        val ctx = appContext ?: return
+        stage.hush()
+        bankAnd(ctx) { session ->
+            if (FocusEngine.countedVisit(session, packageName)) forgetVisit(ctx, packageName)
+            FocusEngine.allowForSession(session, packageName)
+        }
     }
+
+    /** "Always goes with…": also from now on, in the profile of this session. */
+    private fun alwaysAllow(packageName: String) {
+        updatePreset(_session.value.presetId) { PresetRules.withGoodApp(it, packageName) }
+        allowForSession(packageName)
+    }
+
+    private fun forgetVisit(context: Context, packageName: String) {
+        val label = PermissionsHelper.loadAppLabel(context, packageName) ?: AppCatalog.labelFor(packageName)
+        val day = FocusHistory.dateKeyFor(now().wallMs)
+        _state.update { it.copy(stats = FocusHistory.forgetDistraction(it.stats, day, label)) }
+    }
+
+    // --- Time ---
 
     /** The screen just went off: bank the time up to now. Nothing more counts until it's back on. */
     fun bankBeforeScreenOff(context: Context) {
-        bankThen(context) { cur, now, changes, tracking ->
-            val st = _state.value
-            FocusEngine.evaluateTick(
-                cur, sessionPreset(st, cur), st.settings, activePet(st).name,
-                null, null, true, now, changes = changes, tracking = tracking, quiet = true
-            )
-        }
+        bankAnd(context)
     }
 
     /** The screen is back on: start counting again from now, without crediting the time it was off. */
@@ -568,11 +679,26 @@ object AppRuntime {
         val now = now()
         if (!cur.active || cur.breakUntilElapsedMs == 0L || cur.isOnBreak(now.elapsedMs)) return null
         val st = _state.value
-        val result = FocusEngine.evaluateTick(
-            cur, sessionPreset(st, cur), st.settings, activePet(st).name, null, null, false, now
-        )
+        val result = FocusEngine.evaluateTick(cur, sessionPreset(st, cur), st.settings, null, null, false, now)
         applyTickResult(cur, result, now)
         return result
+    }
+
+    private fun tick(session: FocusSession, window: AppWindow, now: TimePoint, quiet: Boolean = false): TickResult {
+        val st = _state.value
+        return FocusEngine.evaluateTick(
+            session = session,
+            preset = sessionPreset(st, session),
+            settings = st.settings,
+            foregroundPkg = null,
+            foregroundLabel = window.lastLabel,
+            screenInteractive = true,
+            now = now,
+            changes = window.changesSince(session),
+            tracking = window.tracking,
+            quiet = quiet,
+            helpers = window.helpers
+        )
     }
 
     /**
@@ -582,65 +708,19 @@ object AppRuntime {
     internal suspend fun runTick(context: Context): TickResult? {
         val cur = _session.value
         if (!cur.active) return null
-        val window = readWindow(context, cur)
+        val window = windows.read(context, cur, _state.value.settings, ::now)
         val latest = _session.value
         if (!latest.active || window.now.elapsedMs < latest.lastTickElapsedMs) return null
-        val st = _state.value
-        val result = FocusEngine.evaluateTick(
-            session = latest,
-            preset = sessionPreset(st, latest),
-            settings = st.settings,
-            petName = activePet(st).name,
-            foregroundPkg = null,
-            foregroundLabel = window.lastLabel,
-            screenInteractive = true,
-            now = window.now,
-            changes = window.changesSince(latest),
-            tracking = window.tracking
-        )
+        val result = tick(latest, window, window.now)
         applyTickResult(latest, result, window.now)
         return result
     }
 
-    private class Window(
-        val now: TimePoint,
-        val changes: List<ForegroundChange>,
-        val tracking: Boolean,
-        val lastLabel: String?
-    ) {
-        /** Only switches after [session]'s last check; earlier ones were already counted. */
-        fun changesSince(session: FocusSession): List<ForegroundChange> {
-            val fromWall = now.wallMs - (now.elapsedMs - session.lastTickElapsedMs).coerceAtLeast(0L)
-            return changes.filter { it.atWallMs >= fromWall }
-        }
-    }
-
-    private suspend fun readWindow(context: Context, session: FocusSession): Window =
-        withContext(Dispatchers.IO) {
-            val now = now()
-            // Map the last check onto the wall clock through the monotonic clock, so a changed
-            // phone clock can't make us read the wrong stretch of events.
-            val sinceMs = (now.elapsedMs - session.lastTickElapsedMs).coerceAtLeast(0L)
-            // Longer than this is a break or a gap: only the app in front matters before it.
-            val recentMs = (_state.value.settings.idlePauseSec + 60) * 1_000L
-            if (!trackingAllowed) return@withContext Window(now, emptyList(), false, null)
-            val changes = ForegroundTracker.switchesSince(context, now.wallMs - sinceMs, now.wallMs, recentMs)
-            if (changes == null) {
-                trackingAllowed = false
-                return@withContext Window(now, emptyList(), false, null)
-            }
-            val label = changes.lastOrNull()?.let { PermissionsHelper.loadAppLabel(context, it.pkg) }
-            Window(now, changes, true, label)
-        }
-
     /** Reads the latest app switches, then applies [action] to the up-to-date session on the main thread. */
-    private fun bankThen(
-        context: Context,
-        action: (FocusSession, TimePoint, List<ForegroundChange>, Boolean) -> TickResult
-    ) = mainScope.launch {
+    private fun bankThen(context: Context, action: (FocusSession, AppWindow, TimePoint) -> TickResult) = mainScope.launch {
         val cur = _session.value
         if (!cur.active) return@launch
-        val window = readWindow(context.applicationContext, cur)
+        val window = windows.read(context.applicationContext, cur, _state.value.settings, ::now)
         val latest = _session.value
         if (!latest.active) return@launch
         // A check may have run while we were reading; never move the clock backwards.
@@ -649,64 +729,26 @@ object AppRuntime {
         } else {
             window.now
         }
-        val result = action(latest, now, window.changesSince(latest), window.tracking)
-        applyTickResult(latest, result, now, forcePersist = true)
+        applyTickResult(latest, action(latest, window, now), now, forcePersist = true)
     }
 
-    /** Applies a tick: session, stats, pet messages, and a save when something meaningful changed. */
-    private fun applyTickResult(
-        prev: FocusSession,
-        result: TickResult,
-        now: TimePoint,
-        forcePersist: Boolean = false
-    ) {
+    /** Applies a tick: session, diary, what the pet says, and a save when something meaningful changed. */
+    private fun applyTickResult(prev: FocusSession, result: TickResult, now: TimePoint, forcePersist: Boolean = false) {
         val next = result.session
-        var recordedDistraction: String? = null
-        var recordedBlock = false
-        var completed: TickEffect.SessionCompleted? = null
-        val messages = mutableListOf<OverlayMessage>()
-        for (effect in result.effects) {
-            when (effect) {
-                is TickEffect.RecordDistraction -> recordedDistraction = effect.appLabel
-                is TickEffect.RecordBlock -> recordedBlock = true
-                is TickEffect.ShowOverlay -> messages += effect.message
-                is TickEffect.EnforceAppShield -> messages += effect.message
-                is TickEffect.BreakOver -> messages += effect.message
-                is TickEffect.SessionCompleted -> completed = effect
-                is TickEffect.ClearOverlay -> Unit
-            }
-        }
-
-        // Update the session first, so the pet's timer pill never shows a stale time.
+        // Update the session first, so the pet never shows a stale time.
         _session.value = next
         appContext?.let { syncNetworkShield(it) }
-
-        val dateKey = FocusEngine.dateKeyFor(now.wallMs)
+        if (next.currentCategory == AppCategory.ALLOW && next.currentPkg != next.allowOncePkg) lastWorkPkg = next.currentPkg
         val ended = !next.active
-        if (result.addedFocusedSec > 0 || recordedDistraction != null || recordedBlock || completed != null || ended) {
-            _state.update { st ->
-                var stats = st.stats
-                // A new day: drop days that fell out of the kept history (checked once a day, not every tick).
-                if (!stats.containsKey(dateKey)) {
-                    runCatching { LocalDate.parse(dateKey) }.getOrNull()?.let { stats = FocusEngine.pruneStats(stats, it) }
-                }
-                if (result.addedFocusedSec > 0) stats = FocusEngine.addFocusToStats(stats, dateKey, result.addedFocusedSec)
-                if (recordedDistraction != null) stats = FocusEngine.recordDistraction(stats, dateKey, recordedDistraction)
-                if (recordedBlock) stats = FocusEngine.recordBlock(stats, dateKey)
-                if (completed != null) stats = FocusEngine.recordSessionCompleted(stats, dateKey)
-                st.copy(
-                    stats = stats,
-                    lastSessionSummary = if (ended) next.completedSummary ?: st.lastSessionSummary else st.lastSessionSummary
-                )
-            }
-        }
+        _state.update { st -> SessionBook.enter(st, result, now) }
 
-        messages.forEach { publishOverlayMessage(it) }
-        completed?.let { done ->
-            publishOverlayMessage(done.message)
-            overlayAutoHide.onSessionCompleted()
+        val event = result.effects.firstNotNullOfOrNull { eventOf(it) }
+        when {
+            event != null -> petSays(event)
+            stage.message.value?.isOver(next) == true -> stage.hush()
         }
-        updateOverlayTimer()
+        if (result.effects.any { it is TickEffect.SessionCompleted }) stage.onSessionCompleted()
+        stage.refresh()
 
         val meaningful = forcePersist || ended || result.effects.isNotEmpty() ||
             prev.currentCategory != next.currentCategory ||
@@ -716,52 +758,38 @@ object AppRuntime {
         if (meaningful) persistNow()
     }
 
-    fun emergencyRestoreShield(context: Context) {
-        ensureInit(context)
-        FocusShieldVpnService.stop(context)
-        val cur = _session.value
-        if (cur.active) {
-            stopFocusSession(context)
-        }
-        overlayAutoHide.cancel()
-        _overlayPreviewActive.value = false
-        hideOverlay()
+    /** What the pet says about an effect; also the words of its notification (see [messageFor]). */
+    private fun eventOf(effect: TickEffect): PetEvent? = when (effect) {
+        is TickEffect.EnforceAppShield -> effect.event
+        is TickEffect.Say -> effect.event
+        is TickEffect.BreakOver -> effect.event
+        is TickEffect.SessionCompleted -> PetEvent.Done(effect.summary.goalSec / 60)
+        is TickEffect.RecordDistraction, TickEffect.RecordBlock -> null
     }
 
-    fun testFloatingPet(context: Context): Boolean {
+    /** The words for [effect]: the ones the pet is already saying, if they are about it. */
+    internal fun messageFor(effect: TickEffect): PetMessage? = eventOf(effect)?.let { stage.message.value ?: wordsFor(it) }
+
+    /** The clock of the session waits because of where the person is. */
+    fun clockStopped(): Boolean = SessionHonesty.clockStopped(_session.value, sessionPreset(), now().elapsedMs)
+
+    // --- The network shield ---
+
+    /** "Remove the block": the network comes back at once, and the session goes on. */
+    fun removeNetworkBlock(context: Context) {
         ensureInit(context)
-        if (!PermissionsHelper.hasOverlayPermission(context)) return false
-        _overlayPreviewActive.value = true
-        val st = _state.value
-        val pet = activePet(st)
-        showOverlayForCurrentState(Mood.HAPPY)
-        val line = CompanionBrain.react(
-            lang = st.settings.lang,
-            kind = CompanionBrain.EventKind.TEST,
-            pet = pet.name,
-            variantSeed = (System.currentTimeMillis() / 1000L).toInt()
-        )
-        val msg = OverlayMessage(
-            mood = line.mood,
-            title = line.title,
-            body = line.body,
-            showActions = false,
-            createdAtMs = System.currentTimeMillis()
-        )
-        _overlayMessage.value = msg
-        overlay?.showMessage(msg, st.settings.lang)
-        overlayAutoHide.onPreviewShown()
-        return true
+        if (_session.value.active) _session.update { it.copy(networkOff = true) }
+        networkCut = null
+        FocusShieldVpnService.stop()
+        persistNow()
     }
 
-    internal fun publishOverlayMessage(msg: OverlayMessage) {
-        _overlayMessage.value = msg
-        val st = _state.value
-        val ctx = appContext ?: return
-        if (st.settings.floatingPetEnabled && PermissionsHelper.hasOverlayPermission(ctx)) {
-            showOverlayForCurrentState(msg.mood)
-            overlay?.showMessage(msg, st.settings.lang)
-        }
+    /** The person wants the block back, after removing it or losing it to another VPN. */
+    fun restoreNetworkBlock(context: Context) {
+        if (!_session.value.active) return
+        _session.update { it.copy(networkOff = false) }
+        turnOnNetworkShield(context)
+        persistNow()
     }
 
     /**
@@ -777,7 +805,7 @@ object AppRuntime {
         if (cut != null && PermissionsHelper.hasVpnConsent(context)) {
             FocusShieldVpnService.start(context, cut.apps, cut.ips)
         } else {
-            FocusShieldVpnService.stop(context)
+            FocusShieldVpnService.stop()
         }
     }
 
@@ -791,117 +819,4 @@ object AppRuntime {
         if (wanted && PermissionsHelper.hasVpnConsent(context)) PermissionsHelper.takeOverVpn(context)
         syncNetworkShield(context, force = true)
     }
-
-    /** The user allowed the floating pet while a session runs. */
-    fun showPetIfMissing() {
-        if (!_session.value.active || !_state.value.settings.floatingPetEnabled) return
-        if (overlay?.isShowing != true) showOverlayForCurrentState(Mood.IDLE)
-    }
-
-    internal fun showOverlayForCurrentState(mood: Mood = Mood.IDLE) {
-        val ctx = appContext ?: return
-        if (!PermissionsHelper.hasOverlayPermission(ctx)) return
-        val st = _state.value
-        val pet = activePet(st)
-        val ov = ensureOverlay(ctx)
-        val timerStr = currentTimerPillText()
-        ov.show(
-            pet = pet,
-            customSpriteFile = customSpriteFile(pet),
-            size = st.settings.floatingPetSize,
-            x = st.settings.floatingPetX,
-            y = st.settings.floatingPetY,
-            lang = st.settings.lang,
-            showTimer = st.settings.floatingPetShowTimer && timerStr != null,
-            timerText = timerStr,
-            mood = mood,
-            calmPet = st.settings.calmPet
-        )
-    }
-
-    private fun refreshOverlayIfVisible() {
-        if (_session.value.active || _overlayPreviewActive.value) {
-            if (_state.value.settings.floatingPetEnabled) {
-                showOverlayForCurrentState(Mood.IDLE)
-            } else {
-                hideOverlay()
-            }
-        }
-    }
-
-    private fun updateOverlayTimer() {
-        val ov = overlay ?: return
-        val show = _state.value.settings.floatingPetShowTimer
-        val text = currentTimerPillText()
-        ov.updateTimer(show && text != null, text)
-    }
-
-    private fun currentTimerPillText(): String? {
-        val s = _session.value
-        if (!s.active) return null
-        return FocusEngine.formatPillMinutes(
-            remainingSec = s.durationSec - s.focusedSec,
-            minSuffix = I18n.t(_state.value.settings.lang, "focus_minutes")
-        )
-    }
-
-    private fun hideOverlay() {
-        overlay?.hide()
-    }
-
-    private fun ensureOverlay(ctx: Context): FloatingPetOverlay {
-        overlay?.let { return it }
-        return FloatingPetOverlay(
-            context = ctx,
-            onPat = {
-                val st = _state.value
-                val pet = activePet(st)
-                val line = CompanionBrain.react(
-                    lang = st.settings.lang,
-                    kind = CompanionBrain.EventKind.PAT,
-                    task = _session.value.task,
-                    pet = pet.name,
-                    variantSeed = (System.currentTimeMillis() / 1000L).toInt()
-                )
-                val msg = OverlayMessage(
-                    mood = line.mood,
-                    title = line.title,
-                    body = line.body,
-                    showActions = false,
-                    createdAtMs = System.currentTimeMillis()
-                )
-                _overlayMessage.value = msg
-                overlay?.showMessage(msg, st.settings.lang)
-            },
-            onDoubleTap = {
-                val launch = Intent(ctx, MainActivity::class.java).apply {
-                    addFlags(
-                        Intent.FLAG_ACTIVITY_NEW_TASK or
-                            Intent.FLAG_ACTIVITY_SINGLE_TOP or
-                            Intent.FLAG_ACTIVITY_REORDER_TO_FRONT
-                    )
-                }
-                try {
-                    ctx.startActivity(launch)
-                } catch (_: Exception) {
-                }
-            },
-            onPositionSaved = { x, y ->
-                updatePersisted(flushNow = true) { st ->
-                    st.copy(settings = st.settings.copy(floatingPetX = x, floatingPetY = y))
-                }
-            },
-            onGotIt = {
-                _overlayMessage.value = null
-            },
-            onAllowOnce = { pkg ->
-                allowOnce(pkg)
-            },
-            onBreak5m = {
-                startBreak5m()
-            }
-        ).also { overlay = it }
-    }
-
-    fun isSelfOrProtected(pkg: String): Boolean = ShieldValidator.isProtectedPackage(pkg)
 }

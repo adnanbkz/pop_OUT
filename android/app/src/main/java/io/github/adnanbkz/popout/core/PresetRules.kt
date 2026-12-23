@@ -32,4 +32,30 @@ object PresetRules {
         state.presets.firstOrNull { it.id == session.presetId }
             ?: state.presets.firstOrNull { it.id == state.activePresetId }
             ?: state.presets.first()
+
+    /** The apps under "Distracts me", the ones with a lock first. */
+    fun badApps(preset: Preset): List<String> = (preset.blockApps + preset.distractApps).distinct()
+
+    fun isLocked(preset: Preset, packageName: String): Boolean = preset.blockApps.any { FocusEngine.covers(it, packageName) }
+
+    /** [packageName] goes with the task: it leaves the other list. */
+    fun withGoodApp(preset: Preset, packageName: String): Preset =
+        without(preset, packageName).let { it.copy(allowApps = it.allowApps + packageName) }
+
+    fun withBadApp(preset: Preset, packageName: String): Preset =
+        without(preset, packageName).let { it.copy(distractApps = it.distractApps + packageName) }
+
+    /** On neither list. An older entry that covers the app goes too, or the app would still be on it. */
+    fun without(preset: Preset, packageName: String): Preset {
+        fun List<String>.rest() = filterNot { FocusEngine.covers(it, packageName) }
+        return preset.copy(
+            allowApps = preset.allowApps.rest(),
+            distractApps = preset.distractApps.rest(),
+            blockApps = preset.blockApps.rest()
+        )
+    }
+
+    /** The lock keeps the app on the "distracts me" list, so taking the lock off doesn't lose it. */
+    fun withLock(preset: Preset, packageName: String, locked: Boolean): Preset =
+        withBadApp(preset, packageName).let { if (locked) it.copy(blockApps = it.blockApps + packageName) else it }
 }

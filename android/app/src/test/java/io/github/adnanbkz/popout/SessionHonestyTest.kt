@@ -4,6 +4,7 @@ import io.github.adnanbkz.popout.core.AppCatalog
 import io.github.adnanbkz.popout.core.FocusEngine
 import io.github.adnanbkz.popout.core.SessionHonesty
 import io.github.adnanbkz.popout.core.TimePoint
+import io.github.adnanbkz.popout.model.AppCategory
 import io.github.adnanbkz.popout.model.BlockMode
 import io.github.adnanbkz.popout.model.Settings
 import org.junit.Assert.assertEquals
@@ -82,11 +83,30 @@ class SessionHonestyTest {
         while (s.active) {
             t += 60_000L
             s = FocusEngine.evaluateTick(
-                s, preset, Settings(), "Pip", null, null, true, TimePoint(t, t), tracking = false
+                s, preset, Settings(), null, null, true, TimePoint(t, t), tracking = false
             ).session
         }
         val summary = s.completedSummary!!
         assertTrue(summary.reachedGoal)
         assertEquals(1500, summary.untrackedSec)
+    }
+
+    @Test
+    fun aClockThatWaitsSaysSo() {
+        // Found on the emulator: in an app outside the profile the time stood still without a word.
+        for (category in listOf(AppCategory.UNLISTED, AppCategory.DISTRACT, AppCategory.BLOCKED, AppCategory.NEUTRAL)) {
+            assertTrue("$category", SessionHonesty.clockStopped(tracked.copy(currentCategory = category), code, 1_000L))
+        }
+        for (category in listOf(AppCategory.ALLOW, AppCategory.SELF)) {
+            assertFalse("$category", SessionHonesty.clockStopped(tracked.copy(currentCategory = category), code, 1_000L))
+        }
+        val away = tracked.copy(currentCategory = AppCategory.UNLISTED)
+        // A break says it in its own words, and without Usage Access all the time counts.
+        assertFalse(SessionHonesty.clockStopped(FocusEngine.startBreak(away, now), code, 1_000L))
+        assertFalse(SessionHonesty.clockStopped(away.copy(tracking = false), code, 1_000L))
+        assertFalse(SessionHonesty.clockStopped(away.copy(active = false), code, 1_000L))
+        // Nor where the profile counts every app that isn't a distraction.
+        val lenient = code.copy(countOtherApps = true)
+        assertFalse(SessionHonesty.clockStopped(tracked.copy(currentCategory = AppCategory.NEUTRAL), lenient, 1_000L))
     }
 }

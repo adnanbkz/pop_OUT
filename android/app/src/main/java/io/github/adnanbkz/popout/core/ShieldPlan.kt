@@ -58,12 +58,12 @@ object ShieldPlanner {
 
     /**
      * What the network shield should cut at this moment of [session], or null when it must be down:
-     * a break is a break, and an app allowed once needs its connection. When that app was the only
+     * a break is a break, the person may have removed it for this session, and an app allowed once needs its connection. When that app was the only
      * one blocked the shield goes down instead of falling back to the profile's IPs, which would
      * cut addresses for every app, the allowed one included.
      */
     fun cutNow(session: FocusSession, preset: Preset, nowElapsedMs: Long): NetworkCut? {
-        if (!session.active || session.isOnBreak(nowElapsedMs)) return null
+        if (!session.active || session.networkOff || session.isOnBreak(nowElapsedMs)) return null
         if (preset.blockMode != BlockMode.STRICT_SHIELD) return null
         val allowed = session.allowOncePkg
         val apps = preset.blockApps.filterNot { allowed != null && FocusEngine.covers(it, allowed) }

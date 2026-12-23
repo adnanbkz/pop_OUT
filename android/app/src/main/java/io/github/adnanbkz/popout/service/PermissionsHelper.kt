@@ -136,6 +136,27 @@ object PermissionsHelper {
         startActivitySafe(context, intent)
     }
 
+    /** How to open [packageName]; null when it has no icon of its own (or isn't on this phone). */
+    fun launchIntent(context: Context, packageName: String): Intent? = try {
+        context.packageManager.getLaunchIntentForPackage(packageName)
+    } catch (_: Exception) {
+        null
+    }
+
+    /** What opens the app for the task the person was in, or pop_OUT if there was none. */
+    fun wayBack(context: Context, packageName: String?): Intent =
+        (packageName?.let { launchIntent(context, it) } ?: SessionNotification.openToday(context))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+
+    /** From the background Android only allows this to an app that may draw over others. */
+    fun openApp(context: Context, packageName: String?) {
+        try {
+            context.startActivity(wayBack(context, packageName))
+        } catch (_: Exception) {
+            // Uninstalled a moment ago, or Android refused: the person is still where they were.
+        }
+    }
+
     private fun startActivitySafe(context: Context, intent: Intent) {
         try {
             context.startActivity(intent)

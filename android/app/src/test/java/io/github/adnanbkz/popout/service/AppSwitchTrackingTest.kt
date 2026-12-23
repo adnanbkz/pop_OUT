@@ -121,7 +121,7 @@ class AppSwitchTrackingTest {
         // The user stays on YouTube: no focus time, and the pet speaks up.
         val later = checksFor(60_000)
         assertEquals(0, session().focusedSec)
-        assertTrue(later.any { r -> r.effects.any { it is TickEffect.ShowOverlay } })
+        assertTrue(later.any { r -> r.effects.any { it is TickEffect.Say } })
         assertEquals(1, session().distractCount)
     }
 
