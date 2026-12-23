@@ -13,7 +13,9 @@
 // On somebody's computer it never installs, uninstalls, blocks, writes to the registry, takes a
 // picture of the desktop or uses the mouse. It does open the pet and three small windows, brings
 // them to the front, and tells Windows "somebody is here" with a mouse movement of zero pixels
-// (otherwise the app rightly stops the clock when nobody touches the computer).
+// (otherwise the app rightly stops the clock when nobody touches the computer). The titles of that
+// person's windows are never written down, and the files a test build had saved come back at the end,
+// or at the next run if this one is killed.
 import { execFile, spawn } from 'node:child_process';
 import dns from 'node:dns/promises';
 import fs from 'node:fs';
@@ -24,16 +26,17 @@ import { createInterface } from 'node:readline';
 import { parseArgs, promisify } from 'node:util';
 import { inflateSync } from 'node:zlib';
 import { t } from '../../src/shared/i18n.ts';
+import { readNetLog, readWindowsLog } from './witnesses.mjs';
 
 const REAL_ID = 'io.github.adnanbkz.popout';
 const RUN_KEY = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run';
 const HOSTS = path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'drivers', 'etc', 'hosts');
 const BLOCK_START = '# >>> pop_OUT Focus Shield START (auto-cleaned)';
 const BLOCK_END = '# <<< pop_OUT Focus Shield END';
-/** A public address nothing on the machine needs (Quad9's DNS), for the firewall rule. */
-const BLOCKED_IP = '9.9.9.9';
-/** GitHub's own machine, thrown away after the run. A runner on somebody's computer does not count. */
-const CI = process.env.GITHUB_ACTIONS === 'true' && process.env.RUNNER_ENVIRONMENT !== 'self-hosted';
+/** Public addresses nothing on the machine needs (two DNS services), for the firewall rule: the first that answers. */
+const ADDRESSES = ['9.9.9.9', '1.1.1.1'];
+/** GitHub's own machine, thrown away after the run. Anything else, or not knowing, counts as somebody's computer. */
+const CI = process.env.GITHUB_ACTIONS === 'true' && process.env.RUNNER_ENVIRONMENT === 'github-hosted';
 
 const { values: opts } = parseArgs({
   options: {
@@ -50,6 +53,8 @@ const DATA = path.join(process.env.APPDATA ?? '', opts.id);
 const LOCAL_DATA = path.join(process.env.LOCALAPPDATA ?? '', opts.id);
 const INSTALLED = path.join(process.env.LOCALAPPDATA ?? '', 'pop_OUT');
 const EXE = opts.exe ? path.resolve(opts.exe) : path.join(INSTALLED, 'pop-out-windows.exe');
+/** Where WebView2 keeps its things. Here a new folder of ours; on GitHub the app's own, new because nothing was installed. */
+const BROWSER_DATA = CI ? LOCAL_DATA : path.join(WORK, 'webview');
 
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 const run = promisify(execFile);
@@ -66,8 +71,24 @@ function check(ok, text) {
   if (!ok) throw new Error(text);
 }
 
+/** Fails the step and ends the run: nothing after it could work, and it would only hide the reason. */
+class Stop extends Error {}
+
 /** Goes up when a step runs out of time, so that whatever it was still waiting for gives up too. */
 let turn = 0;
+
+/** Why the run ended before its last step, if it did. */
+let stopped = '';
+/** Ends the run from outside its steps. The one that is running fails, and the rest goes on as after any Stop. */
+let giveUp;
+const halted = new Promise((_, fail) => {
+  giveUp = (why) => {
+    stopped ||= why;
+    turn++;
+    fail(new Stop(why));
+  };
+});
+halted.catch(() => {});
 
 async function until(what, test, ms = 5000) {
   const end = Date.now() + ms;
@@ -77,7 +98,10 @@ async function until(what, test, ms = 5000) {
     let trouble = '';
     const value = await Promise.resolve()
       .then(test)
-      .catch((e) => void (trouble = ` (${e.message})`));
+      .catch((e) => {
+        if (e instanceof Stop) throw e;
+        trouble = ` (${e.message})`;
+      });
     if (value) return value;
     if (Date.now() > end) throw new Error(`waited ${ms / 1000} s for: ${what}${trouble}`);
     await sleep(150);
@@ -98,10 +122,15 @@ async function runValue() {
 async function whyNot() {
   if (process.platform !== 'win32') return 'this test is for Windows';
   if (!opts.exe && !CI) {
-    return 'installing, uninstalling and blocking the network only run on GitHub (GITHUB_ACTIONS=true). Use --exe here';
+    return 'installing, uninstalling and blocking the network only run on GitHub\'s own machines (RUNNER_ENVIRONMENT=github-hosted). Use --exe here';
   }
   if (!opts.exe && !(opts.installer && exists(opts.installer))) return `there is no installer at ${opts.installer}`;
-  if (!opts.exe) return null;
+  if (!opts.exe) {
+    const there = [DATA, LOCAL_DATA, INSTALLED].filter(exists);
+    if (await runValue()) there.push('its start with Windows');
+    if (readHosts().includes(BLOCK_START)) there.push('its network block');
+    return there.length ? `pop_OUT was already on this machine (${there.join(', ')}), and this test ends by uninstalling it` : null;
+  }
   if (!exists(EXE)) return `there is no app at ${EXE}`;
   if (CI) return null;
   if (!opts.id.startsWith(`${REAL_ID}.`) || !fs.readFileSync(EXE).includes(opts.id)) {
@@ -111,7 +140,7 @@ async function whyNot() {
   if (await runValue()) return 'pop_OUT starts with Windows here, and a test build would change that';
   if (readHosts().includes(BLOCK_START)) return 'a network block is on, and the app would try to remove it';
   const { stdout } = await run('tasklist', ['/FI', `IMAGENAME eq ${path.basename(EXE)}`, '/FO', 'CSV', '/NH']);
-  if (stdout.includes(path.basename(EXE))) return 'pop_OUT (or a test build) is already open';
+  if (stdout.includes(path.basename(EXE))) return 'pop_OUT (or a test build) is already open. If a run of this test was killed, close it and try again';
   return null;
 }
 
@@ -203,6 +232,7 @@ $do = @{
   moveTo = { param($q) [Desk]::MoveTo([long]$q.hwnd, $q.x, $q.y) }
   stir = { [Desk]::Stir() }
   path = { param($q) (Get-Process -Id $q.pid -ErrorAction SilentlyContinue).Path }
+  browserOptions = { param($q) (Get-CimInstance Win32_Process -Filter "ParentProcessId=$($q.pid) and Name='$($q.child)'").CommandLine }
   usage = { param($q) Get-Process -Id @($q.pids) -ErrorAction SilentlyContinue | ForEach-Object {
       @{ pid = $_.Id; cpuMs = $_.TotalProcessorTime.TotalMilliseconds; bytes = $_.PrivateMemorySize64 } } }
 }
@@ -360,7 +390,10 @@ class Page {
       else done?.(result);
     } else if (method === 'Runtime.exceptionThrown') {
       const { exceptionDetails: e } = params;
-      app.errors.push(`${this.name}: ${e.exception?.description ?? e.text}`);
+      // Rust refuses a call with plain words, which are in "value"; an Error of the page is in "description".
+      const where = e.stackTrace?.callFrames?.[0];
+      const what = e.exception?.description ?? `${e.text} ${JSON.stringify(e.exception?.value) ?? ''}`;
+      app.errors.push(`${this.name}: ${what}${where ? ` (${where.functionName} ${where.url}:${where.lineNumber + 1})` : ''}`);
     } else if (method === 'Runtime.consoleAPICalled' && ['error', 'assert', 'warning'].includes(params.type)) {
       app.errors.push(`${this.name}: ${params.args.map((a) => a.value ?? a.description).join(' ')}`);
     } else if (method === 'Log.entryAdded' && ['error', 'warning'].includes(params.entry.level)) {
@@ -450,9 +483,37 @@ function coloursIn(png) {
 
 const WEBVIEW = 'msedgewebview2.exe';
 
+/**
+ * How the test gets into WebView2. It adds what is in an environment variable to the app's own options,
+ * but not in a program that runs as administrator, as everything does on GitHub's machine: there only a
+ * policy of the whole computer counts. Neither is in the app that people install.
+ * https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/security (elevated host apps)
+ */
+const policy = {
+  key: 'HKLM\\SOFTWARE\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments',
+  async set(options) {
+    if (!CI) return;
+    await run('reg', ['add', this.key, '/v', path.basename(EXE), '/t', 'REG_SZ', '/d', options, '/f']);
+    this.on = true;
+    const { stdout } = await run('reg', ['query', this.key, '/v', path.basename(EXE)]);
+    check(stdout.includes(options), `the policy for WebView2 was not written as it should: ${stdout.trim()}`);
+  },
+  async remove() {
+    if (this.on) await run('reg', ['delete', this.key, '/v', path.basename(EXE), '/f']);
+    this.on = false;
+  },
+};
+
 const app = {
+  child: null,
   pid: 0,
   port: 0,
+  /** Every start: its DevTools port, the browser's own log of the network, when, and until when. */
+  starts: [],
+  /** The processes of the last start. */
+  family: [],
+  /** Whether a window that is not of this test was in front during a session (see shy). */
+  stranger: false,
   since: 0,
   exitCode: null,
   main: null,
@@ -467,56 +528,105 @@ const app = {
 
   /** Starts it and waits until both pages are drawn. Returns how long that took. */
   async start(args = []) {
+    if (stopped) throw new Stop(stopped);
     app.port = await new Promise((done) => {
       const server = net.createServer().listen(0, '127.0.0.1', () => {
         const { port } = server.address();
         server.close(() => done(port));
       });
     });
-    const at = Date.now();
+    await app.browserGone();
+    const netLog = path.join(CI ? OUT : WORK, `network-of-start-${app.starts.length + 1}.json`);
+    const options = `--remote-debugging-port=${app.port} --log-net-log=${/\s/.test(netLog) ? `"${netLog}"` : netLog}`;
+    await policy.set(options).catch((e) => {
+      throw new Stop(`no way into the app's pages: ${e.message}`);
+    });
+    const env = { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: options };
+    if (!CI) env.WEBVIEW2_USER_DATA_FOLDER = BROWSER_DATA;
+    const start = { port: app.port, netLog, newFolder: !exists(BROWSER_DATA), at: Date.now(), ended: 0 };
+    const { at } = start;
+    app.starts.push(start);
     app.exitCode = null;
     app.since = at;
-    const env = { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${app.port}` };
     const child = spawn(EXE, args, { env, stdio: 'ignore' });
     child.on('error', (e) => log(`the app did not start: ${e.message}`));
+    app.child = child;
     app.pid = child.pid ?? 0;
     child.on('exit', (code, signal) => {
+      start.ended = Date.now();
       if (app.pid === child.pid) app.exitCode = code ?? signal;
     });
+    await app.pages().catch(async (e) => {
+      throw new Stop(`the app's pages did not open, and every other step needs them: ${e.message}; ${await app.whyClosed()}`);
+    });
+    start.newFolder &&= exists(path.join(BROWSER_DATA, 'EBWebView'));
+    app.family = await desk.all('family', { pid: app.pid, child: WEBVIEW });
+    const took = Date.now() - at;
+    // The same news about the window in front that the app gets, to explain a step that fails.
+    const foreign = isForeign(await desk.one('front'));
+    await app.main.run(
+      (work, youTube, foreignNow) => {
+        const inSession = () => document.querySelector('.clock') !== null;
+        window.fronts = [];
+        window.stranger = foreignNow && inSession();
+        const { invoke, transformCallback } = window.__TAURI_INTERNALS__;
+        const handler = transformCallback(({ payload: p }) => {
+          const ours = p.isSelf ? 'the app' : p.windowTitle === work ? 'our work window' : p.windowTitle === youTube ? 'our YouTube' : null;
+          if (!ours && inSession()) window.stranger = true;
+          window.fronts = [...window.fronts.slice(-7), `${new Date().toISOString().slice(17, 23)} ${ours ?? `another window, of ${p.processName}`}`];
+        });
+        return invoke('plugin:event|listen', { event: 'win-active-changed', target: { kind: 'Any' }, handler });
+      },
+      windows.work.title,
+      windows.youTube.title,
+      foreign,
+    );
+    return took;
+  },
+
+  async pages() {
     const targets = await until(
       'both pages of the app',
       async () => {
-        check(app.running(), `the app ended by itself (${app.exitCode})`);
+        if (!app.running()) throw new Stop(`the app ended by itself (${app.exitCode})`);
         const list = await (await fetch(`http://127.0.0.1:${app.port}/json`)).json();
         const find = (end) => list.find((x) => x.type === 'page' && x.url === `http://tauri.localhost/${end}`);
         return find('') && find('overlay.html') && [find(''), find('overlay.html')];
       },
-      30_000,
+      45_000,
     );
     app.main = await Page.open('main', targets[0].webSocketDebuggerUrl);
     app.pet = await Page.open('pet', targets[1].webSocketDebuggerUrl);
     await until('the main page to be drawn', () => app.main.run(() => document.querySelectorAll('button.tab').length === 5), 15_000);
     await until('the pet to be drawn', () => app.pet.run(() => document.getElementById('pet').style.backgroundImage !== ''), 15_000);
     app.lang = await app.main.run(() => document.documentElement.lang);
-    const took = Date.now() - at;
-    // The same news about the window in front that the app gets, to explain a step that fails.
-    await app.main.run(() => {
-      window.fronts = [];
-      const { invoke, transformCallback } = window.__TAURI_INTERNALS__;
-      const handler = transformCallback(({ payload: p }) => {
-        window.fronts = [...window.fronts.slice(-7), `${new Date().toISOString().slice(17, 23)} ${p.processName} "${p.windowTitle.slice(0, 20)}"`];
-      });
-      return invoke('plugin:event|listen', { event: 'win-active-changed', target: { kind: 'Any' }, handler });
-    });
-    return took;
+  },
+
+  /** What can be said about a start whose pages never opened. */
+  async whyClosed() {
+    if (!app.running()) return 'the app was not running any more';
+    const [line] = await desk.all('browserOptions', { pid: app.pid, child: WEBVIEW }).catch(() => []);
+    if (!line) return 'the app was open, but it had started no WebView2';
+    if (line.includes(`--remote-debugging-port=${app.port}`)) return 'WebView2 did get the options of this test';
+    return `WebView2 was started without the options of this test${CI ? `: ${line}` : ''}`;
   },
 
   /** Ends it at once, as a crash would. Only ever the process this script started. */
   async kill() {
     if (!app.running()) return;
-    const file = await desk.one('path', { pid: app.pid });
-    if (file && file.toLowerCase() === EXE.toLowerCase()) await run('taskkill', ['/F', '/PID', String(app.pid)]).catch(() => {});
+    await stranger().catch(() => {});
+    app.child.kill();
     await until('the app to end', () => !app.running());
+  },
+
+  /** The browser of the last start ends a moment after the app. Until then its log is not finished. */
+  async browserGone() {
+    const open = async () => {
+      const files = await Promise.all(app.family.map((pid) => desk.one('path', { pid })));
+      return files.some((file) => file && [WEBVIEW, path.basename(EXE)].includes(path.basename(file).toLowerCase()));
+    };
+    await until('its WebView2 to end too', async () => !(await open()), 15_000);
+    app.family = [];
   },
 
   async window(title) {
@@ -530,6 +640,26 @@ const app = {
 };
 
 const say = (key, vars) => t(app.lang, key, vars);
+
+const isOurs = ({ hwnd, pid }) => pid === app.pid || [windows.work, windows.youTube].some((w) => w?.hwnd === hwnd);
+const isForeign = (win) => !isOurs(win);
+/** Which window this is, in words that can be written down. The titles of a person's windows are theirs. */
+const whose = (win) => (isOurs(win) ? `"${win.title}"` : CI ? `another window, "${win.title}"` : 'a window that is not of this test');
+
+/**
+ * The app calls the window in front by its name, which can be the title of a page. So, on a person's
+ * computer, once a window of theirs was in front during a session, no words or pictures of the app's
+ * pages are kept.
+ */
+async function stranger() {
+  if (CI) return false;
+  if (!app.stranger && (await app.main.run(() => window.stranger))) {
+    app.stranger = true;
+    log('    a window that is not of this test was in front: from here on, no pictures and no words of the pages');
+  }
+  return app.stranger;
+}
+const shy = async (text) => ((await stranger().catch(() => true)) ? '(not written down: it could name a window of this person)' : text);
 
 /** A file the app saved, or null. Read again if it is caught while Windows swaps it. */
 function saved(name) {
@@ -597,9 +727,9 @@ async function begin(task, minutes = 25) {
 const counting = () =>
   until('the session to count as work', async () => {
     if (await onPage('.where.good')) return true;
-    const { title } = await desk.one('front');
+    const front = whose(await desk.one('front'));
     const told = await app.main.run(() => [new Date().toISOString().slice(17, 23), ...window.fronts].join(', '));
-    throw new Error(`the page says "${await pageText('.where')}", in front is "${title}", and Windows told the app (now it is ${told})`);
+    throw new Error(`the page says "${await shy(await pageText('.where'))}", in front is ${front}, and Windows told the app (now it is ${told})`);
   });
 
 /** "I'm stopping", "just because", "OK". */
@@ -633,15 +763,18 @@ async function tidy() {
   await go('navHome');
 }
 
+const WORK_TITLE = 'Work, for the pop_OUT test';
+
 /** Two small windows of our own: one the "Code" profile works with, and one it calls a distraction. */
 const windows = {
+  started: [],
   async openWork() {
     // The process is powershell.exe, which is on the list of the "Code" profile.
     const form = `Add-Type -A System.Windows.Forms; $f = New-Object Windows.Forms.Form -Property @{
-      Text = 'Work, for the pop_OUT test'; Width = 420; Height = 260; StartPosition = 'Manual'; Location = '40,40' }
+      Text = '${WORK_TITLE}'; Width = 420; Height = 260; StartPosition = 'Manual'; Location = '40,40' }
       $t = New-Object Windows.Forms.Timer -Property @{ Interval = 900000 }; $t.add_Tick({ $f.Close() }); $t.Start()
       [Windows.Forms.Application]::Run($f)`;
-    this.work = await this.open('powershell.exe', ['-NoProfile', '-Command', form], 'powershell.exe', /^Work, for the pop_OUT test/);
+    this.work = await this.open('powershell.exe', ['-NoProfile', '-Command', form], 'powershell.exe', WORK_TITLE);
   },
   async openYouTube() {
     const page = path.join(WORK, 'page.html');
@@ -654,21 +787,23 @@ const windows = {
     const args = [`--app=file:///${page.replaceAll('\\', '/')}`, `--user-data-dir=${path.join(WORK, 'browser')}`];
     args.push('--no-first-run', '--no-default-browser-check', '--do-not-de-elevate', '--disable-sync');
     args.push('--window-size=460,320', '--window-position=500,40');
-    this.youTube = await this.open(browser, args, path.basename(browser), /^YouTube/);
+    this.youTube = await this.open(browser, args, path.basename(browser), 'YouTube');
     log(`the distraction is a page called YouTube in ${path.basename(browser)}`);
   },
   async open(file, args, child, title) {
-    const { pid } = spawn(file, args, { stdio: 'ignore', windowsHide: true });
+    const own = spawn(file, args, { stdio: 'ignore', windowsHide: true });
+    this.started.push(own);
+    const { pid } = own;
     const found = await until(
-      `the window ${title}`,
+      `the window of ${child}`,
       async () => {
         // A browser can start itself again as another process. On GitHub's machine the title is enough.
         const pids = CI ? [] : await desk.all('family', { pid, child });
-        return (CI || pids.length) && (await desk.all('windows', { pids })).find((w) => title.test(w.title));
+        return (CI || pids.length) && (await desk.all('windows', { pids })).find((w) => w.title.startsWith(title));
       },
       30_000,
     );
-    return { pid: found.pid, hwnd: found.hwnd };
+    return { pid: found.pid, hwnd: found.hwnd, title: found.title };
   },
   /** Brings one of them to the front and makes sure Windows agrees. */
   async front(which) {
@@ -686,8 +821,11 @@ const windows = {
     });
   },
   async close() {
-    for (const which of ['work', 'youTube']) {
-      if (this[which]) await run('taskkill', ['/F', '/T', '/PID', String(this[which].pid)]).catch(() => {});
+    // While we hold a process that has not ended, Windows does not give its number to another one.
+    const pids = this.started.filter((p) => p.pid && p.exitCode === null).map((p) => p.pid);
+    const inFamily = (w) => w && this.started.every((p) => p.pid !== w.pid);
+    for (const pid of [...pids, ...[this.work, this.youTube].filter(inFamily).map((w) => w.pid)]) {
+      await run('taskkill', ['/F', '/T', '/PID', String(pid)]).catch(() => {});
     }
   },
 };
@@ -817,30 +955,26 @@ const sockets = {
   },
 };
 
-/** On GitHub, Windows itself writes down every connection it lets out, so none is missed between two looks. */
-async function auditOn() {
-  await run('wevtutil', ['sl', 'Security', '/ms:209715200']);
-  await run('auditpol', ['/set', '/subcategory:{0CCE9226-69AE-11D9-BED3-505054503030}', '/success:enable', '/failure:enable']);
-}
-async function audited() {
-  const found = new Map();
-  const query = `*[System[(EventID=5156 or EventID=5157) and TimeCreated[timediff(@SystemTime) <= ${Date.now() - began}]]]`;
-  const { stdout } = await run('wevtutil', ['qe', 'Security', `/q:${query}`, '/f:xml'], { maxBuffer: 1 << 29 });
-  let events = 0;
-  for (const [event] of stdout.matchAll(/<Event .*?<\/Event>/gs)) {
-    events++;
-    const field = (name) => new RegExp(`Name='${name}'>([^<]*)`).exec(event)?.[1] ?? '';
-    const owner = sockets.owners.get(Number(field('ProcessID')));
-    // Windows uses a process number again sooner or later, so the program counts too.
-    const program = field('Application').split('\\').at(-1).toLowerCase();
-    if (!owner || ![WEBVIEW, path.basename(EXE).toLowerCase()].includes(program)) continue;
-    const [from, to] = [field('SourceAddress'), field('DestAddress')];
-    if (/^(127\.|::1$)/.test(to) && /^(127\.|::1$)/.test(from)) continue;
-    found.set(`${owner} ${from} -> ${to}:${field('DestPort')}`, { owner, to });
-  }
-  check(events > 0, 'Windows wrote down no connection at all, not even of other programs');
-  return found;
-}
+/**
+ * On GitHub, Windows itself writes down every program that starts and every connection, so none is missed
+ * between two looks. If it cannot, the step about the internet fails: it would prove nothing.
+ */
+const windowsLog = {
+  trouble: '',
+  async on() {
+    await run('wevtutil', ['sl', 'Security', '/ms:209715200']);
+    // "Process Creation" and "Filtering Platform Connection", by number: their names change with the language.
+    for (const kind of ['{0CCE922B-69AE-11D9-BED3-505054503030}', '{0CCE9226-69AE-11D9-BED3-505054503030}']) {
+      await run('auditpol', ['/set', `/subcategory:${kind}`, '/success:enable', '/failure:enable']);
+    }
+  },
+  async read() {
+    check(!this.trouble, this.trouble);
+    const query = `*[System[(EventID=4688 or EventID=5156 or EventID=5157) and TimeCreated[timediff(@SystemTime) <= ${Date.now() - began}]]]`;
+    const { stdout } = await run('wevtutil', ['qe', 'Security', `/q:${query}`, '/f:xml'], { maxBuffer: 1 << 29 });
+    return readWindowsLog(stdout, EXE, app.starts.map((s) => s.port));
+  },
+};
 
 // ---------- Steps ----------
 
@@ -848,7 +982,8 @@ const results = [];
 const only = opts.only?.split(',');
 
 const picturesOf = async (name) => {
-  for (const page of [app.main, app.pet]) {
+  const hidden = app.running() && (await stranger().catch(() => true));
+  for (const page of hidden ? [] : [app.main, app.pet]) {
     const file = path.join(OUT, `${name}-${page?.name}.png`);
     // A window next to the clock has no picture; that is no reason to stop.
     if (app.running() && page) await page.picture().then((png) => fs.writeFileSync(file, png), () => {});
@@ -856,8 +991,12 @@ const picturesOf = async (name) => {
   if (CI) await desk.all('desktop', { file: path.join(OUT, `${name}-desktop.png`) }).catch((e) => log(`no picture of the desktop: ${e.message}`));
 };
 
-/** Runs one step. A step that fails does not stop the others: one run should tell everything. */
-async function step(id, title, work, { limit = 90, needsApp = true } = {}) {
+/**
+ * Runs one step. A step that fails does not stop the others, because one run should tell everything;
+ * unless nothing after it could work: `vital`, or an error of the kind Stop.
+ */
+async function step(id, title, work, { limit = 90, needsApp = true, vital = false } = {}) {
+  if (stopped) throw new Stop(stopped);
   if (only && !only.includes(id)) return;
   const name = `${String(results.length + 1).padStart(2, '0')}-${id}`;
   const result = { id, title, ok: true, facts: [], look: [] };
@@ -880,6 +1019,7 @@ async function step(id, title, work, { limit = 90, needsApp = true } = {}) {
         await work({ note, look, picture: (part) => picturesOf(`${name}-${part}`) });
       })(),
       late,
+      halted,
     ]);
     const errors = app.errors.slice(told);
     check(errors.length === 0, `the pages complained: ${errors.join(' / ')}`);
@@ -887,11 +1027,13 @@ async function step(id, title, work, { limit = 90, needsApp = true } = {}) {
     result.ok = false;
     result.why = e.message;
     log(`    FAILED: ${e.message}`);
+    if (vital || e instanceof Stop) stopped ||= `the run ended at "${title}"`;
   }
   clearTimeout(timer);
   await picturesOf(name).catch(() => {});
   result.seconds = Math.round((Date.now() - at) / 1000);
   log(`    ${result.ok ? 'ok' : 'FAILED'} in ${result.seconds} s`);
+  if (stopped) throw new Stop(stopped);
 }
 
 const shortcuts = () =>
@@ -900,8 +1042,12 @@ const shortcuts = () =>
     path.join(os.homedir(), 'Desktop', 'pop_OUT.lnk'),
   ].filter(exists);
 
+/** Only what this run installed may be uninstalled. */
+let installedHere = false;
+
 async function install({ note }) {
-  check(!exists(DATA) && !exists(INSTALLED), 'pop_OUT was already on this machine');
+  // whyNot() saw that there was no pop_OUT on this machine before the first step.
+  installedHere = true;
   const at = Date.now();
   await run(path.resolve(opts.installer), ['/S'], { timeout: 120_000 });
   await until('the app and its uninstaller', () => exists(EXE) && exists(path.join(INSTALLED, 'uninstall.exe')), 20_000);
@@ -917,8 +1063,8 @@ async function firstStart({ note }) {
   check(main.visible && !main.minimized, 'the main window is not on the screen');
   check(app.errors.length === 0, `the pages complained: ${app.errors.join(' / ')}`);
   await sleep(1000);
-  const { title } = await desk.one('front');
-  check(title === 'pop_OUT', `the keyboard is in "${title}": what the person types does not reach the main window until they click on it`);
+  const front = await desk.one('front');
+  check(front.hwnd === main.hwnd, `the keyboard is in ${whose(front)}: what the person types does not reach the main window until they click on it`);
   note('the main window has the keyboard');
   check((await pageText('.note')).includes(say('todayEmpty')), 'the list of the day of somebody new should be empty');
   check((await pageText('#say')).length > 0, 'the pet of the window says nothing');
@@ -983,7 +1129,7 @@ async function firstSession({ note, picture }) {
 
   await app.main.press(say('finished'));
   const said = await until('the end of the session', async () => (await onPage('[data-k="ok"]')) && pageText('section.panel'));
-  check(said.includes(say('endDone', { task })), `the end says: ${said}`);
+  check(said.includes(say('endDone', { task })), `the end says: ${await shy(said)}`);
   const state = await until('the diary to be saved', () => {
     const now = saved('state.json');
     return now?.history?.length && now;
@@ -1021,6 +1167,8 @@ async function drift() {
   await windows.front('youTube');
   const at = Date.now();
   const said = await until('the pet to speak about YouTube', bubble, 16_000);
+  // If not, it may be talking about a window of the person who sits here, and by its name.
+  check(await windows.isFront('youTube'), 'YouTube is not in front any more: somebody changed the window, or the pet took the keyboard');
   return { ...said, after: (Date.now() - at) / 1000 };
 }
 
@@ -1041,7 +1189,6 @@ async function distraction({ note, look, picture }) {
   check(first.whole, 'the bubble does not fit in its window');
   const loud = await app.petWindow();
   check(loud.visible && loud.height > quiet.height, "the pet's window did not grow for the bubble");
-  check(await windows.isFront('youTube'), 'the pet took the keyboard from the window in front');
   for (const key of ['takeBack', 'giveMe5', 'itIsWork']) {
     check(first.buttons.includes(say(key)), `the bubble has no "${say(key)}", only: ${first.buttons.join(' | ')}`);
   }
@@ -1073,10 +1220,10 @@ async function distraction({ note, look, picture }) {
     const now = session();
     return now?.status === 'focus' && now.tempAllowed;
   });
-  check(allowed.includes('YouTube'), `allowed in this session: ${allowed}`);
+  check(allowed.includes('YouTube'), `YouTube is not among the ${allowed.length} names allowed in this session`);
   await until('the bubble to close', async () => (await bubble()) === null);
   const { distractions, totalNudges } = session();
-  check(distractions.YouTube === 2 && totalNudges === 2, `counted: ${JSON.stringify(distractions)}, ${totalNudges} reminders`);
+  check(distractions.YouTube === 2 && totalNudges === 2, `counted: ${distractions.YouTube} times YouTube, ${totalNudges} reminders, ${Object.keys(distractions).length} names`);
 }
 
 /** The way the app comes: a distraction is minimized at once, and the pet says so. */
@@ -1196,7 +1343,18 @@ async function secondCopy({ note }) {
   note(`the second copy ended by itself after ${Date.now() - at} ms and the first one came back`);
 }
 
+/** How long the first start has to be open: with other options, WebView2 looked for new parts of itself 60 s after it. */
+const FIRST_START_MS = 75_000;
+/** Before the first start ends, whatever ends it. Usually the other steps have taken longer than this. */
+async function firstStartLongEnough() {
+  const left = app.starts.length === 1 ? app.starts[0].at + FIRST_START_MS - Date.now() : 0;
+  if (left <= 0) return;
+  log(`    leaving the first start open for ${Math.ceil(left / 1000)} s more, for the step about the internet`);
+  await sleep(left);
+}
+
 async function killed({ note }) {
+  await firstStartLongEnough();
   const task = 'Smoke test: a crash';
   const start = Date.now();
   await begin(task);
@@ -1210,17 +1368,15 @@ async function killed({ note }) {
   await windows.front('work');
   const before = await until('the session to go on', () => session()?.status === 'focus' && session());
   check(before.focusedMs >= 2500, `only ${before.focusedMs} ms were saved`);
-  const family = await desk.all('family', { pid: app.pid, child: WEBVIEW });
   const open = Date.now() - start;
   await app.kill();
-  const left = async () => (await Promise.all(family.map((pid) => desk.one('path', { pid })))).filter(Boolean);
-  await until('its WebView2 to end too', async () => (await left()).length === 0, 15_000);
+  await app.browserGone();
   await sleep(4000);
 
   const back = Date.now();
   await app.start();
   const page = await until('the session on the page', async () => (await onPage('.clock')) && pageText('#app'));
-  check(page.includes(task) && page.includes(say('sessionRestored')), `after the crash the window says: ${page}`);
+  check(page.includes(task) && page.includes(say('sessionRestored')), `after the crash the window says: ${await shy(page)}`);
   await windows.front('work');
   await until('the clock to go on', async () => (await clockMoves(1200)) > 0);
   await app.main.press(say('pause'));
@@ -1251,7 +1407,7 @@ async function notifications({ note, look, picture }) {
   await windows.front('youTube');
   const asked = (tag) => app.answers.find((a) => a.command === 'show_toast' && a.args.tag === tag);
   const nudge = await until('the app to ask Windows for a notification', () => asked('nudge'), 16_000);
-  note(`asked Windows to show "${nudge.args.text}"; accepted: ${nudge.answer}`);
+  note(`asked Windows to show "${await shy(nudge.args.text)}"; accepted: ${nudge.answer}`);
 
   if (!nudge.answer) {
     // Not installed, so Windows shows none. Then the pet has to come out although it is hidden.
@@ -1291,17 +1447,25 @@ async function notifications({ note, look, picture }) {
   check(today.sessionsCompleted >= 1 && today.focusedMs >= 60_000, `the diary has ${JSON.stringify(today)}`);
 }
 
-async function quitAndSignIn({ note }) {
-  const task = 'Smoke test: quitting';
-  await begin(task);
+/** Ends the app as a person can: closing its window, with the setting that says so. Returns how long it took. */
+async function quit() {
+  await firstStartLongEnough();
   await toggle('trayLabel', false);
   await until('that to be saved', () => settings().minimizeToTray === false);
+  await stranger();
   const at = Date.now();
   await app.main.press(say('winClose'));
   await until('the app to end', () => !app.running(), 8000);
   check(app.exitCode === 0, `it ended with ${app.exitCode}`);
+  return Date.now() - at;
+}
+
+async function quitAndSignIn({ note }) {
+  const task = 'Smoke test: quitting';
+  await begin(task);
+  const took = await quit();
   check(session()?.task === task, 'it did not save the session before it ended');
-  note(`closed with its session saved in ${Date.now() - at} ms`);
+  note(`closed with its session saved in ${took} ms`);
 
   // What Windows runs at sign-in: the same program with one more word.
   await app.start(['--autostart']);
@@ -1328,6 +1492,9 @@ async function signInSwitch({ note }) {
 
 const firewall = async () => (await run('netsh', ['advfirewall', 'firewall', 'show', 'rule', 'name=all'], { maxBuffer: 1 << 28 })).stdout;
 const lookUp = (name) => dns.lookup(name).then((x) => x.address, (e) => e.code);
+const isNowhere = (address) => ['0.0.0.0', '::'].includes(address);
+/** A real address: not "nowhere", and not the code of an error either. */
+const isSomewhere = (address) => net.isIP(address) > 0 && !isNowhere(address);
 const connect = (host) =>
   new Promise((done) => {
     const socket = net.connect({ host, port: 443, timeout: 4000 });
@@ -1375,15 +1542,21 @@ const network = {
 
 async function networkBlock({ note, picture }) {
   await network.prepare();
-  const before = { site: await lookUp('www.youtube.com'), address: await connect(BLOCKED_IP) };
+  // Something that did not answer before cannot show that the block stops it, nor that it comes back.
+  const site = await lookUp('www.youtube.com');
+  check(isSomewhere(site), `inconclusive: www.youtube.com had no address before the block either (${site})`);
+  let ip = '';
+  for (const address of ADDRESSES) ip ||= (await connect(address)) === 'open' ? address : '';
+  check(ip, `inconclusive: ${ADDRESSES.join(' and ')} did not answer before the block either`);
+  note(`before: www.youtube.com is ${site}, and ${ip} answers`);
 
   await go('navPresets');
   await app.main.press(say('listAdd'), say('listBad'));
-  await type('dialog[open] input', BLOCKED_IP);
-  await app.main.press(say('addAddress', { address: BLOCKED_IP }));
+  await type('dialog[open] input', ip);
+  await app.main.press(say('addAddress', { address: ip }));
   await app.main.press(say('close'));
   await blockMode('strict');
-  check(settings().presets[0].blockedIps.includes(BLOCKED_IP), 'the address was not saved in the profile');
+  check(settings().presets[0].blockedIps.includes(ip), 'the address was not saved in the profile');
 
   await begin('Smoke test: the network block');
   await windows.front('work');
@@ -1395,13 +1568,13 @@ async function networkBlock({ note, picture }) {
   check(lines.includes('0.0.0.0 www.youtube.com') && lines.includes(':: www.youtube.com'), 'YouTube is not blocked');
   check(lines.slice(1, -1).every((l) => /^(0\.0\.0\.0|::) [a-z0-9.-]+$/.test(l)), `an odd line: ${lines.join(' / ')}`);
   const { stdout: rule } = await run('netsh', ['advfirewall', 'firewall', 'show', 'rule', 'name=pop_OUT_Shield_IPs_0']);
-  for (const part of [/Enabled:\s+Yes/, /Direction:\s+Out/, /RemoteIP:\s+9\.9\.9\.9\/32/, /Action:\s+Block/]) {
+  for (const part of [/Enabled:\s+Yes/, /Direction:\s+Out/, new RegExp(`RemoteIP:\\s+${ip.replaceAll('.', '\\.')}/32`), /Action:\s+Block/]) {
     check(part.test(rule), `the firewall rule has no ${part}: ${rule}`);
   }
-  const during = { site: await lookUp('www.youtube.com'), address: await connect(BLOCKED_IP) };
-  note(`www.youtube.com: ${before.site} before, ${during.site} during. ${BLOCKED_IP}: ${before.address} before, ${during.address} during`);
-  await until('www.youtube.com to have no address', async () => ['0.0.0.0', '::'].includes(await lookUp('www.youtube.com')));
-  check(during.address !== 'open', `${BLOCKED_IP} still answers`);
+  await until('www.youtube.com to have no address', async () => isNowhere(await lookUp('www.youtube.com')));
+  const during = await connect(ip);
+  check(during !== 'open', `${ip} still answers`);
+  note(`during: www.youtube.com leads nowhere, and ${ip} does not answer (${during})`);
   note(`${lines.length - 2} lines in the hosts file and one firewall rule`);
   await go('navSettings');
   await picture('on');
@@ -1413,13 +1586,16 @@ async function networkBlock({ note, picture }) {
 
   await stop();
   await network.isGone('after the session');
-  const after = { site: await lookUp('www.youtube.com'), address: await connect(BLOCKED_IP) };
-  note(`after: www.youtube.com ${after.site}, ${BLOCKED_IP} ${after.address}; hosts and firewall are byte for byte as before`);
-  await until('www.youtube.com to have its address back', async () => !['0.0.0.0', '::'].includes(await lookUp('www.youtube.com')));
-  if (before.address === 'open') check(after.address === 'open', `${BLOCKED_IP} is still blocked`);
+  const again = await until('www.youtube.com to have a real address again', async () => {
+    const now = await lookUp('www.youtube.com');
+    return isSomewhere(now) && now;
+  }, 15_000);
+  await until(`${ip} to answer again`, async () => (await connect(ip)) === 'open', 15_000);
+  note(`after: www.youtube.com is ${again}, and ${ip} answers; hosts and firewall are byte for byte as before`);
 }
 
 async function uninstall({ note, look }) {
+  check(installedHere, 'this run did not install pop_OUT, so it does not uninstall it');
   await network.prepare();
   await toggle('autostart', true);
   await until('the registry value', runValue);
@@ -1450,47 +1626,112 @@ async function uninstall({ note, look }) {
 }
 
 async function internet({ note }) {
-  check(sockets.looks > 0, 'nobody looked');
-  const all = new Map(sockets.seen);
-  let witness = CI ? 'the log of Windows' : '';
+  const { starts } = app;
+  check(starts.length > 0, 'the app was never started, so there is nothing to look at');
+  const [first] = starts;
+  if (app.running()) {
+    // Closed as a person does, so that the browser finishes its log.
+    await tidy();
+    await quit();
+  }
+  await app.browserGone();
+
+  const wrong = [];
+  const silent = new Set();
+  let [own, whole] = [0, 0];
+  if (!first.newFolder) wrong.push('the first start did not have a new WebView2 folder, and that is when it asks for most');
+  if (first.ended - first.at < FIRST_START_MS) wrong.push(`the first start was open for only ${Math.round((first.ended - first.at) / 1000)} s`);
+  starts.forEach(({ netLog, port }, i) => {
+    try {
+      const seen = readNetLog(fs.readFileSync(netLog, 'utf8'));
+      check(seen.commandLine.includes(`--remote-debugging-port=${port} `), 'it is the log of another start');
+      check(seen.own > 0, "it does not even have the app's own pages");
+      own += seen.own;
+      whole += seen.whole ? 1 : 0;
+      seen.silent.forEach((address) => silent.add(address));
+      wrong.push(...seen.out.map((what) => `WebView2, start ${i + 1}: ${what}`));
+    } catch (e) {
+      wrong.push(`no use in the browser's log of start ${i + 1}: ${e.message}`);
+    }
+  });
+  note(`the browser's own log of ${starts.length} starts (${whole} with their end), the first one open for ${Math.round((first.ended - first.at) / 1000)} s with a new folder: ${own} requests to the app's own pages`);
+  if (silent.size) note(`it asked Windows for the way to ${[...silent].join(', ')} and sent nothing there: that is how it learns whether there is IPv6`);
+
+  // A UDP "connection" is only a note that Windows takes; the browser's log says whether anything was sent.
+  const isSilent = (udp, address) => udp && silent.has(address);
+  check(sockets.looks > 0, 'nobody looked at the open sockets');
+  for (const [line, { owner, here, there, after }] of sockets.seen) {
+    if (owner === 'WebView2' && ((isLocal(here) && isLocal(there)) || isSilent(line.includes(' UDP '), there))) continue;
+    wrong.push(`a socket of ${line} (${after} s after it started)`);
+  }
+  note(`${sockets.looks} looks at the open sockets of ${sockets.owners.size} processes`);
   if (CI) {
-    const more = await audited().catch((e) => void (witness = `nothing from the log of Windows (${e.message})`));
-    for (const [line, one] of more ?? []) all.set(`${line} (from the log of Windows)`, one);
+    const seen = await windowsLog.read().catch((e) => void wrong.push(`inconclusive, no use in the log of Windows: ${e.message}`));
+    if (seen) {
+      const deaf = starts.filter((s) => !seen.heard.has(s.port)).length;
+      note(`the log of Windows: ${seen.events} events, ${seen.starts} starts of the app, and this test's own way in at ${seen.heard.size} of them`);
+      if (seen.starts < starts.length) wrong.push(`inconclusive: the log of Windows has ${seen.starts} starts of the app, and there were ${starts.length}`);
+      if (deaf) wrong.push(`inconclusive: the log of Windows does not have this test's own connection to WebView2 in ${deaf} starts, so it could miss others`);
+      for (const { line, program, by, to } of seen.found) {
+        if (program !== WEBVIEW || !isSilent(by === 'UDP', to)) wrong.push(`the log of Windows: ${line}`);
+      }
+    }
   }
-  note(`${sockets.looks} looks at the open sockets of ${sockets.owners.size} processes${witness && `, and ${witness}`}`);
-  const own = [...all].filter(([, s]) => s.owner === 'the app').map(([line]) => line);
-  const out = [...all].filter(([, s]) => s.owner !== 'the app' && !(isLocal(s.here ?? '') && isLocal(s.there ?? ''))).map(([line, s]) => (s.after === undefined ? line : `${line} (${s.after} s after it started)`));
-  if (out.length && CI) {
-    const { stdout } = await run('powershell.exe', ['-NoProfile', '-Command', 'Get-DnsClientCache | Where-Object Data | ForEach-Object { "$($_.Entry) $($_.Data)" }']).catch(() => ({ stdout: '' }));
-    const names = stdout.split(/\r?\n/).filter((l) => out.some((o) => o.includes(l.split(' ')[1])));
-    note(`names behind those addresses: ${names.join(', ') || 'unknown'}`);
-  }
-  check(own.length === 0, `the app's own process opened: ${own.join(' / ')}`);
-  note("the app's own process never opened a socket");
-  check(out.length === 0, `WebView2, not our code, opened: ${out.join(' / ')}`);
-  note('WebView2 opened nothing but the port of this test');
+  wrong.forEach((what) => log(`    ${what}`));
+  check(wrong.length === 0, `${wrong.slice(0, 10).join(' / ')}${wrong.length > 10 ? ` / and ${wrong.length - 10} more, in smoke.log` : ''}`);
+  note('nothing was asked for, looked up, connected to or sent, by the app or by its WebView2');
 }
 
 // ---------- The run ----------
 
 const FILES = ['state.json', 'state.json.bak', 'session.json'];
-/** The test build's own saved files, put aside so that the first start is a first start. */
-const aside = new Map();
+/**
+ * What the test build had saved before, put aside so that the first start is a first start. This folder
+ * only has its name once every copy is in it, so it is always whole; and as long as it exists, what is
+ * in DATA belongs to the test. So a run that is killed loses nothing: the next one puts it back.
+ */
+const ASIDE = `${DATA}.before-the-smoke-test`;
+const UNFINISHED = `${ASIDE}.unfinished`;
 
+function putBack() {
+  if (!exists(ASIDE)) return;
+  if (app.running()) throw new Error(`the app is still open, so its files stay in ${ASIDE}; the next run puts them back`);
+  fs.mkdirSync(DATA, { recursive: true });
+  for (const file of FILES) {
+    if (exists(path.join(ASIDE, file))) fs.copyFileSync(path.join(ASIDE, file), path.join(DATA, file));
+    else fs.rmSync(path.join(DATA, file), { force: true });
+  }
+  fs.renameSync(ASIDE, UNFINISHED);
+  fs.rmSync(UNFINISHED, { recursive: true });
+}
+
+function putAside() {
+  if (exists(ASIDE)) log('the last run was killed: putting back what it had put aside');
+  putBack();
+  fs.rmSync(UNFINISHED, { recursive: true, force: true });
+  fs.mkdirSync(UNFINISHED, { recursive: true });
+  const there = FILES.filter((file) => exists(path.join(DATA, file)));
+  for (const file of there) fs.copyFileSync(path.join(DATA, file), path.join(UNFINISHED, file));
+  fs.renameSync(UNFINISHED, ASIDE);
+  for (const file of there) fs.rmSync(path.join(DATA, file));
+}
+
+/** Every part on its own: one that fails must not keep the others from being done. */
 async function cleanUp() {
   clearInterval(sockets.timer);
-  network.restore();
-  if (desk.child && desk.child.exitCode === null) {
-    await app.kill().catch((e) => log(`could not end the app: ${e.message}`));
-    await windows.close();
-    desk.child.stdin.end();
+  for (const [what, work] of [
+    ['the hosts file', () => network.restore()],
+    ['the app', () => app.kill()],
+    ['the windows of the test', () => windows.close()],
+    ['the policy of WebView2', () => policy.remove()],
+    ['the saved files', () => CI || putBack()],
+    ['PowerShell', () => desk.child?.stdin.end()],
+    ['the folder of the test', () => sleep(500).then(() => fs.rmSync(WORK, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }))],
+  ]) {
+    await Promise.resolve()
+      .then(work)
+      .catch((e) => log(`cleaning up, ${what}: ${e.message}`));
   }
-  if (!CI) {
-    for (const file of FILES) fs.rmSync(path.join(DATA, file), { force: true });
-    for (const [file, bytes] of aside) fs.writeFileSync(path.join(DATA, file), bytes);
-  }
-  await sleep(500);
-  fs.rmSync(WORK, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
 }
 
 function report() {
@@ -1504,13 +1745,15 @@ function report() {
       return `| ${r.ok ? '✅' : '❌'} | ${cell(r.title)} | ${r.seconds} | ${cell(words.join('<br>'))} |`;
     }),
   ].join('\n');
-  fs.writeFileSync(path.join(OUT, 'report.md'), `${table}\n`);
-  if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## pop_OUT for Windows, really used\n\n${table}\n`);
+  const end = stopped ? `\n**The steps after that were not tried:** ${cell(stopped)}\n` : '';
+  fs.writeFileSync(path.join(OUT, 'report.md'), `${table}\n${end}`);
+  if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## pop_OUT for Windows, really used\n\n${table}\n${end}`);
+  if (stopped) log(stopped);
   if (CI) {
     for (const r of failed) console.log(`::error title=${r.title}::${r.why.replaceAll('\n', ' ')}`);
     for (const r of results) for (const l of r.look) console.log(`::warning title=${r.title}::${l.replaceAll('\n', ' ')}`);
   }
-  log(`${results.length - failed.length} of ${results.length} steps passed. Pictures and log: ${OUT}`);
+  log(`${results.length - failed.length} of the ${results.length} steps that were tried passed. Pictures and log: ${OUT}`);
   return failed.length === 0 && results.length > 0;
 }
 
@@ -1521,34 +1764,22 @@ if (reason) {
   process.exit(2);
 }
 
-const wholeRun = setTimeout(
-  async () => {
-    log('the whole test took too long');
-    await cleanUp().catch(() => {});
-    report();
-    process.exit(3);
-  },
-  (CI ? 11 : 6) * 60_000,
-);
+const wholeRun = setTimeout(() => giveUp('the whole test took too long'), (CI ? 11 : 6) * 60_000);
+for (const signal of ['SIGINT', 'SIGBREAK']) process.once(signal, () => giveUp('somebody stopped it'));
 
 let passed = false;
 fs.mkdirSync(OUT, { recursive: true });
 try {
   log(`pop_OUT ${opts.exe ? EXE : `from ${opts.installer}`}, identifier ${opts.id}`);
+  if (CI) await windowsLog.on().catch((e) => log((windowsLog.trouble = `Windows cannot write down the connections: ${e.message}`)));
+  else putAside();
   await desk.start();
-  if (CI) await auditOn().catch((e) => log(`Windows will not write down the connections: ${e.message}`));
-  else {
-    for (const file of FILES.filter((f) => exists(path.join(DATA, f)))) {
-      aside.set(file, fs.readFileSync(path.join(DATA, file)));
-      fs.rmSync(path.join(DATA, file));
-    }
-  }
   sockets.watch();
   await windows.openWork();
   await windows.openYouTube();
 
   const real = !opts.exe;
-  if (real) await step('install', 'Installs without asking anything', install, { limit: 150, needsApp: false });
+  if (real) await step('install', 'Installs without asking anything', install, { limit: 150, needsApp: false, vital: true });
   await step('start', 'The window opens for somebody new, with no errors', firstStart, { needsApp: false });
   await step('session', 'A session: the pet, the pause, the end and the diary', firstSession);
   await step('detour', 'A detour: the pet asks, and its buttons do what they say', distraction, { limit: 120 });
@@ -1556,21 +1787,23 @@ try {
   await step('pet', 'The pet: moving it, its menu, hiding it', petMenu);
   await step('small', 'The small window', smallWindow);
   await step('tray', 'Next to the clock, and a second copy', secondCopy);
-  await step('crash', 'Killed in the middle of a session', killed);
+  await step('crash', 'Killed in the middle of a session', killed, { limit: 150 });
   await step('toast', 'Windows notifications while the pet is hidden', notifications, { limit: 180 });
-  await step('quit', 'Quitting, and starting as at sign-in', quitAndSignIn);
+  await step('quit', 'Quitting, and starting as at sign-in', quitAndSignIn, { limit: 150 });
   if (real) {
     await step('sign-in', 'Start with Windows, on and off', signInSwitch);
     await step('block', 'The network block, for one session', networkBlock, { limit: 150 });
     await step('uninstall', 'Killed with the block on, then uninstalled', uninstall, { limit: 150 });
   }
-  await step('internet', 'Nothing goes to the internet', internet, { needsApp: false });
+  await step('internet', 'Nothing goes to the internet', internet, { limit: 180, needsApp: false });
 } catch (e) {
-  log(`stopped: ${e.stack}`);
-  results.push({ title: 'The test itself', ok: false, why: e.message, facts: [], look: [], seconds: 0 });
+  if (!stopped) {
+    log(`the test itself failed: ${e.stack}`);
+    results.push({ title: 'The test itself', ok: false, why: e.message, facts: [], look: [], seconds: 0 });
+  }
 } finally {
   clearTimeout(wholeRun);
-  await cleanUp().catch((e) => log(`cleaning up: ${e.message}`));
+  await cleanUp();
   passed = report();
 }
 process.exit(passed ? 0 : 1);

@@ -432,7 +432,7 @@ where
                     look_again = SetTimer(null_mut(), look_again, LOOK_AGAIN_MS, None);
                     continue;
                 }
-                if msg.hwnd.is_null() && msg.message == WM_TIMER {
+                if msg.message == WM_TIMER && look_again != 0 && msg.wParam == look_again {
                     KillTimer(null_mut(), look_again);
                     look_again = 0;
                     let fg = GetForegroundWindow();
