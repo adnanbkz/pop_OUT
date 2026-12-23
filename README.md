@@ -9,7 +9,7 @@ pops out and asks: go back, five minutes more, or was it for the task after all?
 - 🔒 **100% local.** No account, no server, no analytics. Everything stays on your device ([privacy policy](docs/PRIVACY.md)).
 - 🐹 **120 pets**, and Mofle, the one you start with. Six ways of talking, six places to live in, all drawn by code in this repository. You can also bring your own: pop_OUT writes the request for any image AI, you bring back the picture. The iOS app still has the first ten.
 - 📝 **Your day.** A short list of tasks, a diary of the week, and no scolding: stopping early is an answer too.
-- 🪶 **Light.** Nothing checks what you do in a loop: the system tells pop_OUT when something changes. The exception is Android, which has no such notice, so the app looks every few seconds, only during a session.
+- 🪶 **Light.** Nothing checks what you do in a loop: the system tells pop_OUT when something changes. There are two exceptions. Android has no such notice, so the app looks every few seconds, only during a session. And a Mac does not say when you touch the keyboard again without a permission to read all you type, which pop_OUT never asks for: while you are away it looks every half minute.
 - 🌍 English, Chinese, Spanish, Arabic (right to left) and French in every app, the website and the demo.
 
 Status: the last release is **v0.3.0, public beta**, for the browser extension, Windows and Linux. This branch is the redesign that comes after it.
