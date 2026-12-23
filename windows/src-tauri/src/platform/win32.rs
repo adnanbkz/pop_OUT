@@ -36,8 +36,8 @@ use windows_sys::Win32::Graphics::Gdi::{
 };
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::System::Registry::{
-    RegCloseKey, RegDeleteValueW, RegOpenKeyExW, RegQueryValueExW, RegSetValueExW, HKEY,
-    HKEY_CURRENT_USER, KEY_QUERY_VALUE, KEY_SET_VALUE, REG_SZ,
+    RegCloseKey, RegCreateKeyExW, RegDeleteValueW, RegOpenKeyExW, RegQueryValueExW, RegSetValueExW,
+    HKEY, HKEY_CURRENT_USER, KEY_QUERY_VALUE, KEY_SET_VALUE, REG_OPTION_NON_VOLATILE, REG_SZ,
 };
 use windows_sys::Win32::System::RemoteDesktop::{
     WTSRegisterSessionNotification, NOTIFY_FOR_THIS_SESSION,
@@ -274,6 +274,31 @@ pub fn return_to_work() -> &'static str {
     }
 }
 
+/// Makes sure that a window which was told to go down did. One that was still on its way up (somebody
+/// had just pressed its button in the taskbar) can end open but far off the screen, where nobody finds
+/// it. Told again when it has finished, it goes down well. Only three looks, in half a second: too
+/// soon for anybody to have opened it again.
+fn stay_minimized(hwnd: HWND) {
+    let (window, pid) = (hwnd as isize, window_pid(hwnd));
+    thread::Builder::new()
+        .name("pop-out-put-away".into())
+        .spawn(move || {
+            for wait in [60, 140, 280] {
+                thread::sleep(Duration::from_millis(wait));
+                let hwnd = window as HWND;
+                if window_pid(hwnd) != pid {
+                    return;
+                }
+                unsafe {
+                    if IsIconic(hwnd) == 0 {
+                        ShowWindow(hwnd, SW_MINIMIZE);
+                    }
+                }
+            }
+        })
+        .ok();
+}
+
 /// Zero-admin Focus Shield: minimizes (or gently sends WM_CLOSE to) a blocked foreground window
 /// ONLY after verifying its process still matches `expected_process` and is not a system process.
 pub fn enforce_window_shield(expected_process: &str, close_app: bool) -> bool {
@@ -295,6 +320,7 @@ pub fn enforce_window_shield(expected_process: &str, close_app: bool) -> bool {
             PostMessageW(fg, WM_CLOSE, 0, 0);
         } else {
             ShowWindow(fg, SW_MINIMIZE);
+            stay_minimized(fg);
         }
 
     }
@@ -757,13 +783,29 @@ pub fn set_autostart(enabled: bool) -> bool {
     let val_name = to_wide_null(RUN_VALUE_NAME);
     unsafe {
         let mut hkey: HKEY = null_mut();
-        let status = RegOpenKeyExW(
-            HKEY_CURRENT_USER,
-            subkey.as_ptr(),
-            0,
-            KEY_SET_VALUE,
-            &mut hkey,
-        );
+        // Somebody new to this computer can have no such key yet: it is made when there is something
+        // to write in it. If it is there, this only opens it.
+        let status = if enabled {
+            RegCreateKeyExW(
+                HKEY_CURRENT_USER,
+                subkey.as_ptr(),
+                0,
+                null(),
+                REG_OPTION_NON_VOLATILE,
+                KEY_SET_VALUE,
+                null(),
+                &mut hkey,
+                null_mut(),
+            )
+        } else {
+            RegOpenKeyExW(
+                HKEY_CURRENT_USER,
+                subkey.as_ptr(),
+                0,
+                KEY_SET_VALUE,
+                &mut hkey,
+            )
+        };
         if status != ERROR_SUCCESS {
             return false;
         }
