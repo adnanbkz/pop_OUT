@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["popout-pets"]
+members = ["popout-core", "popout-ffi", "popout-pets", "popout-wasm"]
 
 [workspace.package]
 version = "0.4.0"
