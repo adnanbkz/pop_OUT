@@ -1,14 +1,34 @@
-//! The pets. Each file holds a small family.
+//! The pets. Each file holds a family.
 
+mod birds;
 mod classics;
+mod furry;
+mod garden;
 mod main_pet;
 pub mod parts;
+mod scaly;
+mod sea;
+mod small;
+mod things;
+mod wild;
 
 use crate::Pet;
 
-/// Every pet, in the order the apps show them.
+/// Every pet. The apps show them in the order of `pets/recipes/catalog.json`.
 pub fn all() -> Vec<Pet> {
     let mut all = vec![main_pet::mofle()];
-    all.extend(classics::pets());
+    for family in [
+        classics::pets,
+        furry::pets,
+        wild::pets,
+        birds::pets,
+        sea::pets,
+        scaly::pets,
+        small::pets,
+        garden::pets,
+        things::pets,
+    ] {
+        all.extend(family());
+    }
     all
 }

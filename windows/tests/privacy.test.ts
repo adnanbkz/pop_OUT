@@ -20,12 +20,9 @@ const app = fileURLToPath(new URL('../', import.meta.url));
 
 /** The only places in src/ that use a network function or write a web address. None goes online. */
 const CODE_EXCEPTIONS = [
-  { file: 'src/shared/pets.ts', code: 'fetch(`pets/${def.folder}/pet.json`)', why: "reads a pet's pet.json packaged with the app" },
-  { file: 'src/ui/app.ts', code: "'http://www.w3.org/2000/svg'", why: 'the name of the SVG format, needed to create a drawing; never opened' },
+  { file: 'src/shared/brain.ts', code: 'fetch(`voices/${l}.json`)', why: 'reads what the pets say, packaged with the app' },
+  { file: 'src/ui/app.ts', code: "fetch('art/pets.json')", why: 'reads the list of pets packaged with the app' },
 ];
-
-/** The SVG format's name again, inside a picture written in a style sheet. */
-const LINK_EXCEPTIONS = [{ file: 'src/ui/style.css', url: 'http://www.w3.org/2000/svg', why: 'names the format of a data: picture; never opened' }];
 
 /** The packages the window's code may import: the bridge to the app's own Rust side, and nothing else. */
 const PACKAGES: Record<string, string> = {
@@ -40,7 +37,7 @@ const CSP: Record<string, string[]> = {
   // Imported pets are data: pictures. Nothing uses blob: today; it can only name data already in the app.
   'img-src': ["'self'", 'data:', 'blob:'],
   'font-src': ["'self'"], // the pixel fonts packaged with the app
-  'connect-src': ["'self'"], // pet.json files packaged with the app
+  'connect-src': ["'self'"], // the pets and what they say, packaged with the app
 };
 
 /** What the windows may ask Tauri for, besides the app's own commands. */
@@ -244,18 +241,23 @@ const filesIn = (dir: string, type: RegExp) =>
 
 // ---------- the app as it is ----------
 
+/** Everything build.mjs puts inside the app. */
+const SHIPPED = ['src', 'public', '../design', '../pets'];
+
 test('the window code goes online nowhere: it only reads its own packaged files', () => {
-  const files = filesIn('src', SCRIPT);
-  assert.ok(files.includes('src/ui/app.ts') && files.includes('src/overlay/overlay.ts'), 'the scan reads the real code');
+  const files = SHIPPED.flatMap((folder) => filesIn(folder, SCRIPT));
+  assert.ok(files.includes('src/ui/app.ts') && files.includes('src/overlay/overlay.ts') && files.includes('../pets/player.ts'), 'the scan reads the real code');
   const found = files.flatMap((file) => networkUse(read(file)).map((code) => `${file}: ${code}`));
   assert.deepEqual(found.sort(), CODE_EXCEPTIONS.map(({ file, code }) => `${file}: ${code}`).sort());
 });
 
 test('pages, styles and pet files load nothing from the web', () => {
-  const files = [...filesIn('src', /\.(html|css|json|svg)$/), ...filesIn('public', /\.(html|css|json|svg)$/)];
-  assert.ok(files.includes('src/ui/index.html') && files.includes('src/ui/style.css'), 'the scan reads the real pages');
+  const files = SHIPPED.flatMap((folder) => filesIn(folder, /\.(html|css|json|svg)$/));
+  for (const file of ['src/ui/index.html', '../design/retro.css', '../pets/atlas/pets.json', '../pets/voices/en.json']) {
+    assert.ok(files.includes(file), `the scan reads ${file}`);
+  }
   const found = files.flatMap((file) => remoteLinks(read(file)).map((url) => `${file}: ${url}`));
-  assert.deepEqual(found, LINK_EXCEPTIONS.map(({ file, url }) => `${file}: ${url}`));
+  assert.deepEqual(found, []);
 });
 
 test('only the listed npm packages ship inside the app', () => {

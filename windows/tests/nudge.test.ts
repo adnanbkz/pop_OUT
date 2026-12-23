@@ -21,19 +21,20 @@ test('the nudge copy in the main window stays until the user answers or is back 
 });
 
 test('the tray answers a nudge in every language', () => {
-  const langs = Object.keys(DICT) as Lang[];
-  for (const lang of langs) {
-    for (const key of ['trayDismissNudge', 'trayBreak5', 'closeWindow'] as const) {
-      assert.ok(DICT[lang][key].trim(), `${lang}.${key}`);
-    }
+  for (const lang of Object.keys(DICT) as Lang[]) {
+    for (const key of ['takeBack', 'giveMe5', 'itIsWork'] as const) assert.ok(DICT[lang][key].trim(), `${lang}.${key}`);
   }
-  assert.notEqual(DICT.fr.trayBreak5, DICT.en.trayBreak5);
+  // The tray's own words live in Rust, next to its menu.
+  const tray = readFileSync(new URL('../src-tauri/src/tray.rs', import.meta.url), 'utf8');
+  for (const id of ['dismiss-nudge', 'break5']) assert.ok(tray.includes(`"${id}"`), id);
 });
 
-test('screen readers get a live status, a labelled task field and the nudge as an alert', () => {
-  const html = readFileSync(new URL('../src/ui/index.html', import.meta.url), 'utf8');
-  assert.match(html, /id="runStatusBadge" role="status" aria-live="polite"/);
-  assert.match(html, /id="focusHeading"/);
-  assert.match(html, /id="taskInput"\s+aria-labelledby="focusHeading"/);
-  assert.match(html, /id="nudgeBanner" role="alert"/);
+test('screen readers hear the nudge at once, and know the field and the state of the session', () => {
+  const read = (name: string) => readFileSync(new URL(`../src/${name}`, import.meta.url), 'utf8');
+  assert.match(read('overlay/overlay.html'), /id="bubble" role="alert"/);
+  assert.match(read('ui/app.ts'), /'section\.strip\.warn',\s*\{ role: 'alert'/);
+  assert.match(read('ui/app.ts'), /'section\.strip',\s*\{ role: 'status' \}/);
+  const home = read('ui/home.ts');
+  assert.match(home, /'label\.field\.big\.grow'[\s\S]{0,80}'span\.sr', \{\}, tr\('taskPlaceholder'\)/, 'the task field has a name');
+  assert.match(home, /role: 'status'|'aria-live': 'polite'/, 'the state of the session is announced');
 });

@@ -8,7 +8,7 @@ use std::time::Duration;
 
 /// The buttons a toast may have, as the main window names them. Anything else is dropped, so the
 /// page can never make a toast do something the app doesn't handle.
-pub const TOAST_ACTIONS: [&str; 3] = ["dismiss", "break5", "allow-once"];
+pub const TOAST_ACTIONS: [&str; 3] = ["take-back", "break5", "allow-once"];
 /// Clicking the toast itself (not a button) opens the main window.
 pub const TOAST_OPEN: &str = "open";
 
@@ -104,12 +104,12 @@ mod tests {
         let xml = toast_xml(
             "Pip",
             "YouTube? Back to \"Report\" <now> & then",
-            &[button("dismiss", "I'm back on it"), button("break5", "5 min break"), button("allow-once", "Allow this session")],
+            &[button("take-back", "I'm back on it"), button("break5", "5 min break"), button("allow-once", "Allow this session")],
             false,
         );
         assert!(xml.starts_with("<toast launch=\"open\""));
         assert!(xml.contains("<text>Pip</text><text>YouTube? Back to &quot;Report&quot; &lt;now&gt; &amp; then</text>"));
-        assert!(xml.contains("<action content=\"I&apos;m back on it\" arguments=\"dismiss\""));
+        assert!(xml.contains("<action content=\"I&apos;m back on it\" arguments=\"take-back\""));
         assert!(xml.contains("arguments=\"break5\""));
         assert!(xml.contains("arguments=\"allow-once\""));
         assert!(!xml.contains("<audio"), "Windows' own sound when sounds are on");
@@ -122,10 +122,10 @@ mod tests {
             "Hi",
             &[
                 button("run:calc.exe", "Evil"),
-                button("dismiss", "A"),
+                button("take-back", "A"),
                 button("break5", "B"),
                 button("allow-once", ""),
-                button("dismiss", "C"),
+                button("take-back", "C"),
                 button("break5", "D"),
             ],
             true,
@@ -154,7 +154,7 @@ mod tests {
 
     #[test]
     fn clicks_map_back_to_known_commands_only() {
-        assert_eq!(toast_action("dismiss"), Some("dismiss"));
+        assert_eq!(toast_action("take-back"), Some("take-back"));
         assert_eq!(toast_action("allow-once"), Some("allow-once"));
         assert_eq!(toast_action("open"), Some("open"));
         assert_eq!(toast_action("quit"), None);

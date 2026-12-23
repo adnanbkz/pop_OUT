@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createSession, defaultSettings, evaluateTick } from '../src/shared/engine.ts';
 import { createPetSyncer, fmtClock, petSyncKey, petTimer, timerLeftMs } from '../src/shared/petsync.ts';
-import type { ActiveWindow, DesktopPetState, Session, StoredPet } from '../src/shared/types.ts';
+import type { Pet } from '../../pets/player.ts';
+import type { ActiveWindow, DesktopPetState, Session } from '../src/shared/types.ts';
 
 const t0 = 1_700_000_000_000;
 const code: ActiveWindow = {
@@ -14,29 +15,15 @@ const code: ActiveWindow = {
   timestamp: t0,
 };
 
-function pet(id: string, sheetUrl = `pets/${id}/sprites.png`): StoredPet {
-  return {
-    manifest: {
-      format: 1,
-      id,
-      name: id,
-      sheet: 'sprites.png',
-      frameWidth: 256,
-      frameHeight: 256,
-      frames: 4,
-      fps: 6,
-      rows: { idle: 0, happy: 1, alert: 2, annoyed: 3, celebrate: 4 },
-    },
-    sheetUrl,
-    builtin: false,
-  };
+function pet(id: string, url = `art/${id}.png`): Pet {
+  return { id, name: id, builtin: false, sheet: { url, columns: 4, rows: 5, pixelated: false }, clips: {} };
 }
 
 function snapshot(session: Session | null, now: number, over: Partial<DesktopPetState> = {}): DesktopPetState {
   return {
     visible: true,
     petId: 'pip',
-    mood: 'happy',
+    clip: 'idle',
     lang: 'en',
     theme: 'obsidian',
     corner: 'bottom-right',
@@ -87,18 +74,18 @@ test('the pet image is sent once, then only when the pet changes', () => {
   assert.equal(sync.push(s0, big), true);
   assert.ok(sent[0].pet, 'first sync carries the image');
   assert.equal(sync.push(s0, big), false, 'nothing changed: nothing sent');
-  assert.equal(sync.push({ ...s0, mood: 'alert' }, big), true);
-  assert.equal(sent[1].pet, undefined, 'a mood change does not resend the image');
+  assert.equal(sync.push({ ...s0, clip: 'look' }, big), true);
+  assert.equal(sent[1].pet, undefined, 'a new clip does not resend the image');
   assert.ok(JSON.stringify(sent[1]).length < 1_000);
 
   // Re-importing a different image under the same id resends it.
   const redrawn = pet('kitsune', `data:image/png;base64,${'B'.repeat(200_000)}`);
-  sync.push({ ...s0, mood: 'alert' }, redrawn);
+  sync.push({ ...s0, clip: 'look' }, redrawn);
   assert.equal(sent[2].pet, redrawn);
 
   // The pet page reloaded: everything again, image included.
   sync.reset();
-  sync.push({ ...s0, mood: 'alert' }, redrawn);
+  sync.push({ ...s0, clip: 'look' }, redrawn);
   assert.equal(sent[3].pet, redrawn);
   assert.equal(sent.length, 4);
 });

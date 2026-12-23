@@ -10,7 +10,7 @@ import type { Lang } from './types.ts';
 export type ToastTag = 'nudge' | 'news';
 
 export interface ToastButton {
-  id: 'dismiss' | 'break5' | 'allow-once';
+  id: 'take-back' | 'break5' | 'allow-once';
   label: string;
 }
 
@@ -26,9 +26,9 @@ export function toastTagFor(kind: BrainEvent['kind'], petVisible: boolean): Toas
 /** The same answers as the pet's bubble, in the same words. */
 export function toastButtons(reaction: Reaction, lang: Lang): ToastButton[] {
   if (!reaction.offerBreak && !reaction.allowTarget) return [];
-  const buttons: ToastButton[] = [{ id: 'dismiss', label: t(lang, 'backToWork') }];
-  if (reaction.offerBreak) buttons.push({ id: 'break5', label: t(lang, 'break5') });
-  if (reaction.allowTarget) buttons.push({ id: 'allow-once', label: t(lang, 'allowOnce') });
+  const buttons: ToastButton[] = [{ id: 'take-back', label: t(lang, 'takeBack') }];
+  if (reaction.offerBreak) buttons.push({ id: 'break5', label: t(lang, 'giveMe5') });
+  if (reaction.allowTarget) buttons.push({ id: 'allow-once', label: t(lang, 'itIsWork') });
   return buttons;
 }
 

@@ -2,17 +2,19 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   buildPrompt,
-  BUILTIN_PET_IDS,
   importedPetId,
   manifestFor,
   MAX_FPS,
   normalizeSheet,
   PetImportError,
   safeCustomPetId,
+  petFromStored,
+  reservePetIds,
   safeFps,
-  spriteStyle,
+  withCurrentPets,
   validateManifest,
 } from '../src/shared/pets.ts';
+import { defaultState } from './state.ts';
 import type { PetManifest, StoredPet } from '../src/shared/types.ts';
 
 test('caps pet fps at MAX_FPS = 12 to protect CPU from malformed manifests', () => {
@@ -26,31 +28,38 @@ test('caps pet fps at MAX_FPS = 12 to protect CPU from malformed manifests', () 
   });
   assert.equal(m.fps, 12);
 
-  const css = spriteStyle({ ...manifestFor('Legacy'), fps: 500 }, 'data:image/png;base64,AA', 'happy', 96);
-  // 4 frames / 12 fps = 0.333s
-  assert.ok(css.includes('0.333s'), `Expected capped animation duration in: ${css}`);
+  const legacy = { ...manifestFor('Legacy'), fps: 500 };
+  const pet = petFromStored({ manifest: legacy, sheetUrl: 'data:image/png;base64,AA', builtin: false });
+  assert.deepEqual(pet.clips.happy, { row: 1, ms: [83, 83, 83, 83], loop: true }, 'a drawing never takes less than 1/12 s');
 });
 
-test('prevents custom pet IDs from colliding with built-in pets', () => {
-  assert.deepEqual(BUILTIN_PET_IDS, [
-    'pip',
-    'pop_miso',
-    'pop_ollie',
-    'pop_boba',
-    'pop_kero',
-    'pop_bitty',
-    'pop_byte',
-    'pop_nori',
-    'pop_kuma',
-    'pop_axo',
-  ]);
-  assert.equal(safeCustomPetId('pip'), 'pip-custom');
-  assert.equal(safeCustomPetId('Pip'), 'pip-custom');
-  assert.equal(safeCustomPetId('Miso'), 'miso'); // built-in is pop_miso so no clash!
-  assert.equal(safeCustomPetId('Ollie'), 'ollie'); // built-in is pop_ollie so no clash!
+test('an imported pet never gets the id of one of ours, old or new', () => {
+  reservePetIds(['mofle']);
+  assert.equal(safeCustomPetId('Mofle'), 'mofle-custom');
+  assert.equal(safeCustomPetId('pip'), 'pip-custom', 'the pet of the first version');
+  assert.equal(safeCustomPetId('Miso'), 'miso-custom');
+  assert.equal(safeCustomPetId('Pippa'), 'pippa');
+});
 
-  const pixCss = spriteStyle({ ...manifestFor('Bitty'), pixelated: true }, 'pets/bitty/sprites.png', 'idle', 96);
-  assert.ok(pixCss.includes('image-rendering:pixelated'), `Expected pixelated CSS rule in: ${pixCss}`);
+test('whoever chose one of the first ten pets keeps it, in its new drawing', () => {
+  const ours = ['mofle', 'miso', 'pip', 'kero'];
+  const with_ = (petId: string) => withCurrentPets(defaultState({ petId }), ours).settings.petId;
+  assert.equal(with_('pop_miso'), 'miso');
+  assert.equal(with_('pip'), 'pip');
+  assert.equal(with_('kero'), 'kero');
+  assert.equal(with_('gone'), 'mofle', 'a pet that is not there any more');
+});
+
+test('an imported pet whose name we use now is still there and still chosen', () => {
+  const state = defaultState({ petId: 'otto' });
+  state.customPets = [savedPet('otto', 'Otto'), savedPet('nube', 'Nube')];
+  const next = withCurrentPets(state, ['mofle', 'otto']);
+  const [otto, nube] = next.customPets.map((p) => p.manifest);
+  assert.notEqual(otto.id, 'otto');
+  assert.equal(otto.name, 'Otto');
+  assert.equal(next.settings.petId, otto.id);
+  assert.equal(nube.id, 'nube');
+  assert.deepEqual(withCurrentPets(next, ['mofle', 'otto']), next, 'the next start changes nothing');
 });
 
 test('buildPrompt produces valid 1024x1280 grid instructions with JSON template', () => {

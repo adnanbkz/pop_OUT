@@ -18,7 +18,7 @@ export function defaultSettings(lang: Lang = detectLang()): Settings {
   return {
     lang,
     theme: 'auto',
-    petId: 'pip',
+    petId: 'mofle',
     presets: defaultPresets(lang),
     graceSeconds: 30,
     nudgeRepeatSeconds: 120,
@@ -29,7 +29,7 @@ export function defaultSettings(lang: Lang = detectLang()): Settings {
     petPosition: null,
     motivationIntervalMin: 15,
     motivationPhrases: [],
-    walkOnDistraction: true,
+    tone: 'normal',
     soundEnabled: true,
     ambientSound: 'off',
     ambientVolume: 0.35,

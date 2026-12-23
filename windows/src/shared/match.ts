@@ -954,7 +954,7 @@ export function entriesForDetour(name: string): PresetEntries | null {
 }
 
 /** Do two list entries stand for the same app or site ("discord.exe" and "discord", "youtube" and "youtube.com")? */
-function sameEntry(a: string, b: string): boolean {
+export function sameEntry(a: string, b: string): boolean {
   const x = normalizeEntry(a);
   const y = normalizeEntry(b);
   if (!x || !y) return false;

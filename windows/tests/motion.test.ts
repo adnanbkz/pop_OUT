@@ -1,47 +1,32 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
-import { petCanRest, prefersReducedMotion, shouldWalkIn } from '../src/shared/motion.ts';
+import { prefersReducedMotion, shouldWalkIn } from '../src/shared/motion.ts';
 
-test('the pet walks in only for nudges, when the user wants it, and never with reduced motion', () => {
-  assert.equal(shouldWalkIn('distracted', true, false), true);
-  assert.equal(shouldWalkIn('blocked', true, false), true);
-  assert.equal(shouldWalkIn('test', true, false), true);
-  assert.equal(shouldWalkIn('milestone', true, false), false);
-  assert.equal(shouldWalkIn('motivate', true, false), false);
-  assert.equal(shouldWalkIn('distracted', false, false), false);
+test('the pet walks in only for nudges, in the firm tone, and never with reduced motion', () => {
   for (const kind of ['distracted', 'blocked', 'test']) {
-    assert.equal(shouldWalkIn(kind, true, true), false, `${kind} with reduced motion`);
+    assert.equal(shouldWalkIn(kind, 'firm', false), true, kind);
+    assert.equal(shouldWalkIn(kind, 'normal', false), false, `${kind}, normal tone`);
+    assert.equal(shouldWalkIn(kind, 'soft', false), false, `${kind}, soft tone`);
+    assert.equal(shouldWalkIn(kind, 'firm', true), false, `${kind} with reduced motion`);
   }
+  assert.equal(shouldWalkIn('milestone', 'firm', false), false);
+  assert.equal(shouldWalkIn('motivate', 'firm', false), false);
 });
 
 test('no matchMedia (tests, workers): no reduced-motion preference assumed', () => {
   assert.equal(prefersReducedMotion(), false);
 });
 
-test('the walking stride is switched off in the reduced-motion CSS', () => {
-  const css = readFileSync(new URL('../src/overlay/overlay.css', import.meta.url), 'utf8');
-  const block = css.slice(css.indexOf('@media (prefers-reduced-motion: reduce)'));
-  assert.match(block, /\.pet-stage\.walking/);
-});
-
-test('the desktop pet holds still when nothing is happening', () => {
-  const calm = { hasSession: false, status: 'ready', bubbleOpen: false, menuOpen: false, walking: false, awake: false };
-  assert.equal(petCanRest(calm), true, 'no session');
-  assert.equal(petCanRest({ ...calm, hasSession: true, status: 'paused' }), true);
-  assert.equal(petCanRest({ ...calm, hasSession: true, status: 'idle' }), true, 'away from the PC');
-  for (const status of ['focus', 'neutral', 'distracted']) {
-    assert.equal(petCanRest({ ...calm, hasSession: true, status }), false, `${status} session`);
+test('nothing in the look moves for somebody who asked for less motion', () => {
+  const css = readFileSync(new URL('../../design/retro.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  // Every animation and transition has to be inside a "no-preference" block.
+  let calm = css;
+  for (let at = calm.indexOf('@media (prefers-reduced-motion: no-preference)'); at >= 0; at = calm.indexOf('@media (prefers-reduced-motion: no-preference)')) {
+    let end = calm.indexOf('{', at) + 1;
+    for (let depth = 1; depth; end++) depth += calm[end] === '{' ? 1 : calm[end] === '}' ? -1 : 0;
+    calm = calm.slice(0, at) + calm.slice(end);
   }
-  assert.equal(petCanRest({ ...calm, bubbleOpen: true }), false);
-  assert.equal(petCanRest({ ...calm, menuOpen: true }), false);
-  assert.equal(petCanRest({ ...calm, walking: true }), false);
-  assert.equal(petCanRest({ ...calm, awake: true }), false, 'just patted');
-});
-
-test('the CSS holds the resting pet and the background main window still', () => {
-  const overlay = readFileSync(new URL('../src/overlay/overlay.css', import.meta.url), 'utf8');
-  assert.match(overlay, /\.pet-stage\.resting:not\(:hover\) \.pet-sprite \{\s*animation-play-state: paused !important;/);
-  const main = readFileSync(new URL('../src/ui/style.css', import.meta.url), 'utf8');
-  assert.match(main, /:root\[data-still\] \*,[^{]*\{\s*animation-play-state: paused !important;/);
+  assert.ok(calm.length < css.length, 'there are animations to check');
+  assert.doesNotMatch(calm, /animation|transition|@keyframes/);
 });

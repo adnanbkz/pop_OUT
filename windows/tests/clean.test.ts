@@ -1,0 +1,87 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { cleanState } from '../src/shared/clean.ts';
+import { defaultSettings } from '../src/shared/engine.ts';
+import { manifestFor } from '../src/shared/pets.ts';
+import { defaultState } from './state.ts';
+
+const now = new Date(2026, 11, 23, 12).getTime();
+const base = defaultState();
+const clean = (raw: unknown) => cleanState(raw, base, now);
+const disk = (value: unknown) => JSON.parse(JSON.stringify(value));
+
+test('a new user starts with a small pet, the normal tone and a kind word every quarter of an hour', () => {
+  const s = defaultSettings('es');
+  assert.deepEqual([s.petId, s.petSize, s.tone, s.motivationIntervalMin, s.motivationPhrases], ['mofle', 'sm', 'normal', 15, []]);
+});
+
+test('nothing at all, or something that is not a state, gives a fresh start', () => {
+  for (const raw of [undefined, null, 'x', 7, [], {}, { settings: 'x', history: 4, customPets: {}, tasks: 'a' }]) {
+    assert.deepEqual(clean(raw), base, JSON.stringify(raw));
+  }
+});
+
+test('a good state comes back the same, and cleaning it again changes nothing', () => {
+  const saved = disk({
+    ...base,
+    settings: { ...base.settings, lang: 'fr', theme: 'matcha', petId: 'luna', tone: 'firm', petPosition: { x: -1200, y: 40 } },
+    customPets: [{ manifest: manifestFor('Luna'), sheetUrl: 'data:image/png;base64,AA', builtin: false }],
+    history: [{ date: '2026-12-22', focusedMs: 60_000, sessionsCompleted: 1, nudges: 2, distractions: { YouTube: 2 } }],
+    tasks: [{ id: 'a', text: 'A', day: '2026-12-23', status: 'open', focusedMs: 0, sessions: 0 }],
+    historyFormat: 2,
+    metMofle: true,
+  });
+  assert.deepEqual(clean(saved), saved);
+  assert.deepEqual(clean(disk(clean(saved))), saved);
+});
+
+test('one wrong value goes back to its default and takes nothing else with it', () => {
+  const wrong: Array<[string, unknown]> = [
+    ['lang', 'xx'], ['theme', 'neon'], ['petId', ''], ['graceSeconds', '30'], ['graceSeconds', NaN], ['idleMinutes', null],
+    ['overlayCorner', 'middle'], ['petSize', 'xl'], ['petPosition', { x: 'a', y: 1 }], ['tone', 'cruel'], ['soundEnabled', 'yes'],
+    ['blockMode', 'nuke'], ['hotkeys', 'all'], ['motivationPhrases', 'hi'], ['presets', []], ['presets', [{}, null, { id: 3 }]],
+  ];
+  for (const [key, value] of wrong) {
+    const { settings } = clean({ ...disk(base), settings: { ...disk(base.settings), theme: 'sakura', [key]: value } });
+    const expected = { ...base.settings, theme: 'sakura', [key]: base.settings[key as keyof typeof base.settings] };
+    assert.deepEqual(settings, expected, `${key}: ${JSON.stringify(value)}`);
+  }
+});
+
+test('numbers stay inside what the settings page offers', () => {
+  const { settings, lastGoalMin } = clean({ settings: { graceSeconds: -5, nudgeRepeatSeconds: 1e9, idleMinutes: 0, ambientVolume: 40 }, lastGoalMin: 24.6 });
+  assert.deepEqual([settings.graceSeconds, settings.nudgeRepeatSeconds, settings.idleMinutes, settings.ambientVolume], [5, 600, 1, 1]);
+  assert.equal(lastGoalMin, 25);
+});
+
+test('"come to the middle of the screen" of older versions becomes the firm tone', () => {
+  assert.equal(clean({ settings: { walkOnDistraction: true } }).settings.tone, 'firm');
+  assert.equal(clean({ settings: { walkOnDistraction: false } }).settings.tone, 'normal');
+  assert.equal(clean({ settings: { walkOnDistraction: true, tone: 'soft' } }).settings.tone, 'soft', 'what was chosen since then wins');
+  assert.equal('walkOnDistraction' in clean({ settings: { walkOnDistraction: true } }).settings, false);
+});
+
+test('a half written profile is kept with what it has', () => {
+  const { settings } = clean({ settings: { presets: [{ id: 'mine', name: '  ', apps: ['code.exe', 3, ' code.exe ', ''], blockedIps: null }, { id: 'mine', name: 'Twice' }] } });
+  assert.deepEqual(settings.presets, [
+    { id: 'mine', name: base.settings.presets[0].name, emoji: '', apps: ['code.exe'], browserKeywords: [], blockedKeywords: [], blockedIps: [], allowUnknownBrowsers: false },
+  ]);
+});
+
+test('a pet that cannot be drawn is left out, and one from the web never gets in', () => {
+  const good = { manifest: manifestFor('Luna'), sheetUrl: 'data:image/png;base64,AA', builtin: false };
+  const pets = clean({
+    customPets: [good, { ...good }, null, { sheetUrl: good.sheetUrl }, { ...good, manifest: { ...good.manifest, id: 'b', rows: {} } }, { ...good, manifest: { ...good.manifest, id: 'c' }, sheetUrl: 'https://example.com/a.png' }],
+  }).customPets;
+  assert.deepEqual(pets, [good]);
+});
+
+test('the diary keeps 60 days in order, with real numbers', () => {
+  const day = (date: unknown, more = {}) => ({ date, focusedMs: 1000, sessionsCompleted: 0, nudges: 0, distractions: {}, ...more });
+  const { history } = clean({ history: [day('2026-12-23'), day('2026-12-22', { focusedMs: 'a', distractions: { YouTube: 2, X: -1, Y: 'z' } }), day('soon'), null] });
+  assert.deepEqual(history, [day('2026-12-22', { focusedMs: 0, distractions: { YouTube: 2 } }), day('2026-12-23')]);
+  const many = Array.from({ length: 90 }, (_, i) => day(new Date(Date.UTC(2026, 0, 1 + i)).toISOString().slice(0, 10)));
+  const kept = clean({ history: many.reverse() }).history;
+  assert.equal(kept.length, 60);
+  assert.equal(kept.at(-1)?.date, '2026-03-31');
+});

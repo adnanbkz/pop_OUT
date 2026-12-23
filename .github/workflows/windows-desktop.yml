@@ -5,10 +5,16 @@ on:
     branches: [main]
     paths:
       - 'windows/**'
+      # The look, the pets and what they say are shared by the apps.
+      - 'design/**'
+      - 'pets/**'
       - '.github/workflows/windows-desktop.yml'
   pull_request:
     paths:
       - 'windows/**'
+      # The look, the pets and what they say are shared by the apps.
+      - 'design/**'
+      - 'pets/**'
       - '.github/workflows/windows-desktop.yml'
   workflow_dispatch:
   # The Release workflow calls this one to build the installers it attaches to a release.

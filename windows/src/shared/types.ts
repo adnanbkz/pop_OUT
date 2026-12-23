@@ -1,5 +1,7 @@
 // Shared data shapes for pop_OUT Windows desktop app.
 // Everything is persisted 100% locally in %APPDATA%/io.github.adnanbkz.popout/.
+import type { Pet } from '../../../pets/player.ts';
+import type { Task } from './today.ts';
 
 export type Lang = 'en' | 'zh' | 'es' | 'ar' | 'fr';
 
@@ -62,7 +64,15 @@ export interface Preset {
   blockedIps?: string[];
   /** If true, unmatched browser tabs count as focused unless they hit blockedKeywords. */
   allowUnknownBrowsers: boolean;
+  /** The same for apps that are on no list. */
+  allowUnknownApps?: boolean;
 }
+
+/**
+ * How the pet reminds you. soft = twice at most and never away from its place; normal = the same
+ * words as always, from its place; firm = it comes to the middle of the screen.
+ */
+export type Tone = 'soft' | 'normal' | 'firm';
 
 export interface Settings {
   lang: Lang;
@@ -79,7 +89,7 @@ export interface Settings {
   overlayCorner: OverlayCorner;
   /** Keep the draggable companion always visible on the Windows desktop (Codex Pet style). */
   desktopPetEnabled: boolean;
-  /** Visual size of the floating desktop pet (sm=68px, md=92px, lg=116px). */
+  /** Size of the pet on the desktop: each of its pixels takes 2, 3 or 4 of the screen's. */
   petSize: PetSize;
   /** Saved physical screen anchor (x, y) when the user drags the pet on the desktop. */
   petPosition: PetPosition | null;
@@ -87,8 +97,8 @@ export interface Settings {
   motivationIntervalMin: number;
   /** Optional custom user motivational phrases (falls back to localized built-in pool when empty). */
   motivationPhrases: string[];
-  /** Walk smoothly across the screen from the edge/corner toward center when distracted. */
-  walkOnDistraction: boolean;
+  /** How the pet reminds you. */
+  tone: Tone;
   /** Play subtle offline synthesized chimes for nudges and milestones. */
   soundEnabled: boolean;
   /** Optional offline synthesized focus soundscape (off by default). */
@@ -137,6 +147,8 @@ export interface RunningApp {
 
 export interface Session {
   presetId: string;
+  /** The task of the day this session works on, if it is on the list (see today.ts). */
+  taskId?: string;
   task: string;
   goalMin: number;
   focusedMs: number;
@@ -175,6 +187,8 @@ export interface Session {
   presetSnapshot?: Preset;
   /** Idle checks in a row with nobody back yet; spaces out the fallback check (see nextDeadlineMs). */
   idleChecks?: number;
+  /** The pet already asked about this pause (once per pause). */
+  pauseReminded?: boolean;
   /** True from a nudge until its "welcome back": it survives a neutral, idle or paused stop on the
    *  way back to work (Alt-Tab, taskbar, a break). */
   pendingBack?: boolean;
@@ -213,9 +227,7 @@ export interface DailyStat {
   distractions: Record<string, number>;
 }
 
-export type PetArtStyle = 'cozy' | 'pixel' | 'studio' | 'custom';
-
-/** Contents of pet.json (v1 format, shared with browser extension). */
+/** Contents of pet.json, the format people import (one row per mood). Ours is in pets/player.ts. */
 export interface PetManifest {
   format: 1;
   id: string;
@@ -230,12 +242,12 @@ export interface PetManifest {
   rows: Record<Mood, number>;
 }
 
+/** An imported pet, as it is saved. */
 export interface StoredPet {
   manifest: PetManifest;
-  /** Asset path (built-in) or PNG data URL (imported). */
+  /** The picture, as a PNG data URL. */
   sheetUrl: string;
   builtin: boolean;
-  style?: PetArtStyle;
 }
 
 /** Time left on the running session, as the desktop pet shows it (see petsync.ts). */
@@ -250,8 +262,9 @@ export interface DesktopPetState {
   visible: boolean;
   petId: string;
   /** The pet and its image: sent only when it changed, since an imported image can be ~1 MB. */
-  pet?: StoredPet;
-  mood: Mood;
+  pet?: Pet;
+  /** The clip it plays while nothing is being said. */
+  clip: string;
   lang: Lang;
   theme: Exclude<Theme, 'auto'>;
   corner: OverlayCorner;
@@ -268,8 +281,10 @@ export interface OverlayPayload {
   /** Set by the Rust side on pop-show: the id to send back when this bubble closes. */
   showId?: number;
   text: string;
-  mood: Mood;
-  pet: StoredPet;
+  /** A small line above the words: "40 seconds on YouTube". */
+  about?: string;
+  clip: string;
+  pet: Pet;
   lang: Lang;
   theme: Exclude<Theme, 'auto'>;
   corner: OverlayCorner;
@@ -286,9 +301,11 @@ export interface OverlayPayload {
   walkIn?: boolean;
   /** Set by the Rust side: the pet ambushed from the top of the screen, so show the big shout bubble. */
   ambush?: boolean;
-  /** Bubble category for visual tinting & behavior. */
-  kind?: 'nudge' | 'motivate' | 'milestone' | 'done' | 'back' | 'breakOver' | 'hello';
+  /** What it is about: a nudge gets the way back to work, the rest only a "close". */
+  kind: BubbleKind;
 }
+
+export type BubbleKind = 'nudge' | 'ask' | 'pause' | 'news';
 
 export interface PersistedState {
   version: 1;
@@ -305,6 +322,10 @@ export interface PersistedState {
   historyFormat?: 2;
   /** The last few tasks started, newest first, to start again in one click (see recent.ts). */
   recentTasks?: RecentTask[];
+  /** The tasks of the day (see today.ts). */
+  tasks?: Task[];
+  /** The new pets were announced to someone who already had pop_OUT. */
+  metMofle?: boolean;
   /** The one-time "I started with Windows, I'm in the tray" message was shown. */
   trayHelloShown?: boolean;
 }

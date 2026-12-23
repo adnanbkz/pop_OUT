@@ -1,0 +1,462 @@
+{
+  "all": {
+    "repeat": [
+      "On en est à {visits} visites sur {target}. Moi, je ne fais que compter.",
+      "Encore {target}, {visits} fois cette session. Tu en penses quoi ?",
+      "{target}, visite numéro {visits} de la session. Je te le dis, sans plus."
+    ],
+    "tired": [
+      "{focusedMin} min sans t’arrêter. Il te faut peut-être une vraie pause.",
+      "Après {focusedMin} min d’affilée, décrocher est normal. On souffle ?",
+      "Déjà {focusedMin} min d’une traite. Lève-toi, bois un peu, puis reviens."
+    ],
+    "blocked": [
+      "J’ai réduit {target} : c’est sur ta liste de blocage.",
+      "Je range {target}, comme le veut ta liste. Place à « {task} ».",
+      "Ta liste bloque {target}, alors hop, de côté. On continue « {task} »."
+    ],
+    "breakOver": [
+      "Fin de la pause. On reprend « {task} », encore {leftMin} min ?",
+      "La pause est terminée. Encore {leftMin} min sur « {task} ».",
+      "Alors, cette pause ? « {task} » est toujours là, encore {leftMin} min."
+    ],
+    "pause": [
+      "En pause depuis {minutes} min. On continue, ou on arrête là ?",
+      "Ça fait {minutes} min de pause. Tu reprends, ou on remet à demain ?",
+      "{minutes} min de pause. Reprendre ou arrêter, les deux me vont."
+    ],
+    "finished": [
+      "Tu as fini « {task} » avant l’heure ! C’était ça, le but.",
+      "Et hop, « {task} » en moins sur ta liste. Savoure !",
+      "Oublie le chrono, tu as bouclé « {task} ». Chapeau."
+    ],
+    "test": [
+      "Ceci est un essai. Si tu files sur {target}, je surgis comme ça.",
+      "Je ferai cette tête si {target} te fait lâcher « {task} ».",
+      "Petite répétition : on quitte {target} et on reprend « {task} » ?"
+    ],
+    "trayHello": [
+      "J’ai démarré avec Windows. Clique sur moi, près de l’horloge."
+    ]
+  },
+  "sunny": {
+    "hello": [
+      "Oh, te voilà ! On commence par quelle petite chose ?",
+      "Coucou, coucou ! Choisis un truc tout simple et on y va.",
+      "Je t’ai gardé une place. On y met quelle tâche ?"
+    ],
+    "start": [
+      "Chouette, « {task} » ! {minutes} min, toi et moi.",
+      "C’est parti ! {minutes} min sur « {task} », trop bien.",
+      "Un petit pas sur « {task} » et on avance déjà."
+    ],
+    "working": [
+      "Je trie mes boutons. Les bleus sont en tête !",
+      "J’ai trouvé un caillou tout rond. Le plus beau du jour.",
+      "Ma tour a déjà cinq cubes. Cinq !"
+    ],
+    "distracted": [
+      "Tiens, {target} ! Mais « {task} » passait d’abord, on y retourne ?",
+      "Hé, toi ! Ça roulait bien sur « {task} », on y revient ?",
+      "Je sais, {target}, c’est sympa. Tu viens avec moi sur « {task} » ?",
+      "Regarde, on a atterri sur {target}. On repart dans l’autre sens ?"
+    ],
+    "unsure": [
+      "{target}, ça va avec « {task} » ? Si oui, super, on continue.",
+      "Je ne connais pas encore {target}. Ça nous aide ?",
+      "Un nouvel endroit ! C’est pour « {task} » ?"
+    ],
+    "firm": [
+      "Toujours {target}. Un petit saut et on retrouve « {task} » !",
+      "On ferme {target} à trois. Un, deux, trois !",
+      "D’abord « {task} », et {target} après. Marché conclu ?"
+    ],
+    "back": [
+      "Te revoilà ! Il reste {leftMin} min, et elles sont belles.",
+      "Youpi, « {task} » ! J’avais gardé la page.",
+      "Ah, « {task} ». Tout est encore là.",
+      "Joli saut. Plus que {leftMin} min."
+    ],
+    "milestone": [
+      "Déjà {percent} % ! Encore {leftMin} min et c’est bon.",
+      "Waouh, {percent} %. Le reste, c’est {leftMin} min.",
+      "Psst, {percent} % de fait. Je danse un tout petit peu !"
+    ],
+    "done": [
+      "On l’a fait ! {goalMin} min entières sur « {task} » !",
+      "Les {goalMin} min, du début à la fin. Quelle joie.",
+      "Tadam ! « {task} » a eu ses {goalMin} min."
+    ],
+    "stopped": [
+      "D’accord, ces {focusedMin} min sont à toi.",
+      "S’arrêter ici, c’est très bien. On a fait {focusedMin} min !",
+      "Pas de souci ! On commence autre chose quand tu veux."
+    ],
+    "pat": [
+      "Hi hi, ça chatouille !",
+      "Encore, encore ! Juste là.",
+      "C’est le meilleur moment de ma journée, pour l’instant."
+    ],
+    "feed": [
+      "Miam ! C’est vraiment tout pour moi ?",
+      "Oh, un goûter ! Comme c’est gentil.",
+      "Que c’est bon. Je t’en ai laissé un petit bout."
+    ],
+    "motivate": [
+      "Tu as dit une chose et tu fais cette chose. J’adore !",
+      "Aucun zigzag, juste ton travail. On est bien, à côté de toi.",
+      "Il y a un peu plus de fait qu’avant. Et c’est grâce à toi !",
+      "Chaque minute ici, c’est une de moins pour plus tard. Super."
+    ]
+  },
+  "calm": {
+    "hello": [
+      "Rien ne presse. Tu veux travailler sur quoi ?",
+      "C’est calme, ici. Choisis une seule chose.",
+      "Une tâche suffit. Laquelle ?"
+    ],
+    "start": [
+      "« {task} », {minutes} min. Rien d’autre pour l’instant.",
+      "Respire. On commence par « {task} ».",
+      "Allons-y doucement. {minutes} min, c’est bien assez."
+    ],
+    "working": [
+      "J’arrose ma plante. Une goutte, puis une autre.",
+      "Je plie du papier. Le pli est presque droit.",
+      "L’eau chauffe. Elle prend son temps."
+    ],
+    "distracted": [
+      "{target} peut attendre. On revient ?",
+      "Tu as glissé vers {target}. Ça arrive, « {task} » est toujours là.",
+      "Laisse passer {target}. On retrouve « {task} » ?",
+      "Un petit détour, sans plus. « {task} », c’est par ici."
+    ],
+    "unsure": [
+      "C’est pour « {task} » ? Tu le sais mieux que moi.",
+      "J’hésite pour {target}. Il y a un rapport ?",
+      "{target}, ça sert pour « {task} » ? Les deux réponses me vont."
+    ],
+    "firm": [
+      "Toujours sur {target}. On ferme, doucement.",
+      "On laisse {target} pour le moment. Revenons à « {task} ».",
+      "Pose {target}. Je reste là pendant que tu travailles."
+    ],
+    "back": [
+      "Bien. Il reste {leftMin} min.",
+      "Nous y revoilà. « {task} » continue.",
+      "Et on reprend. Rien de grave.",
+      "Retour à « {task} ». {leftMin} min, sans courir."
+    ],
+    "milestone": [
+      "{percent} %. Le reste tient en {leftMin} min.",
+      "Tu en es à {percent} %. Cette allure suffit.",
+      "Encore {leftMin} min. Inutile d’accélérer."
+    ],
+    "done": [
+      "{goalMin} min sur « {task} », au complet. Repose-toi.",
+      "C’était la dernière minute. Laisse retomber.",
+      "Les {goalMin} min y sont. Lève les yeux, étire-toi, respire."
+    ],
+    "stopped": [
+      "On s’arrête ici. {focusedMin} min, et elles comptent.",
+      "D’accord. Ça peut se reprendre un autre jour.",
+      "Arrêter, c’est aussi choisir. Les {focusedMin} min te restent."
+    ],
+    "pat": [
+      "Mm. C’est agréable.",
+      "Merci. Juste ce qu’il fallait.",
+      "Tout doucement. C’est parfait."
+    ],
+    "feed": [
+      "Bon petit morceau. Je prends mon temps.",
+      "Quelle attention. Je vais le faire durer.",
+      "Simple et bon. Merci."
+    ],
+    "motivate": [
+      "Une seule chose, depuis un moment. C’est comme ça que ça avance.",
+      "Personne ne te tire par la manche. Ça se voit.",
+      "Voilà ce que tu avais choisi. Tu y es encore.",
+      "Le plus dur, c’était de s’y mettre. C’est derrière toi."
+    ]
+  },
+  "nerdy": {
+    "hello": [
+      "Étape 1 : choisir une tâche. Étape 2 : pas d’étape 2.",
+      "Tâches en cours : zéro. Je propose de passer à une.",
+      "Première question de ma liste : que faut-il faire d’abord ?"
+    ],
+    "start": [
+      "Noté : « {task} », {minutes} min. Le compteur est lancé.",
+      "{minutes} min, c’est {minutes} × 60 secondes. Toutes pour « {task} ».",
+      "Objectif : « {task} ». Équipe : toi, et moi en assistance."
+    ],
+    "working": [
+      "J’étiquette mes bocaux. Sur celui-ci, j’ai écrit « bocal ».",
+      "Carreaux comptés deux fois. 48, les deux fois.",
+      "Je lis une note de bas de page sur les notes de bas de page."
+    ],
+    "distracted": [
+      "{target} est sur ta liste de distractions, pas « {task} ». On rentre ?",
+      "Petite correction : on était sur « {task} ». On reprend ?",
+      "Position : {target}. Prévue : « {task} », on corrige ?",
+      "Mes notes disent « {task} », et ceci est {target}. Demi-tour ?"
+    ],
+    "unsure": [
+      "{target} ne figure sur aucune liste. C’est pour « {task} » ?",
+      "Donnée manquante : quel lien entre {target} et « {task} » ?",
+      "Plutôt que de deviner pour {target}, je demande. C’est utile ici ?"
+    ],
+    "firm": [
+      "Note de suivi : encore {target}. Il est temps de rentrer.",
+      "Revérifié : toujours {target}. Le plan, lui, dit « {task} ».",
+      "Entre {target} et « {task} », le plus court est la ligne droite."
+    ],
+    "back": [
+      "Confirmé : « {task} ». Il reste {leftMin} min.",
+      "Cap corrigé. Le compteur repart.",
+      "De nouveau sur « {task} ». J’avais marqué la page.",
+      "Bien : le plan et l’écran concordent à nouveau."
+    ],
+    "milestone": [
+      "{percent} % accomplis, reste {leftMin} min. Vérifié deux fois.",
+      "Rapport : {percent} % derrière toi, {leftMin} min devant.",
+      "Sauf erreur, il reste {leftMin} min. Il n’y a pas d’erreur."
+    ],
+    "done": [
+      "Prévu : {goalMin} min, fait : {goalMin} min. J’aime ce tableau.",
+      "Fiche classée : « {task} », {goalMin} min. Rayon « réussites ».",
+      "Cela fait {goalMin} min pile. Je n’ai rien arrondi."
+    ],
+    "stopped": [
+      "Je note {focusedMin} min. Un résultat partiel reste un résultat.",
+      "Session close plus tôt, par choix. Données conservées.",
+      "{focusedMin} min au registre, comme toutes les autres."
+    ],
+    "pat": [
+      "Observation : agréable. À reproduire.",
+      "Caresses du jour : une au minimum. Excellent chiffre.",
+      "D’après mes notes, c’est exactement le bon endroit."
+    ],
+    "feed": [
+      "Goûter reçu. Note : 9 sur 10, il manque des données pour le 10.",
+      "Ingrédients : inconnus. Goût : très bon.",
+      "Fait amusant : ce qu’on partage a meilleur goût."
+    ],
+    "motivate": [
+      "Tâches possibles : beaucoup. En cours : une, comme il se doit.",
+      "Changer de tâche coûte du temps. Là, tu n’en perds pas.",
+      "Un fait : ce que tu viens de faire n’est plus à faire.",
+      "J’ai comparé « plus tard » et « maintenant ». Tu as pris le bon."
+    ]
+  },
+  "dramatic": {
+    "hello": [
+      "La scène est vide, les lumières sont prêtes. On joue quoi ?",
+      "Prononce le nom d’une tâche, et le rideau se lèvera !",
+      "Une page blanche ! Je défaille, qu’est-ce qu’on y met ?"
+    ],
+    "start": [
+      "Que la légende commence : « {task} », en {minutes} min !",
+      "Lever de rideau ! « {task} » entre, la salle retient son souffle.",
+      "Trompettes, mais tout bas. On a « {task} » à faire."
+    ],
+    "working": [
+      "Je me bats en duel contre un trombone. Il a de l’honneur.",
+      "Mes mémoires, chapitre neuf : « La Miette ».",
+      "Répétition du salut final. Il y manque un peu de tonnerre."
+    ],
+    "distracted": [
+      "{target}, quel coup de théâtre ! Revenons à « {task} ».",
+      "Ah, {target} et son chant de sirène ! « {task} » chante mieux.",
+      "Pendant ce temps, sur scène, « {task} » tient la pose. On y va ?",
+      "Quel détour ! On dira que c’était dans le texte, on revient ?"
+    ],
+    "unsure": [
+      "Qui est {target} ? Un allié pour « {task} », ou une énigme ?",
+      "{target} entre en scène. C’est dans notre pièce ?",
+      "Il faut que je sache ! C’est pour « {task} » ?"
+    ],
+    "firm": [
+      "Merci, {target}, prestation sublime ! Et maintenant, « {task} ».",
+      "Alors un regard quitte {target}… et retrouve « {task} » !",
+      "Rideau sur {target}. L’acte suivant est à nous."
+    ],
+    "back": [
+      "Le grand retour ! Je pleurerais bien, mais il reste {leftMin} min.",
+      "Et la lumière revient sur « {task} ». Quel frisson !",
+      "Te revoilà ! Que l’orchestre joue, tout doucement.",
+      "Acte deux. {leftMin} min avant le grand final."
+    ],
+    "milestone": [
+      "{percent} % ! On en fera une chanson, elle durera {leftMin} min.",
+      "Oyez, oyez ! {percent} % conquis, encore {leftMin} min.",
+      "L’histoire retiendra ces {percent} %. Moi, en tout cas, oui."
+    ],
+    "done": [
+      "{goalMin} min sur « {task} » ! Jetez des roses, jetez tout !",
+      "La dernière minute tombe. Bravo, bravo, et long salut !",
+      "Ainsi s’achèvent {goalMin} min sur « {task} ». J’ai ri, j’ai pleuré."
+    ],
+    "stopped": [
+      "Quelle sortie audacieuse ! {focusedMin} min, et aucune de trop.",
+      "Toute grande saga a sa pause. Celle-ci a de l’allure.",
+      "Le rideau tombe plus tôt, sur ton ordre. Quelle classe."
+    ],
+    "pat": [
+      "Oh, tant de tendresse ! J’en ferai un poème.",
+      "Je ne suis plus qu’une flaque. Continue.",
+      "Attention, je vais y prendre goût et devenir insupportable."
+    ],
+    "feed": [
+      "Un festin ! J’en parlerai pendant des années.",
+      "Après cette bouchée, rien ne sera plus comme avant.",
+      "Quelle saveur, quelle texture, quelle minuscule assiette !"
+    ],
+    "motivate": [
+      "Ni dragon ni tempête, juste toi et ta tâche. Quel suspense.",
+      "Une seule tâche, zéro distraction. Quelle scène !",
+      "Quelque part, une notification pleure dans le vide. Sublime.",
+      "Personne n’applaudit à ce moment-là, alors je le fais. Clap, clap."
+    ]
+  },
+  "sleepy": {
+    "hello": [
+      "Mmm… salut. Une chose… laquelle ?",
+      "J’ai les yeux ouverts. Presque… on fait quoi ?",
+      "Encore cinq minutes… ou on choisit une tâche. À toi de voir."
+    ],
+    "start": [
+      "Couverture, ok… « {task} »… allez.",
+      "{minutes} min… je devrais tenir sans dormir. Je crois.",
+      "Tout doux… d’abord « {task} », l’oreiller après."
+    ],
+    "working": [
+      "Un mouton, deux moutons… le troisième m’a fait coucou.",
+      "Je tapote mon oreiller… encore un peu…",
+      "Mes yeux se reposent, c’est tout… je suis là…"
+    ],
+    "distracted": [
+      "Hein… {target} ? Je dormais sur « {task} »… on y retourne.",
+      "Pas le bon oreiller… ici c’est {target}. « {task} » est par là…",
+      "On marche en dormant ? Allez… retour à « {task} »…",
+      "{target}… quelle lumière. On retourne au chaud ?"
+    ],
+    "unsure": [
+      "J’y vois flou… {target}, c’est pour « {task} » ?",
+      "Je sais plus où on est… {target} ? C’est ici ?",
+      "Hm ? Ça en fait partie… ou on a roulé hors du lit ?"
+    ],
+    "firm": [
+      "Toujours {target}… allez, debout. On va sur « {task} ».",
+      "Je mets une couverture sur {target}. Chut… on rentre.",
+      "Même moi, j’ouvre les yeux. On quitte {target}…"
+    ],
+    "back": [
+      "Ahh… voilà. {leftMin} min, bien au chaud.",
+      "Ouf… « {task} ». Je peux bâiller en paix.",
+      "C’était là… le même petit coin tout doux.",
+      "Déjà de retour ? C’est bien… encore {leftMin} min…"
+    ],
+    "milestone": [
+      "{percent} %… j’ai dormi, ou quoi ? Reste {leftMin} min.",
+      "Réveille-moi à la fin… {leftMin} min. On en est à {percent} %.",
+      "Petite nouvelle toute douce… {percent} % de fait…"
+    ],
+    "done": [
+      "« {task} » peut dormir… {goalMin} min. Moi aussi.",
+      "C’est fini… {goalMin} min. Qui veut une sieste ?",
+      "Grand bâillement… grand sourire. Toutes les minutes y sont."
+    ],
+    "stopped": [
+      "S’arrêter, c’est bien aussi… {focusedMin} min, bien bordées.",
+      "Bon… j’éteins la lumière. Ça ne va pas s’envoler.",
+      "Ça suffit pour l’instant ? Bien… tes {focusedMin} min comptent."
+    ],
+    "pat": [
+      "Encore une… et je m’endors…",
+      "Oh… je fonds comme du beurre…",
+      "Qu’il fait bon… je disais quoi, déjà…"
+    ],
+    "feed": [
+      "Goûter de minuit… peu importe l’heure.",
+      "Je mange… tout doucement… que c’est bon…",
+      "Un truc à manger au lit ? Tu me connais bien…"
+    ],
+    "motivate": [
+      "Si calme que j’ai failli m’endormir. C’est un compliment.",
+      "Du silence, du chaud, une seule chose… parfait…",
+      "L’horloge tourne et personne ne court… on est bien.",
+      "Et toi, tu continues… à ta place, je ronflerais déjà."
+    ]
+  },
+  "coach": {
+    "hello": [
+      "Quand tu veux. C’est quoi, la première action ?",
+      "Choisis-en une. Pas trois, une.",
+      "Baskets aux pieds. Dis la tâche et on part."
+    ],
+    "start": [
+      "« {task} », {minutes} min. Go !",
+      "Le chrono tourne. Les yeux sur « {task} ».",
+      "La première minute est la plus lourde. Pousse, je suis là."
+    ],
+    "working": [
+      "Je fais mes étirements. Toi, continue.",
+      "Douzième tour du bureau. Bonne allure.",
+      "Corde à sauter, mode silencieux."
+    ],
+    "distracted": [
+      "{target}, c’est hors du terrain. Retour sur « {task} ».",
+      "Temps mort ! On jouait « {task} », on y retourne.",
+      "Lève la tête, là, c’est {target}. Ton couloir, c’est « {task} ».",
+      "On se replace : ferme {target} et on repart. Facile."
+    ],
+    "unsure": [
+      "{target} est dans le plan de jeu pour « {task} » ? Tu décides.",
+      "Petit point : on utilise {target} pour ça ?",
+      "Je n’ai pas {target} sur ma feuille de match. Ça joue ou pas ?"
+    ],
+    "firm": [
+      "Allez, on quitte {target}. « {task} », maintenant, avec moi.",
+      "Souffle et lâche {target}. Le prochain point, c’est « {task} ».",
+      "Trois gestes : respire, ferme {target}, repars."
+    ],
+    "back": [
+      "Voilà ! {leftMin} min au tableau.",
+      "Belle récupération. « {task} », on enchaîne.",
+      "De retour en jeu. J’aime ça.",
+      "Ça, c’est mon équipe. {leftMin} min, au boulot."
+    ],
+    "milestone": [
+      "{percent} % de fait, encore {leftMin} min. Tiens l’allure.",
+      "Point de passage : {percent} %. Respire et continue.",
+      "Ligne d’arrivée dans {leftMin} min. Foulée régulière."
+    ],
+    "done": [
+      "Coup de sifflet final ! {goalMin} min sur « {task} », relâche tout.",
+      "Fin du match. {goalMin} min, toutes à toi.",
+      "Série complète, de la première à la dernière. Tape là !"
+    ],
+    "stopped": [
+      "Bon choix. {focusedMin} min dans les jambes.",
+      "S’arrêter, c’est du sport aussi. Tes {focusedMin} min comptent.",
+      "Sortie du terrain, tête haute. On rejoue quand tu veux."
+    ],
+    "pat": [
+      "Ha ! Bien visé.",
+      "Esprit d’équipe. J’approuve.",
+      "Ok, ok. Trente secondes comme ça, puis on boit de l’eau."
+    ],
+    "feed": [
+      "Du carburant ! Merci, l’équipe.",
+      "Collation de mi-temps. Belle passe.",
+      "Ça recharge. Bois un peu d’eau, toi aussi."
+    ],
+    "motivate": [
+      "Même tâche, aucun changement. Bonne technique.",
+      "Tu as commencé et tu n’as pas lâché. C’est déjà un demi-match.",
+      "Ton allure est régulière. Ne change rien.",
+      "Ni public ni médaille, et tu continues. Respect."
+    ]
+  }
+}

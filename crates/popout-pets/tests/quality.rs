@@ -38,15 +38,25 @@ fn contrast(a: u32, b: u32) -> f64 {
 }
 
 /// Runs a check on every pet and reports all the failures at once.
-fn every(what: &str, check: impl Fn(&Pet, &[Clip]) -> Vec<String>) {
-    let mut bad = vec![];
-    for pet in cast() {
-        bad.extend(
-            check(&pet, &pet.clips())
-                .into_iter()
-                .map(|e| format!("{}: {e}", pet.id)),
-        );
-    }
+/// Checks every pet, several at a time: there are many and each has some 200 frames.
+fn every(what: &str, check: impl Fn(&Pet, &[Clip]) -> Vec<String> + Sync) {
+    let threads = std::thread::available_parallelism().map_or(1, |n| n.get().div_ceil(2));
+    let bad: Vec<String> = std::thread::scope(|s| {
+        let check = &check;
+        let work: Vec<_> = (0..threads)
+            .map(|t| {
+                s.spawn(move || {
+                    let mine = cast().into_iter().skip(t).step_by(threads);
+                    mine.flat_map(|pet| {
+                        let errors = check(&pet, &pet.clips());
+                        errors.into_iter().map(move |e| format!("{}: {e}", pet.id))
+                    })
+                    .collect::<Vec<_>>()
+                })
+            })
+            .collect();
+        work.into_iter().flat_map(|w| w.join().unwrap()).collect()
+    });
     assert!(bad.is_empty(), "{what}\n  {}", bad.join("\n  "));
 }
 

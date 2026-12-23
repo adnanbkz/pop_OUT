@@ -140,8 +140,20 @@ fn set_overlay_expanded(
     app: AppHandle,
     overlay_state: State<'_, Mutex<OverlayState>>,
     expanded: bool,
+    height: Option<u32>,
 ) -> Result<ExpandedLayout, String> {
-    overlay::set_expanded(&app, &overlay_state, expanded)
+    overlay::set_expanded(&app, &overlay_state, expanded, height)
+}
+
+/// The pet's page measured the bubble it was sent: make room for it.
+#[tauri::command]
+fn fit_overlay_bubble(
+    app: AppHandle,
+    overlay_state: State<'_, Mutex<OverlayState>>,
+    show_id: u64,
+    height: u32,
+) -> Result<Option<ExpandedLayout>, String> {
+    overlay::fit_bubble(&app, &overlay_state, show_id, height)
 }
 
 #[tauri::command]
@@ -251,6 +263,21 @@ fn record_allowed_window() {
 }
 
 #[tauri::command]
+fn return_to_work() -> &'static str {
+    platform::return_to_work()
+}
+
+/// "See my data": the folder with everything pop_OUT keeps, in the file explorer.
+#[tauri::command]
+fn open_data_folder(app: AppHandle) -> Result<(), String> {
+    let dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| format!("app_data_dir failed: {e}"))?;
+    platform::open_folder(&dir)
+}
+
+#[tauri::command]
 fn enforce_window_shield(expected_process: String, close_app: bool) -> bool {
     platform::enforce_window_shield(&expected_process, close_app)
 }
@@ -309,8 +336,8 @@ fn set_compact_mode(app: AppHandle, compact: bool) -> Result<(), String> {
         .ok_or_else(|| "main window not found".to_string())?;
 
     if compact {
-        let _ = win.set_min_size(Some(Size::Logical(LogicalSize::new(300.0, 74.0))));
-        let _ = win.set_size(Size::Logical(LogicalSize::new(364.0, 78.0)));
+        let _ = win.set_min_size(Some(Size::Logical(LogicalSize::new(320.0, 96.0))));
+        let _ = win.set_size(Size::Logical(LogicalSize::new(380.0, 96.0)));
         let _ = win.set_always_on_top(true);
     } else {
         let _ = win.set_always_on_top(false);
@@ -432,6 +459,7 @@ fn main() {
             show_overlay,
             dismiss_overlay_bubble,
             set_overlay_expanded,
+            fit_overlay_bubble,
             reset_pet_position,
             overlay_action,
             set_hotkeys,
@@ -443,6 +471,8 @@ fn main() {
             set_autostart,
             record_allowed_window,
             enforce_window_shield,
+            return_to_work,
+            open_data_folder,
             get_shield_status,
             apply_os_shield,
             clear_os_shield,

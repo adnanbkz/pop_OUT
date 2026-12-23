@@ -5,7 +5,8 @@
 // sends a small snapshot only when something visible changes, the image only when the pet itself
 // changes, and the pet counts its own timer down while focus time is running.
 import { liveFocusedMs } from './engine.ts';
-import type { DesktopPetState, PetTimer, Session, StoredPet } from './types.ts';
+import type { Pet } from '../../../pets/player.ts';
+import type { DesktopPetState, PetTimer, Session } from './types.ts';
 
 /** mm:ss, or h:mm:ss from one hour up. */
 export function fmtClock(ms: number): string {
@@ -41,7 +42,7 @@ export function petSyncKey(state: DesktopPetState): string {
   return JSON.stringify([
     state.visible,
     state.petId,
-    state.mood,
+    state.clip,
     state.lang,
     state.theme,
     state.corner,
@@ -56,13 +57,13 @@ export function petSyncKey(state: DesktopPetState): string {
 }
 
 /** Identifies the pet image: an imported pet can be replaced under the same id. */
-function artKey(pet: StoredPet): string {
-  return `${pet.manifest.id}|${pet.sheetUrl.length}|${pet.sheetUrl.slice(-64)}`;
+function artKey({ id, sheet }: Pet): string {
+  return `${id}|${sheet.url.length}|${sheet.url.slice(-64)}`;
 }
 
 export interface PetSyncer {
   /** Send the snapshot if something changed (or `force`). The image goes along only when it changed. */
-  push(state: DesktopPetState, pet: StoredPet, force?: boolean): boolean;
+  push(state: DesktopPetState, pet: Pet, force?: boolean): boolean;
   /** The pet page reloaded: send everything, image included, on the next push. */
   reset(): void;
 }

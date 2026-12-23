@@ -8,6 +8,7 @@
   "scripts": {
     "build": "node build.mjs",
     "watch": "node build.mjs --watch",
+    "preview": "node build.mjs --preview",
     "typecheck": "tsc --noEmit",
     "test": "node --test tests/*.test.ts",
     "tauri": "tauri",

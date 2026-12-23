@@ -458,9 +458,9 @@ test('a session banked at start-up reports only the focus it added to the stats'
 
 test('the start-up notice counts the minutes the stats got, not the whole session', () => {
   const app = readFileSync(new URL('../src/ui/app.ts', import.meta.url), 'utf8');
-  const boot = app.slice(app.indexOf('if (restored.bank) {'), app.indexOf("'sessionBankedNotice'"));
-  assert.match(boot, /focusForHistoryMs\(restored\.bank\)/);
-  assert.doesNotMatch(boot, /restored\.bank\.focusedMs/);
+  const boot = app.slice(app.indexOf('if (left.bank) {'), app.indexOf("'sessionBanked'"));
+  assert.match(boot, /focusForHistoryMs\(left\.bank\)/);
+  assert.doesNotMatch(boot, /left\.bank\.focusedMs/);
 });
 
 test('idle re-check backs off while nobody is there, and resets once they are back', () => {

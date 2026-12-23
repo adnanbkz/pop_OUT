@@ -264,6 +264,36 @@ pub fn record_allowed_window() {
     }
 }
 
+/// Opens a folder in the file explorer (the real one, not whatever PATH says).
+pub fn open_folder(dir: &std::path::Path) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        let explorer = shield::explorer_program()?;
+        std::process::Command::new(explorer)
+            .arg(dir)
+            .spawn()
+            .map(|_| ())
+            .map_err(|e| format!("could not open the folder: {e}"))
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = dir;
+        Err("not available here".into())
+    }
+}
+
+/// Brings the last work window to the front. "same": it already is; "gone": it was closed.
+pub fn return_to_work() -> &'static str {
+    #[cfg(windows)]
+    {
+        win32::return_to_work()
+    }
+    #[cfg(not(windows))]
+    {
+        "gone"
+    }
+}
+
 /// Values of Windows' QUERY_USER_NOTIFICATION_STATE that mean "don't pop up now": the PC is
 /// locked or on the screen saver (1), a full-screen app or presentation settings are on (2), a
 /// full-screen game or video runs (3), presentation mode is on (4), or Windows' "quiet time"

@@ -2,12 +2,13 @@
 // with smooth walk-across-the-screen distraction animations.
 //
 // - While the pet chills on your desktop, the transparent Tauri window stays small and tight
-//   around the pet's exact footprint (e.g. 104x118 logical px), never blocking desktop clicks.
-// - Periodic motivational bubbles expand cleanly inward from the resting corner.
-// - When you stray to a distraction (walkIn: true), the pet "ambushes" you: it vanishes from its
-//   spot, drops in from the top corner of the screen, walks to the top middle and shouts a huge
-//   "DON'T GET DISTRACTED" bubble under itself. Once you answer, it walks back out through that
-//   top corner and pops up at home again.
+//   around the pet, never blocking desktop clicks.
+// - A bubble opens above the pet (below it near the top edge). The page measures the bubble and
+//   the window grows exactly that much, so no text is cut off in any language and no more of the
+//   desktop is covered than needed.
+// - In the firm tone (walkIn: true) a nudge "ambushes" you: the pet vanishes from its spot,
+//   drops in from the top corner of the screen, walks to the top middle and speaks from there.
+//   Once you answer, it walks back out through that top corner and pops up at home again.
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::sync::{
@@ -142,10 +143,9 @@ pub struct OverlayState {
     /// Set while the pet is out on another monitor: the edge spot where it stepped onto it.
     /// The walk home goes back out through it, then the pet hops home (no gliding over bezels).
     pub door: Option<PetPosition>,
-    /// The bubble on screen has a fourth answer ("Always allow in …") and needs a taller window.
-    pub tall_bubble: bool,
-    /// The bubble on screen is the big ambush shout: the window is wide, centered under the pet
-    /// at the top of the screen, instead of a side bubble.
+    /// Height of the bubble (or the menu) on screen, in CSS px, as the page measured it.
+    pub bubble_height: u32,
+    /// The pet came to the top middle of the screen: the bubble is centered under it.
     pub ambush: bool,
 }
 
@@ -166,40 +166,41 @@ impl Default for OverlayState {
             bubble: BubbleGate::default(),
             applied: None,
             door: None,
-            tall_bubble: false,
+            bubble_height: 0,
             ambush: false,
         }
     }
 }
 
-pub fn compact_logical_size(pet_size: &str) -> (u32, u32) {
-    match pet_size {
-        "sm" => (104, 118),
-        "lg" => (156, 170),
-        _ => (132, 146),
-    }
-}
+/// Width of the window while a bubble shows, in CSS px (overlay.css: the bubble plus its shadow).
+const BUBBLE_WIDTH: u32 = 376;
+/// Room around the pet, and under its feet for the timer, in CSS px (overlay.css says the same).
+const PET_SIDES: f64 = 8.0;
+const TIMER_ROOM: f64 = 30.0;
 
-/// The window while a bubble shows. A nudge with four answers wraps to an extra row of buttons
-/// (measured up to 209 px in French), so it gets a taller window; others keep the smaller one,
-/// which blocks less of the screen around the pet.
-pub fn expanded_logical_size(pet_size: &str, tall: bool) -> (u32, u32) {
-    let (cw, ch) = compact_logical_size(pet_size);
-    (cw + 312, ch.max(if tall { 232 } else { 184 }))
-}
-
-/// The window for the ambush shout: wide enough for "DON'T GET DISTRACTED" in big pixel letters,
-/// with the pet on top and the bubble hanging under it.
-pub fn ambush_logical_size(pet_size: &str, tall: bool) -> (u32, u32) {
-    let (cw, ch) = compact_logical_size(pet_size);
-    (cw.max(620), ch + if tall { 330 } else { 280 })
-}
-
-fn scaled_size((lw, lh): (u32, u32), scale: f64) -> (u32, u32) {
+/// The window around the pet alone, in screen pixels. A pet is a drawing of 48 x 48 and each of its
+/// pixels takes a whole number of screen pixels, also on a screen at 125% or 150%: that keeps all
+/// its squares the same size. The page rounds in the same way (petScale in shared/pixel.ts).
+pub fn compact_size(pet_size: &str, scale: f64) -> (u32, u32) {
+    let zoom: f64 = match pet_size {
+        "sm" => 2.0,
+        "lg" => 4.0,
+        _ => 3.0,
+    };
+    let cell = 48.0 * (zoom * scale).round().max(1.0);
     (
-        (f64::from(lw) * scale).round().max(1.0) as u32,
-        (f64::from(lh) * scale).round().max(1.0) as u32,
+        (cell + PET_SIDES * scale).ceil() as u32,
+        (cell + TIMER_ROOM * scale).ceil() as u32,
     )
+}
+
+/// The window with a bubble of that height above (or under) the pet, in screen pixels.
+pub fn expanded_size(pet_size: &str, bubble_height: u32, scale: f64) -> (u32, u32) {
+    let (cw, ch) = compact_size(pet_size, scale);
+    // The page is ours, but a wrong number must not cover the screen with an invisible window.
+    let height = f64::from(bubble_height.min(640)) * scale;
+    let width = f64::from(BUBBLE_WIDTH) * scale;
+    (cw.max(width.ceil() as u32), ch + height.ceil() as u32)
 }
 
 /// Default physical anchor (top-left of compact pet box) for the chosen corner.
@@ -227,7 +228,7 @@ pub fn compute_default_anchor(
 /// The three stops of an ambush on one monitor:
 /// - `hidden`: just above the top corner on the pet's side of the screen, out of sight;
 /// - `peek`: the same corner, dropped in just under the top edge ("there it is!");
-/// - `target`: the top middle of the screen, where it shouts its bubble.
+/// - `target`: the top middle of the screen, where it speaks.
 ///
 /// The walk home goes back out through `hidden`, so the pet leaves the way it came.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -263,7 +264,7 @@ pub fn ambush_path(work_area: Rect, home: PetPosition, compact_px: (u32, u32)) -
     }
 }
 
-/// The ambush window: the pet at the top center, the big bubble under it.
+/// The ambush window: the pet at the top center, the bubble under it.
 pub fn compute_ambush_rect(
     work_area: Rect,
     anchor: PetPosition,
@@ -543,8 +544,8 @@ fn apply_layout(
         let mut st = state_lock
             .lock()
             .map_err(|_| "overlay state poisoned".to_string())?;
-        let compact_px = scaled_size(compact_logical_size(&st.pet_size), scale);
-        let expanded_px = scaled_size(expanded_logical_size(&st.pet_size, st.tall_bubble), scale);
+        let compact_px = compact_size(&st.pet_size, scale);
+        let expanded_px = expanded_size(&st.pet_size, st.bubble_height, scale);
         let mut anchor = st
             .anchor
             .unwrap_or_else(|| compute_default_anchor(work_area, compact_px, margin, &st.corner));
@@ -565,8 +566,7 @@ fn apply_layout(
         st.expanded = expanded;
 
         let p = if expanded && st.ambush {
-            let ambush_px = scaled_size(ambush_logical_size(&st.pet_size, st.tall_bubble), scale);
-            compute_ambush_rect(work_area, anchor, compact_px, ambush_px)
+            compute_ambush_rect(work_area, anchor, compact_px, expanded_px)
         } else {
             compute_window_rect(work_area, anchor, compact_px, expanded_px, expanded)
         };
@@ -684,23 +684,16 @@ fn live_compact_pos(win: &tauri::WebviewWindow) -> Option<PetPosition> {
         .map(|p| PetPosition { x: p.x, y: p.y })
 }
 
-fn insert_layout(payload: &mut Value, layout: ExpandedLayout, show_id: u64, ambush: bool) {
+fn label_bubble(payload: &mut Value, show_id: u64, ambush: bool) {
     if let Some(obj) = payload.as_object_mut() {
         obj.insert("ambush".into(), Value::Bool(ambush));
-        obj.insert(
-            "bubbleSide".into(),
-            serde_json::to_value(layout.side).unwrap_or(Value::String("left".into())),
-        );
-        obj.insert(
-            "vertical".into(),
-            serde_json::to_value(layout.vertical).unwrap_or(Value::String("bottom".into())),
-        );
         obj.insert("showId".into(), Value::from(show_id));
     }
 }
 
 /// Show a bubble now, where the pet is. If a walk was running, stop it there first so the
-/// walk thread can't keep moving an expanded window.
+/// walk thread can't keep moving an expanded window. The window only grows when the page has
+/// measured the bubble (see fit_bubble); until then the pet stands there alone.
 fn show_in_place(
     app: &AppHandle,
     state_lock: &Mutex<OverlayState>,
@@ -723,11 +716,31 @@ fn show_in_place(
         st.ambush = ambush;
         st.bubble.begin_show(false)
     };
-    let layout = apply_layout(app, state_lock, true, true)?;
-    insert_layout(&mut payload, layout, show_id, ambush);
+    apply_layout(app, state_lock, false, true)?;
+    label_bubble(&mut payload, show_id, ambush);
     app.emit_to("overlay", "pop-show", payload)
         .map_err(|e| format!("emit pop-show failed: {e}"))?;
     Ok(show_id)
+}
+
+/// The page drew bubble `show_id` and it is `height` CSS px high: make room for it and say on
+/// which side of the pet it goes. None when that bubble is no longer the one on screen.
+pub fn fit_bubble(
+    app: &AppHandle,
+    state_lock: &Mutex<OverlayState>,
+    show_id: u64,
+    height: u32,
+) -> Result<Option<ExpandedLayout>, String> {
+    {
+        let mut st = state_lock
+            .lock()
+            .map_err(|_| "overlay state poisoned".to_string())?;
+        if !st.bubble.open || st.bubble.walking || st.bubble.show_id != show_id {
+            return Ok(None);
+        }
+        st.bubble_height = height;
+    }
+    apply_layout(app, state_lock, true, true).map(Some)
 }
 
 /// Show a speech bubble and return its id (the overlay passes it back when it closes the
@@ -749,10 +762,6 @@ pub fn show_overlay_bubble(
         if let Some(size) = payload.get("petSize").and_then(|v| v.as_str()) {
             st.pet_size = size.to_string();
         }
-        st.tall_bubble = payload
-            .get("alwaysAllowLabel")
-            .and_then(|v| v.as_str())
-            .is_some_and(|label| !label.is_empty());
     }
 
     let win = app
@@ -775,7 +784,7 @@ pub fn show_overlay_bubble(
         let st = state_lock
             .lock()
             .map_err(|_| "overlay state poisoned".to_string())?;
-        let compact_here = scaled_size(compact_logical_size(&st.pet_size), scale);
+        let compact_here = compact_size(&st.pet_size, scale);
         let cur = if st.bubble.walking {
             live_compact_pos(&win)
         } else {
@@ -795,7 +804,7 @@ pub fn show_overlay_bubble(
             // That monitor may use another scale (125% laptop next to a 100% screen).
             Some(there) => (
                 there.work,
-                scaled_size(compact_logical_size(&st.pet_size), there.scale),
+                compact_size(&st.pet_size, there.scale),
             ),
             None => (work_area, compact_here),
         };
@@ -807,7 +816,7 @@ pub fn show_overlay_bubble(
     };
 
     if already_there {
-        // Still up there from the last nudge: just shout again.
+        // Still up there from the last nudge: just say it again.
         return show_in_place(app, state_lock, &win, payload, true);
     }
 
@@ -913,8 +922,8 @@ pub fn show_overlay_bubble(
                 facing: "center".into(),
             },
         );
-        if let Ok(layout) = apply_layout(&app_handle, &state_ref, true, true) {
-            insert_layout(&mut payload, layout, show_id, true);
+        if apply_layout(&app_handle, &state_ref, false, true).is_ok() {
+            label_bubble(&mut payload, show_id, true);
             let _ = app_handle.emit_to("overlay", "pop-show", payload);
         }
     });
@@ -926,10 +935,14 @@ pub fn set_expanded(
     app: &AppHandle,
     state_lock: &Mutex<OverlayState>,
     expanded: bool,
+    height: Option<u32>,
 ) -> Result<ExpandedLayout, String> {
-    // Only bubbles use the ambush layout; the quick menu opens beside the pet as usual.
+    // Only bubbles use the ambush layout; the quick menu opens above the pet as usual.
     if let Ok(mut st) = state_lock.lock() {
         st.ambush = false;
+        if let Some(height) = height {
+            st.bubble_height = height;
+        }
     }
     apply_layout(app, state_lock, expanded, false)
 }
@@ -1138,13 +1151,12 @@ pub fn handle_overlay_moved(
                 return;
             }
         }
-        let compact_px = scaled_size(compact_logical_size(&st.pet_size), scale);
-        let expanded_px = scaled_size(expanded_logical_size(&st.pet_size, st.tall_bubble), scale);
+        let compact_px = compact_size(&st.pet_size, scale);
+        let expanded_px = expanded_size(&st.pet_size, st.bubble_height, scale);
         let anchor = if st.expanded && st.ambush {
             // The pet sits at the top center of the ambush window.
-            let ambush_px = scaled_size(ambush_logical_size(&st.pet_size, st.tall_bubble), scale);
             PetPosition {
-                x: pos.x + ambush_px.0 as i32 / 2 - compact_px.0 as i32 / 2,
+                x: pos.x + expanded_px.0 as i32 / 2 - compact_px.0 as i32 / 2,
                 y: pos.y,
             }
         } else {
@@ -1178,11 +1190,24 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_nudge_with_four_answers_gets_a_taller_window() {
-        assert_eq!(expanded_logical_size("sm", false), (416, 184));
-        assert_eq!(expanded_logical_size("sm", true), (416, 232));
-        assert_eq!(expanded_logical_size("lg", true), (468, 232));
-        assert_eq!(expanded_logical_size("md", false), (444, 184));
+    fn every_pixel_of_the_pet_takes_whole_screen_pixels() {
+        // 48 pixels of 2, 3 or 4 each, plus the room around.
+        assert_eq!(compact_size("sm", 1.0), (96 + 8, 96 + 30));
+        assert_eq!(compact_size("md", 1.0), (144 + 8, 144 + 30));
+        assert_eq!(compact_size("lg", 1.0), (192 + 8, 192 + 30));
+        // At 125% a small pet would need 2.5 pixels: it gets 3.
+        assert_eq!(compact_size("sm", 1.25), (48 * 3 + 10, 48 * 3 + 38));
+        assert_eq!(compact_size("md", 1.5), (48 * 5 + 12, 48 * 5 + 45));
+        assert_eq!(compact_size("anything else", 1.0), compact_size("md", 1.0));
+    }
+
+    #[test]
+    fn the_window_grows_as_much_as_the_bubble_needs() {
+        assert_eq!(expanded_size("sm", 120, 1.0), (376, 126 + 120));
+        assert_eq!(expanded_size("sm", 300, 1.0), (376, 126 + 300));
+        assert_eq!(expanded_size("sm", 120, 1.25), (470, 182 + 150));
+        // A nonsense height can't cover the whole screen.
+        assert_eq!(expanded_size("sm", 99_999, 1.0).1, 126 + 640);
     }
 
     #[test]
@@ -1467,7 +1492,7 @@ mod tests {
     }
 
     #[test]
-    fn ambush_window_hangs_the_big_bubble_under_the_pet() {
+    fn ambush_window_hangs_the_bubble_under_the_pet() {
         let wa = Rect {
             x: 0,
             y: 0,
@@ -1475,14 +1500,12 @@ mod tests {
             height: 1032,
         };
         let compact = (104, 118);
-        let size = ambush_logical_size("sm", false);
-        assert_eq!(size, (620, 398));
-        assert_eq!(ambush_logical_size("sm", true), (620, 448));
+        let size = expanded_size("sm", 280, 1.0);
 
         let anchor = PetPosition { x: 908, y: 8 };
         let p = compute_ambush_rect(wa, anchor, compact, size);
         // Pet centered at the top of the window.
-        assert_eq!(p.x + 620 / 2, anchor.x + 104 / 2);
+        assert_eq!(p.x + 376 / 2, anchor.x + 104 / 2);
         assert_eq!(p.y, anchor.y);
         assert_eq!(p.vertical, VerticalAnchor::Top);
         // Kept on screen near an edge.

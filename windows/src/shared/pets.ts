@@ -1,36 +1,33 @@
-// Pet format v1 helpers shared with pop_OUT browser extension.
-// Includes MAX_FPS = 12 cap and built-in ID collision protection (pip, pop_miso, pop_ollie).
+// The pets people import: one picture with a row for each of five moods, and an optional pet.json.
+// The app's own pets are in pets/atlas and need none of this (see pets/player.ts).
+import type { Clip, Pet } from '../../../pets/player.ts';
 import { t } from './i18n.ts';
-import type { Lang, Mood, PetArtStyle, PetManifest, StoredPet } from './types';
+import type { Lang, Mood, PersistedState, PetManifest, StoredPet } from './types';
 
 export const MOODS: Mood[] = ['idle', 'happy', 'alert', 'annoyed', 'celebrate'];
 export const FRAME = 256;
 export const FRAMES = 4;
 export const MAX_FPS = 12;
 
-export const BUILTIN_PET_DEFS: Array<{
-  id: string;
-  folder: string;
-  name: string;
-  style: Exclude<PetArtStyle, 'custom'>;
-  pixelated?: boolean;
-}> = [
-  // Cozy Vector
-  { id: 'pip', folder: 'pip', name: 'Pip', style: 'cozy' },
-  { id: 'pop_miso', folder: 'miso', name: 'Miso', style: 'cozy' },
-  { id: 'pop_ollie', folder: 'ollie', name: 'Ollie', style: 'cozy' },
-  { id: 'pop_boba', folder: 'boba', name: 'Boba', style: 'cozy' },
-  { id: 'pop_kero', folder: 'kero', name: 'Kero', style: 'cozy' },
-  // Pixel 16-bit
-  { id: 'pop_bitty', folder: 'bitty', name: 'Bitty', style: 'pixel', pixelated: true },
-  { id: 'pop_byte', folder: 'byte', name: 'Byte', style: 'pixel', pixelated: true },
-  { id: 'pop_nori', folder: 'nori', name: 'Nori', style: 'pixel', pixelated: true },
-  // Studio 2D Illustration
-  { id: 'pop_kuma', folder: 'kuma', name: 'Kuma', style: 'studio' },
-  { id: 'pop_axo', folder: 'axo', name: 'Axo', style: 'studio' },
-];
+/** Our first ten pets had these ids; people who chose one keep it, in its new drawing. */
+const OLD_IDS: Record<string, string> = {
+  pop_miso: 'miso',
+  pop_ollie: 'ollie',
+  pop_boba: 'boba',
+  pop_kero: 'kero',
+  pop_bitty: 'bitty',
+  pop_byte: 'byte',
+  pop_nori: 'nori',
+  pop_kuma: 'kuma',
+  pop_axo: 'axo',
+};
 
-export const BUILTIN_PET_IDS = BUILTIN_PET_DEFS.map((d) => d.id);
+/** Ids an imported pet may not have: ours, old and new (reservePetIds adds those of pets.json). */
+const ours = new Set(['pip', ...Object.keys(OLD_IDS), ...Object.values(OLD_IDS)]);
+
+export function reservePetIds(ids: string[]): void {
+  for (const id of ids) ours.add(id);
+}
 
 export function safeFps(fps: unknown): number {
   const n = Number(fps);
@@ -82,7 +79,7 @@ function withNameCode(id: string, name: string): string {
 export function safeCustomPetId(rawId: string): string {
   const full = slug(rawId);
   const base = full.length > MAX_ID_LENGTH ? withNameCode(full, full) : full;
-  return BUILTIN_PET_IDS.includes(base) || DEVICE_NAME.test(base) ? `${base}-custom` : base;
+  return ours.has(base) || DEVICE_NAME.test(base) ? `${base}-custom` : base;
 }
 
 /**
@@ -164,7 +161,9 @@ export function validateManifest(raw: unknown): PetManifest {
     typeof m.name === 'string' &&
     m.frameWidth > 0 &&
     m.frameHeight > 0 &&
+    Number.isInteger(m.frames) &&
     m.frames > 0 &&
+    m.frames <= 24 &&
     m.fps > 0 &&
     m.rows &&
     MOODS.every((mood) => Number.isInteger(m.rows[mood]) && m.rows[mood] >= 0);
@@ -242,65 +241,34 @@ export async function normalizeSheet(file: Blob, manifest: PetManifest): Promise
   }
 }
 
-/** Pure CSS sprite animation style (capped at MAX_FPS = 12). Zero JS per frame. */
-export function spriteStyle(m: PetManifest, sheetUrl: string, mood: Mood, size: number): string {
-  const row = m.rows[mood] ?? 0;
+/** An imported pet in the shape the player knows. Its five moods stand in for our clips. */
+export function petFromStored({ manifest: m, sheetUrl }: StoredPet): Pet {
+  const ms = new Array<number>(m.frames).fill(Math.round(1000 / safeFps(m.fps)));
+  const clips = Object.fromEntries(MOODS.map((mood) => [mood, { row: m.rows[mood], ms, loop: true } satisfies Clip]));
   const rows = Math.max(...Object.values(m.rows)) + 1;
-  const fps = safeFps(m.fps);
-  const dur = Number((m.frames / fps).toFixed(3));
-  const rules = [
-    `width:${size}px`,
-    `height:${size}px`,
-    `background-image:url("${sheetUrl}")`,
-    `background-size:${size * m.frames}px ${size * rows}px`,
-    `background-repeat:no-repeat`,
-    `background-position:0 ${-row * size}px`,
-    `--pop-w:${-size * m.frames}px`,
-    `animation:pop-sprite ${dur}s steps(${m.frames}) infinite`,
-  ];
-  if (m.pixelated) rules.push('image-rendering:pixelated');
-  return rules.join(';');
+  return {
+    id: m.id,
+    name: m.name,
+    builtin: false,
+    sheet: { url: sheetUrl, columns: m.frames, rows, pixelated: m.pixelated === true },
+    clips,
+  };
 }
 
-export const spriteKeyframes = `@keyframes pop-sprite{from{background-position-x:0}to{background-position-x:var(--pop-w)}}
-@media (prefers-reduced-motion: reduce){.pet-sprite{animation:none!important}}`;
-
-export async function loadBuiltinPets(): Promise<StoredPet[]> {
-  return Promise.all(
-    BUILTIN_PET_DEFS.map(async (def) => {
-      try {
-        const res = await fetch(`pets/${def.folder}/pet.json`);
-        const manifest = (await res.json()) as PetManifest;
-        return {
-          manifest: {
-            ...manifest,
-            id: def.id,
-            fps: safeFps(manifest.fps),
-            pixelated: def.pixelated ?? manifest.pixelated,
-          },
-          sheetUrl: `pets/${def.folder}/${manifest.sheet}`,
-          builtin: true,
-          style: def.style,
-        };
-      } catch {
-        return {
-          manifest: {
-            format: 1,
-            id: def.id,
-            name: def.name,
-            sheet: 'sprites.png',
-            frameWidth: FRAME,
-            frameHeight: FRAME,
-            frames: FRAMES,
-            fps: 6,
-            pixelated: def.pixelated,
-            rows: { idle: 0, happy: 1, alert: 2, annoyed: 3, celebrate: 4 },
-          },
-          sheetUrl: `pets/${def.folder}/sprites.png`,
-          builtin: true,
-          style: def.style,
-        };
-      }
-    }),
-  );
+/**
+ * Brings the pets of an older version up to date: the old ids of ours, and an imported pet whose
+ * id one of our new pets has now ("luna") gets another one, so it is still there and still chosen.
+ */
+export function withCurrentPets(state: PersistedState, ourIds: string[]): PersistedState {
+  reservePetIds(ourIds);
+  let { petId } = state.settings;
+  const customPets = state.customPets.map((p) => {
+    if (!ourIds.includes(p.manifest.id)) return p;
+    const id = importedPetId({ ...p.manifest, id: safeCustomPetId(p.manifest.id) }, state.customPets.filter((x) => x !== p));
+    if (petId === p.manifest.id) petId = id;
+    return { ...p, manifest: { ...p.manifest, id } };
+  });
+  petId = OLD_IDS[petId] ?? petId;
+  if (!ourIds.includes(petId) && !customPets.some((p) => p.manifest.id === petId)) petId = ourIds[0] ?? petId;
+  return { ...state, customPets, settings: { ...state.settings, petId } };
 }

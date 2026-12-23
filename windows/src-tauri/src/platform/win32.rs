@@ -67,7 +67,10 @@ const RUN_SUBKEY: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\Run";
 const RUN_VALUE_NAME: &str = "pop_OUT";
 
 static EVENT_TX: OnceLock<mpsc::Sender<ActiveWindowInfo>> = OnceLock::new();
+/// The last window the user was working in, and its process: Windows gives the number of a closed
+/// window to a new one sooner or later, and that one may belong to anything.
 static LAST_ALLOWED_HWND: AtomicIsize = AtomicIsize::new(0);
+static LAST_ALLOWED_PID: AtomicU32 = AtomicU32::new(0);
 /// Posted to the window-hook thread with the new foreground app's process id.
 const WM_APP_FOLLOW_TITLES: u32 = WM_APP + 2;
 
@@ -217,6 +220,42 @@ pub fn record_allowed_window() {
         return;
     }
     LAST_ALLOWED_HWND.store(hwnd as isize, Ordering::Relaxed);
+    LAST_ALLOWED_PID.store(window_pid(hwnd), Ordering::Relaxed);
+}
+
+fn window_pid(hwnd: HWND) -> u32 {
+    let mut pid: u32 = 0;
+    unsafe { GetWindowThreadProcessId(hwnd, &mut pid) };
+    pid
+}
+
+/// The last work window, while it is still open.
+fn last_work_window() -> Option<HWND> {
+    let hwnd = LAST_ALLOWED_HWND.load(Ordering::Relaxed) as HWND;
+    let open = !hwnd.is_null() && unsafe { IsWindow(hwnd) } != 0;
+    (open && window_pid(hwnd) == LAST_ALLOWED_PID.load(Ordering::Relaxed)).then_some(hwnd)
+}
+
+fn bring_to_front(hwnd: HWND) {
+    unsafe {
+        if IsIconic(hwnd) != 0 {
+            ShowWindow(hwnd, SW_RESTORE);
+        }
+        SetForegroundWindow(hwnd);
+    }
+}
+
+/// "Take me back": the last work window comes to the front. The other window is left as it is.
+pub fn return_to_work() -> &'static str {
+    match last_work_window() {
+        None => "gone",
+        // The distraction is another tab of the same browser window: only the user can change it.
+        Some(work) if work == unsafe { GetForegroundWindow() } => "same",
+        Some(work) => {
+            bring_to_front(work);
+            "done"
+        }
+    }
 }
 
 /// Zero-admin Focus Shield: minimizes (or gently sends WM_CLOSE to) a blocked foreground window
@@ -242,14 +281,9 @@ pub fn enforce_window_shield(expected_process: &str, close_app: bool) -> bool {
             ShowWindow(fg, SW_MINIMIZE);
         }
 
-        let prev_raw = LAST_ALLOWED_HWND.load(Ordering::Relaxed);
-        let prev = prev_raw as HWND;
-        if !prev.is_null() && prev != fg && IsWindow(prev) != 0 {
-            if IsIconic(prev) != 0 {
-                ShowWindow(prev, SW_RESTORE);
-            }
-            SetForegroundWindow(prev);
-        }
+    }
+    if let Some(work) = last_work_window().filter(|work| *work != fg) {
+        bring_to_front(work);
     }
     true
 }

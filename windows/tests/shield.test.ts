@@ -16,6 +16,7 @@ import {
 } from '../src/shared/shield.ts';
 import { defaultPresets, teachPreset } from '../src/shared/match.ts';
 import type { ShieldPlan, ShieldStatus } from '../src/shared/types.ts';
+import './voices.ts';
 
 test('validates public IPv4, IPv6, and safe CIDR blocks', () => {
   const v4 = validateIpOrCidr('9.9.9.9');
@@ -312,7 +313,7 @@ test('engine emits shieldIntercept only for explicitly blocked targets when shie
 
 test('companion brain produces clean blocked messages in all 5 languages', () => {
   for (const info of LANGUAGES) {
-    const res = react({ kind: 'blocked', target: 'Steam', task: 'Deep Work' }, info.code, () => 0);
+    const res = react({ kind: 'blocked', target: 'Steam', task: 'Deep Work' }, info.code);
     assert.ok(res.text.length > 5);
     assert.ok(!res.text.includes('{'), `Unreplaced placeholder in ${info.code}: ${res.text}`);
     assert.equal(res.allowTarget, 'Steam');

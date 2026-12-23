@@ -5,9 +5,8 @@ import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { defaultSettings, sessionForDisk } from './engine.ts';
 import { t } from './i18n.ts';
-import { prefersReducedMotion } from './motion.ts';
-import { cleanHotkeyMode, hotkeyCombo, withHotkey } from './hotkeys.ts';
-import { cleanRecentTasks, withoutMissingPresets } from './recent.ts';
+import { cleanState } from './clean.ts';
+import { hotkeyCombo, withHotkey } from './hotkeys.ts';
 import type { ToastButton, ToastTag } from './toast.ts';
 import type {
   ActiveWindow,
@@ -40,15 +39,16 @@ export function isTauriEnv(): boolean {
 
 export function defaultPersistedState(): PersistedState {
   const settings = defaultSettings();
-  // With Windows animations turned off, start with the walk across the screen off too.
-  if (prefersReducedMotion()) settings.walkOnDistraction = false;
   return {
     version: 1,
     settings,
     customPets: [],
     history: [],
+    tasks: [],
     lastPresetId: settings.presets[0].id,
     lastGoalMin: 25,
+    // Somebody new has nothing to be told about the pets they had before.
+    metMofle: true,
   };
 }
 
@@ -67,7 +67,7 @@ export function parseSavedState(raw: string, defaults: PersistedState): Persiste
   try {
     const parsed: unknown = JSON.parse(raw);
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
-    return mergeState(defaults, parsed as Partial<PersistedState>);
+    return cleanState(parsed, defaults, Date.now());
   } catch {
     return null;
   }
@@ -103,40 +103,6 @@ export async function loadPersistedState(): Promise<LoadedPersistedState> {
     // Storage full or blocked: defaults still work for this run.
   }
   return { state: defaults, recovery: 'reset' };
-}
-
-function mergeState(base: PersistedState, saved: Partial<PersistedState>): PersistedState {
-  // A file saved before Delete preset cleaned up after itself can still name a deleted preset.
-  const merged = mergeSaved(base, saved);
-  return withoutMissingPresets(merged, merged.settings.presets);
-}
-
-function mergeSaved(base: PersistedState, saved: Partial<PersistedState>): PersistedState {
-  const savedSettings =
-    saved.settings && typeof saved.settings === 'object' && !Array.isArray(saved.settings) ? saved.settings : undefined;
-  const rawPresets =
-    Array.isArray(savedSettings?.presets) && savedSettings.presets.length ? savedSettings.presets : base.settings.presets;
-  const presets = rawPresets.map((p) => ({
-    ...p,
-    blockedIps: Array.isArray(p.blockedIps) ? p.blockedIps : [],
-  }));
-  return {
-    ...base,
-    ...saved,
-    version: 1,
-    settings: {
-      ...base.settings,
-      ...(savedSettings ?? {}),
-      motivationPhrases: Array.isArray(savedSettings?.motivationPhrases)
-        ? savedSettings.motivationPhrases
-        : base.settings.motivationPhrases,
-      presets,
-      hotkeys: cleanHotkeyMode(savedSettings?.hotkeys),
-    },
-    customPets: Array.isArray(saved.customPets) ? saved.customPets : base.customPets,
-    history: Array.isArray(saved.history) ? saved.history : base.history,
-    recentTasks: cleanRecentTasks(saved.recentTasks),
-  };
 }
 
 /**
@@ -315,21 +281,56 @@ export async function listRunningApps(): Promise<RunningApp[]> {
   ];
 }
 
-export async function syncDesktopPet(petState: DesktopPetState): Promise<void> {
-  if (isTauriEnv()) {
-    await invoke('sync_desktop_pet', { state: petState }).catch(() => {});
-    return;
-  }
-  window.dispatchEvent(new CustomEvent<DesktopPetState>('popout:preview-pet-sync', { detail: petState }));
+// In a browser (npm run preview, the tests) the pet's page is a frame inside the main one, and the
+// two talk through `preview` instead of through Rust. See ui/preview.ts.
+type PreviewListener = (detail: unknown) => void;
+const previewListeners = new Map<string, Set<PreviewListener>>();
+
+/** Called by the page on the other side of the frame. */
+export function previewReceive(event: string, detail: unknown): void {
+  previewListeners.get(event)?.forEach((cb) => cb(detail));
 }
+
+let previewOther: ((event: string, detail: unknown) => void) | null = null;
+export function connectPreview(other: (event: string, detail: unknown) => void): void {
+  previewOther = other;
+}
+
+function previewSend(event: string, detail: unknown = null): void {
+  previewOther?.(event, detail);
+}
+
+/** An event from Rust, or from the other page in a browser. */
+async function on<T>(event: string, cb: (detail: T) => void): Promise<UnlistenFn> {
+  if (isTauriEnv()) return listen<T>(event, (e) => cb(e.payload));
+  const all = previewListeners.get(event) ?? new Set();
+  previewListeners.set(event, all.add(cb as PreviewListener));
+  return () => all.delete(cb as PreviewListener);
+}
+
+export async function syncDesktopPet(petState: DesktopPetState): Promise<void> {
+  if (isTauriEnv()) await invoke('sync_desktop_pet', { state: petState }).catch(() => {});
+  else previewSend('pet-sync', petState);
+}
+
+/** Something to show on the pet's window. */
+export type BubbleShown = OverlayPayload & { bubbleSide?: 'left' | 'right'; vertical?: 'bottom' | 'top' };
+export type PetSynced = DesktopPetState & { bubbleSide?: 'left' | 'right'; vertical?: 'bottom' | 'top' };
+export const onPetSync = (cb: (state: PetSynced) => void) => on('pet-sync', cb);
+export const onBubble = (cb: (bubble: BubbleShown) => void) => on('pop-show', cb);
+export const onBubbleClosed = (cb: (e: { showId: number }) => void) => on('bubble-closed', cb);
+export const onPetWalk = (cb: (e: { walking: boolean; facing: 'left' | 'right' | 'center' }) => void) =>
+  on('pet-walk-state', cb);
+let previewShowId = 0;
 
 /** Shows a bubble and returns its id (pass it to dismissPetBubble to close only that bubble). */
 export async function showPetOverlay(payload: OverlayPayload): Promise<number | null> {
   if (isTauriEnv()) {
     return invoke<number>('show_overlay', { payload });
   }
-  window.dispatchEvent(new CustomEvent<OverlayPayload>('popout:preview-overlay', { detail: payload }));
-  return null;
+  previewShowId += 1;
+  previewSend('pop-show', { ...payload, showId: previewShowId });
+  return previewShowId;
 }
 
 /**
@@ -341,30 +342,51 @@ export async function dismissPetBubble(showId?: number | null): Promise<void> {
     await invoke('dismiss_overlay_bubble', { showId: showId ?? null }).catch(() => {});
     return;
   }
-  window.dispatchEvent(new CustomEvent('popout:preview-bubble-dismiss'));
+  previewSend('bubble-closed', { showId: showId ?? previewShowId });
 }
 
 export async function resetDesktopPetPosition(corner: OverlayCorner, petSize: PetSize): Promise<PetPosition | null> {
   if (isTauriEnv()) {
     return invoke<PetPosition | null>('reset_pet_position', { corner, petSize }).catch(() => null);
   }
-  window.dispatchEvent(new CustomEvent('popout:preview-pet-reset'));
   return null;
 }
 
-export async function setOverlayExpanded(expanded: boolean): Promise<{ side: 'left' | 'right'; vertical: 'bottom' | 'top' }> {
+/** Where the pet's window ended up: which way it grew, so the page knows where the pet stands in it. */
+export interface PetLayout {
+  /** The bubble grew to this side of the pet. */
+  side: 'left' | 'right';
+  /** 'top': the pet is at the top of the screen, so the bubble hangs below it. */
+  vertical: 'bottom' | 'top';
+}
+const PREVIEW_LAYOUT: PetLayout = { side: 'left', vertical: 'bottom' };
+
+/** Make room for the pet's menu (`height` px of it), or go back to the size of the pet. */
+export async function setOverlayExpanded(expanded: boolean, height = 0): Promise<PetLayout> {
   if (isTauriEnv()) {
-    return invoke<{ side: 'left' | 'right'; vertical: 'bottom' | 'top' }>('set_overlay_expanded', { expanded }).catch(
-      () => ({ side: 'left', vertical: 'bottom' }),
-    );
+    return invoke<PetLayout>('set_overlay_expanded', { expanded, height }).catch(() => PREVIEW_LAYOUT);
   }
-  return { side: 'left', vertical: 'bottom' };
+  previewSend('overlay-size', expanded ? height : 0);
+  return PREVIEW_LAYOUT;
+}
+
+/** The page measured the bubble it was sent: make room for it. Null when a newer one took its place. */
+export async function fitOverlayBubble(showId: number, height: number): Promise<PetLayout | null> {
+  if (isTauriEnv()) {
+    return invoke<PetLayout | null>('fit_overlay_bubble', { showId, height }).catch(() => null);
+  }
+  previewSend('overlay-size', height);
+  return PREVIEW_LAYOUT;
 }
 
 /** What the pet window can ask the main window to do. 'ready': its page loaded, send it the pet. */
 export type OverlayAction =
   | 'dismiss'
+  /** "Take me back": bring the work window to the front. */
+  | 'take-back'
   | 'break5'
+  | 'resume'
+  | 'stop'
   | 'allow-once'
   | 'always-allow'
   | 'open-main'
@@ -380,6 +402,8 @@ export async function sendOverlayAction(
 ): Promise<void> {
   if (isTauriEnv()) {
     await invoke('overlay_action', { action, target: target ?? null });
+  } else {
+    previewSend('overlay-action', { action, target: target ?? null });
   }
 }
 
@@ -483,6 +507,20 @@ let previewShieldStatus: ShieldStatus = {
 export async function recordAllowedWindow(): Promise<void> {
   if (!isTauriEnv()) return;
   await invoke('record_allowed_window').catch(() => {});
+}
+
+/**
+ * Bring the last work window to the front. 'same': it is the window already there (the work is in
+ * another tab of the same browser). 'gone': it was closed, or there was none yet.
+ */
+export async function returnToWork(): Promise<'done' | 'same' | 'gone'> {
+  if (!isTauriEnv()) return 'done';
+  return invoke<'done' | 'same' | 'gone'>('return_to_work').catch(() => 'gone' as const);
+}
+
+/** Open the folder with everything pop_OUT has saved, so anyone can look at it. */
+export async function openDataFolder(): Promise<void> {
+  if (isTauriEnv()) await invoke('open_data_folder').catch(() => {});
 }
 
 export async function enforceWindowShield(expectedProcess: string, closeApp: boolean): Promise<boolean> {
@@ -595,11 +633,7 @@ export async function onOverlayAction(
     target: string | null;
   }) => void,
 ): Promise<UnlistenFn> {
-  if (!isTauriEnv()) return () => {};
-  return listen<{
-    action: OverlayAction;
-    target: string | null;
-  }>('overlay-action', (e) => cb(e.payload));
+  return on('overlay-action', cb);
 }
 
 export async function onPetMoved(cb: (pos: PetPosition) => void): Promise<UnlistenFn> {
