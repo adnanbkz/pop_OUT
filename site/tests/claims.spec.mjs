@@ -2,15 +2,9 @@
 import { test, expect } from '@playwright/test';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { LANGS, REPO_ROOT, SITE, readI18n, setLang, subfolders } from './helpers.mjs';
+import { BOOK, LANGS, PLACES, REPO_ROOT, SITE, readI18n, setLang } from './helpers.mjs';
 
 const html = readFileSync(join(REPO_ROOT, 'site/index.html'), 'utf8');
-const dirs = (p) => subfolders(join(REPO_ROOT, p));
-const windowsPets = dirs('windows/public/pets');
-const extensionPets = dirs('extension/pets');
-// The Linux app shows Pip from desktop/ui/pip-sprites.png (pip.png in older versions, or, later,
-// a pets folder).
-const linuxHasPet = (id) => [`desktop/ui/${id}-sprites.png`, `desktop/ui/${id}.png`, `desktop/ui/pets/${id}`].some((p) => existsSync(join(REPO_ROOT, p)));
 
 test('no unmeasured "~0% idle CPU" claim anywhere (SIT-01)', async ({ page }) => {
   await page.goto(SITE);
@@ -27,58 +21,59 @@ test('meta description only lists Android and iOS as coming soon (SIT-01)', () =
   expect(meta).toMatch(/beta/i);
 });
 
-test('every feature tile says which apps have it, in every language (SIT-01)', async ({ page }) => {
+test('Android and iOS are only "coming soon", and there is no Mac app, in every language (SIT-01)', async ({ page }) => {
   await page.goto(SITE);
   const i18n = await readI18n(page);
+  // Only what is published can be downloaded.
+  expect(await page.$$eval('a.platform-tile', (tiles) => tiles.map((t) => t.dataset.platform).sort())).toEqual(['browser', 'linux', 'windows']);
   for (const lang of LANGS) {
     await setLang(page, lang);
-    const tiles = await page.$$eval('.alcove-item', (items) =>
-      items.map((el) => ({ label: el.querySelector('[data-i18n^="feat"]').getAttribute('data-i18n'), where: el.querySelector('.where')?.textContent.trim() || '' })),
-    );
-    expect(tiles).toHaveLength(8);
-    for (const t of tiles) expect(t.where, `${lang} ${t.label}`).not.toBe('');
-    // The unreleased mobile features are labelled "coming soon".
-    for (const label of ['feat3', 'feat4']) expect(tiles.find((t) => t.label === label).where).toBe(i18n[lang].dlSoon);
+    for (const platform of ['android', 'ios']) await expect(page.locator(`.is-soon[data-platform="${platform}"]`), lang).toContainText(i18n[lang].dlSoon);
+    expect(i18n[lang].tellMac, lang).toMatch(/Mac/);
   }
 });
 
-test('the presets tile promises website presets only if every app it names has them (SIT-01)', async ({ page }) => {
+test('what is not in today\'s download says so, in every language (SIT-01)', async ({ page }) => {
   await page.goto(SITE);
-  const i18n = await readI18n(page);
-  // Linux presets list apps, not websites: a browser counts as one app (desktop/README.md,
-  // "How Linux differs"). While the tile names Linux, its label must not mention sites.
-  const where = html.match(/data-i18n="feat5"[\s\S]*?data-where="([^"]+)"/)[1];
-  if (!where.split('-').includes('linux')) return;
-  const siteWord = { en: /site/i, es: /web/i, fr: /site/i, zh: /网站/, ar: /مواقع/ };
-  for (const lang of LANGS) expect(i18n[lang].feat5, lang).not.toMatch(siteWord[lang]);
-});
-
-test('pets heading counts the pets of every app it names (SIT-01)', async ({ page }) => {
-  await page.goto(SITE);
-  const i18n = await readI18n(page);
+  // v0.3 has ten pets (Pip on Linux) and the earlier look. The list of the day, the six places and
+  // the 120 pets come with the next Windows version. When that one is out, this test fails: take the
+  // tags off and write petsSub and dlOld again.
+  await expect(page.locator('.version-pill')).toHaveText('v0.3');
   for (const lang of LANGS) {
-    const title = i18n[lang].petsTitle;
-    const count = Number(title.match(/\d+/)?.[0]);
-    // A count above one (Linux has only Pip) must name Windows and match what Windows ships.
-    if (count > 1) {
-      expect(title, lang).toContain('Windows');
-      expect(count, lang).toBe(windowsPets.length);
+    await setLang(page, lang);
+    for (const part of ['#day', '#places']) {
+      const tag = page.locator(`${part} [data-i18n="onWindows"]`);
+      await expect(tag, `${lang} ${part}`).toBeVisible();
+      await expect(tag, `${lang} ${part}`).toContainText('Windows');
     }
-    // If it names the browser too, the extension must ship that many pets.
-    if (title.toLowerCase().includes(i18n[lang].dlBrowser.toLowerCase())) expect(count, `${lang}: pets in the extension`).toBe(extensionPets.length);
+    await expect(page.locator('#pets .lead'), lang).toContainText('Windows');
+    await expect(page.locator('[data-i18n="dlOld"]'), lang).toBeVisible();
   }
 });
 
-test('each pet badge matches the apps that really ship that pet (SIT-01)', async ({ page }) => {
+test('the pets and places it counts are the ones in the catalogue, in every language (SIT-01)', async ({ page }) => {
   await page.goto(SITE);
-  const pets = await page.$$eval('.pet-pedestal', (cards) => cards.map((c) => ({ id: c.dataset.pickPet, where: c.querySelector('.pet-where')?.dataset.where })));
-  expect(pets).toHaveLength(windowsPets.length);
-  for (const { id, where } of pets) {
-    expect(['all', 'win-browser', 'win'], id).toContain(where);
-    expect(windowsPets, id).toContain(id);
-    if (where === 'all' || where === 'win-browser') expect(extensionPets, `${id} in the extension`).toContain(id);
-    if (where === 'all') expect(linuxHasPet(id), `${id} in the Linux app`).toBe(true);
+  const i18n = await readI18n(page);
+  const total = String(BOOK.pets.length);
+  for (const lang of LANGS) {
+    expect(i18n[lang].petsTitle.match(/\d+/g), lang).toEqual([total]);
+    expect(i18n[lang].petsSearch.match(/\d+/g), lang).toEqual([total]);
+    // Until then: 10 on Windows and in the browser, and Pip on Linux.
+    expect(i18n[lang].petsSub.match(/\d+/g), lang).toEqual([total, '10']);
+    for (const name of ['Windows', 'Pip', 'Linux']) expect(i18n[lang].petsSub, lang).toContain(name);
   }
+  expect(await page.$$eval('input[name="place"]', (all) => all.map((r) => r.value))).toEqual(PLACES);
+  for (const place of PLACES) expect(existsSync(join(REPO_ROOT, `pets/atlas/place-${place}.png`)), place).toBe(true);
+});
+
+test('it says how the pet calls you back on each system, in every language (SIT-01)', async ({ page }) => {
+  await page.goto(SITE);
+  const i18n = await readI18n(page);
+  for (const lang of LANGS) for (const system of ['Windows', 'Linux']) expect(i18n[lang].tryNote, lang).toContain(system);
+});
+
+test('no invented reviews, ratings or numbers of users', () => {
+  expect(html).not.toMatch(/aggregateRating|reviewCount|ratingValue|testimonial|trusted by/i);
 });
 
 test('the Linux tile lists the packages and processors the release builds (SIT-01)', () => {
@@ -111,7 +106,7 @@ test('the header says beta and every live download has an install note, in every
   }
 });
 
-test('the hero explains the mechanic and the GitHub button says GitHub, in every language (SIT-08)', async ({ page }) => {
+test('the first screen explains the idea, in every language (SIT-08)', async ({ page }) => {
   await page.goto(SITE);
   const i18n = await readI18n(page);
   const meta = html.match(/<meta name="description" content="([^"]+)"/)[1];
@@ -120,10 +115,9 @@ test('the hero explains the mechanic and the GitHub button says GitHub, in every
     await setLang(page, lang);
     await expect(page.locator('.hero-sub'), lang).toBeVisible();
     await expect(page.locator('.hero-sub'), lang).toHaveText(i18n[lang].heroSub);
-    const github = page.locator('.hero-actions a[href^="https://github.com/"]');
-    await expect(github, lang).toHaveAccessibleName(/GitHub/);
-    // "100% offline · MIT" is a plain badge, not part of any link's name.
+    // "Free and open source · 100% offline" is plain text, not part of any link's name.
     await expect(page.locator('.hero-trust a')).toHaveCount(0);
-    await expect(page.locator('.hero-trust')).toContainText(i18n[lang].heroCtaOpen);
+    await expect(page.locator('.hero-trust')).toContainText(i18n[lang].heroOffline);
+    await expect(page.locator('#privacy a[data-i18n="proofCode"]')).toHaveAttribute('href', 'https://github.com/adnanbkz/pop_OUT');
   }
 });

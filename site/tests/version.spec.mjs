@@ -29,7 +29,7 @@ test('the page shows the apps\' version everywhere it shows one', () => {
 });
 
 test('translations carry only the word "beta", never a version number', () => {
-  // app.js replaces translated text when the page loads. A version in there would hide a bump made
-  // in index.html from every visitor with JavaScript.
-  expect(read('site/app.js')).not.toMatch(/\bv\d+\.\d+/);
+  // The scripts replace translated text when the page loads. A version in there would hide a bump
+  // made in index.html from every visitor with JavaScript.
+  for (const file of ['site/texts.js', 'site/app.js', 'demo/texts.js']) expect(read(file), file).not.toMatch(/\bv\d+\.\d+/);
 });

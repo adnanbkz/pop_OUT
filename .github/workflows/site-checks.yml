@@ -19,10 +19,12 @@ on:
       - 'vercel.json'
       - '.github/workflows/site-checks.yml'
       - '.github/scripts/check-versions.mjs'
-      # The site tests compare the site's pet claims with the pets the apps ship, and the
-      # Linux download tile with the packages the release builds.
-      - 'windows/public/pets/**'
-      - 'extension/pets/**'
+      # The site carries copies of the pets, the look, the icons and the privacy policy (made by
+      # site/tests/sync.mjs), and its tests compare the Linux download with what the release builds.
+      - 'design/**'
+      - 'pets/**'
+      - 'windows/src/shared/pixel.ts'
+      - 'docs/PRIVACY.md'
       - 'desktop/ui/**'
       - 'desktop/src-tauri/tauri.conf.json'
       - '.github/workflows/release.yml'
@@ -33,10 +35,12 @@ on:
       - 'vercel.json'
       - '.github/workflows/site-checks.yml'
       - '.github/scripts/check-versions.mjs'
-      # The site tests compare the site's pet claims with the pets the apps ship, and the
-      # Linux download tile with the packages the release builds.
-      - 'windows/public/pets/**'
-      - 'extension/pets/**'
+      # The site carries copies of the pets, the look, the icons and the privacy policy (made by
+      # site/tests/sync.mjs), and its tests compare the Linux download with what the release builds.
+      - 'design/**'
+      - 'pets/**'
+      - 'windows/src/shared/pixel.ts'
+      - 'docs/PRIVACY.md'
       - 'desktop/ui/**'
       - 'desktop/src-tauri/tauri.conf.json'
       - '.github/workflows/release.yml'
