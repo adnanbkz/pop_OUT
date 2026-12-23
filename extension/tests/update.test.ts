@@ -21,8 +21,8 @@ const saved = JSON.parse(readFileSync(new URL('./fixtures/storage-0.3.0.json', i
 };
 
 /** The new version, in a browser that has 0.3.0's storage and has just updated the extension. */
-async function updated(change: (store: Record<string, any>) => void = () => {}): Promise<FakeBrowser> {
-  const fake = await bootBackground({ url: BOE });
+async function updated(change: (store: Record<string, any>) => void = () => {}, url = BOE): Promise<FakeBrowser> {
+  const fake = await bootBackground({ url });
   fake.now = saved.now;
   fake.store = structuredClone(saved.store);
   change(fake.store);
@@ -56,6 +56,21 @@ test('the running session goes on, speaks when it should, and ends in the diary'
   assert.equal(totals['2026-12-23'].focusedMs, 50 * MIN);
 });
 
+test('updating in the middle of a detour: the reminders that were left still come, and no more', async () => {
+  const fake = await updated((store) => {
+    const detour = { status: 'distracted', currentHost: 'youtube.com', since: saved.now - 2 * MIN, streakNudges: 1, nudgeAt: saved.now + MIN, checkAt: null };
+    Object.assign(store.session, detour);
+  }, 'https://www.youtube.com/');
+  await fake.advance(MIN);
+  assert.deepEqual([fake.log.injected.length, fake.session.streakNudges], [1, 2]);
+  await fake.advance(2 * MIN);
+  assert.deepEqual([fake.log.injected.length, fake.session.streakNudges], [2, 3]);
+  const { writes } = fake.log;
+  await fake.advance(30 * MIN);
+  assert.equal(fake.log.injected.length, 2);
+  assert.equal(fake.log.writes, writes, 'and nothing wakes it up any more');
+});
+
 test('a new session starts with a preset of 0.3.0, and nudges with it', async () => {
   const fake = await updated();
   await fake.send({ type: 'stop' });
@@ -65,6 +80,7 @@ test('a new session starts with a preset of 0.3.0, and nudges with it', async ()
   await fake.advance(MIN);
   assert.equal(fake.bubble?.kind, 'nudge', 'the usual distractions are on the second list');
   await fake.goTo(BOE);
+  await fake.advance(20_000);
   await fake.goTo('https://www.unlisted.example/');
   await fake.advance(2 * MIN);
   assert.equal(fake.bubble?.kind, 'ask', 'a site they never named is asked about');
@@ -124,6 +140,24 @@ test('an imported pet whose id is now one of ours keeps its place, its picture a
   assert.equal((await petstore.getPet('talco')).builtin, true, 'and ours is ours');
   await petstore.removeCustomPet(petId);
   assert.equal(fake.store['pet:talco'], undefined, 'removing it deletes the picture it really has');
+});
+
+test('two imported pets with one name stay two when one of our pets takes an id', async () => {
+  const fake = await updated((store) => {
+    const [luna, zorro] = store.petIndex;
+    store.petIndex = [{ ...luna, id: 'miso', name: 'Miso' }, { ...zorro, id: 'miso-custom', name: 'Miso' }];
+    store['pet:miso'] = store['pet:luna'];
+    store['pet:miso-custom'] = store['pet:zorro'];
+    delete store['pet:luna'];
+    delete store['pet:zorro'];
+    store.settings.petId = 'miso';
+  });
+  const { petId } = fake.store.settings as { petId: string };
+  const pets = await petstore.customPets();
+  assert.equal(new Set(['miso', ...pets.map((p) => p.id)]).size, 3, pets.map((p) => p.id).join());
+  assert.equal((await petstore.getPet(petId)).sheet.url, saved.store['pet:luna'], 'the chosen one is still the chosen one');
+  await petstore.removeCustomPet(petId);
+  assert.deepEqual((await petstore.customPets()).map((p) => p.sheet.url), [saved.store['pet:zorro']], 'and removing it leaves the other');
 });
 
 test('updating twice does the same as updating once', async () => {

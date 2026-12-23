@@ -10,7 +10,7 @@
 import { petsFromBook, type Pet, type PetBook } from '../../../pets/player.ts';
 import { cleanManifest } from './clean';
 import { ownJson } from './files';
-import { customPetId, FIRST_PET, importedPetId, petFromStored } from './pets';
+import { customPetId, FIRST_PET, freePetId, importedPetId, petFromStored } from './pets';
 import type { PetManifest, StoredPet } from './types';
 
 const INDEX = 'petIndex';
@@ -174,7 +174,7 @@ export async function renameClashingPets(petId: unknown): Promise<string | undef
     const rename = (old: PetManifest, savedAs?: string): PetManifest => {
       if (!ourIds.includes(old.id)) return old;
       const others = all.filter((m) => m !== old);
-      const now = { ...old, id: importedPetId(old, others, ourIds), ...(savedAs && { savedAs }) };
+      const now = { ...old, id: freePetId(old, others, ourIds), ...(savedAs && { savedAs }) };
       all = [...others, now];
       if (petId === old.id) chosen = now.id;
       return now;

@@ -112,6 +112,7 @@ interface Shown {
   first: HTMLButtonElement;
   /** Where the keyboard was before the shortcut moved it to the bubble, to put it back on close. */
   before: HTMLElement | null;
+  stamp?: string;
   /** Lets go of the picture, the letters and the timers. */
   release: () => void;
 }
@@ -140,10 +141,13 @@ function focusBubble(): void {
   shown.first.focus();
 }
 
-/** Only a real click or key press answers for the person, never a script on the page. */
+/**
+ * Only a real click or key press answers for the person, never a script on the page. And only here:
+ * the page could move the bubble to a frame of its own, where nobody sees it.
+ */
 function onPress(el: HTMLElement, run: () => void): void {
   el.addEventListener('click', (e) => {
-    if (e.isTrusted) run();
+    if (e.isTrusted && el.ownerDocument === document) run();
   });
 }
 
@@ -217,46 +221,63 @@ function letters(font: string, signal: AbortSignal): void {
   }
 }
 
-/** The style goes in as an object, which no page rule forbids; where that isn't possible, as an element. */
-function dress(root: ShadowRoot): void {
+/** Puts a style in, and gives the way to write it. As an object, which no page rule forbids; where that isn't possible, as an element. */
+function styleOf(root: ShadowRoot): (css: string) => void {
   try {
     const sheet = new CSSStyleSheet();
-    sheet.replaceSync(CSS);
-    root.adoptedStyleSheets = [sheet];
+    root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
+    return (css) => sheet.replaceSync(css);
   } catch {
-    root.append(make('style', '', CSS));
+    const el = make('style', '');
+    root.append(el);
+    return (css) => void (el.textContent = css);
   }
 }
 
-/** A box of our own at the corner of the window. Written on the element itself and as important, so no rule of the page wins. */
-function hostAt(left: boolean): HTMLElement {
-  const host = document.createElement('pop-out-pet');
-  const rules: Record<string, string> = {
-    all: 'initial', display: 'block', position: 'fixed', inset: 'auto', bottom: '0', [left ? 'left' : 'right']: '12px',
-    width: 'auto', height: 'auto', margin: '0', padding: '0', border: '0', background: 'none', overflow: 'visible',
-    'max-width': 'none', 'max-height': 'none', 'z-index': '2147483647',
-  };
-  for (const [name, value] of Object.entries(rules)) host.style.setProperty(name, value, 'important');
-  return host;
-}
+/**
+ * A box of our own at the corner of the window. Written inside and as important, because the page can
+ * write on the element itself: only from in here do our rules win over that too.
+ */
+const boxAt = (left: boolean, zoom: number) =>
+  `:host{${`all:initial;display:block;position:fixed;inset:auto;bottom:0;${left ? 'left' : 'right'}:12px;overflow:visible;zoom:${zoom};unicode-bidi:normal;z-index:2147483647;`.replaceAll(';', '!important;')}}`;
 
 /** On the page and in front of everything, also of the page's own dialogs. */
-function putInFront(host: HTMLElement, signal: AbortSignal): void {
+function putInFront(host: HTMLElement, box: (css: string) => void, left: boolean, signal: AbortSignal): void {
   // While a page has a modal dialog open, nothing outside it can be pressed: the bubble goes inside,
   // and comes out when the dialog closes.
   const dialog = [...document.querySelectorAll('dialog:modal')].pop();
-  dialog?.addEventListener('close', () => putInFront(host, signal), { signal, once: true });
+  dialog?.addEventListener('close', () => putInFront(host, box, left, signal), { signal, once: true });
   (dialog ?? document.documentElement).append(host);
   // A page that enlarges itself with the CSS "zoom" would enlarge the bubble out of the window.
-  host.style.removeProperty('zoom');
+  box(boxAt(left, 1));
   const { currentCSSZoom: zoom = 1 } = host as { currentCSSZoom?: number };
-  if (zoom !== 1) host.style.setProperty('zoom', String(1 / zoom), 'important');
+  const css = boxAt(left, 1 / zoom);
+  box(css);
   try {
     host.popover = 'manual';
     host.showPopover();
+    // In front it is free of what the page does to everything around it. Taken out of there, it goes.
+    box(`${css}:host(:not(:popover-open)){display:none!important}`);
   } catch {
     host.removeAttribute('popover'); // an older browser: the z-index above does it nearly always
   }
+}
+
+/**
+ * Whether the bubble has been whole and in sight for half a second, with nothing of the page on top.
+ * Nothing where the browser can't tell: only Chrome and Edge can.
+ */
+function inSight(host: HTMLElement, signal: AbortSignal): (() => boolean) | undefined {
+  if (!('isVisible' in IntersectionObserverEntry.prototype)) return undefined;
+  let since = Infinity;
+  const options = { threshold: 0.9, trackVisibility: true, delay: 100 };
+  const watch = new IntersectionObserver((seen) => {
+    const { isVisible, time } = seen.at(-1) as IntersectionObserverEntry & { isVisible: boolean };
+    since = isVisible ? time : Infinity;
+  }, options);
+  watch.observe(host);
+  signal.addEventListener('abort', () => watch.disconnect());
+  return () => performance.now() - since > 500;
 }
 
 function show(msg: PopMessage): void {
@@ -266,9 +287,9 @@ function show(msg: PopMessage): void {
   const { signal } = ended;
   const rtl = isRtl(msg.lang);
 
-  const host = hostAt(rtl);
+  const host = document.createElement('pop-out-pet');
   const root = host.attachShadow({ mode: 'closed' });
-  dress(root);
+  styleOf(root)(CSS);
   const wrap = make('div', 'wrap');
   wrap.lang = msg.lang; // so a screen reader reads Spanish text with a Spanish voice
   // Set both ways: an English bubble on an Arabic website must not inherit the page's RTL.
@@ -301,12 +322,22 @@ function show(msg: PopMessage): void {
   }
   inside.append(spoken, words);
 
+  const isInSight = inSight(host, signal);
+  // Ending the session, or changing the profile for good, can't be undone by pressing again. Where nobody
+  // can tell if the page covers the bubble, only the window of the extension does that.
+  const lasts = ({ send }: PopButton) => send?.type === 'stop' || (send?.type === 'allow-host' && send.toPreset);
+  const buttons = msg.buttons.filter((button) => isInSight || !lasts(button));
   const answer = ({ label, look, icon: picture, send }: PopButton) => {
     const el = make('button', look);
     if (picture) el.append(icon(picture));
     el.append(label);
     onPress(el, () => {
-      if (send) chrome.runtime.sendMessage(send);
+      if (send && isInSight?.() === false) {
+        // It may be something small over a corner: in front of it again, so that the next press counts.
+        host.hidePopover();
+        return host.showPopover();
+      }
+      if (send) chrome.runtime.sendMessage({ ...send, stamp: msg.stamp });
       close();
     });
     return el;
@@ -316,15 +347,15 @@ function show(msg: PopMessage): void {
   x.append(icon('close'));
   onPress(x, close);
   const row = make('div', 'row');
-  row.append(...msg.buttons.map(answer));
-  if (msg.buttons.length) inside.append(row);
+  row.append(...buttons.map(answer));
+  if (buttons.length) inside.append(row);
   bubble.append(inside, x, make('i', 'tail'));
 
   const pet = make('canvas', 'pet');
   pet.setAttribute('aria-hidden', 'true');
   wrap.append(bubble, pet);
   root.append(wrap);
-  putInFront(host, signal);
+  putInFront(host, styleOf(root), rtl, signal);
 
   letters(msg.font, signal);
   petOn(pet, msg, signal);
@@ -334,7 +365,7 @@ function show(msg: PopMessage): void {
     clearTimeout(say);
     clearTimeout(hide);
   });
-  shown = { host, wrap, first: row.querySelector('button') ?? x, before: null, release: () => ended.abort() };
+  shown = { host, wrap, first: row.querySelector('button') ?? x, before: null, stamp: msg.stamp, release: () => ended.abort() };
 }
 
 if (!window.__popOutReady) {
@@ -342,6 +373,7 @@ if (!window.__popOutReady) {
   chrome.runtime.onMessage.addListener((msg: TabMessage) => {
     if (msg?.type === 'pop') show(msg);
     if (msg?.type === 'focus-pet') focusBubble();
+    if (msg?.type === 'close-pet' && msg.stamp === shown?.stamp) close();
   });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && e.isTrusted) close();

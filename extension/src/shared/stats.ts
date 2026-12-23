@@ -36,6 +36,19 @@ export function dayBefore(ms: number, n: number): string {
   return dayKey(d.getTime());
 }
 
+/** Cuts the time from `start` at local midnights: [day, ms] parts. */
+export function splitAcrossDays(start: number, ms: number): [day: string, ms: number][] {
+  const parts: [string, number][] = [];
+  for (let at = start, left = ms; left > 0; ) {
+    const midnight = new Date(at).setHours(24, 0, 0, 0);
+    const part = Math.min(left, Math.max(1, midnight - at));
+    parts.push([dayKey(at), part]);
+    at += part;
+    left -= part;
+  }
+  return parts;
+}
+
 /** What a session adds to the diary: all of it, less what it had when the diary was deleted. */
 export function newInSession(s: Session): { focusedMs: number; nudges: number; comebacks: number } {
   const less = (n: number | undefined, gone: number | undefined) => Math.max(0, Math.round((n || 0) - (gone || 0)));

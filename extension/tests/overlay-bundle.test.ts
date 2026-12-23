@@ -40,7 +40,8 @@ test('the script drawn into web pages carries no UI text, in any language', asyn
   // A budget, so a big import into this script is noticed. Raise it on purpose if needed.
   // It was 8,000 until the bubble got its pixel shapes, three icons and the player of the new pets. All that a
   // pop-up brings to a page still went down: from 84 KB (script and Pip's picture) to about 60.
-  assert.ok(js.length < 12_500, `overlay.js is ${js.length} bytes`);
+  // 500 more when a page that tries to disguise the bubble had to be kept out.
+  assert.ok(js.length < 13_000, `overlay.js is ${js.length} bytes`);
 });
 
 test('the script reads no file, page or stored data: all it shows comes in the message', async () => {

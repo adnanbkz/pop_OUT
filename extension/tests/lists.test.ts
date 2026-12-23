@@ -54,9 +54,10 @@ test('the gentle tone reminds twice in a detour, the normal one three times, and
 
     // Back at work and away again: a new detour, with its own reminders.
     await fake.goTo('https://github.com/');
+    await fake.advance(20_000);
     await fake.goTo('https://www.reddit.com/');
     await fake.advance(60 * MIN);
-    assert.equal(fake.log.injected.filter((b) => b.kind === 'nudge').length, times * 2, tone);
+    assert.equal(fake.log.injected.filter((b) => b.kind === (tone === 'soft' ? 'ask' : 'nudge')).length, times * 2, tone);
   }
 });
 

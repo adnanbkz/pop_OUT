@@ -1,6 +1,8 @@
 // The list of the day, the end of a session and the diary, played against the real background script.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { bootBackground, type FakeBrowser } from './helpers/fake-browser.ts';
 import { loadSource } from './helpers/load-source.ts';
 
@@ -125,8 +127,7 @@ test('a session past midnight gives each day its own minutes', async () => {
   await fake.advance(30 * MIN); // ten before midnight, twenty after
   await fake.send({ type: 'stop' });
   const totals = fake.store.totals as Record<string, { focusedMs: number; sessions: number }>;
-  assert.equal(totals['2026-12-22'].focusedMs + totals['2026-12-23'].focusedMs, 30 * MIN, 'none lost, none twice');
-  assert.ok(Math.abs(totals['2026-12-22'].focusedMs - 10 * MIN) <= MIN, `${totals['2026-12-22'].focusedMs}`);
+  assert.deepEqual([totals['2026-12-22'].focusedMs, totals['2026-12-23'].focusedMs], [10 * MIN, 20 * MIN]);
   assert.deepEqual([totals['2026-12-22'].sessions, totals['2026-12-23'].sessions], [0, 1]);
   // "Today" in the diary must not show yesterday's minutes of a task carried over.
   assert.equal(workedOnDay(tasksOf(fake)[0], '2026-12-23'), totals['2026-12-23'].focusedMs);
@@ -150,4 +151,30 @@ test('"Delete my diary" forgets the days, the finished tasks and what this sessi
   await fake.send({ type: 'stop' });
   const day = (fake.store.totals as any)[dayKey(fake.now)];
   assert.equal(day.focusedMs, 3 * MIN, 'only what came after');
+});
+
+// The popup used to clean what is old by itself, and Settings the name of a deleted profile. Each read
+// the lists, and could save them back after the background had added the session that had just ended.
+test('cleaning what is old never takes away a session that ends at the same time', async () => {
+  const fake = await bootBackground({ url: GITHUB });
+  await start(fake);
+  await fake.advance(10 * MIN);
+  const old = { id: 'old', text: 'Old and done', day: dayKey(fake.now - 9 * DAY), status: 'done', focusedMs: 0, sessions: 1, doneAt: fake.now - 9 * DAY };
+  const other = { id: 'other', text: 'Another', day: dayKey(fake.now), status: 'open', focusedMs: 0, sessions: 1, presetId: 'gone-lx1' };
+  fake.store.tasks = [...tasksOf(fake), old, other];
+  fake.store.totals = { [dayKey(fake.now - 30 * DAY)]: { focusedMs: MIN, sessions: 1, goals: 0, nudges: 0, comebacks: 0 } };
+  await Promise.all([fake.send({ type: 'drop-old' }), fake.send({ type: 'stop' }), fake.send({ type: 'forget-profile', id: 'gone-lx1' })]);
+  assert.deepEqual(Object.keys(fake.store.totals as object), [dayKey(fake.now)], 'the old day went and the new one is there');
+  assert.deepEqual(tasksOf(fake).map((t) => [t.text, t.focusedMs, t.presetId]), [['Essay', 10 * MIN, 'project'], ['Another', 0, undefined]]);
+  const { writes } = fake.log;
+  await fake.send({ type: 'drop-old' });
+  await fake.send({ type: 'forget-profile', id: 'gone-lx1' });
+  assert.equal(fake.log.writes, writes, 'with nothing to clean, nothing is written');
+});
+
+test('only the background writes the tasks and the diary', () => {
+  const src = fileURLToPath(new URL('../src/', import.meta.url));
+  const pages = readdirSync(src, { recursive: true, encoding: 'utf8' }).filter((f) => /^(popup|options|ui).*\.ts$/.test(f));
+  assert.ok(pages.length > 5);
+  for (const file of pages) assert.doesNotMatch(readFileSync(src + file, 'utf8'), /\b(saveTasks|saveTotals|dropOld|saveSession)\b/, file);
 });

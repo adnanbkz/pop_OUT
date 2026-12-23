@@ -1,7 +1,7 @@
 // A focus session, from the list of the day to "Did you finish it?", in a real browser.
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { axNodes, buttonsOf, GITHUB, k, popupFits, sleep, startBrowser, waitFor, YOUTUBE, type Browser } from './browser.ts';
+import { axNodes, buttonsOf, GITHUB, k, popupFits, startBrowser, waitFor, YOUTUBE, type Browser } from './browser.ts';
 
 let b: Browser;
 before(async () => {
@@ -117,7 +117,7 @@ test('a session: focus, reminder, welcome back, pause, carry on, the time is up,
   s = await waitFor('off the task on youtube', b.state, statusIs('distracted'));
   assert.deepEqual(s.alarms, ['nudge']);
   await waitFor('the pet on youtube', () => fun.evaluate(() => !!document.querySelector('pop-out-pet')), Boolean, 45_000);
-  await sleep(500);
+  await b.bubbleOn(fun);
 
   // EXT-U2: the first button switches back to the tab you were working in.
   assert.deepEqual(await buttonsOf(fun), ['Take me back', 'Give me 5 min', 'It’s for the task', 'Always goes with “Code”', 'Close']);

@@ -15,9 +15,9 @@ export type Event =
       streakNudges: number;
       visits: number;
       focusedMin: number;
-      /** How long this detour has lasted. */
+      /** Time off task in this detour, on this site and on others. */
       awayMs?: number;
-      /** The site is on neither list: ask instead of telling. */
+      /** Ask instead of telling: the gentle tone, or the first reminder about what is on neither list. */
       ask?: boolean;
     }
   | { kind: 'back'; task: string; leftMin: number }

@@ -90,7 +90,9 @@ export function cleanSession(raw: unknown, now: number): Session | null {
   const startedAt = atLeast(raw.startedAt, 0, now);
   const time = (v: unknown) => (isNumber(v) && v > 0 ? v : null);
   const workTab = isObject(raw.workTab) && isNumber(raw.workTab.tabId) ? { tabId: raw.workTab.tabId } : null;
+  const bubble = isObject(raw.bubble) && isText(raw.bubble.stamp) && isNumber(raw.bubble.tabId) ? raw.bubble : null;
   const forgotten = isObject(raw.forgotten) ? raw.forgotten : null;
+  const streakNudges = atLeast(raw.streakNudges, 0, 0);
   return {
     presetId: raw.presetId,
     task: raw.task,
@@ -106,8 +108,13 @@ export function cleanSession(raw: unknown, now: number): Session | null {
     currentHost: isText(raw.currentHost) ? raw.currentHost : '',
     ...(raw.asking === true ? { asking: true } : {}),
     distractions: counts(raw.distractions),
-    strayAt: time(raw.strayAt),
-    streakNudges: atLeast(raw.streakNudges, 0, 0),
+    ...(isNumber(raw.driftMs) ? { driftMs: Math.max(0, raw.driftMs) } : {}),
+    ...(isNumber(raw.workMs) ? { workMs: Math.max(0, raw.workMs) } : {}),
+    ...(raw.listed === true ? { listed: true } : {}),
+    streakNudges,
+    ...(isNumber(raw.nudgedAt) ? { nudgedAt: raw.nudgedAt } : {}),
+    // Older versions said it whenever there had been a reminder in the detour.
+    ...(raw.welcome === true || (!('welcome' in raw) && !('nudgedAt' in raw) && streakNudges > 0) ? { welcome: true } : {}),
     totalNudges: atLeast(raw.totalNudges, 0, 0),
     comebacks: atLeast(raw.comebacks, 0, 0),
     lastMilestone: atLeast(raw.lastMilestone, 0, 0),
@@ -119,6 +126,9 @@ export function cleanSession(raw: unknown, now: number): Session | null {
     checkAt: time(raw.checkAt),
     allowed: texts(raw.allowed),
     workTab,
+    ...(bubble
+      ? { bubble: { stamp: bubble.stamp as string, tabId: bubble.tabId as number, host: isText(bubble.host) ? bubble.host : null } }
+      : {}),
     ...(forgotten
       ? {
           forgotten: {

@@ -66,6 +66,8 @@ export interface Browser {
   send(cmd: Record<string, unknown>): Promise<{ ok?: boolean }>;
   /** Ring the reminder now instead of after the 30 s a browser alarm needs. */
   nudgeNow(): Promise<void>;
+  /** The same for the question of a pause, instead of after 15 minutes. */
+  remindNow(): Promise<void>;
   bubbleOn(page: Page): Promise<void>;
   bubbleGone(page: Page): Promise<void>;
   /** What the keyboard shortcut does (the browser's own key handling can't be driven from a test). */
@@ -87,11 +89,11 @@ export const buttonsOf = async (page: Page) => (await axNodes(page)).filter((n) 
 
 /** Where the parts of the bubble are, by class or tag (its shadow root is closed, so through CDP). */
 export async function bubbleBoxes(page: Page): Promise<Record<string, Rect[]>> {
-  type DomNode = { nodeId: number; localName?: string; attributes?: string[]; children?: DomNode[]; shadowRoots?: DomNode[] };
+  type DomNode = { nodeId: number; localName?: string; attributes?: string[]; children?: DomNode[]; shadowRoots?: DomNode[]; contentDocument?: DomNode };
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('DOM.enable');
   const { root } = (await cdp.send('DOM.getDocument', { depth: -1, pierce: true })) as { root: DomNode };
-  const kids = (n: DomNode) => [...(n.children ?? []), ...(n.shadowRoots ?? [])];
+  const kids = (n: DomNode) => [...(n.children ?? []), ...(n.shadowRoots ?? []), ...(n.contentDocument ? [n.contentDocument] : [])];
   const find = (n: DomNode): DomNode | undefined => (n.localName === 'pop-out-pet' ? n : kids(n).map(find).find(Boolean));
   const host = find(root);
   assert.ok(host, 'the bubble is on the page');
@@ -155,6 +157,12 @@ export async function startBrowser(options: { colorScheme?: 'light' | 'dark'; re
   await opened!.close();
   const probe = await open(`${base}/icons/icon-16.png`);
 
+  const ring = (alarm: string) =>
+    ctx.serviceWorkers()[0].evaluate((name) => {
+      const event = chrome.alarms.onAlarm as unknown as { dispatch(alarm: { name: string; scheduledTime: number }): void };
+      event.dispatch({ name, scheduledTime: Date.now() });
+    }, alarm);
+
   const browser: Browser = {
     ctx,
     id,
@@ -194,19 +202,25 @@ export async function startBrowser(options: { colorScheme?: 'light' | 'dark'; re
       }, values);
     },
     send: (cmd) => probe.evaluate((c) => chrome.runtime.sendMessage(c), cmd),
+    remindNow: async () => {
+      await probe.evaluate(async () => {
+        const { session } = (await chrome.storage.local.get('session')) as { session: object };
+        await chrome.storage.local.set({ session: { ...session, remindAt: Date.now() } });
+      });
+      await ring('pause-reminder');
+    },
     nudgeNow: async () => {
       await probe.evaluate(async () => {
-        const { session } = (await chrome.storage.local.get('session')) as { session: { nudgeAt: number } };
-        await chrome.storage.local.set({ session: { ...session, nudgeAt: Date.now() } });
+        // As if the time before it had gone by: the rules look at how long it was, not only at the alarm.
+        const { session } = (await chrome.storage.local.get('session')) as { session: { since: number } };
+        const past = { since: session.since - 60_000, nudgedAt: 0, nudgeAt: Date.now() };
+        await chrome.storage.local.set({ session: { ...session, ...past } });
       });
-      await ctx.serviceWorkers()[0].evaluate(() => {
-        const event = chrome.alarms.onAlarm as unknown as { dispatch(alarm: { name: string; scheduledTime: number }): void };
-        event.dispatch({ name: 'nudge', scheduledTime: Date.now() });
-      });
+      await ring('nudge');
     },
     bubbleOn: async (page) => {
       await waitFor('the pet', () => page.evaluate(() => !!document.querySelector('pop-out-pet')), Boolean);
-      await sleep(600); // it comes in, and the spoken text goes in just after
+      await sleep(900); // it comes in, the spoken text goes in just after, and half a second later it can be answered
     },
     bubbleGone: async (page) => {
       await waitFor('the bubble to close', () => page.evaluate(() => !document.querySelector('pop-out-pet')), Boolean);

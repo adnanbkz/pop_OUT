@@ -110,6 +110,11 @@ export function workedOnDay(task: Task, day: string): number {
   return task.workedOn === day ? (task.workedMs ?? 0) : 0;
 }
 
+/** A deleted profile: the tasks stay, without its id. */
+export function forgetProfile(tasks: Task[], id: string): Task[] {
+  return tasks.map(({ presetId, ...task }) => (presetId === id || !presetId ? task : { ...task, presetId }));
+}
+
 /** Deleting the diary: only what is still to do stays, without what it has behind it. */
 export function forgetPast(tasks: Task[]): Task[] {
   return tasks

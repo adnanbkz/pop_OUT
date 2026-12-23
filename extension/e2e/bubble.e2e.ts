@@ -3,7 +3,7 @@
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Page } from 'playwright';
-import { axNodes, bubbleBoxes, buttonsOf, sleep, startBrowser, STRICT, waitFor, type Browser, type Rect } from './browser.ts';
+import { axNodes, bubbleBoxes, buttonsOf, sleep, startBrowser, STRICT, waitFor, YOUTUBE, type Browser, type Rect } from './browser.ts';
 
 let b: Browser;
 before(async () => {
@@ -16,6 +16,24 @@ const tryPet = async (page: Page) => {
   await b.send({ type: 'test-pop' });
   await b.bubbleOn(page);
 };
+
+const middle = (r: Rect) => [(r.left + r.right) / 2, (r.top + r.bottom) / 2] as const;
+
+/** A reminder on this page, there for long enough to be answered. */
+const nudge = async (page: Page) => {
+  await page.bringToFront();
+  await b.nudgeNow();
+  await b.bubbleOn(page);
+  return bubbleBoxes(page);
+};
+
+/** What a reminder can change: the status, the sites of this session and the ones of the profile. */
+const answered = async () => {
+  const { session, settings } = await b.state();
+  const profile = settings.presets?.find((p: any) => p.id === 'project');
+  return [session?.status, session?.allowed ?? [], (profile?.sites ?? []).includes('youtube.com')];
+};
+const ASKING = ['distracted', [], false];
 
 /** The whole bubble inside the window, with every button in reach. */
 function assertInside(boxes: Record<string, Rect[]>, width: number, height: number, what: string): void {
@@ -123,6 +141,151 @@ test('a script on the page cannot press its buttons or read what it says', async
   assert.doesNotMatch(seen.attributes.join(), /task|site/);
   await sleep(300);
   assert.equal(await page.evaluate(() => !!document.querySelector('pop-out-pet')), true, 'still there');
+  await page.close();
+});
+
+test('a page cannot disguise the bubble to get a click for something else', async () => {
+  await b.clean({ settings: { lang: 'en' } });
+  const page = await b.open(YOUTUBE);
+  await b.send({ type: 'start', presetId: 'project', task: 'Essay', goalMin: 25 });
+  // How tall the bubble is depends on what the pet says; the pet and the corner do not.
+  const corner = ({ bubble: [{ left, right, bottom }], pet }: Record<string, Rect[]>) => ({ left, right, bottom, pet });
+  const free = await nudge(page);
+  assert.equal(free.plain.length, 1, '"Always goes with" is offered');
+
+  // Everything a page can write on the element, on what is around it, or do with it.
+  await page.evaluate(() => {
+    const host = document.querySelector<HTMLElement>('pop-out-pet')!;
+    const tricks = {
+      opacity: '0', transform: 'translate(-500px, -300px) scale(3)', translate: '-90px', filter: 'opacity(0)', clip: 'rect(0 0 0 0)',
+      'clip-path': 'inset(50%)', 'mask-image': 'linear-gradient(transparent, transparent)', visibility: 'hidden', display: 'inline', position: 'static',
+      inset: '0', width: '9px', zoom: '4', 'z-index': '-1', 'mix-blend-mode': 'difference', 'content-visibility': 'hidden',
+    };
+    for (const [name, value] of Object.entries(tricks)) host.style.setProperty(name, value, 'important');
+    host.animate([{ opacity: 0, transform: 'scale(9)' }, { opacity: 0, transform: 'scale(9)' }], { duration: 1e6, fill: 'both' });
+    document.documentElement.style.cssText = 'opacity: 0; transform: translate(200px, 100px) scale(.5); filter: blur(9px); clip-path: inset(0 0 60% 60%)';
+  });
+  const seen = async (r: Rect) => {
+    const png = await page.screenshot({ clip: { x: r.left, y: r.top, width: r.right - r.left, height: r.bottom - r.top } });
+    return png.length;
+  };
+  assert.deepEqual(corner(await bubbleBoxes(page)), corner(free), 'where it was and as big as it was');
+  assert.ok((await seen(free.bubble[0])) > 1500, 'and in sight, not an empty square');
+  await page.evaluate(() => (document.documentElement.style.cssText = ''));
+
+  // A picture of its own on top that lets the clicks through.
+  await page.evaluate(() => {
+    const cover = document.createElement('div');
+    cover.id = 'cover';
+    cover.popover = 'manual';
+    cover.style.cssText = 'position: fixed; inset: 0; width: auto; height: auto; border: 0; background: #fff; pointer-events: none';
+    cover.textContent = 'Click to play';
+    document.body.append(cover);
+  });
+  const { small, plain } = await bubbleBoxes(page);
+  for (const [what, box] of Object.entries({ 'Give me 5 min': small[0], 'It’s for the task': small[1], 'Always goes with': plain[0] })) {
+    await page.evaluate(() => {
+      const cover = document.querySelector<HTMLElement>('#cover')!;
+      cover.hidePopover();
+      cover.showPopover();
+    });
+    await sleep(300);
+    await page.mouse.click(...middle(box));
+    await sleep(500);
+    assert.deepEqual(await answered(), ASKING, `covered, "${what}" changes nothing`);
+    assert.equal(await page.evaluate(() => !!document.querySelector('pop-out-pet')), true, 'and the question is still there');
+  }
+
+  // Out of the front, or in a frame of its own.
+  await page.evaluate(() => {
+    document.querySelector('#cover')!.remove();
+    document.querySelector<HTMLElement>('pop-out-pet')!.hidePopover();
+  });
+  assert.equal((await bubbleBoxes(page)).bubble, undefined, 'taken out of the front, it cannot be pressed');
+  await page.evaluate(() => {
+    const frame = document.createElement('iframe');
+    frame.style.cssText = 'position: fixed; inset: 0; width: 100%; height: 100%; border: 0; opacity: 0';
+    document.body.append(frame);
+    const host = document.querySelector<HTMLElement>('pop-out-pet')!;
+    host.removeAttribute('style');
+    for (const trick of host.getAnimations()) trick.cancel();
+    frame.contentDocument!.body.append(host);
+    host.showPopover();
+  });
+  await sleep(700);
+  await page.mouse.click(...middle((await bubbleBoxes(page)).small[0])); // "Give me 5 min"
+  await sleep(500);
+  assert.equal((await b.state()).session.status, 'distracted', 'moved to a frame, nothing it says is listened to');
+
+  // And with nobody in the way, the same button works.
+  await page.evaluate(() => document.querySelector('iframe')!.remove());
+  const again = await nudge(page);
+  await page.mouse.click(...middle(again.plain[0]));
+  await waitFor('the profile', answered, ([, , always]) => always === true);
+  await page.close();
+});
+
+test('something of the page that only touches a corner does not leave its buttons dead', async () => {
+  await b.clean({ settings: { lang: 'en' } });
+  const page = await b.open(YOUTUBE);
+  await b.send({ type: 'start', presetId: 'project', task: 'Essay', goalMin: 25 });
+  const { plain, bubble, pet } = await nudge(page);
+  await page.evaluate(([left, top]) => {
+    const notice = document.createElement('div');
+    notice.popover = 'manual';
+    notice.style.cssText = `position: fixed; inset: auto; left: ${left}px; top: ${top}px; width: 60px; height: 20px; margin: 0; padding: 0; border: 0`;
+    document.body.append(notice);
+    notice.showPopover();
+  }, [bubble[0].left, pet[0].bottom - 20]);
+  await sleep(300);
+  await page.mouse.click(...middle(plain[0]));
+  await sleep(700);
+  assert.deepEqual(await answered(), ASKING);
+  await page.mouse.click(...middle(plain[0])); // the first press put it in front of the notice
+  await waitFor('the profile', answered, ([, , always]) => always === true);
+  await b.bubbleGone(page);
+  await page.close();
+});
+
+test('where the browser cannot tell if the page covers it, it has no button for what cannot be undone', async () => {
+  await b.clean({ settings: { lang: 'en' } });
+  const page = await b.open(YOUTUBE);
+  await tryPet(page);
+  await page.keyboard.press('Escape');
+  await b.bubbleGone(page);
+  // Like Firefox and Safari, in the place where the script of the bubble runs.
+  const cdp = await page.context().newCDPSession(page);
+  const ours: number[] = [];
+  cdp.on('Runtime.executionContextCreated', ({ context }) => {
+    if (context.origin === `chrome-extension://${b.id}`) ours.push(context.id);
+  });
+  await cdp.send('Runtime.enable');
+  assert.equal(ours.length, 1);
+  await cdp.send('Runtime.evaluate', { contextId: ours[0], expression: 'delete IntersectionObserverEntry.prototype.isVisible' });
+
+  await b.send({ type: 'start', presetId: 'project', task: 'Essay', goalMin: 25 });
+  const { small } = await nudge(page);
+  assert.deepEqual(await buttonsOf(page), ['I’m on it', 'Give me 5 min', 'It’s for the task', 'Close']);
+  await page.mouse.click(...middle(small[1]));
+  await waitFor('the site let in', answered, ([status, allowed]) => status === 'focus' && String(allowed) === 'youtube.com');
+
+  await b.send({ type: 'pause', minutes: null });
+  await b.remindNow();
+  await b.bubbleOn(page);
+  assert.deepEqual(await buttonsOf(page), ['Carry on', 'A bit longer', 'Close']);
+  await cdp.detach();
+  await page.close();
+});
+
+test('an old question on a page goes away when it is no longer the case', async () => {
+  await b.clean({ settings: { lang: 'en' } });
+  const page = await b.open(YOUTUBE);
+  await b.send({ type: 'start', presetId: 'project', task: 'Essay', goalMin: 25 });
+  await page.bringToFront();
+  await b.nudgeNow();
+  await b.bubbleOn(page);
+  await b.send({ type: 'pause', minutes: 5 });
+  await b.bubbleGone(page);
   await page.close();
 });
 
