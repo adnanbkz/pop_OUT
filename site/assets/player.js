@@ -84,6 +84,11 @@ class PetPlayer {
     this.rand = rand;
   }
 
+  /** Is it on the page at all? A view that is not on screen keeps its pet, but not in the page. */
+  get onPage() {
+    return this.el.isConnected;
+  }
+
   /** The clip on screen. */
   get playing() {
     return this.clip;
