@@ -57,11 +57,11 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
     GetMessageW, GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId, IsIconic,
     IsWindow, IsWindowVisible, KillTimer, PostMessageW, PostThreadMessageW, RegisterClassW,
     SetForegroundWindow, SetTimer, ShowWindow, TranslateMessage, EVENT_OBJECT_LOCATIONCHANGE,
-    EVENT_OBJECT_NAMECHANGE, EVENT_SYSTEM_FOREGROUND, MSG, OBJID_CURSOR, OBJID_WINDOW,
-    PBT_APMRESUMEAUTOMATIC, PBT_APMSUSPEND, SW_MINIMIZE, SW_RESTORE, WINEVENT_OUTOFCONTEXT,
-    WINEVENT_SKIPOWNPROCESS, WM_APP, WM_CLOSE, WM_DISPLAYCHANGE, WM_HOTKEY, WM_POWERBROADCAST,
-    WM_QUERYENDSESSION, WM_TIMER, WM_WTSSESSION_CHANGE, WNDCLASSW, WS_OVERLAPPED,
-    WTS_SESSION_UNLOCK,
+    EVENT_OBJECT_NAMECHANGE, EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_MOVESIZEEND, MSG, OBJID_CURSOR,
+    OBJID_WINDOW, PBT_APMRESUMEAUTOMATIC, PBT_APMSUSPEND, SW_MINIMIZE, SW_RESTORE,
+    WINEVENT_OUTOFCONTEXT, WINEVENT_SKIPOWNPROCESS, WM_APP, WM_CLOSE, WM_DISPLAYCHANGE, WM_HOTKEY,
+    WM_POWERBROADCAST, WM_QUERYENDSESSION, WM_TIMER, WM_WTSSESSION_CHANGE, WNDCLASSW,
+    WS_OVERLAPPED, WTS_SESSION_UNLOCK,
 };
 
 const RUN_SUBKEY: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\Run";
@@ -72,6 +72,12 @@ static EVENT_TX: OnceLock<mpsc::Sender<ActiveWindowInfo>> = OnceLock::new();
 /// window to a new one sooner or later, and that one may belong to anything.
 static LAST_ALLOWED_HWND: AtomicIsize = AtomicIsize::new(0);
 static LAST_ALLOWED_PID: AtomicU32 = AtomicU32::new(0);
+/// The window in front as the main window knows it (see is_news).
+static HEARD: Mutex<(String, String)> = Mutex::new((String::new(), String::new()));
+/// The pet's window, and the last other window that was in front: the one somebody is using.
+static PET_HWND: AtomicIsize = AtomicIsize::new(0);
+static IN_USE_HWND: AtomicIsize = AtomicIsize::new(0);
+static IN_USE_PID: AtomicU32 = AtomicU32::new(0);
 /// Posted to the window-hook thread with the new foreground app's process id.
 const WM_APP_FOLLOW_TITLES: u32 = WM_APP + 2;
 /// After a change of window, look once more. When the front jumps back and forth, Windows can name a
@@ -192,7 +198,7 @@ pub fn user_is_busy() -> bool {
 pub fn foreground_monitor_center() -> Option<(i32, i32)> {
     // SAFETY: plain Win32 queries; `info` is a valid, sized out struct for GetMonitorInfoW.
     unsafe {
-        let fg = GetForegroundWindow();
+        let fg = window_in_use(GetForegroundWindow());
         if fg.is_null() {
             return None;
         }
@@ -210,14 +216,21 @@ pub fn foreground_monitor_center() -> Option<(i32, i32)> {
     }
 }
 
+/// The main window asks.
 pub fn query_active_window() -> ActiveWindowInfo {
-    let hwnd = unsafe { GetForegroundWindow() };
-    inspect_hwnd(hwnd)
+    let info = inspect_hwnd(window_in_use(unsafe { GetForegroundWindow() }));
+    is_news(&info);
+    info
+}
+
+fn is_news(info: &ActiveWindowInfo) -> bool {
+    let mut heard = HEARD.lock().unwrap_or_else(|e| e.into_inner());
+    super::is_news(&mut heard, info)
 }
 
 /// Remember the current foreground work window so the Focus Shield can snap the user back safely.
 pub fn record_allowed_window() {
-    let hwnd = unsafe { GetForegroundWindow() };
+    let hwnd = window_in_use(unsafe { GetForegroundWindow() });
     if hwnd.is_null() {
         return;
     }
@@ -265,15 +278,66 @@ pub fn keep_keyboard(work: impl FnOnce()) {
     }
 }
 
+pub fn set_pet_window(hwnd: isize) {
+    PET_HWND.store(hwnd, Ordering::Relaxed);
+}
+
+fn is_pet(hwnd: HWND) -> bool {
+    !hwnd.is_null() && hwnd as isize == PET_HWND.load(Ordering::Relaxed)
+}
+
+/// Windows reports a change of the window in front.
+fn remember_window_in_use(reported: HWND, now: HWND) {
+    let pet = PET_HWND.load(Ordering::Relaxed);
+    if let Some(window) = super::window_to_remember(reported as isize, now as isize, pet) {
+        IN_USE_HWND.store(window, Ordering::Relaxed);
+        IN_USE_PID.store(window_pid(window as HWND), Ordering::Relaxed);
+    }
+}
+
+/// The window somebody was using when they pressed the pet, while it is still there to go back to.
+fn window_behind_pet() -> Option<HWND> {
+    let hwnd = IN_USE_HWND.load(Ordering::Relaxed) as HWND;
+    let there = unsafe { IsWindowVisible(hwnd) != 0 && IsIconic(hwnd) == 0 };
+    (there && window_pid(hwnd) == IN_USE_PID.load(Ordering::Relaxed)).then_some(hwnd)
+}
+
+/// Whoever presses the pet is still using the window behind it: the pet in front does not count.
+fn window_in_use(front: HWND) -> HWND {
+    if is_pet(front) {
+        window_behind_pet().unwrap_or(front)
+    } else {
+        front
+    }
+}
+
+/// A press on the pet puts its window in front, and the keyboard goes with it. (A window that refuses
+/// that would not do: the page inside is of another program, and then Windows would not have to let
+/// "Take me back" bring the work window.) So when the press is over, the window behind gets both back.
+/// Windows lets the program in front do it; if the pet is not in front, there is nothing to give.
+pub fn give_back_keyboard() {
+    unsafe {
+        if is_pet(GetForegroundWindow()) {
+            if let Some(behind) = window_behind_pet() {
+                SetForegroundWindow(behind);
+            }
+        }
+    }
+}
+
 /// "Take me back": the last work window comes to the front. The other window is left as it is.
 pub fn return_to_work() -> &'static str {
-    match last_work_window() {
+    let went = match last_work_window() {
         None => "gone",
         // The distraction is another tab of the same browser window: only the user can change it.
-        Some(work) if work == unsafe { GetForegroundWindow() } => "same",
+        Some(work) if work == window_in_use(unsafe { GetForegroundWindow() }) => "same",
         Some(work) if bring_to_front(work) => "done",
         Some(_) => "refused",
+    };
+    if went != "done" {
+        give_back_keyboard();
     }
+    went
 }
 
 /// Makes sure that a window which was told to go down did. One that was still on its way up (somebody
@@ -304,7 +368,7 @@ fn stay_minimized(hwnd: HWND) {
 /// Zero-admin Focus Shield: minimizes (or gently sends WM_CLOSE to) a blocked foreground window
 /// ONLY after verifying its process still matches `expected_process` and is not a system process.
 pub fn enforce_window_shield(expected_process: &str, close_app: bool) -> bool {
-    let fg = unsafe { GetForegroundWindow() };
+    let fg = window_in_use(unsafe { GetForegroundWindow() });
     if fg.is_null() {
         return false;
     }
@@ -346,7 +410,9 @@ unsafe extern "system" fn win_event_proc(
     }
     let mut hwnd = hwnd;
     if event == EVENT_SYSTEM_FOREGROUND {
-        hwnd = window_in_front(hwnd as isize, GetForegroundWindow() as isize) as HWND;
+        let now = GetForegroundWindow();
+        remember_window_in_use(hwnd, now);
+        hwnd = window_in_use(window_in_front(hwnd as isize, now as isize) as HWND);
         // Move the title hook to the app now in front. Done from the message loop, not here,
         // so a hook is never removed from inside a callback.
         let mut pid: u32 = 0;
@@ -359,7 +425,7 @@ unsafe extern "system" fn win_event_proc(
         if id_object != OBJID_WINDOW || id_child != 0 {
             return;
         }
-        let fg = GetForegroundWindow();
+        let fg = window_in_use(GetForegroundWindow());
         if fg.is_null() || fg != hwnd {
             return;
         }
@@ -368,6 +434,22 @@ unsafe extern "system" fn win_event_proc(
     if let Some(tx) = EVENT_TX.get() {
         let info = inspect_hwnd(hwnd);
         let _ = tx.send(info);
+    }
+}
+
+/// A drag of one of our windows ended. Windows moves the pet by itself, so its page never hears that the
+/// button came up.
+unsafe extern "system" fn drag_end_proc(
+    _hook: HWINEVENTHOOK,
+    _event: u32,
+    hwnd: HWND,
+    _id_object: i32,
+    _id_child: i32,
+    _event_thread: u32,
+    _event_time: u32,
+) {
+    if is_pet(hwnd) {
+        give_back_keyboard();
     }
 }
 
@@ -415,11 +497,8 @@ where
     thread::Builder::new()
         .name("pop-out-win-dispatch".into())
         .spawn(move || {
-            let mut last_key = (String::new(), String::new());
             while let Ok(info) = rx.recv() {
-                let key = (info.process_name.clone(), info.window_title.clone());
-                if key != last_key {
-                    last_key = key;
+                if is_news(&info) {
                     on_change(info);
                 }
             }
@@ -440,7 +519,17 @@ where
                 0,
                 WINEVENT_OUTOFCONTEXT,
             );
+            let drag_hook = SetWinEventHook(
+                EVENT_SYSTEM_MOVESIZEEND,
+                EVENT_SYSTEM_MOVESIZEEND,
+                null_mut(),
+                Some(drag_end_proc),
+                GetCurrentProcessId(),
+                0,
+                WINEVENT_OUTOFCONTEXT,
+            );
             let fg = GetForegroundWindow();
+            remember_window_in_use(fg, fg);
             if !fg.is_null() {
                 let mut pid: u32 = 0;
                 GetWindowThreadProcessId(fg, &mut pid);
@@ -449,7 +538,7 @@ where
 
             // Push initial active window immediately
             if let Some(tx) = EVENT_TX.get() {
-                let _ = tx.send(query_active_window());
+                let _ = tx.send(inspect_hwnd(GetForegroundWindow()));
             }
 
             let mut msg: MSG = std::mem::zeroed();
@@ -463,7 +552,9 @@ where
                 if msg.message == WM_TIMER && look_again != 0 && msg.wParam == look_again {
                     KillTimer(null_mut(), look_again);
                     look_again = 0;
-                    let fg = GetForegroundWindow();
+                    let now = GetForegroundWindow();
+                    remember_window_in_use(now, now);
+                    let fg = window_in_use(now);
                     if !fg.is_null() {
                         follow_titles(window_pid(fg));
                         if let Some(tx) = EVENT_TX.get() {
@@ -476,8 +567,10 @@ where
                 DispatchMessageW(&msg);
             }
 
-            if !fg_hook.is_null() {
-                UnhookWinEvent(fg_hook);
+            for hook in [fg_hook, drag_hook] {
+                if !hook.is_null() {
+                    UnhookWinEvent(hook);
+                }
             }
             follow_titles(0);
         })
