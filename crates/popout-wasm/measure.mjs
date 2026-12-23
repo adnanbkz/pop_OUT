@@ -1,9 +1,7 @@
-// How big popout.wasm is and how long a check takes, next to the TypeScript it replaces:
+// How big popout.wasm is and how long a check takes:
 //   node crates/popout-wasm/measure.mjs
 import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
-import * as ts from '../../windows/src/shared/engine.ts';
-import { defaultPresets } from '../../windows/src/shared/match.ts';
 import * as core from './core.ts';
 
 const bytes = readFileSync(new URL('popout.wasm', import.meta.url));
@@ -14,7 +12,7 @@ await core.initCore(bytes);
 console.log(`start: ${(performance.now() - started).toFixed(1)} ms`);
 
 const start = new Date(2026, 11, 23, 10).getTime();
-const presets = defaultPresets('en');
+const presets = core.defaultPresets('en');
 const settings = { presets, graceSeconds: 30, nudgeRepeatSeconds: 120, idleMinutes: 5, blockMode: 'nudge' };
 const window = (processName, windowTitle) => ({ processName, windowTitle, isSelf: false, idleSeconds: 0 });
 const windows = [
@@ -26,28 +24,28 @@ const windows = [
 
 /** A session with some history behind it, as in the middle of an afternoon. */
 function sessionOf(length) {
-  const session = ts.createSession('project', 'Write the report', 120, start, presets[0]);
+  const session = core.createSession('project', 'Write the report', 120, start, presets[0]);
   session.timeline = Array.from({ length }, (_, i) => [['focused', 'distracted', 'neutral', 'idle'][i % 4], 30_000]);
   session.distractions = { YouTube: 12, Reddit: 4, X: 9 };
   return session;
 }
 
-function time(rules, segments, calls) {
+function time(segments, calls) {
   let session = sessionOf(segments);
   let now = start;
   const began = performance.now();
   for (let i = 0; i < calls; i++) {
     now += 4_000;
     // Never reaches the goal, and the bar stays the same length: every check does the same work.
-    session = { ...rules.evaluateTick(session, settings, windows[i % windows.length], now).session, focusedMs: 0, timeline: session.timeline };
+    session = { ...core.evaluateTick(session, settings, windows[i % windows.length], now).session, focusedMs: 0, timeline: session.timeline };
   }
   return ((performance.now() - began) / calls) * 1000;
 }
 
-for (const segments of [10, ts.TIMELINE_LIMIT ?? 200]) {
-  for (const rules of [ts, core]) time(rules, segments, 3_000); // the first ones are slower
-  const row = [ts, core].map((rules) => Math.min(...[1, 2, 3, 4, 5].map(() => time(rules, segments, 5_000))));
-  console.log(`evaluateTick, ${segments} pieces in the bar: TypeScript ${row[0].toFixed(1)} µs, WebAssembly ${row[1].toFixed(1)} µs`);
+for (const segments of [10, 200]) {
+  time(segments, 3_000); // the first ones are slower
+  const best = Math.min(...[1, 2, 3, 4, 5].map(() => time(segments, 5_000)));
+  console.log(`evaluateTick, ${segments} pieces in the bar: ${best.toFixed(1)} µs`);
 }
 
 // Where the time goes: the same question without any rule, then only the JavaScript side of it.

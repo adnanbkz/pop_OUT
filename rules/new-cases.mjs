@@ -1,4 +1,4 @@
-// The rules of 0.4, which the TypeScript of the Windows app never had. The answers here are written
+// The rules of 0.4, which the Windows app never had in TypeScript. The answers here are written
 // by hand from what the rule says, never copied from what the library gives.
 //
 // `has` lists only what matters of the answer; null means "there is nothing in it".

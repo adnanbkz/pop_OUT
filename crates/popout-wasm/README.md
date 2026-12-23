@@ -23,15 +23,27 @@ node crates/popout-wasm/measure.mjs        # the numbers below
 
 ```ts
 import { evaluateTick, initCore } from '../../../crates/popout-wasm/core.ts';
-import wasm from '../../../crates/popout-wasm/popout.wasm'; // esbuild: loader { '.wasm': 'binary' }
 
-await initCore(wasm);   // once, before anything else (about 1 ms)
+await initCore(await (await fetch('popout.wasm')).arrayBuffer());   // once, before anything else (about 1 ms)
 const out = evaluateTick(session, settings, win, Date.now());
 ```
 
-With the `binary` loader the file travels inside the app's own script, so nothing is loaded from
-anywhere. A page needs `'wasm-unsafe-eval'` in the `script-src` of its CSP; despite the name, it only
-allows WebAssembly, not `eval`.
+The app copies `popout.wasm` next to its own scripts, so `fetch` reads a file of the app, not the
+internet. A page needs `'wasm-unsafe-eval'` in the `script-src` of its CSP, and `connect-src 'self'` for
+that file. Despite the name, the first only allows WebAssembly, not `eval`. If `initCore` fails, say so on
+the screen: without the rules there is no app (see `windows/src/ui/cannot-start.ts`).
+
+**Why a file of its own.** It could travel inside the script instead (esbuild: `loader: { '.wasm':
+'binary' }`), written as text. In the Windows app that is bigger and slower:
+
+| The Windows app's main window | All it loads | Compressed | Time to the first screen |
+|---|---|---|---|
+| before, with the rules in TypeScript | 234,867 bytes | 74,136 | 42 to 45 ms |
+| **`popout.wasm` as a file** | **534,146** | **194,718** | **48 to 49 ms** |
+| `popout.wasm` inside the script | 644,815 | 237,053 | 52 to 54 ms |
+
+The time is the middle one of 25 and of 40 starts in Chromium, from asking for the page to the first
+button. The pet's own window does not load the rules at all: the main window sends it what it shows.
 
 The module imports nothing: it has no clock, no network and no screen. It is given the time and the
 window, and gives back an answer.
@@ -44,23 +56,24 @@ What is not the same as with the TypeScript files:
 
 ## Numbers
 
-Measured on 23 December 2026 with Node 26.15, on a computer that was busy with other work.
+Measured on 23 December 2026 with Node 26.15, on a computer that was busy with other work. The TypeScript is
+the copy of the rules that the Windows app had until that day.
 
 | | |
 |---|---|
-| Size | 327,043 bytes, **129,051 compressed** (gzip). The limit was 150 KB |
-| Start | 0.9 ms |
+| Size | 331,127 bytes, **130,606 compressed** (gzip). The limit was 150 KB |
+| Start | 1 ms |
 
 | Time of one `evaluateTick` | TypeScript | This |
 |---|---|---|
 | a session just started (10 pieces in the bar) | 13 µs | **41 µs** |
-| the longest session there can be (200 pieces) | 14 µs | **99 µs** |
+| the longest session there can be (200 pieces) | 14 µs | **110 µs** |
 
-It is three to seven times slower than the TypeScript, and it does not matter: the app checks when the
+It is three to eight times slower than the TypeScript, and it does not matter: the app checks when the
 window changes, not all the time. Even with one change every second, the worst case is 0.1 ms of each
 1,000.
 
-**Why JSON.** Of those 99 µs, 33 are JavaScript writing and reading the session, and most of the rest
+**Why JSON.** Of those 110 µs, 36 are JavaScript writing and reading the session, and most of the rest
 is the same work on the other side. A binary format would save part of that and bring its own code
 and its own mistakes, on both sides. Keeping the session inside the module would save nearly all of
 it, but the apps read and change the session everywhere. Neither is worth it for a tenth of a
@@ -69,7 +82,8 @@ millisecond.
 **Why three functions and no wasm-bindgen.** It would write one more file of JavaScript, need one more
 tool with exactly the same version, and copy the objects in the same way. `core.ts` is short and can be read.
 
-**Why optimised for size.** Asking for speed gives a bigger file that is not faster here:
+**Why optimised for size.** Asking for speed gives a bigger file that is not faster here (measured a few
+hours earlier, when the file was 1% smaller):
 
 | `opt-level` | Compressed | 10 pieces | 200 pieces |
 |---|---|---|---|

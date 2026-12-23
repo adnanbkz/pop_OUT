@@ -21,6 +21,7 @@ const app = fileURLToPath(new URL('../', import.meta.url));
 /** The only places in src/ that use a network function or write a web address. None goes online. */
 const CODE_EXCEPTIONS = [
   { file: 'src/shared/brain.ts', code: 'fetch(`voices/${l}.json`)', why: 'reads what the pets say, packaged with the app' },
+  { file: 'src/ui/app.ts', code: "fetch('popout.wasm')", why: 'reads the shared rules (crates/popout-core), packaged with the app' },
   { file: 'src/ui/app.ts', code: "fetch('art/pets.json')", why: 'reads the list of pets packaged with the app' },
 ];
 
@@ -32,7 +33,9 @@ const PACKAGES: Record<string, string> = {
 /** The web view refuses anything not listed here. No entry names a web address. */
 const CSP: Record<string, string[]> = {
   'default-src': ["'none'"], // whatever isn't listed below is refused
-  'script-src': ["'self'"], // only the app's own scripts, none written inside a page
+  // Only the app's own scripts, none written inside a page. Despite its name, 'wasm-unsafe-eval' does not
+  // allow eval(): it lets the app start popout.wasm, its rules. Without 'unsafe-eval', text never runs as code.
+  'script-src': ["'self'", "'wasm-unsafe-eval'"],
   'style-src': ["'self'", "'unsafe-inline'"], // pets are animated with style attributes
   // Imported pets are data: pictures. Nothing uses blob: today; it can only name data already in the app.
   'img-src': ["'self'", 'data:', 'blob:'],
@@ -243,12 +246,19 @@ const filesIn = (dir: string, type: RegExp) =>
 
 /** Everything build.mjs puts inside the app. */
 const SHIPPED = ['src', 'public', '../design', '../pets'];
+/** The door to the shared rules. The rest of its folder builds and tests it. */
+const RULES = '../crates/popout-wasm/core.ts';
 
 test('the window code goes online nowhere: it only reads its own packaged files', () => {
-  const files = SHIPPED.flatMap((folder) => filesIn(folder, SCRIPT));
+  const files = [...SHIPPED.flatMap((folder) => filesIn(folder, SCRIPT)), RULES];
   assert.ok(files.includes('src/ui/app.ts') && files.includes('src/overlay/overlay.ts') && files.includes('../pets/player.ts'), 'the scan reads the real code');
   const found = files.flatMap((file) => networkUse(read(file)).map((code) => `${file}: ${code}`));
   assert.deepEqual(found.sort(), CODE_EXCEPTIONS.map(({ file, code }) => `${file}: ${code}`).sort());
+});
+
+test('the rules are given everything they know: popout.wasm can ask for nothing', () => {
+  const module = new WebAssembly.Module(readFileSync(`${app}../crates/popout-wasm/popout.wasm`));
+  assert.deepEqual(WebAssembly.Module.imports(module), []);
 });
 
 test('pages, styles and pet files load nothing from the web', () => {
@@ -362,7 +372,7 @@ test('the settings guard catches a looser policy, a remote page and an updater',
   };
   const withCsp = (from: string, to: string) => change((c) => (c.app.security.csp = c.app.security.csp.replace(from, to)));
   assert.deepEqual(withCsp("connect-src 'self'", "connect-src 'self' https://example.com"), ["csp connect-src: 'self' https://example.com"]);
-  assert.deepEqual(withCsp("script-src 'self'", "script-src 'self' 'unsafe-eval'"), ["csp script-src: 'self' 'unsafe-eval'"]);
+  assert.deepEqual(withCsp("'wasm-unsafe-eval'", "'wasm-unsafe-eval' 'unsafe-eval'"), ["csp script-src: 'self' 'wasm-unsafe-eval' 'unsafe-eval'"]);
   assert.deepEqual(withCsp("default-src 'none'; ", ''), ['csp default-src: missing']);
   assert.deepEqual(withCsp("default-src 'none'", "default-src 'none'; frame-src https:"), ['csp frame-src: https:']);
   assert.equal(change((c) => (c.app.security.csp = null)).length, Object.keys(CSP).length);

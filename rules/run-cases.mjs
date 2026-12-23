@@ -1,5 +1,4 @@
-// Runs the shared cases against any copy of the rules: the TypeScript ones, the WebAssembly one, or
-// whatever answers `call(name, args)`. See README.md for the format. No packages, no network.
+// Runs the shared cases against any copy of the rules: whatever answers `call(name, args)`. See README.md for the format. No packages, no network.
 import { readdirSync, readFileSync } from 'node:fs';
 
 const folder = new URL('cases/', import.meta.url);
@@ -109,12 +108,6 @@ export function walk(call, file, w, tone, onStep) {
   };
 }
 
-/** Without the fields the TypeScript does not have yet. */
-function without(value, names) {
-  if (!names || value === null || typeof value !== 'object') return value;
-  return Object.fromEntries(Object.entries(value).filter(([name]) => !names.includes(name)));
-}
-
 /** Runs every case. `newCaller()` gives a `call` with an empty memory. Returns {count, failures}. */
 export function runCases(newCaller, files = readCases()) {
   let count = 0;
@@ -138,7 +131,7 @@ export function runCases(newCaller, files = readCases()) {
         for (const [name, path] of Object.entries(c.keep ?? {})) shared[name] = path ? got?.[path] : got;
         if ('has' in c && !has(got, fill(c.has, shared))) fail(where, got, c.has);
         if ('digest' in c && digest(got) !== c.digest) fail(where, got, c.digest);
-        if ('want' in c && canonical(without(got, c.without)) !== canonical(fill(c.want, shared))) fail(where, got, c.want);
+        if ('want' in c && canonical(got) !== canonical(fill(c.want, shared))) fail(where, got, c.want);
       });
     }
     for (const group of file.looks ?? []) {

@@ -3,6 +3,8 @@ import test from 'node:test';
 import { readdirSync, readFileSync } from 'node:fs';
 import { detectLang, DICT, fmtMinutes, isRtl, LANGUAGES, t, type Key } from '../src/shared/i18n.ts';
 import { importErrorText, PetImportError } from '../src/shared/pets.ts';
+import { WORDS } from '../src/ui/cannot-start.ts';
+import { defaultPresets } from './core.ts';
 import { lettersOf } from './letters.ts';
 
 const LANGS = LANGUAGES.map((l) => l.code);
@@ -36,20 +38,42 @@ test('nothing was left in English', () => {
   assert.deepEqual(left, ['es: Normal', 'fr: Minutes', 'fr: Pause', 'fr: Silence', 'fr: Code', 'fr: Normal']);
 });
 
+/** The profiles that a new install has, by the text that names each one here. */
+const FIRST_PROFILES: Partial<Record<Key, string>> = { presetProject: 'project', presetWork: 'work', presetStudy: 'study', presetWriting: 'writing' };
+
+test('the shared rules name the first profiles with the same words as here', () => {
+  for (const lang of LANGS) {
+    const names = Object.fromEntries(defaultPresets(lang).map((p) => [p.id, p.name]));
+    for (const [key, id] of Object.entries(FIRST_PROFILES)) assert.equal(names[id], DICT[lang][key as Key], `${lang}.${key}`);
+  }
+});
+
 test('every text is used, and every text used exists', () => {
   const all = code.map((c) => c.text).join('\n');
   const families = [...all.matchAll(/`(\w+_)\$\{/g)].map((m) => m[1]);
-  const unused = KEYS.filter((key) => !new RegExp(`['"\`]${key}['"\`]`).test(all) && !families.some((f) => key.startsWith(f)) && !key.startsWith('duration')); // fmtMinutes, in i18n.ts itself
+  // The names of the first profiles come from the shared rules: see the next test.
+  const unused = KEYS.filter((key) => !(key in FIRST_PROFILES) && !new RegExp(`['"\`]${key}['"\`]`).test(all) && !families.some((f) => key.startsWith(f)) && !key.startsWith('duration')); // fmtMinutes, in i18n.ts itself
   assert.deepEqual(unused, []);
   const missing = [...all.matchAll(/\btr\('(\w+)'/g)].map((m) => m[1]).filter((key) => !(key in DICT.en));
   assert.deepEqual(missing, []);
 });
 
 test('no text is written in the code instead of here', () => {
-  // The browser preview is for whoever works on the app.
-  for (const { file, text } of code.filter((c) => c.file !== 'ui/preview.ts')) {
+  // The browser preview is for whoever works on the app. The other one has words of its own, on purpose:
+  // see the next test.
+  for (const { file, text } of code.filter((c) => !['ui/preview.ts', 'ui/cannot-start.ts'].includes(c.file))) {
     const fixed = [...text.matchAll(/(?:'aria-label'|title|placeholder|alt): '([^']+)'/g)].map((m) => m[1]);
     assert.deepEqual(fixed, [], file);
+  }
+});
+
+test('if the rules cannot start, the window says so in every language', () => {
+  assert.deepEqual(Object.keys(WORDS).sort(), [...LANGS].sort());
+  for (const lang of LANGS) {
+    const { title, text, again, close } = WORDS[lang];
+    for (const words of [title, text, again, close]) assert.ok(words.trim(), lang);
+    assert.match(title, /pop_OUT/);
+    if (lang !== 'en') assert.notEqual(text, WORDS.en.text, lang);
   }
 });
 
@@ -59,7 +83,7 @@ test('the pixel letters can draw every text written with Latin letters', () => {
   for (const [name, letters] of fonts) {
     assert.ok(letters.has('A'.codePointAt(0)!) && letters.has('ñ'.codePointAt(0)!), name);
     for (const lang of ['en', 'es', 'fr'] as const) {
-      for (const text of Object.values(DICT[lang])) {
+      for (const text of [...Object.values(DICT[lang]), ...Object.values(WORDS[lang])]) {
         for (const c of text) if (!letters.has(c.codePointAt(0)!)) missing.add(c);
       }
     }

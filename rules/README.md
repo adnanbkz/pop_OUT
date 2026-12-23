@@ -15,10 +15,18 @@ folder is how we know they all give the same answers: a list of questions with t
 | `cases/tasks.json` | the tasks of the day |
 | `cases/bubbles.json` | which bubble is shown, held or dropped, recent tasks and the bar at the end |
 | `cases/shield.json` | what the Focus Shield would block |
+| `cases/windows-tests.json` | what the tests of the Windows app asked when it had its own copy of the rules, test by test |
 | `cases/new-rules.json` | the rules added in 0.4, written by hand in `new-cases.mjs` |
 
-All but the last are made by running the TypeScript rules of the Windows app. So "the library does the
-same as before" is not an opinion: it is these files.
+The answers of all but the last came first from the TypeScript rules of the Windows app. So "the library
+does the same as before" is not an opinion: it is these files. That TypeScript is gone, and the files
+are now the agreement between the apps.
+
+`make-cases.mjs` still makes the questions, and now the library answers them. That is good for adding
+questions and useless as proof: a mistake in the library would be written down as the right answer. What
+protects us is git. **A line of `cases/` that changes is a rule that changed**, and somebody has to
+have wanted it. To make that easy to see, the script leaves alone a file that says the same, and keeps
+the order of the fields in the others.
 
 ## Commands
 
@@ -26,11 +34,11 @@ From the root of the project, with Node 24 or later:
 
 ```sh
 node rules/make-cases.mjs            # write the files again
-node rules/make-cases.mjs --check    # are they up to date?
+node rules/make-cases.mjs --check    # does the library still give those answers? Writes nothing
 node rules/make-cases.mjs --show 12 34   # what walk 12 looks like after step 34
 
-cd crates && cargo test -p popout-core   # the library against the files
 node --test crates/popout-wasm/test.mjs  # the WebAssembly build against the files
+cd crates && cargo test -p popout-core   # the library against the files
 ```
 
 When a check fails it names the file, the case and the first field that is different.
@@ -39,8 +47,9 @@ When a check fails it names the file, the case and the first field that is diffe
 
 1. Add the case first, in `new-cases.mjs`, with the answer you want.
 2. Change the rule in `crates/popout-core` until it passes.
-3. If the TypeScript still has that rule, change it too and run `make-cases.mjs`. When the last app
-   stops using the TypeScript, `make-cases.mjs` and `typescript.mjs` go away and the files stay.
+3. Build `popout.wasm` (`node crates/popout-wasm/build.mjs`): `make-cases.mjs` asks that file.
+4. Run `make-cases.mjs --check`. If it names a file, run it without `--check` and read the `git diff` of
+   `cases/`: every line there must be something you meant to change.
 
 ## The format
 
@@ -55,4 +64,8 @@ A **group** is a list of calls made in order: `{ "fn": "pauseSession", "args": [
 - `digest` stands for a long answer: a short code calculated from it. A walk has one for every step,
   so that the first wrong step is known without saving 40,000 sessions.
 
-`run-cases.mjs` reads all this in JavaScript and `crates/popout-core/tests/golden.rs` in Rust.
+`run-cases.mjs` reads all this in JavaScript and `crates/popout-core/tests/golden.rs` in Rust. `library.mjs`
+calls the rules by name and `zones.mjs` changes the time zone.
+
+In `windows-tests.json` a group is called like the test it comes from (`match: a site page titled…`), and its
+questions are only there: they were recorded once, not made by the script. Nobody has to add to it.

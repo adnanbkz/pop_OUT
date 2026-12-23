@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readdirSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import * as esbuild from 'esbuild';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const app = read('../src/ui/app.ts');
@@ -11,6 +13,26 @@ test('the browser preview is loaded on demand, never by the real app', () => {
     assert.doesNotMatch(read(`../src/ui/${file}`), /^import [^;]*from '\.\/preview\.ts'/m, file);
   }
   assert.match(read('../build.mjs'), /splitting: true/);
+});
+
+test('the rules start before anything needs them, and if they cannot, the window says so', () => {
+  const init = app.slice(app.indexOf('async function init()'));
+  assert.match(init, /try \{\s*await startRules\(\);\s*\} catch \(error\) \{\s*await cannotStart\(error\);\s*return;/);
+  assert.ok(init.indexOf('startRules()') < init.indexOf('loadPersistedState()'), 'reading what was saved needs them');
+  assert.match(read('../build.mjs'), /cpSync\('\.\.\/crates\/popout-wasm\/popout\.wasm', `\$\{outdir\}\/popout\.wasm`\)/);
+});
+
+test("the pet's page does not carry the rules: the main window sends it what it shows", async () => {
+  const { metafile } = await esbuild.build({
+    entryPoints: [fileURLToPath(new URL('../src/overlay/overlay.ts', import.meta.url))],
+    bundle: true,
+    format: 'esm',
+    metafile: true,
+    write: false,
+  });
+  const files = Object.keys(metafile.inputs);
+  assert.ok(files.some((f) => f.endsWith('src/shared/petsync.ts')), 'it looks at the real page');
+  assert.deepEqual(files.filter((f) => /popout-wasm|shared\/(clean|storage|evaluation)\.ts/.test(f)), []);
 });
 
 test('no dead hide-overlay command is left behind', () => {

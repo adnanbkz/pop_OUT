@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { react, type BrainEvent } from '../src/shared/brain.ts';
-import { createSession, defaultSettings } from '../src/shared/engine.ts';
 import { createSerialQueue, Evaluator, type EvaluationHost, type EvaluationResult } from '../src/shared/evaluation.ts';
 import { NudgeToastMemory, toastTagFor, type NudgeCloseReason } from '../src/shared/toast.ts';
 import type { ActiveWindow, Session } from '../src/shared/types.ts';
+import { createSession, defaultSettings, markAsleep, resetForNewSession } from './core.ts';
 
 const t0 = 1_700_000_000_000;
 
@@ -28,6 +28,7 @@ function deferred<T>() {
 
 /** A fake app: the session lives here, Windows answers from `window`, bubbles are recorded. */
 function fakeHost(start: Session | null) {
+  resetForNewSession(); // as the app does: the rules remember the window they put away last
   const h = {
     clock: t0,
     session: start,
@@ -146,7 +147,7 @@ test('the Instant Shield minimizes the same blocked window once, then again afte
   h.clock += 3_000;
   await ev.run(true, false);
   assert.equal(h.enforced, 2, 'opened again later: blocked again');
-  ev.resetForNewSession();
+  resetForNewSession();
   await ev.run(true, false);
   assert.equal(h.enforced, 3);
 });
@@ -157,7 +158,7 @@ test('after a wake the sleep is skipped, even when a window event is the first c
   await ev.run(true, false);
   assert.equal(h.session?.status, 'focus');
   h.clock = t0 + 60_000;
-  ev.markAsleep(h.clock);
+  markAsleep();
   h.clock = t0 + 3 * 60_000; // two minutes asleep (short enough to look like real time)
   await ev.run(true, false);
   assert.equal(h.session?.focusedMs, 0, 'the sleep did not count');
@@ -225,6 +226,7 @@ function petApp(afterShield: ActiveWindow, start = createSession('project', 'Rep
   return { h, ev, memory, calls, switchTo, tick, setPet };
 }
 
+/** On no list, so the pet waits twice the grace period (5 s here) before it asks. */
 const sports = win('chrome.exe', 'Big match tonight - Acme Sports - Google Chrome');
 const desktop = win('explorer.exe', '');
 
@@ -246,7 +248,7 @@ test('pet hidden: a Shield notice that replaced a nudge stays up, and the pet st
   await switchTo(code);
   h.clock += 60_000;
   await switchTo(sports);
-  h.clock += 6_000; // past the grace period: nudged
+  h.clock += 11_000; // past the grace period: nudged
   await ev.run(false, false);
   h.clock += 1_000;
   await switchTo(youtube);
@@ -260,7 +262,7 @@ test('pet hidden: going back to work after a nudge takes the nudge away', async 
   await switchTo(code);
   h.clock += 60_000;
   await switchTo(sports);
-  h.clock += 6_000;
+  h.clock += 11_000;
   await ev.run(false, false);
   h.clock += 1_000;
   await switchTo(code);
@@ -283,7 +285,7 @@ test('a Shield notice from while the pet was hidden does not silence the shown p
   for (const round of [1, 2]) {
     h.clock += 60_000;
     await switchTo(sports);
-    h.clock += 6_000; // past the grace period: the pet nudges
+    h.clock += 11_000; // past the grace period: the pet nudges
     await tick();
     h.clock += 1_000;
     await switchTo(code);

@@ -2,43 +2,51 @@
 // Nothing here runs on a clock of its own: Windows tells us when the window changes, and one timer
 // waits for the next moment something can happen (a nudge, a milestone, the end).
 import {
+  addTask,
+  allowTargetInSession,
+  checkpointSession,
+  createSession,
+  creditTask,
+  focusForHistoryMs,
+  focusOnDayMs,
+  forgetPast,
+  forgetSessionHistory,
+  liveFocusedMs,
+  localDateKey,
+  MAX_TRAY_RECENT,
+  mergeSessionIntoHistory,
+  nextDeadlineMs,
+  pauseSession,
+  recentToStart,
+  rememberTask,
+  resetForNewSession,
+  resumeSession,
+  setTaskDone,
+  shortTask,
+  teachPreset,
+} from '../../../crates/popout-wasm/core.ts';
+import {
   enforceWindowShield,
   getActiveWindow,
   isTauriEnv,
   recordAllowedWindow,
   returnToWork,
-  saveActiveSession,
   setGlobalHotkeys,
   updateTrayState,
   watchUserReturn,
 } from '../shared/bridge.ts';
-import {
-  allowTargetInSession,
-  checkpointSession,
-  createSession,
-  focusForHistoryMs,
-  focusOnDayMs,
-  forgetSessionHistory,
-  liveFocusedMs,
-  localDateKey,
-  mergeSessionIntoHistory,
-  nextDeadlineMs,
-  pauseSession,
-  resumeSession,
-} from '../shared/engine.ts';
 import { Evaluator, type EvaluationResult } from '../shared/evaluation.ts';
 import { refusedCombos } from '../shared/hotkeys.ts';
 import type { Key } from '../shared/i18n.ts';
-import { teachPreset } from '../shared/match.ts';
-import { MAX_TRAY_RECENT, recentToStart, rememberTask, shortTask } from '../shared/recent.ts';
 import { setAmbientSound, stopAmbient } from '../shared/sound.ts';
-import { addTask, creditTask, forgetPast, setTaskDone } from '../shared/today.ts';
+import { saveActiveSession } from '../shared/storage.ts';
 import type { ActiveWindow, Session } from '../shared/types.ts';
 import { app, draw, lang, persist, persistForgetting, running, say, tr } from './app-state.ts';
 import {
   answerNudge,
   closeAnyBubble,
   closeNudge,
+  closePauseQuestion,
   forgetHeld,
   hasHeld,
   keepNudge,
@@ -103,6 +111,8 @@ export async function bankSession(s: Session, completed: boolean, at: number): P
 
 let deadline: number | undefined;
 let watchingReturn = false;
+/** The rules give new objects every time, so what is inside is what counts. */
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 /** The page in a browser has no windows to watch: ui/preview.ts puts its own here. */
 let windowSource: () => Promise<ActiveWindow | null> = () => getActiveWindow().catch(() => app.latestWindow);
@@ -110,7 +120,7 @@ export function simulateWindow(source: () => ActiveWindow): void {
   windowSource = async () => source();
 }
 
-export const evaluator = new Evaluator({
+const evaluator = new Evaluator({
   now: () => Date.now(),
   getSession: () => app.session,
   setSession: (next) => {
@@ -138,7 +148,7 @@ async function afterCheck({ before, out, now, alive }: EvaluationResult): Promis
   const { session } = app;
   if (out.justCompleted) {
     if (alive) {
-      stopClock();
+      planNextCheck();
       stopAmbient();
       // A nudge still up has nothing left to answer. "You did it!" is another notification and stays.
       closeNudge('over');
@@ -148,14 +158,13 @@ async function afterCheck({ before, out, now, alive }: EvaluationResult): Promis
     await bankSession(out.session, true, now);
     if (app.shield.osActive && !shieldInUse()) void removeShield('sessionEnd');
   } else if (alive && session) {
-    syncReturnWatch();
     // A break of five minutes ends on its own: the sound comes back with it.
     if (before.status === 'paused' && session.status !== 'paused') playAmbient();
     // Switching between two work apps changes nothing worth a write; once a minute covers it.
     saveCheckpoint(
       out.events.length > 0 ||
         before.status !== session.status ||
-        before.distractions !== session.distractions ||
+        !same(before.distractions, session.distractions) ||
         before.tempAllowed.length !== session.tempAllowed.length,
     );
     planNextCheck();
@@ -170,23 +179,24 @@ export function planNextCheck(): void {
   deadline = undefined;
   const session = running();
   const next = session && nextDeadlineMs(session, app.state.settings, app.latestWindow, Date.now());
-  // A timer that fires late after sleep needs no special case: the engine skips any gap longer
-  // than the deadlines it plans (see maxObservedGapMs).
+  // A timer that fires late after sleep needs no special case: the rules skip any gap longer than
+  // the deadlines they plan (see maxObservedGapMs).
   if (next) deadline = window.setTimeout(() => void check(false, next.checkIdle), next.delayMs);
+  // A forgotten pause with nobody at the computer has no next moment: the question waits for them.
+  const waiting = session?.status === 'paused' && !next && !session.pauseReminded;
+  watchReturn(session?.status === 'idle' || waiting);
 }
 
 /** Listen for "the user is back" only while they are away, so nothing listens to the mouse otherwise. */
-function syncReturnWatch(): void {
-  const want = running()?.status === 'idle';
+function watchReturn(want: boolean): void {
   if (want === watchingReturn) return;
   watchingReturn = want;
   void watchUserReturn(want);
 }
 
-function stopClock(): void {
-  clearTimeout(deadline);
-  deadline = undefined;
-  syncReturnWatch();
+/** Windows says somebody touched the mouse or unlocked the computer. */
+export function userReturned(): void {
+  if (watchingReturn) void check(false, true);
 }
 
 /** Something changed: the page, the pet and the tray say so. */
@@ -219,10 +229,10 @@ export async function startSession({ task, presetId, goalMin }: Start): Promise<
   await persist();
 
   const preset = state.settings.presets.find((p) => p.id === presetId);
-  app.session = { ...createSession(presetId, task, goalMin, now, preset), ...(added ? { taskId: added.task.id } : {}) };
+  app.session = createSession(presetId, task, goalMin, now, preset, added?.task.id);
   playAmbient();
   forgetHeld();
-  evaluator.resetForNewSession();
+  resetForNewSession();
   await shieldForNewSession(presetId, now, goalMin);
   app.latestWindow = await windowSource();
   await check(true);
@@ -250,9 +260,9 @@ export function playAmbient(): void {
 // ---------- During ----------
 
 function afterPause(): void {
+  closePauseQuestion();
   playAmbient();
   saveCheckpoint(true);
-  syncReturnWatch();
   syncMotivationTimer();
   planNextCheck();
   refresh();
@@ -336,7 +346,7 @@ export async function endSession(kind: 'finished' | 'stopped', reply?: Key): Pro
   const ended = checkpointSession(session, app.state.settings, now);
   app.session = null;
   forgetHeld();
-  stopClock();
+  planNextCheck();
   syncMotivationTimer();
   // Less than a minute is a slip of the hand, not a finished session.
   const completed = kind === 'finished' && ended.focusedMs >= 60_000;

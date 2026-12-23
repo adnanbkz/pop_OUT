@@ -1,21 +1,26 @@
-// Writes rules/cases/*.json from the TypeScript rules of the Windows app, and from new-cases.mjs for
-// the rules the TypeScript never had.
+// Writes rules/cases/*.json: the questions are made here, and the library answers them. The answers of
+// new-cases.mjs are written by hand instead.
 //
 //   node rules/make-cases.mjs                 write the files
-//   node rules/make-cases.mjs --check         only say whether they are up to date
+//   node rules/make-cases.mjs --check         only say whether the library still gives those answers
 //   node rules/make-cases.mjs --show 12 34    what walk 12 looks like after step 34
+//
+// The first answers came from the TypeScript rules of the Windows app, before the library replaced
+// them. So a line that changes in cases/ is a rule that changed: see README.md.
 //
 // Needs Node 24 or later, which runs .ts files directly. The same input always writes the same
 // files: the random walks use a fixed seed.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { callLibrary } from './library.mjs';
 import { newRules } from './new-cases.mjs';
-import { digest, fill, lineOf, walk } from './run-cases.mjs';
-import { callTypeScript as ts, clockChanges, inZone } from './typescript.mjs';
+import { canonical, digest, fill, lineOf, walk } from './run-cases.mjs';
+import { clockChanges, inZone } from './zones.mjs';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 const at = (text) => Date.parse(text);
+const folder = new URL('cases/', import.meta.url);
 
 // ---------- chance, but always the same ----------
 
@@ -33,7 +38,7 @@ function chance(seed) {
 
 // ---------- shared values ----------
 
-const PRESETS = ts('defaultPresets', ['en']);
+const PRESETS = callLibrary('defaultPresets', ['en']);
 const [project, work, study, writing] = PRESETS;
 const odd = {
   id: 'odd', name: 'Odd', emoji: '🧪',
@@ -49,7 +54,7 @@ const empty = { id: 'empty', name: '', emoji: '', apps: [], browserKeywords: [],
 const small = { id: 'small', name: 'Small', emoji: '', apps: ['code.exe'], browserKeywords: ['github'], blockedKeywords: ['youtube', 'discord.exe'], allowUnknownBrowsers: false };
 const presets = { project, work, study, writing, odd, open, empty };
 
-const { tone: _, ...baseSettings } = { ...ts('defaultSettings', ['en']), presets: [...PRESETS, open, small] };
+const { tone: _, ...baseSettings } = { ...callLibrary('defaultSettings', ['en']), presets: [...PRESETS, open, small] };
 const but = (fields) => ({ $: 'usual', with: fields });
 const settings = {
   usual: baseSettings,
@@ -91,24 +96,23 @@ const LISTED = 10;
 
 // ---------- calls ----------
 
-/** A group of calls in one zone, with the answers of the TypeScript. */
+/** A group of calls in one zone. */
 function group(name, calls, zone) {
   return { name, ...(zone ? { zone } : {}), calls };
 }
 const call = (fn, ...args) => ({ fn, args });
 
-function answer(file) {
+/** Asks the library. An answer longer than `long` is kept as its digest, or the files would be several MB. */
+function answer(file, long = 1200) {
   for (const g of file.groups ?? []) {
-    ts('forgetLearnedBrowserProfiles', []);
+    callLibrary('forgetLearnedBrowserProfiles', []);
     const shared = { ...file.shared };
     inZone(g.zone ?? 'UTC', () => {
       for (const c of g.calls) {
-        const got = ts(c.fn, fill(c.args, shared));
+        const got = callLibrary(c.fn, fill(c.args, shared));
         for (const [name, path] of Object.entries(c.keep ?? {})) shared[name] = path ? got?.[path] : got;
-        // A long answer is kept as its digest, or the files would be several MB.
-        if (JSON.stringify(got).length > 1200) c.digest = digest(got);
+        if (JSON.stringify(got).length > long) c.digest = digest(got);
         else c.want = got;
-        if (c.fn === 'evaluateActiveWindow') c.without = ['reason'];
       }
     });
   }
@@ -197,10 +201,10 @@ function looks() {
     }
   }
   for (const g of groups) {
-    ts('forgetLearnedBrowserProfiles', []);
+    callLibrary('forgetLearnedBrowserProfiles', []);
     for (const row of g.rows) {
-      const seen = ts('evaluateActiveWindow', [win(...row), presets[g.preset.$], g.tempAllowed]);
-      row.push(lineOf(seen, ts('cleanBrowserTitle', [row[1]])));
+      const seen = callLibrary('evaluateActiveWindow', [win(...row), presets[g.preset.$], g.tempAllowed]);
+      row.push(lineOf(seen, callLibrary('cleanBrowserTitle', [row[1]])));
     }
   }
   return { about: 'What a window is: verdict, blocked, name, name in the statistics and page title.', shared: presets, looks: groups };
@@ -215,7 +219,7 @@ function lists() {
     calls.push(call('normalizeProcess', process), call('isBrowserProcess', process), call('isProtectedProcess', process));
   }
   for (const name of ENTRIES) calls.push(call('isSafeDetourLabel', name), call('entriesForDetour', name));
-  for (const a of ENTRIES) for (const b of ENTRIES) if (a <= b && ts('sameEntry', [a, b])) calls.push(call('sameEntry', a, b), call('sameEntry', b, a));
+  for (const a of ENTRIES) for (const b of ENTRIES) if (a <= b && callLibrary('sameEntry', [a, b])) calls.push(call('sameEntry', a, b), call('sameEntry', b, a));
   for (const [a, b] of [['youtube', 'netflix'], ['vlc.exe', 'steam.exe'], ['vlc.exe', 'vlcx'], ['', ''], ['x', 'y']]) calls.push(call('sameEntry', a, b));
   for (const w of windows) {
     calls.push(call('friendlyTarget', w), call('isNeutralWindow', w));
@@ -224,7 +228,7 @@ function lists() {
   }
   const taught = [{ apps: [], sites: [] }];
   for (const name of ENTRIES) {
-    const entries = ts('entriesForDetour', [name]);
+    const entries = callLibrary('entriesForDetour', [name]);
     if (entries) taught.push(entries);
   }
   taught.push({ apps: ['discord.exe', 'new.exe', 'new.exe'], sites: ['youtube.com', 'new.com'] });
@@ -232,7 +236,7 @@ function lists() {
   // Allowing a site takes its blocks away, also those of one page, and leaves the apps blocked.
   const blocked = ['https://example.com/games', 'www.example.com', 'blog.example.com', 'example.company/x', 'discord.exe', 'discord', 'Steam.exe'];
   for (const sites of [['example.com'], ['https://example.com/news'], ['blog.example.com'], ['discord'], ['steam'], ['']]) {
-    teaching.push(call('teachPreset', { ...ts('defaultPresets', ['en'])[0], blockedKeywords: blocked }, { apps: [], sites }, 'allow'));
+    teaching.push(call('teachPreset', { ...callLibrary('defaultPresets', ['en'])[0], blockedKeywords: blocked }, { apps: [], sites }, 'allow'));
   }
   for (const preset of ['small', 'odd', 'empty']) {
     for (const entries of taught) {
@@ -261,7 +265,7 @@ function shield() {
   const domains = ['localhost', 'printer.local', 'a.localhost', 'windowsupdate.com', 'download.windowsupdate.com', 'example.com', '', 'https://www.msftconnecttest.com/', 'update.microsoft.com', 'microsoft.com'];
   const words = [['youtube'], ['YouTube.com', 'youtu.be'], ['x.com', 'twitter', 'facebook'], ['marca.com', 'www.as.com', 'news.bbc.co.uk/sport?x=1'], ['steam.exe', 'epic games', 'vlc.exe'], ['localhost', 'router.local', 'windowsupdate.com'], ['-bad.com', 'bad-.com', 'a..com', 'a.c', 'a.toolongendingtoolongendingx', 'exa mple.com', 'ñ.com', 'xn--a.com', 'a.b1', '1.1.1.1', 'EXAMPLE.org:8080', `${'a'.repeat(63)}.com`, `${'a'.repeat(64)}.com`, `${'a.'.repeat(126)}com`], ['disney+', 'prime video', 'whatsapp', 'telegram.exe', 'roblox', 'spotify', 'tiktok', 'instagram', 'reddit', 'netflix', 'twitch', 'discord'], [], ['', ' ', '#', 'google']];
   const now = at('2026-12-23T10:00:00Z');
-  const running = { ...ts('createSession', ['project', 'a', 50, now, project]), networkBlockOn: true, focusedMs: 10 * MINUTE };
+  const running = { ...callLibrary('createSession', ['project', 'a', 50, now, project]), networkBlockOn: true, focusedMs: 10 * MINUTE };
   const calls = [
     ...ips.map((ip) => call('validateIpOrCidr', ip)),
     ...domains.map((domain) => call('isProtectedDomain', domain)),
@@ -275,7 +279,7 @@ function shield() {
     }
   }
   restored.push(call('restoredSessionShieldPlan', running, 'strict', false, { $: 'empty' }, now));
-  const plan = ts('buildShieldPlan', [odd, now]);
+  const plan = callLibrary('buildShieldPlan', [odd, now]);
   const installed = { osActive: true, domains: [...plan.domains, 'left-over.com'], ips: [...plan.ips, 'strange', '8.8.8.0/24'], expiresAtMs: now + HOUR };
   const teaching = [];
   for (const status of [installed, { ...installed, osActive: false }, { ...installed, expiresAtMs: 0 }, { osActive: true, ...plan }, { osActive: true, domains: [], ips: ['2606:4700:0::1111'], expiresAtMs: null }]) {
@@ -306,7 +310,7 @@ function bubbles() {
   const long = [];
   let list = [];
   const r = chance(7);
-  for (let i = 0; i < 420; i++) list = ts('addToTimeline', [list, statuses[(i + r.upTo(4)) % 5], r.between(1, 100000)]);
+  for (let i = 0; i < 420; i++) list = callLibrary('addToTimeline', [list, statuses[(i + r.upTo(4)) % 5], r.between(1, 100000)]);
   for (const status of statuses) long.push(call('addToTimeline', list, status, 777));
   long.push(call('recapOf', list), call('cleanTimeline', Array.from({ length: 450 }, (_, i) => [statuses[i % 5], (i % 7) * 100 + 1])));
   for (const counts of [{}, { a: 1 }, { a: 1, b: 2, c: 2 }, { 7: 3, a: 3, 1: 3 }, { a: 0 }]) calls.push(call('topDetour', counts));
@@ -325,9 +329,9 @@ function bubbles() {
 
   const kinds = ['distracted', 'blocked', 'back', 'breakOver', 'pauseReminder', 'milestone', 'done', 'motivate', 'test', 'trayHello'];
   const quiet = kinds.flatMap((kind) => [false, true].flatMap((a) => [call('needsBusyCheck', kind, a), call('planBubble', kind, a, false), call('planBubble', kind, a, true)]));
-  const session = ts('createSession', ['project', 'a', 25, now, project]);
+  const session = callLibrary('createSession', ['project', 'a', 25, now, project]);
   const sessions = [...statuses.map((status) => ({ ...session, status, focusedMs: 6.2 * MINUTE })), { ...session, done: true, status: 'focus' }, { ...session, status: 'focus', focusedMs: 30 * MINUTE }, null];
-  const held = [{ kind: 'milestone', percent: 25, leftMin: 19, task: 'a' }, { kind: 'motivate' }, { kind: 'motivate', customPhrases: ['go', ''] }, null];
+  const held = [{ kind: 'milestone', percent: 25, leftMin: 19, task: 'a' }, { kind: 'motivate' }, { kind: 'motivate', customPhrases: ['go', ''] }, { kind: 'pauseReminder', task: 'a', minutes: 15 }, null];
   const mirror = { text: 'hey', offerBreak: true, allowTarget: null, alwaysAllowLabel: 'x' };
   const shared = { usual: settings.usual, zero: settings.zero, below: settings.below };
   for (const [i, value] of sessions.entries()) {
@@ -355,7 +359,7 @@ function statistics() {
     for (let ago = days; ago >= 0; ago--) {
       if (r.often(missing)) continue;
       list.push({
-        date: ts('localDateKeyDaysAgo', [now, ago]),
+        date: callLibrary('localDateKeyDaysAgo', [now, ago]),
         focusedMs: r.one([0, 20_000, 9 * MINUTE, 10 * MINUTE, r.upTo(5 * HOUR)]),
         sessionsCompleted: r.one([0, 0, 1, 3]),
         nudges: r.upTo(9),
@@ -385,10 +389,10 @@ function statistics() {
 
     const merging = [];
     const before = [[], share(historyOf(zone, now, 2, 0.4)), share(historyOf(zone, now, 64, 0))];
-    shared[`session ${zone}`] = { ...ts('createSession', ['small', 'a', 50, now - HOUR, small]), focusedMs: 40 * MINUTE, totalNudges: 3, distractions: { YouTube: 2, 7: 1 } };
+    shared[`session ${zone}`] = { ...callLibrary('createSession', ['small', 'a', 50, now - HOUR, small]), focusedMs: 40 * MINUTE, totalNudges: 3, distractions: { YouTube: 2, 7: 1 } };
     const s = (fields) => ({ $: `session ${zone}`, with: fields });
-    const yesterday = inZone(zone, () => ts('localDateKeyDaysAgo', [now, 1]));
-    const today = inZone(zone, () => ts('localDateKey', [now]));
+    const yesterday = inZone(zone, () => callLibrary('localDateKeyDaysAgo', [now, 1]));
+    const today = inZone(zone, () => callLibrary('localDateKey', [now]));
     const sessions = [
       s({}),
       s({ focusByDay: { [yesterday]: 30 * MINUTE, [today]: 10 * MINUTE } }),
@@ -480,7 +484,7 @@ function sessions() {
   ];
 
   // Saved and picked up again.
-  const base = { ...ts('createSession', ['small', 'a', 25, now - 2 * MINUTE, small]), status: 'focus', focusedMs: 60_000, lastTick: now - MINUTE, currentTarget: 'x', currentTitle: 'secret', currentProcess: 'y.exe', tempAllowed: ['vlc.exe', 'YouTube', 'A page title', 'Code.EXE '], targetVisits: { 'A page': 2 }, lastDetour: 'A page', timeline: [['focus', 60_000]], pendingBack: true, driftMs: 5, onTaskMs: 60_000, streakNudges: 2, lastNudgeAt: now - 90_000 };
+  const base = { ...callLibrary('createSession', ['small', 'a', 25, now - 2 * MINUTE, small]), status: 'focus', focusedMs: 60_000, lastTick: now - MINUTE, currentTarget: 'x', currentTitle: 'secret', currentProcess: 'y.exe', tempAllowed: ['vlc.exe', 'YouTube', 'A page title', 'Code.EXE '], targetVisits: { 'A page': 2 }, lastDetour: 'A page', timeline: [['focus', 60_000]], pendingBack: true, driftMs: 5, onTaskMs: 60_000, streakNudges: 2, lastNudgeAt: now - 90_000 };
   const saved = [base, { ...base, status: 'paused', pausedUntil: now + HOUR }, { ...base, done: true }, { ...base, lastTick: now - HOUR }, { ...base, lastTick: now - HOUR - 1 }, { ...base, lastTick: now + HOUR + 1 }, { ...base, timeline: undefined }];
   const { task: _task, ...noTask } = base;
   const broken = [{ ...base, timeline: [['focus', 60_000], ['nope', 5], ['focus', 1]] }, { ...base, timeline: 'x' }, null, 5, 'text', [], {}, noTask, { ...base, goalMin: '25' }, { ...base, tempAllowed: {} }, { ...base, distractions: null }, { ...base, status: 5 }, { ...base, lastTick: null }];
@@ -539,12 +543,12 @@ function walks() {
       }
     }
     const digests = [];
-    ts('forgetLearnedBrowserProfiles', []);
-    const run = (onStep) => inZone(zone, () => walk(ts, file, w, null, onStep));
+    callLibrary('forgetLearnedBrowserProfiles', []);
+    const run = (onStep) => inZone(zone, () => walk(callLibrary, file, w, null, onStep));
     w.end = digest(run((_, seen) => digests.push(digest(seen).slice(0, 4))));
     w.digests = digests.join('');
     if (process.argv[2] === '--show' && Number(process.argv[3]) === i) {
-      ts('forgetLearnedBrowserProfiles', []);
+      callLibrary('forgetLearnedBrowserProfiles', []);
       const end = run((n, seen) => {
         if (n + 1 === Number(process.argv[4])) console.log(JSON.stringify({ step: w.steps[n], ...seen }, null, 1));
       });
@@ -555,7 +559,29 @@ function walks() {
   return file;
 }
 
+// ---------- the tests of the Windows app ----------
+
+/** What they asked when the app had the rules: recorded once, so the questions are only in the file. */
+function windowsTests() {
+  const file = JSON.parse(readFileSync(new URL('windows-tests.json', folder), 'utf8'));
+  for (const { calls } of file.groups) {
+    for (const c of calls) {
+      delete c.want;
+      delete c.digest;
+    }
+  }
+  return answer(file, 400);
+}
+
 // ---------- writing ----------
+
+/** The same answer with its fields in the order they were saved in, so that git shows only what changed. */
+function inOrder(made, saved) {
+  if (made === null || saved === null || typeof made !== 'object' || typeof saved !== 'object') return made;
+  if (Array.isArray(made)) return made.map((v, i) => inOrder(v, saved[i] ?? null));
+  const names = [...Object.keys(saved).filter((n) => n in made), ...Object.keys(made).filter((n) => !(n in saved))];
+  return Object.fromEntries(names.map((n) => [n, inOrder(made[n], saved[n] ?? null)]));
+}
 
 /** One case per line, so a change shows up as a small difference. Invisible characters are written out. */
 function format(file) {
@@ -574,26 +600,25 @@ function format(file) {
   return `{${parts.join(',\n')}}\n`;
 }
 
-const files = { calendar, looks, lists, shield, bubbles, statistics, tasks, sessions, walks, 'new-rules': newRules };
-const folder = new URL('cases/', import.meta.url);
+const files = { calendar, looks, lists, shield, bubbles, statistics, tasks, sessions, walks, 'windows-tests': windowsTests, 'new-rules': newRules };
 mkdirSync(folder, { recursive: true });
 let total = 0;
 let old = 0;
 for (const [name, make] of Object.entries(files)) {
   const text = format(make());
-  JSON.parse(text);
   const path = new URL(`${name}.json`, folder);
   total += Buffer.byteLength(text);
+  let saved = null;
+  try {
+    saved = JSON.parse(readFileSync(path, 'utf8'));
+  } catch {}
+  // By what they say: the order of the fields of an answer means nothing.
+  if (canonical(saved) === canonical(JSON.parse(text))) continue;
   if (process.argv[2] === '--check') {
-    let saved = '';
-    try {
-      saved = readFileSync(path, 'utf8').replaceAll('\r\n', '\n');
-    } catch {}
-    if (saved === text) continue;
     old += 1;
     console.log(`${name}.json is not up to date`);
   } else if (process.argv[2] !== '--show') {
-    writeFileSync(path, text);
+    writeFileSync(path, saved ? format(inOrder(JSON.parse(text), saved)) : text);
     console.log(`${name}.json  ${(Buffer.byteLength(text) / 1024).toFixed(0)} KB`);
   }
 }

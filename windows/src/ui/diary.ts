@@ -1,15 +1,18 @@
 // The diary: how the week is going, what got done today and what takes you away.
-import { daysInARow, weekOf, type DiaryDay } from '../shared/diary.ts';
-import { localDateKey } from '../shared/engine.ts';
 import {
+  daysInARow,
   entriesForDetour,
   OTHER_APP_KEY,
   OTHER_LEGACY_KEY,
   OTHER_SITE_KEY,
   presetTreats,
   teachPreset,
-} from '../shared/match.ts';
-import { todayList, workedOnDay, type Task } from '../shared/today.ts';
+  todayList,
+  weekOf,
+  workedOnDay,
+  type DiaryDay,
+} from '../../../crates/popout-wasm/core.ts';
+import type { Task } from '../shared/types.ts';
 import { app, drawWith, lang, minutes, running, tr } from './app-state.ts';
 import { askFirst, button, h, icon, iconButton, show } from './dom.ts';
 import { form } from './home.ts';
@@ -64,7 +67,7 @@ function weekChart(days: DiaryDay[]): HTMLElement {
 
 function doneToday(): HTMLElement {
   const spent = (t: Task) => Math.round(workedOnDay(t, today()) / 60_000);
-  const tasks = todayList(app.state.tasks ?? [], today(), localDateKey).filter((t) => spent(t) > 0 || t.status === 'done');
+  const tasks = todayList(app.state.tasks ?? [], today()).filter((t) => spent(t) > 0 || t.status === 'done');
   return h(
     'section',
     {},

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { canonical, readCases, runCases } from '../../rules/run-cases.mjs';
-import { inZone } from '../../rules/typescript.mjs';
+import { inZone } from '../../rules/zones.mjs';
 import * as core from './core.ts';
 
 const bytes = readFileSync(new URL('popout.wasm', import.meta.url));

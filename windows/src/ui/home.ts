@@ -1,14 +1,20 @@
 // Today: the pet at home, the list of the day, and the one thing to do now (start, keep going or
 // say how it went).
+import {
+  addTask,
+  liveFocusedMs,
+  MAX_TASK_TEXT,
+  recapOf,
+  removeTask,
+  setTaskDone,
+  todayList,
+} from '../../../crates/popout-wasm/core.ts';
 import { PetPlayer } from '../../../pets/player.ts';
 import { pickLine, type SharedPool, type VoicePool } from '../shared/brain.ts';
-import { liveFocusedMs, localDateKey } from '../shared/engine.ts';
 import type { Key } from '../shared/i18n.ts';
 import { fmtClock } from '../shared/petsync.ts';
 import { playChime } from '../shared/sound.ts';
-import { recapOf } from '../shared/timeline.ts';
-import { addTask, MAX_TASK_TEXT, removeTask, setTaskDone, todayList, type Task } from '../shared/today.ts';
-import type { AmbientSound, Session } from '../shared/types.ts';
+import type { AmbientSound, Session, Task } from '../shared/types.ts';
 import { app, currentPet, drawWith, lang, minutes, persist, persistForgetting, resolvedTheme, running, say, tr } from './app-state.ts';
 import { clipFor, watchPlayer } from './bubbles.ts';
 import { button, chips, h, icon, iconButton, openDialog, swap } from './dom.ts';
@@ -77,7 +83,7 @@ const line = (pool: SharedPool | VoicePool, vars: object = {}) => pickLine(lang(
 
 // ---------- The list of the day ----------
 
-const list = () => todayList(app.state.tasks ?? [], today(), localDateKey);
+const list = () => todayList(app.state.tasks ?? [], today());
 
 async function change(tasks: Task[], forgetting = false): Promise<void> {
   app.state.tasks = tasks;

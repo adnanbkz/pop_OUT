@@ -18,6 +18,8 @@ function copyStatic() {
   cpSync('../design/fonts', `${outdir}/fonts`, { recursive: true });
   cpSync('../pets/atlas', `${outdir}/art`, { recursive: true });
   cpSync('../pets/voices', `${outdir}/voices`, { recursive: true });
+  // The rules, as a file of their own: see README.md of crates/popout-wasm for the numbers.
+  cpSync('../crates/popout-wasm/popout.wasm', `${outdir}/popout.wasm`);
 }
 
 if (!watch) rmSync(outdir, { recursive: true, force: true });

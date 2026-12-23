@@ -184,3 +184,12 @@ test('the nudge lifetime matches the one Windows is given', () => {
   assert.ok(m, 'toast_lifetime("nudge") in notify.rs');
   assert.equal(Number(m[1]) * 60_000, NUDGE_TOAST_LIFETIME_MS);
 });
+
+test('Windows lets through every button a notification can have', () => {
+  const rust = readFileSync(new URL('../src-tauri/src/notify.rs', import.meta.url), 'utf8');
+  const known = [...rust.match(/TOAST_ACTIONS: \[&str; \d+\] = \[([^\]]+)\]/)![1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+  const ours = readFileSync(new URL('../src/shared/toast.ts', import.meta.url), 'utf8').matchAll(/buttons\.push\(([^;]+);|\{ id: '([\w-]+)'/g);
+  const ids = new Set([...ours].flatMap((m) => [...m[0].matchAll(/id: '([\w-]+)'/g)].map((x) => x[1])));
+  assert.ok(ids.has('resume') && ids.has('stop') && ids.has('take-back'), [...ids].join());
+  assert.deepEqual([...ids].filter((id) => !known.includes(id)), []);
+});

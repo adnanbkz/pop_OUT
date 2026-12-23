@@ -18,9 +18,9 @@ import type {
   ShieldPlan,
   ShieldStatus,
   Status,
+  Task,
   Tone,
 } from '../../windows/src/shared/types.ts';
-import type { Task } from '../../windows/src/shared/today.ts';
 
 export type { ActiveWindow, BrainEvent, DailyStat, Preset, RecentTask, Session, Settings, ShieldPlan, ShieldStatus, Status, Task, Tone };
 
@@ -162,6 +162,9 @@ function needed(settings: Settings, session?: Session | null): object {
   return { graceSeconds, nudgeRepeatSeconds, idleMinutes, blockMode, tone, desktopPetEnabled, motivationIntervalMin, presets };
 }
 
+/** The settings of somebody new. */
+export const defaultSettings = (lang: Lang) => call('defaultSettings', [lang]) as Settings;
+
 export const createSession = (presetId: string, task: string, goalMin: number, now: number, preset?: Preset, taskId?: string) =>
   call('createSession', [presetId, task, goalMin, now, preset, taskId]) as Session;
 
@@ -210,7 +213,7 @@ export function stopSession(session: Session, settings: Settings, now: number) {
 /** The tone of settings saved by any version. */
 export const toneOfSaved = (settings: unknown) => call('toneOfSaved', [settings]) as Tone;
 
-// ---------- one check, with what it remembers from the last one (see evaluation.ts) ----------
+// ---------- one check, with what it remembers from the last one ----------
 
 export const markAsleep = () => void call('markAsleep', []);
 export const resetForNewSession = () => void call('resetForNewSession', []);

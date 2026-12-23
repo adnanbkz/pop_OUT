@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { defaultPersistedState, parseSavedState, trayLabels } from '../src/shared/bridge.ts';
-import { defaultSettings } from '../src/shared/engine.ts';
+import { trayLabels } from '../src/shared/bridge.ts';
 import { cleanHotkeyMode, hotkeyCombo, refusedCombos, withHotkey } from '../src/shared/hotkeys.ts';
 import { DICT, type Lang } from '../src/shared/i18n.ts';
+import { defaultPersistedState, parseSavedState } from '../src/shared/storage.ts';
+import { defaultSettings } from './core.ts';
 
 test('global shortcuts are off until the user picks a combination', () => {
   assert.equal(defaultSettings('en').hotkeys, 'off');

@@ -1,7 +1,10 @@
-# Where the library and the TypeScript do not agree
+# Where the library and the old TypeScript did not agree
 
-The library copies the TypeScript of the Windows app, on purpose, also where one might do it
-differently. These are the exceptions. None appears in normal use: they need damaged data, very long
+The Windows app had its own copy of the rules, in TypeScript, until 23 December 2026. This is kept as
+history: it says what changed for that app the day it started to use the library.
+
+The library copied that TypeScript on purpose, also where one might do it differently. These are the
+exceptions. None appears in normal use: they need damaged data, very long
 texts or strange words. Each was checked by running it.
 
 Beyond the cases in this folder, both were compared with random titles, lists and sessions in eight
@@ -15,11 +18,12 @@ JavaScript counts most emoji as two. Cutting "…🎉" by length can leave half 
 text outside JavaScript.
 
 - Case: `cleanRecentTasks([{ task: 'a' × 89 + '🎉', … }])` gives a task that ends in `\ud83c`. Also the
-  short name of a window (`friendlyTarget`, 32) and the name of a list (`clean.ts`, 60).
+  short name of a window (`friendlyTarget`, 32) and the name of a list (`clean.ts`, 60, which is still in the
+  app and was put right the same day).
 - Why it matters: `storage.rs` reads `state.json` with a strict reader. With half an emoji inside, it
   takes the whole file for damaged and goes back to the copy. It is hard to reach, since the box for
   the task stops at 90, but it takes an old or edited file, and the price is high.
-- The library drops the half. `today.ts` already cuts well: `[...text].slice(0, max).join('')`.
+- The library drops the half.
 
 ### 2. Words that JavaScript gives a meaning to
 
@@ -28,7 +32,7 @@ has.
 
 - Case: `extractBlockDomains(['constructor'])` throws an error, so a list with that word blocked cannot
   turn on the network block. A page called "constructor" has `function Object() …1` visits instead of 1.
-- The library treats them as any other word. `Object.hasOwn(MAP, word)` or a `Map` fixes it.
+- The library treats them as any other word.
 
 ### 3. A blocked list with something that is not a text
 
