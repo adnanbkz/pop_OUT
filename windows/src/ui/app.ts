@@ -39,7 +39,7 @@ import { withCurrentPets } from '../shared/pets.ts';
 import { fitPixels } from '../shared/pixel.ts';
 import { forgetSavePending, loadActiveSession, loadPersistedState } from '../shared/storage.ts';
 import type { Session } from '../shared/types.ts';
-import { app, draw, drawWith, lang, persist, resolvedTheme, running, say, setPetBook, tr, type View } from './app-state.ts';
+import { app, draw, drawWith, lang, persist, persistForgetting, resolvedTheme, running, say, setPetBook, tr, type View } from './app-state.ts';
 import { clearToasts, holdPets, nudgeInWindow, sendPetAgain, speak, syncPet, whenNudgeChanges } from './bubbles.ts';
 import { cannotStart } from './cannot-start.ts';
 import { $, button, h, icon, iconButton, swap, type IconName } from './dom.ts';
@@ -51,6 +51,7 @@ import {
   bankMinutes,
   bankSession,
   check,
+  forgetOldTasks,
   playAmbient,
   saveCheckpoint,
   syncTray,
@@ -166,6 +167,19 @@ function noticeStrip(): HTMLElement | null {
   );
 }
 
+/** The time is up and Today asks how it went: said on the other pages too, or nobody there would know. */
+function doneStrip(): HTMLElement | null {
+  const { session, view } = app;
+  if (!session?.done || view === 'home') return null;
+  return h(
+    'section.strip',
+    { role: 'status' },
+    icon('check'),
+    h('p.grow', {}, tr('finishAsk', { task: session.task })),
+    button('main tiny', tr('navHome'), () => open('home'), { 'data-k': 'done' }),
+  );
+}
+
 function drawFrame(): void {
   const root = document.documentElement;
   root.lang = lang();
@@ -180,7 +194,8 @@ function drawFrame(): void {
   }
   swap($('bar'), bar());
   // One at a time, the most urgent first: the pet should not be pushed off the page.
-  swap($('strips'), nudgeStrip() ?? shieldStrip() ?? noticeStrip());
+  // The end of the session goes with any of them: it is never on the page the pet is on.
+  swap($('strips'), nudgeStrip() ?? shieldStrip() ?? noticeStrip(), doneStrip());
 }
 drawWith('frame', drawFrame);
 
@@ -212,7 +227,10 @@ function onAttention(): void {
 
 function listen(): void {
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) draw();
+    if (!document.hidden) {
+      void forgetOldTasks();
+      draw();
+    }
     onAttention();
   });
   window.addEventListener('blur', onAttention);
@@ -261,6 +279,7 @@ async function listenToWindows(): Promise<void> {
     saveCheckpoint(true);
   });
   await onPowerResume(() => {
+    void forgetOldTasks();
     if (running()) void check(false, true);
   });
   await onUserReturned(userReturned);
@@ -345,6 +364,8 @@ async function init(): Promise<void> {
   await scrubOldHistory();
   await pickUpSession();
   await introducePets();
+  // Too old to keep: gone from here, and now from the disk, or the next save would still leave them in the backup copy.
+  if (loaded.dropped) await persistForgetting();
 
   const { state } = app;
   form.presetId = state.lastPresetId;
@@ -402,10 +423,10 @@ async function blockAgainOrSayHello(): Promise<void> {
     // Started with Windows, the window is in the tray and the question would come out of nowhere.
     if (atLogin) await showMainWindow();
     void turnOnShield(plan);
-  } else if (atLogin && !state.trayHelloShown) {
+  } else if (atLogin && !state.trayHelloShown && (await speak({ kind: 'trayHello' }))) {
+    // Only now: a hello that could not be shown is for the next time.
     state.trayHelloShown = true;
     await persist();
-    await speak({ kind: 'trayHello' });
   }
 }
 

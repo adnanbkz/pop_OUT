@@ -106,7 +106,7 @@ function dress(next: { lang: PetSynced['lang']; theme: PetSynced['theme']; petSi
 
 const say = (key: Key) => t(state?.lang ?? 'en', key);
 
-void onPetSync((next) => {
+const hearsPet = onPetSync((next) => {
   state = next;
   dress(next);
   place({ side: next.bubbleSide, vertical: next.vertical });
@@ -206,12 +206,12 @@ async function showBubble(b: BubbleShown): Promise<void> {
 /** The tail and the air around the bubble. */
 const BUBBLE_ROOM = 24;
 
-void onBubble((b) => void showBubble(b));
-void onBubbleClosed(({ showId }) => {
+const hearsBubbles = onBubble((b) => void showBubble(b));
+const hearsCloses = onBubbleClosed(({ showId }) => {
   // Closed from the main window: the user went back to work with Alt-Tab, for example.
   if (open?.showId === showId) closeHere();
 });
-void onPetWalk(({ walking, facing }) => {
+const hearsWalks = onPetWalk(({ walking, facing }) => {
   // To walk, the window shrinks to the pet, so an older bubble cannot stay.
   if (walking && open) closeHere();
   petEl.classList.toggle('mirrored', walking && facing === 'left');
@@ -312,7 +312,9 @@ async function start(): Promise<void> {
   }
   // Without the letters ready, the first bubble would be measured with others.
   await document.fonts.load('20px "Jersey 10"').catch(() => []);
-  // Now it can hear: ask for the pet, in case it was sent before this page was ready.
+  await Promise.all([hearsPet, hearsBubbles, hearsCloses, hearsWalks]);
+  // Now it can hear: ask for the pet, in case it was sent before this page was ready, and for a
+  // bubble that Rust kept meanwhile.
   void sendOverlayAction('ready');
 }
 void start();

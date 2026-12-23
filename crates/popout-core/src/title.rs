@@ -485,15 +485,24 @@ impl<'a> TitleParts<'a> {
             || (!self.several && starts())
     }
 
-    fn hosts(&self) -> impl Iterator<Item = &'a str> {
+    fn addresses(&self) -> impl Iterator<Item = (&'a str, &'a str)> {
         [self.last, self.first]
             .into_iter()
-            .filter_map(host_of_title_part)
+            .filter_map(address_of_title_part)
+    }
+
+    fn hosts(&self) -> impl Iterator<Item = &'a str> {
+        self.addresses().map(|(host, _)| host)
     }
 }
 
-/// The host when a part of the title is only an address, as in pages without a title.
 fn host_of_title_part(part: &str) -> Option<&str> {
+    address_of_title_part(part).map(|(host, _)| host)
+}
+
+/// The host and what follows it when a part of the title is only an address, as in pages without a
+/// title.
+fn address_of_title_part(part: &str) -> Option<(&str, &str)> {
     let part = part
         .strip_prefix("https://")
         .or_else(|| part.strip_prefix("http://"))
@@ -512,7 +521,25 @@ fn host_of_title_part(part: &str) -> Option<&str> {
         }
     }
     let is_path = rest.starts_with(['/', '?', '#']) && !rest.contains(is_space);
-    (rest.is_empty() || is_path).then(|| host.strip_prefix("www.").unwrap_or(host))
+    (rest.is_empty() || is_path).then(|| (host.strip_prefix("www.").unwrap_or(host), rest))
+}
+
+/// Google's editors share an address, and only its path says which one it is: "/forms" at
+/// "docs.google.com" is Google Forms.
+fn site_by_path(host: &str, path: &str) -> Option<&'static Site> {
+    let folder = path.strip_prefix('/')?.split(['/', '?', '#']).next()?;
+    let is_here = |domain: &&str| {
+        domain
+            .split_once('/')
+            .is_some_and(|(shared, name)| name == folder && host_matches(host, shared))
+    };
+    SITES.iter().find(|site| site.domains.iter().any(is_here))
+}
+
+/// Is this entry one of several sites at the same address?
+pub fn shares_its_address(entry: &str) -> bool {
+    let host = host_of(entry);
+    site_by_path(host, &entry[host.len()..]).is_some()
 }
 
 pub fn detect_site(clean_lower: &str) -> Option<&'static Site> {
@@ -528,10 +555,12 @@ pub fn detect_site(clean_lower: &str) -> Option<&'static Site> {
         site.names.iter().any(named) || site.is_last_part(parts.last)
     };
     let by_host = || {
-        parts.hosts().find_map(|host| {
-            SITES
-                .iter()
-                .find(|site| site.domains.iter().any(|d| host_matches(host, d)))
+        parts.addresses().find_map(|(host, path)| {
+            site_by_path(host, path).or_else(|| {
+                SITES
+                    .iter()
+                    .find(|site| site.domains.iter().any(|d| host_matches(host, d)))
+            })
         })
     };
     let named = |site: &&Site| {
@@ -560,7 +589,8 @@ pub fn site_for_entry(entry: &str) -> Option<&'static Site> {
                     .strip_prefix(host)
                     .is_some_and(|rest| rest.starts_with('.'))
         };
-        let by_domain = SITES.iter().find(|site| site.domains.iter().any(owns));
+        let by_domain = site_by_path(host, &entry[host.len()..])
+            .or_else(|| SITES.iter().find(|site| site.domains.iter().any(owns)));
         if by_domain.is_some() {
             return by_domain;
         }

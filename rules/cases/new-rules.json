@@ -405,5 +405,63 @@
   {"fn":"createSession","args":["p","a",-5,1798020000000,null],"has":{"goalMin":1}},
   {"fn":"createSession","args":["p","a",601,1798020000000,null],"has":{"goalMin":600}},
   {"fn":"createSession","args":["p","a",1000000000,1798020000000,null],"has":{"goalMin":600}}
+ ]},
+ {"name":"an address with its path is that editor and no other","zone":"Europe/Madrid","calls":[
+  {"fn":"sameEntry","args":["https://docs.google.com/spreadsheets","google docs"],"want":false},
+  {"fn":"sameEntry","args":["google docs","docs.google.com/spreadsheets"],"want":false},
+  {"fn":"sameEntry","args":["https://docs.google.com/spreadsheets","google sheets"],"want":true},
+  {"fn":"sameEntry","args":["google sheets","docs.google.com/spreadsheets"],"want":true},
+  {"fn":"sameEntry","args":["https://docs.google.com/spreadsheets","google slides"],"want":false},
+  {"fn":"sameEntry","args":["google slides","docs.google.com/spreadsheets"],"want":false},
+  {"fn":"sameEntry","args":["https://docs.google.com/spreadsheets","google forms"],"want":false},
+  {"fn":"sameEntry","args":["google forms","docs.google.com/spreadsheets"],"want":false},
+  {"fn":"sameEntry","args":["https://docs.google.com/presentation/d/1","google docs"],"want":false},
+  {"fn":"sameEntry","args":["google docs","docs.google.com/presentation/d/1"],"want":false},
+  {"fn":"sameEntry","args":["https://docs.google.com/presentation/d/1","google sheets"],"want":false},
+  {"fn":"sameEntry","args":["google sheets","docs.google.com/presentation/d/1"],"want":false},
+  {"fn":"sameEntry","args":["https://docs.google.com/presentation/d/1","google slides"],"want":true},
+  {"fn":"sameEntry","args":["google slides","docs.google.com/presentation/d/1"],"want":true},
+  {"fn":"sameEntry","args":["https://docs.google.com/presentation/d/1","google forms"],"want":false},
+  {"fn":"sameEntry","args":["google forms","docs.google.com/presentation/d/1"],"want":false},
+  {"fn":"sameEntry","args":["https://docs.google.com/forms/u/0","google docs"],"want":false},
+  {"fn":"sameEntry","args":["google docs","docs.google.com/forms/u/0"],"want":false},
+  {"fn":"sameEntry","args":["https://docs.google.com/forms/u/0","google sheets"],"want":false},
+  {"fn":"sameEntry","args":["google sheets","docs.google.com/forms/u/0"],"want":false},
+  {"fn":"sameEntry","args":["https://docs.google.com/forms/u/0","google slides"],"want":false},
+  {"fn":"sameEntry","args":["google slides","docs.google.com/forms/u/0"],"want":false},
+  {"fn":"sameEntry","args":["https://docs.google.com/forms/u/0","google forms"],"want":true},
+  {"fn":"sameEntry","args":["google forms","docs.google.com/forms/u/0"],"want":true},
+  {"fn":"sameEntry","args":["https://docs.google.com/document?usp=1","google docs"],"want":true},
+  {"fn":"sameEntry","args":["google docs","docs.google.com/document?usp=1"],"want":true},
+  {"fn":"sameEntry","args":["https://docs.google.com/document?usp=1","google sheets"],"want":false},
+  {"fn":"sameEntry","args":["google sheets","docs.google.com/document?usp=1"],"want":false},
+  {"fn":"sameEntry","args":["https://docs.google.com/document?usp=1","google slides"],"want":false},
+  {"fn":"sameEntry","args":["google slides","docs.google.com/document?usp=1"],"want":false},
+  {"fn":"sameEntry","args":["https://docs.google.com/document?usp=1","google forms"],"want":false},
+  {"fn":"sameEntry","args":["google forms","docs.google.com/document?usp=1"],"want":false},
+  {"fn":"sameEntry","args":["docs.google.com","google docs"],"want":true},
+  {"fn":"sameEntry","args":["docs.google","google docs"],"want":true},
+  {"fn":"sameEntry","args":["docs.google.com/drawings","google docs"],"want":true},
+  {"fn":"sameEntry","args":["docs.google.com/formsite","google docs"],"want":true},
+  {"fn":"sameEntry","args":["docs.google.com/forms","docs.google.com"],"want":false}
+ ]},
+ {"name":"one of them on a list leaves the others where they are","zone":"Europe/Madrid","calls":[
+  {"fn":"teachPreset","args":[{"$":"preset","with":{"browserKeywords":["google docs","google sheets","google slides","google forms"],"blockedKeywords":[]}},{"apps":[],"sites":["docs.google.com/spreadsheets"]},"block"],"has":{"browserKeywords":["google docs","google slides","google forms"],"blockedKeywords":["docs.google.com/spreadsheets"]}},
+  {"fn":"teachPreset","args":[{"$":"preset","with":{"browserKeywords":["google docs","google sheets","google slides","google forms"],"blockedKeywords":[]}},{"apps":[],"sites":["docs.google.com/document"]},"block"],"has":{"browserKeywords":["google sheets","google slides","google forms"]}},
+  {"fn":"teachPreset","args":[{"$":"preset","with":{"browserKeywords":["docs.google.com/document","docs.google.com/forms"]}},{"apps":[],"sites":["google forms"]},"block"],"has":{"browserKeywords":["docs.google.com/document"]}},
+  {"fn":"teachPreset","args":[{"$":"preset","with":{"blockedKeywords":["docs.google.com/spreadsheets","docs.google.com/document"]}},{"apps":[],"sites":["docs.google.com/document"]},"allow"],"has":{"blockedKeywords":["docs.google.com/spreadsheets"]}},
+  {"fn":"teachPreset","args":[{"$":"preset","with":{"blockedKeywords":["docs.google.com/spreadsheets","google docs"]}},{"apps":[],"sites":["docs.google.com"]},"allow"],"has":{"blockedKeywords":["docs.google.com/spreadsheets"]}}
+ ]},
+ {"name":"and the windows are told apart","zone":"Europe/Madrid","calls":[
+  {"fn":"evaluateActiveWindow","args":[{"processName":"chrome.exe","windowTitle":"Budget - Google Sheets - Google Chrome","exePath":"","isSelf":false,"idleSeconds":0,"timestamp":0},{"$":"preset","with":{"browserKeywords":["google docs"],"blockedKeywords":["docs.google.com/spreadsheets"]}},[]],"has":{"reason":"blocked"}},
+  {"fn":"evaluateActiveWindow","args":[{"processName":"chrome.exe","windowTitle":"docs.google.com/spreadsheets/d/1 - Google Chrome","exePath":"","isSelf":false,"idleSeconds":0,"timestamp":0},{"$":"preset","with":{"browserKeywords":["google docs"],"blockedKeywords":["docs.google.com/spreadsheets"]}},[]],"has":{"reason":"blocked"}},
+  {"fn":"evaluateActiveWindow","args":[{"processName":"chrome.exe","windowTitle":"Notes - Google Docs - Google Chrome","exePath":"","isSelf":false,"idleSeconds":0,"timestamp":0},{"$":"preset","with":{"browserKeywords":["google docs"],"blockedKeywords":["docs.google.com/spreadsheets"]}},[]],"has":{"reason":"allowed"}},
+  {"fn":"evaluateActiveWindow","args":[{"processName":"chrome.exe","windowTitle":"docs.google.com/document/d/1 - Google Chrome","exePath":"","isSelf":false,"idleSeconds":0,"timestamp":0},{"$":"preset","with":{"browserKeywords":["google docs"],"blockedKeywords":["docs.google.com/spreadsheets"]}},[]],"has":{"reason":"allowed"}},
+  {"fn":"evaluateActiveWindow","args":[{"processName":"chrome.exe","windowTitle":"Poll - Google Forms - Google Chrome","exePath":"","isSelf":false,"idleSeconds":0,"timestamp":0},{"$":"preset","with":{"browserKeywords":["google docs"],"blockedKeywords":["docs.google.com/spreadsheets"]}},[]],"has":{"reason":"unlisted"}},
+  {"fn":"evaluateActiveWindow","args":[{"processName":"chrome.exe","windowTitle":"Budget - Google Sheets - Google Chrome","exePath":"","isSelf":false,"idleSeconds":0,"timestamp":0},{"$":"preset","with":{"browserKeywords":["docs.google.com/spreadsheets"]}},[]],"has":{"reason":"allowed"}}
+ ]},
+ {"name":"the network block knows no paths, so it leaves an address that others share","zone":"Europe/Madrid","calls":[
+  {"fn":"extractBlockDomains","args":[["docs.google.com/spreadsheets","https://docs.google.com/forms/u/0/","google slides"]],"want":[]},
+  {"fn":"extractBlockDomains","args":[["docs.google.com","example.com/games"]],"want":["docs.google.com","example.com","www.example.com"]}
  ]}
 ]}

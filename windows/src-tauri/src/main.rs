@@ -167,13 +167,23 @@ fn reset_pet_position(
 }
 
 #[tauri::command]
-fn overlay_action(app: AppHandle, action: String, target: Option<String>) -> Result<(), String> {
+fn overlay_action(
+    app: AppHandle,
+    overlay_state: State<'_, Mutex<OverlayState>>,
+    action: String,
+    target: Option<String>,
+) -> Result<(), String> {
     if action == "open-main" {
         tray::show_main_window(&app);
         return Ok(());
     }
+    let is_ready = action == "ready";
     app.emit_to("main", "overlay-action", OverlayActionEvent { action, target })
-        .map_err(|e| format!("emit overlay-action failed: {e}"))
+        .map_err(|e| format!("emit overlay-action failed: {e}"))?;
+    if is_ready {
+        overlay::page_ready(&app, &overlay_state)?;
+    }
+    Ok(())
 }
 
 #[tauri::command]

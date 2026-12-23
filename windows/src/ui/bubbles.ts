@@ -106,8 +106,8 @@ export async function resetPetPosition(): Promise<void> {
 
 // ---------- The nudge on screen ----------
 
-/** The distraction nudge still on screen, if any (id null when Rust gave none). */
-let openNudge: { id: number | null } | null = null;
+/** The distraction nudge still on screen, if any. */
+let openNudge: { id: number } | null = null;
 
 /** The nudge notification on screen while the pet is hidden (see NudgeToastMemory). */
 export const nudgeToast = new NudgeToastMemory();
@@ -234,14 +234,18 @@ interface SpeakOptions {
   busy?: boolean;
 }
 
-export async function speak(event: BrainEvent, opts: SpeakOptions = {}): Promise<void> {
+/** Returns whether it was shown. It never fails: a bubble must not stop what comes after it. */
+export async function speak(event: BrainEvent, opts: SpeakOptions = {}): Promise<boolean> {
   const pet = currentPet();
-  if (!pet) return;
+  if (!pet) return false;
   const { settings } = app.state;
   const wantsWalk = shouldWalkIn(event.kind, settings.tone, prefersReducedMotion());
   // Presentation, full-screen game or video, lock screen: good news waits, nudges don't walk.
+  const startedAt = app.session?.startedAt;
   const busy =
     opts.busy ?? (!opts.userAsked && needsBusyCheck(event.kind, wantsWalk) ? await isUserBusy() : false);
+  // Stopped while Windows was answering: this was about a session that is over.
+  if (app.session?.startedAt !== startedAt) return false;
   const plan = planBubble(event.kind, busy, opts.userAsked === true);
   if (plan.hold) {
     held = event;
@@ -250,14 +254,14 @@ export async function speak(event: BrainEvent, opts: SpeakOptions = {}): Promise
   if (!plan.show) {
     // A skipped "welcome back" still means the nudge it would have replaced is answered.
     if (event.kind === 'back') answerNudge('back');
-    return;
+    return false;
   }
   // The nudge came as a Windows notification: "welcome back" just takes it away (no pop-out). An
   // Instant Shield notification stays up so the user can read it. Only while the pet is hidden:
   // once it is shown, it says "welcome back" itself.
   if (event.kind === 'back' && !settings.desktopPetEnabled && nudgeToast.isOpen()) {
     answerNudge('back');
-    return;
+    return false;
   }
   const reaction = react(event, settings.lang, { voice: pet.voice, tone: settings.tone });
   const alwaysAllowLabel = prepareLesson(event, reaction.allowTarget);
@@ -289,8 +293,9 @@ export async function speak(event: BrainEvent, opts: SpeakOptions = {}): Promise
   // notification until they answer, pause or stop (or a newer nudge replaces it).
   if (asToast) nudgeToast.shown(tag, event.kind, reaction);
   // Any new bubble replaces the previous one; only a distraction nudge needs closing later.
-  openNudge = event.kind === 'distracted' && !asToast ? { id } : null;
-  if (event.kind === 'pauseReminder') pauseQuestion = { id, asToast };
+  openNudge = event.kind === 'distracted' && id !== null ? { id } : null;
+  const shown = asToast || id !== null;
+  if (event.kind === 'pauseReminder') pauseQuestion = shown ? { id, asToast } : null;
   if (event.kind === 'distracted') {
     setNudge({
       text: reaction.text,
@@ -301,6 +306,7 @@ export async function speak(event: BrainEvent, opts: SpeakOptions = {}): Promise
   } else if (event.kind === 'back' || event.kind === 'done') {
     setNudge(null);
   }
+  return shown;
 }
 
 /** What changed while it waited: the phrases the person has now, and how long the pause lasts already. */

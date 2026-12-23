@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { cleanState } from '../src/shared/clean.ts';
-import { manifestFor } from '../src/shared/pets.ts';
+import { importedPetId, manifestFor } from '../src/shared/pets.ts';
 import { defaultState } from './state.ts';
 import { defaultSettings } from './core.ts';
 
@@ -74,6 +74,21 @@ test('a pet that cannot be drawn is left out, and one from the web never gets in
     customPets: [good, { ...good }, null, { sheetUrl: good.sheetUrl }, { ...good, manifest: { ...good.manifest, id: 'b', rows: {} } }, { ...good, manifest: { ...good.manifest, id: 'c' }, sheetUrl: 'https://example.com/a.png' }],
   }).customPets;
   assert.deepEqual(pets, [good]);
+});
+
+test('two different pets with the same id are both kept, and the one on screen stays', () => {
+  // A version before 0.4 was out could save them like this, and the next start lost the second.
+  const pet = (id: string, picture: string) => ({ manifest: { ...manifestFor('Miso'), id }, sheetUrl: `data:image/png;base64,${picture}`, builtin: false });
+  const next = clean({ customPets: [pet('miso-custom', 'A')] }).customPets[0].manifest;
+  const taken = importedPetId(next, [{ ...pet('miso-custom', 'x'), manifest: { ...next, name: 'Other' } }]);
+  const saved = { settings: { petId: 'miso-custom' }, customPets: [pet('miso-custom', 'A'), pet('miso-custom', 'B'), pet('miso-custom', 'A'), pet(taken, 'C')] };
+  const once = clean(disk(saved));
+  assert.deepEqual(once.customPets.map((p) => p.sheetUrl.at(-1)), ['A', 'B', 'C'], 'the third was the first again');
+  const [a, b, c] = once.customPets;
+  assert.deepEqual([a.manifest.id, c.manifest.id], ['miso-custom', taken], 'who had an id keeps it');
+  assert.ok(![a, c].some((p) => p.manifest.id === b.manifest.id), b.manifest.id);
+  assert.equal(once.settings.petId, 'miso-custom');
+  assert.deepEqual(clean(disk(once)), once, 'the next start changes nothing');
 });
 
 test('a long profile name is never cut in the middle of an emoji', () => {

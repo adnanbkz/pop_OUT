@@ -342,10 +342,45 @@ const damaged = [
   ['goals out of range', [0, -5, 601, 1e9].map((goal) => call('createSession', ['p', 'a', goal, NOW, null], { has: { goalMin: goal > 1 ? 600 : 1 } }))],
 ];
 
+// ---------- one address, several sites ----------
+
+// Google's editors are all at docs.google.com, and only the path says which one it is.
+const editors = { browserKeywords: ['google docs', 'google sheets', 'google slides', 'google forms'], blockedKeywords: [] };
+const editor = (title) => win('chrome.exe', `${title} - Google Chrome`);
+const teach = (lists, entry, as, has) => call('teachPreset', [$('preset', lists), { apps: [], sites: [entry] }, as], { has });
+const googleEditors = [
+  ['an address with its path is that editor and no other', [
+    ...[['spreadsheets', 'google sheets'], ['presentation/d/1', 'google slides'], ['forms/u/0', 'google forms'], ['document?usp=1', 'google docs']].flatMap(([path, name]) =>
+      editors.browserKeywords.flatMap((other) => [
+        call('sameEntry', [`https://docs.google.com/${path}`, other], { want: other === name }),
+        call('sameEntry', [other, `docs.google.com/${path}`], { want: other === name }),
+      ])),
+    // Without one of those paths it is what it always was.
+    ...['docs.google.com', 'docs.google', 'docs.google.com/drawings', 'docs.google.com/formsite'].map((entry) => call('sameEntry', [entry, 'google docs'], { want: true })),
+    call('sameEntry', ['docs.google.com/forms', 'docs.google.com'], { want: false }),
+  ]],
+  ['one of them on a list leaves the others where they are', [
+    teach(editors, 'docs.google.com/spreadsheets', 'block', { browserKeywords: ['google docs', 'google slides', 'google forms'], blockedKeywords: ['docs.google.com/spreadsheets'] }),
+    teach(editors, 'docs.google.com/document', 'block', { browserKeywords: ['google sheets', 'google slides', 'google forms'] }),
+    teach({ browserKeywords: ['docs.google.com/document', 'docs.google.com/forms'] }, 'google forms', 'block', { browserKeywords: ['docs.google.com/document'] }),
+    teach({ blockedKeywords: ['docs.google.com/spreadsheets', 'docs.google.com/document'] }, 'docs.google.com/document', 'allow', { blockedKeywords: ['docs.google.com/spreadsheets'] }),
+    teach({ blockedKeywords: ['docs.google.com/spreadsheets', 'google docs'] }, 'docs.google.com', 'allow', { blockedKeywords: ['docs.google.com/spreadsheets'] }),
+  ]],
+  ['and the windows are told apart', [
+    ...[['Budget - Google Sheets', 'blocked'], ['docs.google.com/spreadsheets/d/1', 'blocked'], ['Notes - Google Docs', 'allowed'], ['docs.google.com/document/d/1', 'allowed'], ['Poll - Google Forms', 'unlisted']].map(([title, reason]) =>
+      call('evaluateActiveWindow', [editor(title), $('preset', { browserKeywords: ['google docs'], blockedKeywords: ['docs.google.com/spreadsheets'] }), []], { has: { reason } })),
+    call('evaluateActiveWindow', [editor('Budget - Google Sheets'), $('preset', { browserKeywords: ['docs.google.com/spreadsheets'] }), []], { has: { reason: 'allowed' } }),
+  ]],
+  ['the network block knows no paths, so it leaves an address that others share', [
+    call('extractBlockDomains', [['docs.google.com/spreadsheets', 'https://docs.google.com/forms/u/0/', 'google slides']], { want: [] }),
+    call('extractBlockDomains', [['docs.google.com', 'example.com/games']], { want: ['docs.google.com', 'example.com', 'www.example.com'] }),
+  ]],
+];
+
 export function newRules() {
   const zone = 'Europe/Madrid';
   const groups = [
-    ['why a window got its verdict', verdicts()], ...unlisted, ...forgotten, ...tones, ...tasks, ['days in a row', chains()], ...checks, ...phones, ...damaged,
+    ['why a window got its verdict', verdicts()], ...unlisted, ...forgotten, ...tones, ...tasks, ['days in a row', chains()], ...checks, ...phones, ...damaged, ...googleEditors,
   ];
   return {
     about: 'The rules of 0.4, written by hand.',

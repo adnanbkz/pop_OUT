@@ -14,6 +14,7 @@ import {
   withCurrentPets,
   validateManifest,
 } from '../src/shared/pets.ts';
+import { cleanState } from '../src/shared/clean.ts';
 import { defaultState } from './state.ts';
 import type { PetManifest, StoredPet } from '../src/shared/types.ts';
 
@@ -60,6 +61,34 @@ test('an imported pet whose name we use now is still there and still chosen', ()
   assert.equal(next.settings.petId, otto.id);
   assert.equal(nube.id, 'nube');
   assert.deepEqual(withCurrentPets(next, ['mofle', 'otto']), next, 'the next start changes nothing');
+});
+
+test('two imported pets never end up with the same id, and the chosen one keeps its own picture', () => {
+  // 0.3.0 took both: the pet.json of one said "miso-custom", and "miso" was not ours yet.
+  const ours = ['mofle', 'miso'];
+  const picture = (id: string, more: Partial<PetManifest> = {}): StoredPet => ({
+    manifest: { ...manifestFor('Miso'), id, ...more },
+    sheetUrl: `data:image/png;base64,${id}`,
+    builtin: false,
+  });
+  // The third one already has the id the first would get next.
+  const code = importedPetId(picture('miso-custom').manifest, [picture('miso-custom', { name: 'Other' })]);
+  const pets = [picture('miso'), picture('miso-custom'), picture(code, { name: 'Another' })];
+  for (const saved of [pets, [...pets].reverse()]) {
+    for (const chosen of saved) {
+      let state = defaultState({ petId: chosen.manifest.id });
+      state.customPets = saved;
+      // Three starts: what one saves is what the next one reads.
+      for (let start = 1; start <= 3; start++) {
+        state = withCurrentPets(cleanState(JSON.parse(JSON.stringify(state)), defaultState(), 0), ours);
+        assert.deepEqual(state.customPets.map((p) => p.sheetUrl), saved.map((p) => p.sheetUrl), `start ${start}: nobody is lost`);
+        const ids = state.customPets.map((p) => p.manifest.id);
+        assert.equal(new Set([...ids, ...ours]).size, ids.length + ours.length, `start ${start}: ${ids}`);
+        const shown = state.customPets.find((p) => p.manifest.id === state.settings.petId);
+        assert.equal(shown?.sheetUrl, chosen.sheetUrl, `start ${start}: still the chosen one`);
+      }
+    }
+  }
 });
 
 test('buildPrompt produces valid 1024x1280 grid instructions with JSON template', () => {

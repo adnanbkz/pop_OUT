@@ -3,7 +3,7 @@
 use crate::js::{is_space, number, trim};
 use crate::matching::sorted_set;
 use crate::raw::Raw;
-use crate::title::{normalize_entry, normalize_process};
+use crate::title::{normalize_entry, normalize_process, shares_its_address};
 use crate::types::{BlockMode, Preset, Session};
 use serde::ser::{Serialize, SerializeStruct, Serializer};
 
@@ -301,7 +301,9 @@ pub fn extract_block_domains(blocked_keywords: &[String]) -> Vec<String> {
             out.extend(known.iter().map(|domain| domain.to_string()));
             continue;
         }
-        if entry.ends_with(".exe") {
+        // Windows blocks a whole address. For Google Sheets that would take Google Docs too, which may
+        // be work, so only its windows are put away, as when it is written "google sheets".
+        if entry.ends_with(".exe") || shares_its_address(&entry) {
             continue;
         }
         let host = entry.split(['/', '?', '#', ':']).next().unwrap_or_default();

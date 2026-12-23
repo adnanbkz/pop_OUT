@@ -122,7 +122,8 @@ pub struct Site {
     /// Its name in nudges and statistics.
     pub label: &'static str,
     pub names: &'static [Name],
-    /// For entries like "youtube.com" and tabs whose title is only the address.
+    /// For entries like "youtube.com" and tabs whose title is only the address. With the first part
+    /// of the path when several sites share the address ("docs.google.com/forms").
     pub domains: &'static [&'static str],
     /// Nobody names an Edge profile after one of these.
     pub is_distraction: bool,
@@ -229,7 +230,7 @@ pub static SITES: &[Site] = &[
             spaced("google 文档", "google文档"),
             spaced("مستندات google", "مستنداتgoogle"),
         ],
-        &["docs.google.com"],
+        &["docs.google.com", "docs.google.com/document"],
     ),
     Site::new(
         "Google Sheets",
@@ -239,7 +240,7 @@ pub static SITES: &[Site] = &[
             spaced("google 表格", "google表格"),
             spaced("جداول بيانات google", "جداولبياناتgoogle"),
         ],
-        &[],
+        &["docs.google.com/spreadsheets"],
     ),
     Site::new(
         "Google Slides",
@@ -249,7 +250,7 @@ pub static SITES: &[Site] = &[
             spaced("google 幻灯片", "google幻灯片"),
             spaced("العروض التقديمية من google", "العروضالتقديميةمنgoogle"),
         ],
-        &[],
+        &["docs.google.com/presentation"],
     ),
     Site::new(
         "Google Forms",
@@ -259,7 +260,7 @@ pub static SITES: &[Site] = &[
             spaced("google 表单", "google表单"),
             spaced("نماذج google", "نماذجgoogle"),
         ],
-        &[],
+        &["docs.google.com/forms"],
     ),
     Site::new(
         "Google Drive",

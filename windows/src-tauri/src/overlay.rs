@@ -147,6 +147,35 @@ pub struct OverlayState {
     pub bubble_height: u32,
     /// The pet came to the top middle of the screen: the bubble is centered under it.
     pub ambush: bool,
+    /// The pet's page said that it can hear. At sign-in on a busy computer the main page is ready
+    /// before it, and sometimes before the pet's window exists.
+    pub page_ready: bool,
+    /// The bubble that waits for that page, with the id it was given.
+    pub waiting: Option<(u64, Value)>,
+}
+
+impl OverlayState {
+    /// Keeps a bubble that nobody would hear yet, and returns its id. None when it can be shown now.
+    pub fn keep_for_page(&mut self, payload: &Value) -> Option<u64> {
+        if self.page_ready {
+            return None;
+        }
+        let show_id = self.bubble.begin_show(false);
+        self.waiting = Some((show_id, payload.clone()));
+        Some(show_id)
+    }
+
+    /// The page can hear now. Returns the bubble that waited, unless it was closed meanwhile.
+    pub fn page_can_hear(&mut self) -> Option<Value> {
+        self.page_ready = true;
+        let (show_id, payload) = self.waiting.take()?;
+        if !self.bubble.open || self.bubble.show_id != show_id {
+            return None;
+        }
+        // The main window knows it by this id, so begin_show has to give it the same one again.
+        self.bubble.show_id -= 1;
+        Some(payload)
+    }
 }
 
 impl Default for OverlayState {
@@ -168,6 +197,8 @@ impl Default for OverlayState {
             door: None,
             bubble_height: 0,
             ambush: false,
+            page_ready: false,
+            waiting: None,
         }
     }
 }
@@ -756,7 +787,8 @@ pub fn fit_bubble(
 }
 
 /// Show a speech bubble and return its id (the overlay passes it back when it closes the
-/// bubble, so a stale close can be told apart from a current one).
+/// bubble, so a stale close can be told apart from a current one). Before the pet's page is ready
+/// it waits: an event sent to a page that is not listening is lost without an error.
 pub fn show_overlay_bubble(
     app: &AppHandle,
     state_lock: &Mutex<OverlayState>,
@@ -773,6 +805,9 @@ pub fn show_overlay_bubble(
         }
         if let Some(size) = payload.get("petSize").and_then(|v| v.as_str()) {
             st.pet_size = size.to_string();
+        }
+        if let Some(show_id) = st.keep_for_page(&payload) {
+            return Ok(show_id);
         }
     }
 
@@ -943,6 +978,18 @@ pub fn show_overlay_bubble(
     Ok(show_id)
 }
 
+/// The pet's page can hear from now on: say what it missed, if it is still worth saying.
+pub fn page_ready(app: &AppHandle, state_lock: &Mutex<OverlayState>) -> Result<(), String> {
+    let waiting = state_lock
+        .lock()
+        .map_err(|_| "overlay state poisoned".to_string())?
+        .page_can_hear();
+    match waiting {
+        Some(payload) => show_overlay_bubble(app, state_lock, payload).map(|_| ()),
+        None => Ok(()),
+    }
+}
+
 pub fn set_expanded(
     app: &AppHandle,
     state_lock: &Mutex<OverlayState>,
@@ -983,6 +1030,7 @@ pub fn dismiss_bubble(
         if !st.bubble.accept_dismiss(show_id, away) {
             return Ok(());
         }
+        st.waiting = None;
         st.ambush = false;
         if st.bubble.walking {
             // Dismissed while still walking in: stop that walk where the pet is now.
@@ -1405,6 +1453,33 @@ mod tests {
             !gate.accept_dismiss(Some(nudge), true),
             "second close is a no-op"
         );
+    }
+
+    #[test]
+    fn a_bubble_waits_for_the_pets_page_and_keeps_its_id() {
+        let mut st = OverlayState::default();
+        let (hello, nudge) = (Value::from("hello"), Value::from("nudge"));
+        let first = st.keep_for_page(&hello).expect("nobody can hear yet");
+        let second = st.keep_for_page(&nudge).expect("nor now");
+        assert_ne!(first, second);
+        // As always, a new bubble takes the place of the one before.
+        assert_eq!(st.page_can_hear(), Some(nudge));
+        // The main window closes it by the id it got when it asked for it.
+        assert_eq!(st.bubble.begin_show(false), second);
+        assert_eq!(st.page_can_hear(), None, "a page that loads again does not say it twice");
+        assert_eq!(st.keep_for_page(&hello), None, "from now on, at once");
+    }
+
+    #[test]
+    fn a_bubble_closed_while_it_waited_is_not_shown() {
+        for by_id in [true, false] {
+            let mut st = OverlayState::default();
+            let id = st.keep_for_page(&Value::from("nudge")).expect("nobody can hear yet");
+            assert!(st.bubble.accept_dismiss(by_id.then_some(id), false));
+            assert_eq!(st.page_can_hear(), None);
+            assert_eq!(st.waiting, None, "what it said is not kept");
+            assert_eq!(st.keep_for_page(&Value::from("news")), None);
+        }
     }
 
     #[test]

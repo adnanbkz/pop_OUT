@@ -485,6 +485,7 @@ drawWith('home', drawHome);
 export function drawCompact(view: HTMLElement, big: () => void): void {
   const session = running();
   const paused = session?.status === 'paused';
+  const over = app.session?.done ? app.session : null;
   player.live(currentPet(), clipFor(session));
   view.className = 'mini';
   swap(
@@ -493,8 +494,10 @@ export function drawCompact(view: HTMLElement, big: () => void): void {
     h(
       'div.grow',
       { 'data-tauri-drag-region': '' },
-      h('strong.num', { id: 'miniTime', 'data-tauri-drag-region': '' }, session ? '' : fmtClock(form.goalMin * 60_000)),
-      h('p.small.cut', { 'data-tauri-drag-region': '' }, session?.task ?? tr('compactReady')),
+      h('strong.num', { id: 'miniTime', 'data-tauri-drag-region': '' }, session ? '' : fmtClock(over ? 0 : form.goalMin * 60_000)),
+      over
+        ? h('p.small.cut', { role: 'status', 'data-tauri-drag-region': '' }, tr('finishAsk', { task: over.task }))
+        : h('p.small.cut', { 'data-tauri-drag-region': '' }, session?.task ?? tr('compactReady')),
     ),
     session && iconButton(paused ? 'play' : 'pause', tr(paused ? 'resume' : 'pause'), () => act('toggle-pause'), 'tiny', { 'data-k': 'pause' }),
     iconButton('large', tr('expand'), big, 'tiny', { 'data-k': 'big' }),

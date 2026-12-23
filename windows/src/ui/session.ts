@@ -5,6 +5,7 @@ import {
   addTask,
   allowTargetInSession,
   checkpointSession,
+  cleanTasks,
   createSession,
   creditTask,
   focusForHistoryMs,
@@ -95,6 +96,7 @@ export async function bankMinutes(at = Date.now()): Promise<void> {
 /** Add an ended session to the diary and to its task, and clear its file. */
 export async function bankSession(s: Session, completed: boolean, at: number): Promise<void> {
   const { state } = app;
+  const oldest = state.history[0]?.date;
   state.history = mergeSessionIntoHistory(state.history, s, completed, at);
   if (s.taskId) {
     const day = localDateKey(at);
@@ -105,6 +107,27 @@ export async function bankSession(s: Session, completed: boolean, at: number): P
   state.lastBankedSessionStart = s.startedAt;
   await persist();
   await writeSession(null);
+  // The day that made room for this one must not stay in the backup copy.
+  if (oldest && state.history[0]?.date !== oldest) await persistForgetting();
+}
+
+/** Takes out the tasks finished more than 7 days ago. True when there were some. */
+function dropOldTasks(): boolean {
+  const { state } = app;
+  const kept = cleanTasks(state.tasks, Date.now());
+  if (kept.length === (state.tasks?.length ?? 0)) return false;
+  state.tasks = kept;
+  return true;
+}
+
+/**
+ * Starting does this too, but pop_OUT can stay open for weeks. So it is done again at moments that
+ * happen anyway (somebody looks at the window, the computer wakes): no timer for it.
+ */
+export async function forgetOldTasks(): Promise<void> {
+  if (!dropOldTasks()) return;
+  draw('home');
+  await persistForgetting();
 }
 
 // ---------- Checking the window in front ----------
@@ -134,7 +157,7 @@ const evaluator = new Evaluator({
   },
   recordAllowed: () => void recordAllowedWindow(),
   enforceShield: (intercept, closeApp) => enforceWindowShield(intercept.processName, closeApp),
-  showEvent: (event) => speak(event),
+  showEvent: async (event) => void (await speak(event)),
   // The user is on track: a distraction nudge goes, a Shield notification stays (see toast.ts).
   closeNudge: () => closeNudge('back'),
 });
@@ -220,13 +243,14 @@ export async function startSession({ task, presetId, goalMin }: Start): Promise<
   if (shieldBusy() || running()) return;
   const now = Date.now();
   const { state } = app;
+  const forgetting = dropOldTasks();
   const added = addTask(state.tasks ?? [], { id: newId(), text: task }, today());
   if (added) state.tasks = added.tasks;
   state.lastPresetId = presetId;
   state.lastGoalMin = goalMin;
   state.recentTasks = rememberTask(state.recentTasks, { task, presetId, goalMin });
   app.ending = null;
-  await persist();
+  await (forgetting ? persistForgetting() : persist());
 
   const preset = state.settings.presets.find((p) => p.id === presetId);
   app.session = createSession(presetId, task, goalMin, now, preset, added?.task.id);
@@ -390,7 +414,12 @@ export function leave(): void {
  * "Delete my diary": the days, the recent tasks, the finished ones and what the running session has
  * gathered until now. What is still to do stays on the list: that is not the past.
  */
-export async function forgetDiary(): Promise<void> {
+export function forgetDiary(): Promise<void> {
+  // A check may be about to file a session that reached its goal: deleted before that, it would be back.
+  return evaluator.between(deleteDiary);
+}
+
+async function deleteDiary(): Promise<void> {
   const { state } = app;
   state.history = [];
   state.recentTasks = [];
@@ -410,13 +439,18 @@ export async function forgetDiary(): Promise<void> {
 // ---------- Tray, shortcuts and answers from outside ----------
 
 let lastTraySync = 0;
+let lastTrayMenu = '';
 
+/** The minutes left can wait. What the menu offers (Pause, Resume or a new start) never does. */
 export function syncTray(force = false): void {
   const now = Date.now();
-  if (!isTauriEnv() || (!force && now - lastTraySync < 15_000)) return;
-  lastTraySync = now;
   const { session, state } = app;
   const live = running();
+  const paused = live?.status === 'paused';
+  const menu = `${live !== null}|${paused}`;
+  if (!isTauriEnv() || (!force && menu === lastTrayMenu && now - lastTraySync < 15_000)) return;
+  lastTraySync = now;
+  lastTrayMenu = menu;
   const recent = live
     ? []
     : (state.recentTasks ?? [])
@@ -428,7 +462,6 @@ export function syncTray(force = false): void {
     const left = live.goalMin * 60_000 - liveFocusedMs(live, now, state.settings.idleMinutes);
     tip = `pop_OUT · ${tr('trayLeft', { min: Math.max(0, Math.ceil(left / 60_000)) })} · ${tr(`status_${live.status}`)}`;
   }
-  const paused = live?.status === 'paused';
   void updateTrayState(tip, lang(), paused, live !== null, nudgeInWindow() !== null, recent, state.settings.hotkeys);
 }
 

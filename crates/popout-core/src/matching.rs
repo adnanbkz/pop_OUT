@@ -4,8 +4,8 @@ use crate::raw::Raw;
 use crate::sites::{app_name, Site, APPS, BROWSERS, NEUTRAL_APPS, SITES};
 use crate::title::{
     clean_browser_title, compact, contains_word, detect_site, domain_name, host_of,
-    is_neutral_tab_title, label_parts, normalize_entry, normalize_process, site_for_entry,
-    title_is_blocked_by, EdgeProfiles, Reserved,
+    is_neutral_tab_title, label_parts, normalize_entry, normalize_process, shares_its_address,
+    site_for_entry, title_is_blocked_by, EdgeProfiles, Reserved,
 };
 use crate::types::{ActiveWindow, Lang, Preset};
 use serde::Serialize;
@@ -572,11 +572,13 @@ fn without(list: &[String], drop: &[String]) -> Vec<String> {
         .collect()
 }
 
-/// The address in an entry ("example.com/games" is on "example.com"). None for a word or an app.
+/// The address in an entry ("example.com/games" is on "example.com"). None for a word or an app, and
+/// for a site that shares its address with others ("docs.google.com/forms"): its title does tell it.
 fn site_host(entry: &str) -> Option<String> {
     let entry = normalize_entry(entry);
     let host = host_of(&entry);
-    (host.contains('.') && !entry.ends_with(".exe")).then(|| host.to_string())
+    let is_address = host.contains('.') && !entry.ends_with(".exe");
+    (is_address && !shares_its_address(&entry)).then(|| host.to_string())
 }
 
 /// The preset with these entries always allowed, or always a distraction. Each one leaves the other
