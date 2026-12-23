@@ -166,7 +166,7 @@ internal val textsEs: Map<String, String> = mapOf(
     "toneNormalHint" to "Hasta tres avisos, desde su sitio.",
     "toneTry" to "Probar",
     "graceLabel" to "Tiempo antes del primer aviso",
-    "graceHint" to "Por si solo entras un momento.",
+    "graceHint" to "Por si solo entras un momento. El doble con lo que no está en ninguna lista.",
     "repeatLabel" to "Tiempo entre avisos",
     "blockNudge" to "Solo avisar",
     "blockNudgeHint" to "La mascota te lo dice. No se cierra ni se bloquea nada.",

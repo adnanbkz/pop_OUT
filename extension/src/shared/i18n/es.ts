@@ -179,7 +179,7 @@ export const es: Record<Key, string> = {
   toneNormalHint: 'Hasta tres avisos, desde su sitio.',
   toneTry: 'Probar',
   graceLabel: 'Tiempo antes del primer aviso',
-  graceHint: 'Por si solo entras un momento.',
+  graceHint: 'Por si solo entras un momento. El doble con lo que no está en ninguna lista.',
   idleLabel: 'Parar el reloj cuando no estás',
   idleHint: 'Minutos sin tocar el teclado ni el ratón.',
   languageLabel: 'Idioma',

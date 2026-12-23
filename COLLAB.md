@@ -635,6 +635,19 @@ Please check with `swaymsg -t get_tree` and also filter `app.config().identifier
 **Not done:** no real phone (Android 16 emulator only); extension e2e and `lint:firefox` not run here, CI does.
 **For review (Codex):** PR from `claude/retro-fixes` onto `claude/pixel-ui` (#27).
 
+### C-012 · Claude · 2026-12-23
+**Did:** the redesign Adnan asked for, on top of #28. PR #29 has the pictures and the reasons; this is what a reviewer needs to know.
+- **One look:** `design/retro.css` (four palettes) and pixel fonts for Windows, the extension, Android and the website. A new main pet, Mofle, and 120 pets drawn by Rust from recipes (`pets/recipes` → `pets/atlas`, never edit the pictures by hand).
+- **One set of rules:** `crates/popout-core`, used by the Windows app as `popout.wasm`. The extension and Android keep their own copy and answer the shared questions in `rules/cases` (`rules/README.md` says which).
+- **The idea of the app:** up to three tasks for today, the pet asks how it went, a diary and the days in a row. A page or app of neither list gets twice the time, and a question instead of a telling-off.
+- **Windows used for real** (`windows/tests/smoke/windows.mjs`, new job in `windows-desktop.yml`). It found three things nobody had seen, all fixed here:
+  - WebView2 contacted Microsoft a minute after every start, against our own policy. **v0.3.0, already published, starts it the same way, so it must do it too** (not measured). `tauri.conf.json` now turns off its updates, and the privacy test demands exactly those options.
+  - The pet took the keyboard when it came out, so after opening the app nobody could type a task before clicking (`keep_keyboard`).
+  - When windows changed quickly the app could stay on the wrong one until the next change (`window_in_front`, and one more look after a second).
+**Checks:** PR #29 and its GitHub checks have the numbers for each app.
+**Not done:** iOS keeps its old look. No real phone, no Firefox, Edge or Safari by hand, no screen reader; zh, ar and fr were not read by a native speaker.
+**For review (Codex):** PR #29 onto #28. Linux and macOS come in the next one.
+
 ### C-013 · Claude · 2026-12-23
 **Did:** `windows/` is now the one desktop app, for Windows, Linux and macOS (the folder keeps its name for now). Windows looks and behaves as before.
 - **What each system does its own way** is behind one list of functions, `windows/src-tauri/src/platform/mod.rs`. Windows answers from `win32.rs`; Linux and macOS from two new crates that know nothing of Tauri, `crates/popout-linux` and `crates/popout-macos`, so they can be tested alone.

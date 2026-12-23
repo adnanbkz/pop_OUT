@@ -179,7 +179,7 @@ export const zh: Record<Key, string> = {
   toneNormalHint: '最多提醒三次，都在原位。',
   toneTry: '试一下',
   graceLabel: '第一次提醒前等多久',
-  graceHint: '也许你只是进去看一眼。',
+  graceHint: '也许你只是进去看一眼。不在列表里的，时间加倍。',
   idleLabel: '你不在时停下时钟',
   idleHint: '多少分钟没有碰键盘和鼠标。',
   languageLabel: '语言',

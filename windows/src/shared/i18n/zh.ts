@@ -251,7 +251,7 @@ export const zh: Record<Key, string> = {
   toneFirmHint: '它会走到屏幕中间来找你。',
   toneTry: '试一下',
   graceLabel: '第一次提醒前等多久',
-  graceHint: '也许你只是进去看一眼。',
+  graceHint: '也许你只是进去看一眼。不在列表里的，时间加倍。',
   repeatLabel: '两次提醒之间隔多久',
   idleLabel: '你不在时停下时钟',
   idleHint: '多少分钟没有碰键盘和鼠标。',

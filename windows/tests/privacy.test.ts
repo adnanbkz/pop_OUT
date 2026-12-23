@@ -137,6 +137,14 @@ function remoteLinks(text: string): string[] {
 const parseCsp = (csp: string): Record<string, string[]> =>
   Object.fromEntries(csp.split(';').map((part) => part.trim().split(/\s+/)).filter(([name]) => name).map(([name, ...sources]) => [name, sources]));
 
+/**
+ * How WebView2, which draws the windows, is started. The first two are Tauri's own, and have to be
+ * repeated because custom ones replace them; one turns off SmartScreen's online checks. The last is
+ * ours: without it, WebView2 asks Microsoft for new parts of itself a minute after every start.
+ */
+const WEBVIEW_ARGS =
+  '--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required --disable-component-update';
+
 /** What the settings of a system open up beyond today's. */
 function configProblems(conf: any, system: System): string[] {
   const problems: string[] = [];
@@ -152,8 +160,7 @@ function configProblems(conf: any, system: System): string[] {
   if (/:\/\//.test(conf.build?.frontendDist ?? '')) problems.push('build.frontendDist');
   for (const window of conf.app?.windows ?? []) {
     if (!/^[\w-]+\.html$/.test(window.url ?? 'index.html')) problems.push(`window ${window.label}: ${window.url}`);
-    // Custom arguments replace Tauri's own, which turn off SmartScreen's online checks in the web view.
-    if (window.additionalBrowserArgs) problems.push(`window ${window.label}: additionalBrowserArgs`);
+    if (window.additionalBrowserArgs !== WEBVIEW_ARGS) problems.push(`window ${window.label}: additionalBrowserArgs`);
   }
   // The updater keeps its server address here. No plugin of this app needs settings.
   for (const name of Object.keys(conf.plugins ?? {})) problems.push(`plugins.${name}`);
@@ -410,6 +417,8 @@ test('the settings guard catches a looser policy, a remote page and an updater',
   assert.deepEqual(change((c) => (c.app.security.dangerousDisableAssetCspModification = true)), ['security.dangerousDisableAssetCspModification']);
   assert.deepEqual(change((c) => (c.build.frontendDist = 'https://example.com')), ['build.frontendDist']);
   assert.deepEqual(change((c) => (c.app.windows[1].url = 'https://example.com')), ['window overlay: https://example.com']);
+  // WebView2 would go back to asking Microsoft for updates.
+  assert.deepEqual(change((c) => delete c.app.windows[0].additionalBrowserArgs), ['window main: additionalBrowserArgs']);
   assert.deepEqual(change((c) => (c.plugins = { updater: { endpoints: ['https://example.com'] } })), ['plugins.updater']);
   assert.deepEqual(change((c) => (c.bundle.createUpdaterArtifacts = true)), ['bundle.createUpdaterArtifacts']);
   assert.deepEqual(change((c) => (c.bundle.windows.webviewInstallMode = { type: 'skip' })), ['bundle.windows.webviewInstallMode']);

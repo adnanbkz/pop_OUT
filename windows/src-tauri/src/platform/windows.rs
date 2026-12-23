@@ -100,6 +100,10 @@ pub fn open_folder(dir: &Path) -> Result<(), String> {
         .map_err(|e| format!("could not open the folder: {e}"))
 }
 
+pub fn keep_keyboard(work: impl FnOnce()) {
+    win32::keep_keyboard(work);
+}
+
 pub fn return_to_work() -> &'static str {
     win32::return_to_work()
 }

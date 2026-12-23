@@ -21,7 +21,8 @@
         "shadow": true,
         "center": true,
         "visible": false,
-        "backgroundThrottling": "disabled"
+        "backgroundThrottling": "disabled",
+        "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required --disable-component-update"
       },
       {
         "label": "overlay",
@@ -38,7 +39,8 @@
         "focus": false,
         "visible": false,
         "acceptFirstMouse": true,
-        "backgroundThrottling": "disabled"
+        "backgroundThrottling": "disabled",
+        "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required --disable-component-update"
       }
     ],
     "security": {

@@ -251,7 +251,7 @@ export const es: Record<Key, string> = {
   toneFirmHint: 'Va a buscarte al centro de la pantalla.',
   toneTry: 'Probar',
   graceLabel: 'Tiempo antes del primer aviso',
-  graceHint: 'Por si solo entras un momento.',
+  graceHint: 'Por si solo entras un momento. El doble con lo que no está en ninguna lista.',
   repeatLabel: 'Tiempo entre avisos',
   idleLabel: 'Parar el reloj cuando no estás',
   idleHint: 'Minutos sin tocar el teclado ni el ratón.',

@@ -245,6 +245,11 @@ pub fn open_folder(dir: &Path) -> Result<(), String> {
     popout_linux::open_folder(dir)
 }
 
+/// The pet's window is one that asks for nothing (see `set_up`), so there is nothing to give back.
+pub fn keep_keyboard(work: impl FnOnce()) {
+    work();
+}
+
 pub fn return_to_work() -> &'static str {
     match popout_linux::go_back() {
         WentBack::Done => "done",

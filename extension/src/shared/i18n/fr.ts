@@ -180,7 +180,7 @@ export const fr: Record<Key, string> = {
   toneNormalHint: 'Jusqu’à trois rappels, depuis sa place.',
   toneTry: 'Essayer',
   graceLabel: 'Temps avant le premier rappel',
-  graceHint: 'Au cas où tu ne fais que passer.',
+  graceHint: 'Au cas où tu ne fais que passer. Le double pour ce qui n’est dans aucune liste.',
   idleLabel: 'Arrêter l’horloge en ton absence',
   idleHint: 'Minutes sans toucher au clavier ni à la souris.',
   languageLabel: 'Langue',

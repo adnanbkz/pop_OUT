@@ -166,7 +166,7 @@ internal val textsEn: Map<String, String> = mapOf(
     "toneNormalHint" to "Up to three reminders, from its place.",
     "toneTry" to "Try it",
     "graceLabel" to "Time before the first reminder",
-    "graceHint" to "In case you only went in for a moment.",
+    "graceHint" to "In case you only went in for a moment. Twice as long for what is on neither list.",
     "repeatLabel" to "Time between reminders",
     "blockNudge" to "Just tell me",
     "blockNudgeHint" to "The pet tells you. Nothing is closed or blocked.",

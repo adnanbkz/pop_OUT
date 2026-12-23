@@ -238,6 +238,11 @@ pub fn open_folder(dir: &Path) -> Result<(), String> {
     popout_macos::open_folder(dir)
 }
 
+/// The pet's window never takes the keyboard on a Mac.
+pub fn keep_keyboard(work: impl FnOnce()) {
+    work();
+}
+
 pub fn return_to_work() -> &'static str {
     match popout_macos::go_back() {
         WentBack::Done => "done",

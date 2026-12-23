@@ -178,7 +178,7 @@ export const en = {
   toneNormalHint: 'Up to three reminders, from its place.',
   toneTry: 'Try it',
   graceLabel: 'Time before the first reminder',
-  graceHint: 'In case you only went in for a moment.',
+  graceHint: 'In case you only went in for a moment. Twice as long for what is on neither list.',
   idleLabel: 'Stop the clock when you are away',
   idleHint: 'Minutes without touching the keyboard or the mouse.',
   languageLabel: 'Language',
