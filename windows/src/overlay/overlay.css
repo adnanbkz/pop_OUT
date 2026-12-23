@@ -800,7 +800,6 @@ body {
 }
 
 /* Retro palette for the pet window too: flat buttons, no neon. */
-:root,
 [data-theme="obsidian"] {
   --bubble-bg: #312c39;
   --bubble-fg: #f1e8d8;
@@ -834,7 +833,7 @@ body {
   --danger: #e0745a;
 }
 
-[data-theme="paper"] { --btn-bg: #0d9488; }
+[data-theme="paper"] { --btn-bg: #0a7a70; }
 [data-theme="butter"] { --btn-bg: #225bff; }
 [data-theme="matcha"] { --btn-bg: #4c5924; }
 

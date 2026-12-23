@@ -37,9 +37,10 @@
 
 /* ---------- Retro palette: no neon, no glow ----------
    The dark themes trade their neon teal, pink and mint for the muted colours of an old console
-   (mustard, brick, olive, cream). The light themes keep their colours (contrast-tested in
-   tests/contrast.test.ts); only the glows and gradients go, below. */
-:root,
+   (mustard, brick, olive, cream). The light themes keep their colours; only the glows and
+   gradients go, below. tests/contrast.test.ts checks every theme with both files loaded.
+   Never set colours on a bare :root here: it ties with [data-theme="paper"] in style.css and,
+   being later, wins, which turns the light themes dark. */
 [data-theme="obsidian"] {
   --bg: #1d1b22;
   --bg-sidebar: #24212a;
@@ -50,7 +51,7 @@
   --bg-input: #17151b;
   --fg: #f1e8d8;
   --fg-soft: #d8cdb9;
-  --muted: #a89d8b;
+  --muted: #aba08e;
   --border: #4a4352;
   --border-strong: #6a6172;
   --accent: #e0b24f;
@@ -63,6 +64,9 @@
   --bad-soft: rgba(224, 106, 76, 0.16);
   --warn: #e0b24f;
   --warn-soft: rgba(224, 178, 79, 0.16);
+  /* Lighter than the fills, so small text reaches 4.5:1 on cards and tinted chips. */
+  --ok-ink: #9ab968;
+  --bad-ink: #f8896c;
 }
 
 [data-theme="forest"] {
@@ -75,7 +79,7 @@
   --bg-input: #151a14;
   --fg: #ebe6d3;
   --fg-soft: #d0cab3;
-  --muted: #a3a48a;
+  --muted: #acad93;
   --border: #45503f;
   --border-strong: #64705b;
   --accent: #b7c46a;
@@ -88,6 +92,8 @@
   --bad-soft: rgba(217, 113, 79, 0.16);
   --warn: #dfb655;
   --warn-soft: rgba(223, 182, 85, 0.16);
+  --ok-ink: #a5c570;
+  --bad-ink: #f4997b;
 }
 
 [data-theme="sakura"] {
@@ -100,7 +106,7 @@
   --bg-input: #1b151a;
   --fg: #f3e6e0;
   --fg-soft: #dccbc4;
-  --muted: #ad9a9c;
+  --muted: #b19fa0;
   --border: #54434f;
   --border-strong: #75616f;
   --accent: #d9918a;
@@ -113,6 +119,15 @@
   --bad-soft: rgba(224, 116, 90, 0.16);
   --warn: #dfb35e;
   --warn-soft: rgba(223, 179, 94, 0.16);
+  --accent-ink: #dea19a;
+  --ok-ink: #a2bb71;
+  --bad-ink: #f79179;
+}
+
+/* Buttons are a flat fill here, so Paper's teal goes a little darker for its white text: 4.5:1 even
+   when hovering brightens the button. */
+[data-theme="paper"] {
+  --accent: #0a7a70;
 }
 
 /* Every theme: no glows, auras or orbs. */
@@ -443,6 +458,13 @@ button[type="submit"]:active,
 .ambient-pills button:hover {
   background: var(--bg-card-hover) !important;
   border-color: var(--fg) !important;
+}
+
+/* style.css picks this text for a coloured fill, which this file replaces: white on white in the
+   light themes. */
+.plus-fab:hover,
+.tb-close:hover {
+  color: var(--fg) !important;
 }
 
 .btn-danger-ghost {
