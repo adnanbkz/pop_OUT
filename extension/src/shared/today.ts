@@ -1,5 +1,5 @@
 // The tasks of the day. Pure functions: a list goes in, a new list comes out.
-// The same file as windows/src/shared/today.ts. A copy, so that each app can be tested on its own
+// The same rules as crates/popout-core/src/today.rs. A copy, so that each app can be tested on its own
 // while both are changing (the shared rules will replace the two).
 // Only what the person typed and the minutes really worked; never a reason, a site or a window title.
 

@@ -1,4 +1,4 @@
-// The diary: what the saved days say, a week at a time. The same rules as windows/src/shared/diary.ts,
+// The diary: what the saved days say, a week at a time. The same rules as crates/popout-core/src/diary.rs,
 // over the totals the extension keeps (no detours by name: it saves none).
 import { dayBefore, dayKey, type Totals } from './stats';
 
