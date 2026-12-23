@@ -14,6 +14,7 @@ import { linesOf, react, type Event } from './shared/brain';
 import {
   alarmPlan,
   bank,
+  endDetour,
   forgetSites,
   isWorkUrl,
   newSession,
@@ -46,8 +47,8 @@ import {
   saveTotals,
   setNote,
 } from './shared/storage';
-import { addTask, creditTask, forgetPast, removeTask, setTaskDone } from './shared/today';
-import type { Command, PopMessage, Session, Settings, Status, TabMessage } from './shared/types';
+import { addTask, creditTask, forgetPast, forgetProfile, removeTask, setTaskDone } from './shared/today';
+import type { Answer, Command, PopMessage, Session, Settings, Status, TabMessage } from './shared/types';
 
 /** The once-a-minute alarm of older versions. Cleared on update. */
 const LEGACY_TICK = 'tick';
@@ -145,6 +146,13 @@ async function evaluateNow(opts: EvalOptions = {}): Promise<void> {
     session.workTab = null;
   }
 
+  // What asks something is good for this moment only: the worker listens to this bubble and no other.
+  const question = pops.find((e) => e.kind === 'distracted' || e.kind === 'pause');
+  if (question && ctx.tabId !== undefined) {
+    const host = question.kind === 'distracted' ? session.currentHost : null;
+    session.bubble = { stamp: `${session.startedAt}-${now}`, tabId: ctx.tabId, host };
+  }
+
   let before: AlarmPlan | null = null;
   if (!opts.resetAlarms) {
     before = alarmPlan(stored);
@@ -157,6 +165,8 @@ async function evaluateNow(opts: EvalOptions = {}): Promise<void> {
     await saveSession(session);
     await updateBadge(session);
   }
+  // A new one in the same tab takes the place of the old one by itself.
+  if (stored.bubble?.tabId !== session.bubble?.tabId) closeBubble(stored.bubble);
   for (const event of pops) {
     // A nudge can offer to say that its site goes with the task, now or always, and to go back to
     // the tab you were working in (unless that's this very tab: you browsed away inside it).
@@ -167,7 +177,7 @@ async function evaluateNow(opts: EvalOptions = {}): Promise<void> {
       goBack: !!work && work.tabId !== ctx.tabId,
       presetName: preset && presetLabel(preset, settings.lang),
     };
-    await pop(settings, ctx, event, event.kind === 'distracted' ? nudge : {});
+    await pop(settings, ctx, event, event.kind === 'distracted' ? nudge : {}, event === question ? session.bubble?.stamp : undefined);
   }
 }
 
@@ -219,6 +229,7 @@ async function endSession(finished = false): Promise<Session | null> {
   await syncAlarms(null, null);
   await saveSession(null);
   await updateBadge(null);
+  closeBubble(stored?.bubble);
   return stored;
 }
 
@@ -280,6 +291,7 @@ async function pop(
   ctx: Pick<Context, 'tabId' | 'windowFocused'>,
   event: Event,
   offers: Offers = {},
+  stamp?: string,
 ): Promise<void> {
   const pet = await getPet(settings.petId).catch(() => null);
   const lines = await linesOf(settings.lang).catch(() => ({}));
@@ -288,7 +300,7 @@ async function pop(
   if (!reaction.text && reaction.kind !== 'news') reaction.text = t(settings.lang, 'homeAstray');
   if (!reaction.text) return;
   const [drawn, font] = await Promise.all([pet && forPage(pet).catch(() => null), lettersForPage()]);
-  const msg: PopMessage = { ...popMessage(event, reaction, settings, offers), pet: drawn, font };
+  const msg: PopMessage = { ...popMessage(event, reaction, settings, offers), pet: drawn, font, stamp };
   // With the browser in the background (a profile can count time spent in other apps), a pet drawn
   // on the page can't be seen. News that is worth interrupting for also goes to a notification.
   const worth = ['done', 'milestone', 'breakOver', 'pause'].includes(event.kind);
@@ -297,6 +309,8 @@ async function pop(
 
 async function draw(tabId: number | undefined, msg: PopMessage, text: string, alsoNotify: boolean): Promise<void> {
   const shown = tabId !== undefined && (await showInTab(tabId, msg));
+  // Things may have changed while it was being drawn, when there was nothing on the page to close yet.
+  if (shown && msg.stamp && (await getSession())?.bubble?.stamp !== msg.stamp) closeBubble({ tabId, stamp: msg.stamp });
   if ((!shown || alsoNotify) && notifyApi) {
     // Can't draw on this page (new tab, browser settings, store pages…), or nobody is
     // looking at it: use a system notification, where the browser has them.
@@ -318,6 +332,13 @@ async function showInTab(tabId: number, msg: PopMessage): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+/** Takes away a bubble whose moment has passed. Not waited for, like drawing it. */
+function closeBubble(bubble: { tabId: number; stamp: string } | undefined): void {
+  if (!bubble) return;
+  const msg: TabMessage = { type: 'close-pet', stamp: bubble.stamp };
+  chrome.tabs.sendMessage(bubble.tabId, msg).catch(() => undefined); // the page, or the tab, is gone
 }
 
 // ---------- toolbar badge ----------
@@ -382,10 +403,12 @@ async function allowHost(cmd: Extract<Command, { type: 'allow-host' }>, sender: 
     }
   }
   await evaluateNow({
-    change: (s) => {
+    change: (s, now) => {
       if (forSession && !s.allowed?.includes(host)) s.allowed = [...(s.allowed ?? []), host];
-      // The user chose to stay here, so no "welcome back" as if they had left the site.
-      s.streakNudges = 0;
+      // It was no detour. The user stays here, so no "welcome back" as if they had left the site.
+      endDetour(s);
+      s.since = now;
+      delete s.welcome;
     },
   });
 }
@@ -430,8 +453,11 @@ async function forgetDiary(): Promise<void> {
   await saveTasks(forgetPast(await getTasks()));
 }
 
-async function handleNow(cmd: Command, sender: chrome.runtime.MessageSender = {}): Promise<void> {
-  if (fromWebPage(sender) && !FROM_BUBBLE.includes(cmd.type)) return;
+async function handleNow(cmd: Answer, sender: chrome.runtime.MessageSender = {}): Promise<void> {
+  if (fromWebPage(sender)) {
+    const now = (await getSession())?.bubble?.stamp;
+    if (!now || cmd.stamp !== now || !FROM_BUBBLE.includes(cmd.type)) return;
+  }
   switch (cmd.type) {
     case 'start':
       await start(cmd);
@@ -486,6 +512,14 @@ async function handleNow(cmd: Command, sender: chrome.runtime.MessageSender = {}
     case 'forget-diary':
       await forgetDiary();
       break;
+    case 'forget-profile': {
+      const tasks = await getTasks();
+      if (tasks.some((t) => t.presetId === cmd.id)) await saveTasks(forgetProfile(tasks, cmd.id));
+      break;
+    }
+    case 'drop-old':
+      await dropOld(Date.now());
+      break;
     case 'back-to-work': {
       const stored = await getSession();
       // Checked again: the tab may have been closed or moved on since the pet offered it.
@@ -531,9 +565,9 @@ async function startupNow(): Promise<void> {
       // Start from a clean slate, so a distracting site restored with the tabs
       // gets a fresh grace period instead of an instant nudge.
       s.status = 'neutral';
-      s.nudgeAt = null;
-      s.strayAt = null;
-      s.streakNudges = 0;
+      endDetour(s);
+      delete s.welcome;
+      delete s.bubble;
       s.checkAt = null;
       // Tab ids start over in a new browser run, so the old work tab's id may now belong to any
       // restored tab. It's set again as soon as you're on an allowed page.
@@ -576,7 +610,7 @@ async function updatedNow(): Promise<void> {
 // ---------- wiring: every listener is registered at top level ----------
 // The essential ones come first, so they exist even if an optional API below is missing.
 
-chrome.runtime.onMessage.addListener((cmd: Command, sender, reply) => {
+chrome.runtime.onMessage.addListener((cmd: Answer, sender, reply) => {
   // The test pop-up only reads settings and draws, so it doesn't need to wait in the session queue.
   const run = cmd.type === 'test-pop' ? handleNow(cmd, sender) : enqueue(() => handleNow(cmd, sender));
   run.then(() => reply({ ok: true }), (e) => reply({ ok: false, error: String(e) }));

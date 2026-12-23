@@ -4,8 +4,8 @@ import { h, icon, iconButton, swap, type IconName } from '../../../windows/src/u
 import type { Key } from '../shared/i18n';
 import { incognitoTipKey } from '../shared/incognito';
 import { getPet, ourPets } from '../shared/petstore';
-import { dropOld, getNote, setNote } from '../shared/storage';
-import { app, openPage, openSettings, tr, type View } from '../ui/app';
+import { getNote, setNote } from '../shared/storage';
+import { app, openPage, openSettings, send, tr, type View } from '../ui/app';
 import { settlePets } from '../ui/pet';
 import { week } from '../ui/week';
 import { counting, during, ended, finished, tick } from './session';
@@ -126,7 +126,7 @@ async function readTab(): Promise<void> {
 }
 
 async function init(): Promise<void> {
-  await dropOld(Date.now());
+  void send({ type: 'drop-old' });
   await openPage(async () => {
     popup.pet = await getPet(app.settings.petId);
     await readTab(); // the status changed: the page may have too

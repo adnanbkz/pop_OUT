@@ -14,7 +14,7 @@ class NudgeRoutingTest {
     private val tiktok = "com.zhiliaoapp.musically"
     private val shield = TickEffect.EnforceAppShield(tiktok, "TikTok", PetEvent.Blocked("TikTok", tiktok))
     private val nudge = TickEffect.Say(
-        PetEvent.Astray("TikTok", tiktok, unlisted = false, reminders = 0, visits = 1, focusedMin = 5, awaySec = 8)
+        PetEvent.Astray("TikTok", tiktok, asks = false, reminders = 0, visits = 1, focusedMin = 5, awaySec = 8)
     )
 
     @Test

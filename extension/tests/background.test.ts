@@ -122,7 +122,9 @@ test('staying distracted escalates, and coming back says welcome back', async ()
   assert.equal(fake.session.status, 'focus');
   assert.equal(fake.bubble?.clip, 'cheer', 'welcome back');
   assert.deepEqual(fake.answers, [], 'good news asks nothing');
-  assert.equal(fake.alarm('nudge'), undefined);
+  await fake.advance(MIN);
+  assert.equal(fake.alarm('nudge'), undefined, 'really back: the detour is over');
+  assert.equal(fake.session.streakNudges, 0);
 });
 
 test('leaving for a new tab past the grace period gives no nudge', async () => {
@@ -164,6 +166,8 @@ test('adding the current site to the preset counts it right away', async () => {
   settings.presets.find((p) => p.id === 'project')!.sites.push('youtube.com');
   await fake.saveSettings(settings);
   assert.equal(fake.session.status, 'focus');
+  await fake.advance(MIN);
+  assert.equal(fake.session.totalNudges, 0);
   assert.equal(fake.alarm('nudge'), undefined);
 });
 
@@ -510,9 +514,20 @@ test('the nudge offers to allow its site, which then counts for this session onl
   assert.equal(fake.session.status, 'distracted', 'the next session starts from the preset again');
 });
 
+test('the time on a site that turned out to be for the task is not time off task', async () => {
+  const fake = await bootBackground({ url: YOUTUBE });
+  await start(fake);
+  await fake.advance(30_000);
+  await fake.sendFromPage({ type: 'allow-host', host: 'youtube.com' });
+  await fake.goTo('https://reddit.com/');
+  await fake.advance(30_000);
+  assert.equal(fake.bubble?.about, 'reddit.com, 30 s off task');
+});
+
 test('a page cannot pick which site gets allowed', async () => {
   const fake = await bootBackground({ url: YOUTUBE });
   await start(fake);
+  await fake.advance(30_000);
   await fake.sendFromPage({ type: 'allow-host', host: 'evil.example' });
   assert.deepEqual(fake.session.allowed, ['youtube.com'], 'the site of the tab, not the name sent');
 });
@@ -520,6 +535,7 @@ test('a page cannot pick which site gets allowed', async () => {
 test('sites allowed for the session are forgotten with the other site names', async () => {
   const fake = await bootBackground({ url: YOUTUBE });
   await start(fake, 1);
+  await fake.advance(30_000);
   await fake.sendFromPage({ type: 'allow-host', host: 'youtube.com' });
   await fake.advance(MIN);
   assert.equal(fake.session.done, true);
@@ -561,7 +577,7 @@ test('"Always goes with" from the nudge changes the profile, only for the site i
   await start(fake);
   const always = { type: 'allow-host', host: 'evil.example', toPreset: true };
   await fake.sendFromPage(always);
-  assert.equal(fake.store.settings, undefined, 'nobody had asked yet: it only counts for this session');
+  assert.equal(fake.store.settings, undefined, 'nobody had asked yet');
   await fake.send({ type: 'stop' });
 
   await start(fake);
@@ -615,6 +631,8 @@ test('a work tab closed since then: "Take me back" does nothing and breaks nothi
   const fake = await bootBackground();
   await start(fake);
   await fake.openTab(YOUTUBE);
+  await fake.advance(30_000);
+  assert.equal(goesBack(fake), true);
   fake.closeTab(1);
   assert.deepEqual(await fake.sendFromPage({ type: 'back-to-work' }), { ok: true });
   assert.deepEqual(fake.log.activated, []);
@@ -899,4 +917,77 @@ test('the test pop-up names a task in the user language', async () => {
   await fake.settle();
   assert.match(fake.bubble!.text, /youtube\.com/);
   assert.doesNotMatch(fake.bubble!.text, /your project/);
+});
+
+// ---------- a bubble only answers for the moment it was drawn for ----------
+
+test('an old pause bubble cannot stop another session, and leaves when its pause ends', async () => {
+  const fake = await bootBackground(); // tab 1
+  await start(fake);
+  await fake.send({ type: 'pause', minutes: null });
+  await fake.advance(15 * MIN);
+  const old = fake.onPage.get(1);
+  assert.equal(old?.kind, 'pause');
+  await fake.openTab(GITHUB);
+  assert.equal(fake.onPage.has(1), true, 'still paused: it stays');
+  await fake.send({ type: 'stop' });
+  assert.equal(fake.onPage.has(1), false, 'its session is over');
+
+  await start(fake);
+  const { startedAt } = fake.session;
+  for (const cmd of [{ type: 'stop' }, { type: 'pause', minutes: 5 }, { type: 'resume' }]) {
+    assert.deepEqual(await fake.sendFromPage(cmd, old), { ok: true });
+    assert.deepEqual([fake.session?.startedAt, fake.session?.status], [startedAt, 'focus'], cmd.type);
+  }
+});
+
+test('the bubble of an earlier pause in the same session is old too', async () => {
+  const fake = await bootBackground();
+  await start(fake);
+  await fake.send({ type: 'pause', minutes: null });
+  await fake.advance(15 * MIN);
+  const old = fake.onPage.get(1);
+  await fake.send({ type: 'resume' });
+  assert.equal(fake.onPage.has(1), false);
+  await fake.send({ type: 'pause', minutes: null });
+  await fake.sendFromPage({ type: 'stop' }, old);
+  assert.equal(fake.session?.status, 'paused');
+
+  await fake.advance(15 * MIN);
+  await fake.sendFromPage({ type: 'stop' });
+  assert.equal(fake.session, undefined, 'the one of now does answer');
+});
+
+test('a reminder leaves its page when you go back to work or on to another site, not for a new tab', async () => {
+  const fake = await bootBackground(); // tab 1: github
+  await start(fake);
+  await fake.openTab(YOUTUBE);
+  await fake.advance(30_000);
+  const old = fake.onPage.get(2);
+  assert.equal(old?.kind, 'nudge');
+  await fake.openTab('chrome://newtab/');
+  assert.equal(fake.onPage.has(2), true);
+  await fake.openTab('https://reddit.com/');
+  assert.equal(fake.onPage.has(2), false);
+  await fake.sendFromPage({ type: 'pause', minutes: 5 }, old);
+  assert.equal(fake.session.status, 'distracted');
+
+  await fake.advance(3 * MIN);
+  assert.equal(fake.onPage.has(4), true);
+  await fake.openTab(GITHUB);
+  assert.equal(fake.onPage.has(4), false);
+});
+
+test('what a session keeps about its bubble goes with it, and with a restart of the browser', async () => {
+  const fake = await bootBackground({ url: YOUTUBE });
+  await start(fake, 1);
+  await fake.advance(30_000);
+  assert.equal(fake.session.bubble.tabId, 1);
+  await fake.restart([YOUTUBE]);
+  assert.equal(fake.session.bubble, undefined);
+  await fake.advance(30_000);
+  await fake.sendFromPage({ type: 'allow-host', host: 'youtube.com' });
+  await fake.advance(MIN);
+  assert.equal(fake.session.done, true);
+  assert.equal(fake.session.bubble, undefined);
 });

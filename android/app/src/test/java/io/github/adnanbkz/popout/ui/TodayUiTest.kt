@@ -115,6 +115,13 @@ class TodayUiTest {
     }
 
     @Test
+    fun justTheClockDoesNotOfferToCutTheNetwork() {
+        // The Study profile has Full Shield, and nobody has allowed the VPN yet.
+        show(session { it.copy(tracking = false) })
+        rule.onNodeWithText("Allow").assertDoesNotExist()
+    }
+
+    @Test
     fun theButtonsOfASessionDoWhatTheySay() {
         show(session())
         press("Pause")

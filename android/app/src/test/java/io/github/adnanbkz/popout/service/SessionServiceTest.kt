@@ -162,8 +162,11 @@ class SessionServiceTest {
     fun anAnswerOnAReminderDoesWhatItSays() {
         val answer = Intent(context, FocusSessionService::class.java).setAction(FocusSessionService.ACTION_ANSWER)
             .putExtra(FocusSessionService.EXTRA_ANSWER, PetAnswer.FIVE_MINUTES.name)
-        val service = Robolectric.buildService(FocusSessionService::class.java, answer).create().startCommand(0, 1)
+        val aboutAnApp = Intent(answer).putExtra(FocusSessionService.EXTRA_PKG, "com.google.android.youtube")
+        val service = Robolectric.buildService(FocusSessionService::class.java, aboutAnApp).create().startCommand(0, 1)
         await { AppRuntime.session.value.breakUntilElapsedMs > 0L }
+        AppRuntime.takeBreak(null)
+        await { AppRuntime.session.value.isPaused }
         val back = Intent(answer).putExtra(FocusSessionService.EXTRA_ANSWER, PetAnswer.CARRY_ON.name)
         service.withIntent(back).startCommand(0, 2)
         await { AppRuntime.session.value.breakUntilElapsedMs == 0L }

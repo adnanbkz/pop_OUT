@@ -245,6 +245,102 @@ fn run_looks(name: &str, file: &Value, report: &mut Report) {
     }
 }
 
+/// One history from start to end, as the app for the computer lives it: it looks when something in
+/// front changes, and when the rules say it is time to look again. The same as `play` in run-cases.mjs.
+fn play(file: &Value, history: &Value) -> Value {
+    let mut caller = Caller::new(&file["zones"][history["zone"].as_str().unwrap()]);
+    let mut settings = file["shared"]["settings"].clone();
+    for (name, value) in history["settings"].as_object().unwrap() {
+        settings[name] = value.clone();
+    }
+    let preset = settings["presets"][0].clone();
+    let start = history["start"].as_f64().unwrap();
+    let mut s = caller.must(
+        "createSession",
+        json!([
+            preset["id"],
+            history["name"],
+            history["goalMin"],
+            start,
+            preset
+        ]),
+    );
+    let (mut says, mut goal) = (Vec::new(), Value::Null);
+    let (mut win, mut away_since) = (Value::Null, None);
+    let mut now = start;
+    let mut look = |caller: &mut Caller, s: &mut Value, win: &mut Value, away: Option<f64>, now| {
+        win["idleSeconds"] = json!(away.map_or(0.0, |since: f64| (now - since) / 1000.0));
+        let out = caller.must("evaluateTick", json!([s, settings, win, now]));
+        *s = out["session"].clone();
+        for event in list(&out, "events") {
+            let at = (now - start) / 1000.0;
+            match event["kind"].as_str() {
+                Some("distracted") => says.push(json!([
+                    at,
+                    if event["soft"] == true {
+                        "asks"
+                    } else {
+                        "tells"
+                    }
+                ])),
+                Some("done") => goal = json!(at),
+                _ => {}
+            }
+        }
+    };
+    let end = [json!([history["end"], "end"])];
+    for moment in list(history, "moments").iter().chain(&end) {
+        let at = start + moment[0].as_f64().unwrap() * 1000.0;
+        loop {
+            let next = caller.must("nextDeadlineMs", json!([s, settings, win, now]));
+            match next["delayMs"].as_f64() {
+                Some(delay) if now + delay < at => now += delay,
+                _ => break,
+            }
+            look(&mut caller, &mut s, &mut win, away_since, now);
+        }
+        if s["done"] == true {
+            break;
+        }
+        now = at;
+        let what = moment[1].as_str().unwrap();
+        if what == "break" {
+            s = caller.must(
+                "pauseSession",
+                json!([s, moment[2], now, settings["idleMinutes"]]),
+            );
+            continue;
+        }
+        if what != "end" {
+            away_since = (what == "nobody").then_some(now);
+        }
+        if let Some(seen) = file["shared"].get(what) {
+            win = seen.clone();
+        }
+        look(&mut caller, &mut s, &mut win, away_since, now);
+    }
+    let focus: Map<String, Value> = s["focusByDay"]
+        .as_object()
+        .into_iter()
+        .flatten()
+        .map(|(day, ms)| (day.clone(), json!(ms.as_f64().unwrap() / 1000.0)))
+        .collect();
+    json!({ "says": says, "focus": focus, "goal": goal })
+}
+
+fn run_histories(name: &str, file: &Value, report: &mut Report) {
+    for history in list(file, "histories") {
+        let got = play(file, history);
+        let want = &history["want"];
+        report.check(
+            text_of(&got) == text_of(want),
+            || format!("{name} › {}", history["name"]),
+            &got,
+            want,
+        );
+    }
+}
+
 /// The only trace the new rules may leave in a walk through listed windows.
 fn plain(session: &Value) -> Value {
     without(session, &json!(["detourBlocked"]))
@@ -425,6 +521,7 @@ fn every_case_gives_the_same_answer() {
         let before = report.count;
         run_groups(&name, &file, &mut report);
         run_looks(&name, &file, &mut report);
+        run_histories(&name, &file, &mut report);
         run_walks(&name, &file, &mut report);
         println!("{name}: {} checks", report.count - before);
     }

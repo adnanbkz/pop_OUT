@@ -73,10 +73,14 @@ function nameCode(name: string): string {
 export function importedPetId(manifest: PetManifest, saved: PetManifest[], ourIds: string[]): string {
   const id = customPetId(manifest.id, ourIds);
   const name = plainName(manifest.name);
-  const ownId = `${id}-${nameCode(name)}`;
-  const again = saved.find((m) => plainName(m.name) === name && (m.id === id || m.id.startsWith(ownId)));
-  if (again) return again.id;
+  const again = saved.find((m) => plainName(m.name) === name && (m.id === id || m.id.startsWith(`${id}-${nameCode(name)}`)));
+  return again?.id ?? freePetId(manifest, saved, ourIds);
+}
 
+/** An id that none of the saved pets has, for a pet that is not one of them, whatever its name is. */
+export function freePetId(manifest: PetManifest, saved: PetManifest[], ourIds: string[]): string {
+  const id = customPetId(manifest.id, ourIds);
+  const ownId = `${id}-${nameCode(manifest.name)}`;
   const taken = new Set(saved.map((m) => m.id));
   if (!taken.has(id)) return id;
   let free = ownId;

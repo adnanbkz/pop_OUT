@@ -84,6 +84,8 @@ class StorageTest {
             .copy(
                 focusedSec = 600,
                 focusCarryMs = 250,
+                // Less than in all: the diary was deleted on the way.
+                focusedByDay = mapOf("2026-12-22" to 90, "2026-12-23" to 30),
                 bootCount = 12,
                 tracking = false,
                 untrackedSec = 30,
@@ -110,6 +112,7 @@ class StorageTest {
                     lastNudgeElapsedMs = 41_000L,
                     pkg = "com.google.android.youtube",
                     counted = true,
+                    asked = true,
                     welcomeDue = true,
                     shieldTries = 1,
                     lastShieldElapsedMs = 39_000L
@@ -127,7 +130,7 @@ class StorageTest {
         val raw = StateCodec.encode(state.copy(runningSession = left, presets = emptyList()))
         assertFalse(raw.contains("com.google.android.youtube"))
         val restored = StateCodec.decode(raw).runningSession!!.detour
-        assertEquals(running.detour.copy(pkg = null, counted = false), restored)
+        assertEquals(running.detour.copy(pkg = null, counted = false, asked = false), restored)
 
         // A pause without an end is still one after a restart.
         val paused = running.copy(breakUntilElapsedMs = FocusSession.OPEN_PAUSE, pauseReminded = true)
@@ -191,7 +194,7 @@ class StorageTest {
         val today = LocalDate.now().toString()
         return StateCodec.defaultState().copy(
             stats = mapOf(today to DailyStat(today, focusedSec = 1500, distractions = mapOf("YouTube" to 3))),
-            lastSessionSummary = SessionSummary("Essay", "code", 1500, 1500, 3, 0, 1L, reachedGoal = true)
+            lastSessionSummary = SessionSummary("Essay", "code", 1500, 1500, 3, 0, System.currentTimeMillis(), reachedGoal = true)
         )
     }
 

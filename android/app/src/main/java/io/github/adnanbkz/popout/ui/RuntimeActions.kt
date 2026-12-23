@@ -4,8 +4,8 @@ import android.content.Context
 import io.github.adnanbkz.popout.core.DisclosureGate
 import io.github.adnanbkz.popout.core.SensitivePermission
 import io.github.adnanbkz.popout.core.SessionHonesty
+import io.github.adnanbkz.popout.core.ShieldPlanner
 import io.github.adnanbkz.popout.core.voice.PetEvent
-import io.github.adnanbkz.popout.model.BlockMode
 import io.github.adnanbkz.popout.model.FinishAnswer
 import io.github.adnanbkz.popout.model.Lang
 import io.github.adnanbkz.popout.model.PetAnswer
@@ -50,9 +50,8 @@ internal class RuntimeActions(
     fun startNow(task: String, minutes: Int) {
         AppRuntime.startFocusSession(context, task, minutes)
         // The session doesn't wait for the answer; the block starts when Android gets it.
-        val preset = AppRuntime.activePreset()
-        val cuts = preset.blockMode == BlockMode.STRICT_SHIELD && (preset.blockApps.isNotEmpty() || preset.blockIps.isNotEmpty())
-        if (cuts && !PermissionsHelper.hasVpnConsent(context)) ask(SensitivePermission.VPN)
+        val cut = ShieldPlanner.cutNow(AppRuntime.session.value, AppRuntime.sessionPreset(), AppRuntime.now().elapsedMs)
+        if (cut != null && !PermissionsHelper.hasVpnConsent(context)) ask(SensitivePermission.VPN)
     }
 
     override fun takeBreak(minutes: Int?) = AppRuntime.takeBreak(minutes)

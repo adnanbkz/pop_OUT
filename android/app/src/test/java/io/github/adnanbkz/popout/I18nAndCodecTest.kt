@@ -231,6 +231,8 @@ class I18nAndCodecTest {
         assertEquals(300, session.focusedSec)
         assertEquals(1, session.detour.nudges)
         assertTrue("that detour went through a distraction", session.detour.listed)
+        assertTrue("and it is in the diary", session.detour.asked)
+        assertEquals("all of it is of the day of its last check", listOf(300), session.focusedByDay.values.toList())
         assertFalse(session.networkOff || session.pauseReminded)
         assertTrue(session.sessionAllowed.isEmpty() && session.timeline.isEmpty())
         // And it is still the same after saving it with this version.

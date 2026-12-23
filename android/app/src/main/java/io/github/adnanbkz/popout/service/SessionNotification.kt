@@ -82,7 +82,7 @@ internal object SessionNotification {
                 NoticeAction.END -> Triple("stop", FocusSessionService.ACTION_END_TAP, 1)
                 NoticeAction.CONFIRM_END -> Triple("tapAgainToStop", FocusSessionService.ACTION_STOP, 6)
             }
-            builder.addAction(0, I18n.t(lang, key), service(context, code, Intent().setAction(order)))
+            builder.addAction(0, I18n.t(lang, key), service(context, code, Intent().setAction(order), session))
         }
         return builder.build()
     }
@@ -92,7 +92,7 @@ internal object SessionNotification {
         context: Context,
         effect: TickEffect,
         message: PetMessage,
-        task: String,
+        session: FocusSession,
         lang: Lang,
         profile: String,
         wayBack: Intent
@@ -101,7 +101,7 @@ internal object SessionNotification {
         val title = when {
             done -> I18n.t(lang, "status_done")
             effect is TickEffect.BreakOver -> I18n.t(lang, "breakIsOver")
-            else -> message.about ?: task.ifBlank { I18n.t(lang, "status_focus") }
+            else -> message.about ?: session.task.ifBlank { I18n.t(lang, "status_focus") }
         }
         val builder = NotificationCompat.Builder(context, FocusSessionService.CHANNEL_NUDGE)
             .setSmallIcon(R.drawable.ic_stat_pet)
@@ -126,7 +126,8 @@ internal object SessionNotification {
             } else {
                 val order = Intent().setAction(FocusSessionService.ACTION_ANSWER)
                     .putExtra(FocusSessionService.EXTRA_ANSWER, answer.name)
-                service(context, 10 + answer.ordinal, order)
+                    .putExtra(FocusSessionService.EXTRA_PKG, message.pkg)
+                service(context, 10 + answer.ordinal, order, session)
             }
             builder.addAction(0, answer.label(lang, profile), pending)
         }
@@ -136,9 +137,12 @@ internal object SessionNotification {
     private fun activity(context: Context, code: Int, intent: Intent): PendingIntent =
         PendingIntent.getActivity(context, code, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
-    private fun service(context: Context, code: Int, order: Intent): PendingIntent =
+    /** The order says which session it is about, so that an old button does nothing in the next one. */
+    private fun service(context: Context, code: Int, order: Intent, session: FocusSession): PendingIntent =
         PendingIntent.getService(
-            context, code, order.setClass(context, FocusSessionService::class.java),
+            context, code,
+            order.setClass(context, FocusSessionService::class.java)
+                .putExtra(FocusSessionService.EXTRA_SESSION, session.startedAtMs),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
 }

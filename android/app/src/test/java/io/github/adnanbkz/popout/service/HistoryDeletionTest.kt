@@ -52,7 +52,7 @@ class HistoryDeletionTest {
         LocalStore(context).save(
             StateCodec.defaultState().copy(
                 stats = mapOf(today to DailyStat(today, focusedSec = 1500, distractions = mapOf("YouTube" to 3))),
-                lastSessionSummary = SessionSummary("Essay", "code", 1500, 1500, 3, 0, 1L, reachedGoal = true),
+                lastSessionSummary = SessionSummary("Essay", "code", 1500, 1500, 3, 0, System.currentTimeMillis(), reachedGoal = true),
                 runningSession = running
             )
         )

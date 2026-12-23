@@ -134,7 +134,7 @@ object AppRuntime {
         brain = Brain(library::linesOf)
         bootCount = ForegroundTracker.bootCount(appCtx)
         windows.refreshPermission(appCtx)
-        val loaded = localStore.load(today())
+        val loaded = localStore.load(today(), now().wallMs)
         // Follow the phone's language (or Android's per-app setting) from the very first screen.
         val synced = loaded.copy(settings = languageSynced(appCtx, loaded.settings), runningSession = null)
         _state.value = synced
@@ -372,10 +372,17 @@ object AppRuntime {
 
     fun profileName(): String = AppCatalog.profileName(sessionPreset(), _state.value.settings.lang)
 
-    /** The person answered the pet, in the app, on its bubble or on a notification. */
-    fun answer(answer: PetAnswer) {
+    /** The person answered the pet, in the app or on its bubble. */
+    fun answer(answer: PetAnswer) = act(answer, stage.message.value?.pkg)
+
+    /** A button of a notification, which asked about the app [pkg]. That may be over by now. */
+    internal fun answerNotice(answer: PetAnswer, pkg: String?) {
+        if (questionIsOver(pkg, _session.value, now().elapsedMs)) appContext?.let { FocusSessionService.clearNudgeNotice(it) }
+        else act(answer, pkg)
+    }
+
+    private fun act(answer: PetAnswer, pkg: String?) {
         val ctx = appContext ?: return
-        val pkg = stage.message.value?.pkg ?: _session.value.detour.pkg
         when (answer) {
             PetAnswer.TAKE_ME_BACK -> {
                 stage.hush()
@@ -451,28 +458,41 @@ object AppRuntime {
     // --- The diary ---
 
     /**
-     * pop_OUT came to the screen: delete days that fell out of the kept focus history. Android can
-     * keep the app's process alive for days, so doing this only at start-up wasn't enough to keep
-     * the promise. Cheap (at most 90 dates to check), and it saves only when a day went.
+     * pop_OUT came to the screen: delete what was kept long enough. Android can keep the app's
+     * process alive for days, so doing this only at start-up wasn't enough to keep the promise.
+     * Cheap (at most 90 dates and the finished tasks to check), and it saves only when something went.
      */
     fun pruneHistory() {
         val date = today()
-        val stats = _state.value.stats
-        if (FocusHistory.pruneStats(stats, date) === stats) return
-        updatePersisted { it.copy(stats = FocusHistory.pruneStats(it.stats, date)) }
+        val nowMs = now().wallMs
+        val before = _state.value
+        if (FocusHistory.withoutExpired(before, date, nowMs) === before) return
+        updatePersisted { FocusHistory.withoutExpired(it, date, nowMs) }
+        if (_state.value.lastSessionSummary == null) forgetFinishedSession()
+    }
+
+    /** A finished session on the screen and the end-of-session notice repeat the last summary (task and minutes). */
+    private fun forgetFinishedSession() {
+        if (_session.value.completedSummary != null) closeSummary()
+        appContext?.let { FocusSessionService.clearDoneNotice(it) }
     }
 
     /**
-     * "Delete my diary". Profiles, pets, settings and tasks still to do stay. [done] is called on
-     * the main thread once the deletion has reached the disk (true) or the write failed (false), so
-     * the screen never says "deleted" while the old file still holds the history.
+     * "Delete my diary". Profiles, pets, settings and tasks still to do stay. A running session goes
+     * on, without what it had so far. [done] is called on the main thread once the deletion has
+     * reached the disk (true) or the write failed (false), so the screen never says "deleted" while
+     * the old file still holds the history.
      */
     fun deleteHistory(done: (Boolean) -> Unit = {}) {
+        val ctx = appContext
+        if (ctx == null || !_session.value.active) return wipeHistory(done)
+        // The time since the last check is part of what it had so far.
+        bankAnd(ctx, FocusEngine::forgetSoFar).invokeOnCompletion { mainScope.launch { wipeHistory(done) } }
+    }
+
+    private fun wipeHistory(done: (Boolean) -> Unit) {
         updatePersisted { FocusHistory.withoutHistory(it) }
-        // A finished session on the screen and the end-of-session notice repeat the last summary
-        // (task and minutes), so they go too. A running session is left alone.
-        if (_session.value.completedSummary != null) closeSummary()
-        appContext?.let { FocusSessionService.clearDoneNotice(it) }
+        forgetFinishedSession()
         val w = writer ?: return done(false)
         w.afterWrites { ok -> mainScope.launch { done(ok) } }
     }
@@ -604,15 +624,23 @@ object AppRuntime {
     }
 
     fun endBreak() {
-        val cur = _session.value
-        if (!cur.active || cur.breakUntilElapsedMs == 0L) return
-        _session.value = FocusEngine.endBreak(cur, now())
-        persistNow()
+        val ctx = appContext ?: return
+        if (!_session.value.active || _session.value.breakUntilElapsedMs == 0L) return
         stage.hush()
-        stage.refresh()
-        appContext?.let {
-            syncNetworkShield(it)
-            FocusSessionService.nudgeWake(it)
+        bankThen(ctx) { cur, window, now ->
+            val st = _state.value
+            FocusEngine.endBreak(
+                session = cur,
+                preset = sessionPreset(st, cur),
+                settings = st.settings,
+                now = now,
+                changes = window.changesSince(cur),
+                tracking = window.tracking,
+                helpers = window.helpers
+            )
+        }.invokeOnCompletion {
+            // The app in front may be a locked one: look at once, not when the break would have ended.
+            mainScope.launch { if (_session.value.active) FocusSessionService.nudgeWake(ctx) }
         }
     }
 
@@ -638,7 +666,7 @@ object AppRuntime {
         val ctx = appContext ?: return
         stage.hush()
         bankAnd(ctx) { session ->
-            if (FocusEngine.countedVisit(session, packageName)) forgetVisit(ctx, packageName)
+            if (FocusEngine.visitInDiary(session, packageName)) forgetVisit(ctx, packageName)
             FocusEngine.allowForSession(session, packageName)
         }
     }
@@ -745,7 +773,7 @@ object AppRuntime {
         val event = result.effects.firstNotNullOfOrNull { eventOf(it) }
         when {
             event != null -> petSays(event)
-            stage.message.value?.isOver(next) == true -> stage.hush()
+            stage.message.value?.isOver(next, now.elapsedMs) == true -> stage.hush()
         }
         if (result.effects.any { it is TickEffect.SessionCompleted }) stage.onSessionCompleted()
         stage.refresh()

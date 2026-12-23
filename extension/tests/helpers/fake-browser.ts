@@ -7,7 +7,7 @@
 import { build } from 'esbuild';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import type { PopMessage } from '../../src/shared/types.ts';
+import type { PopMessage, TabMessage } from '../../src/shared/types.ts';
 import { COPIED } from '../../shared-files.mjs';
 
 type Listener = (...args: any[]) => unknown;
@@ -99,6 +99,8 @@ export class FakeBrowser {
   /** The active tab. Other open tabs (see openTab) wait in `tabs`. */
   tab = { id: 1, url: 'https://github.com/adnanbkz/pop_OUT', active: true, windowId: 1 };
   tabs = new Map<number, FakeBrowser['tab']>([[1, this.tab]]);
+  /** The bubble each tab shows now (one that closes by itself, or by a click, is still here). */
+  onPage = new Map<number, PopMessage & { tabId: number; at: number }>();
   windowFocused = true;
   idleState: 'active' | 'idle' | 'locked' = 'active';
   badge = '';
@@ -109,8 +111,8 @@ export class FakeBrowser {
     writes: 0,
     /** Every storage key read, in order. */
     reads: [] as string[],
-    /** Every pop-up drawn on a page, with the message it got. */
-    injected: [] as (PopMessage & { tabId: number })[],
+    /** Every pop-up drawn on a page, with the message it got and when. */
+    injected: [] as (PopMessage & { tabId: number; at: number })[],
     notified: [] as string[],
     /** Messages sent to tabs that aren't a pop-up, e.g. the keyboard shortcut. */
     tabMessages: [] as { tabId: number; msg: unknown }[],
@@ -182,9 +184,14 @@ export class FakeBrowser {
       },
       tabs: {
         query: async () => [{ ...self.tab }],
-        sendMessage: async (tabId: number, msg: PopMessage | { type: 'focus-pet' }) => {
-          if (msg.type === 'pop') self.log.injected.push({ tabId, ...structuredClone(msg) });
-          else self.log.tabMessages.push({ tabId, msg });
+        sendMessage: async (tabId: number, msg: TabMessage) => {
+          if (msg.type === 'pop') {
+            const shown = { tabId, at: self.now, ...structuredClone(msg) };
+            self.log.injected.push(shown);
+            self.onPage.set(tabId, shown);
+          } else if (msg.type === 'close-pet') {
+            if (self.onPage.get(tabId)?.stamp === msg.stamp) self.onPage.delete(tabId);
+          } else self.log.tabMessages.push({ tabId, msg });
         },
         get: async (tabId: number) => {
           const tab = self.tabs.get(tabId);
@@ -283,9 +290,9 @@ export class FakeBrowser {
   }
 
   /** Send a command like the pet's bubble does, from inside the page open in the current tab. */
-  sendFromPage(cmd: unknown): Promise<{ ok: boolean; error?: string }> {
+  sendFromPage(cmd: object, bubble = this.onPage.get(this.tab.id)): Promise<{ ok: boolean; error?: string }> {
     const sender = { tab: { ...this.tab }, url: this.tab.url };
-    return new Promise((resolve) => this.chrome.runtime.onMessage.fire(cmd, sender, resolve));
+    return new Promise((resolve) => this.chrome.runtime.onMessage.fire({ ...cmd, stamp: bubble?.stamp }, sender, resolve));
   }
 
   /** Switch the active tab to a URL. */

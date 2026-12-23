@@ -2,6 +2,8 @@ package io.github.adnanbkz.popout.data
 
 import io.github.adnanbkz.popout.core.AppCatalog
 import io.github.adnanbkz.popout.core.DayTasks
+import io.github.adnanbkz.popout.core.FocusHistory
+import io.github.adnanbkz.popout.core.PresetRules
 import io.github.adnanbkz.popout.model.AppCategory
 import io.github.adnanbkz.popout.model.AppThemeMode
 import io.github.adnanbkz.popout.model.BlockMode
@@ -29,8 +31,11 @@ import org.json.JSONObject
  */
 object StateCodec {
 
+    /** 2: an app's own entry in a profile decides over the ones that cover it. */
+    private const val VERSION = 2
+
     fun encode(state: PersistedState): String = JSONObject().apply {
-        put("version", 1)
+        put("version", VERSION)
         put("activePresetId", state.activePresetId)
         put("settings", encodeSettings(state.settings))
         put("presets", state.presets.toJson(::encodePreset))
@@ -46,7 +51,9 @@ object StateCodec {
     /** Like [decode], but null when [raw] can't be read at all (a damaged file). */
     fun decodeOrNull(raw: String): PersistedState? = try {
         val root = JSONObject(raw)
+        val older = root.optInt("version", 1) < VERSION
         val presets = root.optJSONArray("presets").mapObjects(::decodePreset).distinctBy { it.id }
+            .map { if (older) PresetRules.withOlderLocks(it) else it }
             .ifEmpty { AppCatalog.defaultPresets() }
         val activePresetId = root.optString("activePresetId").takeIf { id -> presets.any { it.id == id } } ?: presets.first().id
         PersistedState(
@@ -54,7 +61,7 @@ object StateCodec {
             presets = presets,
             activePresetId = activePresetId,
             customPets = root.optJSONArray("customPets").mapObjects(::decodePet),
-            tasks = DayTasks.clean(root.optJSONArray("tasks").mapObjects(::decodeTask), System.currentTimeMillis()),
+            tasks = DayTasks.clean(root.optJSONArray("tasks").mapObjects(::decodeTask)),
             stats = root.optJSONObject("stats").mapFields { day, o -> decodeDay(day, o) },
             lastSessionSummary = root.optJSONObject("lastSessionSummary")?.let { decodeSummary(it, activePresetId) },
             runningSession = root.optJSONObject("runningSession")?.let(::decodeSession)
@@ -193,16 +200,13 @@ object StateCodec {
         put("distractions", JSONObject().apply { d.distractions.forEach { (app, n) -> put(app, n) } })
     }
 
-    private fun decodeDay(day: String, o: JSONObject): DailyStat {
-        val counts = o.optJSONObject("distractions")
-        return DailyStat(
-            dateKey = day,
-            focusedSec = o.optInt("focusedSec", 0).coerceAtLeast(0),
-            sessionsCompleted = o.optInt("sessionsCompleted", 0).coerceAtLeast(0),
-            distractions = counts?.keys()?.asSequence()?.associateWith { counts.optInt(it, 0) }?.filterValues { it > 0 }.orEmpty(),
-            blocks = o.optInt("blocks", 0).coerceAtLeast(0)
-        )
-    }
+    private fun decodeDay(day: String, o: JSONObject) = DailyStat(
+        dateKey = day,
+        focusedSec = o.optInt("focusedSec", 0).coerceAtLeast(0),
+        sessionsCompleted = o.optInt("sessionsCompleted", 0).coerceAtLeast(0),
+        distractions = o.optJSONObject("distractions")?.counts()?.filterValues { it > 0 }.orEmpty(),
+        blocks = o.optInt("blocks", 0).coerceAtLeast(0)
+    )
 
     private fun encodeSummary(s: SessionSummary) = JSONObject().apply {
         put("task", s.task)
@@ -255,6 +259,7 @@ object StateCodec {
         put("startedAtMs", s.startedAtMs)
         put("focusedSec", s.focusedSec)
         put("focusCarryMs", s.focusCarryMs)
+        put("focusedByDay", JSONObject().apply { s.focusedByDay.forEach { (day, sec) -> put(day, sec) } })
         put("lastTickElapsedMs", s.lastTickElapsedMs)
         put("lastTickWallMs", s.lastTickWallMs)
         put("bootCount", s.bootCount)
@@ -281,16 +286,21 @@ object StateCodec {
     private fun decodeSession(o: JSONObject): FocusSession? {
         val durationSec = o.optInt("durationSec", 0)
         if (durationSec <= 0) return null
+        val focusedSec = o.optInt("focusedSec", 0).coerceIn(0, durationSec)
+        val lastTickWallMs = o.optLong("lastTickWallMs", 0L)
         return FocusSession(
             active = true,
             task = o.optString("task"),
             presetId = o.optString("presetId", "code"),
             durationSec = durationSec,
             startedAtMs = o.optLong("startedAtMs", 0L),
-            focusedSec = o.optInt("focusedSec", 0).coerceIn(0, durationSec),
+            focusedSec = focusedSec,
             focusCarryMs = o.optInt("focusCarryMs", 0).coerceIn(0, 999),
+            // Before this field existed, all of it went to the day of the last check.
+            focusedByDay = (o.optJSONObject("focusedByDay")?.counts() ?: mapOf(FocusHistory.dateKeyFor(lastTickWallMs) to focusedSec))
+                .filterValues { it > 0 },
             lastTickElapsedMs = o.optLong("lastTickElapsedMs", 0L),
-            lastTickWallMs = o.optLong("lastTickWallMs", 0L),
+            lastTickWallMs = lastTickWallMs,
             bootCount = o.optInt("bootCount", -1),
             tracking = o.optBoolean("tracking", true),
             untrackedSec = o.optInt("untrackedSec", 0).coerceAtLeast(0),
@@ -324,6 +334,7 @@ object StateCodec {
         d.lastNudgeElapsedMs?.let { put("lastNudgeElapsedMs", it) }
         put("inFront", inFront)
         put("counted", inFront && d.counted)
+        put("asked", inFront && d.asked)
         put("welcomeDue", d.welcomeDue)
         put("shieldTries", d.shieldTries)
         d.lastShieldElapsedMs?.let { put("lastShieldElapsedMs", it) }
@@ -340,6 +351,8 @@ object StateCodec {
             lastNudgeElapsedMs = o.longOrNull("lastNudgeElapsedMs"),
             pkg = currentPkg.takeIf { o.optBoolean("inFront", false) },
             counted = o.optBoolean("counted", false),
+            // Before this field existed, every visit that was counted was in the diary.
+            asked = o.optBoolean("asked", o.optBoolean("counted", false)),
             welcomeDue = o.optBoolean("welcomeDue", false),
             shieldTries = o.optInt("shieldTries", 0).coerceAtLeast(0),
             lastShieldElapsedMs = o.longOrNull("lastShieldElapsedMs")
@@ -348,6 +361,8 @@ object StateCodec {
 
     private fun JSONObject.stringOrNull(key: String): String? =
         if (has(key) && !isNull(key)) optString(key).takeIf { it.isNotEmpty() } else null
+
+    private fun JSONObject.counts(): Map<String, Int> = keys().asSequence().associateWith { optInt(it, 0) }
 
     private fun JSONObject.longOrNull(key: String): Long? = (opt(key) as? Number)?.toLong()
 

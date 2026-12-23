@@ -4,9 +4,9 @@ import { presetLabel } from '../shared/i18n';
 import { isBrokenPattern, normalizePattern } from '../shared/match';
 import { slug } from '../shared/pets';
 import { defaultBlocked, DISTRACTORS, WORK_SITES, withoutSite, withSite, type Side } from '../shared/presets';
-import { getNote, getTasks, saveTasks, setNote } from '../shared/storage';
+import { getNote, setNote } from '../shared/storage';
 import type { Preset } from '../shared/types';
-import { app, change, lang, tr } from '../ui/app';
+import { app, change, lang, send, tr } from '../ui/app';
 
 const NAME_LENGTH = 40;
 
@@ -175,10 +175,7 @@ function newProfile(): void {
 /** The id of a profile holds its name, so nothing may keep it: not the last one used, not the tasks. */
 async function forgetPreset(id: string): Promise<void> {
   if ((await getNote('lastPreset')) === id) await setNote('lastPreset', undefined);
-  const tasks = await getTasks();
-  if (tasks.some((task) => task.presetId === id)) {
-    await saveTasks(tasks.map(({ presetId, ...task }) => (presetId === id || !presetId ? task : { ...task, presetId })));
-  }
+  await send({ type: 'forget-profile', id });
 }
 
 function deleteProfile(preset: Preset): void {

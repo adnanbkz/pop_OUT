@@ -7,7 +7,7 @@
 // with a fake clock in a few milliseconds.
 import type { Event } from './brain';
 import { bestMatch, hostOf, isFileUrl, isNeutralUrl, matchesAny } from './match';
-import { dayKey } from './stats';
+import { splitAcrossDays } from './stats';
 import type { Preset, PresetRules, Session, Settings, Status, Tone } from './types';
 
 /** Browsers don't fire an alarm sooner than 30 s after it is set (Chrome 120+ for published extensions). */
@@ -16,8 +16,10 @@ export const MIN_ALARM_MS = 30_000;
 export const LATE_MARGIN_MS = 30_000;
 /** While you stay on a distracting site, the pet comes back this often. */
 export const RENUDGE_MS = 2 * 60_000;
-/** On a page of neither list the pet waits this many times longer, and asks. The same in every app. */
+/** A detour only through pages of neither list gets this many times longer, and a question. As in every app. */
 export const UNLISTED_GRACE = 2;
+/** This much work ends a detour. Less is a blink: the reminders already said still count. As in every app. */
+export const BACK_ON_TRACK_MS = 20_000;
 /** After this many nudges in one detour the pet lets you be. */
 export const MAX_NUDGES: Record<Tone, number> = { soft: 2, normal: 3 };
 /** A pause without an end: after this long the pet asks, once, if you want to carry on. */
@@ -146,13 +148,52 @@ export function creditableMs(session: Session, now: number): number {
   return gap <= latest ? gap : due;
 }
 
-/** Add the time earned since the last check to the session, and to the day it was earned on. */
+/** Add the time earned since the last check to the session, up to its goal, and to the days it was earned on. */
 export function bank(session: Session, now: number): void {
-  const ms = creditableMs(session, now);
-  if (!ms) return;
-  const day = dayKey(now);
+  const ms = Math.min(creditableMs(session, now), session.goalMin * 60_000 - session.focusedMs);
+  if (ms <= 0) return;
   session.focusedMs += ms;
-  session.focusByDay = { ...session.focusByDay, [day]: (session.focusByDay?.[day] ?? 0) + ms };
+  session.focusByDay = { ...session.focusByDay };
+  for (const [day, part] of splitAcrossDays(session.lastTick, ms)) {
+    session.focusByDay[day] = (session.focusByDay[day] ?? 0) + part;
+  }
+}
+
+/** Time off task in this detour. A new tab, or a moment of work in the middle, is not part of it. */
+export function driftMs(session: Session, now: number): number {
+  return (session.driftMs ?? 0) + (session.status === 'distracted' ? Math.max(0, now - session.since) : 0);
+}
+
+/** The next distraction starts from nothing: all the time before the first reminder, and all the reminders. */
+export function endDetour(session: Session): void {
+  delete session.driftMs;
+  delete session.workMs;
+  delete session.listed;
+  delete session.nudgedAt;
+  session.streakNudges = 0;
+  session.nudgeAt = null;
+}
+
+/** Counts what has just passed, before `status` begins. Enough work, a break or nobody there end the detour. */
+function followDetour(s: Session, status: Status, now: number): void {
+  if (s.status === 'distracted') {
+    // The nudge alarm could not ring, so the computer slept: that is not time off task.
+    const slept = s.nudgeAt != null && now > s.nudgeAt + LATE_MARGIN_MS;
+    if (slept || status !== 'distracted') s.driftMs = driftMs(s, slept ? s.nudgeAt! : now);
+    if (slept) s.since = now;
+  }
+  if (s.driftMs === undefined && !s.streakNudges) return;
+  const workMs = (s.workMs ?? 0) + (s.status === 'focus' ? now - s.since : 0);
+  if (workMs >= BACK_ON_TRACK_MS || status === 'idle' || status === 'paused') endDetour(s);
+  else if (s.status === 'focus' && status !== 'focus') s.workMs = workMs;
+}
+
+/** When the pet should speak in this detour, or null if it has already said all it had to. */
+function nudgeDue(s: Session, settings: Settings, now: number): number | null {
+  if (s.streakNudges >= maxNudges(settings.tone)) return null;
+  // Without nudgedAt an older version saved it: the reminder it had already planned stays where it is.
+  if (s.streakNudges > 0) return s.nudgedAt === undefined ? (s.nudgeAt ?? now + RENUDGE_MS) : s.nudgedAt + RENUDGE_MS;
+  return now + settings.graceSeconds * 1000 * (s.listed ? 1 : UNLISTED_GRACE) - driftMs(s, now);
 }
 
 /**
@@ -188,6 +229,12 @@ export function withAllowed(rules: PresetRules | undefined, session: Session): S
   return rules && session.allowed?.length ? { ...rules, allowed: session.allowed } : rules;
 }
 
+/** The bubble on some page still says what is true. A new tab changes nothing, as with the detour. */
+function bubbleHolds({ bubble, status, currentHost }: Session): boolean {
+  if (bubble?.host == null) return status === 'paused';
+  return status === 'neutral' || (status === 'distracted' && currentHost === bubble.host);
+}
+
 /** Bring the session up to date with what the user is doing now. */
 export function step(prev: Session, settings: Settings, ctx: Context, now: number): StepResult {
   const s = structuredClone(prev);
@@ -212,6 +259,7 @@ export function step(prev: Session, settings: Settings, ctx: Context, now: numbe
   const status = decideStatus(s, allowedNow, ctx, now);
   const prevStatus = s.status;
   const host = status === 'distracted' ? hostOf(ctx.url) : '';
+  followDetour(s, status, now);
   // lastTick only matters while focused; leaving it alone otherwise means a tab switch
   // while paused or away changes nothing, so nothing is written to storage.
   if (prevStatus === 'focus' || status === 'focus') s.lastTick = now;
@@ -224,33 +272,28 @@ export function step(prev: Session, settings: Settings, ctx: Context, now: numbe
     const ask = mustAsk(ctx.url, allowedNow);
     if (ask) s.asking = true;
     else delete s.asking;
-    s.strayAt ??= now;
-    // One grace period per detour. Hopping to another distracting site, or through a new tab,
-    // keeps the pending nudge instead of starting the countdown again. After a few nudges the pet
-    // lets you be: nothing more is planned until you have been back at work.
-    const grace = settings.graceSeconds * 1000;
-    if (s.nudgeAt == null) {
-      if (s.streakNudges < maxNudges(settings.tone)) {
-        s.nudgeAt = now + Math.max(MIN_ALARM_MS, grace * (ask ? UNLISTED_GRACE : 1));
-      }
-    } else if (!ask && s.streakNudges === 0) {
-      // It began on a page of neither list, with more time, and has reached one that distracts.
-      s.nudgeAt = Math.min(s.nudgeAt, Math.max(now + MIN_ALARM_MS, s.strayAt + grace));
-    }
+    delete s.workMs;
+    if (!ask) s.listed = true;
+    // No alarm can be set for sooner than 30 s from now. When less is left, the one already set is
+    // kept if it is nearer to the right moment: going from page to page must not put it off for ever.
+    const due = nudgeDue(s, settings, now);
+    const soonest = now + MIN_ALARM_MS;
+    const set = Math.min(s.nudgeAt ?? soonest, soonest);
+    if (due === null || due >= soonest) s.nudgeAt = due;
+    else s.nudgeAt = due - Math.max(set, now) <= soonest - due ? set : soonest;
   } else if (status !== 'neutral') {
-    // Back on track, away or paused: the streak is over.
-    if (status === 'focus' && prevStatus !== 'focus' && s.streakNudges > 0) {
+    // Said once for each reminder, however short the visit to the work is.
+    if (status === 'focus' && prevStatus !== 'focus' && s.welcome) {
       pops.push({ kind: 'back', task: s.task, leftMin: Math.ceil((goalMs - s.focusedMs) / 60_000) });
       s.comebacks = (s.comebacks ?? 0) + 1;
     }
-    s.nudgeAt = null;
-    s.strayAt = null;
-    s.streakNudges = 0;
+    delete s.welcome;
   }
   if (status !== 'distracted') delete s.asking;
   // A new tab or browser page ("neutral") keeps the detour and its pending nudge as they are.
   s.status = status;
   s.currentHost = host;
+  if (s.bubble && !bubbleHolds(s)) delete s.bubble;
   // Remember where you work, so a nudge can take you back there. Only while you're looking at
   // it: with the browser in the background, the active tab isn't the work (your editor is).
   if (status === 'focus' && ctx.windowFocused && ctx.tabId !== undefined) {
@@ -267,10 +310,10 @@ export function step(prev: Session, settings: Settings, ctx: Context, now: numbe
   if (s.focusedMs >= goalMs) {
     Object.assign(s, forgetSites(s));
     s.workTab = null;
+    delete s.bubble;
     s.done = true;
     s.focusedMs = goalMs;
-    s.nudgeAt = null;
-    s.strayAt = null;
+    endDetour(s);
     s.pausedUntil = null;
     pops.push({ kind: 'done', task: s.task, goalMin: s.goalMin });
   } else if (status === 'focus') {
@@ -315,11 +358,13 @@ export function nudgeStep(prev: Session, now: number, tone: Tone = 'normal'): { 
     streakNudges: s.streakNudges,
     visits: s.distractions[s.currentHost] ?? 1,
     focusedMin: Math.floor(s.focusedMs / 60_000),
-    awayMs: s.strayAt == null ? 0 : now - s.strayAt,
-    ask: s.asking === true,
+    awayMs: driftMs(s, now),
+    ask: tone === 'soft' || (s.streakNudges === 0 && !s.listed),
   };
   s.streakNudges += 1;
   s.totalNudges += 1;
+  s.nudgedAt = now;
+  s.welcome = true;
   s.nudgeAt = s.streakNudges < maxNudges(tone) ? now + RENUDGE_MS : null;
   return { session: s, pop };
 }

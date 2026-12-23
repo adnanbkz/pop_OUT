@@ -4,10 +4,11 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { bootBackground } from './helpers/fake-browser.ts';
 import { loadSource } from './helpers/load-source.ts';
 
 const { daysInARow, weekOf } = await loadSource<typeof import('../src/shared/diary.ts')>('src/shared/diary.ts');
-const { dayBefore, dayKey } = await loadSource<typeof import('../src/shared/stats.ts')>('src/shared/stats.ts');
+const { dayBefore, dayKey, splitAcrossDays } = await loadSource<typeof import('../src/shared/stats.ts')>('src/shared/stats.ts');
 const today = await loadSource<typeof import('../src/shared/today.ts')>('src/shared/today.ts');
 type Totals = import('../src/shared/stats.ts').Totals;
 
@@ -49,6 +50,7 @@ const RULES: Record<string, (...args: any[]) => unknown> = {
   cleanTasks: today.cleanTasks,
   localDateKey: dayKey,
   localDateKeyDaysAgo: dayBefore,
+  splitAcrossDays,
   daysInARow: (days, now) => daysInARow(totals(days), now),
   weekOf: (days, now, weeksAgo, firstDay) => weekOf(totals(days), now, weeksAgo, firstDay).days.map((d) => [d.date, d.minutes, d.when]),
 };
@@ -59,14 +61,22 @@ const inCommon = (fn: string, want: any) => (fn === 'weekOf' ? want.days.map((d:
 /** As it travels between the apps: a field without a value is a field that is not there. */
 const plain = (value: unknown) => (value === undefined ? undefined : JSON.parse(JSON.stringify(value)));
 
-function inZone(zone: string, work: () => void): void {
+/** The computer's time zone from now on. Returns how to put it back. */
+function setZone(zone: string): () => void {
   const before = process.env.TZ;
   process.env.TZ = zone;
+  return () => {
+    if (before === undefined) delete process.env.TZ;
+    else process.env.TZ = before;
+  };
+}
+
+function inZone(zone: string, work: () => void): void {
+  const back = setZone(zone);
   try {
     work();
   } finally {
-    if (before === undefined) delete process.env.TZ;
-    else process.env.TZ = before;
+    back();
   }
 }
 
@@ -102,3 +112,78 @@ test('every rule in common was really asked something', () => {
   assert.ok(all > 1000, `only ${all} questions`);
   for (const fn of Object.keys(RULES)) assert.ok((checked.get(fn) ?? 0) > 0, `no case for ${fn}`);
 });
+
+// ---------- whole sessions ----------
+
+interface History {
+  name: string;
+  zone: string;
+  start: number;
+  goalMin: number;
+  settings: Record<string, unknown>;
+  moments: Array<[at: number, what: string, minutes?: number]>;
+  end: number;
+  /** How far a browser may be from the library here, in seconds, and why. */
+  browser?: { early?: number; late?: number; focus?: number; why: string };
+  want: { says: Array<[at: number, how: string]>; focus: Record<string, number>; goal: number | null };
+}
+
+const PAGES: Record<string, string> = {
+  work: 'https://work.example/',
+  distracts: 'https://distracts.example/',
+  neither: 'https://neither.example/',
+  neutral: 'chrome://newtab/',
+};
+
+/** The real background script lives the history in the fake browser, whose alarms ring after 30 s or more. */
+async function live(h: History, shared: Record<string, any>): Promise<History['want']> {
+  const { graceSeconds, idleMinutes, tone } = { ...shared.settings, ...h.settings };
+  const browser = await bootBackground({ url: PAGES[h.moments[0][1]] });
+  browser.now = h.start;
+  const profile = { id: 'p', name: 'P', emoji: '', sites: ['work.example'], blocked: ['distracts.example'], askUnlisted: true, countOutsideBrowser: false };
+  await browser.saveSettings({ lang: 'en', petId: 'pip', theme: 'auto', tone, presets: [profile], graceSeconds, idleMinutes });
+  await browser.send({ type: 'start', presetId: 'p', task: h.name, goalMin: h.goalMin });
+  const until = (seconds: number) => browser.advance(h.start + seconds * 1000 - browser.now);
+  for (const [i, [at, what, minutes]] of h.moments.entries()) {
+    await until(at);
+    const next = h.moments[i + 1]?.[0] ?? h.end;
+    if (what === 'break') await browser.send({ type: 'pause', minutes });
+    else if (what !== 'nobody') {
+      if (browser.idleState !== 'active') await browser.setIdle('active');
+      await browser.goTo(PAGES[what]);
+    } else if (at + idleMinutes * 60 < next) {
+      // The browser only says that nobody is there after the minutes chosen in Settings.
+      await until(at + idleMinutes * 60);
+      await browser.setIdle('idle');
+    }
+  }
+  await until(h.end);
+  await browser.goTo(browser.tab.url); // one last look, to count up to here
+  const seconds = (ms: number) => (ms - h.start) / 1000;
+  const said = browser.log.injected.map((m) => ({ ...m, at: seconds(m.at) }));
+  return {
+    says: said.filter((m) => m.kind === 'nudge' || m.kind === 'ask').map((m) => [m.at, m.kind === 'ask' ? 'asks' : 'tells']),
+    focus: Object.fromEntries(Object.entries(browser.session.focusByDay ?? {}).map(([day, ms]) => [day, (ms as number) / 1000])),
+    goal: said.find((m) => m.clip === 'celebrate')?.at ?? null,
+  };
+}
+
+const HISTORIES = JSON.parse(readFileSync(new URL('../../rules/cases/histories.json', import.meta.url), 'utf8'));
+for (const h of HISTORIES.histories as History[]) {
+  test(`shared history: ${h.name}`, async () => {
+    const back = setZone(h.zone);
+    try {
+      const got = await live(h, HISTORIES.shared);
+      const { early = 0, late = 0, focus = 0 } = h.browser ?? {};
+      const inTime = (at: number | null, want: number | null) => (at === null || want === null ? at === want : at >= want - early && at <= want + late);
+      const text = `got ${JSON.stringify(got)}, want ${JSON.stringify(h.want)}`;
+      assert.deepEqual(got.says.map(([, how]) => how), h.want.says.map(([, how]) => how), text);
+      assert.ok(got.says.every(([at], i) => inTime(at, h.want.says[i][0])), text);
+      assert.ok(inTime(got.goal, h.want.goal), text);
+      assert.deepEqual(Object.keys(got.focus), Object.keys(h.want.focus), text);
+      for (const [day, seconds] of Object.entries(h.want.focus)) assert.ok(Math.abs(got.focus[day] - seconds) <= focus, text);
+    } finally {
+      back();
+    }
+  });
+}

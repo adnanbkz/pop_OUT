@@ -68,6 +68,7 @@ class ShieldPlanTest {
     fun fullShieldCutsOnlyWhileTheUserIsMeantToFocus() {
         assertEquals(NetworkCut(strict.blockApps, strict.blockIps), ShieldPlanner.cutNow(running, strict, 0L))
         assertNull(ShieldPlanner.cutNow(running.copy(active = false), strict, 0L))
+        assertNull("just the clock", ShieldPlanner.cutNow(running.copy(tracking = false), strict, 0L))
         assertNull(ShieldPlanner.cutNow(running, strict.copy(blockMode = BlockMode.SOFT_APP), 0L))
         assertNull(ShieldPlanner.cutNow(running, strict.copy(blockApps = emptyList(), blockIps = emptyList()), 0L))
 
@@ -85,6 +86,12 @@ class ShieldPlanTest {
         // Allowing a distraction that isn't blocked changes nothing.
         val other = FocusEngine.allowOnce(running, "com.google.android.youtube")
         assertEquals(NetworkCut(strict.blockApps, strict.blockIps), ShieldPlanner.cutNow(other, strict, 0L))
+        // A group typed by hand locked it: the same, its addresses don't stay cut.
+        val group = strict.copy(blockApps = listOf("com.king"))
+        assertNull(ShieldPlanner.cutNow(FocusEngine.allowOnce(running, "com.king.candycrushsaga"), group, 0L))
+        // WhatsApp Business has a lock of its own, so allowing it leaves WhatsApp without connection.
+        val both = strict.copy(blockApps = listOf("com.whatsapp", "com.whatsapp.w4b"))
+        assertEquals(listOf("com.whatsapp"), ShieldPlanner.cutNow(FocusEngine.allowOnce(running, "com.whatsapp.w4b"), both, 0L)?.apps)
     }
 
     private val allInstalled: (String) -> Boolean = { true }

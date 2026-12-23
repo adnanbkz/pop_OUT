@@ -13,6 +13,8 @@ import io.github.adnanbkz.popout.model.Detour
 import io.github.adnanbkz.popout.model.FinishAnswer
 import io.github.adnanbkz.popout.model.Settings
 import io.github.adnanbkz.popout.model.StretchKind
+import java.time.LocalDate
+import java.time.ZoneId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -443,7 +445,7 @@ class FocusEngineTest {
             assertTrue(soon.effects.isEmpty())
             val later = FocusEngine.evaluateTick(soon.session, preset, settings, pkg, null, true, at(16_000L))
             val said = later.effects.filterIsInstance<TickEffect.Say>().single().event as PetEvent.Astray
-            assertTrue("the pet asks, it doesn't tell", said.unlisted)
+            assertTrue("the pet asks, it doesn't tell", said.asks)
         }
 
         // Back on an allowed app the timer moves again, split exactly at the switch.
@@ -497,6 +499,39 @@ class FocusEngineTest {
         assertEquals(AppCategory.UNLISTED, FocusEngine.classifyPackage("com.obsidianentertainment.game", p, null))
     }
 
+    // --- The day the minutes belong to ---
+
+    @Test
+    fun minutesGoToTheDayTheyWereWorkedIn() {
+        val midnight = LocalDate.of(2027, 1, 19).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        fun point(sec: Int) = TimePoint(midnight + sec * 1_000L, 1_000_000L + sec * 1_000L)
+        val monday = "2027-01-18"
+        val tuesday = "2027-01-19"
+
+        // 40 s before midnight at work, YouTube from 10 s before to 20 s after, then work again.
+        val start = FocusEngine.startSession("Code", preset.id, durationMin = 1, now = point(-40))
+        val r = FocusEngine.evaluateTick(
+            start, preset, settings, null, null, true, point(30),
+            changes = listOf(ForegroundChange(youtube, midnight - 10_000L), ForegroundChange(github, midnight + 20_000L))
+        )
+        assertEquals(mapOf(monday to 30, tuesday to 10), r.addedByDay)
+        assertEquals(40, r.addedFocusedSec)
+
+        // What goes past the goal is nobody's.
+        val done = FocusEngine.evaluateTick(r.session, preset, settings, null, null, true, point(90))
+        assertEquals(mapOf(tuesday to 20), done.addedByDay)
+        assertEquals(mapOf(monday to 30, tuesday to 30), done.session.focusedByDay)
+        assertEquals(60, done.session.completedSummary!!.focusedSec)
+    }
+
+    @Test
+    fun aSecondUnderWayAtMidnightIsCountedOnce() {
+        val midnight = LocalDate.of(2027, 1, 19).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val start = FocusEngine.startSession("Code", preset.id, durationMin = 25, now = TimePoint(midnight - 1_500L, 0L))
+        val r = FocusEngine.evaluateTick(start, preset, settings, null, null, true, TimePoint(midnight + 1_500L, 3_000L))
+        assertEquals(mapOf("2027-01-18" to 1, "2027-01-19" to 2), r.addedByDay)
+    }
+
     // --- A pause without an end ---
 
     @Test
@@ -532,7 +567,7 @@ class FocusEngineTest {
         assertEquals(listOf(15L to PetEvent.PauseReminder(15)), said)
         // After that nothing is due: only the person can move things on.
         assertEquals(FocusEngine.NO_DEADLINE, FocusEngine.nextWakeDelayMs(s, preset, settings, 40 * minute))
-        assertFalse(FocusEngine.endBreak(s, at(41 * minute)).isOnBreak(41 * minute))
+        assertFalse(FocusEngine.endBreak(s, preset, settings, at(41 * minute)).session.isOnBreak(41 * minute))
     }
 
     // --- What the person answers ---

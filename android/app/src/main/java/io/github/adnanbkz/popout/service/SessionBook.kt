@@ -13,7 +13,7 @@ internal object SessionBook {
 
     fun enter(state: PersistedState, result: TickResult, now: TimePoint): PersistedState {
         val ended = !result.session.active
-        if (result.addedFocusedSec == 0 && result.effects.isEmpty() && !ended) return state
+        if (result.addedByDay.isEmpty() && result.effects.isEmpty() && !ended) return state
         val summary = result.session.completedSummary.takeIf { ended }
         val taskId = summary?.taskId
         val day = FocusHistory.dateKeyFor(now.wallMs)
@@ -23,10 +23,8 @@ internal object SessionBook {
             tasks = if (summary == null || taskId == null) {
                 state.tasks
             } else {
-                val focusedMs = summary.focusedSec * 1_000L
-                // A session that began last night can't have more of today than today has had.
-                val today = focusedMs.coerceAtMost(FocusHistory.msSinceMidnight(now.wallMs))
-                DayTasks.credit(state.tasks, taskId, focusedMs, summary.presetId, summary.goalSec / 60, day, today)
+                val todayMs = (result.session.focusedByDay[day] ?: 0) * 1_000L
+                DayTasks.credit(state.tasks, taskId, summary.focusedSec * 1_000L, summary.presetId, summary.goalSec / 60, day, todayMs)
             }
         )
     }
@@ -41,5 +39,5 @@ internal object SessionBook {
             is TickEffect.SessionCompleted -> FocusHistory.recordSessionCompleted(stats, day)
             is TickEffect.Say, is TickEffect.EnforceAppShield, is TickEffect.BreakOver -> stats
         }
-    }.let { if (result.addedFocusedSec > 0) FocusHistory.addFocusToStats(it, day, result.addedFocusedSec) else it }
+    }.let { result.addedByDay.entries.fold(it) { stats, (day, sec) -> FocusHistory.addFocusToStats(stats, day, sec) } }
 }

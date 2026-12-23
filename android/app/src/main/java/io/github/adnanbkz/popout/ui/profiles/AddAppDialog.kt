@@ -24,7 +24,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.adnanbkz.popout.core.AppCatalog
-import io.github.adnanbkz.popout.core.FocusEngine
 import io.github.adnanbkz.popout.model.InstalledAppInfo
 import io.github.adnanbkz.popout.ui.kit.AppIcon
 import io.github.adnanbkz.popout.ui.kit.Field
@@ -42,7 +41,7 @@ import io.github.adnanbkz.popout.ui.kit.tr
 internal fun AddAppDialog(
     title: String,
     installed: List<InstalledAppInfo>?,
-    already: List<String>,
+    already: (String) -> Boolean,
     onClose: () -> Unit,
     onAdd: (String) -> Unit
 ) {
@@ -72,11 +71,11 @@ internal fun AddAppDialog(
     }
 }
 
-private fun LazyListScope.section(title: String, apps: List<InstalledAppInfo>, already: List<String>, onAdd: (String) -> Unit) {
+private fun LazyListScope.section(title: String, apps: List<InstalledAppInfo>, already: (String) -> Boolean, onAdd: (String) -> Unit) {
     if (apps.isEmpty()) return
     item(key = title) { Title(title, Modifier.padding(top = 8.dp, bottom = 4.dp), style = Retro.letters.heading) }
     items(apps, key = { it.packageName }) { app ->
-        AppChoice(app, added = already.any { FocusEngine.covers(it, app.packageName) }) { onAdd(app.packageName) }
+        AppChoice(app, added = already(app.packageName)) { onAdd(app.packageName) }
     }
 }
 

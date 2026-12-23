@@ -2,6 +2,7 @@ package io.github.adnanbkz.popout
 
 import io.github.adnanbkz.popout.model.AppCategory
 import io.github.adnanbkz.popout.model.FocusSession
+import io.github.adnanbkz.popout.model.PetAnswer
 import io.github.adnanbkz.popout.model.PetMessage
 import io.github.adnanbkz.popout.service.BubblePlacement
 import io.github.adnanbkz.popout.service.BubbleSide
@@ -87,6 +88,7 @@ class OverlayLogicTest {
     fun aQuestionAboutAnAppGoesAwayWithTheApp() {
         val asks = PetMessage(text = "Files?", clip = "ask", pkg = "com.example.files")
         fun at(category: AppCategory, pkg: String?) = FocusSession(active = true, currentCategory = category, currentPkg = pkg)
+        fun PetMessage.isOver(session: FocusSession) = isOver(session, 1_000L)
         assertFalse(asks.isOver(at(AppCategory.UNLISTED, "com.example.files")))
         assertTrue(asks.isOver(at(AppCategory.UNLISTED, "com.example.contacts")))
         assertTrue(asks.isOver(at(AppCategory.ALLOW, "com.example.editor")))
@@ -95,5 +97,17 @@ class OverlayLogicTest {
         assertFalse(asks.isOver(at(AppCategory.NEUTRAL, "com.android.launcher")))
         // What isn't about an app isn't taken away.
         assertFalse(PetMessage(text = "Half way!", clip = "happy").isOver(at(AppCategory.ALLOW, "com.example.editor")))
+        // On a break nobody asks about apps.
+        assertTrue(asks.isOver(at(AppCategory.UNLISTED, "com.example.files").copy(breakUntilElapsedMs = 2_000L)))
+    }
+
+    @Test
+    fun theQuestionAboutAPauseGoesAwayWithThePauseAndTheMenuStays() {
+        val asks = PetMessage("Still there?", "peek", answers = setOf(PetAnswer.CARRY_ON, PetAnswer.STAY_PAUSED, PetAnswer.STOP))
+        val menu = PetMessage("Hello", "wave", answers = setOf(PetAnswer.OPEN_APP, PetAnswer.BREAK, PetAnswer.HIDE_PET))
+        val session = FocusSession(active = true)
+        assertFalse(asks.isOver(session.copy(breakUntilElapsedMs = FocusSession.OPEN_PAUSE), 1_000L))
+        assertTrue(asks.isOver(session, 1_000L))
+        assertFalse(menu.isOver(session, 1_000L))
     }
 }

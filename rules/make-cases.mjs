@@ -11,9 +11,10 @@
 // Needs Node 24 or later, which runs .ts files directly. The same input always writes the same
 // files: the random walks use a fixed seed.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { historyFile } from './histories.mjs';
 import { callLibrary } from './library.mjs';
 import { newRules } from './new-cases.mjs';
-import { canonical, digest, fill, lineOf, walk } from './run-cases.mjs';
+import { canonical, digest, fill, lineOf, play, walk } from './run-cases.mjs';
 import { clockChanges, inZone } from './zones.mjs';
 
 const MINUTE = 60_000;
@@ -501,6 +502,14 @@ function sessions() {
   });
 }
 
+// ---------- short whole sessions ----------
+
+function histories() {
+  const file = historyFile();
+  for (const h of file.histories) h.want = inZone(h.zone, () => play(callLibrary, file.shared, h));
+  return file;
+}
+
 // ---------- long random sessions ----------
 
 const WALKS = 200;
@@ -593,14 +602,14 @@ function format(file) {
       const groups = value.map(({ [key]: list, ...rest }) => ` ${flat(rest).slice(0, -1)},"${key}":${lines(list, '  ')}}`);
       return `"${name}":[\n${groups.join(',\n')}\n]`;
     }
-    if (name === 'walks') return `"walks":${lines(value, ' ')}`;
+    if (name === 'walks' || name === 'histories') return `"${name}":${lines(value, ' ')}`;
     if (name === 'shared' || name === 'zones') return `"${name}":{\n${Object.entries(value).map(([n, v]) => ` ${flat(n)}:${flat(v)}`).join(',\n')}\n}`;
     return `${flat(name)}:${flat(value)}`;
   });
   return `{${parts.join(',\n')}}\n`;
 }
 
-const files = { calendar, looks, lists, shield, bubbles, statistics, tasks, sessions, walks, 'windows-tests': windowsTests, 'new-rules': newRules };
+const files = { calendar, looks, lists, shield, bubbles, statistics, tasks, sessions, histories, walks, 'windows-tests': windowsTests, 'new-rules': newRules };
 mkdirSync(folder, { recursive: true });
 let total = 0;
 let old = 0;

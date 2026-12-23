@@ -75,10 +75,17 @@ export interface Session {
   asking?: boolean;
   /** How many times each distracting host was visited this session. */
   distractions: Record<string, number>;
-  /** When this detour started (ms), kept through a new tab. Null while there is none. */
-  strayAt?: number | null;
-  /** Nudges shown during this detour. */
+  /** Time off task in this detour, up to the last time something else was in front (see driftMs). */
+  driftMs?: number;
+  /** Work since the last distraction. With 20 s of it the detour is over. */
+  workMs?: number;
+  /** This detour has touched a site of the "distracts me" list. */
+  listed?: boolean;
+  /** Nudges shown during this detour, and when the last one was (ms). */
   streakNudges: number;
+  nudgedAt?: number;
+  /** The pet has nudged and still has to say "welcome back". */
+  welcome?: boolean;
   totalNudges: number;
   /** Times you came back to work after a nudge. Optional: older sessions don't have it. */
   comebacks?: number;
@@ -95,7 +102,7 @@ export interface Session {
    * Optional because sessions saved by older versions don't have it.
    */
   preset?: PresetRules;
-  /** When the pet is due to pop out (ms). Set while distracted, kept through a new tab. */
+  /** When the pet is due to pop out (ms). Set while distracted, kept through a new tab or a moment of work. */
   nudgeAt?: number | null;
   /** When the timer is next checked (ms): the next minute, milestone or goal. Set only while focused. */
   checkAt?: number | null;
@@ -109,6 +116,8 @@ export interface Session {
    * Not its window: a tab can be dragged to another one, so the window is read when it's needed.
    */
   workTab?: { tabId: number } | null;
+  /** The bubble that waits for an answer: which one, in which tab, and the site it is about (null: the pause). */
+  bubble?: { stamp: string; tabId: number; host: string | null };
   /** The diary was deleted during this session: what it had by then is not added when it ends. */
   forgotten?: { focusedMs: number; nudges: number; comebacks: number };
 }
@@ -166,7 +175,14 @@ export type Command =
   | { type: 'task-add'; text: string }
   | { type: 'task-done'; id: string; done: boolean }
   | { type: 'task-remove'; id: string }
-  | { type: 'forget-diary' };
+  | { type: 'forget-diary' }
+  /** A profile was deleted: no task keeps its id, which holds its name. */
+  | { type: 'forget-profile'; id: string }
+  /** Days and finished tasks past their time go. Asked for when the popup opens. */
+  | { type: 'drop-old' };
+
+/** What a bubble sends: its answer, and which bubble it is. An old one is not listened to. */
+export type Answer = Command & { stamp?: string };
 
 /** nudge: you strayed. ask: is this for the task? pause: still paused? news: nothing to answer. */
 export type BubbleKind = 'nudge' | 'ask' | 'pause' | 'news';
@@ -215,6 +231,8 @@ export interface PopMessage {
   lang: Lang;
   closeLabel: string;
   buttons: PopButton[];
+  /** The session and the moment it was drawn for, when it asks something. */
+  stamp?: string;
   /** Colours for a light and for a dark system. The same ones when the person chose a place. */
   colors: { light: BubbleColors; dark: BubbleColors };
   /** The pixel letters (woff2) in base64, or empty: then the page's system letters are used. */
@@ -224,4 +242,4 @@ export interface PopMessage {
 }
 
 /** Every message the background sends to a tab. "focus-pet" is the keyboard shortcut. */
-export type TabMessage = PopMessage | { type: 'focus-pet' };
+export type TabMessage = PopMessage | { type: 'focus-pet' } | { type: 'close-pet'; stamp: string };

@@ -108,6 +108,53 @@ export function walk(call, file, w, tone, onStep) {
   };
 }
 
+/**
+ * One history from start to end, as the app for the computer lives it: it looks when something in front
+ * changes, and when the rules say it is time to look again. All the times it gives are seconds from the start.
+ */
+export function play(call, shared, { name, start, goalMin, settings: chosen, moments, end }) {
+  const settings = { ...shared.settings, ...chosen };
+  const [preset] = settings.presets;
+  const seconds = (ms) => (ms - start) / 1000;
+  const says = [];
+  let goal = null;
+  let win = null;
+  let awaySince = null;
+  let now = start;
+  let s = call('createSession', [preset.id, name, goalMin, start, preset]);
+  const look = () => {
+    win = { ...win, idleSeconds: awaySince === null ? 0 : (now - awaySince) / 1000 };
+    const out = call('evaluateTick', [s, settings, win, now]);
+    s = out.session;
+    for (const { kind, soft } of out.events) {
+      if (kind === 'distracted') says.push([seconds(now), soft ? 'asks' : 'tells']);
+      if (kind === 'done') goal = seconds(now);
+    }
+  };
+  for (const [after, what, minutes] of [...moments, [end, 'end']]) {
+    const at = start + after * 1000;
+    for (;;) {
+      const next = call('nextDeadlineMs', [s, settings, win, now]);
+      if (!next || now + next.delayMs >= at) break;
+      now += next.delayMs;
+      look();
+    }
+    if (s.done) break;
+    now = at;
+    if (what === 'break') {
+      s = call('pauseSession', [s, minutes, now, settings.idleMinutes]);
+      continue;
+    }
+    if (what !== 'end') {
+      awaySince = what === 'nobody' ? now : null;
+      win = shared[what] ?? win;
+    }
+    look();
+  }
+  const focus = Object.fromEntries(Object.entries(s.focusByDay ?? {}).map(([day, ms]) => [day, ms / 1000]));
+  return { says, focus, goal };
+}
+
 /** Runs every case. `newCaller()` gives a `call` with an empty memory. Returns {count, failures}. */
 export function runCases(newCaller, files = readCases()) {
   let count = 0;
@@ -144,6 +191,13 @@ export function runCases(newCaller, files = readCases()) {
         const got = lineOf(call('evaluateActiveWindow', [win, preset, group.tempAllowed]), call('cleanBrowserTitle', [windowTitle]));
         if (got !== want) fail(`${file.name} › ${group.name} › ${i + 1} ${processName} ${windowTitle}`, got, want);
       });
+    }
+    for (const h of file.histories ?? []) {
+      const call = newCaller();
+      call('setZone', [file.zones[h.zone]]);
+      count += 1;
+      const got = play(call, file.shared, h);
+      if (canonical(got) !== canonical(h.want)) fail(`${file.name} › ${h.name}`, got, h.want);
     }
     for (const w of file.walks ?? []) {
       // Through listed windows only, the rules of 0.4 must not change anything.

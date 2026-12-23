@@ -23,11 +23,11 @@ class LocalStore internal constructor(private val dir: File) {
     private val customPetsDir: File get() = customPetsRoot.apply { mkdirs() }
 
     /**
-     * Reads the saved state, deleting days older than [FocusHistory.HISTORY_DAYS] days and pet
-     * pictures that no pet points to.
+     * Reads the saved state, deleting what was kept long enough (see [FocusHistory.withoutExpired])
+     * and pet pictures that no pet points to.
      */
     @Synchronized
-    fun load(today: LocalDate = LocalDate.now()): PersistedState {
+    fun load(today: LocalDate = LocalDate.now(), nowMs: Long = System.currentTimeMillis()): PersistedState {
         if (!stateFile.exists()) {
             // Nothing was ever saved, so no pet can point to a picture.
             removeUnusedPetPictures(emptyList())
@@ -41,10 +41,10 @@ class LocalStore internal constructor(private val dir: File) {
         // Unreadable: start fresh, but don't guess which pictures are unused.
         if (loaded == null) return StateCodec.defaultState()
         removeUnusedPetPictures(loaded.customPets)
-        val pruned = FocusHistory.pruneStats(loaded.stats, today)
-        if (pruned === loaded.stats) return loaded
-        // Write it back right away so the old days are gone from the disk too.
-        return loaded.copy(stats = pruned).also { save(it) }
+        val kept = FocusHistory.withoutExpired(loaded, today, nowMs)
+        // Write it back right away so that what went is gone from the disk too.
+        if (kept !== loaded) save(kept)
+        return kept
     }
 
     /**

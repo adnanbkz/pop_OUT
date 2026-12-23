@@ -106,14 +106,14 @@ fun ProfilesScreen(state: PersistedState, preset: Preset, canDelete: Boolean, pe
             },
             onNo = close
         )
-        Asking.GOOD_APP -> AddAppDialog(tr("addGoodTitle", "name" to name), installed, preset.allowApps, onClose = close) { pkg ->
+        Asking.GOOD_APP -> AddAppDialog(tr("addGoodTitle", "name" to name), installed, { PresetRules.isGood(preset, it) }, onClose = close) { pkg ->
             edit { PresetRules.withGoodApp(it, pkg) }
         }
         Asking.BAD_APP -> AddAppDialog(
             tr("addBadTitle", "name" to name),
             // Android itself needs these, so the engine never treats them as a distraction.
             installed?.filterNot { ShieldValidator.isProtectedPackage(it.packageName) },
-            PresetRules.badApps(preset), onClose = close
+            { PresetRules.isBad(preset, it) }, onClose = close
         ) { pkg -> edit { PresetRules.withBadApp(it, pkg) } }
         null -> Unit
     }

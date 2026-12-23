@@ -88,12 +88,12 @@ class SessionNotificationTest {
     }
 
     private fun reminder(message: PetMessage, effect: TickEffect) = SessionNotification.reminder(
-        context, effect, message, task = "Essay", lang = Lang.EN, profile = "Code", wayBack = Intent("back to work")
+        context, effect, message, session = running.copy(startedAtMs = 77L), lang = Lang.EN, profile = "Code", wayBack = Intent("back to work")
     )
 
     @Test
     fun aReminderCarriesTheAnswersOfThePet() {
-        val event = PetEvent.Astray("YouTube", "com.google.android.youtube", unlisted = false, reminders = 0, visits = 1, focusedMin = 5, awaySec = 9)
+        val event = PetEvent.Astray("YouTube", "com.google.android.youtube", asks = false, reminders = 0, visits = 1, focusedMin = 5, awaySec = 9)
         val question = PetMessage(
             text = "Shall we go back?", clip = "tap", about = "YouTube, 9 s off task", pkg = event.pkg,
             answers = setOf(PetAnswer.TAKE_ME_BACK, PetAnswer.FIVE_MINUTES, PetAnswer.FOR_THE_TASK, PetAnswer.ALWAYS_ALLOW)
@@ -109,6 +109,9 @@ class SessionNotificationTest {
         val five = shadowOf(NotificationCompat.getAction(n, 1)!!.actionIntent)
         assertTrue(five.isServiceIntent)
         assertEquals(PetAnswer.FIVE_MINUTES.name, five.savedIntent.getStringExtra(FocusSessionService.EXTRA_ANSWER))
+        // It says what it was about: by the time it is tapped, that may be over.
+        assertEquals("com.google.android.youtube", five.savedIntent.getStringExtra(FocusSessionService.EXTRA_PKG))
+        assertEquals(77L, five.savedIntent.getLongExtra(FocusSessionService.EXTRA_SESSION, 0L))
     }
 
     @Test

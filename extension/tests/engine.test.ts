@@ -130,13 +130,67 @@ test('the nudge only fires when due and while still distracted', () => {
   assert.equal(none.session.streakNudges, 1, 'kept, so coming back still gets a welcome');
 });
 
-test('coming back after a nudge says welcome back and ends the streak', () => {
+test('coming back after a nudge says welcome back once, and twenty seconds of work end the streak', () => {
   let s = step(focusedSession(), settings, onYoutube, T0).session;
   s = nudgeStep(s, T0 + 30_000).session;
   const back = step(s, settings, onGithub, T0 + 40_000);
   assert.deepEqual(back.pops.map((p) => p.kind), ['back']);
-  assert.equal(back.session.streakNudges, 0);
-  assert.equal(back.session.nudgeAt, null);
+  assert.equal(back.session.comebacks, 1);
+
+  const blink = step(back.session, settings, onYoutube, T0 + 41_000).session;
+  assert.equal(blink.streakNudges, 1, 'one second of work is not coming back');
+  assert.equal(blink.nudgeAt, T0 + 30_000 + 2 * MIN, 'the next reminder is where it was');
+  const again = step(blink, settings, onGithub, T0 + 45_000);
+  assert.deepEqual([again.pops, again.session.comebacks], [[], 1], 'and it is not welcomed twice');
+
+  const worked = step(back.session, settings, onYoutube, T0 + 60_000).session;
+  assert.equal(worked.streakNudges, 0);
+  assert.equal(worked.nudgeAt, T0 + 90_000, 'all the time before the first reminder');
+});
+
+test('a session of an older version saved in the middle of a detour goes on, and is still welcomed back', async () => {
+  const { cleanSession } = await loadSource<typeof import('../src/shared/clean.ts')>('src/shared/clean.ts');
+  const { driftMs, workMs, listed, nudgedAt, welcome, ...rest } = nudgeStep(step(focusedSession(), settings, onYoutube, T0).session, T0 + 30_000).session;
+  const old = cleanSession({ ...rest, strayAt: T0 }, T0 + 40_000)!;
+  assert.equal(old.streakNudges, 1);
+  const still = step(old, settings, onYoutube, T0 + 40_000).session;
+  assert.equal(still.nudgeAt, T0 + 30_000 + 2 * MIN, 'the next reminder is still when it was going to be');
+  assert.deepEqual(step(old, settings, onGithub, T0 + 50_000).pops.map((p) => p.kind), ['back']);
+  const saved = JSON.parse(JSON.stringify(still));
+  assert.deepEqual(cleanSession(saved, T0 + 40_000), { ...saved, allowed: [], remindAt: null, focusByDay: {} }, 'nothing of the detour is lost on the way to the disk');
+});
+
+test('reaching the goal leaves nothing of a detour behind', () => {
+  let s = step(focusedSession(1), settings, onGithub, T0 + 50_000).session;
+  s = step(s, settings, onYoutube, T0 + 50_000).session;
+  s = nudgeStep(step(s, settings, onYoutube, T0 + 80_000).session, T0 + 80_000).session;
+  s = step(s, settings, onGithub, T0 + 90_000).session;
+  s = step(s, settings, onGithub, T0 + 100_000).session;
+  assert.equal(s.done, true);
+  assert.deepEqual([s.driftMs, s.nudgedAt, s.listed, s.nudgeAt, s.streakNudges], [undefined, undefined, undefined, null, 0]);
+});
+
+test('the time the pet says is time off task: not a new tab, not work in the middle, not the hours asleep', () => {
+  const away = (s: ReturnType<typeof focusedSession>, at: number) => {
+    const { pop } = nudgeStep(s, at);
+    return pop?.kind === 'distracted' ? pop.awayMs : null;
+  };
+  const slow = { ...settings, graceSeconds: 120 };
+  let s = step(focusedSession(), slow, onYoutube, T0).session;
+  s = step(s, slow, onNewTab, T0 + 20_000).session;
+  s = step(s, slow, onYoutube, T0 + 50_000).session;
+  s = step(s, slow, onGithub, T0 + 60_000).session;
+  s = step(s, slow, onYoutube, T0 + 65_000).session;
+  assert.equal(s.nudgeAt, T0 + 155_000);
+  s = step(s, slow, onYoutube, T0 + 155_000).session;
+  assert.equal(away(s, T0 + 155_000), 120_000);
+
+  const night = 8 * 60 * MIN;
+  s = step(focusedSession(), settings, onYoutube, T0).session;
+  s = step(s, settings, onYoutube, T0 + night).session;
+  assert.equal(away(s, T0 + night), 30_000);
+  s = step(s, settings, onYoutube, T0 + night + 100).session;
+  assert.equal(away(s, T0 + night + 100), 30_000, 'also when something happens before the late alarm rings');
 });
 
 test('pausing banks focus first and stops all checks', () => {

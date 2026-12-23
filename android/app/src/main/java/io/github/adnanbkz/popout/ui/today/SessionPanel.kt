@@ -204,7 +204,7 @@ private fun NetworkStrip(
     shield: ShieldRuntimeStatus,
     actions: AppActions
 ) {
-    val wanted = preset.blockMode == BlockMode.STRICT_SHIELD && !session.networkOff && !onBreak &&
+    val wanted = session.tracking && preset.blockMode == BlockMode.STRICT_SHIELD && !session.networkOff && !onBreak &&
         (preset.blockApps.isNotEmpty() || preset.blockIps.isNotEmpty())
     if (!wanted && !shield.vpnActive) return
     // The tunnel takes a moment to come up; only after that is its absence news.

@@ -18,7 +18,6 @@ import androidx.compose.ui.unit.dp
 import io.github.adnanbkz.popout.core.AppCatalog
 import io.github.adnanbkz.popout.core.DayTasks
 import io.github.adnanbkz.popout.core.Diary
-import io.github.adnanbkz.popout.core.FocusEngine
 import io.github.adnanbkz.popout.core.LanguageResolver
 import io.github.adnanbkz.popout.core.PresetRules
 import io.github.adnanbkz.popout.core.voice.Durations
@@ -120,11 +119,11 @@ private fun Detours(detours: List<Pair<String, Int>>, preset: Preset, actions: A
                 taught = true
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Chip(
-                        tr("listGood"), preset.allowApps.any { FocusEngine.covers(it, pkg) },
+                        tr("listGood"), PresetRules.isGood(preset, pkg),
                         { actions.editProfile(preset.id) { PresetRules.withGoodApp(it, pkg) } },
                         description = tr("teachGood", "name" to name, "preset" to profile)
                     )
-                    val bad = PresetRules.badApps(preset).any { FocusEngine.covers(it, pkg) }
+                    val bad = PresetRules.isBad(preset, pkg)
                     Chip(
                         tr("listBad"), bad,
                         // Already there: moving it again would take its lock off.
