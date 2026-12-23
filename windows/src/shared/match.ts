@@ -284,6 +284,8 @@ function containsWord(haystack: string, needle: string): boolean {
 }
 
 export function normalizeEntry(raw: string): string {
+  // A damaged saved list can hold something that is not text; it then matches nothing.
+  if (typeof raw !== 'string') return '';
   return raw
     .trim()
     .toLowerCase()

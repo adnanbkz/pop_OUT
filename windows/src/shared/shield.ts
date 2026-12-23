@@ -1,6 +1,6 @@
 // Safe, deterministic Focus Shield validator and plan builder.
 // Enforces hard safety guardrails so pop_OUT can NEVER block Windows core
-// processes, localhost, private LAN routers, or overly broad IP masks.
+// processes, localhost, private LAN routers, any IP range that contains them, or overly broad IP masks.
 import type { BlockMode, Preset, Session, ShieldPlan, ShieldStatus } from './types.ts';
 import { normalizeEntry, normalizeProcess } from './match.ts';
 
@@ -99,7 +99,7 @@ export type IpValidationResult =
   | { ok: true; normalized: string; family: 'v4' | 'v6'; isCidr: boolean }
   | { ok: false; reason: 'invalid' | 'protected_local' | 'too_broad' };
 
-function parseIpv4(addr: string): [number, number, number, number] | null {
+function parseIpv4(addr: string): Ipv4 | null {
   const parts = addr.split('.');
   if (parts.length !== 4) return null;
   const nums: number[] = [];
@@ -113,17 +113,43 @@ function parseIpv4(addr: string): [number, number, number, number] | null {
   return [nums[0], nums[1], nums[2], nums[3]];
 }
 
-function isProtectedIpv4([a, b, c, d]: [number, number, number, number]): boolean {
-  if (a === 0) return true; // 0.0.0.0/8 unspecified
-  if (a === 10) return true; // 10.0.0.0/8 RFC1918 LAN
-  if (a === 100 && b >= 64 && b <= 127) return true; // CGNAT 100.64.0.0/10
-  if (a === 127) return true; // 127.0.0.0/8 loopback
-  if (a === 169 && b === 254) return true; // link-local
-  if (a === 172 && b >= 16 && b <= 31) return true; // 172.16.0.0/12 RFC1918 LAN
-  if (a === 192 && b === 168) return true; // 192.168.0.0/16 RFC1918 LAN
-  if (a >= 224) return true; // multicast / reserved / broadcast
-  if (a === 255 && b === 255 && c === 255 && d === 255) return true;
-  return false;
+type Ipv4 = [number, number, number, number];
+
+/** IPv4 ranges the block must never touch: first address and prefix. Same list as in shield.rs. */
+const RESERVED_IPV4: [Ipv4, number][] = [
+  [[0, 0, 0, 0], 8], // unspecified
+  [[10, 0, 0, 0], 8], // private LAN
+  [[100, 64, 0, 0], 10], // carrier-grade NAT
+  [[127, 0, 0, 0], 8], // loopback
+  [[169, 254, 0, 0], 16], // link-local
+  [[172, 16, 0, 0], 12], // private LAN
+  [[192, 0, 0, 0], 24], // IETF protocols
+  [[192, 0, 2, 0], 24], // documentation
+  [[192, 168, 0, 0], 16], // private LAN
+  [[198, 18, 0, 0], 15], // benchmarking
+  [[198, 51, 100, 0], 24], // documentation
+  [[203, 0, 113, 0], 24], // documentation
+  [[224, 0, 0, 0], 3], // multicast, reserved, broadcast
+];
+
+/** First and last address of a range, whichever address inside it was typed. */
+function ipv4Range([a, b, c, d]: Ipv4, prefix: number): [number, number] {
+  const size = 2 ** (32 - prefix);
+  const ip = a * 2 ** 24 + b * 2 ** 16 + c * 2 ** 8 + d;
+  const first = ip - (ip % size);
+  return [first, first + size - 1];
+}
+
+/**
+ * Looks at the whole range, not only the typed address: 192.0.0.0/8 starts on a public address
+ * but holds every 192.168.x.x home router.
+ */
+function touchesReservedIpv4(ip: Ipv4, prefix: number): boolean {
+  const [first, last] = ipv4Range(ip, prefix);
+  return RESERVED_IPV4.some(([base, basePrefix]) => {
+    const [reservedFirst, reservedLast] = ipv4Range(base, basePrefix);
+    return first <= reservedLast && reservedFirst <= last;
+  });
 }
 
 function expandIpv6(addr: string): number[] | null {
@@ -156,23 +182,25 @@ function expandIpv6(addr: string): number[] | null {
   return [...left, ...Array<number>(missing).fill(0), ...right];
 }
 
-function isProtectedIpv6(groups: number[]): boolean {
-  const allZero = groups.every((g) => g === 0);
-  if (allZero) return true; // ::
-  const isLoopback = groups.slice(0, 7).every((g) => g === 0) && groups[7] === 1;
-  if (isLoopback) return true; // ::1
-  const first = groups[0];
-  if ((first & 0xfe00) === 0xfc00) return true; // fc00::/7 unique local LAN
-  if ((first & 0xffc0) === 0xfe80) return true; // fe80::/10 link-local
-  if ((first & 0xff00) === 0xff00) return true; // ff00::/8 multicast
-  return false;
+/**
+ * The public IPv6 internet is 2000::/3. Loopback, private (fc00::/7), link-local, multicast and
+ * IPv4-mapped addresses are all outside it; only the documentation ranges are inside. Ranges
+ * wider than /32 are refused before this, so the first 32 bits decide for the whole range.
+ */
+function touchesReservedIpv6([a, b]: number[]): boolean {
+  const isPublic = (a & 0xe000) === 0x2000;
+  const isDocumentation = (a === 0x2001 && b === 0x0db8) || (a === 0x3fff && b < 0x1000);
+  return !isPublic || isDocumentation;
 }
 
 /**
- * Validate a single IPv4, IPv6, or CIDR target (e.g. "198.51.100.10", "203.0.113.0/24", "2001:db8::1").
- * Unconditionally rejects localhost, private LAN subnets, multicast, and overly broad CIDR masks.
+ * Validate a single IPv4, IPv6, or CIDR target (e.g. "9.9.9.9", "1.1.1.0/24", "2606:4700::1111").
+ * Unconditionally rejects overly broad CIDR masks, and any range that holds even one localhost,
+ * private LAN, multicast or other reserved address. The Rust helper applies the same rules.
  */
 export function validateIpOrCidr(raw: string): IpValidationResult {
+  // Saved lists come from a file: a damaged one can hold anything, not only text.
+  if (typeof raw !== 'string') return { ok: false, reason: 'invalid' };
   const trimmed = raw.trim().toLowerCase();
   if (!trimmed || /\s/.test(trimmed)) return { ok: false, reason: 'invalid' };
 
@@ -182,29 +210,25 @@ export function validateIpOrCidr(raw: string): IpValidationResult {
   if (maskPart !== null && !/^\d{1,3}$/.test(maskPart)) {
     return { ok: false, reason: 'invalid' };
   }
+  const isCidr = maskPart !== null;
 
   const v4 = parseIpv4(addrPart);
   if (v4) {
-    if (isProtectedIpv4(v4)) return { ok: false, reason: 'protected_local' };
-    if (maskPart !== null) {
-      const mask = Number(maskPart);
-      if (mask < 0 || mask > 32) return { ok: false, reason: 'invalid' };
-      if (mask < 8) return { ok: false, reason: 'too_broad' };
-      return { ok: true, normalized: `${v4.join('.')}/${mask}`, family: 'v4', isCidr: true };
-    }
-    return { ok: true, normalized: v4.join('.'), family: 'v4', isCidr: false };
+    const prefix = isCidr ? Number(maskPart) : 32;
+    if (prefix > 32) return { ok: false, reason: 'invalid' };
+    if (prefix < 8) return { ok: false, reason: 'too_broad' };
+    if (touchesReservedIpv4(v4, prefix)) return { ok: false, reason: 'protected_local' };
+    const addr = v4.join('.');
+    return { ok: true, normalized: isCidr ? `${addr}/${prefix}` : addr, family: 'v4', isCidr };
   }
 
   const v6 = expandIpv6(addrPart);
   if (v6) {
-    if (isProtectedIpv6(v6)) return { ok: false, reason: 'protected_local' };
-    if (maskPart !== null) {
-      const mask = Number(maskPart);
-      if (mask < 0 || mask > 128) return { ok: false, reason: 'invalid' };
-      if (mask < 32) return { ok: false, reason: 'too_broad' };
-      return { ok: true, normalized: `${addrPart}/${mask}`, family: 'v6', isCidr: true };
-    }
-    return { ok: true, normalized: addrPart, family: 'v6', isCidr: false };
+    const prefix = isCidr ? Number(maskPart) : 128;
+    if (prefix > 128) return { ok: false, reason: 'invalid' };
+    if (prefix < 32) return { ok: false, reason: 'too_broad' };
+    if (touchesReservedIpv6(v6)) return { ok: false, reason: 'protected_local' };
+    return { ok: true, normalized: isCidr ? `${addrPart}/${prefix}` : addrPart, family: 'v6', isCidr };
   }
 
   return { ok: false, reason: 'invalid' };
