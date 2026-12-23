@@ -412,7 +412,8 @@ export function evaluateTick(
     }
   }
 
-  return { session: s, events, justCompleted, shieldIntercept, recordAllowed };
+  // The goal is reached: what the person opens now is their own business.
+  return { session: s, events, justCompleted, shieldIntercept: justCompleted ? null : shieldIntercept, recordAllowed };
 }
 
 /** Time until the next nudge is due (negative when late), or null when none is coming. */
@@ -527,8 +528,8 @@ export const RESUME_WINDOW_MS = 60 * 60_000;
  * What goes into session.json. The active app, site and window title stay in memory only (a
  * title can be a page, a document or an email subject); the first check after a restart reads
  * the window again. Distraction counts are kept (their keys never come from a title). An item
- * allowed for this session is kept only when it is an .exe or a well-known site or app: an
- * allowed unknown page is named by its title, so after a restart it asks again instead.
+ * allowed for this session is kept only when it is a well-known site or app: anything else may be
+ * a title, even one that ends in .exe, so after a restart it asks again instead.
  * `networkBlockOn`: whether the network block is on right now (see Session.networkBlockOn).
  */
 export function sessionForDisk(session: Session, networkBlockOn = false): Session {
@@ -538,7 +539,7 @@ export function sessionForDisk(session: Session, networkBlockOn = false): Sessio
     currentTarget: '',
     currentProcess: '',
     currentTitle: '',
-    tempAllowed: session.tempAllowed.filter((a) => normalizeEntry(a).endsWith('.exe') || isSafeDetourLabel(a)),
+    tempAllowed: session.tempAllowed.filter(isSafeDetourLabel),
     networkBlockOn,
   };
 }
@@ -679,6 +680,12 @@ const MIN_SAVED_FOCUS_MS = 15_000;
 export function focusForHistoryMs(session: Session, completed = false): number {
   const focusedMs = session.focusedMs - savedCount(session.forgottenFocusMs, session.focusedMs);
   return focusedMs < MIN_SAVED_FOCUS_MS && !completed ? 0 : focusedMs;
+}
+
+/** The part of focusForHistoryMs that belongs to `day`, the one the session ended on. */
+export function focusOnDayMs(session: Session, completed: boolean, day: string): number {
+  const before = Object.entries(session.focusByDay ?? {}).reduce((sum, [date, ms]) => (date === day ? sum : sum + ms), 0);
+  return Math.max(0, focusForHistoryMs(session, completed) - before);
 }
 
 export function mergeSessionIntoHistory(

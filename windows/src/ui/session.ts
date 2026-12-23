@@ -17,6 +17,7 @@ import {
   checkpointSession,
   createSession,
   focusForHistoryMs,
+  focusOnDayMs,
   forgetSessionHistory,
   liveFocusedMs,
   localDateKey,
@@ -88,7 +89,9 @@ export async function bankSession(s: Session, completed: boolean, at: number): P
   const { state } = app;
   state.history = mergeSessionIntoHistory(state.history, s, completed, at);
   if (s.taskId) {
-    state.tasks = creditTask(state.tasks ?? [], s.taskId, focusForHistoryMs(s, completed), s.presetId, s.goalMin, localDateKey(at));
+    const day = localDateKey(at);
+    const [all, today] = [focusForHistoryMs(s, completed), focusOnDayMs(s, completed, day)];
+    state.tasks = creditTask(state.tasks ?? [], s.taskId, all, s.presetId, s.goalMin, day, today);
   }
   // Saved together with the diary, so a crash before the file is cleared can't count it twice.
   state.lastBankedSessionStart = s.startedAt;

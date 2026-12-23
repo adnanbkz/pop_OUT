@@ -76,11 +76,13 @@ function drawTimer(): void {
 /** With the desktop pet off this window is hidden, unless something has to be said. */
 function settle(): void {
   player.hold(state?.visible === false && !open);
+  drawTimer();
+  syncCountdown();
 }
 
 /** Count down once a second, only while focus time is being counted and there is somebody to see it. */
 function syncCountdown(): void {
-  const counting = Boolean(state?.visible && state.hasSession && state.timer?.endsAt);
+  const counting = Boolean((state?.visible || open) && state?.hasSession && state.timer?.endsAt);
   if (counting === (countdown !== undefined)) return;
   clearInterval(countdown);
   countdown = counting ? window.setInterval(drawTimer, 1000) : undefined;
@@ -109,8 +111,6 @@ void onPetSync((next) => {
   dress(next);
   place({ side: next.bubbleSide, vertical: next.vertical });
   stage.title = say('petHint');
-  drawTimer();
-  syncCountdown();
   settle();
   // While it says something it goes on with that, and then does what goes with the news.
   if (open) player.backTo(next.clip);

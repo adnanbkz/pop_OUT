@@ -102,3 +102,19 @@ test('the minutes of today are only those of today', () => {
   assert.equal('workedMs' in odd, false);
   assert.equal(JSON.stringify(forgetPast(tasks)).includes('worked'), false);
 });
+
+test('a task still to do is never lost, however many were done this week', () => {
+  const task = (i: number, extra: object) => ({ id: `t${i}`, text: `T${i}`, day: DAY, status: 'done', focusedMs: 0, sessions: 0, doneAt: now - i, ...extra });
+  const open = { status: 'open', doneAt: undefined, focusedMs: 60_000 };
+  const saved = [task(0, open), ...Array.from({ length: 250 }, (_, i) => task(i + 1, {})), task(999, open)];
+  const kept = cleanTasks(saved, now);
+  assert.equal(kept.length, 200);
+  assert.deepEqual(kept.filter((t) => t.status === 'open').map((t) => [t.id, t.focusedMs]), [['t0', 60_000], ['t999', 60_000]]);
+  assert.deepEqual([kept[0].id, kept[1].id, kept.at(-2)?.id], ['t0', 't53', 't250'], 'the list keeps its order; the first ones done go');
+});
+
+test('a session over midnight gives today only the minutes of today', () => {
+  let tasks = list('Report');
+  tasks = creditTask(tasks, tasks[0].id, 50 * 60_000, 'work', 50, DAY, 20 * 60_000);
+  assert.deepEqual([workedOnDay(tasks[0], DAY), tasks[0].focusedMs], [20 * 60_000, 50 * 60_000]);
+});

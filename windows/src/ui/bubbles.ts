@@ -282,7 +282,9 @@ export async function releaseHeldNews(): Promise<void> {
   }
   if (await isUserBusy()) return;
   held = null;
-  await speak(next.show, { busy: false });
+  // The person may have deleted one of their phrases while it waited.
+  const now = next.show.kind === 'motivate' ? { ...next.show, customPhrases: app.state.settings.motivationPhrases } : next.show;
+  await speak(now, { busy: false });
 }
 
 export async function testBubble(): Promise<void> {

@@ -78,8 +78,19 @@ export function moveTask(tasks: Task[], id: string, to: number): Task[] {
   return rest;
 }
 
-/** A session that worked on the task ended on `day`: add its real minutes. */
-export function creditTask(tasks: Task[], id: string, focusedMs: number, presetId: string, goalMin: number, day: string): Task[] {
+/**
+ * A session that worked on the task ended on `day`: add its real minutes. `dayMs` are the ones of
+ * that day, when it began the day before.
+ */
+export function creditTask(
+  tasks: Task[],
+  id: string,
+  focusedMs: number,
+  presetId: string,
+  goalMin: number,
+  day: string,
+  dayMs = focusedMs,
+): Task[] {
   const more = Math.max(0, focusedMs);
   return edit(tasks, id, (t) => ({
     ...t,
@@ -88,7 +99,7 @@ export function creditTask(tasks: Task[], id: string, focusedMs: number, presetI
     presetId,
     goalMin,
     workedOn: day,
-    workedMs: workedOnDay(t, day) + more,
+    workedMs: workedOnDay(t, day) + Math.max(0, dayMs),
   }));
 }
 
@@ -106,6 +117,12 @@ export function forgetPast(tasks: Task[]): Task[] {
 
 const isDay = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d\d-\d\d$/.test(v);
 const count = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0);
+
+/** At most MAX_TASKS: the first done ones of the list go, never one still to do. */
+function withoutOldest(tasks: Task[]): Task[] {
+  let extra = tasks.length - MAX_TASKS;
+  return tasks.filter((t) => t.status === 'open' || extra-- <= 0);
+}
 
 /** The list as saved on disk, whatever state it is in: keeps what makes sense, forgets old done tasks. */
 export function cleanTasks(raw: unknown, now: number): Task[] {
@@ -132,5 +149,5 @@ export function cleanTasks(raw: unknown, now: number): Task[] {
       ...(goalMin >= 1 && goalMin <= 600 ? { goalMin } : {}),
     });
   }
-  return out.slice(-MAX_TASKS);
+  return withoutOldest(out);
 }

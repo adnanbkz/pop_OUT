@@ -92,8 +92,8 @@ test('what somebody already had is never cut: long lists and pets with many draw
   const [kept] = clean({ settings: { presets: [preset] } }).settings.presets;
   assert.deepEqual([kept.apps.length, kept.blockedKeywords.length, kept.blockedIps.length], [1200, 1200, 1200]);
   const pet = (frames: unknown) => ({ manifest: { ...manifestFor(`P${frames}`), frames }, sheetUrl: 'data:image/png;base64,AA', builtin: false });
-  const { customPets } = clean({ customPets: [pet(25), pet(6.5), pet(0), pet('6'), pet(1e9), pet(NaN)] });
-  assert.deepEqual(customPets.map((p) => p.manifest.frames), [25, 6]);
+  const { customPets } = clean({ customPets: [pet(25), pet(6.5), pet(0.5), pet(1001), pet(0), pet('6'), pet(1e9), pet(NaN)] });
+  assert.deepEqual(customPets.map((p) => p.manifest.frames), [25, 6, 1, 1001]);
 });
 
 test('a deleted profile leaves nothing of its name in the tasks', () => {

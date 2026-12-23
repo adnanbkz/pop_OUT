@@ -73,6 +73,9 @@ function cleanSettings(raw: unknown, base: Settings): Settings {
   };
 }
 
+/** The widest image WebView2 can draw. */
+const MAX_IMAGE_SIDE = 65_535;
+
 function cleanPets(raw: unknown): StoredPet[] {
   if (!Array.isArray(raw)) return [];
   const seen = new Set<string>();
@@ -82,10 +85,11 @@ function cleanPets(raw: unknown): StoredPet[] {
     try {
       // Checked like a new import, but it keeps the id it was saved with: settings name it.
       const id = isObject(p.manifest) && isText(p.manifest.id) ? p.manifest.id : '';
-      // Version 0.3 took any number of drawings per row, even 6.5: those pets stay.
+      // Version 0.3 took any number of drawings per row, even 6.5: those pets stay. No image is
+      // wider than MAX_IMAGE_SIDE, so more than that was never a pet.
       const { frames } = (p.manifest ?? {}) as { frames?: unknown };
-      const whole = typeof frames === 'number' ? Math.floor(frames) : frames;
-      const manifest = validateManifest({ ...(p.manifest as object), frames: whole }, 1000);
+      const whole = typeof frames === 'number' && frames > 0 ? Math.max(1, Math.floor(frames)) : frames;
+      const manifest = validateManifest({ ...(p.manifest as object), frames: whole }, MAX_IMAGE_SIDE);
       const kept = id || manifest.id;
       if (seen.has(kept)) continue;
       seen.add(kept);
