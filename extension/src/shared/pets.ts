@@ -40,6 +40,38 @@ export function customPetId(id: string, builtinIds: string[]): string {
   return builtinIds.includes(id) ? `${id}-custom` : id;
 }
 
+/** The same name typed on another system can store its accents differently; compare it in one form. */
+function plainName(name: string): string {
+  return name.trim().normalize('NFC');
+}
+
+/** A short code that is always the same for the same name (FNV-1a). It tells names apart; it hides nothing. */
+function nameCode(name: string): string {
+  const text = plainName(name);
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 0x01000193);
+  return (hash >>> 0).toString(36);
+}
+
+/**
+ * The id to save an imported pet under, given the pets already saved. The same pet again (same id
+ * and name) keeps the id it has, so it is updated in place. When a different pet has the id ("Café"
+ * after "Cafe", "🦊" after "🐼"), a code made from the name is added, so nobody's pet is replaced.
+ */
+export function importedPetId(manifest: PetManifest, saved: PetManifest[], builtinIds: string[]): string {
+  const id = customPetId(manifest.id, builtinIds);
+  const name = plainName(manifest.name);
+  const ownId = `${id}-${nameCode(name)}`;
+  const again = saved.find((m) => plainName(m.name) === name && (m.id === id || m.id.startsWith(ownId)));
+  if (again) return again.id;
+
+  const taken = new Set(saved.map((m) => m.id));
+  if (!taken.has(id)) return id;
+  let free = ownId;
+  for (let n = 2; taken.has(free); n++) free = `${ownId}-${n}`;
+  return free;
+}
+
 export function manifestFor(name: string): PetManifest {
   return {
     format: 1,

@@ -325,8 +325,12 @@ function bindPets(): void {
 }
 
 function defaultManifestFromName(fileName: string) {
-  const name = fileName.replace(/\.[a-z]+$/i, '').replace(/[-_]+/g, ' ').trim() || 'My pet';
-  return manifestFor(name);
+  const file = fileName.replace(/\.[a-z]+$/i, '').replace(/[-_]+/g, ' ').trim();
+  // The prompt asks for a file called "sprites.png", so that name says nothing about the pet (and the
+  // next one would replace it): then the name typed for the prompt is the pet's.
+  const typed = $<HTMLInputElement>('petName').value.trim();
+  const name = /^sprites?( ?\(\d+\))?$/i.test(file) && typed ? typed : file;
+  return manifestFor(name || 'My pet');
 }
 
 // ---------- boot ----------

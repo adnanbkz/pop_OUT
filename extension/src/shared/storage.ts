@@ -1,6 +1,6 @@
 // Thin wrapper around chrome.storage.local (on-device only, never synced).
 import { detectLang, isLang } from './i18n';
-import { customPetId } from './pets';
+import { importedPetId } from './pets';
 import { recentTotals, type Totals } from './stats';
 import type { PetManifest, PetStyle, Preset, Session, Settings, StoredPet } from './types';
 
@@ -86,7 +86,7 @@ export async function dropOldTotals(now: number): Promise<Totals> {
 /**
  * The pets that ship inside the extension, in /pets/<dir>, in the order Settings shows them (the
  * same ten as the website and the other apps). `id` is the one in each pet.json, kept here too so
- * showing one pet reads one pet.json. Ids with "_" can't clash with imported pets (see customPetId).
+ * showing one pet reads one pet.json. Ids with "_" can't clash with imported pets (see importedPetId).
  */
 export const BUILTIN_PETS: { id: string; dir: string; style: PetStyle }[] = [
   { id: 'pip', dir: 'pip', style: 'cozy' },
@@ -222,9 +222,11 @@ export async function getPet(id: string): Promise<StoredPet> {
 
 export async function addCustomPet(pet: StoredPet): Promise<void> {
   const builtinIds = BUILTIN_PETS.map((p) => p.id);
-  const manifest = { ...pet.manifest, id: customPetId(pet.manifest.id, builtinIds) };
   await oneAtATime(async () => {
-    const { index } = await readIndexAlone();
+    const { index, waiting } = await readIndexAlone();
+    // Chosen here, alone: another import may have taken the id a moment ago.
+    const saved = [...index, ...waiting.map((p) => p.manifest)];
+    const manifest = { ...pet.manifest, id: importedPetId(pet.manifest, saved, builtinIds) };
     // Picture and index in one write: if storage is full it throws and nothing has changed, not
     // even a stray picture that no list shows but that still takes up room.
     await chrome.storage.local.set({
