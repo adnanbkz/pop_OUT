@@ -552,13 +552,21 @@ pub fn is_same_entry(a: &str, b: &str) -> bool {
         return true;
     }
     match (a.strip_suffix(".exe"), b.strip_suffix(".exe")) {
-        (Some(_), Some(_)) => app_name(&a).is_some_and(|name| app_name(&b) == Some(name)),
+        (Some(_), Some(_)) => {
+            app_name(&a).is_some_and(|name| app_name(&b) == Some(name)) || is_any_terminal(&a, &b)
+        }
         (Some(bare), None) => is_app_called(&a, bare, &b),
         (None, Some(bare)) => is_app_called(&b, bare, &a),
         (None, None) => {
             site_for_entry(&a).is_some_and(|site| is_same_site(site_for_entry(&b), site))
         }
     }
+}
+
+/// In a list, Windows' terminal also stands for the one of Linux and macOS (see SYSTEM_TERMINAL), so one
+/// of them can't stay allowed while the other is a distraction.
+fn is_any_terminal(a: &str, b: &str) -> bool {
+    [a, b] == [SYSTEM_TERMINAL, WINDOWS_TERMINAL] || [a, b] == [WINDOWS_TERMINAL, SYSTEM_TERMINAL]
 }
 
 fn is_app_called(exe: &str, bare: &str, name: &str) -> bool {

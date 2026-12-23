@@ -342,6 +342,8 @@ const lessSeen = [
     app(noTitles('system-terminal.exe'), { apps: ['windowsterminal.exe'] }, { verdict: 'focus', reason: 'allowed', target: 'Terminal' }),
     app(win('system-terminal.exe', 'vim'), { apps: [], blockedKeywords: ['windowsterminal.exe'] }, { verdict: 'distracted', reason: 'blocked', statsKey: 'Terminal' }),
     app(win('windowsterminal.exe'), { apps: ['system-terminal.exe'] }, { verdict: 'distracted', reason: 'unlisted', target: 'Windows Terminal' }),
+    // Told that the terminal distracts, it has to leave the allowed side under either name.
+    call('teachPreset', [$('preset', { apps: ['code.exe', 'windowsterminal.exe'] }), { apps: ['system-terminal.exe'], sites: [] }, 'block'], { has: { apps: ['code.exe'] } }),
     app(noTitles('pop-out-windows.exe', { isSelf: true }), {}, { verdict: 'neutral' }),
     // With titles nothing changes: a browser that has not said its page yet is neither.
     app(win('chrome.exe'), { apps: ['chrome.exe'] }, { verdict: 'neutral' }),
