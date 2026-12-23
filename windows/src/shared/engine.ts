@@ -110,16 +110,21 @@ export function pauseSession(
     status: 'paused',
     since: now,
     pausedUntil: minutes ? now + minutes * 60_000 : Number.MAX_SAFE_INTEGER,
-    streakNudges: 0,
-    lastNudgeAt: null,
-    pendingBack: wasNudged(session),
+    ...FRESH_DETOUR,
   };
 }
 
-/** True when the pet nudged during the current distraction (or a hop out of one). */
-export function wasNudged(session: Session): boolean {
-  return (session.status === 'distracted' && session.streakNudges > 0) || session.pendingBack === true;
-}
+/** The detour is over: the next distraction starts again with the full grace period. */
+const FRESH_DETOUR = { driftMs: 0, onTaskMs: 0, lastDetour: undefined, streakNudges: 0, lastNudgeAt: null } as const;
+
+/** Real work needed to end a detour. Less than this is a peek at the work window between two distractions. */
+export const BACK_ON_TRACK_MS = 20_000;
+
+/** Unanswered nudges in one detour before the pet stops asking and just waits. */
+export const MAX_NUDGES = 3;
+
+/** After a hop, the new window gets this long before a nudge that was already due. */
+const HOP_SETTLE_MS = 5_000;
 
 export function resumeSession(session: Session, now: number): Session {
   return {
@@ -147,6 +152,14 @@ export function allowTargetInSession(session: Session, target: string): Session 
 }
 
 const DEFAULT_IDLE_MINUTES = 5;
+
+/**
+ * Time with no input that counts as "nobody there". Never more than half the session, or a short
+ * one could reach its goal with an empty chair before the usual five minutes are up.
+ */
+export function idleThresholdMs(session: Session, settings: Settings): number {
+  return Math.min(Math.max(1, settings.idleMinutes) * 60_000, Math.max(60_000, session.goalMin * 30_000));
+}
 
 /** A break that ended longer ago than this (the PC slept through it) gets no "break's over". */
 const BREAK_OVER_FRESH_MS = 120_000;
@@ -183,11 +196,14 @@ function bankTime(
       ? addToTimeline(session.timeline, 'paused', rawDelta)
       : addToTimeline(addToTimeline(session.timeline, session.status, delta), 'idle', rawDelta - delta);
   if (session.status === 'focus') {
-    return { ...creditFocus(session, session.lastTick, delta), lastTick: now, timeline };
+    const onTaskMs = (session.onTaskMs ?? 0) + delta;
+    return { ...creditFocus(session, session.lastTick, delta), onTaskMs, lastTick: now, timeline };
   }
+  const distracted = session.status === 'distracted' ? delta : 0;
   return {
     ...session,
-    distractedMs: session.status === 'distracted' ? session.distractedMs + delta : session.distractedMs,
+    distractedMs: session.distractedMs + distracted,
+    driftMs: (session.driftMs ?? 0) + distracted,
     lastTick: now,
     timeline,
   };
@@ -241,7 +257,7 @@ export function evaluateTick(
   // Exclude idle time (no input past the threshold) before banking, and skip gaps longer than
   // any deadline we schedule (sleep/suspend). Waking the PC must never count the night as focus,
   // whichever path (timer or OS window event) runs the first evaluation after wake.
-  const idleThresholdSec = Math.max(1, settings.idleMinutes) * 60;
+  const idleThresholdSec = idleThresholdMs(prevSession, settings) / 1000;
   const excludeInactiveMs = win && win.idleSeconds >= idleThresholdSec ? win.idleSeconds * 1000 : 0;
   let s = bankTime(prevSession, now, excludeInactiveMs, settings.idleMinutes);
   const events: BrainEvent[] = [];
@@ -265,7 +281,7 @@ export function evaluateTick(
 
   if (s.pausedUntil !== null && s.pausedUntil > now) {
     nextStatus = 'paused';
-  } else if (win && win.idleSeconds >= settings.idleMinutes * 60) {
+  } else if (win && win.idleSeconds >= idleThresholdSec) {
     nextStatus = 'idle';
   } else if (!preset || !win) {
     nextStatus = 'neutral';
@@ -306,12 +322,15 @@ export function evaluateTick(
   s.idleChecks = nextStatus === 'idle' && prevStatus === 'idle' ? (s.idleChecks ?? 0) + 1 : 0;
 
   if (nextStatus !== prevStatus || targetChanged) {
-    // Remember a nudge across hops. Alt-Tab, the taskbar or a break pass through a neutral,
-    // idle or paused status on the way back to work; without this the 'back' event (which also
-    // closes the nudge bubble) was lost and the pet stayed in the middle of the screen.
-    const nudged = wasNudged(s);
+    // Hopping from one distraction to the next (or through Alt-Tab, the taskbar or a glance at
+    // the work window) is one detour: the grace period and the nudges carry on. Only real work
+    // or time away ends it.
+    if ((s.onTaskMs ?? 0) >= BACK_ON_TRACK_MS || nextStatus === 'idle') s = { ...s, ...FRESH_DETOUR };
     s = { ...s, since: now };
-    if (nextStatus === 'distracted') {
+    const newVisit = nextStatus === 'distracted' && nextTarget !== s.lastDetour;
+    if (nextStatus === 'distracted') s.onTaskMs = 0;
+    if (newVisit) {
+      s.lastDetour = nextTarget;
       // Saved stats count the privacy-safe name; the live "N times" nudge counts the exact target.
       const counts = { ...s.distractions };
       const key = nextStatsKey || OTHER_LEGACY_KEY;
@@ -320,22 +339,18 @@ export function evaluateTick(
       const visits = { ...(s.targetVisits ?? {}) };
       visits[nextTarget] = (visits[nextTarget] ?? 0) + 1;
       s.targetVisits = visits;
-      s.pendingBack = nudged;
-      s.streakNudges = 0;
-      s.lastNudgeAt = null;
-    } else {
-      if (nextStatus === 'focus' && nudged) {
+    }
+    if (nextStatus === 'focus') {
+      s.lastDetour = undefined;
+      // 'back' also closes the nudge bubble.
+      if (s.pendingBack) {
         events.push({
           kind: 'back',
           task: s.task,
           leftMin: Math.max(1, Math.ceil((goalMs - s.focusedMs) / 60_000)),
         });
         s.pendingBack = false;
-      } else {
-        s.pendingBack = nudged;
       }
-      s.streakNudges = 0;
-      s.lastNudgeAt = null;
     }
   }
 
@@ -360,12 +375,9 @@ export function evaluateTick(
 
   // Distraction nudge scheduling (grace period + repeat interval)
   if (s.status === 'distracted') {
-    const graceMs = Math.max(5, settings.graceSeconds) * 1000;
-    const repeatMs = Math.max(15, settings.nudgeRepeatSeconds) * 1000;
-    const shouldNudge =
-      s.lastNudgeAt === null ? now - s.since >= graceMs : now - s.lastNudgeAt >= repeatMs;
+    const waitMs = msUntilNudge(s, settings, now);
 
-    if (shouldNudge) {
+    if (waitMs !== null && waitMs <= 0) {
       events.push({
         kind: 'distracted',
         target: s.currentTarget,
@@ -377,6 +389,7 @@ export function evaluateTick(
       s.streakNudges += 1;
       s.totalNudges += 1;
       s.lastNudgeAt = now;
+      s.pendingBack = true;
     }
   }
 
@@ -402,15 +415,21 @@ export function evaluateTick(
   return { session: s, events, justCompleted, shieldIntercept, recordAllowed };
 }
 
-/** Seconds remaining until the next distraction pet pop-out (null if not counting down). */
-export function secondsUntilNudge(session: Session, settings: Settings, now: number): number | null {
-  if (session.done || session.status !== 'distracted') return null;
+/** Time until the next nudge is due (negative when late), or null when none is coming. */
+function msUntilNudge(session: Session, settings: Settings, now: number): number | null {
+  if (session.done || session.status !== 'distracted' || session.streakNudges >= MAX_NUDGES) return null;
   if (session.lastNudgeAt === null) {
     const graceMs = Math.max(5, settings.graceSeconds) * 1000;
-    return Math.max(0, Math.ceil((session.since + graceMs - now) / 1000));
+    return graceMs - (session.driftMs ?? 0) - Math.max(0, now - session.lastTick);
   }
   const repeatMs = Math.max(15, settings.nudgeRepeatSeconds) * 1000;
-  return Math.max(0, Math.ceil((session.lastNudgeAt + repeatMs - now) / 1000));
+  return Math.max(session.lastNudgeAt + repeatMs, session.since + HOP_SETTLE_MS) - now;
+}
+
+/** Seconds remaining until the next distraction pet pop-out (null if not counting down). */
+export function secondsUntilNudge(session: Session, settings: Settings, now: number): number | null {
+  const waitMs = msUntilNudge(session, settings, now);
+  return waitMs === null ? null : Math.max(0, Math.ceil(waitMs / 1000));
 }
 
 /** Fallback idle re-checks: 30 s, 60 s, then every 2 min (bounds the time a keyboard-only return can go uncounted). */
@@ -440,21 +459,16 @@ export function nextDeadlineMs(
     return { delayMs: Math.max(250, session.pausedUntil - now), checkIdle: false };
   }
 
-  const idleThresholdMs = Math.max(1, settings.idleMinutes) * 60_000;
   const lastIdleMs = Math.max(0, (win?.idleSeconds ?? 0) * 1000);
   // Focus and distraction both keep an idle check within idleMinutes. That notices a user who
   // walked away (no endless nudges to an empty chair) and bounds the gap maxObservedGapMs relies on.
-  const remainingToIdle = Math.max(1_000, idleThresholdMs - lastIdleMs);
+  const remainingToIdle = Math.max(1_000, idleThresholdMs(session, settings) - lastIdleMs);
 
+  // Every check below asks Windows how long the PC has been untouched. Trusting the last window
+  // event instead let a short session finish, and the pet keep nudging, with nobody there.
   if (session.status === 'distracted') {
-    const waitMs =
-      session.lastNudgeAt === null
-        ? session.since + Math.max(5, settings.graceSeconds) * 1000 - now
-        : session.lastNudgeAt + Math.max(15, settings.nudgeRepeatSeconds) * 1000 - now;
-    const nudgeIn = Math.max(250, waitMs);
-    return nudgeIn <= remainingToIdle
-      ? { delayMs: nudgeIn, checkIdle: false }
-      : { delayMs: remainingToIdle, checkIdle: true };
+    const waitMs = msUntilNudge(session, settings, now);
+    return { delayMs: waitMs === null ? remainingToIdle : Math.min(Math.max(250, waitMs), remainingToIdle), checkIdle: true };
   }
 
   if (session.status === 'idle') {
@@ -473,7 +487,7 @@ export function nextDeadlineMs(
     const remainingToMilestone = Math.max(250, nextMilestoneTarget - live);
 
     const soonest = Math.min(remainingToGoal, remainingToMilestone, remainingToIdle);
-    return { delayMs: soonest, checkIdle: soonest === remainingToIdle };
+    return { delayMs: soonest, checkIdle: true };
   }
 
   return null;
@@ -518,7 +532,7 @@ export const RESUME_WINDOW_MS = 60 * 60_000;
  * `networkBlockOn`: whether the network block is on right now (see Session.networkBlockOn).
  */
 export function sessionForDisk(session: Session, networkBlockOn = false): Session {
-  const { targetVisits: _visits, ...rest } = session;
+  const { targetVisits: _visits, lastDetour: _detour, ...rest } = session;
   return {
     ...rest,
     currentTarget: '',
@@ -578,8 +592,7 @@ export function restoreSession(saved: unknown, now: number, lastBankedStart?: nu
       status: saved.status === 'paused' ? 'paused' : 'neutral',
       since: now,
       lastTick: now,
-      streakNudges: 0,
-      lastNudgeAt: null,
+      ...FRESH_DETOUR,
       pendingBack: false,
     },
     bank: null,

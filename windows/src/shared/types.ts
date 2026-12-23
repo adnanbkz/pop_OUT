@@ -161,10 +161,10 @@ export interface Session {
   shieldBlocks?: number;
   /** Apps/targets temporarily allowed for the remainder of this session. */
   tempAllowed: string[];
-  /** Nudges shown during the current continuous distraction streak. */
+  /** Nudges shown during the current detour (see driftMs); at most MAX_NUDGES, then the pet waits quietly. */
   streakNudges: number;
   totalNudges: number;
-  /** Timestamp of the last distraction nudge shown (ms, or null if none in current streak). */
+  /** Timestamp of the last distraction nudge shown (ms, or null if none in this detour). */
   lastNudgeAt: number | null;
   /** Last 25% milestone celebrated (0..3). */
   lastMilestone: number;
@@ -175,9 +175,18 @@ export interface Session {
   presetSnapshot?: Preset;
   /** Idle checks in a row with nobody back yet; spaces out the fallback check (see nextDeadlineMs). */
   idleChecks?: number;
-  /** True after a nudge when the user left the distraction through a neutral, idle or paused stop
-   *  (Alt-Tab, taskbar, a break): the next return to work still gets its "welcome back". */
+  /** True from a nudge until its "welcome back": it survives a neutral, idle or paused stop on the
+   *  way back to work (Alt-Tab, taskbar, a break). */
   pendingBack?: boolean;
+  /**
+   * Watched time off task in the current detour. A detour covers every distraction the user hops
+   * through and ends only after BACK_ON_TRACK_MS of real work, a break, or time away.
+   */
+  driftMs?: number;
+  /** Work done since the last distraction; ends the detour once it reaches BACK_ON_TRACK_MS. */
+  onTaskMs?: number;
+  /** Distraction the user was last on without working since, so Alt-Tab and back is one visit. Memory only. */
+  lastDetour?: string;
   /** Focused ms per local day (YYYY-MM-DD), so a session that crosses midnight is filed under both days. */
   focusByDay?: Record<string, number>;
   /** How the session went, stretch by stretch: [status, ms] (no apps or titles; see timeline.ts). */

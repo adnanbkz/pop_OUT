@@ -173,7 +173,8 @@ test('schedules exact event-driven deadlines without background polling', () => 
   const distDl = nextDeadlineMs(distOut.session, settings, null, t0 + 12_000);
   assert.ok(distDl);
   assert.equal(distDl.delayMs, 20_000);
-  assert.equal(distDl.checkIdle, false);
+  // Every deadline asks how long the PC has been untouched: no nudge for an empty chair.
+  assert.equal(distDl.checkIdle, true);
 });
 
 test('wake from sleep does not bank sleeping time, even when a window event runs first', () => {
@@ -613,4 +614,128 @@ test('old history with page titles is scrubbed into one "other" count', () => {
   assert.deepEqual(clean[0].distractions, { YouTube: 2, '@other': 3, 'marca.com': 1, Discord: 1 });
   assert.equal(clean[0].focusedMs, 60_000);
   assert.deepEqual(scrubLegacyDistractions(clean, presets), clean, 'running it again changes nothing');
+});
+
+const T0 = 1_700_000_000_000;
+const WORK = win('Code.exe', 'main.rs - Visual Studio Code');
+const CHAT = win('Discord.exe', '#general - Discord');
+const VIDEO = win('chrome.exe', 'Cats - YouTube - Google Chrome');
+const SWITCHER = win('explorer.exe', 'Task Switching');
+
+/** Plays windows on a session: [seconds from the start, window]. Returns every event with its second. */
+function play(session: ReturnType<typeof createSession>, settings: ReturnType<typeof defaultSettings>, steps: Array<[number, ActiveWindow]>) {
+  const seen: Array<[number, string]> = [];
+  let s = session;
+  for (const [sec, w] of steps) {
+    const out = evaluateTick(s, settings, w, T0 + sec * 1000);
+    s = out.session;
+    for (const e of out.events) seen.push([sec, e.kind]);
+  }
+  return { s, seen };
+}
+
+test('hopping between distractions still gets the nudge: the grace period is shared', () => {
+  const settings = { ...defaultSettings('en'), graceSeconds: 30 };
+  const start = createSession('project', 'Report', 50, T0);
+  // A new distraction every 10 s, never 30 s in the same one.
+  const { s, seen } = play(start, settings, [[0, WORK], [60, CHAT], [70, VIDEO], [80, CHAT], [90, VIDEO]]);
+  assert.deepEqual(seen, [[90, 'distracted']]);
+  assert.equal(s.totalNudges, 1);
+});
+
+test('a peek at the work window does not reset the grace period, 20 s of work does', () => {
+  const settings = { ...defaultSettings('en'), graceSeconds: 30 };
+  const start = () => createSession('project', 'Report', 50, T0);
+  const peek = play(start(), settings, [[0, CHAT], [25, WORK], [30, CHAT], [35, CHAT]]);
+  assert.deepEqual(peek.seen, [[35, 'distracted']]);
+  const worked = play(start(), settings, [[0, CHAT], [25, WORK], [45, CHAT], [50, CHAT], [74, CHAT]]);
+  assert.deepEqual(worked.seen, []);
+  // Work split by Alt-Tab still adds up to 20 s.
+  const split = play(start(), settings, [[0, CHAT], [25, WORK], [36, SWITCHER], [37, WORK], [47, CHAT], [70, CHAT]]);
+  assert.deepEqual(split.seen, []);
+});
+
+test('Alt-Tab during a distraction neither restarts the nudges nor counts another visit', () => {
+  const settings = { ...defaultSettings('en'), graceSeconds: 10, nudgeRepeatSeconds: 60 };
+  const start = createSession('project', 'Report', 50, T0);
+  const { s, seen } = play(start, settings, [[0, CHAT], [10, CHAT], [20, SWITCHER], [21, CHAT], [31, CHAT], [69, CHAT], [70, CHAT]]);
+  assert.deepEqual(seen, [[10, 'distracted'], [70, 'distracted']]);
+  assert.equal(s.streakNudges, 2);
+  assert.equal(Object.values(s.distractions).reduce((a, b) => a + b, 0), 1);
+});
+
+test('a nudge that is already due waits a moment after a hop', () => {
+  const settings = { ...defaultSettings('en'), graceSeconds: 10, nudgeRepeatSeconds: 15 };
+  const start = createSession('project', 'Report', 50, T0);
+  const { seen } = play(start, settings, [[0, CHAT], [10, CHAT], [12, WORK], [27, VIDEO], [31, VIDEO], [32, VIDEO]]);
+  assert.deepEqual(seen, [[10, 'distracted'], [12, 'back'], [32, 'distracted']]);
+});
+
+test('after three unanswered nudges the pet waits quietly, and starts again after real work', () => {
+  const settings = { ...defaultSettings('en'), graceSeconds: 10, nudgeRepeatSeconds: 60 };
+  const start = createSession('project', 'Report', 90, T0);
+  const steps: Array<[number, ActiveWindow]> = [];
+  for (let sec = 0; sec <= 1200; sec += 10) steps.push([sec, CHAT]);
+  const long = play(start, settings, steps);
+  assert.deepEqual(long.seen.map(([sec]) => sec), [10, 70, 130]);
+  assert.equal(secondsUntilNudge(long.s, settings, T0 + 1_200_000), null);
+  // The only thing left to check is whether somebody is still there.
+  const dl = nextDeadlineMs(long.s, settings, CHAT, T0 + 1_200_000);
+  assert.deepEqual(dl, { delayMs: 5 * 60_000, checkIdle: true });
+  const again = play(long.s, settings, [[1201, WORK], [1230, CHAT], [1240, CHAT]]);
+  assert.deepEqual(again.seen, [[1201, 'back'], [1240, 'distracted']]);
+});
+
+test('coming back after time away starts a new detour', () => {
+  const settings = { ...defaultSettings('en'), graceSeconds: 10, nudgeRepeatSeconds: 60 };
+  const start = createSession('project', 'Report', 90, T0);
+  const away = win('Discord.exe', '#general - Discord', 300);
+  const { seen } = play(start, settings, [[0, CHAT], [10, CHAT], [70, CHAT], [130, CHAT], [400, away], [500, CHAT], [509, CHAT], [510, CHAT]]);
+  assert.deepEqual(seen, [[10, 'distracted'], [70, 'distracted'], [130, 'distracted'], [510, 'distracted']]);
+});
+
+test('a short session never finishes by itself with nobody at the PC', () => {
+  const settings = { ...defaultSettings('en'), idleMinutes: 5 };
+  for (const goal of [1, 2, 3, 5, 9]) {
+    let s = createSession('project', 'Quick one', goal, T0);
+    s = evaluateTick(s, settings, WORK, T0).session;
+    // Nobody touches anything after the start. Run every deadline the app would schedule.
+    let now = T0;
+    for (let i = 0; i < 40 && !s.done; i++) {
+      const dl = nextDeadlineMs(s, settings, win('Code.exe', 'main.rs - Visual Studio Code', (now - T0) / 1000), now);
+      if (!dl) break;
+      now += dl.delayMs;
+      const idle = dl.checkIdle ? (now - T0) / 1000 : 0;
+      s = evaluateTick(s, settings, win('Code.exe', 'main.rs - Visual Studio Code', idle), now).session;
+    }
+    assert.equal(s.done, false, `${goal} min`);
+    assert.equal(s.status, 'idle', `${goal} min`);
+  }
+});
+
+test('an empty chair is never nudged with the default settings', () => {
+  const settings = defaultSettings('en');
+  let s = createSession('project', 'Report', 50, T0);
+  s = evaluateTick(s, settings, CHAT, T0).session;
+  let now = T0;
+  for (let i = 0; i < 40; i++) {
+    const dl = nextDeadlineMs(s, settings, win('Discord.exe', '#general - Discord', (now - T0) / 1000), now);
+    if (!dl) break;
+    now += dl.delayMs;
+    s = evaluateTick(s, settings, win('Discord.exe', '#general - Discord', dl.checkIdle ? (now - T0) / 1000 : 0), now).session;
+  }
+  assert.equal(s.status, 'idle');
+  assert.ok(s.totalNudges <= 3);
+});
+
+test('the name of the last distraction stays in memory and a restart begins a new detour', () => {
+  const settings = { ...defaultSettings('en'), graceSeconds: 10 };
+  const secret = win('chrome.exe', 'Severance payment calculator 2026 - Google Chrome');
+  const { s } = play(createSession('project', 'Report', 50, T0), settings, [[0, secret], [10, secret]]);
+  assert.ok(s.lastDetour);
+  assert.doesNotMatch(JSON.stringify(sessionForDisk(s)), /Severance/);
+  const restored = restoreSession(JSON.parse(JSON.stringify(sessionForDisk(s))), T0 + 20_000).session;
+  assert.ok(restored);
+  assert.equal(restored.driftMs, 0);
+  assert.equal(restored.lastNudgeAt, null);
 });
