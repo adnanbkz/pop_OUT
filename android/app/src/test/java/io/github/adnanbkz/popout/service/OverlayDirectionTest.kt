@@ -7,12 +7,14 @@ import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
-import io.github.adnanbkz.popout.core.AppCatalog
 import io.github.adnanbkz.popout.core.I18n
+import io.github.adnanbkz.popout.data.PetLibrary
+import io.github.adnanbkz.popout.model.AppThemeMode
 import io.github.adnanbkz.popout.model.Lang
-import io.github.adnanbkz.popout.model.Mood
-import io.github.adnanbkz.popout.model.OverlayMessage
+import io.github.adnanbkz.popout.model.PetAnswer
+import io.github.adnanbkz.popout.model.PetMessage
 import io.github.adnanbkz.popout.model.PetSize
+import io.github.adnanbkz.popout.ui.kit.Palette
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -46,14 +48,9 @@ class OverlayDirectionTest {
         shadowOf(Looper.getMainLooper()).idle()
     }
 
-    /** Shows the real overlay with a "back to focus" bubble, as App Shield does, and lays it out. */
+    /** Shows the real overlay asking about an app, and lays it out. */
     private fun nudge(lang: Lang): ViewGroup {
-        showPet(lang)
-        val o = overlay!!
-        o.showMessage(
-            OverlayMessage(Mood.ALERT, "YouTube", "…", pkg = "com.google.android.youtube", showActions = true),
-            lang
-        )
+        showPet(lang, question)
         // Runs the window's first layout pass too.
         shadowOf(Looper.getMainLooper()).idle()
         val wm = context.getSystemService(WindowManager::class.java)
@@ -64,57 +61,54 @@ class OverlayDirectionTest {
         return root
     }
 
-    private fun showPet(lang: Lang) {
-        val o = overlay ?: FloatingPetOverlay(context, {}, {}, { _, _ -> }, {}, {}, {}).also { overlay = it }
+    private val question = PetMessage(
+        text = "…", clip = "tap", about = "YouTube",
+        answers = setOf(PetAnswer.TAKE_ME_BACK, PetAnswer.FIVE_MINUTES), pkg = "com.google.android.youtube"
+    )
+
+    private fun showPet(lang: Lang, words: PetMessage? = null) {
+        val o = overlay ?: FloatingPetOverlay(context, {}, {}, { _, _ -> }).also { overlay = it }
         o.show(
-            pet = AppCatalog.builtInPets.first(),
-            customSpriteFile = null,
-            size = PetSize.M,
-            x = 0,
-            y = 300,
-            lang = lang,
-            showTimer = false,
-            timerText = null,
-            mood = Mood.IDLE
+            FloatingPetOverlay.Look(
+                pet = PetLibrary(context).book.first, size = PetSize.M, x = 0, y = 300, lang = lang,
+                palette = Palette.of(AppThemeMode.PAPER, systemDark = false), pose = "work", time = "12 min",
+                stillPet = true, haptics = false, inTheMiddle = false, profile = "Code"
+            ),
+            words
         )
     }
 
-    private fun View.actionsRow(): ActionsRow? = when (this) {
-        is ActionsRow -> this
-        is ViewGroup -> (0 until childCount).firstNotNullOfOrNull { getChildAt(it).actionsRow() }
-        else -> null
+    private fun View.texts(): List<TextView> = when (this) {
+        is TextView -> listOf(this)
+        is ViewGroup -> (0 until childCount).flatMap { getChildAt(it).texts() }
+        else -> emptyList()
     }
 
-    private fun ActionsRow.labels(): List<String> = (0 until childCount).map { (getChildAt(it) as TextView).text.toString() }
+    /** What is said, then the answers one below the other; none of them cut. */
+    private fun assertReads(root: ViewGroup, lang: Lang, direction: Int) {
+        val answers = root.texts().filter { it.isClickable }
+        assertEquals(listOf("takeBack", "giveMe5").map { I18n.t(lang, it) }, answers.map { it.text.toString() })
+        for (view in root.texts()) assertEquals(view.text.toString(), direction, view.layoutDirection)
+        assertTrue(answers[1].top >= answers[0].bottom)
+        assertEquals("equally wide", answers[0].width, answers[1].width)
+        for (answer in answers) {
+            assertTrue(answer.text.toString(), answer.layout.getLineWidth(0) <= answer.width - answer.paddingLeft - answer.paddingRight)
+        }
+    }
 
     @Test
     fun arabicChosenInTheAppGivesARightToLeftBubbleOnAnEnglishPhone() {
         // The review's case: Android 8-12, phone in English, Arabic picked in pop_OUT. The app was
-        // right-to-left but the bubble wasn't: "Got it" sat on the left and the buttons ran rightwards.
+        // right-to-left but the bubble wasn't.
         assertEquals(View.LAYOUT_DIRECTION_LTR, context.resources.configuration.layoutDirection)
-        val row = nudge(Lang.AR).actionsRow()!!
-        assertEquals(
-            listOf("overlay_got_it", "overlay_allow_once", "overlay_break_5m").map { I18n.t(Lang.AR, it) },
-            row.labels()
-        )
-        assertEquals(View.LAYOUT_DIRECTION_RTL, row.layoutDirection)
-        val gotIt = row.getChildAt(0)
-        val allowOnce = row.getChildAt(1)
-        // "Got it" starts at the right edge; the next button is to its left.
-        assertEquals(row.width - row.paddingRight, gotIt.right)
-        assertTrue("Allow once (${allowOnce.right}) left of Got it (${gotIt.left})", allowOnce.right <= gotIt.left)
+        assertReads(nudge(Lang.AR), Lang.AR, View.LAYOUT_DIRECTION_RTL)
     }
 
     @Test
     @Config(qualifiers = "ar-ldrtl")
     fun englishChosenInTheAppGivesALeftToRightBubbleOnAnArabicPhone() {
         assertEquals(View.LAYOUT_DIRECTION_RTL, context.resources.configuration.layoutDirection)
-        val row = nudge(Lang.EN).actionsRow()!!
-        assertEquals(View.LAYOUT_DIRECTION_LTR, row.layoutDirection)
-        val gotIt = row.getChildAt(0)
-        val allowOnce = row.getChildAt(1)
-        assertEquals(row.paddingLeft, gotIt.left)
-        assertTrue("Allow once (${allowOnce.left}) right of Got it (${gotIt.right})", allowOnce.left >= gotIt.right)
+        assertReads(nudge(Lang.EN), Lang.EN, View.LAYOUT_DIRECTION_LTR)
     }
 
     @Test
@@ -122,8 +116,6 @@ class OverlayDirectionTest {
         // The pet is already on screen (and laid out) in English when Arabic is picked in pop_OUT.
         showPet(Lang.EN)
         shadowOf(Looper.getMainLooper()).idle()
-        val row = nudge(Lang.AR).actionsRow()!!
-        assertEquals(View.LAYOUT_DIRECTION_RTL, row.layoutDirection)
-        assertEquals(row.width - row.paddingRight, row.getChildAt(0).right)
+        assertReads(nudge(Lang.AR), Lang.AR, View.LAYOUT_DIRECTION_RTL)
     }
 }

@@ -26,16 +26,30 @@ enum class Lang(
     }
 }
 
+/** Each theme is a place where the pet lives; AUTO is the study by day and the attic by night. */
 enum class AppThemeMode(val id: String) {
     AUTO("auto"),
-    OBSIDIAN("obsidian"),
     PAPER("paper"),
+    OBSIDIAN("obsidian"),
     FOREST("forest"),
-    SAKURA("sakura");
+    SAKURA("sakura"),
+    BUTTER("butter"),
+    MATCHA("matcha");
 
     companion object {
         fun fromId(id: String?): AppThemeMode =
-            entries.firstOrNull { it.id.equals(id, ignoreCase = true) } ?: OBSIDIAN
+            entries.firstOrNull { it.id.equals(id, ignoreCase = true) } ?: AUTO
+    }
+}
+
+/** How the pet reminds: SOFT asks twice at most, FIRM comes to the middle of the screen. */
+enum class Tone(val id: String) {
+    SOFT("soft"),
+    NORMAL("normal"),
+    FIRM("firm");
+
+    companion object {
+        fun fromId(id: String?): Tone = entries.firstOrNull { it.id == id } ?: NORMAL
     }
 }
 
@@ -50,18 +64,11 @@ enum class BlockMode(val id: String) {
     }
 }
 
-enum class Mood(val rowIndex: Int) {
-    IDLE(0),
-    HAPPY(1),
-    ALERT(2),
-    ANNOYED(3),
-    CELEBRATE(4)
-}
-
-enum class PetSize(val id: String, val dp: Int) {
-    S("S", 92),
-    M("M", 116),
-    L("L", 142);
+/** [zoomDp] is how many dp one of the pet's squares takes; on screen it is a whole number of pixels. */
+enum class PetSize(val id: String, val zoomDp: Float) {
+    S("S", 2f),
+    M("M", 2.5f),
+    L("L", 3f);
 
     companion object {
         fun fromId(id: String?): PetSize =
@@ -73,6 +80,11 @@ enum class AppCategory {
     ALLOW,
     DISTRACT,
     BLOCKED,
+
+    /** On neither list of the profile: the timer stops and, after a while, the pet asks. */
+    UNLISTED,
+
+    /** The home screen, calls, keyboards and other system screens: never a distraction. */
     NEUTRAL,
     SELF
 }
@@ -88,28 +100,17 @@ data class Preset(
     val blockIps: List<String>,
     val blockMode: BlockMode = BlockMode.SOFT_APP,
     /**
-     * Off (default): only allowed apps and pop_OUT move the timer; any other app pauses it without
-     * a nudge. On: the old lenient rule, where every app that isn't a distraction or blocked counts.
+     * Off (default): only allowed apps and pop_OUT move the timer, and the pet asks about an app
+     * that is on neither list. On: every app that isn't a distraction or blocked counts as work.
      */
     val countOtherApps: Boolean = false
 )
 
-enum class PetStyle(val id: String) {
-    COZY("cozy"),
-    PIXEL("pixel"),
-    STUDIO("studio"),
-    CUSTOM("custom")
-}
-
-data class PetDescriptor(
+/** A pet the person brought: a picture with 4 columns and 5 rows (see SpriteImporter). */
+data class CustomPet(
     val id: String,
     val name: String,
-    val taglineKey: String,
-    val assetPath: String? = null,
-    val customFileName: String? = null,
-    val isBuiltIn: Boolean = true,
-    val style: PetStyle = PetStyle.COZY,
-    val pixelated: Boolean = false
+    val fileName: String
 )
 
 data class Settings(
@@ -122,8 +123,9 @@ data class Settings(
      * the user changed it in Android's settings, and that choice wins (see LanguageResolver).
      */
     val langSystemTag: String = "",
-    val theme: AppThemeMode = AppThemeMode.OBSIDIAN,
-    val petId: String = "pip",
+    val theme: AppThemeMode = AppThemeMode.AUTO,
+    val petId: String = "mofle",
+    val tone: Tone = Tone.NORMAL,
     val graceSec: Int = 8,
     val repeatSec: Int = 60,
     val idlePauseSec: Int = 120,
@@ -133,11 +135,37 @@ data class Settings(
     val floatingPetY: Int = 260,
     val floatingPetShowTimer: Boolean = true,
     val hapticsEnabled: Boolean = true,
-    /** "Calm pet": a still pet with no bouncing or hearts (also on when Android's animations are off). */
+    /** "Calm pet": a pet that keeps still (also on when Android's animations are off). */
     val calmPet: Boolean = false,
     /** False only on a fresh install, until the first-run intro is finished or skipped. */
-    val onboardingDone: Boolean = false
+    val onboardingDone: Boolean = false,
+    /** False after updating from a version with ten pets, until the news about them is read. */
+    val metNewPets: Boolean = true
 )
+
+/** What a stretch of a session was. The bar at the end shows these three and nothing else. */
+enum class StretchKind(val id: String) {
+    FOCUS("focus"),
+    OFF("off"),
+
+    /** Breaks, the home screen, calls, or the screen off. */
+    AWAY("away")
+}
+
+data class Stretch(val kind: StretchKind, val ms: Long)
+
+/** What the person said to "Did you finish it?". */
+enum class FinishAnswer(val id: String) {
+    /** Not asked: the session was stopped before its time. */
+    NONE("none"),
+    PENDING("pending"),
+    YES("yes"),
+    LATER("later");
+
+    companion object {
+        fun fromId(id: String?): FinishAnswer = entries.firstOrNull { it.id == id } ?: NONE
+    }
+}
 
 data class SessionSummary(
     val task: String,
@@ -149,8 +177,32 @@ data class SessionSummary(
     val completedAtMs: Long,
     val reachedGoal: Boolean,
     /** Seconds counted while pop_OUT couldn't see which app was open (timer-only). */
-    val untrackedSec: Int = 0
+    val untrackedSec: Int = 0,
+    /** The task of the day this session was for, if it is on the list. */
+    val taskId: String? = null,
+    val timeline: List<Stretch> = emptyList(),
+    val answer: FinishAnswer = FinishAnswer.NONE
 )
+
+/** One task of the day (see DayTasks). It is done when it has [doneAtMs]. */
+data class DayTask(
+    val id: String,
+    val text: String,
+    /** YYYY-MM-DD it was planned for. Open tasks stay on the list the next days. */
+    val day: String,
+    /** Real focus spent on it, all days together. */
+    val focusedMs: Long = 0L,
+    val sessions: Int = 0,
+    /** The last day it was worked on, and how much that day. */
+    val workedOn: String? = null,
+    val workedMs: Long = 0L,
+    val doneAtMs: Long? = null,
+    /** The profile and length used the last time. */
+    val presetId: String? = null,
+    val goalMin: Int? = null
+) {
+    val done: Boolean get() = doneAtMs != null
+}
 
 /**
  * One stretch away from the task. It covers every distraction the user hops through, so opening
@@ -162,6 +214,8 @@ data class Detour(
     val driftMs: Long = 0L,
     /** Real work since the last distraction. Less than 20 s is only a peek. */
     val workMs: Long = 0L,
+    /** It went through something the profile lists as a distraction, so the grace period isn't doubled. */
+    val listed: Boolean = false,
     val nudges: Int = 0,
     val lastNudgeElapsedMs: Long? = null,
     /** The app of the current visit. It stays while the user passes through the home screen. */
@@ -203,9 +257,22 @@ data class FocusSession(
     val distractCount: Int = 0,
     val blockedCount: Int = 0,
     val lastMilestone: Int = 0,
-    /** End of the current break on the monotonic clock; 0 when there is no break. */
+    /** End of the current break on the monotonic clock; 0 for no break, [OPEN_PAUSE] for a pause without an end. */
     val breakUntilElapsedMs: Long = 0L,
+    /** When the pause or break began. */
+    val pausedSinceElapsedMs: Long = 0L,
+    /** The one reminder of a forgotten pause was given. */
+    val pauseReminded: Boolean = false,
+    /** The person removed the network block for the rest of this session. */
+    val networkOff: Boolean = false,
+    /** The task of the day this session is for, if it is on the list. */
+    val taskId: String? = null,
+    val timeline: List<Stretch> = emptyList(),
+    /** How many times each app took the person away. Only in memory, never saved. */
+    val visits: Map<String, Int> = emptyMap(),
     val allowOncePkg: String? = null,
+    /** Apps the person said are for the task, for the rest of this session. */
+    val sessionAllowed: Set<String> = emptySet(),
     val currentPkg: String? = null,
     val currentAppLabel: String? = null,
     val currentCategory: AppCategory = AppCategory.SELF,
@@ -215,7 +282,20 @@ data class FocusSession(
     val completed: Boolean = false,
     val completedSummary: SessionSummary? = null
 ) {
+    /** On a break or paused: no reminders, no blocks, and the time doesn't count. */
     fun isOnBreak(nowElapsedMs: Long): Boolean = breakUntilElapsedMs > nowElapsedMs
+
+    /** Paused until the person says otherwise. */
+    val isPaused: Boolean get() = breakUntilElapsedMs == OPEN_PAUSE
+
+    val leftSec: Int get() = (durationSec - focusedSec).coerceAtLeast(0)
+
+    /** Minutes left, rounded up: what every timer outside the app shows. */
+    val leftMin: Int get() = (leftSec + 59) / 60
+
+    companion object {
+        const val OPEN_PAUSE = Long.MAX_VALUE
+    }
 }
 
 data class DailyStat(
@@ -230,21 +310,50 @@ data class PersistedState(
     val settings: Settings = Settings(),
     val presets: List<Preset> = emptyList(),
     val activePresetId: String = "code",
-    val customPets: List<PetDescriptor> = emptyList(),
+    val customPets: List<CustomPet> = emptyList(),
+    val tasks: List<DayTask> = emptyList(),
     val stats: Map<String, DailyStat> = emptyMap(),
     val lastSessionSummary: SessionSummary? = null,
     /** Only filled when writing to or reading from disk, so a running session survives the app being killed. */
     val runningSession: FocusSession? = null
 )
 
-data class OverlayMessage(
-    val mood: Mood,
-    val title: String,
-    val body: String,
+/** What the pet is saying, and what the person can answer. */
+data class PetMessage(
+    val text: String,
+    /** What the pet does while it says it (a clip of pets.json). */
+    val clip: String,
+    /** A small line above it: which app, and for how long. */
+    val about: String? = null,
+    /** In the order of the buttons. */
+    val answers: Set<PetAnswer> = emptySet(),
+    /** The app it is about, for the answers that allow it. */
     val pkg: String? = null,
-    val showActions: Boolean = false,
+    /** How long the bubble stays. */
+    val showMs: Long = 5_000L,
     val createdAtMs: Long = 0L
 )
+
+/** What the person can answer. [key] is the text of the button. */
+enum class PetAnswer(val key: String) {
+    TAKE_ME_BACK("takeBack"),
+
+    /** Both start the same five minutes of break. */
+    FIVE_MINUTES("giveMe5"),
+    BREAK("break5"),
+
+    /** The app counts as work until the session ends. */
+    FOR_THE_TASK("itIsWork"),
+
+    /** For an app with a lock: it opens this time, and the lock is back once they leave it. */
+    JUST_ONCE("justOnce"),
+    ALWAYS_ALLOW("alwaysAllowIn"),
+    CARRY_ON("resume"),
+    STAY_PAUSED("stillPaused"),
+    STOP("stop"),
+    OPEN_APP("petMenuOpen"),
+    HIDE_PET("petHideNow")
+}
 
 /**
  * What Full Shield is doing right now, for the status line. Counts only: no record of which

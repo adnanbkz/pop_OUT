@@ -1,8 +1,8 @@
 package io.github.adnanbkz.popout.core
 
-/** What the session service does for a tick effect, on top of what the floating pet shows. */
+/** What the session service does for a tick effect, on top of what the pet shows. */
 enum class ServiceAction {
-    /** Post the nudge as a high-priority notification. */
+    /** Post it as a high-priority notification. */
     NOTIFY,
 
     /** Bring pop_OUT to the front, over the app the user just opened. */
@@ -12,7 +12,8 @@ enum class ServiceAction {
 /**
  * One rule: if the pet can't say it, a notification does. Pure, so it is unit-tested.
  *
- * - A nudge goes to a notification when the pet is turned off or can't be drawn.
+ * - With pop_OUT in front the pet of the app says everything, so nothing else is needed.
+ * - A nudge goes to a notification when the floating pet is turned off or can't be drawn.
  * - App Shield brings pop_OUT to the front. Android only lets an app in the background open a
  *   screen when it may draw over other apps; without that permission the launch is blocked
  *   silently, so a notification goes out instead. On a locked phone pop_OUT opens behind the lock
@@ -28,19 +29,21 @@ object NudgeRouting {
         effect: TickEffect,
         petEnabled: Boolean,
         canDrawOverlays: Boolean,
-        screenOn: Boolean = true
-    ): Set<ServiceAction> =
-        when (effect) {
-            is TickEffect.ShowOverlay ->
-                if (petEnabled && canDrawOverlays) emptySet() else setOf(ServiceAction.NOTIFY)
+        screenOn: Boolean = true,
+        appInFront: Boolean = false
+    ): Set<ServiceAction> {
+        val petIsSeen = screenOn && (appInFront || (petEnabled && canDrawOverlays))
+        return when (effect) {
+            is TickEffect.Say ->
+                if (appInFront || (petEnabled && canDrawOverlays)) emptySet() else setOf(ServiceAction.NOTIFY)
             is TickEffect.EnforceAppShield ->
                 buildSet {
                     if (canDrawOverlays) add(ServiceAction.BRING_TO_FRONT)
                     if (!canDrawOverlays || !screenOn) add(ServiceAction.NOTIFY)
                 }
-            is TickEffect.BreakOver ->
-                if (petEnabled && canDrawOverlays && screenOn) emptySet() else setOf(ServiceAction.NOTIFY)
-            is TickEffect.SessionCompleted -> setOf(ServiceAction.NOTIFY)
+            is TickEffect.BreakOver -> if (petIsSeen) emptySet() else setOf(ServiceAction.NOTIFY)
+            is TickEffect.SessionCompleted -> if (screenOn && appInFront) emptySet() else setOf(ServiceAction.NOTIFY)
             else -> emptySet()
         }
+    }
 }

@@ -4,7 +4,7 @@ import android.content.Context
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import io.github.adnanbkz.popout.MainActivity
-import io.github.adnanbkz.popout.core.FocusEngine
+import io.github.adnanbkz.popout.core.FocusHistory
 import io.github.adnanbkz.popout.data.LocalStore
 import io.github.adnanbkz.popout.data.StateCodec
 import io.github.adnanbkz.popout.model.DailyStat
@@ -66,7 +66,7 @@ class HistoryRetentionTest {
     @Test
     fun theKeptDaysMatchTheNinetyDayPromise() {
         val today = now.plusDays(200)
-        val oldest = today.minusDays((FocusEngine.HISTORY_DAYS - 1).toLong())
+        val oldest = today.minusDays((FocusHistory.HISTORY_DAYS - 1).toLong())
         LocalStore(context).save(StateCodec.defaultState().copy(stats = mapOf(day(oldest), day(oldest.minusDays(1)))))
         AppRuntime.today = { today }
         AppRuntime.ensureInit(context)

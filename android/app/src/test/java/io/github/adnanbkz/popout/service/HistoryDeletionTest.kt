@@ -28,7 +28,7 @@ import org.robolectric.annotation.Config
 import java.io.File
 import java.time.LocalDate
 
-/** Settings → "Delete focus history", checked on the real files in the app's storage. */
+/** Diary → "Delete my diary", checked on the real files in the app's storage. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class HistoryDeletionTest {
@@ -58,7 +58,7 @@ class HistoryDeletionTest {
         )
     }
 
-    /** Asks for the deletion and waits (briefly) for the answer the Settings screen gets. */
+    /** Asks for the deletion and waits (briefly) for the answer the Diary screen gets. */
     private fun deleteAndWait(): Boolean {
         var result: Boolean? = null
         AppRuntime.deleteHistory { result = it }

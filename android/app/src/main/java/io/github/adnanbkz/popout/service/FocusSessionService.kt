@@ -5,7 +5,6 @@ import android.app.KeyguardManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
-import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -16,24 +15,19 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
-import android.os.SystemClock
-import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
-import io.github.adnanbkz.popout.MainActivity
 import io.github.adnanbkz.popout.R
 import io.github.adnanbkz.popout.core.Confirmations
 import io.github.adnanbkz.popout.core.FocusEngine
-import io.github.adnanbkz.popout.core.I18n
-import io.github.adnanbkz.popout.core.NoticeAction
 import io.github.adnanbkz.popout.core.NudgeRouting
 import io.github.adnanbkz.popout.core.ServiceAction
 import io.github.adnanbkz.popout.core.SessionNotices
 import io.github.adnanbkz.popout.core.TickEffect
-import io.github.adnanbkz.popout.model.FocusSession
-import io.github.adnanbkz.popout.model.Lang
-import io.github.adnanbkz.popout.model.OverlayMessage
+import io.github.adnanbkz.popout.model.AppCategory
+import io.github.adnanbkz.popout.model.PetAnswer
+import io.github.adnanbkz.popout.model.PetMessage
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -60,6 +54,8 @@ class FocusSessionService : LifecycleService() {
     // The notification's End was tapped once and waits for a second tap (see ACTION_END_TAP).
     private var endArmed = false
     private var disarmJob: Job? = null
+    // The notification on show asks about an app that takes the person away.
+    private var askingNotice = false
     private var receiverRegistered = false
     private var watchingSession = false
 
@@ -91,6 +87,8 @@ class FocusSessionService : LifecycleService() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         AppRuntime.syncLanguage(this)
+        // A pet that follows the phone's light or dark mode changes with it.
+        AppRuntime.showPetIfMissing()
     }
 
     override fun onCreate() {
@@ -114,9 +112,9 @@ class FocusSessionService : LifecycleService() {
                 return START_NOT_STICKY
             }
             ACTION_END_TAP -> {
-                // The notification's "End Session". The shade is the easiest place for a stray tap
+                // The notification's "I'm stopping". The shade is the easiest place for a stray tap
                 // and a notification button can't be held, so the first tap only turns it into
-                // "Tap again to end" for a few seconds; that button sends ACTION_STOP.
+                // "Tap again to stop" for a few seconds; that button sends ACTION_STOP.
                 if (!AppRuntime.session.value.active) {
                     stopSchedulerAndService()
                     return START_NOT_STICKY
@@ -132,7 +130,16 @@ class FocusSessionService : LifecycleService() {
                     return START_NOT_STICKY
                 }
                 disarmNotificationEnd()
-                if (intent.action == ACTION_BREAK) AppRuntime.startBreak5m() else AppRuntime.endBreak()
+                if (intent.action == ACTION_BREAK) AppRuntime.takeBreak(5) else AppRuntime.endBreak()
+                return if (watchingSession) START_STICKY else beginSession()
+            }
+            ACTION_ANSWER -> {
+                // One of the answers on a reminder's notification.
+                if (!AppRuntime.session.value.active) {
+                    stopSchedulerAndService()
+                    return START_NOT_STICKY
+                }
+                PetAnswer.entries.firstOrNull { it.name == intent.getStringExtra(EXTRA_ANSWER) }?.let(AppRuntime::answer)
                 return if (watchingSession) START_STICKY else beginSession()
             }
             ACTION_WAKE -> {
@@ -169,7 +176,7 @@ class FocusSessionService : LifecycleService() {
         schedulerJob = null
         disarmJob?.cancel()
         disarmJob = null
-        setBreakAlarm(0L)
+        setBreakAlarm(null)
         clearNudgeNotice(this)
         unregisterScreenReceiver()
         AppRuntime.flushPersistedState()
@@ -193,19 +200,22 @@ class FocusSessionService : LifecycleService() {
             AppRuntime.session
                 .map { it.active to it.breakUntilElapsedMs }
                 .distinctUntilChanged()
-                .collect { (active, breakUntil) ->
-                    setBreakAlarm(if (active) breakUntil else 0L)
+                .collect {
+                    setBreakAlarm(FocusEngine.breakAlarmAt(AppRuntime.session.value, AppRuntime.now().elapsedMs))
                     refreshSessionNotification()
                     FocusTileService.requestUpdate(this@FocusSessionService)
                 }
         }
     }
 
-    /** Wakes the phone once, when the break ends. [atElapsedMs] 0 means no break: cancel it. */
-    private fun setBreakAlarm(atElapsedMs: Long) {
+    /**
+     * Wakes the phone once, when the break ends; null for no break. This kind of alarm, with a
+     * listener inside the app, needs no permission on any version of Android.
+     */
+    private fun setBreakAlarm(atElapsedMs: Long?) {
         val alarms = getSystemService(Context.ALARM_SERVICE) as AlarmManager
         alarms.cancel(breakAlarm)
-        if (atElapsedMs <= AppRuntime.now().elapsedMs) return
+        if (atElapsedMs == null) return
         alarms.setExact(
             AlarmManager.ELAPSED_REALTIME_WAKEUP, atElapsedMs, BREAK_ALARM_TAG, breakAlarm, Handler(Looper.getMainLooper())
         )
@@ -278,6 +288,7 @@ class FocusSessionService : LifecycleService() {
                 if (!isScreenInteractive()) break
 
                 val result = AppRuntime.runTick(this@FocusSessionService)
+                clearAnsweredNotice()
                 if (result != null) handleServiceEffects(result.effects)
                 refreshSessionNotification()
 
@@ -290,9 +301,10 @@ class FocusSessionService : LifecycleService() {
                     session = session,
                     preset = AppRuntime.sessionPreset(),
                     settings = AppRuntime.state.value.settings,
-                    nowElapsedMs = SystemClock.elapsedRealtime()
+                    nowElapsedMs = AppRuntime.now().elapsedMs
                 )
-                if (sleepMs <= 0L) break
+                // A forgotten pause that was already mentioned: nothing to wait for until they are back.
+                if (sleepMs <= 0L || sleepMs == FocusEngine.NO_DEADLINE) break
                 delay(sleepMs)
             }
         }
@@ -301,29 +313,23 @@ class FocusSessionService : LifecycleService() {
     /** The parts of a tick that need a Service: notifications and bringing pop_OUT to the front. */
     private fun handleServiceEffects(effects: List<TickEffect>) {
         if (effects.isEmpty()) return
-        val petEnabled = AppRuntime.state.value.settings.floatingPetEnabled
+        val petEnabled = AppRuntime.petMayComeOut
         val canDrawOverlays = PermissionsHelper.hasOverlayPermission(this)
         // The pet is hidden behind the lock screen.
         val screenOn = isScreenInteractive() &&
             (getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager)?.isKeyguardLocked != true
         for (effect in effects) {
-            val actions = NudgeRouting.actionsFor(effect, petEnabled, canDrawOverlays, screenOn)
-            val shieldApp = (effect as? TickEffect.EnforceAppShield)?.appLabel
-            if (ServiceAction.BRING_TO_FRONT in actions) bringPopOutToFront(shieldApp)
+            val actions = NudgeRouting.actionsFor(
+                effect, petEnabled, canDrawOverlays, screenOn, appInFront = AppRuntime.appInFront
+            )
+            if (ServiceAction.BRING_TO_FRONT in actions) bringPopOutToFront()
             if (ServiceAction.NOTIFY in actions) {
-                val message = when (effect) {
-                    is TickEffect.ShowOverlay -> effect.message
-                    is TickEffect.EnforceAppShield -> effect.message
-                    is TickEffect.BreakOver -> effect.message
-                    is TickEffect.SessionCompleted -> effect.message
-                    else -> null
-                }
-                message?.let { postNudgeNotification(it, shieldApp, noticeIdFor(effect)) }
+                AppRuntime.messageFor(effect)?.let { postNotice(effect, it) }
             }
         }
     }
 
-    /** Shows "Tap again to end" on the notification, and goes back to "End Session" after a while. */
+    /** Shows "Tap again to stop" on the notification, and goes back to "I'm stopping" after a while. */
     private fun armNotificationEnd() {
         endArmed = true
         refreshSessionNotification()
@@ -348,7 +354,8 @@ class FocusSessionService : LifecycleService() {
     private fun refreshSessionNotification() {
         val s = AppRuntime.session.value
         if (!s.active) return
-        val notice = SessionNotices.of(s, SystemClock.elapsedRealtime(), System.currentTimeMillis(), endArmed)
+        val now = AppRuntime.now()
+        val notice = SessionNotices.of(s, now.elapsedMs, now.wallMs, endArmed, AppRuntime.clockStopped())
         val key = "${notice.key}|${s.tracking}|${FocusShieldVpnService.status.value.vpnActive}|${AppRuntime.state.value.settings.lang}"
         if (key == lastNotifKey) return
         lastNotifKey = key
@@ -357,27 +364,13 @@ class FocusSessionService : LifecycleService() {
     }
 
     /** Only called with overlay permission, which is what lets Android allow this launch. */
-    private fun bringPopOutToFront(shieldApp: String?) {
+    private fun bringPopOutToFront() {
         try {
-            startActivity(shieldIntent(shieldApp))
+            startActivity(SessionNotification.openToday(this))
         } catch (_: Exception) {
             // Some phones still refuse; the pet's bubble on top of the blocked app remains.
         }
     }
-
-    /** Opens pop_OUT; with [shieldApp] it also shows which blocked app the user was sent back from. */
-    private fun shieldIntent(shieldApp: String?): Intent =
-        Intent(this, MainActivity::class.java).apply {
-            addFlags(
-                Intent.FLAG_ACTIVITY_NEW_TASK or
-                    Intent.FLAG_ACTIVITY_SINGLE_TOP or
-                    Intent.FLAG_ACTIVITY_REORDER_TO_FRONT
-            )
-            if (shieldApp != null) {
-                putExtra(EXTRA_FROM_SHIELD, true)
-                putExtra(EXTRA_SHIELD_APP, shieldApp)
-            }
-        }
 
     private fun stopSchedulerAndService() {
         schedulerJob?.cancel()
@@ -398,36 +391,32 @@ class FocusSessionService : LifecycleService() {
         session = AppRuntime.session.value,
         lang = AppRuntime.state.value.settings.lang,
         vpnActive = FocusShieldVpnService.status.value.vpnActive,
-        nowElapsedMs = SystemClock.elapsedRealtime(),
-        nowWallMs = System.currentTimeMillis(),
-        endArmed = endArmed
+        now = AppRuntime.now(),
+        endArmed = endArmed,
+        clockStopped = AppRuntime.clockStopped()
     )
 
-    /** [shieldApp] is set for App Shield: tapping then opens pop_OUT's "back to focus" card. */
-    private fun postNudgeNotification(msg: OverlayMessage, shieldApp: String?, id: Int) {
+    /** Back at work: a question about another app has nothing left to ask. */
+    private fun clearAnsweredNotice() {
+        if (!askingNotice || AppRuntime.session.value.currentCategory != AppCategory.ALLOW) return
+        askingNotice = false
+        clearNudgeNotice(this)
+    }
+
+    private fun postNotice(effect: TickEffect, message: PetMessage) {
         if (!PermissionsHelper.hasNotificationPermission(this)) return
-        val openIntent = PendingIntent.getActivity(
-            this,
-            // Its own request code, so the end-of-session notice never overwrites the shield's extras.
-            if (id == NOTIF_ID_DONE) 7 else 2,
-            shieldIntent(shieldApp),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        askingNotice = message.pkg != null
+        val notice = SessionNotification.reminder(
+            context = this,
+            effect = effect,
+            message = message,
+            task = AppRuntime.session.value.task,
+            lang = AppRuntime.state.value.settings.lang,
+            profile = AppRuntime.profileName(),
+            wayBack = AppRuntime.wayBack(this)
         )
-        val notif = NotificationCompat.Builder(this, CHANNEL_NUDGE)
-            .setSmallIcon(R.drawable.ic_stat_pet)
-            .setContentTitle(msg.title)
-            .setContentText(msg.body)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(msg.body))
-            .setAutoCancel(true)
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setCategory(NotificationCompat.CATEGORY_REMINDER)
-            // App Shield re-checks every few seconds while the blocked app stays open: update the
-            // notice quietly instead of buzzing each time.
-            .setOnlyAlertOnce(shieldApp != null)
-            .setContentIntent(openIntent)
-            .build()
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        nm.notify(id, notif)
+        nm.notify(noticeIdFor(effect), notice)
     }
 
     companion object {
@@ -437,11 +426,11 @@ class FocusSessionService : LifecycleService() {
         const val ACTION_WAKE = "io.github.adnanbkz.popout.session.WAKE"
         const val ACTION_BREAK = "io.github.adnanbkz.popout.session.BREAK"
         const val ACTION_RESUME = "io.github.adnanbkz.popout.session.RESUME"
-        const val EXTRA_FROM_SHIELD = "extra_from_shield"
-        const val EXTRA_SHIELD_APP = "extra_shield_app"
+        const val ACTION_ANSWER = "io.github.adnanbkz.popout.session.ANSWER"
+        const val EXTRA_ANSWER = "extra_answer"
 
         internal const val CHANNEL_SESSION = "popout_focus_session"
-        private const val CHANNEL_NUDGE = "popout_companion_nudge"
+        internal const val CHANNEL_NUDGE = "popout_companion_nudge"
         private const val BREAK_ALARM_TAG = "popout-break-over"
         private const val NOTIF_ID_SESSION = 1001
         // Nudges and App Shield notices (only while a session runs), and the end of a session (stays).
@@ -453,7 +442,7 @@ class FocusSessionService : LifecycleService() {
             if (effect is TickEffect.SessionCompleted) NOTIF_ID_DONE else NOTIF_ID_NUDGE
 
         /**
-         * Removes the nudge or App Shield notice ("Blocked YouTube…"). It only makes sense while the
+         * Removes the nudge or App Shield notice ("YouTube, 40 s off task"). It only makes sense while the
          * session runs and the user is away from pop_OUT, so this runs when the session ends and when
          * pop_OUT comes back to the screen. The end-of-session notice stays.
          */
@@ -463,8 +452,8 @@ class FocusSessionService : LifecycleService() {
         }
 
         /**
-         * Removes the end-of-session notice. It can repeat the last session summary ("You put in
-         * 25m on Essay"), so "Delete focus history" removes it along with the summary.
+         * Removes the end-of-session notice. It can repeat the last session summary (task and
+         * minutes), so "Delete my diary" removes it along with the summary.
          */
         fun clearDoneNotice(context: Context) {
             val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -523,76 +512,5 @@ class FocusSessionService : LifecycleService() {
             } catch (_: Exception) {
             }
         }
-    }
-}
-
-/**
- * The ongoing session notification: task and minutes left, a progress bar, and Break (or Resume)
- * and End buttons. During a break Android counts the break down by itself. Tapping opens pop_OUT.
- * End takes two taps ([endArmed] is the state between them).
- */
-internal object SessionNotification {
-
-    fun build(
-        context: Context,
-        session: FocusSession,
-        lang: Lang,
-        vpnActive: Boolean,
-        nowElapsedMs: Long,
-        nowWallMs: Long,
-        endArmed: Boolean = false
-    ): Notification {
-        val notice = SessionNotices.of(session, nowElapsedMs, nowWallMs, endArmed)
-        val timeText = "${notice.remainingMin} ${I18n.t(lang, "focus_minutes")}"
-        val taskTitle = session.task.ifBlank { I18n.t(lang, "nav_focus") }
-
-        val openIntent = PendingIntent.getActivity(
-            context,
-            0,
-            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-        )
-
-        val builder = NotificationCompat.Builder(context, FocusSessionService.CHANNEL_SESSION)
-            .setSmallIcon(R.drawable.ic_stat_pet)
-            .setContentTitle("$taskTitle · $timeText")
-            .setContentText(
-                when {
-                    notice.onBreak -> I18n.t(lang, "notif_on_break")
-                    vpnActive -> I18n.t(lang, "focus_shield_on")
-                    !session.tracking -> I18n.t(lang, "focus_timer_only")
-                    else -> I18n.t(lang, "focus_remaining")
-                }
-            )
-            .setProgress(notice.progressMax, notice.progress, false)
-            .setCategory(NotificationCompat.CATEGORY_PROGRESS)
-            .setOngoing(true)
-            .setOnlyAlertOnce(true)
-            .setSilent(true)
-            .setContentIntent(openIntent)
-
-        val breakEnds = notice.breakEndsAtWallMs
-        if (breakEnds != null) {
-            builder.setWhen(breakEnds).setShowWhen(true).setUsesChronometer(true).setChronometerCountDown(true)
-        } else {
-            builder.setShowWhen(false)
-        }
-
-        notice.actions.forEach { action ->
-            val (label, serviceAction, requestCode) = when (action) {
-                NoticeAction.BREAK -> Triple(I18n.t(lang, "focus_break_5m"), FocusSessionService.ACTION_BREAK, 4)
-                NoticeAction.RESUME -> Triple(I18n.t(lang, "focus_end_break"), FocusSessionService.ACTION_RESUME, 5)
-                NoticeAction.END -> Triple(I18n.t(lang, "focus_stop"), FocusSessionService.ACTION_END_TAP, 1)
-                NoticeAction.CONFIRM_END -> Triple(I18n.t(lang, "notif_end_confirm"), FocusSessionService.ACTION_STOP, 6)
-            }
-            val pending = PendingIntent.getService(
-                context,
-                requestCode,
-                Intent(context, FocusSessionService::class.java).setAction(serviceAction),
-                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-            )
-            builder.addAction(0, label, pending)
-        }
-        return builder.build()
     }
 }

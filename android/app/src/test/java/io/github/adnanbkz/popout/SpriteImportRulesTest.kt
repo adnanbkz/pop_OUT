@@ -1,8 +1,10 @@
 package io.github.adnanbkz.popout
 
+import io.github.adnanbkz.popout.core.I18n
 import io.github.adnanbkz.popout.core.PixelBox
 import io.github.adnanbkz.popout.core.SpriteImportRules
 import io.github.adnanbkz.popout.core.SpriteKind
+import io.github.adnanbkz.popout.model.Lang
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -49,6 +51,15 @@ class SpriteImportRulesTest {
 
     @Test
     fun theDefaultNameIsInTheAppLanguage() {
-        assertEquals("Mascota 3", SpriteImportRules.defaultName("Mascota {n}", 3))
+        assertEquals("Mascota 3", I18n.t(Lang.ES, "petNumber", "n" to 3))
+    }
+
+    @Test
+    fun aDrawingStandsOnTheFloorAndPixelArtOnlyGrowsInWholeSteps() {
+        // 48 squares in a box of 200 pixels: four pixels each, in the middle, feet on the floor.
+        assertEquals(PixelBox(4, 8, 192, 192), SpriteImportRules.frameIn(200, 48, 48, sharp = true))
+        assertEquals(PixelBox(0, 0, 200, 200), SpriteImportRules.frameIn(200, 48, 48, sharp = false))
+        // Bigger than the box: it has to shrink, whatever it is.
+        assertEquals(PixelBox(0, 0, 100, 100), SpriteImportRules.frameIn(100, 256, 256, sharp = true))
     }
 }

@@ -58,13 +58,12 @@ class PrivacyGuardTest {
                 """|HttpURLConnection|HttpsURLConnection|URLConnection|DatagramSocket|ServerSocket|SSLSocket|SocketChannel""" +
                 """|WebView|DownloadManager|ConnectivityManager|NetworkRequest)\b"""
         )
-        // Only to turn a typed address like "2001:db8::/32" into bytes for Full Shield. A name would
-        // need a lookup, so ShieldValidator refuses anything that isn't already a number.
-        val allowed = setOf("ShieldValidator.kt: java.net.Inet6Address", "ShieldValidator.kt: java.net.InetAddress")
+        // None at all: typed addresses are read by IpAddress, because Java's InetAddress asks a name
+        // server about anything that isn't quite an address.
         val found = sources.flatMap { file ->
             network.findAll(file.readText()).map { "${file.name}: ${it.value}" }
         }.toSet()
-        assertEquals(allowed, found)
+        assertEquals(emptySet<String>(), found)
     }
 
     @Test

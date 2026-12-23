@@ -1,77 +1,57 @@
 package io.github.adnanbkz.popout.core
 
 import io.github.adnanbkz.popout.model.BlockMode
-import io.github.adnanbkz.popout.model.PetDescriptor
-import io.github.adnanbkz.popout.model.PetStyle
+import io.github.adnanbkz.popout.model.Lang
 import io.github.adnanbkz.popout.model.Preset
 
-data class CatalogApp(
-    val packageName: String,
-    val name: String,
-    val badgeColorHex: Long,
-    val monogram: String,
-    val category: String // "distract", "focus", "browser", "chat"
-)
+/** An app we know the name of even when it is not on the phone. */
+data class CatalogApp(val packageName: String, val name: String, val kind: AppKind)
+
+enum class AppKind { DISTRACTING, CHAT, WORK, BROWSER }
 
 object AppCatalog {
 
-    val builtInPets: List<PetDescriptor> = listOf(
-        // Cozy Vector
-        PetDescriptor(id = "pip", name = "Pip", taglineKey = "pet_pip_tag", assetPath = "pets/pip/sprites.png", isBuiltIn = true, style = PetStyle.COZY),
-        PetDescriptor(id = "miso", name = "Miso", taglineKey = "pet_miso_tag", assetPath = "pets/miso/sprites.png", isBuiltIn = true, style = PetStyle.COZY),
-        PetDescriptor(id = "ollie", name = "Ollie", taglineKey = "pet_ollie_tag", assetPath = "pets/ollie/sprites.png", isBuiltIn = true, style = PetStyle.COZY),
-        PetDescriptor(id = "boba", name = "Boba", taglineKey = "pet_boba_tag", assetPath = "pets/boba/sprites.png", isBuiltIn = true, style = PetStyle.COZY),
-        PetDescriptor(id = "kero", name = "Kero", taglineKey = "pet_kero_tag", assetPath = "pets/kero/sprites.png", isBuiltIn = true, style = PetStyle.COZY),
-        // Pixel 16-bit
-        PetDescriptor(id = "bitty", name = "Bitty", taglineKey = "pet_bitty_tag", assetPath = "pets/bitty/sprites.png", isBuiltIn = true, style = PetStyle.PIXEL, pixelated = true),
-        PetDescriptor(id = "byte", name = "Byte", taglineKey = "pet_byte_tag", assetPath = "pets/byte/sprites.png", isBuiltIn = true, style = PetStyle.PIXEL, pixelated = true),
-        PetDescriptor(id = "nori", name = "Nori", taglineKey = "pet_nori_tag", assetPath = "pets/nori/sprites.png", isBuiltIn = true, style = PetStyle.PIXEL, pixelated = true),
-        // Studio 2D Illustration
-        PetDescriptor(id = "kuma", name = "Kuma", taglineKey = "pet_kuma_tag", assetPath = "pets/kuma/sprites.png", isBuiltIn = true, style = PetStyle.STUDIO),
-        PetDescriptor(id = "axo", name = "Axo", taglineKey = "pet_axo_tag", assetPath = "pets/axo/sprites.png", isBuiltIn = true, style = PetStyle.STUDIO)
-    )
-
     val popularApps: List<CatalogApp> = listOf(
         // Distractions / Social / Video
-        CatalogApp("com.google.android.youtube", "YouTube", 0xFFFF0033, "YT", "distract"),
-        CatalogApp("com.zhiliaoapp.musically", "TikTok", 0xFF111111, "TT", "distract"),
-        CatalogApp("com.instagram.android", "Instagram", 0xFFE1306C, "IG", "distract"),
-        CatalogApp("com.twitter.android", "X", 0xFF14171A, "X", "distract"),
-        CatalogApp("com.reddit.frontpage", "Reddit", 0xFFFF4500, "R", "distract"),
-        CatalogApp("com.netflix.mediaclient", "Netflix", 0xFFE50914, "N", "distract"),
-        CatalogApp("tv.twitch.android.app", "Twitch", 0xFF9146FF, "Tw", "distract"),
-        CatalogApp("com.facebook.katana", "Facebook", 0xFF1877F2, "f", "distract"),
-        CatalogApp("com.snapchat.android", "Snapchat", 0xFFE5C700, "Sc", "distract"),
-        CatalogApp("com.pinterest", "Pinterest", 0xFFE60023, "P", "distract"),
-        CatalogApp("com.ss.android.ugc.trill", "TikTok Lite", 0xFF181818, "TL", "distract"),
-        CatalogApp("com.disney.disneyplus", "Disney+", 0xFF113CCF, "D+", "distract"),
+        CatalogApp("com.google.android.youtube", "YouTube", AppKind.DISTRACTING),
+        CatalogApp("com.zhiliaoapp.musically", "TikTok", AppKind.DISTRACTING),
+        CatalogApp("com.instagram.android", "Instagram", AppKind.DISTRACTING),
+        CatalogApp("com.twitter.android", "X", AppKind.DISTRACTING),
+        CatalogApp("com.reddit.frontpage", "Reddit", AppKind.DISTRACTING),
+        CatalogApp("com.netflix.mediaclient", "Netflix", AppKind.DISTRACTING),
+        CatalogApp("tv.twitch.android.app", "Twitch", AppKind.DISTRACTING),
+        CatalogApp("com.facebook.katana", "Facebook", AppKind.DISTRACTING),
+        CatalogApp("com.snapchat.android", "Snapchat", AppKind.DISTRACTING),
+        CatalogApp("com.pinterest", "Pinterest", AppKind.DISTRACTING),
+        CatalogApp("com.ss.android.ugc.trill", "TikTok Lite", AppKind.DISTRACTING),
+        CatalogApp("com.disney.disneyplus", "Disney+", AppKind.DISTRACTING),
 
         // Chat / Messaging
-        CatalogApp("com.whatsapp", "WhatsApp", 0xFF25D366, "WA", "chat"),
-        CatalogApp("org.telegram.messenger", "Telegram", 0xFF26A5E4, "TG", "chat"),
-        CatalogApp("com.discord", "Discord", 0xFF5865F2, "DC", "chat"),
-        CatalogApp("com.Slack", "Slack", 0xFF4A154B, "SL", "chat"),
-        CatalogApp("com.microsoft.teams", "Teams", 0xFF505AC9, "TM", "chat"),
+        CatalogApp("com.whatsapp", "WhatsApp", AppKind.CHAT),
+        CatalogApp("org.telegram.messenger", "Telegram", AppKind.CHAT),
+        CatalogApp("com.discord", "Discord", AppKind.CHAT),
+        CatalogApp("com.Slack", "Slack", AppKind.CHAT),
+        CatalogApp("com.microsoft.teams", "Teams", AppKind.CHAT),
 
         // Focus / Work / Study / Code
-        CatalogApp("com.github.android", "GitHub", 0xFF24292E, "GH", "focus"),
-        CatalogApp("notion.id", "Notion", 0xFF222222, "N", "focus"),
-        CatalogApp("md.obsidian", "Obsidian", 0xFF7C3AED, "Ob", "focus"),
-        CatalogApp("com.google.android.apps.docs", "Drive", 0xFF1A73E8, "Dr", "focus"),
-        CatalogApp("com.google.android.apps.docs.editors.docs", "Docs", 0xFF4285F4, "Do", "focus"),
-        CatalogApp("com.google.android.apps.docs.editors.sheets", "Sheets", 0xFF0F9D58, "Sh", "focus"),
-        CatalogApp("com.google.android.gm", "Gmail", 0xFFEA4335, "M", "focus"),
-        CatalogApp("com.google.android.keep", "Keep", 0xFFFBBC04, "K", "focus"),
-        CatalogApp("com.ichi2.anki", "AnkiDroid", 0xFF0284C7, "An", "focus"),
-        CatalogApp("com.duolingo", "Duolingo", 0xFF58CC02, "Du", "focus"),
-        CatalogApp("com.termux", "Termux", 0xFF1E293B, ">_", "focus"),
-        CatalogApp("com.spotify.music", "Spotify", 0xFF1DB954, "Sp", "focus"),
-        CatalogApp("com.amazon.kindle", "Kindle", 0xFF0EA5E9, "Ki", "focus"),
+        CatalogApp("com.github.android", "GitHub", AppKind.WORK),
+        CatalogApp("notion.id", "Notion", AppKind.WORK),
+        CatalogApp("md.obsidian", "Obsidian", AppKind.WORK),
+        CatalogApp("com.google.android.apps.docs", "Drive", AppKind.WORK),
+        CatalogApp("com.google.android.apps.docs.editors.docs", "Docs", AppKind.WORK),
+        CatalogApp("com.google.android.apps.docs.editors.sheets", "Sheets", AppKind.WORK),
+        CatalogApp("com.google.android.gm", "Gmail", AppKind.WORK),
+        CatalogApp("com.google.android.keep", "Keep", AppKind.WORK),
+        CatalogApp("com.ichi2.anki", "AnkiDroid", AppKind.WORK),
+        CatalogApp("com.duolingo", "Duolingo", AppKind.WORK),
+        CatalogApp("com.termux", "Termux", AppKind.WORK),
+        CatalogApp("com.spotify.music", "Spotify", AppKind.WORK),
+        CatalogApp("com.amazon.kindle", "Kindle", AppKind.WORK),
 
         // Browsers
-        CatalogApp("com.android.chrome", "Chrome", 0xFF4285F4, "Cr", "browser"),
-        CatalogApp("org.mozilla.firefox", "Firefox", 0xFFFF7139, "Ff", "browser"),
-        CatalogApp("com.brave.browser", "Brave", 0xFFFB542B, "Br", "browser")
+        CatalogApp("com.android.chrome", "Chrome", AppKind.BROWSER),
+        CatalogApp("org.mozilla.firefox", "Firefox", AppKind.BROWSER),
+        CatalogApp("com.brave.browser", "Brave", AppKind.BROWSER)
     )
 
     private val byPackage: Map<String, CatalogApp> = popularApps.associateBy { it.packageName.lowercase() }
@@ -191,8 +171,30 @@ object AppCatalog {
         )
     )
 
-    const val SPRITE_AI_PROMPT =
-        "Create a 1024x1280 PNG sprite sheet with transparent background: 4 columns x 5 rows (each frame 256x256, crisp pixel art). " +
-            "Row 1: calm idle breathing. Row 2: happy bouncing. Row 3: alert peeking. Row 4: firm arms-crossed nudge. Row 5: celebratory cheering. " +
-            "Keep character centered and consistent across all 20 frames."
+    private val builtInNames = mapOf(
+        "code" to ("Code" to "presetProject"),
+        "work" to ("Work" to "presetWork"),
+        "study" to ("Study" to "presetStudy"),
+        "writing" to ("Writing" to "presetWriting")
+    )
+
+    /** A profile to start from: nothing for the task yet, and what distracts almost everybody. */
+    fun newPreset(id: String, name: String): Preset = Preset(
+        id = id,
+        name = name.trim().ifEmpty { "Focus" }.take(MAX_PROFILE_NAME),
+        iconKey = "star",
+        accentHex = 0xFF22C58B,
+        allowApps = emptyList(),
+        distractApps = listOf("com.google.android.youtube", "com.instagram.android", "com.zhiliaoapp.musically"),
+        blockApps = emptyList(),
+        blockIps = emptyList()
+    )
+
+    const val MAX_PROFILE_NAME = 24
+
+    /** The profile's name; the four that come with the app speak the app's language until renamed. */
+    fun profileName(preset: Preset, lang: Lang): String {
+        val (original, key) = builtInNames[preset.id] ?: return preset.name
+        return if (preset.name == original) I18n.t(lang, key) else preset.name
+    }
 }
