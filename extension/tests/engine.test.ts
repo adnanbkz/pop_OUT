@@ -89,6 +89,20 @@ test('a grace setting under 30 s still waits 30 s (browsers ring no sooner)', ()
   assert.equal(s.nudgeAt, T0 + 30_000);
 });
 
+test('a page of neither list gets twice the time; reaching one that distracts takes the rest away', () => {
+  const onBlog = { ...onYoutube, url: 'https://a-blog.example/' };
+  const blog = step(focusedSession(), settings, onBlog, T0).session;
+  assert.equal(blog.nudgeAt, T0 + 60_000);
+  assert.equal(step(blog, settings, onYoutube, T0 + 5_000).session.nudgeAt, T0 + 35_000, 'never sooner than a browser can ring');
+  const slow = { ...settings, graceSeconds: 120 };
+  const later = step(focusedSession(), slow, onBlog, T0).session;
+  assert.equal(later.nudgeAt, T0 + 240_000);
+  assert.equal(step(later, slow, onYoutube, T0 + 20_000).session.nudgeAt, T0 + 120_000, 'counted from when the detour began');
+  assert.equal(step(later, slow, onYoutube, T0 + 230_000).session.nudgeAt, T0 + 240_000, 'and never later than it was');
+  const first = step(focusedSession(), slow, onYoutube, T0).session;
+  assert.equal(step(first, slow, onBlog, T0 + 20_000).session.nudgeAt, T0 + 120_000, 'leaving it for a blog wins no time');
+});
+
 test('another distracting site or a new tab keeps the pending nudge', () => {
   let s = step(focusedSession(), settings, onYoutube, T0).session;
   s = step(s, settings, { ...onYoutube, url: 'https://reddit.com/' }, T0 + 10_000).session;
@@ -241,8 +255,8 @@ test('settings and presets of 0.3.0 start a session and nudge, even if nobody co
   s = step(s, old, onGithub, T0).session;
   assert.equal(s.status, 'focus');
   s = step(s, old, onYoutube, T0).session;
-  assert.equal(s.nudgeAt, T0 + 30_000);
-  const nudge = nudgeStep(s, T0 + 30_000, old.tone);
+  assert.equal(s.nudgeAt, T0 + 60_000, 'it had one list, so this is a page of neither');
+  const nudge = nudgeStep(s, T0 + 60_000, old.tone);
   assert.equal(nudge.pop?.kind, 'distracted');
   assert.equal(nudgeStep(nudge.session, nudge.session.nudgeAt!, 'shouting' as never).pop?.kind, 'distracted', 'an unknown tone is the normal one');
 });

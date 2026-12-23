@@ -166,7 +166,7 @@ internal val textsFr: Map<String, String> = mapOf(
     "toneNormalHint" to "Jusqu’à trois rappels, depuis sa place.",
     "toneTry" to "Essayer",
     "graceLabel" to "Temps avant le premier rappel",
-    "graceHint" to "Au cas où tu ne fais que passer.",
+    "graceHint" to "Au cas où tu ne fais que passer. Le double pour ce qui n’est dans aucune liste.",
     "repeatLabel" to "Temps entre les rappels",
     "blockNudge" to "Me le dire",
     "blockNudgeHint" to "Ton compagnon te le dit. Rien n’est fermé ni bloqué.",

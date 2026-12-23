@@ -251,7 +251,7 @@ export const en = {
   toneFirmHint: 'It comes to the middle of the screen to look for you.',
   toneTry: 'Try it',
   graceLabel: 'Time before the first reminder',
-  graceHint: 'In case you only went in for a moment.',
+  graceHint: 'In case you only went in for a moment. Twice as long for what is on neither list.',
   repeatLabel: 'Time between reminders',
   idleLabel: 'Stop the clock when you are away',
   idleHint: 'Minutes without touching the keyboard or the mouse.',

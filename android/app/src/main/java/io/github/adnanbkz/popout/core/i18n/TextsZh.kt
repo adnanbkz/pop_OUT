@@ -166,7 +166,7 @@ internal val textsZh: Map<String, String> = mapOf(
     "toneNormalHint" to "最多提醒三次，都在原位。",
     "toneTry" to "试一下",
     "graceLabel" to "第一次提醒前等多久",
-    "graceHint" to "也许你只是进去看一眼。",
+    "graceHint" to "也许你只是进去看一眼。不在列表里的，时间加倍。",
     "repeatLabel" to "两次提醒之间隔多久",
     "blockNudge" to "只提醒",
     "blockNudgeHint" to "宠物会告诉你，不关闭也不屏蔽任何东西。",

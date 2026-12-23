@@ -179,7 +179,7 @@ export const ar: Record<Key, string> = {
   toneNormalHint: 'حتى ثلاثة تنبيهات، من مكانه.',
   toneTry: 'تجربة',
   graceLabel: 'الوقت قبل أول تنبيه',
-  graceHint: 'ربما كان الدخول للحظة فقط.',
+  graceHint: 'ربما كان الدخول للحظة فقط. والضعف لما ليس في أي قائمة.',
   idleLabel: 'إيقاف الساعة عند الغياب',
   idleHint: 'دقائق بلا لمس لوحة المفاتيح أو الفأرة.',
   languageLabel: 'اللغة',

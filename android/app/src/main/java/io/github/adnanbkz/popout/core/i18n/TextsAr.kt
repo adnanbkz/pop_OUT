@@ -166,7 +166,7 @@ internal val textsAr: Map<String, String> = mapOf(
     "toneNormalHint" to "حتى ثلاثة تنبيهات، من مكانه.",
     "toneTry" to "تجربة",
     "graceLabel" to "الوقت قبل أول تنبيه",
-    "graceHint" to "ربما كان الدخول للحظة فقط.",
+    "graceHint" to "ربما كان الدخول للحظة فقط. والضعف لما ليس في أي قائمة.",
     "repeatLabel" to "الوقت بين التنبيهات",
     "blockNudge" to "تنبيه فقط",
     "blockNudgeHint" to "الرفيق يخبرك، ولا يُغلق شيء أو يُحظر.",

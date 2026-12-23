@@ -240,7 +240,7 @@ export const fr: Record<Key, string> = {
   toneFirmHint: 'Il vient te chercher au milieu de l’écran.',
   toneTry: 'Essayer',
   graceLabel: 'Temps avant le premier rappel',
-  graceHint: 'Au cas où tu ne fais que passer.',
+  graceHint: 'Au cas où tu ne fais que passer. Le double pour ce qui n’est dans aucune liste.',
   repeatLabel: 'Temps entre les rappels',
   idleLabel: 'Arrêter l’horloge en ton absence',
   idleHint: 'Minutes sans toucher au clavier ni à la souris.',

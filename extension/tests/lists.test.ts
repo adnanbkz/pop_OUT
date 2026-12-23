@@ -25,6 +25,8 @@ async function session(url: string, change: (preset: Preset) => void = () => {},
 test('a site on neither list is asked about; one that distracts is told', async () => {
   const unknown = await session(UNKNOWN);
   await unknown.advance(30_000);
+  assert.equal(unknown.bubble, undefined, 'it gets twice the time');
+  await unknown.advance(30_000);
   assert.equal(unknown.bubble?.kind, 'ask');
   assert.equal(unknown.bubble?.buttons[0].send?.type, 'allow-host', 'the likely answer goes first');
   const known = await session('https://www.reddit.com/');

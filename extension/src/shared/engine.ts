@@ -16,6 +16,8 @@ export const MIN_ALARM_MS = 30_000;
 export const LATE_MARGIN_MS = 30_000;
 /** While you stay on a distracting site, the pet comes back this often. */
 export const RENUDGE_MS = 2 * 60_000;
+/** On a page of neither list the pet waits this many times longer, and asks. The same in every app. */
+export const UNLISTED_GRACE = 2;
 /** After this many nudges in one detour the pet lets you be. */
 export const MAX_NUDGES: Record<Tone, number> = { soft: 2, normal: 3 };
 /** A pause without an end: after this long the pet asks, once, if you want to carry on. */
@@ -219,14 +221,21 @@ export function step(prev: Session, settings: Settings, ctx: Context, now: numbe
     if (prevStatus !== 'distracted' || host !== s.currentHost) {
       s.distractions[host] = (s.distractions[host] ?? 0) + 1;
     }
-    if (mustAsk(ctx.url, allowedNow)) s.asking = true;
+    const ask = mustAsk(ctx.url, allowedNow);
+    if (ask) s.asking = true;
     else delete s.asking;
     s.strayAt ??= now;
     // One grace period per detour. Hopping to another distracting site, or through a new tab,
     // keeps the pending nudge instead of starting the countdown again. After a few nudges the pet
     // lets you be: nothing more is planned until you have been back at work.
-    if (s.nudgeAt == null && s.streakNudges < maxNudges(settings.tone)) {
-      s.nudgeAt = now + Math.max(MIN_ALARM_MS, settings.graceSeconds * 1000);
+    const grace = settings.graceSeconds * 1000;
+    if (s.nudgeAt == null) {
+      if (s.streakNudges < maxNudges(settings.tone)) {
+        s.nudgeAt = now + Math.max(MIN_ALARM_MS, grace * (ask ? UNLISTED_GRACE : 1));
+      }
+    } else if (!ask && s.streakNudges === 0) {
+      // It began on a page of neither list, with more time, and has reached one that distracts.
+      s.nudgeAt = Math.min(s.nudgeAt, Math.max(now + MIN_ALARM_MS, s.strayAt + grace));
     }
   } else if (status !== 'neutral') {
     // Back on track, away or paused: the streak is over.

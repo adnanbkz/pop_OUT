@@ -66,7 +66,7 @@ test('a new session starts with a preset of 0.3.0, and nudges with it', async ()
   assert.equal(fake.bubble?.kind, 'nudge', 'the usual distractions are on the second list');
   await fake.goTo(BOE);
   await fake.goTo('https://www.unlisted.example/');
-  await fake.advance(MIN);
+  await fake.advance(2 * MIN);
   assert.equal(fake.bubble?.kind, 'ask', 'a site they never named is asked about');
 });
 

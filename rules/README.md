@@ -1,8 +1,17 @@
 # The rules of pop_OUT, as cases
 
 The rules (what counts as focus, when the pet speaks, how days are counted) live in one library,
-[`crates/popout-core`](../crates/popout-core). Every app uses it, each in its own language. This
-folder is how we know they all give the same answers: a list of questions with the answer expected.
+[`crates/popout-core`](../crates/popout-core). The desktop app runs it as it is. The browser extension and
+the Android app still have their own copy, in their own language, of the rules they need. This folder is
+how we know they all give the same answers: a list of questions with the answer expected.
+
+| Who | Which questions it answers |
+|---|---|
+| `crates/popout-core` | all of them |
+| `extension/tests/shared-cases.test.ts` | tasks of the day, days and time zones, the diary |
+| `android/…/SharedCasesTest.kt` | tasks of the day, the diary, the story of a session |
+
+Not shared: the extension's rules for websites and Android's for apps, because each sees something different.
 
 | File | What it asks |
 |---|---|
