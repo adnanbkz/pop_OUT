@@ -2,16 +2,17 @@
 
 **A tiny, open-source focus companion that pulls you out of autopilot ("piloto automático").**
 
-You tell pop_OUT what you're going to do and pick a preset (Work, Study, Project…).
-The timer only moves while you're on the apps and sites that belong to that preset (on Linux, apps only: a browser counts as one app).
-Drift to something else and your pet pops out to ask what happened. On Linux, Pip sends a desktop notification instead.
+You write down what you are going to do and a little pet keeps you company while you do it.
+The clock only moves while you are on the apps and sites that go with the task. Drift to something else and your pet
+pops out and asks: go back, five minutes more, or was it for the task after all? At the end it asks if you finished.
 
 - 🔒 **100% local.** No account, no server, no analytics. Everything stays on your device ([privacy policy](docs/PRIVACY.md)).
-- 🪶 **Light.** The browser extension has no background loop: the browser wakes it only when you switch tab, change page or go idle, or when something is due (the next minute of the timer, a nudge, the end of a break). Its code is about 190 KB, mostly texts in five languages; the part drawn into web pages is about 6 KB.
-- 🐾 **Pets.** Ten pets in three styles (Cozy, Pixel 16-bit, Studio 2D), from Pip the blob to Kuma the red panda, in the browser extension and the Windows, Android and iOS apps. Linux has Pip only for now. Add your own (not on Linux yet): pop_OUT writes the prompt for any image AI, you import the result.
+- 🐹 **120 pets**, and Mofle, the one you start with. Six ways of talking, six places to live in, all drawn by code in this repository. You can also bring your own: pop_OUT writes the request for any image AI, you bring back the picture. The iOS app still has the first ten.
+- 📝 **Your day.** A short list of tasks, a diary of the week, and no scolding: stopping early is an answer too.
+- 🪶 **Light.** Nothing checks what you do in a loop: the system tells pop_OUT when something changes. The exception is Android, which has no such notice, so the app looks every few seconds, only during a session.
 - 🌍 English, Chinese, Spanish, Arabic (right to left) and French in every app, the website and the demo.
 
-Status: **v0.3.0, public beta** for the browser extension, Windows and Linux. Android and iOS are in development.
+Status: the last release is **v0.3.0, public beta**, for the browser extension, Windows and Linux. This branch is the redesign that comes after it.
 
 ## Download
 
@@ -32,14 +33,15 @@ Get the files from the [latest release](https://github.com/adnanbkz/pop_OUT/rele
 | Folder | What it is | Status |
 |---|---|---|
 | [`extension/`](extension) | Browser extension (Manifest V3, TypeScript) | Beta |
-| [`windows/`](windows/README.md) | Windows app (Tauri 2 + Win32) | Beta |
-| [`desktop/`](desktop/README.md) | Linux app (Tauri 2, X11 and wlroots Wayland) | Beta |
+| [`windows/`](windows/README.md) | Desktop app for Windows, Linux and macOS (Tauri 2, Rust). The folder keeps its old name for now | Windows and Linux: beta. macOS: it builds, not released |
 | [`android/`](android/README.md) | Android app (Kotlin, Jetpack Compose) | In development |
-| [`ios/`](ios/README.md) | iOS app (SwiftUI, Live Activities, Screen Time) | In development |
-| [`site/`](site/index.html) | Website, 5 languages, no external requests. Browser checks in [`site/tests`](site/tests) | Published with each release |
-| [`demo/`](demo/index.html) | Interactive demo that simulates the extension, offline | Published with the website |
+| [`ios/`](ios/README.md) | iOS app (SwiftUI, Live Activities, Screen Time) | In development, not redesigned yet |
+| [`crates/`](crates) | The rules of a session and the pet drawings, in Rust | Used by the desktop app |
+| [`rules/`](rules/README.md) | The rules written as questions with their answers, so that every app gives the same ones | |
+| [`pets/`](docs/PET_FORMAT.md) | Recipes, drawings and words of the pets | |
+| [`site/`](site/index.html), [`demo/`](demo/index.html) | Website and a demo you can play with, offline, no outside requests | Published from `main` |
 
-Open [demo/index.html](demo/index.html) in your browser to try pop_OUT without installing anything. Start the demo, switch to a distraction, then return to the task to see what Pip does. The demo opens in your language, and its clock runs 60 times faster, so you see Pip's milestones and the 25-minute goal in 25 seconds.
+Open [demo/index.html](demo/index.html) in your browser to try pop_OUT without installing anything.
 
 ## Install (from source)
 
@@ -63,7 +65,7 @@ That creates `extension/dist/chrome` and `extension/dist/firefox`.
 **Firefox**
 1. Open `about:debugging#/runtime/this-firefox`.
 2. Click **Load Temporary Add-on…** and pick `extension/dist/firefox/manifest.json`.
-3. Press **Start** after entering a task name. If Firefox asks for site access, choose **Allow** to let Pip appear on web pages. The focus timer can still run if you choose **Deny**.
+3. Press **Start** after entering a task name. If Firefox asks for site access, choose **Allow** to let your pet appear on web pages. The focus timer can still run if you choose **Deny**.
    Temporary add-ons are removed when Firefox closes. A signed version will come through Firefox Add-ons.
 
 **Safari (macOS, needs Xcode)**
@@ -76,11 +78,12 @@ Xcode opens a project. Press ▶ Run, then enable pop_OUT in Safari → Settings
 ## How to use it
 
 1. Click the pet in the toolbar.
-2. Write what you're going to do, pick a preset, set the minutes, **Start**.
-3. Work. The badge shows minutes left: green = on track, red = off track, grey = waiting/away, yellow = paused.
-4. Spend 30 s on sites outside the preset (switching between them doesn't restart the countdown) and the pet pops out. Come back and it's happy again.
+2. Write what you are going to do, pick a profile (Code, Work, Study or your own) and the minutes, and press **Start**.
+3. Work. The badge shows the minutes left: green = on track, red = off track, grey = waiting or away, yellow = paused.
+4. Spend a while on a site that does not go with the task (30 seconds unless you change it, twice as long if it is on neither of your lists) and the pet pops out. Jumping between such sites does not start the count again.
+5. When the time is up it asks if you finished. If not, the task stays on your list.
 
-Edit presets, language, timings and pets in **Settings**.
+Profiles, places, pets, language and how the pet reminds you are in **Settings**.
 
 Keyboard: Alt+Shift+O opens pop_OUT, Alt+Shift+K pauses or resumes, and Alt+Shift+J moves to your pet's buttons when it pops out (Esc closes it). On a Mac use Control+Shift+O, K and J (⌃⇧O, ⌃⇧K, ⌃⇧J). You can change them in your browser's extension shortcuts; Settings says when one isn't set.
 
@@ -98,10 +101,17 @@ npm run typecheck  # TypeScript checks
 npm test           # unit tests
 npm run test:e2e   # the built extension in a real headless Chromium (Playwright)
 npm run lint:firefox  # Mozilla's addons-linter on the Firefox Add-ons package
-npm run pets       # redraw the built-in pets (needs cwebp: brew install webp, and Playwright's Chromium: npx playwright install chromium)
 ```
 
-Checks for every change, by folder: `extension/` and `windows/` run `npm ci && npm run typecheck && npm test && npm run build` (the extension's CI also runs `npm run lint:firefox` and `npm run test:e2e`; run `npx playwright install chromium` once first). `desktop/` runs `npm ci && npm test`. `site/` and `demo/` run `npm ci && npm test` from `site/tests` (the first time, `npx playwright install chromium`). Android and iOS have their own commands in their READMEs.
+Checks for every change, by folder:
+
+| Folder | Checks |
+|---|---|
+| `extension/`, `windows/` | `npm ci && npm run typecheck && npm test && npm run build`. The extension also runs `npm run lint:firefox` and `npm run test:e2e` (first time: `npx playwright install chromium`) |
+| `windows/src-tauri/`, `crates/` | `cargo test` and `cargo clippy --all-targets -- -D warnings` |
+| `rules/` | `node rules/make-cases.mjs --check`; a line of `rules/cases` that changes is a rule that changed |
+| `site/`, `demo/` | `npm ci && npm test` from `site/tests` |
+| `android/`, `ios/` | See their READMEs |
 
 ## Releasing
 
@@ -112,13 +122,11 @@ Checks for every change, by folder: `extension/` and `windows/` run `npm ci && n
 
 ## Roadmap
 
-1. ✅ Browser extension (presets, focus timer, pop-ups, 5 languages, custom pets)
-2. ✅ Ten default pets in the extension, Windows, Android and iOS (Linux has Pip for now); next, the pop_OUT character (from Adnan's 2D art)
-3. ✅ Windows and Linux apps (public beta)
-4. Store releases: Chrome Web Store, Firefox Add-ons, code-signed Windows installers
-5. Android (Google Play) and iOS (App Store)
-6. Optional on-device AI (Chrome's built-in Gemini Nano) for smarter messages, only where the browser already has it
-7. macOS app
+1. ✅ Browser extension, Windows and Linux apps (public beta)
+2. ✅ The redesign: a home for the pet, 120 pets, tasks of the day and a diary
+3. Store releases: Chrome Web Store, Firefox Add-ons, code-signed Windows installers
+4. Android (Google Play) and iOS (App Store)
+5. macOS app
 
 ## Privacy
 
