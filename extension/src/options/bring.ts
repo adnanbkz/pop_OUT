@@ -1,5 +1,5 @@
 // Bring your own pet: the request to give to an image AI, and the picture that comes back.
-import { button, h, icon, openDialog } from '../../../windows/src/ui/dom.ts';
+import { button, h, icon, openDialog } from '../../../desktop/src/ui/dom.ts';
 import { buildPrompt, importErrorText, normalizeSheet, validateManifest } from '../shared/bring';
 import { addCustomPet, customPets } from '../shared/petstore';
 import { manifestFor, unusedName } from '../shared/pets';

@@ -1,5 +1,5 @@
 // Before a session: the list of the day, and the one thing to do now.
-import { h, icon, iconButton, typedNumber } from '../../../windows/src/ui/dom.ts';
+import { h, icon, iconButton, typedNumber } from '../../../desktop/src/ui/dom.ts';
 import { presetLabel } from '../shared/i18n';
 import { dayKey } from '../shared/stats';
 import { setNote } from '../shared/storage';

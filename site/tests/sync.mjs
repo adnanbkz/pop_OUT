@@ -65,11 +65,11 @@ function playerScript() {
     const voices = JSON.parse(read(`pets/voices/${lang}.json`));
     lines[lang] = Object.fromEntries(Object.entries(SAYS).map(([moment, voice]) => [moment, voices[voice][moment]]));
   }
-  return `// Made by site/tests/sync.mjs. Change the originals: pets/player.ts, windows/src/shared/pixel.ts,
+  return `// Made by site/tests/sync.mjs. Change the originals: pets/player.ts, desktop/src/shared/pixel.ts,
 // pets/atlas/pets.json and pets/voices.
 
 ${asScript('pets/player.ts')}
-${asScript('windows/src/shared/pixel.ts')}
+${asScript('desktop/src/shared/pixel.ts')}
 /** The pets the page starts with, so that it doesn't wait for all ${book.pets.length} (pets.js). */
 const FIRST_BOOK = ${JSON.stringify(first)};
 

@@ -116,7 +116,7 @@ test('icons have the square sizes the icon theme expects', () => {
 test('the copy of the 256 px icon, under a name Linux understands, is the real one', () => {
   const copy = readFileSync(fromTauri('../packaging/linux/icons/256x256.png'));
   const real = readFileSync(fromTauri('../../design/icon/128x128@2x.png'));
-  assert.ok(copy.equals(real), 'copy design/icon/128x128@2x.png over windows/packaging/linux/icons/256x256.png');
+  assert.ok(copy.equals(real), 'copy design/icon/128x128@2x.png over desktop/packaging/linux/icons/256x256.png');
 });
 
 // ---------- macOS ----------
@@ -167,7 +167,7 @@ test('it runs every smoke test there is, and keeps every kind of package', () =>
   assert.ok(scripts.length >= 6, 'the scan finds them');
   for (const name of scripts) assert.ok(workflow.includes(`tests/smoke/${name}`), name);
   for (const kind of ['deb/*.deb', 'rpm/*.rpm', 'appimage/*.AppImage', 'appimage/*.sources.txt', 'dmg/*.dmg']) {
-    assert.ok(workflow.includes(`windows/src-tauri/target/release/bundle/${kind}`), kind);
+    assert.ok(workflow.includes(`desktop/src-tauri/target/release/bundle/${kind}`), kind);
   }
   // The AppImage's LGPL libraries need their source offer: the list must be made after the build.
   const build = workflow.indexOf('npx tauri build');

@@ -1,5 +1,5 @@
 // The Settings tab: the bar with its sections, and the welcome of the first time.
-import { button, h, icon, iconButton, ignoreSecondClicks, swap, type IconName } from '../../../windows/src/ui/dom.ts';
+import { button, h, icon, iconButton, ignoreSecondClicks, swap, type IconName } from '../../../desktop/src/ui/dom.ts';
 import type { Key } from '../shared/i18n';
 import { getNote, setNote } from '../shared/storage';
 import { openPage, tr, type View } from '../ui/app';

@@ -5,7 +5,7 @@
 //
 // Values are copied in and out as JSON: what you pass is never changed, and what you get is new.
 // Nothing here loads anything: the app passes the bytes, which travel inside its own bundle.
-import type { BrainEvent } from '../../windows/src/shared/brain.ts';
+import type { BrainEvent } from '../../desktop/src/shared/brain.ts';
 import type {
   ActiveWindow,
   BlockMode,
@@ -21,7 +21,7 @@ import type {
   Status,
   Task,
   Tone,
-} from '../../windows/src/shared/types.ts';
+} from '../../desktop/src/shared/types.ts';
 
 export type { ActiveWindow, BrainEvent, DailyStat, Preset, RecentTask, Session, Settings, ShieldPlan, ShieldStatus, Status, Task, Tone };
 

@@ -1,4 +1,4 @@
-// Made by site/tests/sync.mjs. Change the originals: pets/player.ts, windows/src/shared/pixel.ts,
+// Made by site/tests/sync.mjs. Change the originals: pets/player.ts, desktop/src/shared/pixel.ts,
 // pets/atlas/pets.json and pets/voices.
 
 // Shows the pets of pets/atlas, for every app made with HTML.

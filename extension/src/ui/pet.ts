@@ -1,7 +1,7 @@
 // A pet on one of our own pages. It moves only while somebody can see it: not in a hidden tab, not
 // in a view that isn't on screen, and not at all for people who asked for less motion.
 import { PetPlayer, type Pet } from '../../../pets/player.ts';
-import { h } from '../../../windows/src/ui/dom.ts';
+import { h } from '../../../desktop/src/ui/dom.ts';
 
 const still = window.matchMedia('(prefers-reduced-motion: reduce)');
 const shown: PetView[] = [];

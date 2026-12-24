@@ -1,6 +1,6 @@
 package io.github.adnanbkz.popout.core.i18n
 
-/** The words of the app in Chinese. Shared ones are the same as in windows/src/shared/i18n. */
+/** The words of the app in Chinese. Shared ones are the same as in desktop/src/shared/i18n. */
 internal val textsZh: Map<String, String> = mapOf(
     "min" to "分钟",
     "minutesShort" to "{n} 分钟",

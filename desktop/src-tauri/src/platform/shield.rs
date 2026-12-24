@@ -1226,7 +1226,7 @@ mod tests {
         }
     }
 
-    // The same table as in windows/tests/shield.test.ts, which checks that the two copies match:
+    // The same table as in desktop/tests/shield.test.ts, which checks that the two copies match:
     // what the app accepts and what the admin helper accepts must never drift apart.
     const IP_CASES: &str = r#"
 8.8.8.8 -> ok

@@ -6,7 +6,7 @@ import { LANGUAGES } from '../src/shared/i18n.ts';
 import { validateIpOrCidr } from './core.ts';
 import './voices.ts';
 
-// The same table as in windows/src-tauri/src/platform/shield.rs: what the shared rules accept and what the
+// The same table as in desktop/src-tauri/src/platform/shield.rs: what the shared rules accept and what the
 // admin helper accepts must never drift apart. Change both together (the test below checks it).
 const IP_CASES = `
 8.8.8.8 -> ok

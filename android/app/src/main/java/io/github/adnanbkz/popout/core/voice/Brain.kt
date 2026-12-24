@@ -8,7 +8,7 @@ import io.github.adnanbkz.popout.model.Tone
 
 /**
  * What the pet says and does when something happens. The words are in pets/voices; here we only
- * choose, with the same rules as windows/src/shared/brain.ts. No network, no AI.
+ * choose, with the same rules as desktop/src/shared/brain.ts. No network, no AI.
  */
 class Brain(private val linesOf: (Lang) -> Lines, private val picker: LinePicker = LinePicker()) {
 

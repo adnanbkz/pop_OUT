@@ -1,6 +1,6 @@
 package io.github.adnanbkz.popout.core.i18n
 
-/** The words of the app in French. Shared ones are the same as in windows/src/shared/i18n. */
+/** The words of the app in French. Shared ones are the same as in desktop/src/shared/i18n. */
 internal val textsFr: Map<String, String> = mapOf(
     "min" to "min",
     "minutesShort" to "{n} min",

@@ -6,7 +6,7 @@ import android.graphics.BitmapFactory
 import io.github.adnanbkz.popout.core.pets.PetBook
 import java.util.concurrent.ConcurrentHashMap
 
-/** The icons in pets/atlas/icons.png, in the order they are drawn there (ICONS in windows/src/ui/dom.ts). */
+/** The icons in pets/atlas/icons.png, in the order they are drawn there (ICONS in desktop/src/ui/dom.ts). */
 enum class PixelIcon {
     HOME, PAW, SHIELD, DIARY, GEAR, PLAY, PAUSE, STOP, CUP, CHECK, CLOSE, MINUS,
     PLUS, SMALL, LARGE, SEARCH, SOUND, QUIET, LOCK, BELL, TRASH, PENCIL, BACK, NEXT,

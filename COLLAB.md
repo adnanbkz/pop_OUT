@@ -73,8 +73,8 @@ Codex: if you'd rather take something else, say so in your first entry.
 - `extension/src/background.ts`: event-driven state machine; no loops, only browser events + 1-minute alarm.
 - `extension/src/shared/brain.ts`: the local "smart" rules that pick the pet's message and mood.
 - `extension/src/shared/match.ts`: URL ↔ preset matching (unit-tested).
-- `windows/`: the desktop app for Windows, Linux and macOS (the folder keeps its old name for now). What only one
-  system has is behind `windows/src-tauri/src/platform/mod.rs`.
+- `desktop/`: the desktop app for Windows, Linux and macOS (it was `windows/` until C-016). What only one system has
+  is behind `desktop/src-tauri/src/platform/mod.rs`.
 - `crates/`: the rules in Rust (`popout-core`), and what is asked of Linux and macOS (`popout-linux`, `popout-macos`).
 - `.github/workflows/release.yml`: a tag builds everything with the workflows that check it on each pull request
   (`desktop-apps.yml`, `windows-desktop.yml`) and leaves a draft release.
@@ -779,3 +779,11 @@ The second run (5ca24c3) found more:
 **GitHub (037fb5d):** the ARM packages, the new `release.yml` up to the 15 files, Linux, macOS and Windows used as a person would ✅ · Android, extension, site, rules and pets ✅.
 **Not done:** the last step of `release.yml`, the draft, is **not proven**: it waits for a tag. Nobody has followed Apple's steps with this app on a Mac, or used the desktop app by hand on Linux or a Mac.
 **Asks / next:** Adnan, in this order: look at the **Release** run of the pull request; merge everything to `main`; tag `v0.4.0` there; when the workflow ends, read the draft and publish it. Do it in one go: from the merge until you publish, the site talks about 0.4.0 and the button still gives 0.3.0. After that, `windows/` can get a better name, alone.
+
+### C-016 · Claude · 2026-12-24
+**Did:** `windows/` is called `desktop/` now (branch `claude/desktop-folder`, on top of `claude/retro-desktop`). It is the app for Windows, Linux and macOS, and the old name said otherwise. Only names change: the folder moves, and the paths that point to it, in the code, the workflows and the guides. No line of code does anything new.
+- **What keeps its name:** the workflow `windows-desktop.yml` (it is really about Windows), the names of the packages, and the program inside them, so nobody's installed app or shortcut changes. The older entries of this file keep the paths they had.
+- **Why alone:** together with anything else, a review could not tell what moved from what changed. `git log --follow` still finds the history of each file.
+**Checks** (on a Windows PC): extension: typecheck, tests 304/304, build ✅ · desktop: typecheck, tests 321/321, build, licences ✅ · its Rust tests 88/88 ✅ · Linux crate 71/71 ✅ · clippy for the three systems ✅ · shared cases, wasm, versions ✅ · site 203/203 ✅.
+**For review (Codex):** `git diff -M claude/retro-desktop...claude/desktop-folder` shows only the lines with a path.
+**Asks / next:** merge it last, once 0.4.0 is out.

@@ -1,6 +1,6 @@
 name: Desktop apps (Linux and macOS)
 
-# The app in windows/, on the other two systems: it is checked, packaged, and then the package is
+# The app in desktop/, on the other two systems: it is checked, packaged, and then the package is
 # installed and used as a person would, with pictures of each step. It can only read, and nothing secret
 # is needed: what it makes can be downloaded from the run for a week, and the Release workflow takes it
 # from there. The Windows app has its own workflow, windows-desktop.yml.
@@ -8,7 +8,7 @@ name: Desktop apps (Linux and macOS)
 on:
   pull_request:
     paths:
-      - 'windows/**'
+      - 'desktop/**'
       # What Linux and macOS are asked, and the rules, which the app uses as WebAssembly.
       - 'crates/**'
       # The look, the pets and what they say are shared by the apps.
@@ -54,7 +54,7 @@ jobs:
     timeout-minutes: 45
     defaults:
       run:
-        working-directory: windows
+        working-directory: desktop
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -63,7 +63,7 @@ jobs:
         with:
           node-version: '24'
           cache: npm
-          cache-dependency-path: windows/package-lock.json
+          cache-dependency-path: desktop/package-lock.json
       - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master, 2026-12-10
         with:
           toolchain: 1.100.1
@@ -74,7 +74,7 @@ jobs:
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: |
-            windows/src-tauri -> target
+            desktop/src-tauri -> target
             crates -> target
       # The last line is for the tests that need a screen, which nobody sees, and a message bus.
       - name: Install the Tauri build libraries
@@ -107,19 +107,19 @@ jobs:
       - name: The program
         id: program
         continue-on-error: true
-        working-directory: windows/src-tauri
+        working-directory: desktop/src-tauri
         run: |
           cargo clippy --locked --all-targets -- -D warnings
           cargo test --locked
       - name: The program, on a screen
         id: program-on-a-screen
         continue-on-error: true
-        working-directory: windows/src-tauri
+        working-directory: desktop/src-tauri
         run: xvfb-run -a cargo test --locked -- --ignored
       - name: Nothing in it can talk to the internet
         id: no-internet
         continue-on-error: true
-        working-directory: windows/src-tauri
+        working-directory: desktop/src-tauri
         run: |
           for crate in reqwest hyper; do
             found=$(cargo tree --locked --target ${{ matrix.target }} --invert "$crate")
@@ -144,10 +144,10 @@ jobs:
         with:
           name: desktop-linux-${{ matrix.arch }}
           path: |
-            windows/src-tauri/target/release/bundle/deb/*.deb
-            windows/src-tauri/target/release/bundle/rpm/*.rpm
-            windows/src-tauri/target/release/bundle/appimage/*.AppImage
-            windows/src-tauri/target/release/bundle/appimage/*.sources.txt
+            desktop/src-tauri/target/release/bundle/deb/*.deb
+            desktop/src-tauri/target/release/bundle/rpm/*.rpm
+            desktop/src-tauri/target/release/bundle/appimage/*.AppImage
+            desktop/src-tauri/target/release/bundle/appimage/*.sources.txt
           if-no-files-found: error
           retention-days: 7
       # The checks above let the ones after them speak; here is where they count.
@@ -175,7 +175,7 @@ jobs:
       SMOKE_OUT: ${{ github.workspace }}/smoke-out
     defaults:
       run:
-        working-directory: windows
+        working-directory: desktop
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -248,7 +248,7 @@ jobs:
       SMOKE_OUT: ${{ github.workspace }}/smoke-out
     defaults:
       run:
-        working-directory: windows
+        working-directory: desktop
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -257,7 +257,7 @@ jobs:
         with:
           node-version: '24'
           cache: npm
-          cache-dependency-path: windows/package-lock.json
+          cache-dependency-path: desktop/package-lock.json
       - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master, 2026-12-10
         with:
           toolchain: 1.100.1
@@ -267,7 +267,7 @@ jobs:
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: |
-            windows/src-tauri -> target
+            desktop/src-tauri -> target
             crates -> target
       - name: The window and the rules
         run: |
@@ -285,14 +285,14 @@ jobs:
       - name: The program
         id: program
         continue-on-error: true
-        working-directory: windows/src-tauri
+        working-directory: desktop/src-tauri
         run: |
           cargo clippy --locked --all-targets -- -D warnings
           cargo test --locked
       - name: Nothing in it can talk to the internet
         id: no-internet
         continue-on-error: true
-        working-directory: windows/src-tauri
+        working-directory: desktop/src-tauri
         run: |
           for crate in reqwest hyper; do
             found=$(cargo tree --locked --target aarch64-apple-darwin --invert "$crate")
@@ -309,7 +309,7 @@ jobs:
         with:
           name: desktop-macos-arm64
           path: |
-            windows/src-tauri/target/release/bundle/dmg/*.dmg
+            desktop/src-tauri/target/release/bundle/dmg/*.dmg
             smoke-out/
           if-no-files-found: warn
           retention-days: 7

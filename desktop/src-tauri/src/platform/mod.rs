@@ -467,7 +467,7 @@ mod tests {
             "system", "sees", "idle", "floatingPet", "networkBlock", "tray", "autostart", "putAway", "closeApps",
             "goBack", "hotkeys", "notices", "noticeButtons", "petFailed",
         ] {
-            assert!(sent.get(key).is_some(), "{key} (see windows/src/shared/platform.ts)");
+            assert!(sent.get(key).is_some(), "{key} (see desktop/src/shared/platform.ts)");
         }
         let sees = [Sees::Titles, Sees::Apps, Sees::Nothing].map(|s| serde_json::to_value(s).unwrap());
         assert_eq!(sees, ["titles", "apps", "nothing"], "the words popout-core knows");

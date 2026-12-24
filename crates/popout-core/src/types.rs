@@ -1,4 +1,4 @@
-//! The shapes every app shares, saved as the same JSON as `windows/src/shared/types.ts`: names in
+//! The shapes every app shares, saved as the same JSON as `desktop/src/shared/types.ts`: names in
 //! camelCase, and optional fields left out when there is nothing in them.
 use crate::counts::Counts;
 use crate::js::{maybe_number, number, Number};

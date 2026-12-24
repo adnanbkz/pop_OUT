@@ -58,7 +58,7 @@ test('no invented reviews, ratings or numbers of users', () => {
 // What a tile says under its name, and what the release makes: the bundler's targets, the workflow
 // that builds them and the one that collects them.
 const listedIn = (platform) => html.match(new RegExp(`data-platform="${platform}"[\\s\\S]*?<span class="plat-meta">([\\s\\S]*?)</span>`))[1].replace(/<\/?bdi>/g, '').split(/<br\s*\/?>|·/).map((s) => s.trim()).filter(Boolean);
-const bundleOf = (system) => JSON.parse(readFileSync(join(REPO_ROOT, `windows/src-tauri/tauri.${system}.conf.json`), 'utf8')).bundle;
+const bundleOf = (system) => JSON.parse(readFileSync(join(REPO_ROOT, `desktop/src-tauri/tauri.${system}.conf.json`), 'utf8')).bundle;
 const [build, release] = ['desktop-apps', 'release'].map((name) => readFileSync(join(REPO_ROOT, `.github/workflows/${name}.yml`), 'utf8'));
 
 test('the Linux tile lists the packages and processors the release builds (SIT-01)', () => {

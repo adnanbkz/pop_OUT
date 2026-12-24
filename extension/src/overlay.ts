@@ -3,7 +3,7 @@
 // page). When the bubble closes, it removes itself. Everything it shows comes inside the message:
 // it knows no texts, loads no file and asks the page for nothing.
 import { PetPlayer } from '../../pets/player.ts';
-import { wholePixels } from '../../windows/src/shared/pixel.ts';
+import { wholePixels } from '../../desktop/src/shared/pixel.ts';
 import { base64Bytes, dataUrlBytes } from './shared/files';
 import { isRtl } from './shared/langs';
 import type { PopButton, PopMessage, TabMessage } from './shared/types';

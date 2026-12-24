@@ -1,5 +1,5 @@
 // Profiles: for each kind of work, the websites that go with it and the ones that take you away.
-import { askFirst, button, h, icon, iconButton, line, openDialog, show, toggle } from '../../../windows/src/ui/dom.ts';
+import { askFirst, button, h, icon, iconButton, line, openDialog, show, toggle } from '../../../desktop/src/ui/dom.ts';
 import { presetLabel } from '../shared/i18n';
 import { isBrokenPattern, normalizePattern } from '../shared/match';
 import { slug } from '../shared/pets';

@@ -1,6 +1,6 @@
 # popout-wasm
 
-The rules of pop_OUT ([`popout-core`](../popout-core)) for the desktop app (`windows/`, on every system) and the browser extension.
+The rules of pop_OUT ([`popout-core`](../popout-core)) for the desktop app (`desktop/`, on every system) and the browser extension.
 
 | File | What it is |
 |---|---|
@@ -31,7 +31,7 @@ const out = evaluateTick(session, settings, win, Date.now());
 The app copies `popout.wasm` next to its own scripts, so `fetch` reads a file of the app, not the
 internet. A page needs `'wasm-unsafe-eval'` in the `script-src` of its CSP, and `connect-src 'self'` for
 that file. Despite the name, the first only allows WebAssembly, not `eval`. If `initCore` fails, say so on
-the screen: without the rules there is no app (see `windows/src/ui/cannot-start.ts`).
+the screen: without the rules there is no app (see `desktop/src/ui/cannot-start.ts`).
 
 **Why a file of its own.** It could travel inside the script instead (esbuild: `loader: { '.wasm':
 'binary' }`), written as text. In the Windows app that is bigger and slower:

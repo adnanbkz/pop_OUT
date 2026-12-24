@@ -6,7 +6,7 @@
 // needs any more fails too.
 //
 // The guards look for mistakes, not for someone hiding code on purpose ('htt' + 'ps://').
-// windows/ has a privacy test of its own: each app is built and tested by itself.
+// desktop/ has a privacy test of its own: each app is built and tested by itself.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -143,7 +143,7 @@ test('the code goes online nowhere: it only reads its own packaged files', () =>
   // Also what it takes from the rest of the repository (shared-files.mjs).
   const files = [...filesIn('src', SCRIPT), ...IMPORTED.map((file) => `../${file}`)];
   assert.ok(files.includes('src/background.ts') && files.includes('src/overlay.ts'), 'the scan reads the real code');
-  const imported = files.flatMap((file) => [...read(file).matchAll(/from '((?:\.\.\/)+(?:pets|windows|design)\/[^']+)'/g)].map((m) => m[1].replace(/^(\.\.\/)+/, '')));
+  const imported = files.flatMap((file) => [...read(file).matchAll(/from '((?:\.\.\/)+(?:pets|desktop|design)\/[^']+)'/g)].map((m) => m[1].replace(/^(\.\.\/)+/, '')));
   assert.deepEqual([...new Set(imported)].sort(), [...IMPORTED].sort(), 'every shared file is on the list, so it is scanned');
   const found = files.flatMap((file) => networkUse(read(file)).map((code) => `${file}: ${code}`));
   assert.deepEqual(found.sort(), CODE_EXCEPTIONS.map(({ file, code }) => `${file}: ${code}`).sort());
