@@ -118,6 +118,21 @@ test('a pet given up while no page could hear is said by the next page', async (
   }
 });
 
+test('but not over what the person has to know about their own data', async (t) => {
+  const saved = state();
+  const gone = { ...WINDOWS, floatingPet: false, petFailed: true };
+  for (const answers of [[gone], [WINDOWS, gone], [WINDOWS]]) {
+    const info = () => (answers.length > 1 ? answers.shift() : answers[0]);
+    const load = () => ({ json: JSON.stringify(saved), recovery: 'restored' });
+    const page = await openPage(t, { now: NOW, state: saved, session: null, answers: { platform_info: info, load_state: load } });
+    await page.tell('platform-changed', gone);
+    assert.ok(page.text('#strips').includes(words('en', 'stateRestored')));
+    await page.click('tab:settings');
+    assert.ok(page.text('#view').includes(words('en', 'petFailed')), 'and Settings says the other thing');
+    t.mock.timers.reset();
+  }
+});
+
 test('Tauri never loads a dead page by itself on a Mac: it would do it for ever', () => {
   const rust = readFileSync(new URL('../src-tauri/src/main.rs', import.meta.url), 'utf8').replaceAll('\r\n', '\n');
   assert.match(rust, /#\[cfg\(target_os = "macos"\)\]\n\s+let builder = builder\.on_web_content_process_terminate\(/);

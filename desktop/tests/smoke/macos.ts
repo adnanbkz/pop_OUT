@@ -141,7 +141,18 @@ const webPages = () => run('ps', ['-A', '-o', 'pid=', '-o', 'comm=']).split('\n'
 
 let pid = 0;
 let others: number[] = [];
-const itsPages = () => allPages().filter((one) => !others.includes(one));
+/**
+ * The programs that draw its windows. macOS starts them, not pop_OUT, but it knows for whom: it is what the
+ * Activity Monitor shows. Another program of this Mac may open a page of its own at any moment.
+ */
+const itsPages = (): number[] => {
+  const all = allPages().filter((one) => !others.includes(one));
+  if (!all.length) return all;
+  const owners: number[] = JSON.parse(ask(`
+    ObjC.bindFunction('responsibility_get_pid_responsible_for_pid', ['int', ['int']]);
+    JSON.stringify(${JSON.stringify(all)}.map((one) => $.responsibility_get_pid_responsible_for_pid(one)));`));
+  return all.filter((_, i) => owners[i] === pid);
+};
 const program = () => [...familyOf(pid), ...webPages().filter((one) => !others.includes(one))];
 
 /** Whether this Mac lets a test look at the screen: known once there is a pet to look at. */
@@ -307,7 +318,9 @@ await smoke('macos', 360, async () => {
     let died = 0;
     await openWith({ petPosition: LEFT_AT }, async () => void (died = await pagesDieAtBirth(itsPages)));
     await until('the session goes on', () => session()?.lastTick > died, 20);
-    await until('the pet is where it was left', () => [petWindow()].some((pet) => pet?.x === LEFT_AT.x && pet.y === LEFT_AT.y));
+    // pop_OUT saves it in the dots of the screen, and macOS tells it in points.
+    const dots = Number(ask("ObjC.import('AppKit'); $.NSScreen.screens.objectAtIndex(0).backingScaleFactor;"));
+    await until('the pet is where it was left', () => [petWindow()].some((pet) => pet && pet.x * dots === LEFT_AT.x && pet.y * dots === LEFT_AT.y));
     if (canLook) await until('the pet is drawn, and not only its window', petIsDrawn);
     takePicture('crashed-early');
     await quit();

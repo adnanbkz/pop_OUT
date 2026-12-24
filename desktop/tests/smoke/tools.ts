@@ -209,10 +209,11 @@ export const LEFT_AT = { x: 300, y: 200 };
  * cannot be loaded "again", and the window stayed empty. For right after it is started. Returns when it was.
  */
 export async function pagesDieAtBirth(mine: () => number[]): Promise<number> {
-  await until('a program is about to draw its windows', () => mine().length > 0);
-  // Not in its very first moment: on Linux, WebKit itself then closes the program that started it.
+  const born = await until('a program is about to draw its windows', () => [mine()].find((all) => all.length > 0));
+  // Not in their very first moment: on Linux, WebKit itself then closes the program that started them.
   await sleep(0.06);
-  for (const one of mine()) signal(one, 'SIGKILL');
+  const ended = born.filter((one) => signal(one, 'SIGKILL'));
+  check(`it ends there (${ended.join(', ')})`, ended.length > 0);
   return Date.now();
 }
 

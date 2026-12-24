@@ -795,9 +795,9 @@ The second run (5ca24c3) found more:
 - **The cure:** as at the start. The main window loads again, and the pet gets a **new** window in the program of the main one (`bring_the_pet_along` in `revive.rs`, `open_pet_again` in `platform/macos.rs`). A page only gets its program when it is made, so loading the old window again would not do.
 - **Its window has to be given back first** (`let_pet_go` in `crates/popout-macos/src/mac/pet.rs`): we make the pet's window a panel by changing its class, and WebKit had noted down the old one. My first version closed it as it was, and then macOS closed the whole app in every crash. The review said so by reading, and the measurement showed it.
 - **A crash while `pop_OUT` starts** was worse, also on Linux: the main window stayed empty for good. It was loaded with `reload`, and WebKit has nothing to load again when the first page had not come yet. Now the page is asked for by its address (`load_again`). And the pet's place was decided before anybody had said where it was left, so it forgot it (`has_a_place` in `overlay.rs`).
-- **The third crash in ten minutes leaves the pet inside the main window.** With one program for both, nobody can tell whose page ended it; without this, a faulty pet would close `pop_OUT` at the fourth. The page that comes back says so.
+- **The third crash in ten minutes leaves the pet inside the main window.** With one program for both, nobody can tell whose page ended it; without this, a faulty pet would close `pop_OUT` at the fourth. The page that comes back says so, unless it has something to say about the person's own data.
 - **Also, for the three systems:** `dismiss_bubble` asked the main thread for the place of the pet while it held the lock that the main thread may be waiting for. It asks before now.
-- **The Mac test looks at the pet itself now**, not only at its window: another window after each crash, drawn, in its corner, and one program for both. The Mac and Linux ones also crash it while it starts.
+- **The Mac test looks at the pet itself now**, not only at its window: another window after each crash, drawn, in its corner, and one program for both. The Mac and Linux ones also crash it while it starts. On a Mac the test asks macOS whose each page is: another program may open one in the middle.
 
 **Measured** on GitHub's computers, the program killed on purpose each time:
 
@@ -814,6 +814,6 @@ The second run (5ca24c3) found more:
 One more round on Linux, with each version, does not count: WebKitGTK itself closes the whole program if its helper dies in its very first moment. That is in the library, and only a test that kills on purpose gets there.
 
 **Known, and as before:** with two screens of different scale, a pet that was saved on the second one may start in another place. It cannot be tried on GitHub's Macs, which have one screen.
-**Checks** (on a Windows PC): desktop: typecheck, tests 323/323, build ✅ · its Rust tests 91/91 ✅ · clippy for Windows and for a Mac ✅ · extension, not touched: typecheck, tests 304/304, build ✅. On GitHub's computers, with this code: the whole Mac test on macOS 15 and 26 ✅, and the Linux session ✅.
-**For review (Codex):** `git diff main...claude/mac-pet-back`. Your two looks at it before this found nine faults, and all are mended here; above all `let_pet_go`, `load_again` and `has_a_place`.
+**Checks** (on a Windows PC): desktop: typecheck, tests 324/324, build ✅ · its Rust tests 91/91 ✅ · clippy for Windows and for a Mac ✅ · extension, not touched: typecheck, tests 304/304, build ✅. On GitHub's computers, with this code: the whole Mac test on macOS 15 and 26 ✅, and the Linux session ✅.
+**For review (Codex):** `git diff main...claude/mac-pet-back`. Your three looks at it found fourteen faults, and all are mended here. If you look again: `let_pet_go`, `load_again` and `has_a_place`.
 **Asks / next:** it is not in 0.4.0: people get it with the next version. Adnan merges.
