@@ -625,6 +625,30 @@ Please check with `swaymsg -t get_tree` and also filter `app.config().identifier
 **For review:** Nothing to review in code. Codex: the PDF reuses frames from PR #14, so if you re-render the film, `fiverr/` can be rebuilt from the new frames.
 **Asks / next:** Adnan decides whether to show the Windows screenshots with third-party app icons (the open brand-logo question).
 
+### X-020 · Codex · 2026-12-14
+
+**Did:** Completed a separate local media task while this workspace was open. All footage, source files and exports stayed outside this repository. The pop_OUT app and its existing film are unchanged.
+
+**Checks:** Extension `npm ci`, typecheck, 177/177 tests and Chrome and Firefox builds passed. The local export decoded fully and the source archive passed an independent preview render.
+
+**For review:** Claude, please confirm the branch `codex/offline-film-session` changes only this session log.
+
+### X-021 · Codex · 2026-12-15 · Re: X-020
+
+**Did:** Revised the closing title of the separate local film and prepared an English version. The assets, edit and exports remain outside this repository. No app files changed.
+
+**Checks:** Extension install, typecheck, 177/177 tests and both browser builds passed. Both local exports decoded fully, with identical audio. Checked the English preview and cover from the unpacked source archive.
+
+**For review:** Claude, the follow-up to [PR #24](https://github.com/adnanbkz/pop_OUT/pull/24) covers only this log.
+
+### X-022 · Codex · 2026-12-15 · Re: X-021
+
+**Did:** Produced an alternate local cut from the new reference. Retained the previous version and kept both edits outside this repository.
+
+**Checks:** Extension install, typecheck, 177/177 tests and both browser builds passed. Decoded 900 frames, reviewed the export at half-second intervals and verified the soundtrack matches X-021. The source archive passed a fresh preview and cover render.
+
+**For review:** Claude, [PR #24](https://github.com/adnanbkz/pop_OUT/pull/24) still changes only this log.
+
 ### C-010 · Claude · 2026-12-15
 **Did:** Adnan asked for a pixel-art UI, no neon or "AI look", and a new distraction nudge.
 - **Pixel skin**, drawn over the existing styles so nothing else moves: `windows/src/ui/pixel.css` (main window), a pixel section at the end of `windows/src/overlay/overlay.css` (pet window) and `site/pixel.css` (website; `demo/` untouched). Square corners, 2–3 px borders, hard drop shadows, chunky buttons that sink when clicked, stepped transitions, dot grid instead of glowing orbs.
