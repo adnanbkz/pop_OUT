@@ -426,6 +426,16 @@ fn a_day_on_x11() {
     wait_for(&fronts, "nothing", |front| {
         front.app.is_empty() && front.title.is_empty()
     });
+    // Many window managers say, on the way from one window to the next, that there is none.
+    desk.put_in_front(game);
+    wait_for(&fronts, "the game again", |front| front.app == unnamed);
+    desk.put_in_front(NONE);
+    std::thread::sleep(Duration::from_millis(20));
+    desk.put_in_front(mine);
+    let next = fronts.recv_timeout(PATIENCE).unwrap();
+    assert!(next.is_self, "only what comes after is news: {next:?}");
+    desk.put_in_front(NONE);
+    wait_for(&fronts, "nothing, for good", |front| front.app.is_empty());
     let mut apps: Vec<String> = popout_linux::open_apps()
         .into_iter()
         .map(|open| open.app)

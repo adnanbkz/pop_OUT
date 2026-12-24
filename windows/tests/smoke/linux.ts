@@ -144,7 +144,9 @@ export async function openApp(name: string, args: string[], find: () => Win | nu
 export async function click(x: number, y: number): Promise<void> {
   run('xdotool', ['mousemove', String(x), String(y)]);
   await sleep(0.2); // A person's hand rests before pressing, and the page sees where it is.
-  run('xdotool', ['click', '1']);
+  run('xdotool', ['mousedown', '1']);
+  await sleep(0.12); // Nor does it let go at once: what the press changes must not take the button away.
+  run('xdotool', ['mouseup', '1']);
 }
 
 // ---------- What is on the screen ----------

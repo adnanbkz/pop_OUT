@@ -48,6 +48,9 @@ x11rb::atom_manager! {
 /// back to work is always something the user asked for.
 const FROM_THE_USER: u32 = 2;
 const ICONIC: u32 = 3;
+/// On the way from one window to the next, many window managers say that there is none in front. When
+/// there really is none, it is still so after this long.
+const BETWEEN_WINDOWS: Duration = Duration::from_millis(100);
 
 struct X11 {
     hub: &'static Hub,
@@ -166,6 +169,11 @@ impl X11 {
             match self.conn.wait_for_event()? {
                 Event::PropertyNotify(change) if change.window == self.root => {
                     if change.atom == atoms._NET_ACTIVE_WINDOW {
+                        // Told at once, a press on the pet's bubble would look like somebody who left
+                        // for the desktop: the bubble goes, and the press with it.
+                        if self.active().is_none() {
+                            std::thread::sleep(BETWEEN_WINDOWS);
+                        }
                         self.follow(&mut followed)?;
                         self.hub.tell_front();
                     } else if change.atom == atoms._NET_SUPPORTED

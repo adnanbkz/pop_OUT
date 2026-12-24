@@ -208,19 +208,21 @@ export const pagesIn = (ps: string): number[] =>
 export const allPages = () => pagesIn(run('ps', ['-A', '-o', 'pid=', '-o', 'comm=']));
 
 /**
- * Ends the program that draws the main window and the one that draws the pet, one after the other, as a crash
- * would. pop_OUT has to notice, and have another one draw that window, and the session has to go on. `mine`: the
- * ones of this pop_OUT that are running. `back`: what has to be on the screen again after each.
+ * Ends the programs that draw its two windows, one after the other, as a crash would. pop_OUT has to notice,
+ * and have another one draw what is missing, and the session has to go on. On a Mac one program draws both (see
+ * page_beside in crates/popout-macos), and after a crash each window has its own. `mine`: the ones of this
+ * pop_OUT that are running. `back`: what has to be on the screen again after each.
  */
 export async function pagesDie(mine: () => number[], home: Home, back: () => Promise<void>): Promise<void> {
   const saved = () => readJson(join(home.data, 'session.json'));
   const { startedAt } = saved();
-  const two = mine();
-  check(`each of its two windows is drawn by another program (${two.join(', ')})`, two.length === 2);
+  const atFirst = mine();
+  const expected = process.platform === 'darwin' ? 1 : 2;
+  check(`${expected} program(s) draw its two windows (${atFirst.join(', ')})`, atFirst.length === expected);
   const at = Date.now();
-  for (const one of two) {
+  for (const one of atFirst) {
     signal(one, 'SIGKILL');
-    await until('a new one draws that window', () => mine().length === 2 && !mine().includes(one), 15);
+    await until('each window is drawn by a program again', () => mine().length === 2 && !mine().includes(one), 15);
     await back();
   }
   // Only the page of the main window counts and saves, and the one that did it before is dead.
