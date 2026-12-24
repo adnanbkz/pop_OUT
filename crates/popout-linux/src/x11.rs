@@ -48,9 +48,6 @@ x11rb::atom_manager! {
 /// back to work is always something the user asked for.
 const FROM_THE_USER: u32 = 2;
 const ICONIC: u32 = 3;
-/// On the way from one window to the next, many window managers say that there is none in front. When
-/// there really is none, it is still so after this long.
-const BETWEEN_WINDOWS: Duration = Duration::from_millis(100);
 
 struct X11 {
     hub: &'static Hub,
@@ -169,13 +166,14 @@ impl X11 {
             match self.conn.wait_for_event()? {
                 Event::PropertyNotify(change) if change.window == self.root => {
                     if change.atom == atoms._NET_ACTIVE_WINDOW {
-                        // Told at once, a press on the pet's bubble would look like somebody who left
-                        // for the desktop: the bubble goes, and the press with it.
-                        if self.active().is_none() {
-                            std::thread::sleep(BETWEEN_WINDOWS);
+                        let is_another = self.follow(&mut followed)?;
+                        if followed == NONE {
+                            self.hub.tell_nobody();
+                        } else if is_another {
+                            self.hub.tell_another();
+                        } else {
+                            self.hub.tell_front();
                         }
-                        self.follow(&mut followed)?;
-                        self.hub.tell_front();
                     } else if change.atom == atoms._NET_SUPPORTED
                         || change.atom == atoms._NET_SUPPORTING_WM_CHECK
                     {
@@ -239,10 +237,11 @@ impl X11 {
     }
 
     /// Hear about the title of the window in front, and only of that one.
-    fn follow(&self, followed: &mut Window) -> Result<(), ConnectionError> {
+    /// Whether it is another window than before.
+    fn follow(&self, followed: &mut Window) -> Result<bool, ConnectionError> {
         let front = self.active().unwrap_or(NONE);
         if front == *followed {
-            return Ok(());
+            return Ok(false);
         }
         for (window, mask) in [
             (*followed, EventMask::NO_EVENT),
@@ -255,7 +254,7 @@ impl X11 {
         }
         self.conn.flush()?;
         *followed = front;
-        Ok(())
+        Ok(true)
     }
 
     /// What this window manager and its companions can do.

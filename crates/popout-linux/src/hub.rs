@@ -12,6 +12,8 @@ use std::time::{Duration, Instant};
 
 /// How long the first question may wait for the desktop to say what it can do.
 const FIRST_ANSWER: Duration = Duration::from_secs(1);
+/// See [`Hub::tell_nobody`]. When there really is no window in front, it is still so after this long.
+const BETWEEN_WINDOWS: Duration = Duration::from_millis(100);
 
 /// The connection to the screen: X11 or Wayland.
 pub trait Screen: Windows + Send + Sync {
@@ -235,6 +237,31 @@ impl Hub {
             front
         };
         listener(front);
+    }
+
+    /// Another window came to the front. That is news also when it has the app and the title of the
+    /// one before: going back to work goes to a window, not to a name.
+    pub fn tell_another(&self) {
+        *lock(&self.told) = None;
+        self.tell_front();
+    }
+
+    /// There is no window in front. Many window managers say so on the way from one window to the
+    /// next, so it is told only if nothing else comes. Told at once, a press on the pet's bubble would
+    /// look like somebody who left for the desktop: the bubble goes, and the press with it.
+    pub fn tell_nobody(&'static self) {
+        let before = lock(&self.changes).0;
+        let waits = std::thread::Builder::new()
+            .name("nobody in front".into())
+            .spawn(move || {
+                std::thread::sleep(BETWEEN_WINDOWS);
+                if lock(&self.changes).0 == before {
+                    self.tell_front();
+                }
+            });
+        if waits.is_err() {
+            self.tell_front();
+        }
     }
 
     /// Waits for the next change in front. One that came since the last time counts too.

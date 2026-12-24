@@ -434,6 +434,11 @@ fn a_day_on_x11() {
     desk.put_in_front(mine);
     let next = fronts.recv_timeout(PATIENCE).unwrap();
     assert!(next.is_self, "only what comes after is news: {next:?}");
+    // Another window is news, also with the same app and title.
+    let twin = desk.window();
+    desk.put_in_front(twin);
+    let next = fronts.recv_timeout(PATIENCE).unwrap();
+    assert!(next.is_self, "the other one was not told: {next:?}");
     desk.put_in_front(NONE);
     wait_for(&fronts, "nothing, for good", |front| front.app.is_empty());
     let mut apps: Vec<String> = popout_linux::open_apps()
