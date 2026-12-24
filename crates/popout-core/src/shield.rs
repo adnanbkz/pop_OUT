@@ -160,7 +160,7 @@ impl Serialize for IpAnswer {
 }
 
 /// Ranges the block must never touch: first address and how many bits are fixed. The same list is
-/// in `windows/src-tauri/src/shield.rs`, which checks again before it writes anything.
+/// in `desktop/src-tauri/src/shield.rs`, which checks again before it writes anything.
 const RESERVED_IPV4: [([u8; 4], u32); 13] = [
     ([0, 0, 0, 0], 8),       // unspecified
     ([10, 0, 0, 0], 8),      // private network

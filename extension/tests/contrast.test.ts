@@ -1,4 +1,4 @@
-// EXT-12: text has to be readable (WCAG AA, 4.5:1) in every place. windows/tests/contrast.test.ts does it
+// EXT-12: text has to be readable (WCAG AA, 4.5:1) in every place. desktop/tests/contrast.test.ts does it
 // for design/retro.css, the look both apps share; this is for what only the extension has: the colours that
 // travel to web pages, the few rules of its own style sheets, and the bubble drawn on a page.
 import { test } from 'node:test';

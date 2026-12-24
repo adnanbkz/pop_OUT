@@ -13,11 +13,11 @@ const found = [
   ['extension/package.json', json('extension/package.json').version],
   ['extension/package-lock.json', json('extension/package-lock.json').version],
   ['extension/src/manifest.base.json', json('extension/src/manifest.base.json').version],
-  ['windows/package.json', json('windows/package.json').version],
-  ['windows/package-lock.json', json('windows/package-lock.json').version],
-  ['windows/src-tauri/tauri.conf.json', json('windows/src-tauri/tauri.conf.json').version],
-  ['windows/src-tauri/Cargo.toml', match('windows/src-tauri/Cargo.toml', /^version = "([^"]+)"/m)],
-  ['windows/src-tauri/Cargo.lock', match('windows/src-tauri/Cargo.lock', /name = "pop-out-windows"\nversion = "([^"]+)"/)],
+  ['desktop/package.json', json('desktop/package.json').version],
+  ['desktop/package-lock.json', json('desktop/package-lock.json').version],
+  ['desktop/src-tauri/tauri.conf.json', json('desktop/src-tauri/tauri.conf.json').version],
+  ['desktop/src-tauri/Cargo.toml', match('desktop/src-tauri/Cargo.toml', /^version = "([^"]+)"/m)],
+  ['desktop/src-tauri/Cargo.lock', match('desktop/src-tauri/Cargo.lock', /name = "pop-out-windows"\nversion = "([^"]+)"/)],
   ['android/app/build.gradle.kts', match('android/app/build.gradle.kts', /versionName = "([^"]+)"/)],
   // The iOS Info.plists read their version from this MARKETING_VERSION;
   // ios/scripts/check-store-readiness.sh checks that they keep doing so.

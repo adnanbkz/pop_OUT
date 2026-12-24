@@ -62,7 +62,7 @@ object FocusEngine {
     /** While off task (or on a blocked app) check often enough to notice the user coming back. */
     const val OFF_TASK_CHECK_MS = 5_000L
 
-    // The same rules as the Windows app (windows/src/shared/engine.ts).
+    // The same rules as the Windows app (desktop/src/shared/engine.ts).
     /** Real work needed to end a detour. Less than this is a peek between two distractions. */
     const val BACK_ON_TRACK_MS = 20_000L
     /** After this many unanswered nudges the pet waits quietly: nobody is there, or it isn't helping. */

@@ -42,7 +42,7 @@ test('nothing was left in English', () => {
 // The two apps have the same buttons: "Give me 5 min" can't be called something else here.
 test('what the app for Windows also says is said with the same words', async () => {
   const windows = Object.fromEntries(
-    await Promise.all(LANGS.map(async (lang) => [lang, (await loadSource(`../windows/src/shared/i18n/${lang}.ts`))[lang]] as const)),
+    await Promise.all(LANGS.map(async (lang) => [lang, (await loadSource(`../desktop/src/shared/i18n/${lang}.ts`))[lang]] as const)),
   ) as Record<Lang, Record<string, string>>;
   const shared = KEYS.filter((key) => key in windows.en);
   assert.ok(shared.length > 100, `${shared.length} texts in common`);

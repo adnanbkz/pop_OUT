@@ -1,5 +1,5 @@
 // The diary as the popup and Settings show it: a jar of blocks per day, and what got done today.
-import { h, icon, iconButton } from '../../../windows/src/ui/dom.ts';
+import { h, icon, iconButton } from '../../../desktop/src/ui/dom.ts';
 import { daysInARow, firstDayOfWeek, weekOf, type DiaryDay } from '../shared/diary';
 import { dayKey } from '../shared/stats';
 import { todayList, workedOnDay, type Task } from '../shared/today';

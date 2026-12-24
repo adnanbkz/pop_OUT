@@ -10,8 +10,6 @@ Built with **Tauri 2** and each system's own API, `pop_OUT` watches which app or
 | **Linux** | Beta. It takes the place of version 0.3.0, which was another app. GitHub Actions tries it on X11 and on Sway; nobody has used it by hand yet. |
 | **macOS 14 or later** | Beta, the first version, only for Apple silicon. Apple has not checked it. GitHub Actions tries it; nobody has used it by hand on a Mac yet. |
 
-> The folder is still called `windows/` for now.
-
 ---
 
 ## What works on each system
@@ -110,7 +108,7 @@ The packages aren't code-signed yet, so Windows SmartScreen may warn you: choose
 1. Run the **NSIS installer (`pop_OUT_<version>_x64-setup.exe`)**. It installs for your current user, needs no admin prompt, and lets you pick EN/ZH/ES/AR/FR.
 2. Or use the **`.msi` installer**, or run `pop_OUT_<version>_x64_portable.exe` without installing.
 
-Every pull request that touches `windows/` also builds these packages in **Actions → Windows Desktop Build** (artifact `pop_OUT-windows-x64-installers`).
+Every pull request that touches `desktop/` also builds these packages in **Actions → Windows Desktop Build** (artifact `pop_OUT-windows-x64-installers`).
 
 *(Windows 10/11 already includes Microsoft Edge WebView2.)*
 
@@ -208,7 +206,7 @@ in [`crates/popout-linux`](../crates/popout-linux) and [`crates/popout-macos`](.
 which know nothing of Tauri: they can be checked and tested by themselves.
 
 ```text
-windows/
+desktop/
 ├── src/
 │   ├── shared/
 │   │   ├── types.ts        # Settings, presets, session, active window, daily stats

@@ -5,7 +5,7 @@ import java.time.LocalDate
 
 /**
  * The tasks of the day. Pure: a list goes in, a new list comes out. The same rules as
- * windows/src/shared/today.ts, checked against rules/cases/tasks.json. Only what the person typed
+ * desktop/src/shared/today.ts, checked against rules/cases/tasks.json. Only what the person typed
  * and the time really worked is kept; never a reason or the name of an app.
  */
 object DayTasks {

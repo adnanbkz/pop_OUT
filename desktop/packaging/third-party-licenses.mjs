@@ -196,7 +196,7 @@ const text = generate();
 if (process.argv.includes('--check')) {
   const current = existsSync(output) ? readFileSync(output, 'utf8') : '';
   if (current !== text) {
-    console.error('packaging/THIRD_PARTY_LICENSES.md is out of date with Cargo.lock. Run `npm run licenses` in windows/ and commit it.');
+    console.error('packaging/THIRD_PARTY_LICENSES.md is out of date with Cargo.lock. Run `npm run licenses` in desktop/ and commit it.');
     process.exit(1);
   }
   console.log('THIRD_PARTY_LICENSES.md matches Cargo.lock.');

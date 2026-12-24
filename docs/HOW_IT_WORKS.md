@@ -20,7 +20,7 @@ crates/popout-pets   draws every pet, place and icon with code
 rules/               questions about the rules with their answers; every app has to pass them
 pets/                the recipe of each pet, the drawings that come out, and what the pets say
 design/              the look they share: colours, pixel fonts, the app icon
-windows/             the desktop app
+desktop/             the desktop app
 android/  ios/       the phone apps
 extension/           the browser extension
 site/  demo/         the website and the demo

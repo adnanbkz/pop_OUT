@@ -11,7 +11,7 @@ import org.junit.Test
 
 /**
  * Text must reach WCAG AA (4.5:1), and big text, icons and outlines 3:1, in every place. The same
- * pairs as windows/tests/contrast.test.ts, and the same colours: design/retro.css is the source.
+ * pairs as desktop/tests/contrast.test.ts, and the same colours: design/retro.css is the source.
  */
 class PaletteTest {
 

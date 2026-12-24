@@ -1,6 +1,6 @@
 // Settings, in the order people look for them: where the pet lives, how it reminds, and what
 // pop_OUT does with what it knows.
-import { button, chips, h, icon, line, show, stepper, toggle } from '../../../windows/src/ui/dom.ts';
+import { button, chips, h, icon, line, show, stepper, toggle } from '../../../desktop/src/ui/dom.ts';
 import { LANGUAGES, type Key } from '../shared/i18n';
 import { incognitoTipKey } from '../shared/incognito';
 import { shortcutText } from '../shared/shortcuts';

@@ -1,5 +1,5 @@
 // During a session, and after it: the clock, the way out, and "Did you finish it?".
-import { button, h, icon } from '../../../windows/src/ui/dom.ts';
+import { button, h, icon } from '../../../desktop/src/ui/dom.ts';
 import { creditableMs, FOREVER } from '../shared/engine';
 import { presetLabel, type Key } from '../shared/i18n';
 import { clock, statusReason } from '../shared/reason';

@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
     paths:
-      - 'windows/**'
+      - 'desktop/**'
       # The look, the pets and what they say are shared by the apps.
       - 'design/**'
       - 'pets/**'
@@ -13,7 +13,7 @@ on:
       - '.github/workflows/windows-desktop.yml'
   pull_request:
     paths:
-      - 'windows/**'
+      - 'desktop/**'
       # The look, the pets and what they say are shared by the apps.
       - 'design/**'
       - 'pets/**'
@@ -50,7 +50,7 @@ jobs:
         with:
           node-version: '24'
           cache: 'npm'
-          cache-dependency-path: windows/package-lock.json
+          cache-dependency-path: desktop/package-lock.json
 
       # A fixed Rust version: a new stable release can add Clippy lints and fail a tag build.
       - name: Setup Rust 1.100.1 with clippy
@@ -65,10 +65,10 @@ jobs:
         if: ${{ !startsWith(github.ref, 'refs/tags/') }}
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          workspaces: windows/src-tauri -> target
+          workspaces: desktop/src-tauri -> target
 
       - name: Install frontend dependencies & run JS/TS checks
-        working-directory: windows
+        working-directory: desktop
         run: |
           npm ci
           npm run typecheck
@@ -76,14 +76,14 @@ jobs:
           npm run build
 
       - name: Run Rust unit tests & Clippy lints
-        working-directory: windows/src-tauri
+        working-directory: desktop/src-tauri
         run: |
           cargo test --locked
           cargo clippy --locked --all-targets -- -D warnings
 
       # bash, because PowerShell's npm/npx shims swallow the `--` that hands --locked to cargo.
       - name: Build Windows installers (NSIS .exe & WiX .msi)
-        working-directory: windows
+        working-directory: desktop
         shell: bash
         run: npx tauri build -- --locked
 
@@ -93,11 +93,11 @@ jobs:
           name: pop_OUT-windows-x64-installers
           retention-days: 30
           path: |
-            windows/src-tauri/target/release/bundle/nsis/*.exe
-            windows/src-tauri/target/release/bundle/msi/*.msi
-            windows/src-tauri/target/release/pop-out-windows.exe
+            desktop/src-tauri/target/release/bundle/nsis/*.exe
+            desktop/src-tauri/target/release/bundle/msi/*.msi
+            desktop/src-tauri/target/release/pop-out-windows.exe
 
-  # The installer above, used as a person would: windows/tests/smoke/windows.mjs says how. It changes
+  # The installer above, used as a person would: desktop/tests/smoke/windows.mjs says how. It changes
   # the hosts file and the firewall, so it gets a machine of its own, thrown away afterwards.
   smoke-windows:
     name: Use pop_OUT on a real Windows
@@ -123,7 +123,7 @@ jobs:
 
       - name: Install, use, kill, block and uninstall
         shell: bash
-        run: node windows/tests/smoke/windows.mjs --installer "$(ls "$RUNNER_TEMP"/installers/bundle/nsis/*-setup.exe)" --out "$RUNNER_TEMP/smoke"
+        run: node desktop/tests/smoke/windows.mjs --installer "$(ls "$RUNNER_TEMP"/installers/bundle/nsis/*-setup.exe)" --out "$RUNNER_TEMP/smoke"
 
       - name: Upload the pictures and the log
         if: always()

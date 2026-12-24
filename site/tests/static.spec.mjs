@@ -108,7 +108,7 @@ test('the site checks also run when something the site copies or counts changes 
   const yml = readFileSync(join(REPO_ROOT, '.github/workflows/site-checks.yml'), 'utf8');
   const paths = (event) => yml.match(new RegExp(`\\n  ${event}:\\n[\\s\\S]*?paths:\\n((?:\\s+(?:- .*|#.*)\\n)+)`))[1];
   for (const event of ['push', 'pull_request']) {
-    for (const path of ['site/**', 'demo/**', 'design/**', 'pets/**', 'windows/src/shared/pixel.ts', 'docs/PRIVACY.md', 'windows/src-tauri/tauri.linux.conf.json', 'windows/src-tauri/tauri.macos.conf.json', '.github/workflows/desktop-apps.yml', '.github/workflows/release.yml']) {
+    for (const path of ['site/**', 'demo/**', 'design/**', 'pets/**', 'desktop/src/shared/pixel.ts', 'docs/PRIVACY.md', 'desktop/src-tauri/tauri.linux.conf.json', 'desktop/src-tauri/tauri.macos.conf.json', '.github/workflows/desktop-apps.yml', '.github/workflows/release.yml']) {
       expect(paths(event), `${event}: ${path}`).toContain(`- '${path}'`);
     }
   }

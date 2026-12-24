@@ -1,5 +1,5 @@
 // The diary, with the way to delete it.
-import { askFirst, button, h, icon, show } from '../../../windows/src/ui/dom.ts';
+import { askFirst, button, h, icon, show } from '../../../desktop/src/ui/dom.ts';
 import { send, tr } from '../ui/app';
 import { backToThisWeek, week } from '../ui/week';
 

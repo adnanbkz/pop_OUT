@@ -1,5 +1,5 @@
 //! The words of the menu at the top of the screen, as Apple writes them in each language. The rest
-//! of the app's texts are in windows/src/shared/i18n; these are needed before the window has loaded.
+//! of the app's texts are in desktop/src/shared/i18n; these are needed before the window has loaded.
 
 #[derive(Debug, PartialEq, Eq)]
 pub struct MenuWords {

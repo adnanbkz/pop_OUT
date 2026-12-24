@@ -1,7 +1,7 @@
 // What the pet says and does when something happens. The words are in pets/voices, one file per
 // language and six voices in each, shared with the other apps; here we only choose. No network, no AI.
 //
-// The choices are the same as in windows/src/shared/brain.ts. This is a small copy because that file
+// The choices are the same as in desktop/src/shared/brain.ts. This is a small copy because that file
 // brings the Windows app's texts and types with it (the shared rules will replace both one day).
 import { ownJson } from './files';
 import { isolate } from './langs';

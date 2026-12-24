@@ -10,7 +10,7 @@ data class Recap(val parts: List<Stretch>, val focusPct: Int, val offPct: Int, v
 
 /**
  * How a session really went, as a list of stretches: what it was and how long, never which app.
- * The same rules as windows/src/shared/timeline.ts.
+ * The same rules as desktop/src/shared/timeline.ts.
  */
 object Timeline {
 

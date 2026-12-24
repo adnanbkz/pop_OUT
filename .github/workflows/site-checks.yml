@@ -23,12 +23,12 @@ on:
       # site/tests/sync.mjs), and its tests compare the Linux and macOS downloads with what the release builds.
       - 'design/**'
       - 'pets/**'
-      - 'windows/src/shared/pixel.ts'
+      - 'desktop/src/shared/pixel.ts'
       - 'docs/PRIVACY.md'
       # The guide for drawing a pet: the site leads there, and says who can bring one.
       - 'docs/PET_FORMAT.md'
-      - 'windows/src-tauri/tauri.linux.conf.json'
-      - 'windows/src-tauri/tauri.macos.conf.json'
+      - 'desktop/src-tauri/tauri.linux.conf.json'
+      - 'desktop/src-tauri/tauri.macos.conf.json'
       - '.github/workflows/desktop-apps.yml'
       - '.github/workflows/release.yml'
   pull_request:
@@ -42,12 +42,12 @@ on:
       # site/tests/sync.mjs), and its tests compare the Linux and macOS downloads with what the release builds.
       - 'design/**'
       - 'pets/**'
-      - 'windows/src/shared/pixel.ts'
+      - 'desktop/src/shared/pixel.ts'
       - 'docs/PRIVACY.md'
       # The guide for drawing a pet: the site leads there, and says who can bring one.
       - 'docs/PET_FORMAT.md'
-      - 'windows/src-tauri/tauri.linux.conf.json'
-      - 'windows/src-tauri/tauri.macos.conf.json'
+      - 'desktop/src-tauri/tauri.linux.conf.json'
+      - 'desktop/src-tauri/tauri.macos.conf.json'
       - '.github/workflows/desktop-apps.yml'
       - '.github/workflows/release.yml'
   workflow_dispatch:

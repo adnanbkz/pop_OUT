@@ -1,5 +1,5 @@
 // The pet at home, with its bubble and what hangs on the wall.
-import { h } from '../../../windows/src/ui/dom.ts';
+import { h } from '../../../desktop/src/ui/dom.ts';
 import type { Pool } from '../shared/brain';
 import { app, lang, placeStyle, say } from '../ui/app';
 import { PetView } from '../ui/pet';

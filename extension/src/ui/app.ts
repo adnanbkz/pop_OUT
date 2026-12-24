@@ -1,6 +1,6 @@
 // What pop_OUT's own pages (the popup and Settings) know while they are open, and how they ask the
 // background for things. They only read and draw; the rules run in the background.
-import { fitPixels } from '../../../windows/src/shared/pixel.ts';
+import { fitPixels } from '../../../desktop/src/shared/pixel.ts';
 import { linesOf, pickLine, type Lines, type Pool } from '../shared/brain';
 import { minutesText, setPageLanguage, t, tf, type Key } from '../shared/i18n';
 import type { Totals } from '../shared/stats';

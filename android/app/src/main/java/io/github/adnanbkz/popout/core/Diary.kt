@@ -18,7 +18,7 @@ data class DiaryWeek(
     val older: Boolean
 )
 
-/** What the saved days say, a week at a time. The same rules as windows/src/shared/diary.ts. */
+/** What the saved days say, a week at a time. The same rules as desktop/src/shared/diary.ts. */
 object Diary {
 
     private const val GOOD_DAY_SEC = 10 * 60

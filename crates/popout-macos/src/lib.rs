@@ -1,5 +1,5 @@
 //! What pop_OUT asks of macOS. It knows nothing of Tauri or of the rules, so it can be checked and
-//! tested by itself; `windows/src-tauri/src/platform/macos.rs` puts the two together.
+//! tested by itself; `desktop/src-tauri/src/platform/macos.rs` puts the two together.
 //!
 //! On other systems this crate is empty, except in tests: what needs no Mac (names of apps, the file
 //! for sign-in, the words of the menu, every decision) is tested on any computer. What does is in

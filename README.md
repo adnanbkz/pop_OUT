@@ -20,11 +20,11 @@ Get the files from the [latest release](https://github.com/adnanbkz/pop_OUT/rele
 
 | Platform | File | Notes |
 |---|---|---|
-| **Windows 10/11** | `pop_OUT_…_x64-setup.exe` or `.msi` | Not code-signed yet: if SmartScreen warns you, choose **More info → Run anyway**. See [windows/README.md](windows/README.md). |
-| **Linux** (Debian, Ubuntu…) | `pop_OUT_…_amd64.deb` or `…_arm64.deb` | `sudo apt install ./pop_OUT_…_amd64.deb`. What it can do depends on your desktop: see [the table](windows/README.md#what-works-on-each-system). |
+| **Windows 10/11** | `pop_OUT_…_x64-setup.exe` or `.msi` | Not code-signed yet: if SmartScreen warns you, choose **More info → Run anyway**. See [desktop/README.md](desktop/README.md). |
+| **Linux** (Debian, Ubuntu…) | `pop_OUT_…_amd64.deb` or `…_arm64.deb` | `sudo apt install ./pop_OUT_…_amd64.deb`. What it can do depends on your desktop: see [the table](desktop/README.md#what-works-on-each-system). |
 | **Linux** (Fedora, openSUSE…) | `pop_OUT-…-1.x86_64.rpm` or `…-1.aarch64.rpm` | `sudo dnf install ./pop_OUT-…-1.x86_64.rpm` (openSUSE: `sudo zypper install …`). |
 | **Linux** (any distribution) | `pop_OUT_…_amd64.AppImage` or `…_aarch64.AppImage` | Runs without installing: `chmod +x` it, then open it. It doesn't update itself. |
-| **Mac** (Apple silicon, macOS 14 or later) | `pop_OUT_…_aarch64.dmg` | Apple has not checked it, so macOS stops it the first time: [how to open it](windows/README.md#on-a-mac). |
+| **Mac** (Apple silicon, macOS 14 or later) | `pop_OUT_…_aarch64.dmg` | Apple has not checked it, so macOS stops it the first time: [how to open it](desktop/README.md#on-a-mac). |
 | **Chrome, Edge, Brave, Arc** | `pop_OUT_…_extension-chrome.zip` | Unzip it, then follow the Chrome steps below with the unzipped folder. |
 | **Firefox** | `pop_OUT_…_extension-firefox.zip` | Unzip it, then follow the Firefox steps below. This is a developer install: Firefox removes it when it closes, until the signed version is on Firefox Add-ons. |
 | **Android, iOS** | — | Coming later through Google Play and the App Store. To try them now, build from [android/](android/README.md) or [ios/](ios/README.md). |
@@ -34,7 +34,7 @@ Get the files from the [latest release](https://github.com/adnanbkz/pop_OUT/rele
 | Folder | What it is | Status |
 |---|---|---|
 | [`extension/`](extension) | Browser extension (Manifest V3, TypeScript) | Beta |
-| [`windows/`](windows/README.md) | Desktop app for Windows, Linux and macOS (Tauri 2, Rust). The folder keeps its old name for now | Beta. The Mac one is the first |
+| [`desktop/`](desktop/README.md) | Desktop app for Windows, Linux and macOS (Tauri 2, Rust). | Beta. The Mac one is the first |
 | [`android/`](android/README.md) | Android app (Kotlin, Jetpack Compose) | In development |
 | [`ios/`](ios/README.md) | iOS app (SwiftUI, Live Activities, Screen Time) | In development, not redesigned yet |
 | [`crates/`](crates) | The rules of a session and the pet drawings, in Rust | Used by the desktop app |
@@ -108,8 +108,8 @@ Checks for every change, by folder:
 
 | Folder | Checks |
 |---|---|
-| `extension/`, `windows/` | `npm ci && npm run typecheck && npm test && npm run build`. The extension also runs `npm run lint:firefox` and `npm run test:e2e` (first time: `npx playwright install chromium`) |
-| `windows/src-tauri/`, `crates/` | `cargo test` and `cargo clippy --all-targets -- -D warnings` |
+| `extension/`, `desktop/` | `npm ci && npm run typecheck && npm test && npm run build`. The extension also runs `npm run lint:firefox` and `npm run test:e2e` (first time: `npx playwright install chromium`) |
+| `desktop/src-tauri/`, `crates/` | `cargo test` and `cargo clippy --all-targets -- -D warnings` |
 | `rules/` | `node rules/make-cases.mjs --check`; a line of `rules/cases` that changes is a rule that changed |
 | `site/`, `demo/` | `npm ci && npm test` from `site/tests` |
 | `android/`, `ios/` | See their READMEs |

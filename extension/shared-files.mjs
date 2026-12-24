@@ -23,8 +23,8 @@ export const COPIED = {
 /** Imported by the scripts in src/. */
 export const IMPORTED = [
   'pets/player.ts',
-  'windows/src/shared/pixel.ts',
-  'windows/src/ui/dom.ts',
+  'desktop/src/shared/pixel.ts',
+  'desktop/src/ui/dom.ts',
 ];
 
 export const SHARED = [...Object.keys(COPIED), ...IMPORTED];

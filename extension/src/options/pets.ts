@@ -1,6 +1,6 @@
 // The pets: the one you are looking at, in its place, and the shelf with all of them.
 import { framePosition, type Pet } from '../../../pets/player.ts';
-import { askFirst, button, chips, h, icon, show } from '../../../windows/src/ui/dom.ts';
+import { askFirst, button, chips, h, icon, show } from '../../../desktop/src/ui/dom.ts';
 import type { Key } from '../shared/i18n';
 import { customPets, ourPets, removeCustomPet } from '../shared/petstore';
 import { FIRST_PET } from '../shared/pets';

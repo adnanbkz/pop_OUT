@@ -2,7 +2,7 @@
 //! same folder, and one of them (`session.json`) even has the same name.
 //!
 //! Only the texts are changed here. Reading and writing the files, and deleting the old ones once the
-//! new ones are safe, is done by `windows/src-tauri/src/storage.rs`.
+//! new ones are safe, is done by `desktop/src-tauri/src/storage.rs`.
 //!
 //! These files can be damaged or edited by hand, so each value is taken only if 0.3 itself would
 //! have taken it, and a bad one costs only itself.
@@ -68,10 +68,10 @@ pub struct OldFiles<'a> {
 }
 
 /// The files of this version. Whatever is missing or strange in them is put right when they are
-/// loaded (`windows/src/shared/clean.ts`), so they only need what 0.3 knew.
+/// loaded (`desktop/src/shared/clean.ts`), so they only need what 0.3 knew.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct NewFiles {
-    /// `state.json`: `PersistedState` in `windows/src/shared/types.ts`.
+    /// `state.json`: `PersistedState` in `desktop/src/shared/types.ts`.
     pub state: String,
     /// `session.json`: the `Session` of `popout-core`. None if there was none to go on with.
     pub session: Option<String>,
@@ -197,7 +197,7 @@ struct Preset {
 }
 
 impl Preset {
-    /// `Preset` in `windows/src/shared/types.ts`.
+    /// `Preset` in `desktop/src/shared/types.ts`.
     fn saved(&self) -> Value {
         json!({
             "id": self.id,

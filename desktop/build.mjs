@@ -1,5 +1,5 @@
 // Bundles the Windows desktop UI (main window + transparent floating pet overlay)
-// into windows/dist/ using esbuild. Zero runtime framework overhead, 100% offline.
+// into desktop/dist/ using esbuild. Zero runtime framework overhead, 100% offline.
 import * as esbuild from 'esbuild';
 import { cpSync, mkdirSync, rmSync, watch as watchFolder } from 'node:fs';
 
