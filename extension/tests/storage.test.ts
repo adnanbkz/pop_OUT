@@ -8,7 +8,7 @@ import { loadAsPage, loadSource } from './helpers/load-source.ts';
 type Petstore = typeof import('../src/shared/petstore.ts');
 const storage = await loadSource<Petstore>('src/shared/petstore.ts');
 const { getSettings } = await loadSource<typeof import('../src/shared/storage.ts')>('src/shared/storage.ts');
-const { manifestFor } = await loadSource<typeof import('../src/shared/pets.ts')>('src/shared/pets.ts');
+const { manifestFor, unusedName } = await loadSource<typeof import('../src/shared/pets.ts')>('src/shared/pets.ts');
 
 const picture = (letter: string) => `data:image/webp;base64,${letter.repeat(100_000)}`;
 const pet = (name: string) => ({ manifest: manifestFor(name), sheetUrl: picture(name[0].toUpperCase()) });
@@ -22,6 +22,16 @@ function useFake(): FakeBrowser {
   g.fetch = fakeFetch;
   return fake;
 }
+
+test('two pets whose name is only that of their file are two pets', async () => {
+  useFake();
+  for (const letter of ['A', 'B', 'C']) {
+    const name = unusedName('sprites', await storage.customPets());
+    await storage.addCustomPet({ ...pet(name), sheetUrl: picture(letter) });
+  }
+  const saved = await storage.customPets();
+  assert.deepEqual(saved.map((p) => [p.name, p.sheet.url]), [['sprites', picture('A')], ['sprites 2', picture('B')], ['sprites 3', picture('C')]]);
+});
 
 test('showing the selected pet reads only its own picture', async () => {
   const fake = useFake();

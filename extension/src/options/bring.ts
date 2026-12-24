@@ -1,8 +1,8 @@
 // Bring your own pet: the request to give to an image AI, and the picture that comes back.
 import { button, h, icon, openDialog } from '../../../windows/src/ui/dom.ts';
 import { buildPrompt, importErrorText, normalizeSheet, validateManifest } from '../shared/bring';
-import { addCustomPet } from '../shared/petstore';
-import { manifestFor } from '../shared/pets';
+import { addCustomPet, customPets } from '../shared/petstore';
+import { manifestFor, unusedName } from '../shared/pets';
 import { change, lang, tr } from '../ui/app';
 
 function filePicker(label: string, accept: string): { el: HTMLElement; file: () => File | undefined } {
@@ -42,9 +42,10 @@ export function bringYours(came: (id: string) => void): void {
     }
     try {
       const fromFile = sheet.name.replace(/\.[a-z0-9]+$/i, '').replace(/[-_]+/g, ' ').trim();
+      const fallback = unusedName(fromFile || tr('customPetName'), await customPets());
       const file = json.file();
       const manifest = validateManifest(
-        file ? JSON.parse(await file.text()) : manifestFor(name.value.trim() || fromFile || tr('customPetName')),
+        file ? JSON.parse(await file.text()) : manifestFor(name.value.trim() || fallback),
       );
       const id = await addCustomPet(await normalizeSheet(sheet, manifest));
       came(id);

@@ -7,6 +7,7 @@ import {
   importErrorText,
   manifestFor,
   normalizeSheet,
+  unusedName,
   validateManifest,
 } from '../shared/pets.ts';
 import { allPets, app, currentPet, draw, drawWith, lang, persist, persistForgetting, resolvedTheme, tr } from './app-state.ts';
@@ -231,10 +232,11 @@ function bringYours(): void {
         result.textContent = tr('importMissingImage');
         return;
       }
-      const fallback = sheet.name.replace(/\.[a-z0-9]+$/i, '').replace(/[-_]+/g, ' ').trim();
+      const fromFile = sheet.name.replace(/\.[a-z0-9]+$/i, '').replace(/[-_]+/g, ' ').trim();
+      const fallback = unusedName(fromFile || tr('customPetName'), app.state.customPets.map((p) => p.manifest));
       const file = json.file();
       const manifest = validateManifest(
-        file ? JSON.parse(await file.text()) : manifestFor(name.value.trim() || fallback || tr('customPetName')),
+        file ? JSON.parse(await file.text()) : manifestFor(name.value.trim() || fallback),
       );
       const sheetUrl = await normalizeSheet(sheet, manifest);
       const { state } = app;

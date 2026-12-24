@@ -77,6 +77,17 @@ export function importedPetId(manifest: PetManifest, saved: PetManifest[], ourId
   return again?.id ?? freePetId(manifest, saved, ourIds);
 }
 
+/**
+ * A name that nobody chose, taken from the file of the picture. The image AIs call every file the same, and
+ * a pet with the name of another takes its place: here it gets a number, "sprites 2", and both stay.
+ */
+export function unusedName(name: string, saved: { name: string }[]): string {
+  const taken = new Set(saved.map((pet) => plainName(pet.name)));
+  let free = name;
+  for (let n = 2; taken.has(plainName(free)); n++) free = `${name} ${n}`;
+  return free;
+}
+
 /** An id that none of the saved pets has, for a pet that is not one of them, whatever its name is. */
 export function freePetId(manifest: PetManifest, saved: PetManifest[], ourIds: string[]): string {
   const id = customPetId(manifest.id, ourIds);
