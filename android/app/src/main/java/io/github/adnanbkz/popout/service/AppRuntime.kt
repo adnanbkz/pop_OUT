@@ -86,8 +86,11 @@ object AppRuntime {
     /** The app for the task where the person was last, for "Take me back". Only in memory. */
     private var lastWorkPkg: String? = null
 
-    /** The screen came on and the phone is still locked: whatever app is behind, nobody is working in it. */
-    internal var atLockScreen = false
+    /**
+     * The screen is on and past its lock, so somebody can be working. Kept here, and not asked each time,
+     * because the phone is locked already when it tells that the screen goes off, and until then it was work.
+     */
+    internal var inUse = true
         private set
 
     /** Never save the running session less often than this, so a crash loses at most this much. */
@@ -196,7 +199,7 @@ object AppRuntime {
         restoredSessionPending = false
         networkCut = null
         lastWorkPkg = null
-        atLockScreen = false
+        inUse = true
         _state.value = PersistedState(presets = AppCatalog.defaultPresets())
         _session.value = FocusSession()
         stage.reset()
@@ -551,7 +554,7 @@ object AppRuntime {
                 now = now,
                 changes = window.changesSince(cur),
                 tracking = window.tracking,
-                screenInteractive = unlocked(),
+                screenInteractive = wasInUse(),
                 helpers = window.helpers
             )
         }.invokeOnCompletion {
@@ -623,7 +626,7 @@ object AppRuntime {
                 now = now,
                 changes = window.changesSince(cur),
                 tracking = window.tracking,
-                screenInteractive = unlocked(),
+                screenInteractive = wasInUse(),
                 breakMinutes = minutes,
                 helpers = window.helpers
             )
@@ -652,7 +655,7 @@ object AppRuntime {
     }
 
     /** Banks the time up to now without a word from the pet, then changes the session. */
-    private fun bankAnd(context: Context, change: (FocusSession) -> FocusSession = { it }) =
+    private fun bankAnd(context: Context, change: (FocusSession) -> FocusSession) =
         bankThen(context) { cur, window, now ->
             val banked = tick(cur, window, now, quiet = true)
             if (banked.session.active) banked.copy(session = change(banked.session)) else banked
@@ -694,30 +697,39 @@ object AppRuntime {
 
     /** The screen just went off: bank the time up to now. Nothing more counts until it's back on. */
     fun bankBeforeScreenOff(context: Context) {
-        bankAnd(context)
+        val worked = inUse
+        inUse = false
+        bankThen(context) { cur, window, now -> tick(cur, window, now, quiet = true, worked = worked) }
     }
 
     /**
      * The screen is back on, or the phone was unlocked: start counting again from now, without crediting
      * the time it was off. The check that follows reads what was opened meanwhile. While the phone is
-     * [locked] nothing counts yet: looking at the lock screen is not work.
+     * [locked] nothing counts yet: looking at the lock screen is not work. Android can tell both late and in
+     * any order: once it counts, being told again takes nothing away.
      */
     fun resumeAfterScreenOn(locked: Boolean = false) {
-        atLockScreen = locked
+        val counting = inUse
+        inUse = !locked
         val cur = _session.value
-        if (!cur.active) return
-        _session.value = FocusEngine.pauseForGap(cur, now())
+        if (!cur.active || counting) return
+        _session.value = FocusEngine.pauseForGap(cur, now()).copy(away = locked)
         persistNow()
+    }
+
+    /** The service begins: nobody told it how the phone is, and from here on it is told of each change. */
+    internal fun onServiceBegins(context: Context) {
+        inUse = context.isInUse()
     }
 
     /**
      * Whether the time up to now was spent past the lock screen. Android tells when the phone is unlocked;
      * should that ever go missing, this finds out at the next check, which is the last one not to count.
      */
-    private fun unlocked(): Boolean {
-        val wasLocked = atLockScreen
-        if (wasLocked) atLockScreen = appContext?.isPhoneLocked() == true
-        return !wasLocked
+    private fun wasInUse(): Boolean {
+        val was = inUse
+        if (!was) inUse = appContext?.isInUse() == true
+        return was
     }
 
     /**
@@ -734,7 +746,13 @@ object AppRuntime {
         return result
     }
 
-    private fun tick(session: FocusSession, window: AppWindow, now: TimePoint, quiet: Boolean = false): TickResult {
+    private fun tick(
+        session: FocusSession,
+        window: AppWindow,
+        now: TimePoint,
+        quiet: Boolean = false,
+        worked: Boolean = wasInUse()
+    ): TickResult {
         val st = _state.value
         return FocusEngine.evaluateTick(
             session = session,
@@ -742,7 +760,7 @@ object AppRuntime {
             settings = st.settings,
             foregroundPkg = null,
             foregroundLabel = window.lastLabel,
-            screenInteractive = unlocked(),
+            screenInteractive = worked,
             now = now,
             changes = window.changesSince(session),
             tracking = window.tracking,
@@ -758,6 +776,9 @@ object AppRuntime {
     internal suspend fun runTick(context: Context): TickResult? {
         val cur = _session.value
         if (!cur.active) return null
+        // It only looks with the screen on: the phone was locked without that going off, or Android
+        // started this again at the lock screen.
+        if (context.isPhoneLocked()) inUse = false
         val window = windows.read(context, cur, _state.value.settings, ::now)
         val latest = _session.value
         if (!latest.active || window.now.elapsedMs < latest.lastTickElapsedMs) return null
@@ -786,7 +807,7 @@ object AppRuntime {
 
     /** Applies a tick: session, diary, what the pet says, and a save when something meaningful changed. */
     private fun applyTickResult(prev: FocusSession, result: TickResult, now: TimePoint, forcePersist: Boolean = false) {
-        val next = result.session
+        val next = result.session.copy(away = !inUse)
         // Update the session first, so the pet never shows a stale time.
         _session.value = next
         appContext?.let { syncNetworkShield(it) }

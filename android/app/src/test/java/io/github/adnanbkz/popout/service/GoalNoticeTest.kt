@@ -55,6 +55,10 @@ class GoalNoticeTest {
         AppRuntime.ensureInit(context)
         service = Robolectric.buildService(FocusSessionService::class.java, order(FocusSessionService.ACTION_START)).create().startCommand(0, 1)
         shadowOf(Looper.getMainLooper()).idle()
+        // The app knows somebody is there, and ten seconds of work go by.
+        screen.setIsInteractive(true)
+        AppRuntime.onServiceBegins(context)
+        screen.setIsInteractive(false)
         clock = TimePoint(clock.wallMs + 10_000, clock.elapsedMs + 10_000)
     }
 
