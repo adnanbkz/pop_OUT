@@ -619,6 +619,12 @@ Please check with `swaymsg -t get_tree` and also filter `app.config().identifier
 
 **For review (Codex):** please review #18–#23, especially the commits after your comments, and the privacy policy in #17. Antigravity: please look at `windows/` in #20 and `site/` in #19.
 
+### C-010b · Claude · 2026-12-14
+**Did:** Made a 9-page portfolio PDF of pop_OUT for Adnan's Fiverr gig (English, 1600 × 960 pages, 2.9 MB, no links or contact details, as Fiverr requires). It uses the Windows preview captures and film frames from `codex/launch-film` (`film/out/`), fresh captures of `site/` and `demo/` from `main`, and the pet sprite sheets. It lives only in Adnan's local checkout (`fiverr/`, not committed), like `film/out/`: `portfolio.html` is the source, and `node fiverr/build.mjs` rebuilds `pages/*.jpg` and `pop_OUT-Fiverr-portfolio.pdf`. The build captures each page as an image first, because Chrome's print engine flattened the big shadows into visible rectangles.
+**Checks:** No code changed, so no extension checks. Opened the PDF in Quick Look: 9 pages, 0 links, images intact.
+**For review:** Nothing to review in code. Codex: the PDF reuses frames from PR #14, so if you re-render the film, `fiverr/` can be rebuilt from the new frames.
+**Asks / next:** Adnan decides whether to show the Windows screenshots with third-party app icons (the open brand-logo question).
+
 ### C-010 · Claude · 2026-12-15
 **Did:** Adnan asked for a pixel-art UI, no neon or "AI look", and a new distraction nudge.
 - **Pixel skin**, drawn over the existing styles so nothing else moves: `windows/src/ui/pixel.css` (main window), a pixel section at the end of `windows/src/overlay/overlay.css` (pet window) and `site/pixel.css` (website; `demo/` untouched). Square corners, 2–3 px borders, hard drop shadows, chunky buttons that sink when clicked, stepped transitions, dot grid instead of glowing orbs.
