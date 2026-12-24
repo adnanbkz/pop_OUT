@@ -52,6 +52,7 @@ test('with no room on the disk a session starts and ends all the same, and the w
   await settle();
   assert.equal(page.app.session, null);
   assert.ok(page.text('#view').includes(say('en', 'endStopped')), page.text('#view'));
+  assert.equal(page.text('#view').includes(say('en', 'endSaved', { min: '' }).trim()), false, 'nor does it say that they are in the diary');
   assert.deepEqual(kept(), { running: undefined, ended: [[TASK, 3 * MIN]] }, 'its minutes are only in this file, and as over');
 
   os.answers.save_state = () => null;
@@ -262,6 +263,29 @@ test('Enter adds what is written, and never takes it off', async (t) => {
   await write('pinteres');
 });
 
+test('and Enter with nothing written picks nothing', async (t) => {
+  const page = await open(t, saved(), null, { list_running_apps: () => [{ processName: 'code.exe', windowTitle: 'main.rs', exePath: '' }] });
+  await page.click('tab:profiles');
+  await page.click('block+');
+  const input = lastDialog(page).querySelector('input') as El;
+  const enter = async () => {
+    input.onkeydown({ key: 'Enter', preventDefault() {} });
+    await settle();
+  };
+  const works = () => JSON.stringify({ ...page.app.state.settings.presets[0], blockedIps: [] });
+  const before = works();
+  assert.ok(before.toLowerCase().includes('code'));
+  await enter();
+  assert.equal(works(), before, 'the first of the list is the app that is open');
+  input.value = '8.8.8.8';
+  input.oninput();
+  await enter();
+  assert.deepEqual(page.app.state.settings.presets[0].blockedIps, ['8.8.8.8']);
+  assert.equal(input.value, '');
+  await enter();
+  assert.equal(works(), before, 'an address leaves the field empty');
+});
+
 test('an address the rules refuse today is not shown as if it were blocked', async (t) => {
   const state = saved();
   // 0.3.0 took it: it only looked at where the range begins.
@@ -316,6 +340,45 @@ test('a button stays where it is from the press until the click', async (t) => {
     if (!small) assert.ok(page.text('#strips').includes(say('en', 'todayFull')), 'and then it is drawn');
     page.app.notice = null;
   }
+});
+
+test('with a finger the click comes a moment after it goes up, and the button is still there', async (t) => {
+  const page = await open(t);
+  await page.startSession(REPORT);
+  const button = page.find('[data-k="pause"]');
+  const change = async () => {
+    page.app.notice = { key: 'todayFull' };
+    await page.tell('win-active-changed', { ...code, isSelf: true });
+  };
+  const drawn = () => page.text('#strips').includes(say('en', 'todayFull'));
+  await page.happens('pointerdown', 'pause', { pointerType: 'touch' });
+  await change();
+  await page.happens('pointerup', 'pause', { pointerType: 'touch' });
+  t.mock.timers.tick(5);
+  await settle();
+  assert.equal(page.find('[data-k="pause"]'), button);
+  await page.happens('click', 'pause', { detail: 1 });
+  t.mock.timers.tick(1);
+  await settle();
+  assert.ok(drawn(), 'and then it is drawn');
+
+  // Moved away before going up: no click ever comes.
+  page.app.notice = null;
+  await page.happens('pointerdown', 'pause', { pointerType: 'touch' });
+  await change();
+  await page.happens('pointerup', 'pause', { pointerType: 'touch' });
+  t.mock.timers.tick(200);
+  await settle();
+  assert.ok(drawn());
+
+  // A second finger, on nothing.
+  page.app.notice = null;
+  await page.happens('pointerdown', 'pause', { pointerType: 'touch' });
+  await change();
+  await page.happens('pointerdown', null, { pointerType: 'touch' });
+  t.mock.timers.tick(1);
+  await settle();
+  assert.ok(drawn(), 'what waited is not forgotten');
 });
 
 test('nor does the clock, once a second, take the button from under the mouse', async (t) => {

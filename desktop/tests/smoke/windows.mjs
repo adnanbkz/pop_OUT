@@ -939,6 +939,8 @@ async function pressMain(what, find, ...args) {
  * the same press brings the window to the front. False when another window covers the button.
  */
 async function clickFromOutside(key, done) {
+  // Two within half a second are a double click for Windows, and the second one of those is ignored on purpose.
+  await sleep(700);
   await windows.front('work');
   const label = say(key);
   const { problem, ...at } = await app.main.run((name) => reach(name, null, 'nearest'), label);
@@ -1616,16 +1618,23 @@ async function firmTone({ note, picture }) {
     await app.main.press(say(key), say('toneLabel'));
     await until('the tone to be saved', () => settings().tone === value);
   };
+  await shortestGrace();
   await tone('toneFirm', 'firm');
+  // Without animations it does not walk, and some of GitHub's computers come without them.
+  const motion = (features) => app.main.send('Emulation.setEmulatedMedia', { features });
+  await motion([{ name: 'prefers-reduced-motion', value: 'no-preference' }]);
   await begin('Smoke test: the firm tone');
   await windows.front('work');
   await counting();
   const home = await app.petWindow();
+  // The pet and not its window, which also grows for the bubble.
+  const stands = async () => onScreen(app.pet, await petMiddle());
+  const from = await stands();
   const lives = () => JSON.stringify(settings().petPosition ?? null);
   const lived = lives();
   const said = await drift();
-  const out = await app.petWindow();
-  check(Math.abs(out.x - home.x) > 100 || Math.abs(out.y - home.y) > 100, `it said it from its place: ${out.x},${out.y}`);
+  const out = await stands();
+  check(Math.hypot(out.x - from.x, out.y - from.y) > 100, `it said it from its place: ${out.x},${out.y}`);
   await picture('bubble');
   await answerPet(say('itIsWork'));
   const back = await until('the pet to go home', async () => {
@@ -1634,7 +1643,8 @@ async function firmTone({ note, picture }) {
   }, 20_000);
   await sleep(1000);
   check(lives() === lived, `another place was saved as its home: ${lives()}, and it was ${lived}`);
-  note(`it came from ${home.x},${home.y} to ${out.x},${out.y} to say "${said.words}", and went back to ${back.x},${back.y}`);
+  note(`it came from ${from.x},${from.y} to ${out.x},${out.y} to say "${said.words}", and its window went back to ${back.x},${back.y}`);
+  await motion([]);
   await tone('toneNormal', 'normal');
 }
 

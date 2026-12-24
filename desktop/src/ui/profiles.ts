@@ -104,6 +104,8 @@ function addTo(side: Side): void {
     onkeydown: (e: KeyboardEvent) => {
       if (e.key !== 'Enter') return;
       e.preventDefault();
+      // The first one is then an app that is open, and nobody asked for it.
+      if (!input.value.trim()) return;
       // What is already on the list has a tick, and pressing it takes it off: that is for the mouse.
       const first = body.querySelector<HTMLButtonElement>('button');
       if (first?.getAttribute('aria-pressed') !== 'true') first?.click();

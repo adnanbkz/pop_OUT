@@ -437,7 +437,8 @@ function ended(): HTMLElement[] {
         'div',
         {},
         h('h1', {}, done ? tr('endDone', { task: end.task }) : tr('endStopped')),
-        h('p.muted', {}, min >= 1 ? tr('endSaved', { min: minutes(min) }) : tr('endTooShort')),
+        // Not saved yet: only how long it was. The strip above says the rest.
+        h('p.muted', {}, min < 1 ? tr('endTooShort') : app.unsaved.length ? minutes(min) : tr('endSaved', { min: minutes(min) })),
       ),
       h(
         'div.row.wrap',

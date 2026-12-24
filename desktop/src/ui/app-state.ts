@@ -91,18 +91,26 @@ export const isPressed = (): boolean => pressed;
 
 /** Once per page. */
 export function keepStillWhilePressed(): void {
+  let lifted: number | undefined;
   const release = () => {
+    clearTimeout(lifted);
     if (!pressed) return;
     pressed = false;
-    // The click comes right after the button goes up.
+    // With a mouse the click comes right after the button goes up, before this.
     if (late) setTimeout(late, 0);
     late = null;
   };
   document.addEventListener('pointerdown', (e) => {
+    release();
     // Not a list of the system's own (`select`): it may keep the mouse for itself until it closes.
     pressed = (e.target as Element | null)?.closest?.('button, label, input') != null;
   }, true);
-  document.addEventListener('pointerup', release, true);
+  document.addEventListener('pointerup', (e) => {
+    // With a finger or a pen it comes a moment later, or never if they moved away.
+    if (e.pointerType === 'touch' || e.pointerType === 'pen') lifted = window.setTimeout(release, 100);
+    else release();
+  }, true);
+  document.addEventListener('click', release, true);
   document.addEventListener('pointercancel', release, true);
   // The button went up out of the window, and nobody said so.
   window.addEventListener('blur', release);
