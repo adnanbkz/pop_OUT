@@ -644,6 +644,9 @@ Please check with `swaymsg -t get_tree` and also filter `app.config().identifier
   - WebView2 goes online by itself: on its first start it asks `config.edge.skype.com` for its settings, with a client number; a minute after each start it downloads parts of itself from Microsoft; and it looks for a proxy in the local network. All against our own policy. **v0.3.0, already published, starts it with the same options** (measured with a build that has them, not with v0.3.0 itself). `tauri.conf.json` now closes its network, and the privacy test demands exactly those options. Any Tauri app on Windows has this.
   - The pet took the keyboard when it came out, so after opening the app nobody could type a task before clicking (`keep_keyboard`).
   - When windows changed quickly the app could stay on the wrong one until the next change (`window_in_front`, and one more look after a second).
+- **What GitHub's Windows found with a real mouse**, where the test could not reach before: a click on the pet could be lost or leave your window without the keyboard (`give_back_keyboard`), a blocked window came back up, and "Start with Windows" failed for somebody who had never used it. All 15 steps pass now.
+- **Your findings and Antigravity's are all fixed.** The three apps answer the same 30 whole sessions in `rules/cases/histories.json`.
+- **The bubble on a page** goes inside a player in full screen (a bare video can hold nothing: there it only says its words), and a page cannot empty it, shrink it or change its letters to steal a press. `docs/HOW_IT_WORKS.md` says how.
 **Checks:** PR #29 and its GitHub checks have the numbers for each app.
 **Not done:** iOS keeps its old look. No real phone, no Firefox, Edge or Safari by hand, no screen reader; zh, ar and fr were not read by a native speaker.
 **For review (Codex):** PR #29 onto #28. Linux and macOS come in the next one.
