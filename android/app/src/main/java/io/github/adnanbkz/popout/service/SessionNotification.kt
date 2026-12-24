@@ -5,6 +5,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.net.Uri
 import androidx.core.app.NotificationCompat
 import io.github.adnanbkz.popout.MainActivity
 import io.github.adnanbkz.popout.R
@@ -146,11 +147,15 @@ internal object SessionNotification {
     private fun activity(context: Context, code: Int, intent: Intent): PendingIntent =
         PendingIntent.getActivity(context, code, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
-    /** The order says which session it is about, so that an old button does nothing in the next one. */
+    /**
+     * The order says which session it is about, so that an old button does nothing in the next one. Android
+     * keeps one order for each code and address: without its own, an old button would get the new one's.
+     */
     private fun service(context: Context, code: Int, order: Intent, session: FocusSession): PendingIntent =
         PendingIntent.getService(
             context, code,
             order.setClass(context, FocusSessionService::class.java)
+                .setData(Uri.fromParts("popout", "${session.startedAtMs}", order.getStringExtra(FocusSessionService.EXTRA_PKG)))
                 .putExtra(FocusSessionService.EXTRA_SESSION, session.startedAtMs),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )

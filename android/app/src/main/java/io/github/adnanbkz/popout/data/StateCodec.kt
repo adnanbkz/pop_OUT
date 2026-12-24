@@ -262,6 +262,9 @@ object StateCodec {
         put("focusedByDay", JSONObject().apply { s.focusedByDay.forEach { (day, sec) -> put(day, sec) } })
         put("lastTickElapsedMs", s.lastTickElapsedMs)
         put("lastTickWallMs", s.lastTickWallMs)
+        s.unreadSinceElapsedMs?.let { put("unreadSinceElapsedMs", it) }
+        if (s.away) put("away", true)
+        if (s.lastSwitchWallMs > 0L) put("lastSwitchWallMs", s.lastSwitchWallMs)
         put("bootCount", s.bootCount)
         put("tracking", s.tracking)
         put("untrackedSec", s.untrackedSec)
@@ -301,6 +304,9 @@ object StateCodec {
                 .filterValues { it > 0 },
             lastTickElapsedMs = o.optLong("lastTickElapsedMs", 0L),
             lastTickWallMs = lastTickWallMs,
+            unreadSinceElapsedMs = o.longOrNull("unreadSinceElapsedMs"),
+            away = o.optBoolean("away", false),
+            lastSwitchWallMs = o.optLong("lastSwitchWallMs", 0L),
             bootCount = o.optInt("bootCount", -1),
             tracking = o.optBoolean("tracking", true),
             untrackedSec = o.optInt("untrackedSec", 0).coerceAtLeast(0),

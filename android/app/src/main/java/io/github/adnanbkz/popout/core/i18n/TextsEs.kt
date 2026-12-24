@@ -66,7 +66,7 @@ internal val textsEs: Map<String, String> = mapOf(
     "neverAway" to "No te has ido ni una vez.",
     "endDone" to "«{task}», hecha",
     "endStopped" to "Hasta aquí por ahora",
-    "endSaved" to "{min} guardados en tu diario.",
+    "endSaved" to "Apuntado en tu diario: {min}.",
     "endTooShort" to "Esta vez ha sido menos de un minuto.",
     "endOk" to "Vale",
     "endShort" to "Probar solo 10 min",

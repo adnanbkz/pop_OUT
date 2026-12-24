@@ -41,6 +41,9 @@ private fun Context.isScreenInteractive(): Boolean =
 internal fun Context.isPhoneLocked(): Boolean =
     (getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager)?.isKeyguardLocked == true
 
+/** The screen is on and past its lock. */
+internal fun Context.isInUse(): Boolean = isScreenInteractive() && !isPhoneLocked()
+
 /**
  * Event & deadline-driven foreground focus service:
  * - Listens to ACTION_SCREEN_OFF / ACTION_SCREEN_ON / ACTION_USER_PRESENT. On screen off it banks
@@ -103,6 +106,7 @@ class FocusSessionService : LifecycleService() {
     override fun onCreate() {
         super.onCreate()
         AppRuntime.ensureInit(this)
+        AppRuntime.onServiceBegins(this)
         ensureChannels(this)
         registerScreenReceiver()
     }
@@ -315,7 +319,7 @@ class FocusSessionService : LifecycleService() {
                     preset = AppRuntime.sessionPreset(),
                     settings = AppRuntime.state.value.settings,
                     nowElapsedMs = AppRuntime.now().elapsedMs,
-                    locked = AppRuntime.atLockScreen
+                    locked = !AppRuntime.inUse
                 )
                 // A forgotten pause that was already mentioned: nothing to wait for until they are back.
                 if (sleepMs <= 0L || sleepMs == FocusEngine.NO_DEADLINE) break
@@ -450,7 +454,7 @@ class FocusSessionService : LifecycleService() {
                 petEnabled = AppRuntime.petMayComeOut,
                 canDrawOverlays = PermissionsHelper.hasOverlayPermission(context),
                 // The pet is hidden behind the lock screen.
-                screenOn = context.isScreenInteractive() && !context.isPhoneLocked(),
+                screenOn = context.isInUse(),
                 appInFront = AppRuntime.appInFront
             )
 

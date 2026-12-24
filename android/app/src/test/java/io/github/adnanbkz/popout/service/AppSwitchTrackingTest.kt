@@ -5,6 +5,7 @@ import android.app.AppOpsManager
 import android.app.Application
 import android.app.Notification
 import android.app.NotificationManager
+import android.app.KeyguardManager
 import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
 import android.content.ComponentName
@@ -221,9 +222,10 @@ class AppSwitchTrackingTest {
         assertEquals(clock.elapsedMs, session().lastTickElapsedMs)
     }
 
-    /** What the service does when Android says that the screen is on, and again when it is unlocked. */
-    private fun screenOn(): TickResult {
-        AppRuntime.resumeAfterScreenOn()
+    /** What the service does when Android says that the screen is on, at the lock, and again when it is unlocked. */
+    private fun screenOn(locked: Boolean = false): TickResult {
+        shadowOf(context.getSystemService(KeyguardManager::class.java)).setKeyguardLocked(locked)
+        AppRuntime.resumeAfterScreenOn(locked)
         return tick()
     }
 
@@ -233,7 +235,7 @@ class AppSwitchTrackingTest {
         advance(10_000)
         screenOff()
         advance(30_000)
-        assertFalse(screenOn().effects.any { it is TickEffect.EnforceAppShield })
+        assertFalse(screenOn(locked = true).effects.any { it is TickEffect.EnforceAppShield })
         // They tap a notification of TikTok: it opens as the phone unlocks, and only then Android says so.
         advance(3_000)
         open(tiktok)
@@ -268,7 +270,7 @@ class AppSwitchTrackingTest {
         advance(10_000)
         screenOff()
         advance(30_000)
-        screenOn()
+        screenOn(locked = true)
         advance(3_000)
         open("com.github.android")
         advance(400)
@@ -291,7 +293,7 @@ class AppSwitchTrackingTest {
         assertFalse(tick().effects.any { it is TickEffect.EnforceAppShield })
         screenOff()
         advance(10_000)
-        screenOn()
+        screenOn(locked = true)
         open(netflix)
         advance(400)
         assertTrue(screenOn().effects.any { it is TickEffect.EnforceAppShield })
@@ -369,6 +371,26 @@ class AppSwitchTrackingTest {
         advance(100)
         tick()
         assertEquals(AppCategory.ALLOW, session().currentCategory)
+        advance(1_000)
+        assertFalse(tick().effects.any { it is TickEffect.EnforceAppShield })
+        assertEquals(AppCategory.ALLOW, session().currentCategory)
+    }
+
+    @Test
+    fun norAfterAndroidKilledPopOut() {
+        launchWith(startedOnPopOut())
+        allowOnce(tiktok)
+        advance(5_000)
+        tick()
+        open(self)
+        advance(1_000)
+        open(tiktok)
+        advance(100)
+        tick()
+        val saved = session()
+        AppRuntime.resetForTest()
+        AppRuntime.clock = { clock }
+        launchWith(saved)
         advance(1_000)
         assertFalse(tick().effects.any { it is TickEffect.EnforceAppShield })
         assertEquals(AppCategory.ALLOW, session().currentCategory)
