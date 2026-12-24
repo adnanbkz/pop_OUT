@@ -2269,7 +2269,9 @@ async function uninstall({ note, look }) {
   const key = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\pop_OUT';
   await until('it to leave the list of installed apps', () => run('reg', ['query', key]).then(() => false, () => true), 15_000);
   const mine = exists(DATA) ? fs.readdirSync(DATA) : [];
-  check(mine.every((f) => ['state.json', 'state.json.bak', 'session.json'].includes(f)), `left in ${DATA}: ${mine}`);
+  // Killed while it was saving, it leaves the new copy half done. The next start takes it away.
+  const known = (f) => ['state.json', 'state.json.bak', 'session.json'].includes(f.replace(/\.tmp$/, ''));
+  check(mine.every(known), `left in ${DATA}: ${mine}`);
   look(`the person's data stays: ${mine.join(', ') || 'nothing'} in %APPDATA%\\${opts.id}, and ${exists(LOCAL_DATA) ? fs.readdirSync(LOCAL_DATA).join(', ') : 'nothing'} in %LOCALAPPDATA%\\${opts.id}`);
 }
 
