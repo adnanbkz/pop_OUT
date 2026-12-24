@@ -14,13 +14,13 @@ sealed interface SpriteImportState {
      */
     data object Saving : SpriteImportState
 
-    /** Ready: [sheet] is the 4 × 5 sheet that will be saved. */
-    data class Preview(val sheet: Bitmap, val kind: SpriteKind) : SpriteImportState
+    /** Ready: [sheet] is the 4 × 5 sheet that will be saved. [sharp]: it is pixel art. */
+    data class Preview(val sheet: Bitmap, val kind: SpriteKind, val sharp: Boolean = false) : SpriteImportState
 
     /** Something went wrong; [reasonKey] is the I18n key of the explanation. */
     data class Failed(val reasonKey: String) : SpriteImportState
 
     companion object {
-        const val ERR_SAVE = "sprite_err_save"
+        const val ERR_SAVE = "importSaveFailed"
     }
 }

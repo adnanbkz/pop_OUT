@@ -1,5 +1,7 @@
-// Atomic local JSON state storage inside %APPDATA%/io.github.adnanbkz.popout/.
-// Nothing ever leaves this PC.
+// Atomic local JSON state storage in the app's own folder: %APPDATA%/io.github.adnanbkz.popout/ on
+// Windows, ~/.local/share/io.github.adnanbkz.popout/ on Linux and ~/Library/Application Support/
+// io.github.adnanbkz.popout/ on a Mac. Nothing ever leaves this PC, and where other people of the
+// same computer could read it (not on Windows, whose folder is already private), only its owner can.
 //
 // Crash safety:
 // - Each save goes to a temp file that is flushed to disk (sync_all) before it replaces
@@ -10,9 +12,11 @@
 // - After a deletion, the save leaves no older copy behind (write_state_forgetting_old_copies).
 // - A save that fails, or is cut short, leaves no temp file with the data behind.
 use serde::Serialize;
+use std::collections::BTreeMap;
 use std::fs::{self, File};
 use std::io::{self, ErrorKind, Write};
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::Duration;
 
@@ -26,6 +30,14 @@ const SESSION_FILE: &str = "session.json";
 /// save never waits.
 const RENAME_RETRIES: u32 = 3;
 const RENAME_RETRY_WAIT: Duration = Duration::from_millis(40);
+
+/// What `bring_over` could not write (a full disk, say), by the file it was for. The page reads it from
+/// here as if it were there, so the first save that works has it too. Always empty except on Linux.
+static UNWRITTEN: Mutex<BTreeMap<PathBuf, String>> = Mutex::new(BTreeMap::new());
+
+fn unwritten() -> MutexGuard<'static, BTreeMap<PathBuf, String>> {
+    UNWRITTEN.lock().unwrap_or_else(PoisonError::into_inner)
+}
 
 /// What load_state hands to the UI. `recovery` tells it to show a notice:
 /// "restoredBackup" (state.json was damaged, the last good copy was loaded) or
@@ -53,12 +65,14 @@ fn read_valid(path: &Path) -> Option<String> {
 }
 
 /// Move a damaged state.json out of the way so the next save can't destroy it.
-fn set_aside_corrupt(dir: &Path) {
-    let stamp = crate::platform::now_millis();
-    let _ = fs::rename(
-        state_path(dir),
-        dir.join(format!("state.corrupt-{stamp}.json")),
-    );
+/// Keeps a file that is no use now under another name, which it gives back. Only a deletion of the user
+/// deletes it.
+fn set_aside(dir: &Path, name: &str) -> io::Result<String> {
+    let kept = (crate::platform::now_millis()..)
+        .map(|stamp| format!("state.corrupt-{stamp}.json"))
+        .find(|kept| !dir.join(kept).exists())
+        .expect("there is always another number");
+    fs::rename(dir.join(name), dir.join(&kept)).map(|()| kept)
 }
 
 /// The temp file a save of `name` goes through (the shield cleans up its receipt's by this name).
@@ -77,6 +91,9 @@ pub fn read_state(dir: &Path) -> LoadedState {
     remove_stale_temp(dir, STATE_FILE);
     remove_stale_temp(dir, BACKUP_FILE);
     let main = state_path(dir);
+    if let Some(brought) = unwritten().get(&main) {
+        return LoadedState { json: Some(brought.clone()), recovery: None };
+    }
     let main_damaged = match fs::read_to_string(&main) {
         Ok(text) if is_valid_state(&text) => {
             return LoadedState {
@@ -89,7 +106,7 @@ pub fn read_state(dir: &Path) -> LoadedState {
         _ => true,
     };
     if main_damaged {
-        set_aside_corrupt(dir);
+        let _ = set_aside(dir, STATE_FILE);
     }
     match read_valid(&dir.join(BACKUP_FILE)) {
         // A missing state.json with a good backup means the app stopped between the two
@@ -117,7 +134,7 @@ fn write_file_atomic_with(
     contents: &str,
     mut rename: impl FnMut(&Path, &Path) -> io::Result<()>,
 ) -> Result<(), String> {
-    fs::create_dir_all(dir).map_err(|e| format!("create_dir_all failed: {e}"))?;
+    create_private_dir(dir).map_err(|e| format!("create_dir_all failed: {e}"))?;
     let target = dir.join(name);
     let tmp = temp_path(dir, name);
     let result = write_synced(&tmp, name, contents).and_then(|()| {
@@ -128,12 +145,30 @@ fn write_file_atomic_with(
         // The temp file holds everything being saved (for session.json: the task name, detours
         // and allowed sites). A failed save must not leave it behind.
         let _ = fs::remove_file(&tmp);
+    } else {
+        unwritten().remove(&target);
     }
     result
 }
 
+fn create_private_dir(dir: &Path) -> io::Result<()> {
+    let mut builder = fs::DirBuilder::new();
+    builder.recursive(true);
+    #[cfg(unix)]
+    std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
+    builder.create(dir)
+}
+
+fn create_private_file(path: &Path) -> io::Result<File> {
+    let mut options = File::options();
+    options.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    options.open(path)
+}
+
 fn write_synced(path: &Path, name: &str, contents: &str) -> Result<(), String> {
-    let mut file = File::create(path).map_err(|e| format!("create temp {name} failed: {e}"))?;
+    let mut file = create_private_file(path).map_err(|e| format!("create temp {name} failed: {e}"))?;
     file.write_all(contents.as_bytes())
         .map_err(|e| format!("write temp {name} failed: {e}"))?;
     // Without this the rename can reach the disk before the data does, and a power cut
@@ -195,7 +230,7 @@ pub fn write_state_forgetting_old_copies(
     }
 }
 
-/// "state.corrupt-<digits>.json", the name set_aside_corrupt gives a damaged state.json.
+/// "state.corrupt-<digits>.json", the name [`set_aside`] gives a file.
 fn is_corrupt_copy(name: &str) -> bool {
     name.strip_prefix("state.corrupt-")
         .and_then(|rest| rest.strip_suffix(".json"))
@@ -210,7 +245,9 @@ fn remove_corrupt_copies(dir: &Path) -> Result<(), String> {
     };
     let mut result = Ok(());
     for entry in entries.flatten() {
-        if is_corrupt_copy(&entry.file_name().to_string_lossy()) {
+        // A folder is nothing of ours, whatever its name.
+        let is_folder = entry.file_type().is_ok_and(|kind| kind.is_dir());
+        if !is_folder && is_corrupt_copy(&entry.file_name().to_string_lossy()) {
             // Keep going after a failure, so one locked file doesn't keep the others.
             if let Err(e) = fs::remove_file(entry.path()) {
                 result = Err(format!("remove damaged copy failed: {e}"));
@@ -220,11 +257,32 @@ fn remove_corrupt_copies(dir: &Path) -> Result<(), String> {
     result
 }
 
+/// The language chosen in Settings, for what is said without the page (it is not there yet, or it died).
+pub fn saved_language(dir: &Path) -> Option<String> {
+    let state: serde_json::Value = serde_json::from_str(&fs::read_to_string(state_path(dir)).ok()?).ok()?;
+    state["settings"]["lang"].as_str().map(str::to_string)
+}
+
+/// Deletes what is inside a folder and leaves the folder. What cannot be deleted is left for the next
+/// time: somebody is using it, or it is not there.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub fn empty_folder(dir: &Path) {
+    for entry in fs::read_dir(dir).into_iter().flatten().flatten() {
+        let _ = match entry.file_type() {
+            Ok(kind) if kind.is_dir() => fs::remove_dir_all(entry.path()),
+            _ => fs::remove_file(entry.path()),
+        };
+    }
+}
+
 /// The saved running session, if there is a readable one. A damaged checkpoint is deleted:
 /// there is nothing to resume from it, and history in state.json is unaffected.
 pub fn read_session(dir: &Path) -> Option<String> {
     remove_stale_temp(dir, SESSION_FILE);
     let path = dir.join(SESSION_FILE);
+    if let Some(brought) = unwritten().get(&path) {
+        return Some(brought.clone());
+    }
     match fs::read_to_string(&path) {
         Ok(text) if is_valid_state(&text) => Some(text),
         Ok(_) => {
@@ -242,6 +300,7 @@ pub fn write_session(dir: &Path, json: Option<&str>) -> Result<(), String> {
     }
     // A temp copy from a save that was cut short goes too.
     remove_stale_temp(dir, SESSION_FILE);
+    unwritten().remove(&dir.join(SESSION_FILE));
     match fs::remove_file(dir.join(SESSION_FILE)) {
         Ok(()) => Ok(()),
         Err(e) if e.kind() == ErrorKind::NotFound => Ok(()),
@@ -249,15 +308,281 @@ pub fn write_session(dir: &Path, json: Option<&str>) -> Result<(), String> {
     }
 }
 
+/// What pop_OUT for Linux 0.3 saved in this same folder, brought over once. `convert` turns the texts
+/// of settings.json, session.json and today.json into those of state.json and session.json; None
+/// means there is nothing of 0.3 in them, and then nothing is touched. Has to run before anything
+/// else here reads the folder: both versions call the running session session.json.
+///
+/// The old files go only after the new ones are safe. If the app stops in the middle, the next start
+/// does it again, and what this version has saved by then is never replaced: then the old ones are kept
+/// aside, because nobody can tell whether it has what they say. That is why the page has to see what could
+/// not be written: it would start from nothing, save that, and the next start would take it for the good one.
+#[cfg(any(target_os = "linux", test))]
+pub fn bring_over(
+    dir: &Path,
+    convert: impl FnOnce([Option<&str>; 3]) -> Option<(String, Option<String>)>,
+) -> Result<bool, String> {
+    const SETTINGS: &str = "settings.json";
+    const TODAY: &str = "today.json";
+    let [settings, today] = [SETTINGS, TODAY].map(|name| read_old(dir, name));
+    let session = fs::read_to_string(dir.join(SESSION_FILE)).ok();
+    let Some((state, session)) = convert([settings.as_deref(), session.as_deref(), today.as_deref()]) else {
+        return Ok(false);
+    };
+    let mut written = Ok(());
+    let mut put = |name: &str, text: String| {
+        if let Err(why) = write_file_atomic(dir, name, &text) {
+            unwritten().insert(dir.join(name), text);
+            written = Err(why);
+        }
+    };
+    let first = !state_path(dir).exists() && !dir.join(BACKUP_FILE).exists();
+    if first {
+        put(STATE_FILE, state);
+    }
+    if let Some(session) = session {
+        put(SESSION_FILE, session);
+    }
+    written?;
+    // One that nobody could read stays where it is.
+    for (name, _) in [(SETTINGS, settings), (TODAY, today)].iter().filter(|(_, text)| text.is_some()) {
+        let gone = if first { fs::remove_file(dir.join(name)) } else { set_aside(dir, name).map(|_| ()) };
+        gone.map_err(|e| format!("put {name} away failed: {e}"))?;
+    }
+    Ok(true)
+}
+
+/// A file of 0.3, or None if there is none. One that is there and says nothing (it is damaged, the disk
+/// fails, it belongs to another user) is not "none": it would be deleted as if it had been brought over.
+/// It is kept aside and the rest goes on.
+#[cfg(any(target_os = "linux", test))]
+fn read_old(dir: &Path, name: &str) -> Option<String> {
+    let file = dir.join(name);
+    let why = match fs::read(&file) {
+        Ok(bytes) => {
+            // A name of a task cut in half costs only its last letter.
+            let text = String::from_utf8_lossy(&bytes).into_owned();
+            match serde_json::from_str::<serde::de::IgnoredAny>(&text) {
+                Ok(_) => return Some(text),
+                Err(e) => e.to_string(),
+            }
+        }
+        Err(e) if e.kind() == ErrorKind::NotFound => return None,
+        // 0.3 never made a folder.
+        Err(_) if file.is_dir() => return None,
+        Err(e) => e.to_string(),
+    };
+    match set_aside(dir, name) {
+        Ok(kept) => eprintln!("pop_OUT could not read {name} of version 0.3 ({why}): it is kept as {kept}"),
+        Err(e) => eprintln!("pop_OUT could not read {name} of version 0.3 ({why}), nor keep it aside ({e})"),
+    }
+    None
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Stands in for the real conversion, which is tested in crates/popout-linux.
+    fn converted([settings, session, today]: [Option<&str>; 3]) -> Option<(String, Option<String>)> {
+        settings.or(today)?;
+        let state = format!("{{\"from\":{}}}", settings.unwrap_or("null"));
+        Some((state, session.map(|s| s.replace("old", "new"))))
+    }
+
+    #[test]
+    fn what_linux_0_3_saved_is_brought_over_once_and_never_over_newer_data() {
+        let dir = temp_dir("bring_over");
+        fs::create_dir_all(&dir).unwrap();
+        let put = |name: &str, text: &str| fs::write(dir.join(name), text).unwrap();
+        let get = |name: &str| fs::read_to_string(dir.join(name)).ok();
+        let new = converted;
+        // A folder of this version, or an empty one: left alone.
+        assert_eq!(bring_over(&dir, new), Ok(false));
+        put(SESSION_FILE, r#"{"goalMin":25}"#);
+        assert_eq!(bring_over(&dir, new), Ok(false));
+        assert_eq!(get(SESSION_FILE).as_deref(), Some(r#"{"goalMin":25}"#));
+
+        put("settings.json", "1");
+        put("today.json", "2");
+        put(SESSION_FILE, r#"{"task":"old"}"#);
+        assert_eq!(bring_over(&dir, new), Ok(true));
+        assert_eq!(read_state(&dir).json.as_deref(), Some(r#"{"from":1}"#));
+        assert_eq!(read_session(&dir).as_deref(), Some(r#"{"task":"new"}"#));
+        assert_eq!((get("settings.json"), get("today.json")), (None, None), "no second copy stays");
+        assert_eq!(bring_over(&dir, new), Ok(false));
+
+        // 0.3 was opened again afterwards: what this version has is newer and stays.
+        put("settings.json", "3");
+        assert_eq!(bring_over(&dir, new), Ok(true));
+        assert_eq!(get(STATE_FILE).as_deref(), Some(r#"{"from":1}"#));
+        assert_eq!(get("settings.json"), None);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    fn kept_aside(dir: &Path) -> Vec<Vec<u8>> {
+        let names = fs::read_dir(dir).unwrap().map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned());
+        let mut kept: Vec<_> = names.filter(|name| is_corrupt_copy(name)).map(|name| fs::read(dir.join(name)).unwrap()).collect();
+        kept.sort();
+        kept
+    }
+
+    // It counted as brought over, with nothing in it, and was deleted.
+    #[test]
+    fn a_damaged_file_of_0_3_is_kept_and_the_other_is_brought_over() {
+        let dir = temp_dir("bring_over_damaged");
+        fs::create_dir_all(&dir).unwrap();
+        let damaged = b"{\"language\":\"es\"}\xff";
+        fs::write(dir.join("settings.json"), damaged).unwrap();
+        fs::write(dir.join("today.json"), "2").unwrap();
+        assert_eq!(bring_over(&dir, converted), Ok(true));
+        assert_eq!(read_state(&dir).json.as_deref(), Some(r#"{"from":null}"#));
+        assert!(!dir.join("settings.json").exists() && !dir.join("today.json").exists());
+        assert_eq!(kept_aside(&dir), [damaged]);
+
+        // Both at once, and at the same moment: neither takes the name of the other.
+        fs::write(dir.join("settings.json"), "a").unwrap();
+        fs::write(dir.join("today.json"), "b").unwrap();
+        assert_eq!(bring_over(&dir, converted), Ok(false));
+        assert_eq!(kept_aside(&dir), [b"a".to_vec(), b"b".to_vec(), damaged.to_vec()]);
+        write_state_forgetting_old_copies(&dir, "{}", true).unwrap();
+        assert!(kept_aside(&dir).is_empty(), "Delete my diary");
+
+        // A name with a letter cut in half is still a name.
+        fs::write(dir.join("settings.json"), b"\"caf\xc3\"").unwrap();
+        assert!(read_old(&dir, "settings.json").is_some_and(|text| text.starts_with("\"caf")));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    // Kept aside, a folder could not be deleted as a file, and *Delete my diary* failed for ever.
+    #[test]
+    fn a_folder_with_the_name_of_a_file_is_left_alone() {
+        let dir = temp_dir("bring_over_folder");
+        for name in ["settings.json", "state.corrupt-1.json"] {
+            fs::create_dir_all(dir.join(name)).unwrap();
+        }
+        fs::write(dir.join("today.json"), "2").unwrap();
+        assert_eq!(bring_over(&dir, converted), Ok(true));
+        assert!(dir.join("settings.json").is_dir() && !dir.join("today.json").exists());
+        assert_eq!(write_state_forgetting_old_copies(&dir, "{}", true), Ok(()));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// Nobody can read this file until what is given back is called. Windows does not let it be renamed either.
+    #[cfg(windows)]
+    fn out_of_reach(file: &Path) -> impl FnOnce() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let held = File::options().read(true).share_mode(0).open(file).unwrap();
+        move || drop(held)
+    }
+
+    #[cfg(unix)]
+    fn out_of_reach(file: &Path) -> impl FnOnce() {
+        use std::os::unix::fs::PermissionsExt;
+        let allow = |file: &Path, mode| fs::set_permissions(file, fs::Permissions::from_mode(mode)).unwrap();
+        allow(file, 0);
+        let dir = file.parent().unwrap().to_path_buf();
+        // It can have another name by then.
+        move || fs::read_dir(dir).unwrap().flatten().for_each(|entry| allow(&entry.path(), 0o600))
+    }
+
+    // The page saved a state of its own, and the next start took that for "brought over" and deleted it.
+    #[test]
+    fn what_cannot_be_read_now_is_not_deleted_later() {
+        let dir = temp_dir("bring_over_held");
+        fs::create_dir_all(&dir).unwrap();
+        let settings = dir.join("settings.json");
+        fs::write(&settings, "1").unwrap();
+        fs::write(dir.join("today.json"), "2").unwrap();
+        let let_go = out_of_reach(&settings);
+        assert_eq!(bring_over(&dir, converted), Ok(true), "what can be read is brought over");
+        assert_eq!(read_state(&dir).json.as_deref(), Some(r#"{"from":null}"#));
+        let_go();
+        // On Windows it is still in its place, and now it can be read.
+        assert_eq!(bring_over(&dir, converted), Ok(cfg!(windows)), "the next start");
+        assert_eq!(read_state(&dir).json.as_deref(), Some(r#"{"from":null}"#), "what is newer stays");
+        assert!(!settings.exists());
+        assert_eq!(kept_aside(&dir), [b"1"]);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    // The page started from nothing, saved that, and the next start deleted the only good copy.
+    #[test]
+    fn what_could_not_be_brought_over_is_not_lost() {
+        let dir = temp_dir("bring_over_blocked");
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("settings.json"), "1").unwrap();
+        fs::write(dir.join(SESSION_FILE), r#"{"task":"old"}"#).unwrap();
+        // Nothing can be written: there is a folder where each file is prepared.
+        let in_the_way = [STATE_FILE, SESSION_FILE].map(|name| temp_path(&dir, name));
+        for folder in &in_the_way {
+            fs::create_dir(folder).unwrap();
+        }
+        assert!(bring_over(&dir, converted).is_err());
+        assert!(write_state_atomic(&dir, "{}").is_err());
+        assert!(dir.join("settings.json").exists(), "the next start can try again");
+        assert_eq!(read_state(&dir).json.as_deref(), Some(r#"{"from":1}"#), "the page has it already");
+        assert_eq!(read_session(&dir).as_deref(), Some(r#"{"task":"new"}"#));
+
+        // It can be written again: from here on, what counts is what the page saves.
+        for folder in &in_the_way {
+            fs::remove_dir(folder).unwrap();
+        }
+        let saved = r#"{"from":1,"and":"today"}"#;
+        write_state_atomic(&dir, saved).unwrap();
+        write_session(&dir, None).unwrap();
+        assert_eq!(read_state(&dir).json.as_deref(), Some(saved));
+        assert_eq!(read_session(&dir), None);
+        assert_eq!(bring_over(&dir, converted), Ok(true), "the next start");
+        assert_eq!(read_state(&dir).json.as_deref(), Some(saved));
+        assert!(!dir.join("settings.json").exists());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn only_the_owner_can_read_what_is_saved() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = temp_dir("private");
+        write_state_atomic(&dir, "{}").unwrap();
+        let mode = |path: &Path| fs::metadata(path).unwrap().permissions().mode() & 0o777;
+        assert_eq!((mode(&dir), mode(&state_path(&dir))), (0o700, 0o600));
+        let _ = fs::remove_dir_all(&dir);
+    }
 
     fn temp_dir(tag: &str) -> PathBuf {
         let dir =
             std::env::temp_dir().join(format!("pop_out_storage_{tag}_{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         dir
+    }
+
+    #[test]
+    fn the_language_is_the_one_chosen_in_settings() {
+        let dir = temp_dir("language");
+        assert_eq!(saved_language(&dir), None, "the first start");
+        write_state_atomic(&dir, r#"{"settings":{"lang":"fr"}}"#).unwrap();
+        assert_eq!(saved_language(&dir).as_deref(), Some("fr"));
+        fs::write(state_path(&dir), "not json").unwrap();
+        assert_eq!(saved_language(&dir), None);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_folder_is_emptied_and_stays() {
+        let dir = temp_dir("reports");
+        empty_folder(&dir);
+        assert!(!dir.exists(), "one that was never made is not made for this");
+        let (reports, beside) = (dir.join("reports"), dir.join("settings.dat"));
+        fs::create_dir_all(reports.join("inside")).unwrap();
+        for file in [&beside, &reports.join("a.dmp"), &reports.join("inside").join("b.txt")] {
+            fs::write(file, "a task").unwrap();
+        }
+        empty_folder(&reports);
+        assert!(reports.is_dir());
+        assert_eq!(fs::read_dir(&reports).unwrap().count(), 0);
+        assert!(beside.exists(), "nothing outside it is touched");
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]

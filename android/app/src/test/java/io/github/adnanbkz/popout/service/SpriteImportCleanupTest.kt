@@ -78,10 +78,10 @@ class SpriteImportCleanupTest {
 
         val pet = AppRuntime.state.value.customPets.single()
         assertEquals("Mochi", pet.name)
-        assertEquals(listOf(pet.customFileName), pictures())
+        assertEquals(listOf(pet.fileName), pictures())
         // The state file on disk points to it too (read directly: loading would tidy up).
         val stateFile = File(context.filesDir, "popout_state_v1.json")
         waitUntil("the pet to be saved", { stateFile.exists() && StateCodec.decode(stateFile.readText()).customPets.isNotEmpty() })
-        assertEquals(pet.customFileName, StateCodec.decode(stateFile.readText()).customPets.single().customFileName)
+        assertEquals(pet.fileName, StateCodec.decode(stateFile.readText()).customPets.single().fileName)
     }
 }

@@ -1,5 +1,6 @@
-// Shared data shapes for pop_OUT Windows desktop app.
-// Everything is persisted 100% locally in %APPDATA%/io.github.adnanbkz.popout/.
+// Shared data shapes of the desktop app. Everything is kept on this computer, in one folder of the
+// user (storage.rs says which on each system).
+import type { Pet } from '../../../pets/player.ts';
 
 export type Lang = 'en' | 'zh' | 'es' | 'ar' | 'fr';
 
@@ -10,7 +11,7 @@ export type AmbientSound = 'off' | 'rain' | 'brown' | 'drone';
 /**
  * nudge  = gentle mode: pet pops out and timer freezes on distractions (no window/network blocking)
  * shield = Zero-Admin Instant Shield: immediately minimizes explicitly blocked apps/tabs & restores work window
- * strict = Full OS Network Block: Instant Shield + Windows hosts (domains) + Windows Defender Firewall (IPs/CIDRs)
+ * strict = Full OS Network Block (only on Windows): Instant Shield + Windows hosts (domains) + Windows Defender Firewall (IPs/CIDRs)
  */
 export type BlockMode = 'nudge' | 'shield' | 'strict';
 
@@ -52,17 +53,25 @@ export interface Preset {
   id: string;
   name: string;
   emoji: string;
-  /** Allowed Windows apps (process names like "code.exe", "winword.exe", or UWP title keywords). */
+  /** Allowed apps, by the name the rules know them by on every system ("code.exe", "winword.exe"). */
   apps: string[];
   /** Allowed browser tab title / site keywords (e.g. "github", "docs.google", "wikipedia"). */
   browserKeywords: string[];
   /** Explicit distraction apps or browser keywords that always count as off-track. */
   blockedKeywords: string[];
-  /** Explicit IPv4 / IPv6 / CIDR addresses blocked via Windows Defender Firewall in Strict mode. */
+  /** Explicit IPv4 / IPv6 / CIDR addresses blocked via Windows Defender Firewall in strict mode. */
   blockedIps?: string[];
   /** If true, unmatched browser tabs count as focused unless they hit blockedKeywords. */
   allowUnknownBrowsers: boolean;
+  /** The same for apps that are on no list. */
+  allowUnknownApps?: boolean;
 }
+
+/**
+ * How the pet reminds you. soft = twice at most and never away from its place; normal = the same
+ * words as always, from its place; firm = it comes to the middle of the screen.
+ */
+export type Tone = 'soft' | 'normal' | 'firm';
 
 export interface Settings {
   lang: Lang;
@@ -73,13 +82,13 @@ export interface Settings {
   graceSeconds: number;
   /** Seconds between repeat nudges if the user stays distracted. */
   nudgeRepeatSeconds: number;
-  /** Minutes without keyboard/mouse input (Win32 GetLastInputInfo) before pausing. */
+  /** Minutes without keyboard or mouse before pausing. */
   idleMinutes: number;
-  /** Which corner of the Windows work area the floating pet defaults to. */
+  /** Which corner of the screen the floating pet starts in. */
   overlayCorner: OverlayCorner;
-  /** Keep the draggable companion always visible on the Windows desktop (Codex Pet style). */
+  /** Keep the pet on the desktop, always in sight. */
   desktopPetEnabled: boolean;
-  /** Visual size of the floating desktop pet (sm=68px, md=92px, lg=116px). */
+  /** Size of the pet on the desktop: each of its pixels takes 2, 3 or 4 of the screen's. */
   petSize: PetSize;
   /** Saved physical screen anchor (x, y) when the user drags the pet on the desktop. */
   petPosition: PetPosition | null;
@@ -87,8 +96,8 @@ export interface Settings {
   motivationIntervalMin: number;
   /** Optional custom user motivational phrases (falls back to localized built-in pool when empty). */
   motivationPhrases: string[];
-  /** Walk smoothly across the screen from the edge/corner toward center when distracted. */
-  walkOnDistraction: boolean;
+  /** How the pet reminds you. */
+  tone: Tone;
   /** Play subtle offline synthesized chimes for nudges and milestones. */
   soundEnabled: boolean;
   /** Optional offline synthesized focus soundscape (off by default). */
@@ -97,11 +106,11 @@ export interface Settings {
   ambientVolume: number;
   /** How pop_OUT enforces blocked distractions during a focus session. */
   blockMode: BlockMode;
-  /** Optional: send graceful WM_CLOSE (instead of only minimizing) to blocked .exe apps. */
+  /** Optional: ask blocked apps to close, as their own close button does, instead of putting them away. */
   shieldCloseApps: boolean;
-  /** Hide to the Windows system tray instead of quitting when clicking X. */
+  /** The X hides the window in the tray instead of quitting. */
   minimizeToTray: boolean;
-  /** Register pop_OUT in HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run. */
+  /** Start pop_OUT when the user signs in. */
   launchAtStartup: boolean;
   /** Global keyboard shortcuts (P pause, B close the bubble, F start the last task). Off by default. */
   hotkeys: HotkeyMode;
@@ -112,13 +121,19 @@ export type HotkeyMode = 'off' | 'ctrl-alt-shift' | 'ctrl-alt';
 /**
  * focus      = allowed app or allowed browser tab; focus timer advances
  * distracted = non-allowed app or blocked browser tab; timer freezes, pet pops out after grace period
- * neutral    = Windows taskbar, Start menu, pop_OUT itself, empty browser new tab
+ * neutral    = taskbar, Start menu, desktop, pop_OUT itself, empty browser new tab
  * idle       = no keyboard/mouse input for idleMinutes; timer freezes
  * paused     = manually paused or on a 5-minute break
  */
 export type Status = 'focus' | 'distracted' | 'neutral' | 'idle' | 'paused';
 
 export type Mood = 'idle' | 'happy' | 'alert' | 'annoyed' | 'celebrate';
+
+/**
+ * How much the system tells about the window in front: the app and its title, only the app (a
+ * browser is then one app, whatever the page), or not even that.
+ */
+export type Sees = 'titles' | 'apps' | 'nothing';
 
 export interface ActiveWindow {
   processName: string;
@@ -127,6 +142,8 @@ export interface ActiveWindow {
   isSelf: boolean;
   idleSeconds: number;
   timestamp: number;
+  /** Left out: titles, as on Windows. */
+  sees?: Sees;
 }
 
 export interface RunningApp {
@@ -137,6 +154,8 @@ export interface RunningApp {
 
 export interface Session {
   presetId: string;
+  /** The task of the day this session works on, if it is on the list. */
+  taskId?: string;
   task: string;
   goalMin: number;
   focusedMs: number;
@@ -149,11 +168,11 @@ export interface Session {
   startedAt: number;
   /** Friendly name of the currently active app or browser page. */
   currentTarget: string;
-  /** Raw Windows process name (lowercase, e.g. "code.exe"). */
+  /** The app, by the name the rules know it by, in small letters ("code.exe"). */
   currentProcess: string;
   /** Raw window title. */
   currentTitle: string;
-  /** Visits per distraction during this session, under a privacy-safe name (see match.ts statsKey). */
+  /** Visits per distraction during this session, under a privacy-safe name (statsKey). */
   distractions: Record<string, number>;
   /** Visits per exact target (may be a title fragment), for the live "N times" nudge. Memory only. */
   targetVisits?: Record<string, number>;
@@ -161,10 +180,10 @@ export interface Session {
   shieldBlocks?: number;
   /** Apps/targets temporarily allowed for the remainder of this session. */
   tempAllowed: string[];
-  /** Nudges shown during the current continuous distraction streak. */
+  /** Nudges shown during the current detour (see driftMs); at most MAX_NUDGES, then the pet waits quietly. */
   streakNudges: number;
   totalNudges: number;
-  /** Timestamp of the last distraction nudge shown (ms, or null if none in current streak). */
+  /** Timestamp of the last distraction nudge shown (ms, or null if none in this detour). */
   lastNudgeAt: number | null;
   /** Last 25% milestone celebrated (0..3). */
   lastMilestone: number;
@@ -175,12 +194,25 @@ export interface Session {
   presetSnapshot?: Preset;
   /** Idle checks in a row with nobody back yet; spaces out the fallback check (see nextDeadlineMs). */
   idleChecks?: number;
-  /** True after a nudge when the user left the distraction through a neutral, idle or paused stop
-   *  (Alt-Tab, taskbar, a break): the next return to work still gets its "welcome back". */
+  /** The pet already asked about this pause (once per pause). */
+  pauseReminded?: boolean;
+  /** True from a nudge until its "welcome back": it survives a neutral, idle or paused stop on the
+   *  way back to work (Alt-Tab, taskbar, a break). */
   pendingBack?: boolean;
+  /**
+   * Watched time off task in the current detour. A detour covers every distraction the user hops
+   * through and ends only after BACK_ON_TRACK_MS of real work, a break, or time away.
+   */
+  driftMs?: number;
+  /** Work done since the last distraction; ends the detour once it reaches BACK_ON_TRACK_MS. */
+  onTaskMs?: number;
+  /** This detour went through something on the blocked list, so the pet does not give it extra time. */
+  detourBlocked?: boolean;
+  /** Distraction the user was last on without working since, so Alt-Tab and back is one visit. Memory only. */
+  lastDetour?: string;
   /** Focused ms per local day (YYYY-MM-DD), so a session that crosses midnight is filed under both days. */
   focusByDay?: Record<string, number>;
-  /** How the session went, stretch by stretch: [status, ms] (no apps or titles; see timeline.ts). */
+  /** How the session went, stretch by stretch: [status, ms] (no apps or titles). */
   timeline?: Array<[Status, number]>;
   /**
    * In session.json: the network block was on when this was saved. Quit removes it, so a resumed
@@ -204,9 +236,7 @@ export interface DailyStat {
   distractions: Record<string, number>;
 }
 
-export type PetArtStyle = 'cozy' | 'pixel' | 'studio' | 'custom';
-
-/** Contents of pet.json (v1 format, shared with browser extension). */
+/** Contents of pet.json, the format people import (one row per mood). Ours is in pets/player.ts. */
 export interface PetManifest {
   format: 1;
   id: string;
@@ -221,12 +251,12 @@ export interface PetManifest {
   rows: Record<Mood, number>;
 }
 
+/** An imported pet, as it is saved. */
 export interface StoredPet {
   manifest: PetManifest;
-  /** Asset path (built-in) or PNG data URL (imported). */
+  /** The picture, as a PNG data URL. */
   sheetUrl: string;
   builtin: boolean;
-  style?: PetArtStyle;
 }
 
 /** Time left on the running session, as the desktop pet shows it (see petsync.ts). */
@@ -241,8 +271,9 @@ export interface DesktopPetState {
   visible: boolean;
   petId: string;
   /** The pet and its image: sent only when it changed, since an imported image can be ~1 MB. */
-  pet?: StoredPet;
-  mood: Mood;
+  pet?: Pet;
+  /** The clip it plays while nothing is being said. */
+  clip: string;
   lang: Lang;
   theme: Exclude<Theme, 'auto'>;
   corner: OverlayCorner;
@@ -259,8 +290,10 @@ export interface OverlayPayload {
   /** Set by the Rust side on pop-show: the id to send back when this bubble closes. */
   showId?: number;
   text: string;
-  mood: Mood;
-  pet: StoredPet;
+  /** A small line above the words: "40 seconds on YouTube". */
+  about?: string;
+  clip: string;
+  pet: Pet;
   lang: Lang;
   theme: Exclude<Theme, 'auto'>;
   corner: OverlayCorner;
@@ -277,9 +310,11 @@ export interface OverlayPayload {
   walkIn?: boolean;
   /** Set by the Rust side: the pet ambushed from the top of the screen, so show the big shout bubble. */
   ambush?: boolean;
-  /** Bubble category for visual tinting & behavior. */
-  kind?: 'nudge' | 'motivate' | 'milestone' | 'done' | 'back' | 'breakOver' | 'hello';
+  /** What it is about: a nudge gets the way back to work, the rest only a "close". */
+  kind: BubbleKind;
 }
+
+export type BubbleKind = 'nudge' | 'ask' | 'pause' | 'news';
 
 export interface PersistedState {
   version: 1;
@@ -294,10 +329,33 @@ export interface PersistedState {
   lastBankedSessionStart?: number;
   /** 2 = distraction stats never hold window titles (older history was scrubbed once on load). */
   historyFormat?: 2;
-  /** The last few tasks started, newest first, to start again in one click (see recent.ts). */
+  /** The last few tasks started, newest first, to start again in one click. */
   recentTasks?: RecentTask[];
-  /** The one-time "I started with Windows, I'm in the tray" message was shown. */
+  /** The tasks of the day. */
+  tasks?: Task[];
+  /** The new pets were announced to someone who already had pop_OUT. */
+  metMofle?: boolean;
+  /** The one-time "I started with the computer, I'm in the tray" message was shown. */
   trayHelloShown?: boolean;
+}
+
+/** A task of the day: only what the person typed and the minutes really worked. */
+export interface Task {
+  id: string;
+  text: string;
+  /** YYYY-MM-DD it is planned for. Open tasks stay on the list the next days. */
+  day: string;
+  status: 'open' | 'done';
+  /** Real focus spent on it, all days together. */
+  focusedMs: number;
+  sessions: number;
+  /** The last day it was worked on, and how much that day. */
+  workedOn?: string;
+  workedMs?: number;
+  doneAt?: number;
+  /** The profile and length used the last time. */
+  presetId?: string;
+  goalMin?: number;
 }
 
 /** A task the user ran before: what they typed, with which preset, for how long. */

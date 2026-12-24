@@ -1,16 +1,20 @@
 // Shared helpers for the site tests.
-import { readdirSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-import { resolve } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { join, resolve } from 'node:path';
 
 export const LANGS = ['en', 'es', 'zh', 'ar', 'fr'];
 export const REPO_ROOT = resolve(fileURLToPath(new URL('../..', import.meta.url)));
 export const SITE = '/site/index.html';
+export const DEMO = '/demo/index.html';
+export const PRIVACY = '/site/privacy.html';
 
-// The folders inside a folder (one per pet), skipping stray files such as macOS's .DS_Store.
-export function subfolders(dir) {
-  return readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
-}
+export const PLACES = ['paper', 'obsidian', 'forest', 'sakura', 'butter', 'matcha'];
+/** pets/atlas/pets.json: the pets as the apps have them. */
+export const BOOK = JSON.parse(readFileSync(join(REPO_ROOT, 'pets/atlas/pets.json'), 'utf8'));
+
+/** The address of a file opened from disk, on any system. */
+export const onDisk = (path) => pathToFileURL(resolve(REPO_ROOT, path)).href;
 
 // Collects page errors, console errors and any request that leaves this machine.
 export function watch(page) {
@@ -25,11 +29,9 @@ export function watch(page) {
   return seen;
 }
 
-// Brings the whole simulator on screen, just under the sticky header, before a test presses at
-// coordinates (a mouse or a finger outside the window hits nothing). How far down the page the
-// simulator starts depends on the fonts: Linux's wider DejaVu Sans wraps the hero text onto more
-// lines and pushes the pet below the bottom of an 800 px tall window. "instant" skips the page's
-// smooth scrolling, so the positions read next are final.
+// Brings the example screen under the sticky header, before a test presses at coordinates (a mouse
+// or a finger outside the window hits nothing). "instant" skips the page's smooth scrolling, so the
+// positions read next are final.
 export async function showStage(page) {
   await page.evaluate(() => {
     const stageTop = document.getElementById('desktopStage').getBoundingClientRect().top + window.scrollY;
@@ -42,10 +44,13 @@ export async function setLang(page, lang) {
   await page.waitForFunction((l) => document.documentElement.lang === l, lang);
 }
 
-// The site's translation table. app.js is a classic script, so its top-level const is reachable by name.
+// The site's translation table. texts.js is a classic script, so its top-level const is reachable by name.
 export function readI18n(page) {
   return page.evaluate(() => I18N); // eslint-disable-line no-undef
 }
+
+/** Which drawing of its picture a pet shows now. It changes when the pet moves. */
+export const drawing = (page, sel) => page.$eval(sel, (el) => el.style.backgroundPosition);
 
 // WCAG 2.x contrast ratio between two CSS colours given as rgb()/rgba() strings or #hex.
 export function contrastRatio(fg, bg) {

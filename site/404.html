@@ -1,36 +1,36 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>pop_OUT · Page not found</title>
-  <meta name="robots" content="noindex" />
-  <meta name="color-scheme" content="light dark" />
-  <!-- The host shows this page for any missing address, at any depth, so relative links
-       could point anywhere: the links use the site's full address instead (the build swaps in
-       the real domain, see site/tests/build-pages.mjs). Everything else is
-       inline, so the page needs no other file. Same colours as styles.css, light and dark. -->
+  <meta name="robots" content="noindex">
+  <meta name="color-scheme" content="light dark">
+  <!-- The host shows this page for any missing address, at any depth, so relative links could point
+       anywhere: the links use the site's full address (the build swaps in the real domain, see
+       site/tests/build-pages.mjs). Everything else is written here, so the page asks for no other
+       file. Same colours as design/retro.css: the study by day, the attic by night. -->
   <style>
-    :root { --bg: #fff4e8; --surface: #f4e4d3; --ink: #1f1b18; --ink-muted: #6f6459; --marker: #ffa7b9; }
+    :root { --bg: #bfe3d4; --card: #fff6e3; --text: #43263a; --soft: #77505f; --line: #4a2a3f; --hover: #fbe5c8; }
     @media (prefers-color-scheme: dark) {
-      :root { --bg: #17130f; --surface: #241e19; --ink: #f6ede4; --ink-muted: #c8b9aa; --marker: #8f3d5b; }
+      :root { --bg: #3d2f66; --card: #2f2355; --text: #f6ecff; --soft: #c5b5e2; --line: #150d26; --hover: #4a3a80; }
     }
     * { box-sizing: border-box; }
-    body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 32px 20px; background: var(--bg); color: var(--ink); font: 16px/1.5 -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif; }
-    main { width: min(100%, 520px); text-align: center; }
-    .code { margin: 0; font-size: clamp(4rem, 18vw, 6.5rem); font-weight: 800; letter-spacing: -0.05em; line-height: 1; }
-    .code span { background: linear-gradient(transparent 58%, var(--marker) 58%, var(--marker) 92%, transparent 92%); padding: 0 6px; }
-    ul { list-style: none; margin: 28px 0 0; padding: 0; display: grid; gap: 8px; }
-    a { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 12px 18px; border-radius: 16px; background: var(--surface); color: inherit; text-decoration: none; }
-    a:hover { outline: 2px solid var(--marker); }
-    a:focus-visible { outline: 2px solid #9b6af5; outline-offset: 2px; }
-    strong { font-weight: 700; }
-    a span { color: var(--ink-muted); font-weight: 600; font-size: 0.9rem; }
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 32px 20px; background: var(--bg); color: var(--text); font: 17px/1.5 system-ui, sans-serif; }
+    main { width: min(100%, 460px); }
+    img { display: block; width: 128px; height: 128px; margin: 0 auto -3px; image-rendering: pixelated; }
+    ul { list-style: none; margin: 0; padding: 0; border: 3px solid var(--line); background: var(--card); }
+    li + li { border-top: 3px solid var(--line); }
+    a { display: block; padding: 11px 18px; color: inherit; text-decoration: none; }
+    a:hover { background: var(--hover); }
+    a:focus-visible { outline: 3px solid var(--line); outline-offset: -7px; }
+    strong, span { display: block; }
+    span { color: var(--soft); text-decoration: underline; text-underline-offset: 3px; }
   </style>
 </head>
 <body>
   <main>
-    <p class="code" aria-hidden="true"><span>404</span></p>
+    <img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAACcElEQVR42u1aMUjDQBStpUPpKEUodBBE6SRCF3Fwc9GldbU4dVMHBx0dujq46OYk1cHBTrp0c5WCOIkiOAiFUhyLW4U0P5LfnHdJ7q7Vvrdc8pP79/vfu59LesnEhCOJBCABk42U6QG25or9IPvlW2sqyn1QgGYYyy4xmjsrBl5v77R857L7TCkBNcDWQMdrJ0570NwPZJxftwXUANMDyGoBB68NeAqMiwLiPqd5f66IqNU+blx4CqhmuH6157/w/DFoa4m+SubJLmIsKuOyuGRKQA1QZp4yK0Gl1lBiXFQDZMoRMq4YDxTAkBIyf1QOzHDvM+u0menur45FjHWuHwYHTdahtOw0M4s5v53VGBHjori83yGoCVCA6o2UYWHGC/lEEONx4TEYNS4JoICoHTMrafcor9ZB8SkSOg6Xaa4EVUAB3OBVSbdq0hz8YVwRhhiXKYED64CwChhCIT9WTOsGFBC6R0zGaaXXeWoH2qGAUSsg6lvguALvAmEV4MEw86Oa8xz4IkQHQ98BQoJWXISofkz75ytD1ABdzNRf7gfnC6t+e0wlmPaPLTJIwIRD2/4AmpvZ01un7e5uDC5sbsdz7M51oX8owJYCBEzWXXtlqexjpv7Y0BIg+Qnt/+YCCtCjAMU5rItxbf4pbokSoABpBl30zu9855nqeqyBrfmTKAFvg9zgvRUantNU1Qm2xsMXIQZrO0WJARnTqvfpAhSg2+HX+6vTpmfnfXa+ouMM22YeCnAh3yUmYYQYJ3DmbYPHUy0dOi3+HQ6rAJESeIZtMS9SmigeGfNQgKoCuBL+CrBbXLcC/ivwWRwJmHB8A6NqLoZePQiuAAAAAElFTkSuQmCC" alt="" width="128" height="128">
     <ul>
       <li lang="en"><a href="https://adnanbkz.github.io/pop_OUT/?lang=en"><strong>This page doesn’t exist.</strong><span>Back to pop_OUT</span></a></li>
       <li lang="es"><a href="https://adnanbkz.github.io/pop_OUT/?lang=es"><strong>Esta página no existe.</strong><span>Volver a pop_OUT</span></a></li>

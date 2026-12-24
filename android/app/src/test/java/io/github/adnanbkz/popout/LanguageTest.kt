@@ -1,13 +1,11 @@
 package io.github.adnanbkz.popout
 
-import io.github.adnanbkz.popout.core.FocusEngine
 import io.github.adnanbkz.popout.core.LanguageResolver
 import io.github.adnanbkz.popout.data.StateCodec
 import io.github.adnanbkz.popout.model.Lang
 import io.github.adnanbkz.popout.model.Settings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -101,22 +99,19 @@ class LanguageTest {
     @Test
     fun chartDayLabelsAreInTheAppsLanguageAndShort() {
         val monday = DayOfWeek.MONDAY
-        assertEquals("Mon", LanguageResolver.shortDay(monday, Lang.EN))
+        // Seven of them share a line under the jars, and screen readers get the whole name.
         for (lang in Lang.entries) {
             for (day in DayOfWeek.entries) {
-                val label = LanguageResolver.shortDay(day, lang)
-                assertTrue("$lang $day label '$label' too long", label.length in 1..4)
+                val label = LanguageResolver.narrowDay(day, lang)
+                assertTrue("$lang $day label '$label' too long", label.length in 1..2)
             }
         }
-        // Not the English names any more.
-        assertNotEquals("Mo", LanguageResolver.shortDay(monday, Lang.FR))
-        assertTrue(LanguageResolver.shortDay(monday, Lang.FR).startsWith("lun"))
-        assertTrue(LanguageResolver.shortDay(monday, Lang.ES).startsWith("lun"))
+        assertEquals("L", LanguageResolver.narrowDay(monday, Lang.FR))
+        assertEquals("一", LanguageResolver.narrowDay(monday, Lang.ZH))
+        assertEquals("lundi", LanguageResolver.fullDay(monday, Lang.FR))
         assertTrue(LanguageResolver.fullDay(monday, Lang.ZH).contains("一"))
-        // The chart carries dates, so the label is made in the language shown, not baked in.
-        val bars = FocusEngine.computeInsights(emptyMap(), LocalDate.of(2026, 6, 14)).bars
-        assertEquals(DayOfWeek.SUNDAY, bars.last().date.dayOfWeek)
-        assertEquals(DayOfWeek.MONDAY, bars.first().date.dayOfWeek)
+        assertEquals("Dec 14", LanguageResolver.dayAndMonth(LocalDate.of(2026, 12, 14), Lang.EN))
+        assertEquals("12月14日", LanguageResolver.dayAndMonth(LocalDate.of(2026, 12, 14), Lang.ZH))
     }
 
     @Test

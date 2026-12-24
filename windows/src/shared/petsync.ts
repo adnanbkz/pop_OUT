@@ -4,8 +4,8 @@
 // image (up to ~1.3 MB for an imported pet) and five window operations in Rust. Now the main window
 // sends a small snapshot only when something visible changes, the image only when the pet itself
 // changes, and the pet counts its own timer down while focus time is running.
-import { liveFocusedMs } from './engine.ts';
-import type { DesktopPetState, PetTimer, Session, StoredPet } from './types.ts';
+import type { Pet } from '../../../pets/player.ts';
+import type { DesktopPetState, PetTimer, Session } from './types.ts';
 
 /** mm:ss, or h:mm:ss from one hour up. */
 export function fmtClock(ms: number): string {
@@ -19,13 +19,14 @@ export function fmtClock(ms: number): string {
 }
 
 /**
- * Time left on the running session. While focus time is being counted it has `endsAt` (when the
- * goal would be reached if focus goes on), so the pet can count down by itself. Otherwise the
- * clock is frozen at `leftMs`. Null when there is no running session.
+ * Time left on the running session, given the focus it has right now (liveFocusedMs). While focus
+ * time is being counted it has `endsAt` (when the goal would be reached if focus goes on), so the pet
+ * can count down by itself. Otherwise the clock is frozen at `leftMs`. Null when there is no running
+ * session. The number is passed in so that the pet's page does not have to load the rules.
  */
-export function petTimer(session: Session | null, now: number, idleMinutes: number): PetTimer | null {
+export function petTimer(session: Session | null, focusedMs: number, now: number): PetTimer | null {
   if (!session || session.done) return null;
-  const leftMs = Math.max(0, session.goalMin * 60_000 - liveFocusedMs(session, now, idleMinutes));
+  const leftMs = Math.max(0, session.goalMin * 60_000 - focusedMs);
   const counting = session.status === 'focus' && leftMs > 0;
   // Whole seconds, so the same countdown always gives the same snapshot.
   return counting ? { leftMs, endsAt: Math.round((now + leftMs) / 1000) * 1000 } : { leftMs, endsAt: null };
@@ -41,7 +42,7 @@ export function petSyncKey(state: DesktopPetState): string {
   return JSON.stringify([
     state.visible,
     state.petId,
-    state.mood,
+    state.clip,
     state.lang,
     state.theme,
     state.corner,
@@ -56,13 +57,13 @@ export function petSyncKey(state: DesktopPetState): string {
 }
 
 /** Identifies the pet image: an imported pet can be replaced under the same id. */
-function artKey(pet: StoredPet): string {
-  return `${pet.manifest.id}|${pet.sheetUrl.length}|${pet.sheetUrl.slice(-64)}`;
+function artKey({ id, sheet }: Pet): string {
+  return `${id}|${sheet.url.length}|${sheet.url.slice(-64)}`;
 }
 
 export interface PetSyncer {
   /** Send the snapshot if something changed (or `force`). The image goes along only when it changed. */
-  push(state: DesktopPetState, pet: StoredPet, force?: boolean): boolean;
+  push(state: DesktopPetState, pet: Pet, force?: boolean): boolean;
   /** The pet page reloaded: send everything, image included, on the next push. */
   reset(): void;
 }

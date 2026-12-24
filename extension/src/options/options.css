@@ -1,63 +1,38 @@
-:root {
-  --bg: #f9fafb; --card: #fff; --fg: #111827; --muted: #6b7280; --line: #e5e7eb; --accent: #111827; --accent-fg: #fff;
-  /* Darker green and amber than Tailwind's 600s: small status text needs 4.5:1 on white. */
-  --ok: #15803d; --bad: #dc2626; --warn: #a16207; color-scheme: light dark;
+/* Settings, in a tab of the browser. The look is in retro.css; here only what a wide tab needs and
+   what the apps for the computer don't have. */
+.app { max-width: 1120px; margin-inline: auto; box-shadow: 0 0 0 var(--p) var(--ink); }
+a.tab { text-decoration: none; }
+.page > section, .page > .line:last-child { margin-top: 26px; }
+.page > * { max-width: 860px; margin-inline: auto; }
+.pet-info .row { gap: 8px; }
+.pet-info > p { max-width: 60ch; }
+
+.strip:has(> .welcome) { align-items: flex-start; }
+.welcome { display: grid; gap: 12px; margin-bottom: 26px; }
+.welcome ol { display: grid; gap: 10px; }
+.welcome li { display: flex; align-items: flex-start; gap: 10px; }
+.welcome li > b { flex: none; min-width: 1ch; color: var(--brand-lip); font: 400 30px/.9 var(--title); }
+.welcome .btn { justify-self: start; }
+
+.keys { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px 18px; align-items: center; margin-bottom: 10px; }
+.keys dd { text-align: end; }
+kbd { display: inline-block; padding: 5px 11px 6px; font: inherit; line-height: 1; background: var(--well); box-shadow: inset 0 0 0 2px var(--edge); }
+.add { display: grid; gap: 8px; }
+.add .field { min-height: 44px; padding-block: 4px; }
+.offers { margin-block: 4px; }
+
+/* On a phone the parts go one below the other and the page scrolls as one. */
+@media (max-width: 620px) {
+  html, body, .app { height: auto; min-height: 100%; }
+  .bar { flex-wrap: wrap; position: sticky; top: 0; z-index: 3; padding-inline: 8px; }
+  .logo { flex: 1 1 100%; padding-top: 6px; }
+  .split, .pets { display: flex; flex-direction: column; }
+  .side { display: flex; flex-wrap: wrap; box-shadow: 0 var(--p) 0 var(--ink); }
+  .side-item { flex: 1 1 140px; }
+  .pet-card { flex: none; }
+  .pet-shelf { padding-inline-start: 14px; box-shadow: 0 calc(-1 * var(--p)) 0 var(--ink); }
+  .faces { grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); padding-inline: 0; }
+  /* The words keep a readable width; a button that no longer fits beside them goes below. */
+  .line { flex-wrap: wrap; }
+  .line > .grow { flex-basis: 180px; }
 }
-@media (prefers-color-scheme: dark) {
-  :root { --bg: #0b1120; --card: #111827; --fg: #f9fafb; --muted: #9ca3af; --line: #374151; --accent: #f9fafb; --accent-fg: #111827;
-    --ok: #16a34a; --bad: #f87171; --warn: #facc15; }
-}
-* { box-sizing: border-box; }
-/* "hidden" must win over the display set by a class. */
-[hidden] { display: none !important; }
-body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-main { max-width: 760px; margin: 0 auto; padding: 24px 16px 64px; }
-header { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; }
-h1 { margin: 0; font-size: 26px; }
-h2 { margin: 0 0 12px; font-size: 18px; }
-h3 { margin: 20px 0 4px; font-size: 15px; }
-section { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px; margin-bottom: 16px; }
-.muted { color: var(--muted); margin: 0 0 8px; font-size: 13px; }
-.ok { color: var(--ok); font-size: 13px; }
-.warn { color: var(--warn); margin: 8px 0; font-size: 13px; }
-label { display: block; margin-bottom: 10px; font-size: 13px; color: var(--muted); }
-label.inline { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-label.inline input, label.inline select { width: 110px; flex: none; }
-input, select, textarea { width: 100%; margin-top: 4px; padding: 8px 10px; font: inherit; color: var(--fg);
-  background: transparent; border: 1px solid var(--line); border-radius: 8px; }
-input[type=file] { width: auto; border: 0; padding: 0; }
-.buttons.files { flex-direction: column; align-items: flex-start; }
-.files label { margin: 0; }
-.files label span { display: block; margin-bottom: 2px; }
-input[type=checkbox] { width: auto; margin: 0; }
-button { font: inherit; border: 1px solid var(--line); background: transparent; color: var(--fg);
-  border-radius: 999px; padding: 7px 14px; cursor: pointer; }
-button.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
-button.danger { color: var(--bad); }
-/* "In use": focusable for the keyboard, but nothing to click. */
-button[aria-disabled="true"] { cursor: default; }
-.buttons { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.preset { border: 1px solid var(--line); border-radius: 10px; padding: 12px; margin-bottom: 10px; }
-.preset .top { display: flex; gap: 8px; }
-.preset .top input.emoji { width: 56px; text-align: center; }
-.preset .check { display: flex; gap: 8px; align-items: center; }
-.pets { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
-.petCard { border: 1px solid var(--line); border-radius: 12px; padding: 10px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
-.petCard.active { border-color: var(--ok); box-shadow: 0 0 0 2px color-mix(in srgb, var(--ok) 30%, transparent); }
-.petCard .name { font-weight: 600; }
-.petCard .style { font-size: 12px; color: var(--muted); margin-top: -6px; }
-.chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
-.chips button { padding: 4px 12px; font-size: 13px; }
-.chips button[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
-pre { white-space: pre-wrap; max-height: 180px; overflow: auto; font-size: 12px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
-.shortcuts { display: grid; grid-template-columns: 1fr auto; gap: 6px 16px; margin: 0 0 8px; font-size: 13px; }
-.shortcuts dt { color: var(--fg); }
-.shortcuts dd { margin: 0; }
-.shortcuts .unset { color: var(--warn); font-weight: 600; }
-kbd { font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; padding: 2px 6px; border: 1px solid var(--line); border-radius: 6px; }
-.welcome { border-color: var(--ok); }
-.welcome ol { margin: 0 0 14px; padding-inline-start: 22px; }
-.welcome li { margin-bottom: 8px; }
-.welcome li button { margin-inline-start: 4px; padding: 3px 12px; }
-.totals { margin-top: 14px; }
-.totals button { margin-inline-start: 6px; padding: 3px 12px; font-size: 13px; }

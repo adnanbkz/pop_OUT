@@ -2,70 +2,69 @@
 import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { REPO_ROOT, SITE } from './helpers.mjs';
+import { DEMO, PLACES, REPO_ROOT, SITE, drawing } from './helpers.mjs';
 
-// Custom properties declared in the first `:root { ... }` block after `from` in a stylesheet.
-function tokens(file, from = 0) {
-  const css = readFileSync(join(REPO_ROOT, file), 'utf8');
-  const start = css.indexOf(':root {', from);
-  const block = css.slice(start, css.indexOf('}', start));
-  return Object.fromEntries([...block.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()]));
-}
-const darkStart = (file) => readFileSync(join(REPO_ROOT, file), 'utf8').indexOf('@media (prefers-color-scheme: dark)');
-
-test('every demo colour token has the same value as on the site, light and dark (SIT-U4)', () => {
-  const pairs = [
-    [tokens('site/styles.css'), tokens('demo/style.css')],
-    [tokens('site/styles.css', darkStart('site/styles.css')), tokens('demo/style.css', darkStart('demo/style.css'))],
-  ];
-  for (const [site, demo] of pairs) {
-    expect(Object.keys(demo).length).toBeGreaterThan(5);
-    for (const [name, value] of Object.entries(demo)) expect(`${name}: ${value}`).toBe(`${name}: ${site[name]}`);
-  }
+test('the demo wears the site\'s clothes: same stylesheets, and no colour of its own (SIT-U4)', () => {
+  const sheets = (file) => [...readFileSync(join(REPO_ROOT, file), 'utf8').matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map((m) => m[1].split('/').slice(-2).join('/'));
+  expect(sheets('site/index.html')).toEqual(['design/retro.css', 'styles.css']);
+  expect(sheets('demo/index.html')).toEqual(['design/retro.css', 'site/styles.css', 'style.css']);
+  expect(readFileSync(join(REPO_ROOT, 'demo/style.css'), 'utf8')).not.toMatch(/#[0-9a-f]{3,8}\b(?=[^{]*[;}])|rgba?\(|hsl/i);
 });
 
-test('the demo pet is the site\'s Pip, and its mood follows the scenario (SIT-U4)', async ({ page }) => {
-  await page.goto('/demo/index.html');
-  const sheet = await page.$eval('#pip', (el) => getComputedStyle(el).backgroundImage);
-  expect(sheet).toContain('/site/assets/pets/pip/sprites.webp');
+test('the demo pet is the apps\' Pip, and its mood follows the scenario (SIT-U4)', async ({ page }) => {
+  await page.goto(DEMO);
+  expect(await page.$eval('#pip', (el) => el.style.backgroundImage)).toContain('/pets/atlas/pip.png');
   const mood = () => page.getAttribute('#pip', 'data-mood');
   expect(await mood()).toBe('idle');
   await page.click('[data-mode="drift"]');
   expect(await mood()).toBe('alert');
   await page.click('[data-mode="return"]');
   expect(await mood()).toBe('happy');
-  // The same sheet the site's hero uses: one download for both pages on the web.
-  await page.goto(SITE);
-  const heroSheet = await page.$eval('#desktopPetSprite', (el) => getComputedStyle(el).backgroundImage);
-  expect(heroSheet).toBe(sheet);
+});
+
+test('"Change place" goes through the six places and back to the first', async ({ page }) => {
+  await page.goto(DEMO);
+  const seen = [];
+  for (let i = 0; i < PLACES.length; i += 1) {
+    seen.push(await page.getAttribute('html', 'data-theme'));
+    await page.click('#move');
+  }
+  expect(seen).toEqual(PLACES);
+  await expect(page.locator('html')).toHaveAttribute('data-theme', PLACES[0]);
 });
 
 test('the demo header has the site\'s brand, 5 languages and a Download link (SIT-U4)', async ({ page }) => {
-  await page.goto('/demo/index.html');
-  await expect(page.locator('header .brand-squircle img')).toBeVisible();
+  await page.goto(DEMO);
+  await expect(page.locator('header .nav-brand .logo')).toHaveText('pop_OUT');
   await expect(page.locator('header .lang-btn')).toHaveCount(5);
   await expect(page.locator('header .nav-cta')).toHaveAttribute('href', /\.\.\/site\/index\.html\?lang=\w+#download$/);
-  const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-  expect(bg).toBe('rgb(255, 244, 232)');
+  const bar = (url) => page.goto(url).then(() => page.$eval('#navbar', (el) => getComputedStyle(el).backgroundColor));
+  expect(await bar(DEMO)).toBe(await bar(SITE));
 });
 
-test.describe('dark system setting (SIT-U4)', () => {
-  test.use({ colorScheme: 'dark' });
-
-  test('the demo turns dark with the site', async ({ page }) => {
-    await page.goto('/demo/index.html');
-    expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(23, 19, 15)');
-  });
-});
-
-test('Pip stops animating off screen, and rests under reduced motion (SIT-U4)', async ({ page }) => {
+test('Pip stops moving off screen, and only changes its pose under reduced motion (SIT-U4)', async ({ page }) => {
   // A short window, so scrolling to the end really takes the scene off screen.
   await page.setViewportSize({ width: 1280, height: 480 });
-  await page.goto('/demo/index.html');
-  const state = () => page.$eval('#pip', (el) => getComputedStyle(el).animationPlayState);
-  await expect.poll(state).toBe('running');
-  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-  await expect.poll(state).toBe('paused');
+  await page.goto(DEMO);
+  // How many drawings it goes through in a while.
+  const moves = async () => {
+    const seen = new Set();
+    for (let i = 0; i < 15; i += 1) {
+      seen.add(await drawing(page, '#pip'));
+      await page.waitForTimeout(100);
+    }
+    return seen.size;
+  };
+  await page.click('[data-mode="drift"]');
+  expect(await moves()).toBeGreaterThan(2);
+  await page.evaluate(() => window.scrollTo({ top: document.body.scrollHeight, behavior: 'instant' }));
+  await page.waitForTimeout(300);
+  expect(await moves()).toBe(1);
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  expect(await page.$eval('#pip', (el) => getComputedStyle(el).animationName)).toBe('none');
+  await page.goto(DEMO);
+  const calm = await drawing(page, '#pip');
+  await page.click('[data-mode="drift"]');
+  expect(await moves()).toBe(1);
+  // The pose still tells that something has changed.
+  expect(await drawing(page, '#pip')).not.toBe(calm);
 });

@@ -1,8 +1,8 @@
 // The demo's fast-forward clock (SIT-U3): 60x speed, the extension's 25/50/75% milestones, the goal
 // and a restart, all on a fake clock so the test doesn't wait 25 real seconds.
 import { test, expect } from '@playwright/test';
+import { DEMO } from './helpers.mjs';
 
-const DEMO = '/demo/index.html';
 const readText = (page) => page.evaluate(() => text); // eslint-disable-line no-undef
 const timer = (page) => page.evaluate(() => document.getElementById('timer').firstChild.nodeValue);
 

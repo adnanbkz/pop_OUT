@@ -1,16 +1,31 @@
 // The site promises "100% offline": it must work from disk, never call out, and load without errors.
 import { test, expect } from '@playwright/test';
-import { LANGS, REPO_ROOT, SITE, setLang, watch } from './helpers.mjs';
+import { BOOK, DEMO, LANGS, PRIVACY, SITE, onDisk, setLang, watch } from './helpers.mjs';
 
 test.describe('opened from disk (file://)', () => {
   test.use({ locale: 'es-ES' });
 
   test('site runs its script and picks the visitor language (SIT-18)', async ({ page }) => {
     const seen = watch(page);
-    await page.goto(`file://${REPO_ROOT}/site/index.html`);
+    await page.goto(onDisk('site/index.html'));
     await expect(page.locator('html')).toHaveAttribute('lang', 'es');
     await expect(page.locator('#heroTitle')).toContainText('mascota');
+    // The pets' data come as a script, because a page from disk can't read other files.
+    await page.locator('#pets').scrollIntoViewIfNeeded();
+    await expect(page.locator('.face')).toHaveCount(BOOK.pets.length);
     expect(seen.errors).toEqual([]);
+  });
+
+  test('the demo and the policy work from disk too', async ({ page }) => {
+    const seen = watch(page);
+    await page.goto(onDisk('demo/index.html'));
+    await expect(page.locator('html')).toHaveAttribute('lang', 'es');
+    await page.click('#session-action');
+    await expect(page.locator('#timer')).not.toHaveText(/^00:00/);
+    await page.goto(onDisk('site/privacy.html'));
+    await expect(page.locator('html')).toHaveAttribute('lang', 'es');
+    expect(seen.errors).toEqual([]);
+    expect(seen.external).toEqual([]);
   });
 });
 
@@ -22,11 +37,20 @@ for (const vp of [
   test(`no errors and no external requests in any language at ${vp.name} size`, async ({ page }) => {
     await page.setViewportSize({ width: vp.width, height: vp.height });
     const seen = watch(page);
-    await page.goto(SITE);
-    for (const lang of LANGS) await setLang(page, lang);
-    // Scroll to the end so lazy content loads too.
-    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-    await page.waitForTimeout(400);
+    const missing = [];
+    page.on('response', (r) => r.status() >= 400 && missing.push(r.url()));
+    for (const url of [SITE, PRIVACY, DEMO]) {
+      await page.goto(url);
+      for (const lang of LANGS) await setLang(page, lang);
+      // Stop at every section, so that what waits to be near loads too.
+      await page.evaluate(async () => {
+        for (const part of document.querySelectorAll('section, footer')) {
+          part.scrollIntoView({ behavior: 'instant' });
+          await new Promise((go) => setTimeout(go, 100));
+        }
+      });
+    }
+    expect(missing).toEqual([]);
     expect(seen.errors).toEqual([]);
     expect(seen.external).toEqual([]);
   });

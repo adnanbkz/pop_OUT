@@ -10,13 +10,13 @@ import androidx.core.graphics.createBitmap
 import androidx.core.graphics.scale
 import io.github.adnanbkz.popout.core.SpriteImportRules
 import io.github.adnanbkz.popout.core.SpriteKind
-import io.github.adnanbkz.popout.core.SpriteSampling
 import java.io.InputStream
+import kotlin.math.max
 
 /** The result of reading a picked picture, before anything is saved. */
 sealed interface SpritePreparation {
-    /** Ready to preview and save: [sheet] is already a 4 × 5 sheet. */
-    data class Ready(val sheet: Bitmap, val kind: SpriteKind) : SpritePreparation
+    /** Ready to preview and save: [sheet] is already a 4 × 5 sheet. [sharp]: it is pixel art. */
+    data class Ready(val sheet: Bitmap, val kind: SpriteKind, val sharp: Boolean = false) : SpritePreparation
 
     /** Could not be used; [reasonKey] is an I18n key explaining why. */
     data class Failed(val reasonKey: String) : SpritePreparation
@@ -27,8 +27,11 @@ sealed interface SpritePreparation {
  * photo at full size: it reads the size first, then decodes a down-sampled copy.
  */
 object SpriteImporter {
-    const val ERR_READ = "sprite_err_read"
-    const val ERR_MEMORY = "sprite_err_memory"
+    const val ERR_READ = "importUnreadable"
+    const val ERR_MEMORY = "importTooBig"
+
+    /** Up to this size a picture with few colours is a drawing at its own size, not a small photo. */
+    private const val SMALL_DRAWING = 128
 
     @WorkerThread
     fun prepare(
@@ -52,10 +55,14 @@ object SpriteImporter {
                 SpritePreparation.Failed(ERR_READ)
             } else {
                 val sheet = when (kind) {
-                    SpriteKind.SHEET -> scaledTo(decoded, targetW, targetH)
-                    SpriteKind.STILL -> stillSheet(decoded)
+                    SpriteKind.SHEET ->
+                        PixelPicture.reduced(decoded, SpriteImportRules.COLS, SpriteImportRules.ROWS)
+                            ?: scaledTo(decoded, targetW, targetH)
+                    SpriteKind.STILL ->
+                        pixelArt(decoded)?.let { stillSheet(it, max(it.width, it.height), smooth = false) }
+                            ?: stillSheet(decoded, SpriteImportRules.CELL, smooth = true)
                 }
-                SpritePreparation.Ready(sheet, kind)
+                SpritePreparation.Ready(sheet, kind, sharp = PixelPicture.hasFewColours(sheet))
             }
         }
     } catch (_: OutOfMemoryError) {
@@ -64,6 +71,10 @@ object SpriteImporter {
         SpritePreparation.Failed(ERR_READ)
     }
 
+    /** The picture at one pixel per square, if that is what it is made of. */
+    private fun pixelArt(picture: Bitmap): Bitmap? = PixelPicture.reduced(picture, 1, 1)
+        ?: picture.takeIf { max(it.width, it.height) <= SMALL_DRAWING && PixelPicture.hasFewColours(it) }
+
     private fun scaledTo(bitmap: Bitmap, width: Int, height: Int): Bitmap {
         if (bitmap.width == width && bitmap.height == height) return bitmap
         val scaled = bitmap.scale(width, height, filter = true)
@@ -71,17 +82,16 @@ object SpriteImporter {
         return scaled
     }
 
-    /** One picture repeated in all 20 frames, so it shows as a still pet in every mood. */
-    private fun stillSheet(picture: Bitmap): Bitmap {
-        val cell = SpriteImportRules.CELL
-        val sheet = createBitmap(cell * SpriteSampling.COLS, cell * SpriteSampling.ROWS)
+    /** One picture repeated in all 20 frames of [cell] pixels, so it shows as a still pet in every mood. */
+    private fun stillSheet(picture: Bitmap, cell: Int, smooth: Boolean): Bitmap {
+        val sheet = createBitmap(cell * SpriteImportRules.COLS, cell * SpriteImportRules.ROWS)
         val canvas = Canvas(sheet)
-        val paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
-        val place = SpriteImportRules.stillPlacement(picture.width, picture.height)
+        val paint = if (smooth) Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG) else null
+        val place = SpriteImportRules.stillPlacement(picture.width, picture.height, cell)
         val src = Rect(0, 0, picture.width, picture.height)
         val dst = Rect()
-        for (row in 0 until SpriteSampling.ROWS) {
-            for (col in 0 until SpriteSampling.COLS) {
+        for (row in 0 until SpriteImportRules.ROWS) {
+            for (col in 0 until SpriteImportRules.COLS) {
                 val left = col * cell + place.left
                 val top = row * cell + place.top
                 dst.set(left, top, left + place.width, top + place.height)

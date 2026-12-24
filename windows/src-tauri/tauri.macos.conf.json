@@ -1,0 +1,25 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "mainBinaryName": "pop_OUT",
+  "bundle": {
+    "targets": ["app", "dmg"],
+    "icon": [
+      "../../design/icon/32x32.png",
+      "../../design/icon/128x128.png",
+      "../../design/icon/128x128@2x.png",
+      "../../design/icon/icon.icns"
+    ],
+    "copyright": "Copyright (c) 2026 Adnan (adnanbkz)",
+    "longDescription": "pop_OUT is an open-source, 100% local focus companion with a pixel pet. Name a task and pick the apps you work in: when you drift to another app, the pet asks you about your task. Everything stays on your Mac: no account, no network, no tracking.",
+    "macOS": {
+      "minimumSystemVersion": "14.0",
+      "signingIdentity": "-",
+      "files": {
+        "Resources/LICENSE": "../../LICENSE",
+        "Resources/THIRD_PARTY_NOTICES.md": "../packaging/macos/THIRD_PARTY_NOTICES.md",
+        "Resources/THIRD_PARTY_LICENSES.md": "../packaging/THIRD_PARTY_LICENSES.md",
+        "Resources/OFL.txt": "../../design/fonts/OFL.txt"
+      }
+    }
+  }
+}

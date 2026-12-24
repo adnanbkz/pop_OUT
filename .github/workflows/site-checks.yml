@@ -1,7 +1,7 @@
 name: Site checks
 
 # Runs the website's checks (site/tests) on every change to the site or the demo, or to the pets
-# and Linux packages the apps ship (the site must not promise what they don't have), so problems
+# and packages the apps ship (the site must not promise what they don't have), so problems
 # show up in the pull request instead of at release time:
 #  1. Ground rules, no browser needed: nothing loads from another host (fully local), every
 #     local link, asset and #fragment exists in site/ and demo/, and the release check
@@ -19,12 +19,17 @@ on:
       - 'vercel.json'
       - '.github/workflows/site-checks.yml'
       - '.github/scripts/check-versions.mjs'
-      # The site tests compare the site's pet claims with the pets the apps ship, and the
-      # Linux download tile with the packages the release builds.
-      - 'windows/public/pets/**'
-      - 'extension/pets/**'
-      - 'desktop/ui/**'
-      - 'desktop/src-tauri/tauri.conf.json'
+      # The site carries copies of the pets, the look, the icons and the privacy policy (made by
+      # site/tests/sync.mjs), and its tests compare the Linux and macOS downloads with what the release builds.
+      - 'design/**'
+      - 'pets/**'
+      - 'windows/src/shared/pixel.ts'
+      - 'docs/PRIVACY.md'
+      # The guide for drawing a pet: the site leads there, and says who can bring one.
+      - 'docs/PET_FORMAT.md'
+      - 'windows/src-tauri/tauri.linux.conf.json'
+      - 'windows/src-tauri/tauri.macos.conf.json'
+      - '.github/workflows/desktop-apps.yml'
       - '.github/workflows/release.yml'
   pull_request:
     paths:
@@ -33,12 +38,17 @@ on:
       - 'vercel.json'
       - '.github/workflows/site-checks.yml'
       - '.github/scripts/check-versions.mjs'
-      # The site tests compare the site's pet claims with the pets the apps ship, and the
-      # Linux download tile with the packages the release builds.
-      - 'windows/public/pets/**'
-      - 'extension/pets/**'
-      - 'desktop/ui/**'
-      - 'desktop/src-tauri/tauri.conf.json'
+      # The site carries copies of the pets, the look, the icons and the privacy policy (made by
+      # site/tests/sync.mjs), and its tests compare the Linux and macOS downloads with what the release builds.
+      - 'design/**'
+      - 'pets/**'
+      - 'windows/src/shared/pixel.ts'
+      - 'docs/PRIVACY.md'
+      # The guide for drawing a pet: the site leads there, and says who can bring one.
+      - 'docs/PET_FORMAT.md'
+      - 'windows/src-tauri/tauri.linux.conf.json'
+      - 'windows/src-tauri/tauri.macos.conf.json'
+      - '.github/workflows/desktop-apps.yml'
       - '.github/workflows/release.yml'
   workflow_dispatch:
 

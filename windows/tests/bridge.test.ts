@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { defaultPersistedState, loadPersistedState, parseSavedState } from '../src/shared/bridge.ts';
+import { defaultPersistedState, loadPersistedState, parseSavedState } from '../src/shared/storage.ts';
+import './core.ts';
 
 // Minimal in-memory localStorage for the browser-preview code path.
 function installLocalStorage(initial: Record<string, string>): Map<string, string> {
@@ -101,7 +102,7 @@ test('a save after a deletion asks for the save that drops the old copies', asyn
     },
   };
   try {
-    const { savePersistedState, savePersistedStateForgetting } = await import('../src/shared/bridge.ts');
+    const { savePersistedState, savePersistedStateForgetting } = await import('../src/shared/storage.ts');
     const state = { ...defaultPersistedState(), history: [] };
     await savePersistedState(state);
     await savePersistedStateForgetting(state);
@@ -133,7 +134,7 @@ test('a failed save after a deletion is retried by the next saves until one work
   };
   try {
     const { forgetSavePending, savePersistedState, savePersistedStateForgetting } = await import(
-      '../src/shared/bridge.ts'
+      '../src/shared/storage.ts'
     );
     const state = { ...defaultPersistedState(), history: [] };
     assert.equal(forgetSavePending(), false);
@@ -161,7 +162,7 @@ test('a failed save after a deletion is retried by the next saves until one work
 });
 
 test('in the preview, Reset local history also drops the damaged copies kept aside', async () => {
-  const { savePersistedStateForgetting } = await import('../src/shared/bridge.ts');
+  const { savePersistedStateForgetting } = await import('../src/shared/storage.ts');
   const store = installLocalStorage({
     [KEY]: '{"version":1,"recentTasks":[{"task":"Secret project X"}]}',
     [`${KEY}_corrupt_1797170246395`]: '{"version":1,"recentTasks":[{"task":"Secret project X"}',
@@ -176,7 +177,7 @@ test('in the preview, Reset local history also drops the damaged copies kept asi
 // Round 3: Remove pet and Delete preset deleted them too, though the start-up notice had told the
 // user that file was kept: their only copy of everything from before the damage.
 test('in the preview, removing a pet or a preset keeps the damaged copies kept aside', async () => {
-  const { savePersistedStateForgetting } = await import('../src/shared/bridge.ts');
+  const { savePersistedStateForgetting } = await import('../src/shared/storage.ts');
   const damaged = '{"version":1,"customPets":[{"manifest":{"id":"mycat"}}';
   const store = installLocalStorage({
     [KEY]: '{"version":1,"customPets":[{"manifest":{"id":"mycat"}}]}',
