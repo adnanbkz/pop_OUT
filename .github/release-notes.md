@@ -51,7 +51,9 @@ Android and iOS aren't in this release. They will come through Google Play and t
 
 ## Updating from 0.3.0
 
-- **Windows:** run the new installer. Your settings, your profiles, your pet (also one you brought) and your minutes stay.
+- **Windows:** quit pop_OUT (right click on its icon next to the clock, **Quit pop_OUT**) and run the new installer, of the same kind as last time (`.exe` or `.msi`). The `.exe` asks what to do with the version you have: choose **Do not uninstall**. Your settings, your profiles, your pet (also one you brought) and your minutes stay.
+  - It suggests uninstalling first. If you do, leave **Delete the application data** unticked, or all of that is gone, and turn **Start with Windows** on again afterwards, in **Settings**.
+  - With the portable one, quit the old one before you open the new one. If not, the old one comes up again. Then you can delete the old file.
 - **Chrome, Edge, Brave, Arc:** unzip the new files **into the folder you used before**, replacing the old ones, and press the reload arrow of pop_OUT in `chrome://extensions`. Your profiles, your pet and your totals stay, and it asks for no new permissions. From another folder, the browser takes it for a new extension and you start from zero.
 - **Linux:** install the new package over the old one. Your language, your profiles with their apps, your times, today's minutes and a session you left half done come along.
   - You start with Mofle, a peach hamster. Pip is still in **Pets**.
