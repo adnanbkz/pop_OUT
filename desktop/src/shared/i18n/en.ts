@@ -151,6 +151,7 @@ export const en = {
   bringCopy: 'Copy the request',
   bringCopied: 'Copied',
   bringNotCopied: 'Windows did not let me copy it. Try again.',
+  bringNotSaved: 'I couldn’t save your pet. Check that the disk has room, and try again.',
   bringNotCopiedAny: 'It could not be copied. Try again.',
   bringStep2: '2. Choose the picture',
   bringPicture: 'Choose picture',

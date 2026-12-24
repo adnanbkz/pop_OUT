@@ -143,6 +143,7 @@ export const ar: Record<Key, string> = {
   bringCopy: 'نسخ الطلب',
   bringCopied: 'تم النسخ',
   bringNotCopied: 'لم يسمح Windows بالنسخ. حاول مرة أخرى.',
+  bringNotSaved: 'تعذر حفظ رفيقك. تأكد من وجود مساحة على القرص ثم حاول مجددًا.',
   bringNotCopiedAny: 'تعذّر النسخ. حاول مرة أخرى.',
   bringStep2: '2. اختر الصورة',
   bringPicture: 'اختيار الصورة',

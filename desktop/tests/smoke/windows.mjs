@@ -2163,11 +2163,14 @@ async function signInSwitch({ note }) {
   note(`on: ${value}`);
 
   // Switched off in Task Manager: Windows writes it somewhere else, and leaves the other value there.
-  const ask = (command, args) => app.main.run((name, given) => window.__TAURI_INTERNALS__.invoke(name, given), command, args);
   const approved = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run';
   await run('reg', ['add', approved, '/v', 'pop_OUT', '/t', 'REG_BINARY', '/d', '030000000000000000000000', '/f']);
-  check((await ask('get_autostart', {})) === false, 'switched off in Task Manager, the app says that it starts with Windows');
-  check((await ask('set_autostart', { enabled: true })) === true, 'the app cannot switch it on again');
+  await go('navHome');
+  await go('navSettings');
+  const off = () => app.main.run((name) => !row(name).querySelector('input[role=switch]').checked, say('autostart'));
+  await until('the switch to say so, off in Task Manager', off);
+  await toggle('autostart', true);
+  check(!(await off()), 'the app cannot switch it on again');
   const still = await run('reg', ['query', approved, '/v', 'pop_OUT']).then(() => true, () => false);
   check(!still, 'Windows would go on not starting it');
   note('switched off in Task Manager: the app knows, and can switch it on again');

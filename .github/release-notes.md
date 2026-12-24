@@ -32,10 +32,10 @@ Android and iOS aren't in this release. They will come through Google Play and t
 It mends what we found after 0.4.0. Nothing looks different.
 
 **Windows, Linux and Mac**
-- With the disk full, **Start** did nothing, or the page at the end of a session stayed there. Now pop_OUT says that it could not save, goes on, and tries again with your next change and when you quit.
+- With the disk full, **Start** did nothing, or a session could not be closed. Now pop_OUT says that it could not save, goes on, and tries again with your next change and when you quit.
 - When you came back from another app, the first click on a button of pop_OUT could be lost.
 - With the **Firm** tone, your pet could stay at the edge of the screen instead of going home, and forget where it lived.
-- **Ten minutes more** no longer changes how long your next session is.
+- **Nearly, 10 min more** and **Try just 10 min** no longer change the length that pop_OUT offers you the next time.
 - In the lists of a profile, Enter only adds. On something that was already there, it took it off.
 - An address that pop_OUT never blocks, like one of your own network, says so in the list.
 
@@ -43,7 +43,7 @@ It mends what we found after 0.4.0. Nothing looks different.
 - If you turned off pop_OUT in Task Manager, **Start with Windows** said it was on, and you could not turn it on again.
 
 **Mac and Linux**
-- If the part of the system that draws the windows crashed, pop_OUT could come back with an empty window. Now it comes back whole, with your pet where it was.
+- If the part of the system that draws the windows crashed, pop_OUT could come back with an empty window. Now the window comes back, and your pet with it. If it crashes again and again, your pet stays inside the window.
 
 **Firefox**
 - The notifications you get when you are in another app never came. Now they do.

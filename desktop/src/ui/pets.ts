@@ -10,6 +10,7 @@ import {
   unusedName,
   validateManifest,
 } from '../shared/pets.ts';
+import type { StoredPet } from '../shared/types.ts';
 import { allPets, app, currentPet, draw, drawWith, lang, persist, persistForgetting, resolvedTheme, tr } from './app-state.ts';
 import { syncPet, watchPlayer } from './bubbles.ts';
 import { askFirst, button, chips, h, icon, openDialog, show, swap } from './dom.ts';
@@ -211,6 +212,18 @@ function filePicker(label: string, accept: string): { el: HTMLElement; file: () 
   return { el: h('label.btn', {}, input, icon('plus'), name), file: () => input.files?.[0] };
 }
 
+/** Takes it in and chooses it, or leaves everything as it was: half taken in, the next try would bring it twice. */
+export async function adopt(pet: StoredPet): Promise<boolean> {
+  const { state } = app;
+  const before = { pets: state.customPets, petId: state.settings.petId };
+  state.customPets = [...state.customPets.filter((p) => p.manifest.id !== pet.manifest.id), pet];
+  state.settings.petId = pet.manifest.id;
+  if (await persist()) return true;
+  state.customPets = before.pets;
+  state.settings.petId = before.petId;
+  return false;
+}
+
 function bringYours(): void {
   const name = h('input', { maxLength: 40, placeholder: tr('bringName') });
   const looks = h('input', { maxLength: 300, placeholder: tr('bringLooks') });
@@ -245,13 +258,13 @@ function bringYours(): void {
         file ? JSON.parse(await file.text()) : manifestFor(name.value.trim() || fallback),
       );
       const sheetUrl = await normalizeSheet(sheet, manifest);
-      const { state } = app;
       // After the wait: another import may have saved its pet meanwhile.
-      manifest.id = importedPetId(manifest, state.customPets);
-      state.customPets = [...state.customPets.filter((p) => p.manifest.id !== manifest.id), { manifest, sheetUrl, builtin: false }];
-      state.settings.petId = manifest.id;
+      manifest.id = importedPetId(manifest, app.state.customPets);
+      if (!(await adopt({ manifest, sheetUrl, builtin: false }))) {
+        result.textContent = tr('bringNotSaved');
+        return;
+      }
       shown = manifest.id;
-      if (!(await persist())) throw new Error('state.json');
       syncPet(true);
       box.close();
       draw();

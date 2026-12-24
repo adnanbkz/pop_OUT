@@ -4,7 +4,7 @@
 // Apart from bridge.ts because reading old files needs the rules, and the pet's page, which uses the
 // bridge too, must stay small.
 import { invoke } from '@tauri-apps/api/core';
-import { defaultSettings, sessionForDisk } from '../../../crates/popout-wasm/core.ts';
+import { defaultSettings, restoreSession, sessionForDisk } from '../../../crates/popout-wasm/core.ts';
 import { isTauriEnv } from './bridge.ts';
 import { cleanState } from './clean.ts';
 import { detectLang } from './i18n.ts';
@@ -172,13 +172,34 @@ export async function loadActiveSession(): Promise<unknown> {
   }
 }
 
+/** A session that is over. */
+export interface EndedSession {
+  session: Session;
+  completed: boolean;
+}
+
+/** Those the last run could not put in the diary (see saveActiveSession). */
+export function endedInFile(saved: unknown, lastBankedStart = 0): EndedSession[] {
+  const ended = (saved as { ended?: unknown } | null)?.ended;
+  if (!Array.isArray(ended)) return [];
+  return ended.flatMap((one: Partial<EndedSession> | null) => {
+    // Asked about so much later, the rules check it as they do with any other and never let it go on.
+    const { bank } = restoreSession(one?.session ?? null, Number.MAX_SAFE_INTEGER);
+    return bank && bank.startedAt > lastBankedStart ? [{ session: bank, completed: one?.completed === true }] : [];
+  });
+}
+
 /**
- * Save the running session to its own small file (null clears it), noting whether the network
- * block is on right now. In the browser preview this is synchronous, so it also works from a
- * pagehide handler.
+ * Save the running session to its own small file, noting whether the network block is on right now.
+ * Those that ended while the diary could not be saved wait in there too. With none of them, the file
+ * goes. In the browser preview this is synchronous, so it also works from a pagehide handler.
  */
-export async function saveActiveSession(session: Session | null, networkBlockOn: boolean): Promise<void> {
-  const json = session ? JSON.stringify(sessionForDisk(session, networkBlockOn)) : null;
+export async function saveActiveSession(session: Session | null, networkBlockOn: boolean, ended: EndedSession[] = []): Promise<void> {
+  const file = {
+    ...(session && sessionForDisk(session, networkBlockOn)),
+    ...(ended.length > 0 && { ended: ended.map((one) => ({ ...one, session: sessionForDisk({ ...one.session, done: false }, false) })) }),
+  };
+  const json = Object.keys(file).length ? JSON.stringify(file) : null;
   if (isTauriEnv()) {
     await invoke('save_session', { json }).catch(() => {});
     return;

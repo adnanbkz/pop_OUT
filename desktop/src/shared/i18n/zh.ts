@@ -143,6 +143,7 @@ export const zh: Record<Key, string> = {
   bringCopy: '复制要求',
   bringCopied: '已复制',
   bringNotCopied: 'Windows 不允许复制，请再试一次。',
+  bringNotSaved: '没能保存你的宠物。请看看磁盘是否还有空间，然后再试一次。',
   bringNotCopiedAny: '没能复制，请再试一次。',
   bringStep2: '2. 选择图片',
   bringPicture: '选择图片',

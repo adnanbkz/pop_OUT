@@ -143,6 +143,7 @@ export const es: Record<Key, string> = {
   bringCopy: 'Copiar el encargo',
   bringCopied: 'Copiado',
   bringNotCopied: 'Windows no me ha dejado copiarlo. Prueba otra vez.',
+  bringNotSaved: 'No he podido guardar tu mascota. Mira si queda sitio en el disco y vuelve a intentarlo.',
   bringNotCopiedAny: 'No se ha podido copiar. Prueba otra vez.',
   bringStep2: '2. Elige el dibujo',
   bringPicture: 'Elegir dibujo',

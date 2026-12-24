@@ -30,6 +30,11 @@ const going = (page: { app: { session: Session | null } }) => (page.app.session?
 const full = () => {
   throw new Error('There is not enough space on the disk. (os error 112)');
 };
+/** What the file of the session has now: the one that runs, and those that wait for the diary. */
+const kept = () => {
+  const file = JSON.parse(asked('save_session').at(-1)?.json ?? '{}');
+  return { running: file.task, ended: (file.ended ?? []).map((one: { session: Session }) => [one.session.task, one.session.focusedMs]) };
+};
 /** What was written down in the end. */
 const written = () => asked('save_state').length;
 
@@ -47,7 +52,7 @@ test('with no room on the disk a session starts and ends all the same, and the w
   await settle();
   assert.equal(page.app.session, null);
   assert.ok(page.text('#view').includes(say('en', 'endStopped')), page.text('#view'));
-  assert.notEqual(asked('save_session').at(-1)?.json, null, 'its minutes are only in this file: it stays');
+  assert.deepEqual(kept(), { running: undefined, ended: [[TASK, 3 * MIN]] }, 'its minutes are only in this file, and as over');
 
   os.answers.save_state = () => null;
   await page.click('ok');
@@ -58,6 +63,80 @@ test('with no room on the disk a session starts and ends all the same, and the w
   assert.ok(written() > before);
   assert.equal(page.text('#strips').includes(say('en', 'saveFailed')), false, 'saved again: nothing to say');
   assert.equal(page.app.state.history[0]?.focusedMs, 3 * MIN, 'the minutes from before are in what was saved');
+});
+
+test('a session that is over and not saved outlives the network block and the next session', async (t) => {
+  const page = await open(t, saved({ blockMode: 'strict' }));
+  await page.startSession(REPORT);
+  assert.equal(page.app.shield.osActive, true);
+  await page.pass(3 * MIN);
+  os.answers.save_state = full;
+  await page.endSession('stopped');
+  await settle();
+  assert.equal(page.app.shield.osActive, false, 'the block went, and that writes the file again');
+  assert.deepEqual(kept().ended, [[TASK, 3 * MIN]]);
+
+  await page.startSession({ ...REPORT, task: 'Another' });
+  await page.pass(2 * MIN);
+  assert.deepEqual(kept(), { running: 'Another', ended: [[TASK, 3 * MIN]] });
+  await page.endSession('finished');
+  await settle();
+  assert.deepEqual(kept().ended, [[TASK, 3 * MIN], ['Another', 2 * MIN]]);
+
+  os.answers.save_state = () => null;
+  await page.tell('app-exiting');
+  assert.equal(asked('save_session').at(-1).json, null, 'saved at last: the file goes');
+});
+
+test('the next start puts them in the diary, once, and none of them runs again', async (t) => {
+  const over = (task: string, min: number, ago: number, completed: boolean) =>
+    ({ session: { ...left(min), task, startedAt: NOW - ago * MIN, lastTick: NOW - (ago - min) * MIN }, completed });
+  const ended = [over('One', 3, 30, false), over('Two', 5, 20, true)];
+  const file = (more: object) => ({ load_session: () => JSON.stringify(more) });
+
+  let page = await open(t, saved(), null, file({ ended }));
+  assert.equal(page.app.session, null, 'they ended only minutes ago, but they ended');
+  assert.deepEqual(page.app.state.history.map((d) => [d.focusedMs, d.sessionsCompleted]), [[8 * MIN, 1]]);
+  assert.equal(asked('save_session').at(-1).json, null);
+  t.mock.timers.reset();
+
+  page = await open(t, saved(), null, file({ ...left(2), ended }));
+  assert.equal(going(page)?.task, TASK, 'and the one that was running goes on');
+  assert.equal(page.app.state.history[0].focusedMs, 8 * MIN);
+  t.mock.timers.reset();
+
+  page = await open(t, saved({}, { lastBankedSessionStart: NOW - 20 * MIN }), null, file({ ended }));
+  assert.equal(page.app.state.history.length, 0, 'the diary had them: only the file was left behind');
+  assert.equal(asked('save_session').at(-1).json, null);
+  t.mock.timers.reset();
+
+  page = await open(t, saved(), null, file({ ended: [null, 7, {}, { session: { task: 'x' } }] }));
+  assert.equal(page.app.state.history.length, 0, 'and a damaged file breaks nothing');
+});
+
+test('"Delete my diary" takes those that wait too', async (t) => {
+  const page = await open(t);
+  await page.startSession(REPORT);
+  await page.pass(3 * MIN);
+  os.answers.save_state = full;
+  await page.endSession('stopped');
+  assert.equal(kept().ended.length, 1);
+  await page.forgetDiary();
+  await settle();
+  assert.equal(asked('save_session').at(-1).json, null);
+});
+
+test('a pet that could not be saved is not half brought', async (t) => {
+  const page = await open(t);
+  const { adopt } = await page.part('pets');
+  const bobo = { manifest: manifestFor('Bobo'), sheetUrl: 'data:image/png;base64,AA', builtin: false };
+  const chosen = page.app.state.settings.petId;
+  os.answers.save_state = full;
+  assert.equal(await adopt(bobo), false);
+  assert.deepEqual([page.app.state.customPets.length, page.app.state.settings.petId], [0, chosen], 'or the next try would bring it twice');
+  os.answers.save_state = () => null;
+  assert.equal(await adopt(bobo), true);
+  assert.deepEqual([page.app.state.customPets.length, page.app.state.settings.petId], [1, bobo.manifest.id]);
 });
 
 test('what could not be saved is tried once more when quitting, and nothing is written when there is nothing to save', async (t) => {
@@ -80,7 +159,7 @@ test('with no room on the disk pop_OUT opens, with what the last session left', 
   const page = await openPage(t, { now: NOW + 3 * 60 * MIN, state: saved(), session: left(5), answers: { save_state: full } });
   assert.ok(page.find('[data-k="tab:settings"]'), 'the window is drawn');
   assert.equal(page.app.state.history[0]?.focusedMs, 5 * MIN);
-  assert.equal(asked('save_session').length, 0, 'and the file with the minutes is not deleted');
+  assert.deepEqual(kept(), { running: undefined, ended: [[TASK, 5 * MIN]] }, 'and the minutes stay in their file');
 });
 
 test('a notice about the data of the person is not covered by the one of the disk', async (t) => {
@@ -135,6 +214,9 @@ test('ten minutes more are an extra, not the length the person likes', async (t)
   await page.click('short');
   assert.equal(going(page)?.goalMin, 10);
   assert.equal(page.app.state.lastGoalMin, 2);
+  await page.pass(2 * MIN);
+  await page.endSession('stopped');
+  assert.deepEqual(page.app.state.tasks?.map((task) => [task.text, task.goalMin]), [[TASK, 2]], 'nor does the list of the day');
 });
 
 test('while Windows is asked about the network block there is no button that would start nothing', async (t) => {
@@ -146,7 +228,7 @@ test('while Windows is asked about the network block there is no button that wou
   await page.pass(3 * MIN);
   assert.equal(page.app.session?.done, true);
   assert.equal(page.find('[data-k="almost"]')?.disabled, true, 'Windows has not answered yet');
-  await page.tell('tray-start-recent', 0);
+  await page.tell('tray-command', 'start:0');
   assert.equal(page.app.session?.done, true, 'nor does the menu by the clock throw the question away');
   answer();
   await settle();
@@ -234,6 +316,57 @@ test('a button stays where it is from the press until the click', async (t) => {
     if (!small) assert.ok(page.text('#strips').includes(say('en', 'todayFull')), 'and then it is drawn');
     page.app.notice = null;
   }
+});
+
+test('nor does the clock, once a second, take the button from under the mouse', async (t) => {
+  const page = await open(t);
+  await page.startSession(REPORT);
+  await page.tell('win-active-changed', { ...code, processName: 'chrome.exe', windowTitle: 'YouTube - Google Chrome' });
+  await page.pass(2000);
+  const button = page.find('[data-k="allow"]');
+  assert.ok(button);
+  await page.happens('pointerdown', 'allow');
+  await page.tell('win-active-changed', code);
+  await page.pass(2000);
+  assert.equal(page.find('[data-k="allow"]'), button);
+  await page.happens('pointerup', 'allow');
+  await page.pass(1000);
+  assert.equal(page.find('[data-k="allow"]'), null, 'and then it goes');
+});
+
+test('"Go on" never pauses: the break may end while it is pressed', async (t) => {
+  const page = await open(t);
+  await page.startSession(REPORT);
+  for (const small of [false, true]) {
+    if (small) await page.click('win-');
+    page.takeBreak(1);
+    await settle();
+    await page.happens('pointerdown', 'pause');
+    await page.pass(2 * MIN);
+    assert.notEqual(page.app.session?.status, 'paused', 'it ended by itself');
+    await page.click('pause');
+    assert.notEqual(page.app.session?.status, 'paused', `small: ${small}`);
+    await page.happens('pointerup', 'pause');
+    await page.pass(1000);
+    await page.click('pause');
+    assert.equal(page.app.session?.status, 'paused', 'drawn again, it says Pause and it pauses');
+    await page.click('pause');
+  }
+});
+
+test('the switch of "start with the computer" says what the system says when somebody looks at it', async (t) => {
+  let on = true;
+  const page = await open(t, saved(), null, { get_autostart: () => on });
+  const says = () => page.app.state.settings.launchAtStartup;
+  await page.click('tab:settings');
+  assert.equal(says(), true);
+  on = false;
+  await page.happens('focus', null);
+  assert.equal(says(), false, 'switched off in Task Manager, and back here');
+  await page.click('tab:home');
+  on = true;
+  await page.click('tab:settings');
+  assert.equal(says(), true);
 });
 
 test('a press that ends out of the window does not leave the page still', async (t) => {

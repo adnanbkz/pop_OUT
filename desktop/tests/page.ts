@@ -252,6 +252,8 @@ export async function openPage(t: TestContext, { now, state, session, answers = 
   return {
     app,
     ...session_,
+    /** Another file of this same start. */
+    part: (name: string) => import(`../src/ui/${name}.ts${start}`),
     /** Everything the page says inside `selector`. */
     text: (selector: string) => page.root.querySelector(selector)?.textContent ?? '',
     find: (selector: string) => page.root.querySelector(selector),

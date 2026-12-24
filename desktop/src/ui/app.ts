@@ -41,7 +41,7 @@ import { isRtl, type Key } from '../shared/i18n.ts';
 import { withCurrentPets } from '../shared/pets.ts';
 import { fitPixels } from '../shared/pixel.ts';
 import { blockModeHere, can, onMac, setPlatform, type PlatformInfo } from '../shared/platform.ts';
-import { loadActiveSession, loadPersistedState } from '../shared/storage.ts';
+import { endedInFile, loadActiveSession, loadPersistedState } from '../shared/storage.ts';
 import type { Session } from '../shared/types.ts';
 import { app, draw, drawTop, drawWith, keepStillWhilePressed, lang, mustStay, persist, persistForgetting, resolvedTheme, running, saveOwed, say, setPetBook, tr, type View } from './app-state.ts';
 import { clearToasts, holdPets, nudgeInWindow, sendPetAgain, speak, syncPet, whenNudgeChanges } from './bubbles.ts';
@@ -84,6 +84,16 @@ const TABS: Array<{ view: View; icon: IconName; key: Key }> = [
 function open(view: View): void {
   app.view = view;
   draw();
+  void readAutostart();
+}
+
+/** Task Manager can switch it too. Asked when somebody is about to look at our switch. */
+async function readAutostart(): Promise<void> {
+  if (app.view !== 'settings' || !isTauriEnv() || !can().autostart) return;
+  const on = await getAutostart();
+  if (on === app.state.settings.launchAtStartup) return;
+  app.state.settings.launchAtStartup = on;
+  draw('settings');
 }
 
 async function setCompact(on: boolean): Promise<void> {
@@ -248,7 +258,10 @@ function listen(): void {
     onAttention();
   });
   window.addEventListener('blur', onAttention);
-  window.addEventListener('focus', onAttention);
+  window.addEventListener('focus', () => {
+    onAttention();
+    void readAutostart();
+  });
   document.addEventListener('keydown', (e) => {
     if (!(e.ctrlKey || (onMac() && e.metaKey)) || e.altKey) return;
     if (e.key >= '1' && e.key <= '5') {
@@ -352,14 +365,17 @@ async function scrubOldHistory(): Promise<void> {
 
 /** The session the last run left behind (a crash, a restart, an update, Quit). */
 async function pickUpSession(): Promise<void> {
-  const left = restoreSession(await loadActiveSession(), Date.now(), app.state.lastBankedSessionStart);
+  const saved = await loadActiveSession();
+  const last = app.state.lastBankedSessionStart;
+  const left = restoreSession(saved, Date.now(), last);
+  if (left.session) app.session = left.session;
+  for (const { session, completed } of endedInFile(saved, last)) await bankSession(session, completed, session.lastTick);
   if (left.bank) {
     // Only what reaches the diary: minutes from before "Delete my diary" never do.
     const min = Math.floor(focusForHistoryMs(left.bank) / 60_000);
     await bankSession(left.bank, false, left.bank.lastTick);
     if (min >= 1) app.notice ??= { key: 'sessionBanked', vars: { min } };
   } else if (left.session) {
-    app.session = left.session;
     app.notice ??= { key: 'sessionRestored' };
   } else if (left.discard) {
     // Already counted, finished or not a session: the task and detours in it must not stay on disk.

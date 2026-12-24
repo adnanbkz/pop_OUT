@@ -143,6 +143,7 @@ export const fr: Record<Key, string> = {
   bringCopy: 'Copier la demande',
   bringCopied: 'Copié',
   bringNotCopied: 'Windows a refusé la copie. Réessaie.',
+  bringNotSaved: 'Je n’ai pas pu enregistrer ton compagnon. Vérifie qu’il reste de la place sur le disque, puis réessaie.',
   bringNotCopiedAny: 'La copie n’a pas marché. Réessaie.',
   bringStep2: '2. Choisis le dessin',
   bringPicture: 'Choisir le dessin',

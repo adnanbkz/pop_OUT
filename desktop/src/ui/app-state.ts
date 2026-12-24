@@ -4,7 +4,7 @@ import { petsFromBook, type PetBook } from '../../../pets/player.ts';
 import { fmtMinutes, t, type Key } from '../shared/i18n.ts';
 import { petFromStored } from '../shared/pets.ts';
 import { blockModeHere, can, wordsHere } from '../shared/platform.ts';
-import { forgetSavePending, savePersistedState, savePersistedStateForgetting } from '../shared/storage.ts';
+import { forgetSavePending, saveActiveSession, savePersistedState, savePersistedStateForgetting, type EndedSession } from '../shared/storage.ts';
 import type { ActiveWindow, PersistedState, Session, Settings, ShieldStatus, Theme } from '../shared/types.ts';
 
 export type View = 'home' | 'pets' | 'profiles' | 'diary' | 'settings';
@@ -37,6 +37,8 @@ export const app = {
   compact: false,
   /** Something to read above the views until it is closed. */
   notice: null as Notice | null,
+  /** Over, and not in the diary on the disk yet: they wait in the session's file for a save that works. */
+  unsaved: [] as EndedSession[],
   shield: {
     osActive: false,
     domainsCount: 0,
@@ -84,6 +86,8 @@ export function drawWith(view: Drawn, draw: () => void): void {
  */
 let pressed = false;
 let late: (() => void) | null = null;
+
+export const isPressed = (): boolean => pressed;
 
 /** Once per page. */
 export function keepStillWhilePressed(): void {
@@ -167,16 +171,26 @@ export const saveOwed = (): boolean => owed || forgetSavePending();
  * with what it has: the next save takes everything, and Quit tries again.
  */
 export async function persist(): Promise<boolean> {
-  try {
-    await savePersistedState(app.state);
-  } catch {
-    owed = true;
-    if (forgetSavePending()) say({ key: 'forgetSaveFailed' });
-    else if (!mustStay(app.notice)) say({ key: 'saveFailed' });
-    return false;
-  }
-  hideNoticeOnceSaved();
-  return true;
+  const ok = await saving(() => savePersistedState(app.state));
+  owed = !ok;
+  if (ok) hideNoticeOnceSaved();
+  else if (forgetSavePending()) say({ key: 'forgetSaveFailed' });
+  else if (!mustStay(app.notice)) say({ key: 'saveFailed' });
+  return ok;
+}
+
+/** Whether it worked. The sessions that waited for it leave their file, or go in it. */
+async function saving(save: () => Promise<void>): Promise<boolean> {
+  // One that ends while this is on its way is not in what is being saved.
+  const going = app.unsaved;
+  const ok = await save().then(
+    () => true,
+    () => false,
+  );
+  if (!going.length) return ok;
+  if (ok) app.unsaved = app.unsaved.filter((one) => !going.includes(one));
+  await saveActiveSession(running(), app.shield.osActive, app.unsaved);
+  return ok;
 }
 
 /**
@@ -188,18 +202,15 @@ export async function persist(): Promise<boolean> {
  * whether it worked.
  */
 export async function persistForgetting(dropDamagedCopies = false): Promise<boolean> {
-  try {
-    await savePersistedStateForgetting(app.state, dropDamagedCopies);
-  } catch {
-    say({ key: 'forgetSaveFailed' });
-    return false;
-  }
-  hideNoticeOnceSaved();
-  return true;
+  const ok = await saving(() => savePersistedStateForgetting(app.state, dropDamagedCopies));
+  if (ok) {
+    owed = false;
+    hideNoticeOnceSaved();
+  } else say({ key: 'forgetSaveFailed' });
+  return ok;
 }
 
 function hideNoticeOnceSaved(): void {
-  owed = false;
   // While a deletion is not saved yet, every save is a forgetting one: this one may have done it.
   if (app.notice?.key === 'saveFailed' || (app.notice?.key === 'forgetSaveFailed' && !forgetSavePending())) say(null);
 }

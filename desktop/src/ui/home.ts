@@ -17,11 +17,10 @@ import { can, isManual } from '../shared/platform.ts';
 import { playChime } from '../shared/sound.ts';
 import { reasonToSpeak } from '../shared/speech.ts';
 import type { AmbientSound, Session, Task } from '../shared/types.ts';
-import { app, currentPet, drawWith, lang, minutes, persist, persistForgetting, resolvedTheme, running, say, tr } from './app-state.ts';
+import { app, currentPet, drawWith, isPressed, lang, minutes, persist, persistForgetting, resolvedTheme, running, say, tr } from './app-state.ts';
 import { clipFor, watchPlayer } from './bubbles.ts';
 import { button, chips, h, icon, iconButton, openDialog, swap, typedNumber } from './dom.ts';
 import {
-  act,
   allowForSession,
   answerFinish,
   endSession,
@@ -287,7 +286,7 @@ function controls(paused: boolean): HTMLElement {
   return h(
     'div.row.wrap',
     {},
-    button(paused ? 'main' : '', [icon(paused ? 'play' : 'pause'), tr(paused ? 'resume' : 'pause')], togglePause, { 'data-k': 'pause' }),
+    button(paused ? 'main' : '', [icon(paused ? 'play' : 'pause'), tr(paused ? 'resume' : 'pause')], () => togglePause(!paused), { 'data-k': 'pause' }),
     !paused && button('', [icon('cup'), tr('break5')], () => takeBreak(), { 'data-k': 'break' }),
     iconButton(app.state.settings.ambientSound === 'off' ? 'quiet' : 'sound', tr('ambient'), ambientDialog, '', { 'data-k': 'ambient' }),
     h('span.grow'),
@@ -352,7 +351,8 @@ function ambientDialog(): void {
 /** Once a second while the window is on screen: only the numbers change. */
 export function tick(): void {
   const session = running();
-  if (!session) return;
+  // One of the things it draws is a button.
+  if (!session || isPressed()) return;
   const now = Date.now();
   const { settings } = app.state;
   const live = liveFocusedMs(session, now, settings.idleMinutes);
@@ -504,7 +504,7 @@ export function drawCompact(view: HTMLElement, big: () => void): void {
         ? h('p.small.cut', { role: 'status', 'data-tauri-drag-region': '' }, tr('finishAsk', { task: over.task }))
         : h('p.small.cut', { 'data-tauri-drag-region': '', dir: 'auto' }, session?.task ?? tr('compactReady')),
     ),
-    session && iconButton(paused ? 'play' : 'pause', tr(paused ? 'resume' : 'pause'), () => act('toggle-pause'), 'tiny', { 'data-k': 'pause' }),
+    session && iconButton(paused ? 'play' : 'pause', tr(paused ? 'resume' : 'pause'), () => togglePause(!paused), 'tiny', { 'data-k': 'pause' }),
     iconButton('large', tr('expand'), big, 'tiny', { 'data-k': 'big' }),
   );
   tick();
