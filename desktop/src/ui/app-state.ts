@@ -158,14 +158,19 @@ export function currentPet(): Pet {
 const ABOUT_DATA: Key[] = ['stateReset', 'stateRestored', 'forgetSaveFailed'];
 export const mustStay = (notice: Notice | null): boolean => notice !== null && ABOUT_DATA.includes(notice.key);
 
+/** The last save did not work, and there is something to write down before quitting. */
+let owed = false;
+export const saveOwed = (): boolean => owed || forgetSavePending();
+
 /**
  * Whether it worked. If not (disk full, the file held by another program), the window says so and goes on
- * with what it has: the next save takes everything.
+ * with what it has: the next save takes everything, and Quit tries again.
  */
 export async function persist(): Promise<boolean> {
   try {
     await savePersistedState(app.state);
   } catch {
+    owed = true;
     if (forgetSavePending()) say({ key: 'forgetSaveFailed' });
     else if (!mustStay(app.notice)) say({ key: 'saveFailed' });
     return false;
@@ -194,6 +199,7 @@ export async function persistForgetting(dropDamagedCopies = false): Promise<bool
 }
 
 function hideNoticeOnceSaved(): void {
+  owed = false;
   // While a deletion is not saved yet, every save is a forgetting one: this one may have done it.
   if (app.notice?.key === 'saveFailed' || (app.notice?.key === 'forgetSaveFailed' && !forgetSavePending())) say(null);
 }

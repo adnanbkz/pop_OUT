@@ -41,9 +41,9 @@ import { isRtl, type Key } from '../shared/i18n.ts';
 import { withCurrentPets } from '../shared/pets.ts';
 import { fitPixels } from '../shared/pixel.ts';
 import { blockModeHere, can, onMac, setPlatform, type PlatformInfo } from '../shared/platform.ts';
-import { forgetSavePending, loadActiveSession, loadPersistedState } from '../shared/storage.ts';
+import { loadActiveSession, loadPersistedState } from '../shared/storage.ts';
 import type { Session } from '../shared/types.ts';
-import { app, draw, drawTop, drawWith, keepStillWhilePressed, lang, mustStay, persist, persistForgetting, resolvedTheme, running, say, setPetBook, tr, type View } from './app-state.ts';
+import { app, draw, drawTop, drawWith, keepStillWhilePressed, lang, mustStay, persist, persistForgetting, resolvedTheme, running, saveOwed, say, setPetBook, tr, type View } from './app-state.ts';
 import { clearToasts, holdPets, nudgeInWindow, sendPetAgain, speak, syncPet, whenNudgeChanges } from './bubbles.ts';
 import { cannotStart } from './cannot-start.ts';
 import { $, button, h, icon, iconButton, ignoreSecondClicks, swap, type IconName } from './dom.ts';
@@ -327,8 +327,8 @@ async function listenToSystem(): Promise<void> {
     // A failed save must not stop the rest: the app quits anyway if exitReady() is late.
     await savePosition.flush()?.catch(() => {});
     await bankMinutes();
-    // A deletion that could not be saved: one more try, or the next start would load it again.
-    if (forgetSavePending()) await persist();
+    // One more try for what could not be saved: a deletion, for one, would be loaded again at the next start.
+    if (saveOwed()) await persist();
     // A nudge notification can name a page: none stays behind in the system's list.
     await clearToasts();
     await exitReady();

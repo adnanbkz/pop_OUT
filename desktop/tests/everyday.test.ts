@@ -6,7 +6,7 @@ import { DICT, t as say } from '../src/shared/i18n.ts';
 import { manifestFor } from '../src/shared/pets.ts';
 import type { PersistedState, Session, Settings } from '../src/shared/types.ts';
 import { createSession } from './core.ts';
-import { asked, code, openPage, os, settle, type El } from './page.ts';
+import { asked, code, openPage, os, settle, tell, type El } from './page.ts';
 import { defaultState } from './state.ts';
 
 const NOW = new Date(2026, 11, 23, 10).getTime();
@@ -58,6 +58,22 @@ test('with no room on the disk a session starts and ends all the same, and the w
   assert.ok(written() > before);
   assert.equal(page.text('#strips').includes(say('en', 'saveFailed')), false, 'saved again: nothing to say');
   assert.equal(page.app.state.history[0]?.focusedMs, 3 * MIN, 'the minutes from before are in what was saved');
+});
+
+test('what could not be saved is tried once more when quitting, and nothing is written when there is nothing to save', async (t) => {
+  const page = await open(t);
+  const calm = written();
+  await tell('app-exiting', null);
+  await settle();
+  assert.equal(written(), calm);
+
+  os.answers.save_state = full;
+  await page.startSession(REPORT);
+  const tried = written();
+  await tell('app-exiting', null);
+  await settle();
+  assert.equal(written(), tried + 1);
+  assert.equal(asked('exit_ready').length > 0, true, 'and it quits all the same');
 });
 
 test('with no room on the disk pop_OUT opens, with what the last session left', async (t) => {
