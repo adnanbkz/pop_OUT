@@ -459,6 +459,17 @@ test('a goal reached while you work in another app also sends a notification', a
   assert.equal(bubble?.autoHide, 0, 'and stays until you dismiss it');
 });
 
+test('Firefox shows the notification too: it takes no option it does not know', async () => {
+  for (const firefox of [true, false]) {
+    const fake = await bootBackground({ firefox });
+    await start(fake, 1);
+    await fake.setWindowFocused(false);
+    await fake.advance(MIN);
+    assert.equal(fake.log.notified.length, 1, firefox ? 'Firefox' : 'Chrome');
+    assert.equal('silent' in fake.log.notes[0], !firefox, 'in Chrome it makes no sound');
+  }
+});
+
 test('milestones reached outside the browser notify; with the browser in front they do not', async () => {
   const fake = await bootBackground();
   await start(fake, 20);

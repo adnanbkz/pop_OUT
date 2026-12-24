@@ -322,13 +322,10 @@ async function draw(tabId: number | undefined, msg: PopMessage, text: string, al
   if ((!shown || alsoNotify) && notifyApi) {
     // Can't draw on this page (new tab, browser settings, store pages…), or nobody is
     // looking at it: use a system notification, where the browser has them.
-    notifyApi.create({
-      type: 'basic',
-      iconUrl: chrome.runtime.getURL('icons/icon-128.png'),
-      title: 'pop_OUT',
-      message: text,
-      silent: true,
-    });
+    const iconUrl = chrome.runtime.getURL('icons/icon-128.png');
+    const note = { type: 'basic' as const, iconUrl, title: 'pop_OUT', message: text };
+    // Firefox refuses the whole notification when it finds an option it does not know, and this is one.
+    notifyApi.create(iconUrl.startsWith('moz-extension:') ? note : { ...note, silent: true });
   }
 }
 
