@@ -90,7 +90,7 @@ export const es: Record<Key, string> = {
   neverAway: 'No te has ido ni una vez.',
   endDone: '«{task}», hecha',
   endStopped: 'Hasta aquí por ahora',
-  endSaved: '{min} guardados en tu diario.',
+  endSaved: 'Apuntado en tu diario: {min}.',
   endTooShort: 'Ha sido menos de un minuto, así que no hay nada que guardar.',
   endOk: 'Vale',
   endShort: 'Probar solo 10 min',
