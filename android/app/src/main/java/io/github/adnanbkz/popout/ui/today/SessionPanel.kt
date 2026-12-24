@@ -1,5 +1,6 @@
 package io.github.adnanbkz.popout.ui.today
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -16,11 +17,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.adnanbkz.popout.core.AppCatalog
 import io.github.adnanbkz.popout.core.SensitivePermission
@@ -51,9 +55,15 @@ import io.github.adnanbkz.popout.ui.kit.pixelBox
 import io.github.adnanbkz.popout.ui.kit.tr
 import kotlinx.coroutines.delay
 
-/** The clock of the pet's place. [small] has only the time: the panel says the rest. */
+/** Around the time in its box. */
+internal val CLOCK_SIDES = 14.dp
+
+/**
+ * The clock of the pet's place. Next to the pet it has only [room] to itself: then it is just the
+ * time, in the biggest letters that fit there, and the panel says the rest.
+ */
 @Composable
-internal fun ClockBox(leftSec: Int, breakLeftSec: Int?, goalMin: Int, paused: Boolean, stopped: Boolean, small: Boolean = false) {
+internal fun ClockBox(leftSec: Int, breakLeftSec: Int?, goalMin: Int, paused: Boolean, stopped: Boolean, room: Dp? = null) {
     val palette = Retro.palette
     val under = when {
         breakLeftSec != null -> tr("breakLeft")
@@ -63,15 +73,23 @@ internal fun ClockBox(leftSec: Int, breakLeftSec: Int?, goalMin: Int, paused: Bo
     }
     val shown = Durations.clock(breakLeftSec ?: leftSec)
     val name = "${tr("timeLeft")}: $shown, $under"
+    val letters = Retro.letters
+    val measurer = rememberTextMeasurer()
+    val style = if (room == null) letters.number else {
+        val inside = with(LocalDensity.current) { (room - CLOCK_SIDES * 2).toPx() }
+        // As if all its digits were wide ones, or the letters would change with the time.
+        val widest = shown.replace(Regex("\\d"), "0")
+        listOf(letters.number, letters.heading).firstOrNull { measurer.measure(widest, it).size.width <= inside } ?: letters.body
+    }
     Column(
         Modifier
             .pixelBox(BoxColours(fill = palette.bar), Corners.MEDIUM)
             .semantics(mergeDescendants = true) { contentDescription = name }
-            .padding(horizontal = 14.dp, vertical = 8.dp),
+            .padding(horizontal = CLOCK_SIDES, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Words(shown, style = Retro.letters.number, ink = palette.warn)
-        if (!small) Words(under, style = Retro.letters.label, ink = palette.onBar, align = TextAlign.Center)
+        Words(shown, style = style, ink = palette.warn)
+        if (room == null) Words(under, style = letters.label, ink = palette.onBar, align = TextAlign.Center)
     }
 }
 
@@ -182,6 +200,7 @@ private fun Controls(onBreak: Boolean, actions: AppActions, onStop: () -> Unit) 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AskToStop(onKeep: () -> Unit, onStop: (reply: String) -> Unit) {
+    BackHandler(onBack = onKeep)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Title(tr("stopAsk"), style = Retro.letters.heading)
         Hint(tr("stopAskHint"))

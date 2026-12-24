@@ -50,9 +50,14 @@ class TodayUiTest {
     private val allowed = PermissionSnapshot(overlay = true, usageStats = true, notifications = true, vpnAllowed = false)
     private val mofle = PetBook.parse(File("../../pets/atlas/pets.json").readText()).first
     private val said = mutableListOf<String>()
+    private val told = mutableListOf<PetEvent>()
 
     private val actions = object : AppActions {
-        override fun line(event: PetEvent) = "A line of the pet that is long enough to need two of them, or even three."
+        override fun line(event: PetEvent): String {
+            told += event
+            return "A line of the pet that is long enough to need two of them, or even three."
+        }
+
         override fun start(task: String, minutes: Int) { said += "start $task $minutes" }
         override fun tickTask(id: String, done: Boolean) { said += "tick $id $done" }
         override fun takeBreak(minutes: Int?) { said += "break $minutes" }
@@ -184,6 +189,20 @@ class TodayUiTest {
         press("Nearly, 10 min more")
         press("No, later")
         assertEquals(listOf("finished YES", "more 10", "finished LATER"), said)
+    }
+
+    @Test
+    fun afterTheWholeTimeThePetDoesNotSayThereWasTimeToSpare() {
+        val summary = SessionSummary(
+            task = "Essay", taskId = "a", presetId = "study", goalSec = 1_500, focusedSec = 1_500, distractCount = 0,
+            blockedCount = 0, completedAtMs = 1L, reachedGoal = true,
+            timeline = listOf(Stretch(StretchKind.FOCUS, 1_500_000L)), answer = FinishAnswer.YES
+        )
+        assertEquals(PetEvent.Done(25), PetEvent.finished(summary))
+        assertEquals(PetEvent.Finished, PetEvent.finished(summary.copy(reachedGoal = false, focusedSec = 600)))
+        show(FocusSession(completedSummary = summary))
+        rule.waitForIdle()
+        assertEquals(PetEvent.Done(25), told.last())
     }
 
     @Test

@@ -2,6 +2,7 @@ package io.github.adnanbkz.popout.service
 
 import android.content.Context
 import android.os.Looper
+import android.text.Layout
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
@@ -89,11 +90,21 @@ class OverlayDirectionTest {
         val answers = root.texts().filter { it.isClickable }
         assertEquals(listOf("takeBack", "giveMe5").map { I18n.t(lang, it) }, answers.map { it.text.toString() })
         for (view in root.texts()) assertEquals(view.text.toString(), direction, view.layoutDirection)
+        // Also what begins with the name of an app: by itself, Android goes by the first letter.
+        val about = root.texts().single { it.text.toString() == question.about }
+        val reads = if (direction == View.LAYOUT_DIRECTION_RTL) Layout.DIR_RIGHT_TO_LEFT else Layout.DIR_LEFT_TO_RIGHT
+        assertEquals(reads, about.layout.getParagraphDirection(0))
         assertTrue(answers[1].top >= answers[0].bottom)
         assertEquals("equally wide", answers[0].width, answers[1].width)
         for (answer in answers) {
             assertTrue(answer.text.toString(), answer.layout.getLineWidth(0) <= answer.width - answer.paddingLeft - answer.paddingRight)
         }
+    }
+
+    @Test
+    fun theTimeUnderThePetStaysInTheMiddleWhenItNeedsTwoLines() {
+        val time = nudge(Lang.EN).texts().single { it.text.toString() == "12 min" }
+        assertEquals(Layout.Alignment.ALIGN_CENTER, time.layout.getParagraphAlignment(0))
     }
 
     @Test

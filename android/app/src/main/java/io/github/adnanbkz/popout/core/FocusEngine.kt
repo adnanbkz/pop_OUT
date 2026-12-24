@@ -74,6 +74,8 @@ object FocusEngine {
     const val PAUSE_REMINDER_MS = 15 * 60_000L
     /** Nothing to wait for: only the person can move things on. */
     const val NO_DEADLINE = Long.MAX_VALUE
+    /** At the lock screen: only in case the news of the unlock never comes. */
+    const val LOCKED_CHECK_MS = 30_000L
     /** A repeat nudge that is already due waits this long after a hop, so it doesn't jump on the user. */
     const val HOP_SETTLE_MS = 5_000L
     /** The screen was off (or nobody could watch) for this long: the user went away, so start afresh. */
@@ -168,12 +170,13 @@ object FocusEngine {
         now: TimePoint,
         changes: List<ForegroundChange> = emptyList(),
         tracking: Boolean = session.tracking,
+        screenInteractive: Boolean = true,
         breakMinutes: Int? = 5,
         helpers: Set<String> = emptySet()
     ): TickResult {
         if (!session.active) return TickResult(session, emptyList())
         val banked = evaluateTick(
-            session, preset, settings, null, null, true, now,
+            session, preset, settings, null, null, screenInteractive, now,
             changes = changes, tracking = tracking, quiet = true, helpers = helpers
         )
         if (!banked.session.active) return banked
@@ -756,23 +759,29 @@ object FocusEngine {
      * It wakes exactly at break ends, nudge deadlines, milestones, the goal and the moment the
      * "N min left" text changes; otherwise it waits a few seconds between app checks. Accuracy
      * doesn't depend on this, because each tick credits the window app by app.
+     *
+     * While the phone is [locked] nothing counts and nothing is asked, however due it is: that waits
+     * for the unlock, which Android tells. Only the end of a break is worth waking for.
      */
     fun nextWakeDelayMs(
         session: FocusSession,
         preset: Preset,
         settings: Settings,
-        nowElapsedMs: Long
+        nowElapsedMs: Long,
+        locked: Boolean = false
     ): Long {
         if (!session.active) return 0L
 
         // During a timed break, sleep straight until the break ends (breaks are never credited).
         if (session.isPaused) {
             if (session.pauseReminded) return NO_DEADLINE
+            if (locked) return LOCKED_CHECK_MS
             return max(1_000L, session.pausedSinceElapsedMs + PAUSE_REMINDER_MS - nowElapsedMs)
         }
         if (session.isOnBreak(nowElapsedMs)) {
             return max(1_000L, session.breakUntilElapsedMs - nowElapsedMs)
         }
+        if (locked) return LOCKED_CHECK_MS
 
         // A window longer than the idle pause counts as a gap and earns nothing, so while time is
         // being counted never sleep anywhere near that long.

@@ -1,5 +1,7 @@
 package io.github.adnanbkz.popout.core.voice
 
+import io.github.adnanbkz.popout.model.SessionSummary
+
 /**
  * Something the pet reacts to. The engine says what happened; Brain chooses the words and what the
  * pet does. [target] is always an app's name.
@@ -38,4 +40,9 @@ sealed interface PetEvent {
     data object Pat : PetEvent
     data object Feed : PetEvent
     data class Test(val target: String) : PetEvent
+
+    companion object {
+        /** The task is done. Only before the time was up was there "time to spare". */
+        fun finished(summary: SessionSummary): PetEvent = if (summary.reachedGoal) Done(summary.goalSec / 60) else Finished
+    }
 }

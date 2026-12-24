@@ -86,6 +86,10 @@ object AppRuntime {
     /** The app for the task where the person was last, for "Take me back". Only in memory. */
     private var lastWorkPkg: String? = null
 
+    /** The screen came on and the phone is still locked: whatever app is behind, nobody is working in it. */
+    internal var atLockScreen = false
+        private set
+
     /** Never save the running session less often than this, so a crash loses at most this much. */
     private const val SESSION_SAVE_EVERY_MS = 60_000L
 
@@ -192,6 +196,7 @@ object AppRuntime {
         restoredSessionPending = false
         networkCut = null
         lastWorkPkg = null
+        atLockScreen = false
         _state.value = PersistedState(presets = AppCatalog.defaultPresets())
         _session.value = FocusSession()
         stage.reset()
@@ -206,7 +211,7 @@ object AppRuntime {
     @VisibleForTesting
     internal val spriteImportJobForTest: Job? get() = imports.job
 
-    /** Re-checks Usage Access (one quick system call); done when watching (re)starts, not every tick. */
+    /** Re-checks Usage Access (one quick system call). A check that finds no app switches asks too (see [AppWindowReader]). */
     fun refreshTrackingPermission(context: Context): Boolean = windows.refreshPermission(context)
 
     /**
@@ -546,6 +551,7 @@ object AppRuntime {
                 now = now,
                 changes = window.changesSince(cur),
                 tracking = window.tracking,
+                screenInteractive = unlocked(),
                 helpers = window.helpers
             )
         }.invokeOnCompletion {
@@ -617,6 +623,7 @@ object AppRuntime {
                 now = now,
                 changes = window.changesSince(cur),
                 tracking = window.tracking,
+                screenInteractive = unlocked(),
                 breakMinutes = minutes,
                 helpers = window.helpers
             )
@@ -692,13 +699,25 @@ object AppRuntime {
 
     /**
      * The screen is back on, or the phone was unlocked: start counting again from now, without crediting
-     * the time it was off. The check that follows reads what was opened meanwhile.
+     * the time it was off. The check that follows reads what was opened meanwhile. While the phone is
+     * [locked] nothing counts yet: looking at the lock screen is not work.
      */
-    fun resumeAfterScreenOn() {
+    fun resumeAfterScreenOn(locked: Boolean = false) {
+        atLockScreen = locked
         val cur = _session.value
         if (!cur.active) return
         _session.value = FocusEngine.pauseForGap(cur, now())
         persistNow()
+    }
+
+    /**
+     * Whether the time up to now was spent past the lock screen. Android tells when the phone is unlocked;
+     * should that ever go missing, this finds out at the next check, which is the last one not to count.
+     */
+    private fun unlocked(): Boolean {
+        val wasLocked = atLockScreen
+        if (wasLocked) atLockScreen = appContext?.isPhoneLocked() == true
+        return !wasLocked
     }
 
     /**
@@ -723,7 +742,7 @@ object AppRuntime {
             settings = st.settings,
             foregroundPkg = null,
             foregroundLabel = window.lastLabel,
-            screenInteractive = true,
+            screenInteractive = unlocked(),
             now = now,
             changes = window.changesSince(session),
             tracking = window.tracking,

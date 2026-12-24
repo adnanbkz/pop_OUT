@@ -37,12 +37,16 @@ import kotlinx.coroutines.launch
 private fun Context.isScreenInteractive(): Boolean =
     (getSystemService(Context.POWER_SERVICE) as? PowerManager)?.isInteractive ?: true
 
+internal fun Context.isPhoneLocked(): Boolean =
+    (getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager)?.isKeyguardLocked == true
+
 /**
  * Event & deadline-driven foreground focus service:
  * - Listens to ACTION_SCREEN_OFF / ACTION_SCREEN_ON / ACTION_USER_PRESENT. On screen off it banks
  *   the time up to that moment and stops waking up (0% CPU) until the screen is back on.
  * - Sleeps to exact FocusEngine.nextWakeDelayMs() deadlines (break end, grace expiry, repeat
- *   nudge, milestone, minute change, session completion) instead of waking every second.
+ *   nudge, milestone, minute change, session completion) instead of waking every second. At a lit
+ *   lock screen nothing is due: the unlock wakes it.
  * - One alarm, set only during a break, says that it is over when the screen is off by then.
  * - The work itself (reading app switches, banking time) happens in AppRuntime.runTick, with the
  *   system queries off the main thread.
@@ -74,7 +78,8 @@ class FocusSessionService : LifecycleService() {
                     AppRuntime.bankBeforeScreenOff(this@FocusSessionService)
                 }
                 Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT -> {
-                    AppRuntime.resumeAfterScreenOn()
+                    val locked = intent.action == Intent.ACTION_SCREEN_ON && isPhoneLocked()
+                    AppRuntime.resumeAfterScreenOn(locked)
                     if (AppRuntime.session.value.active) {
                         armDeadlineScheduler()
                     }
@@ -280,7 +285,7 @@ class FocusSessionService : LifecycleService() {
 
     private fun armDeadlineScheduler() {
         schedulerJob?.cancel()
-        // Usage Access is checked when watching (re)starts, not on every tick.
+        // Given back meanwhile, perhaps. That it was taken away is noticed by the checks themselves.
         AppRuntime.refreshTrackingPermission(this)
         schedulerJob = lifecycleScope.launch {
             while (isActive) {
@@ -305,7 +310,8 @@ class FocusSessionService : LifecycleService() {
                     session = session,
                     preset = AppRuntime.sessionPreset(),
                     settings = AppRuntime.state.value.settings,
-                    nowElapsedMs = AppRuntime.now().elapsedMs
+                    nowElapsedMs = AppRuntime.now().elapsedMs,
+                    locked = AppRuntime.atLockScreen
                 )
                 // A forgotten pause that was already mentioned: nothing to wait for until they are back.
                 if (sleepMs <= 0L || sleepMs == FocusEngine.NO_DEADLINE) break
@@ -319,7 +325,7 @@ class FocusSessionService : LifecycleService() {
         for (effect in effects) {
             val actions = actionsFor(this, effect)
             if (ServiceAction.BRING_TO_FRONT in actions) bringPopOutToFront()
-            if (ServiceAction.NOTIFY in actions) asked = postNotice(this, effect) ?: asked
+            asked = postNotice(this, effect, actions) ?: asked
         }
     }
 
@@ -424,20 +430,20 @@ class FocusSessionService : LifecycleService() {
             if (effect is TickEffect.SessionCompleted) NOTIF_ID_DONE else NOTIF_ID_NUDGE
 
         /** What [effect] needs besides the pet, with the phone as it is now. */
-        private fun actionsFor(context: Context, effect: TickEffect): Set<ServiceAction> {
-            val keyguard = context.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
-            return NudgeRouting.actionsFor(
+        private fun actionsFor(context: Context, effect: TickEffect): Set<ServiceAction> =
+            NudgeRouting.actionsFor(
                 effect,
                 petEnabled = AppRuntime.petMayComeOut,
                 canDrawOverlays = PermissionsHelper.hasOverlayPermission(context),
                 // The pet is hidden behind the lock screen.
-                screenOn = context.isScreenInteractive() && keyguard?.isKeyguardLocked != true,
+                screenOn = context.isScreenInteractive() && !context.isPhoneLocked(),
                 appInFront = AppRuntime.appInFront
             )
-        }
 
-        /** Says [effect] in a notification, and gives back what it says; null if nothing was posted. */
-        private fun postNotice(context: Context, effect: TickEffect): PetMessage? {
+        /** Says [effect] in a notification if [actions] ask for one, and gives back what it says; null if nothing was posted. */
+        private fun postNotice(context: Context, effect: TickEffect, actions: Set<ServiceAction>): PetMessage? {
+            val quiet = ServiceAction.NOTIFY_QUIETLY in actions
+            if (!quiet && ServiceAction.NOTIFY !in actions) return null
             if (!PermissionsHelper.hasNotificationPermission(context)) return null
             val message = AppRuntime.messageFor(effect) ?: return null
             val notice = SessionNotification.reminder(
@@ -447,7 +453,8 @@ class FocusSessionService : LifecycleService() {
                 session = AppRuntime.session.value,
                 lang = AppRuntime.state.value.settings.lang,
                 profile = AppRuntime.profileName(),
-                wayBack = AppRuntime.wayBack(context)
+                wayBack = AppRuntime.wayBack(context),
+                quiet = quiet
             )
             val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             nm.notify(noticeIdFor(effect), notice)
@@ -460,7 +467,7 @@ class FocusSessionService : LifecycleService() {
          */
         internal fun announceEnd(context: Context, effects: List<TickEffect>) {
             val end = effects.firstOrNull { it is TickEffect.SessionCompleted } ?: return
-            if (ServiceAction.NOTIFY in actionsFor(context, end)) postNotice(context, end)
+            postNotice(context, end, actionsFor(context, end))
         }
 
         /**

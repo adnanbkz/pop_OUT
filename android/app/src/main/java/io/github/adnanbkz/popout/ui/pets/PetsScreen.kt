@@ -86,10 +86,12 @@ fun PetsScreen(pets: List<Pet>, mine: Pet, facesPerRow: Int, actions: AppActions
     val writing = WindowInsets.isImeVisible
 
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val columns = ((maxWidth - MARGIN * 2 + GAP) / (LEAST_FACE + GAP)).toInt().coerceAtLeast(2)
+        val density = LocalDensity.current
+        // Bigger letters need wider cells, or the names are cut.
+        val least = LEAST_FACE * density.fontScale.coerceAtLeast(1f)
+        val columns = ((maxWidth - MARGIN * 2 + GAP) / (least + GAP)).toInt().coerceAtLeast(2)
         val face = (maxWidth - MARGIN * 2 - GAP * (columns - 1)) / columns
         // The biggest whole squares that fit in a cell.
-        val density = LocalDensity.current
         val square = with(density) { ((face.toPx() - 8.dp.toPx()) / PET_CELL).toInt().coerceAtLeast(1) / this.density }
 
         val grid = rememberLazyGridState()

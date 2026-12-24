@@ -60,7 +60,8 @@ internal class RuntimeActions(
     override fun finish() = AppRuntime.finishFocusSession(context)
     override fun answerFinish(answer: FinishAnswer) {
         AppRuntime.answerFinish(answer)
-        if (answer == FinishAnswer.YES) AppRuntime.petSays(PetEvent.Finished)
+        val summary = AppRuntime.session.value.completedSummary ?: return
+        if (answer == FinishAnswer.YES) AppRuntime.petSays(PetEvent.finished(summary))
     }
     override fun carryOnFor(minutes: Int) = AppRuntime.carryOnFor(context, minutes)
     override fun closeSummary() = AppRuntime.closeSummary()

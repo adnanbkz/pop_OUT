@@ -50,8 +50,8 @@ fun Title(text: String, modifier: Modifier = Modifier, style: TextStyle = Retro.
 
 /** Words that explain; the same letters, softer. */
 @Composable
-fun Hint(text: String, modifier: Modifier = Modifier, align: TextAlign = TextAlign.Start) {
-    Words(text, modifier, ink = Retro.palette.muted, align = align)
+fun Hint(text: String, modifier: Modifier = Modifier, align: TextAlign = TextAlign.Start, maxLines: Int = Int.MAX_VALUE) {
+    Words(text, modifier, ink = Retro.palette.muted, align = align, maxLines = maxLines)
 }
 
 /**

@@ -149,25 +149,26 @@ private fun Reminders(settings: Settings, actions: AppActions) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Wait(label: String, hint: String?, seconds: Int, steps: List<Int>, onChange: (Int) -> Unit) {
-    FlowRow(
-        Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-        itemVerticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(Modifier.widthIn(min = 150.dp).weight(1f)) {
-            Words(label)
-            if (hint != null) Hint(hint)
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        FlowRow(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            itemVerticalAlignment = Alignment.CenterVertically
+        ) {
+            Words(label, Modifier.widthIn(min = 150.dp).weight(1f))
+            val less = Waits.less(steps, seconds)
+            val more = Waits.more(steps, seconds)
+            Stepper(
+                Durations.short(Retro.lang, seconds),
+                lessName = "${tr("less")}: $label",
+                moreName = "${tr("more")}: $label",
+                onLess = less?.let { { onChange(it) } },
+                onMore = more?.let { { onChange(it) } }
+            )
         }
-        val less = Waits.less(steps, seconds)
-        val more = Waits.more(steps, seconds)
-        Stepper(
-            Durations.short(Retro.lang, seconds),
-            lessName = "${tr("less")}: $label",
-            moreName = "${tr("more")}: $label",
-            onLess = less?.let { { onChange(it) } },
-            onMore = more?.let { { onChange(it) } }
-        )
+        // Below, with the whole width: beside the buttons it was a tall narrow column.
+        if (hint != null) Hint(hint)
     }
 }
 

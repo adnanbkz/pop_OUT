@@ -1,8 +1,11 @@
 package io.github.adnanbkz.popout
 
 import io.github.adnanbkz.popout.core.AppCatalog
+import io.github.adnanbkz.popout.core.FocusEngine
+import io.github.adnanbkz.popout.core.FocusHistory
 import io.github.adnanbkz.popout.core.I18n
 import io.github.adnanbkz.popout.core.SensitivePermission
+import io.github.adnanbkz.popout.core.TimePoint
 import io.github.adnanbkz.popout.data.StateCodec
 import io.github.adnanbkz.popout.model.AppThemeMode
 import io.github.adnanbkz.popout.model.BlockMode
@@ -18,6 +21,7 @@ import io.github.adnanbkz.popout.model.Settings
 import io.github.adnanbkz.popout.model.Stretch
 import io.github.adnanbkz.popout.model.StretchKind
 import io.github.adnanbkz.popout.model.Tone
+import io.github.adnanbkz.popout.service.SessionBook
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -54,6 +58,31 @@ class I18nAndCodecTest {
             assertEquals("$key in ${lang.code}", holes(Lang.EN, key), holes(lang, key))
         }
         assertEquals("“{task}” is done", I18n.t(Lang.EN, "endDone", "task" to "{task}"))
+    }
+
+    @Test
+    fun theEndOfAShortSessionDoesNotDenyWhatTheDiaryKeeps() {
+        // Found in the review: "there is nothing to save", with the task and its 47 seconds in the diary.
+        val start = TimePoint(wallMs = 1_800_000_000_000L, elapsedMs = 50_000_000L)
+        val end = TimePoint(start.wallMs + 47_000L, start.elapsedMs + 47_000L)
+        val day = FocusHistory.dateKeyFor(start.wallMs)
+        val state = StateCodec.defaultState().copy(tasks = listOf(DayTask("t1", "Essay", day)))
+        val session = FocusEngine.startSession("Essay", "code", durationMin = 10, now = start, tracking = false, taskId = "t1")
+        val stopped = FocusEngine.stopSession(session, state.presets.first { it.id == "code" }, state.settings, end, tracking = false)
+        val kept = SessionBook.enter(state, stopped, end)
+        assertEquals(47_000L, kept.tasks.single().focusedMs)
+        assertEquals(47, kept.stats.getValue(day).focusedSec)
+
+        val saving = mapOf(Lang.EN to "save", Lang.ES to "guard", Lang.FR to "enregistr", Lang.AR to "حفظ", Lang.ZH to "保存")
+        for ((lang, word) in saving) assertFalse(I18n.t(lang, "endTooShort"), word in I18n.t(lang, "endTooShort"))
+    }
+
+    @Test
+    fun justTheClockSaysThatALockedPhoneDoesNotCount() {
+        // The screen being on is not enough since the time at the lock screen stopped counting.
+        val unlocked = mapOf(Lang.EN to "unlocked", Lang.ES to "desbloqueada", Lang.FR to "déverrouillé", Lang.AR to "غير مقفلة", Lang.ZH to "解锁")
+        assertEquals(Lang.entries.toSet(), unlocked.keys)
+        for ((lang, word) in unlocked) assertTrue(I18n.t(lang, "timerOnlyHint"), word in I18n.t(lang, "timerOnlyHint"))
     }
 
     @Test

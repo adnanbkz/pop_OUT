@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -124,11 +125,13 @@ private fun Choice(pet: Pet, chosen: Boolean, facesPerRow: Int, onClick: () -> U
             .padding(horizontal = 5.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        PetFace(pet, facesPerRow, 1.5f)
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (chosen) PixelIcon(PixelIcon.CHECK, ink = palette.okInk, square = 1.5f)
-            Words(pet.name, style = Retro.letters.label, maxLines = 1)
+        // Over the picture: beside the name, the check would push it onto the line of the box. At the foot,
+        // because the corners at the top are round.
+        Box {
+            PetFace(pet, facesPerRow, 1.5f)
+            if (chosen) PixelIcon(PixelIcon.CHECK, Modifier.align(Alignment.BottomEnd), ink = palette.okInk, square = 1.5f)
         }
+        Words(pet.name, style = Retro.letters.label, maxLines = 1)
     }
 }
 

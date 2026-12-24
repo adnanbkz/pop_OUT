@@ -30,7 +30,7 @@ class Lines private constructor(private val pools: Map<String, Map<String, List<
     }
 }
 
-/** Picks a line and fills it in. Never the same line twice in a row. */
+/** Picks a line and fills it in, each number tied to the word after it. Never the same line twice in a row. */
 class LinePicker(private val random: Random = Random.Default) {
     private var last = ""
 
@@ -39,10 +39,16 @@ class LinePicker(private val random: Random = Random.Default) {
         val at = random.nextInt(pool.size)
         val line = if (pool[at] == last) pool[(at + 1) % pool.size] else pool[at]
         last = line
-        return hole.replace(line) { vars[it.groupValues[1]]?.toString().orEmpty() }
+        // Before the names go in: those stay as people wrote them.
+        return hole.replace(line.replace(numberThenWord, "\u00A0")) {
+            val (name, space) = it.destructured
+            val value = vars[name]
+            value?.toString().orEmpty() + if (value is Int) space.replace(' ', '\u00A0') else space
+        }
     }
 
     private companion object {
-        val hole = Regex("""\{(\w+)\}""")
+        val numberThenWord = Regex("""(?<=\d) (?=\p{L})""")
+        val hole = Regex("""\{(\w+)\}( ?)""")
     }
 }

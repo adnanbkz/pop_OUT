@@ -46,6 +46,10 @@ fun Modifier.card(): Modifier = pixelBox(Retro.palette.run { BoxColours(fill = c
 @Composable
 fun Modifier.well(): Modifier = pixelBox(Retro.palette.run { BoxColours(fill = well, line = edge) })
 
+/** Around the words of a bubble. */
+internal val BUBBLE_SIDES = 20.dp
+internal val BUBBLE_HIGH = 14.dp
+
 /** A speech bubble with its tail in the middle of the bottom edge. */
 @Composable
 fun Bubble(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
@@ -63,7 +67,7 @@ fun Bubble(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Un
                 BubbleTail.paint(palette.ink, palette.card, left, bottom - p, p, down = true) { c, l, t, r, b -> block(c, l, t, r, b) }
             }
             .padding(bottom = with(density) { squares(BubbleTail.HEIGHT - 1) })
-            .padding(horizontal = 20.dp, vertical = 14.dp),
+            .padding(horizontal = BUBBLE_SIDES, vertical = BUBBLE_HIGH),
         contentAlignment = Alignment.Center,
         content = content
     )

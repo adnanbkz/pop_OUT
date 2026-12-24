@@ -5,6 +5,9 @@ enum class ServiceAction {
     /** Post it as a high-priority notification. */
     NOTIFY,
 
+    /** Leave it in the shade, without a sound and without coming down over the app. */
+    NOTIFY_QUIETLY,
+
     /** Bring pop_OUT to the front, over the app the user just opened. */
     BRING_TO_FRONT
 }
@@ -20,7 +23,8 @@ enum class ServiceAction {
  *   screen, so it takes a notification too.
  * - The end of a break is said by the pet if the user can see it. On a break the phone is often
  *   lying around with the screen off or locked, and then it takes a notification.
- * - The end of a session is always announced.
+ * - The end of a session always leaves a notification, for whoever looked away. While the pet is there to
+ *   say it, that one is quiet: two at once would say the same words twice.
  */
 object NudgeRouting {
 
@@ -42,7 +46,11 @@ object NudgeRouting {
                     if (!canDrawOverlays || !screenOn) add(ServiceAction.NOTIFY)
                 }
             is TickEffect.BreakOver -> if (petIsSeen) emptySet() else setOf(ServiceAction.NOTIFY)
-            is TickEffect.SessionCompleted -> if (screenOn && appInFront) emptySet() else setOf(ServiceAction.NOTIFY)
+            is TickEffect.SessionCompleted -> when {
+                screenOn && appInFront -> emptySet()
+                petIsSeen -> setOf(ServiceAction.NOTIFY_QUIETLY)
+                else -> setOf(ServiceAction.NOTIFY)
+            }
             else -> emptySet()
         }
     }

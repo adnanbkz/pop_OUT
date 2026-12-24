@@ -24,7 +24,7 @@ class Brain(private val linesOf: (Lang) -> Lines, private val picker: LinePicker
 
     fun react(event: PetEvent, scene: Scene, nowMs: Long = 0L): PetMessage {
         val lang = scene.lang
-        val task = scene.task.ifBlank { I18n.t(lang, "testTask") }
+        val task = apart(lang, scene.task.ifBlank { I18n.t(lang, "testTask") })
         fun say(pool: String, vararg vars: Pair<String, Any>): String =
             picker.pick(linesOf(lang).pool(scene.voice, pool), mapOf<String, Any>("task" to task) + vars)
 
@@ -34,7 +34,7 @@ class Brain(private val linesOf: (Lang) -> Lines, private val picker: LinePicker
         return when (event) {
             is PetEvent.Astray -> astray(event, scene, ::say, nowMs)
             is PetEvent.Blocked -> PetMessage(
-                text = picker.pick(BLOCKED_LINES.map { I18n.t(lang, it) }, mapOf("task" to task, "target" to event.target)),
+                text = picker.pick(BLOCKED_LINES.map { I18n.t(lang, it) }, mapOf("task" to task, "target" to apart(lang, event.target))),
                 clip = "peek",
                 about = if (event.breakJustEnded) I18n.t(lang, "breakIsOver") else null,
                 answers = setOf(PetAnswer.FIVE_MINUTES, PetAnswer.JUST_ONCE),
@@ -50,15 +50,22 @@ class Brain(private val linesOf: (Lang) -> Lines, private val picker: LinePicker
                 news(say("milestone", "percent" to event.percent, "leftMin" to event.leftMin), "cheer", 5_000L)
             is PetEvent.Done -> news(say("done", "goalMin" to event.goalMin), "celebrate", 10_000L)
             PetEvent.Finished -> news(say("finished"), "celebrate", 10_000L)
-            is PetEvent.Stopped -> news(say("stopped", "focusedMin" to event.focusedMin), "wave", 7_000L)
+            is PetEvent.Stopped -> news(stopped(event, scene, task), "wave", 7_000L)
             is PetEvent.Started -> news(say("start", "minutes" to event.minutes), "cheer", 5_000L)
             PetEvent.Hello -> news(say("hello"), "wave", 7_000L)
             PetEvent.Working -> news(say("working"), "work", 7_000L)
             PetEvent.Cheer -> news(say("motivate"), "wave", 7_000L)
             PetEvent.Pat -> news(say("pat"), "pat", 4_000L)
             PetEvent.Feed -> news(say("feed"), "eat", 4_000L)
-            is PetEvent.Test -> news(say("test", "target" to event.target), "tap", 6_000L)
+            is PetEvent.Test -> news(say("test", "target" to apart(lang, event.target)), "tap", 6_000L)
         }
+    }
+
+    /** Before the first minute there is nothing to count: "those 0 min are yours" would sound like mockery. */
+    private fun stopped(event: PetEvent.Stopped, scene: Scene, task: String): String {
+        val lines = linesOf(scene.lang).pool(scene.voice, "stopped")
+        val fit = if (event.focusedMin > 0) lines else lines.filterNot { "{focusedMin}" in it }.ifEmpty { lines }
+        return picker.pick(fit, mapOf("task" to task, "focusedMin" to event.focusedMin))
     }
 
     private fun astray(
@@ -68,6 +75,7 @@ class Brain(private val linesOf: (Lang) -> Lines, private val picker: LinePicker
         nowMs: Long
     ): PetMessage {
         val soft = scene.tone == Tone.SOFT
+        val target = apart(scene.lang, event.target)
         val (pool, clip) = when {
             event.asks -> (if (event.reminders > 0) "firm" else "unsure") to "curious"
             event.reminders > 1 && !soft -> "firm" to "upset"
@@ -79,12 +87,12 @@ class Brain(private val linesOf: (Lang) -> Lines, private val picker: LinePicker
         return PetMessage(
             text = say(
                 pool,
-                arrayOf("target" to event.target, "visits" to event.visits, "focusedMin" to event.focusedMin)
+                arrayOf("target" to target, "visits" to event.visits, "focusedMin" to event.focusedMin)
             ),
             clip = clip,
             about = I18n.t(
                 scene.lang, "aboutAstray",
-                "target" to event.target, "time" to Durations.short(scene.lang, event.awaySec)
+                "target" to target, "time" to Durations.short(scene.lang, event.awaySec).replace(' ', '\u00A0')
             ),
             answers = setOf(PetAnswer.TAKE_ME_BACK, PetAnswer.FIVE_MINUTES, PetAnswer.FOR_THE_TASK, PetAnswer.ALWAYS_ALLOW),
             pkg = event.pkg,
@@ -92,6 +100,12 @@ class Brain(private val linesOf: (Lang) -> Lines, private val picker: LinePicker
             createdAtMs = nowMs
         )
     }
+
+    /**
+     * The name of an app or a task, as a thing apart from the sentence around it. In Arabic, "YouTube" would
+     * otherwise drag the number next to it along, and turn a line that begins with it around. The marks are invisible.
+     */
+    private fun apart(lang: Lang, name: String): String = if (lang.isRtl) "\u2068$name\u2069" else name
 
     companion object {
         /**
