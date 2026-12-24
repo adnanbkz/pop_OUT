@@ -2308,9 +2308,10 @@ async function internet({ note }) {
 
   // A UDP "connection" is only a note that Windows takes; the browser's log says whether anything was sent.
   const isSilent = (udp, address) => udp && silent.has(address);
-  // This list never says where a UDP socket goes (`*:*`). One that is gone at the next look is that question to
-  // Windows, caught in the act, and the two logs say if it sent anything. One that stays is waiting for others.
-  const isGone = ({ line, there, stayed }) => line.includes(' UDP ') && there === '*:*' && silent.size > 0 && !stayed;
+  // This list never says where a UDP socket goes (`*:*`). One of the first seconds that is gone at the next look
+  // is that question to Windows, caught in the act: the two logs say if it sent anything (on a person's computer,
+  // only the browser's). One that stays is waiting for others.
+  const isGone = ({ line, there, after, stayed }) => line.includes(' UDP ') && there === '*:*' && silent.size > 0 && after <= 5 && !stayed;
   check(sockets.looks > 0, 'nobody looked at the open sockets');
   for (const socket of sockets.seen.values()) {
     const { owner, line, here, there, after } = socket;

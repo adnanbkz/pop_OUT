@@ -34,12 +34,16 @@ export function bringYours(came: (id: string) => void): void {
     );
     copied.textContent = tr(ok ? 'bringCopied' : 'copyRefused');
   };
+  let coming = false;
   const bring = async () => {
     const sheet = picture.file();
     if (!sheet) {
       result.textContent = tr('importMissingImage');
       return;
     }
+    // One at a time: the name of the next one depends on this one being saved.
+    if (coming) return;
+    coming = true;
     try {
       const fromFile = sheet.name.replace(/\.[a-z0-9]+$/i, '').replace(/[-_]+/g, ' ').trim();
       const fallback = unusedName(fromFile || tr('customPetName'), await customPets());
@@ -53,6 +57,8 @@ export function bringYours(came: (id: string) => void): void {
       box.close();
     } catch (err) {
       result.textContent = importErrorText(err, lang());
+    } finally {
+      coming = false;
     }
   };
 

@@ -379,10 +379,10 @@ pub fn return_to_work() -> &'static str {
 /// its way up (somebody has just pressed its button in the taskbar) finishes that first. Minimized in the
 /// middle, a browser stayed open but far off the screen, and Windows kept that as its place for good.
 /// Then it is looked at three times, in half a second, too soon for anybody to have opened it again: what
-/// is still up is asked once more.
+/// is still up, and still shows the same, is asked once more.
 fn put_away(hwnd: HWND) {
     unsafe { ShowWindowAsync(hwnd, SW_MINIMIZE) };
-    let (window, pid) = (hwnd as isize, window_pid(hwnd));
+    let (window, pid, title) = (hwnd as isize, window_pid(hwnd), read_window_title(hwnd));
     thread::Builder::new()
         .name("pop-out-put-away".into())
         .spawn(move || {
@@ -393,7 +393,7 @@ fn put_away(hwnd: HWND) {
                     return;
                 }
                 unsafe {
-                    if IsIconic(hwnd) == 0 {
+                    if IsIconic(hwnd) == 0 && read_window_title(hwnd) == title {
                         ShowWindowAsync(hwnd, SW_MINIMIZE);
                     }
                 }

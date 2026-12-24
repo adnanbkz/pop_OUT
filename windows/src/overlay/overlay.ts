@@ -307,12 +307,13 @@ window.addEventListener('pointermove', (e) => {
     .finally(() => doOnce('land'));
 });
 window.addEventListener('pointerup', (e) => {
+  if (pressedAt) {
+    pressedAt = null;
+    if (menu.hidden) pat();
+    else void closeMenu();
+  }
   // Pressed here and let go outside the window: no "click" comes after this.
   if (!document.elementFromPoint(e.clientX, e.clientY)) handBack();
-  if (!pressedAt) return;
-  pressedAt = null;
-  if (menu.hidden) pat();
-  else void closeMenu();
 });
 stage.addEventListener('dblclick', () => tell('open-main'));
 stage.addEventListener('contextmenu', () => {

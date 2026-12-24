@@ -225,7 +225,11 @@ function bringYours(): void {
     );
     copied.textContent = tr(ok ? 'bringCopied' : 'bringNotCopied');
   };
+  let coming = false;
   const bring = async () => {
+    // One at a time: the name and the place of the next one depend on this one being saved.
+    if (coming) return;
+    coming = true;
     try {
       const sheet = picture.file();
       if (!sheet) {
@@ -251,6 +255,8 @@ function bringYours(): void {
       draw();
     } catch (err) {
       result.textContent = importErrorText(lang(), err);
+    } finally {
+      coming = false;
     }
   };
 

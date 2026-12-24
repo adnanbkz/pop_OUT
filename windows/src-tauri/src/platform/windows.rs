@@ -80,31 +80,27 @@ pub fn forget_crashes(app_id: &str) {
     let Some(data) = own_browser_data(folder("WEBVIEW2_USER_DATA_FOLDER"), folder("LOCALAPPDATA"), app_id) else {
         return;
     };
-    empty_crashes(&data.join("EBWebView"));
+    empty_crashes(&data);
 }
 
-/// What `browser` really is may be anywhere: somebody can have moved it to another disk. But a folder
-/// inside that only points to another one has somebody else's files.
-fn empty_crashes(browser: &Path) {
-    let Ok(browser) = browser.canonicalize() else {
-        return;
-    };
+/// `data` is where it really is. A folder inside that only points to another one can have somebody
+/// else's files, so nothing is deleted there.
+fn empty_crashes(data: &Path) {
     for name in ["reports", "attachments"] {
-        let folder = browser.join("Crashpad").join(name);
+        let folder = data.join("EBWebView").join("Crashpad").join(name);
         if folder.canonicalize().is_ok_and(|real| real == folder) {
             crate::storage::empty_folder(&folder);
         }
     }
 }
 
-/// Where WebView2 keeps pop_OUT's things. `moved` is WebView2's own way to use another folder, which can
-/// be for every app of this PC: without pop_OUT's name in it, the reports there may be of others. What
-/// counts is where it really is, after any ".." and any folder that only points to another.
+/// Where WebView2 keeps pop_OUT's things, if that is only pop_OUT's. `moved` is WebView2's own way to use
+/// another folder, which can be for every app of this PC: without pop_OUT's name in it, the reports there
+/// may be of others. What counts is where it really is, after any ".." and any folder that only points to
+/// another.
 fn own_browser_data(moved: Option<PathBuf>, local: Option<PathBuf>, app_id: &str) -> Option<PathBuf> {
-    match moved {
-        Some(dir) => dir.canonicalize().ok().filter(|dir| dir.components().any(|part| part.as_os_str() == app_id)),
-        None => local.map(|local| local.join(app_id)),
-    }
+    let dir = moved.or_else(|| local.map(|local| local.join(app_id)))?;
+    dir.canonicalize().ok().filter(|dir| dir.components().any(|part| part.as_os_str() == app_id))
 }
 
 pub fn on_run_event(_app: &tauri::AppHandle, _event: &tauri::RunEvent) {}
@@ -211,8 +207,6 @@ mod tests {
     #[test]
     fn only_a_folder_of_pop_out_is_emptied() {
         let id = "io.github.adnanbkz.popout";
-        let of = |moved: Option<PathBuf>| own_browser_data(moved, Some(r"C:\Local".into()), id);
-        assert_eq!(of(None), Some(Path::new(r"C:\Local").join(id)));
         assert_eq!(own_browser_data(None, None, id), None);
 
         let dir = std::env::temp_dir().join(format!("pop_out_browser_{}", std::process::id()));
@@ -220,6 +214,9 @@ mod tests {
         for folder in [&ours, &other] {
             std::fs::create_dir_all(folder).unwrap();
         }
+        let of = |moved: Option<PathBuf>| own_browser_data(moved, Some(dir.clone()), id);
+        assert_eq!(of(None), ours.canonicalize().ok());
+        assert_eq!(own_browser_data(None, Some(dir.join("not there")), id), None);
         assert_eq!(of(Some(ours.clone())), ours.canonicalize().ok());
         for not_ours in [&dir, &other, &ours.join("..").join(format!("{id}.other")), &dir.join("not there").join(id)] {
             assert_eq!(of(Some(not_ours.clone())), None, "{not_ours:?}");
@@ -230,22 +227,42 @@ mod tests {
     #[test]
     fn a_folder_that_points_to_another_one_is_not_emptied() {
         let dir = std::env::temp_dir().join(format!("pop_out_crashes_{}", std::process::id()));
-        let (kept, crashpad) = (dir.join("photos"), dir.join("EBWebView").join("Crashpad"));
-        for folder in [&kept, &crashpad.join("attachments")] {
-            std::fs::create_dir_all(folder).unwrap();
+        let id = "io.github.adnanbkz.popout";
+        // The other one has the same folders: it can be of another app that is made in the same way.
+        let (ours, other) = (dir.join("moved here").join(id), dir.join("other app"));
+        let crashes = |data: &Path, name: &str| data.join("EBWebView").join("Crashpad").join(name);
+        for folder in [crashes(&ours, "attachments"), crashes(&other, "reports"), crashes(&other, "attachments")] {
+            std::fs::create_dir_all(&folder).unwrap();
             std::fs::write(folder.join("one"), "a task").unwrap();
         }
         let points_to = |link: &Path, folder: &Path| {
             let made = std::process::Command::new("cmd").args(["/C", "mklink", "/J"]).args([link, folder]).output().unwrap();
             assert!(made.status.success(), "{made:?}");
         };
-        points_to(&crashpad.join("reports"), &kept);
-        // The whole folder of the browser can live somewhere else: what is inside is still its own.
-        let moved = dir.join("moved");
-        points_to(&moved, &dir.join("EBWebView"));
-        empty_crashes(&moved);
-        assert!(kept.join("one").exists(), "somebody else's");
-        assert!(!crashpad.join("attachments").join("one").exists(), "its own");
+        let empty = |local: &Path| own_browser_data(None, Some(local.to_path_buf()), id).map(|data| empty_crashes(&data));
+        let kept = |why: &str| {
+            for name in ["reports", "attachments"] {
+                assert!(crashes(&other, name).join("one").exists(), "{why}: somebody else's {name}");
+            }
+        };
+        points_to(&crashes(&ours, "reports"), &crashes(&other, "reports"));
+        // The whole folder of pop_OUT can live on another disk: what is inside is still its own.
+        let local = dir.join("local");
+        std::fs::create_dir_all(&local).unwrap();
+        points_to(&local.join(id), &ours);
+        assert_eq!(empty(&local), Some(()));
+        kept("the folder of the reports");
+        assert!(!crashes(&ours, "attachments").join("one").exists(), "its own");
+
+        let (browser, whole) = (dir.join("browser"), dir.join("whole"));
+        std::fs::create_dir_all(browser.join(id)).unwrap();
+        points_to(&browser.join(id).join("EBWebView"), &other.join("EBWebView"));
+        assert_eq!(empty(&browser), Some(()));
+        kept("the folder of the browser");
+        std::fs::create_dir_all(&whole).unwrap();
+        points_to(&whole.join(id), &other);
+        assert_eq!(empty(&whole), None);
+        kept("the whole folder");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
