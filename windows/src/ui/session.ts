@@ -25,6 +25,7 @@ import {
   setTaskDone,
   shortTask,
   teachPreset,
+  withoutMissingPresets,
 } from '../../../crates/popout-wasm/core.ts';
 import {
   enforceWindowShield,
@@ -101,7 +102,9 @@ export async function bankSession(s: Session, completed: boolean, at: number): P
   if (s.taskId) {
     const day = localDateKey(at);
     const [all, today] = [focusForHistoryMs(s, completed), focusOnDayMs(s, completed, day)];
-    state.tasks = creditTask(state.tasks ?? [], s.taskId, all, s.presetId, s.goalMin, day, today);
+    const tasks = creditTask(state.tasks ?? [], s.taskId, all, s.presetId, s.goalMin, day, today);
+    // A profile deleted meanwhile must not come back on its task: its id holds its name.
+    state.tasks = withoutMissingPresets({ ...state, tasks }, state.settings.presets).tasks;
   }
   // Saved together with the diary, so a crash before the file is cleared can't count it twice.
   state.lastBankedSessionStart = s.startedAt;
@@ -238,11 +241,14 @@ export interface Start {
   goalMin: number;
 }
 
-export async function startSession({ task, presetId, goalMin }: Start): Promise<void> {
+export async function startSession({ task, presetId: wanted, goalMin }: Start): Promise<void> {
   // Not while a session runs or Windows is still being asked about the network block.
   if (shieldBusy() || running()) return;
   const now = Date.now();
   const { state } = app;
+  const { presets } = state.settings;
+  // "Almost" can come after the profile was deleted. Then it is the first one, as on the home page.
+  const presetId = (presets.find((p) => p.id === wanted) ?? presets[0]).id;
   const forgetting = dropOldTasks();
   const added = addTask(state.tasks ?? [], { id: newId(), text: task }, today());
   if (added) state.tasks = added.tasks;

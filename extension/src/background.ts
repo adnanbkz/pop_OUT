@@ -16,6 +16,7 @@ import {
   bank,
   endDetour,
   forgetSites,
+  idleAfterMs,
   isWorkUrl,
   newSession,
   nudgeStep,
@@ -63,12 +64,12 @@ const commandsApi = chrome.commands as typeof chrome.commands | undefined;
 
 // ---------- what is the user looking at right now? ----------
 
-const idleSeconds = (settings: Settings) => Math.max(15, Math.round(settings.idleMinutes * 60));
+const idleSeconds = (settings: Settings, session: Session | null) => Math.round(idleAfterMs(session, settings.idleMinutes) / 1000);
 
-async function readContext(settings: Settings): Promise<Context> {
+async function readContext(settings: Settings, session: Session | null): Promise<Context> {
   const [win, idleState] = await Promise.all([
     windowsApi?.getLastFocused({ populate: false }).catch(() => undefined),
-    idleApi?.queryState(idleSeconds(settings)).catch(() => 'active' as const),
+    idleApi?.queryState(idleSeconds(settings, session)).catch(() => 'active' as const),
   ]);
   const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
   return {
@@ -81,16 +82,20 @@ async function readContext(settings: Settings): Promise<Context> {
 }
 
 /**
- * Tell the browser when to report "idle", so the idle event arrives exactly when the
- * user's setting says (the default is 60 s, which didn't match the setting).
+ * Tell the browser when to report "idle", so the event arrives exactly when this session counts somebody
+ * as away (the browser's own 60 s didn't match). It stays like that when the session ends: nothing looks
+ * at it until the next one, which sets its own.
  */
-function syncIdleInterval(settings: Settings): void {
+function syncIdleInterval(settings: Settings, session: Session | null): void {
   try {
-    idleApi?.setDetectionInterval?.(idleSeconds(settings));
+    idleApi?.setDetectionInterval?.(idleSeconds(settings, session));
   } catch {
     // Not supported here: queryState still uses the right threshold on each check.
   }
 }
+
+/** The same, from what is saved. In the queue, so it never reads the session before a new one is there. */
+const syncIdle = () => enqueue(async () => syncIdleInterval(await getSettings(), await getSession()));
 
 // ---------- the core: called on every event ----------
 
@@ -133,7 +138,7 @@ async function evaluateNow(opts: EvalOptions = {}): Promise<void> {
 
   const start = structuredClone(stored);
   opts.change?.(start, now);
-  const ctx = await readContext(settings);
+  const ctx = await readContext(settings, stored);
   let { session, pops } = step(start, settings, ctx, now);
   if (opts.rang === 'nudge' || opts.rang === 'pause-reminder') {
     const said = opts.rang === 'nudge' ? nudgeStep(session, now, settings.tone) : remindStep(session, now);
@@ -203,7 +208,10 @@ async function record(session: Session, now: number): Promise<void> {
     if (session.taskId && focusedMs > 0) {
       const today = dayKey(now);
       const dayMs = minutesByDay(session, now)[today];
-      await saveTasks(creditTask(await getTasks(), session.taskId, focusedMs, session.presetId, session.goalMin, today, dayMs));
+      const tasks = creditTask(await getTasks(), session.taskId, focusedMs, session.presetId, session.goalMin, today, dayMs);
+      // A profile deleted during the session must not come back on its task: its id holds its name.
+      const isLeft = (await getSettings()).presets.some((p) => p.id === session.presetId);
+      await saveTasks(isLeft ? tasks : forgetProfile(tasks, session.presetId));
     }
   } catch {
     // Storage full (imported pets can fill it): the diary misses a session, but the goal and Stop
@@ -431,7 +439,7 @@ async function start(cmd: Pick<Extract<Command, { type: 'start' }>, 'task' | 'pr
     if (added.tasks !== tasks) await saveTasks(added.tasks).catch(() => undefined);
   }
   await saveSession(session);
-  syncIdleInterval(settings);
+  syncIdleInterval(settings, session);
   await evaluateNow({ resetAlarms: true });
 }
 
@@ -489,8 +497,9 @@ async function handleNow(cmd: Answer, sender: chrome.runtime.MessageSender = {})
       break;
     case 'test-pop': {
       const settings = await getSettings();
-      const ctx = await readContext(settings);
-      const task = (await getSession())?.task ?? t(settings.lang, 'testTask');
+      const session = await getSession();
+      const ctx = await readContext(settings, session);
+      const task = session?.task ?? t(settings.lang, 'testTask');
       await pop(settings, ctx, { kind: 'test', site: hostOf(ctx.url) || 'youtube.com', task }, { allowHost: 'youtube.com' });
       break;
     }
@@ -625,12 +634,12 @@ chrome.alarms.onAlarm.addListener(({ name }) => {
 });
 
 chrome.runtime.onStartup.addListener(() => {
-  void getSettings().then(syncIdleInterval);
+  void syncIdle();
   void enqueue(startupNow);
 });
 
 chrome.runtime.onInstalled.addListener((details) => {
-  void getSettings().then(syncIdleInterval);
+  void syncIdle();
   if (details.reason === 'install') {
     void setNote('look', LOOK);
     void chrome.runtime.openOptionsPage();
@@ -641,7 +650,7 @@ chrome.runtime.onInstalled.addListener((details) => {
 
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== 'local' || !changes.settings) return;
-  void getSettings().then(syncIdleInterval);
+  void syncIdle();
   void evaluate(); // a preset edit can change what counts right now
 });
 

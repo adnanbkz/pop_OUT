@@ -168,6 +168,12 @@ const forgotten = [
   ['in a short session people count as away sooner', [
     start(1), pause(0), look(away('code', 60), 15 * MINUTE, 'normal', nothing), look(away('code', 59), 15 * MINUTE, 'normal', reminder),
   ]],
+  // The length of the session, the minutes chosen, and after how many somebody is away.
+  ['away after the minutes chosen, or half the session if that is less, and never before one minute',
+    [[25, 5, 5], [10, 5, 5], [9, 5, 4.5], [5, 5, 2.5], [5, 2, 2], [2, 5, 1], [1, 5, 1], [60, 60, 30], [600, 60, 60], [25, 0, 1]].map(
+      ([goalMin, idleMinutes, minutes]) => call('idleThresholdMs', [{ goalMin }, { idleMinutes }], { want: minutes * MINUTE }),
+    ),
+  ],
 ];
 
 const tones = [

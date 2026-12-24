@@ -95,6 +95,16 @@ export interface SessionRules extends PresetRules {
   allowed?: string[];
 }
 
+/**
+ * Without input for this long, nobody is there: the minutes chosen, but never more than half the session,
+ * or a short one could reach its goal with an empty chair. As in the rules of the desktop app; Android
+ * doesn't have it, because a phone only says when its screen goes off.
+ */
+export function idleAfterMs(session: Pick<Session, 'goalMin'> | null, idleMinutes: number): number {
+  const chosen = Math.max(1, idleMinutes) * 60_000;
+  return session ? Math.min(chosen, Math.max(60_000, session.goalMin * 30_000)) : chosen;
+}
+
 /** What a page is for this session: work, a distraction, or on neither list (undefined). */
 function listed(url: string, rules: SessionRules): 'work' | 'distraction' | undefined {
   if (matchesAny(url, rules.allowed ?? [])) return 'work';

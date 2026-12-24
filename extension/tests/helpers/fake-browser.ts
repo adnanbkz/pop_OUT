@@ -117,6 +117,8 @@ export class FakeBrowser {
     /** Messages sent to tabs that aren't a pop-up, e.g. the keyboard shortcut. */
     tabMessages: [] as { tabId: number; msg: unknown }[],
     idleIntervals: [] as number[],
+    /** The seconds without input that each question about it asked for. */
+    idleAsked: [] as number[],
     optionsOpened: 0,
     /** Tabs and windows the background brought to the front. */
     activated: [] as number[],
@@ -217,7 +219,10 @@ export class FakeBrowser {
         onFocusChanged: fakeEvent(),
       },
       idle: {
-        queryState: async () => self.idleState,
+        queryState: async (seconds: number) => {
+          self.log.idleAsked.push(seconds);
+          return self.idleState;
+        },
         setDetectionInterval: (seconds: number) => void self.log.idleIntervals.push(seconds),
         onStateChanged: fakeEvent(),
       },
