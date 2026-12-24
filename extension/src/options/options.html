@@ -1,98 +1,19 @@
 <!doctype html>
-<html>
+<html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>pop_OUT</title>
+  <link rel="icon" href="../icons/icon-32.png" />
+  <link rel="stylesheet" href="../retro.css" />
   <link rel="stylesheet" href="options.css" />
 </head>
 <body>
-  <main>
-    <header>
-      <div id="heroPet"></div>
-      <div>
-        <h1>pop_OUT</h1>
-        <p class="muted" data-i18n="privacy"></p>
-      </div>
-    </header>
-
-    <!-- First run: what to do before the first session. Hidden for good once dismissed. -->
-    <section id="welcome" class="welcome" hidden>
-      <h2 data-i18n="welcomeTitle"></h2>
-      <ol>
-        <li data-i18n="welcomePin"></li>
-        <li data-i18n="welcomePresets"></li>
-        <li><span data-i18n="welcomeTest"></span> <button id="welcomeTest" class="ghost" data-i18n="testPop"></button></li>
-        <li data-i18n="welcomeStart"></li>
-      </ol>
-      <button id="welcomeDone" class="primary" data-i18n="welcomeDone"></button>
-    </section>
-
-    <section>
-      <!-- tabindex -1: focusable by script only, for when the welcome card closes. -->
-      <h2 id="generalTitle" tabindex="-1" data-i18n="general"></h2>
-      <label class="inline"><span data-i18n="language"></span>
-        <select id="lang"></select>
-      </label>
-      <label class="inline"><span data-i18n="graceSeconds"></span>
-        <input id="grace" type="number" min="30" max="600" step="5" />
-      </label>
-      <label class="inline"><span data-i18n="idleMinutes"></span>
-        <input id="idle" type="number" min="1" max="60" />
-      </label>
-      <button id="testPop" class="ghost" data-i18n="testPop"></button>
-      <div id="shortcuts" hidden>
-        <h3 data-i18n="shortcutsTitle"></h3>
-        <dl id="shortcutList" class="shortcuts"></dl>
-        <p id="shortcutUnset" class="warn" data-i18n="shortcutUnsetHelp" hidden></p>
-        <p class="muted" data-i18n="shortcutEsc"></p>
-        <button id="changeShortcuts" class="ghost" data-i18n="changeShortcuts" hidden></button>
-        <p id="shortcutsHint" class="muted" data-i18n="shortcutsFirefoxHint" hidden></p>
-      </div>
-      <p id="incognitoTip" class="warn" hidden></p>
-      <p class="muted totals"><span data-i18n="totalsHelp"></span>
-        <button id="clearTotals" class="ghost" data-i18n="clearTotals"></button>
-        <span id="totalsCleared" class="ok" hidden data-i18n="totalsCleared"></span></p>
-    </section>
-
-    <section>
-      <h2 data-i18n="presets"></h2>
-      <p class="muted" data-i18n="presetSitesHelp"></p>
-      <div id="presets"></div>
-      <div class="buttons">
-        <button id="addPreset" class="ghost" data-i18n="addPreset"></button>
-        <span id="savedMsg" class="ok" hidden data-i18n="saved"></span>
-        <span id="presetError" class="warn" hidden data-i18n="needOnePreset"></span>
-      </div>
-    </section>
-
-    <section>
-      <h2 data-i18n="pets"></h2>
-      <div id="petStyles" class="chips" role="group" data-i18n-label="petStyleLabel"></div>
-      <div id="pets" class="pets"></div>
-
-      <h3 data-i18n="promptTitle"></h3>
-      <p class="muted" data-i18n="promptHelp"></p>
-      <label><span data-i18n="promptName"></span><input id="petName" maxlength="30" value="Mochi" dir="auto" /></label>
-      <label><span data-i18n="promptDesc"></span>
-        <textarea id="petDesc" rows="2" dir="auto" data-i18n-placeholder="promptDescPlaceholder"></textarea></label>
-      <div class="buttons"><button id="copyPrompt" class="primary" data-i18n="copyPrompt"></button>
-        <span id="copiedMsg" class="ok" hidden data-i18n="copied"></span></div>
-      <!-- The prompt is always English (image AIs follow it best), so it reads left to right. -->
-      <pre id="promptPreview" lang="en" dir="ltr"></pre>
-
-      <h3 data-i18n="importPet"></h3>
-      <p class="muted" data-i18n="importHelp"></p>
-      <div class="buttons files">
-        <label><span data-i18n="petSheetFile"></span>
-          <input id="petSheet" type="file" accept="image/png,image/webp" /></label>
-        <label><span data-i18n="petJsonFile"></span>
-          <input id="petJson" type="file" accept=".json,application/json" /></label>
-        <button id="importBtn" class="primary" data-i18n="importBtn"></button>
-      </div>
-      <p id="importMsg" class="muted"></p>
-    </section>
-  </main>
+  <div class="app">
+    <header id="bar" class="bar"></header>
+    <div id="strips" class="strips"></div>
+    <main id="view"></main>
+  </div>
   <script src="options.js"></script>
 </body>
 </html>

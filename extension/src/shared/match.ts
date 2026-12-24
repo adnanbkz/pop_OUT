@@ -68,7 +68,7 @@ function portOf(u: URL): string {
 /**
  * "github.com" matches github.com and any subdomain (gist.github.com), on any port.
  * "localhost:3000" only matches that port.
- * "docs.google.com/document" also requires the path to start with /document.
+ * "docs.google.com/document" also requires the path to be /document or something inside it.
  * "file:///Users/me/Study" (stored as "/users/me/study") matches local files in that folder.
  */
 export function matchesPattern(url: string, pattern: string): boolean {
@@ -89,11 +89,28 @@ export function matchesPattern(url: string, pattern: string): boolean {
   if (!hostOk) return false;
   if (split.port && Number(split.port) !== Number(portOf(u))) return false;
   if (!pPath) return true;
-  return decodePath(u.pathname).toLowerCase().startsWith(pPath);
+  // The whole of each part has to match: "/@mycourse" is not "/@mycourse2".
+  const path = decodePath(u.pathname).toLowerCase();
+  return path === pPath || path.startsWith(`${pPath}/`);
 }
 
 export function matchesAny(url: string, patterns: string[]): boolean {
   return patterns.some((p) => matchesPattern(url, p));
+}
+
+/**
+ * How exact the best entry of a list is for this page: its length, or 0 when none matches. When a
+ * page is on both lists the more exact entry wins, so "youtube.com" can distract while
+ * "youtube.com/@mycourse" goes with the task.
+ */
+export function bestMatch(url: string, patterns: string[]): number {
+  return Math.max(0, ...patterns.filter((p) => matchesPattern(url, p)).map((p) => normalizePattern(p).length));
+}
+
+/** "youtube.com" covers "youtube.com/shorts" and "m.youtube.com": every page of the second is of the first. */
+export function covers(pattern: string, other: string): boolean {
+  const p = normalizePattern(other);
+  return matchesPattern(p.startsWith('/') ? `file://${p}` : `https://${p}`, pattern);
 }
 
 /**

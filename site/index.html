@@ -1,27 +1,24 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" dir="ltr" data-theme="paper">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>pop_OUT — A living focus pet, now on your screen</title>
-  <meta name="description" content="Name your task, pick the apps and sites that count, and your pet pops out when you drift. pop_OUT is free, open source and 100% offline. Public beta for Windows, Linux and Chrome/Firefox; Android and iOS coming soon." />
-  <!-- Light or dark, following the system setting (styles.css has both palettes). -->
+  <title>pop_OUT: a pixel pet that keeps you on your task</title>
+  <meta name="description" content="Write down your task and pick the apps and sites that go with it. If you wander off, your pet comes to get you. Free, open source and 100% offline. Public beta for Windows, Linux, macOS and Chrome/Firefox; Android and iOS coming soon." />
   <meta name="color-scheme" content="light dark" />
-  <meta name="theme-color" content="#fff4e8" media="(prefers-color-scheme: light)" />
-  <meta name="theme-color" content="#17130f" media="(prefers-color-scheme: dark)" />
-  <!-- Link previews (chat apps, social sites) and search engines. These are plain text for whoever
-       reads the page: the page itself loads nothing from these addresses. The image is rendered from
-       the hero by site/tests/make-share-images.mjs. -->
+  <meta name="theme-color" content="#4a2a3f" />
+  <!-- For link previews and search engines. It is only text: the page loads nothing from these
+       addresses. site/tests/make-share-images.mjs draws the picture. -->
   <link rel="canonical" href="https://adnanbkz.github.io/pop_OUT/" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="pop_OUT" />
   <meta property="og:url" content="https://adnanbkz.github.io/pop_OUT/" />
-  <meta property="og:title" content="pop_OUT — A living focus pet, now on your screen" />
-  <meta property="og:description" content="Name your task, pick the apps and sites that count, and your pet pops out when you drift. pop_OUT is free, open source and 100% offline. Public beta for Windows, Linux and Chrome/Firefox; Android and iOS coming soon." />
+  <meta property="og:title" content="pop_OUT: a pixel pet that keeps you on your task" />
+  <meta property="og:description" content="Write down your task and pick the apps and sites that go with it. If you wander off, your pet comes to get you. Free, open source and 100% offline. Public beta for Windows, Linux, macOS and Chrome/Firefox; Android and iOS coming soon." />
   <meta property="og:image" content="https://adnanbkz.github.io/pop_OUT/assets/og-image.jpg" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
-  <meta property="og:image:alt" content="pop_OUT's pet Pip popping out on a desktop to ask: Hey! YouTube? Back to work?" />
+  <meta property="og:image:alt" content="Mofle, a peach hamster in pixels, waiting on the rug of its study" />
   <meta property="og:locale" content="en_US" />
   <meta name="twitter:card" content="summary_large_image" />
   <script type="application/ld+json">
@@ -29,563 +26,337 @@
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
     "name": "pop_OUT",
-    "description": "Name your task, pick the apps and sites that count, and your pet pops out when you drift. pop_OUT is free, open source and 100% offline. Public beta for Windows, Linux and Chrome/Firefox; Android and iOS coming soon.",
+    "description": "Write down your task and pick the apps and sites that go with it. If you wander off, your pet comes to get you. Free, open source and 100% offline. Public beta for Windows, Linux, macOS and Chrome/Firefox; Android and iOS coming soon.",
     "url": "https://adnanbkz.github.io/pop_OUT/",
     "image": "https://adnanbkz.github.io/pop_OUT/assets/og-image.jpg",
     "applicationCategory": "ProductivityApplication",
-    "operatingSystem": "Windows, Linux, Chrome, Firefox",
+    "operatingSystem": "Windows, Linux, macOS, Chrome, Firefox",
     "isAccessibleForFree": true,
-    "offers": {
-      "@type": "Offer",
-      "price": "0",
-      "priceCurrency": "USD"
-    },
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
     "license": "https://opensource.org/licenses/MIT",
     "sameAs": "https://github.com/adnanbkz/pop_OUT",
-    "inLanguage": [
-      "en",
-      "es",
-      "zh",
-      "ar",
-      "fr"
-    ]
+    "inLanguage": ["en", "es", "zh", "ar", "fr"]
   }
   </script>
   <link rel="icon" type="image/png" href="assets/icon.png" />
   <link rel="apple-touch-icon" href="assets/icon-180.png" />
+  <!-- With a dark system the page starts in the attic, before anything is drawn. "is-far" keeps the
+       picture with all the faces (86 KB) for when the shelf comes near: shelf.js takes it off. -->
+  <script>
+    document.documentElement.classList.add('is-far');
+    if (matchMedia('(prefers-color-scheme: dark)').matches) document.documentElement.dataset.theme = 'obsidian';
+  </script>
+  <link rel="stylesheet" href="../design/retro.css" />
   <link rel="stylesheet" href="styles.css" />
-  <!-- Without JavaScript nothing adds .shelf-ready (styles.css), so the shelf's pets load right away. -->
-  <noscript><style>.shelf-sprite { background-image: var(--sheet); }</style></noscript>
-  <!-- The hero pet's sheet is set from CSS, so the browser would find it late; ask for it right away. -->
-  <link rel="preload" as="image" type="image/webp" href="assets/pets/pip/sprites.webp" fetchpriority="high" />
+  <!-- The script puts Mofle on the page, so the browser would find its picture late. -->
+  <link rel="preload" as="image" href="../pets/atlas/mofle.png" />
+  <noscript><style>.pet:not(#privacyPet) { background: url("../pets/atlas/mofle.png") 0 0 / 1000% auto; }</style></noscript>
 </head>
 <body>
-  <!-- Frosted Sticky Header (Alcove-style zero harsh border) -->
-  <header class="navbar" id="navbar">
-    <div class="container nav-inner">
-      <!-- No aria-label: screen readers read the visible name, version and "beta", like everyone else. -->
-      <a href="#top" class="nav-brand">
-        <span class="brand-squircle">
-          <img src="assets/icon.png" alt="" width="24" height="24" />
-        </span>
-        <span class="nav-brand-name">pop_OUT</span>
-        <!-- The version lives only in the HTML (here and in the hero badge); translations add just the
-             word "beta". The release check (.github/scripts/check-versions.mjs) reads the version-pill span. -->
-        <span class="beta-pill"><span class="version-pill">v0.3</span> <span data-i18n="betaWord">beta</span></span>
-      </a>
-
-      <div class="nav-right">
-        <nav class="nav-links" id="navLinks" aria-label="Primary navigation" data-i18n-label="labelNav">
-          <a href="#pets" class="nav-link" data-i18n="navPets">Pets</a>
-          <a href="https://github.com/adnanbkz/pop_OUT" target="_blank" rel="noopener noreferrer" class="nav-link">GitHub</a>
-        </nav>
-
-        <div class="lang-switcher" role="group" aria-label="Language" data-i18n-label="labelLang">
-          <!-- Each button is named in its own language, so a screen reader says "Español", not "ES". -->
-          <button type="button" class="lang-btn active" data-lang="en" lang="en" aria-label="English" aria-pressed="true">EN</button>
-          <button type="button" class="lang-btn" data-lang="es" lang="es" aria-label="Español" aria-pressed="false">ES</button>
-          <button type="button" class="lang-btn" data-lang="zh" lang="zh" aria-label="中文" aria-pressed="false">中</button>
-          <button type="button" class="lang-btn" data-lang="ar" lang="ar" aria-label="العربية" aria-pressed="false">ع</button>
-          <button type="button" class="lang-btn" data-lang="fr" lang="fr" aria-label="Français" aria-pressed="false">FR</button>
-        </div>
-
-        <a href="#download" class="nav-cta" data-i18n="navDownload">Download</a>
-      </div>
+  <header class="bar site-bar" id="navbar">
+    <a href="#top" class="nav-brand">
+      <span class="logo">pop<b>_</b>OUT</span>
+      <!-- The version is written here and in the hero, nowhere else: the release check reads this one. -->
+      <span class="beta-pill"><span class="version-pill">v0.4</span> <span data-i18n="betaWord">beta</span></span>
+    </a>
+    <nav class="nav-links" aria-label="Main menu" data-i18n-label="labelNav">
+      <a class="nav-link" href="#pets" data-i18n="navPets">Pets</a>
+      <a class="nav-link" href="#places" data-i18n="navPlaces">Places</a>
+      <a class="nav-link" href="https://github.com/adnanbkz/pop_OUT" target="_blank" rel="noopener noreferrer">GitHub</a>
+    </nav>
+    <div class="langs" role="group" aria-label="Language" data-i18n-label="labelLang">
+      <button type="button" class="lang-btn" data-lang="en" lang="en" aria-label="English" aria-pressed="true">EN</button>
+      <button type="button" class="lang-btn" data-lang="es" lang="es" aria-label="Español" aria-pressed="false">ES</button>
+      <button type="button" class="lang-btn" data-lang="zh" lang="zh" aria-label="中文" aria-pressed="false">中</button>
+      <button type="button" class="lang-btn" data-lang="ar" lang="ar" aria-label="العربية" aria-pressed="false">ع</button>
+      <button type="button" class="lang-btn" data-lang="fr" lang="fr" aria-label="Français" aria-pressed="false">FR</button>
     </div>
+    <a href="#download" class="btn main tiny nav-cta" data-i18n="navDownload">Download</a>
   </header>
 
   <main id="top">
-    <!-- ==================== 1. EDITORIAL HERO + LIVE INTERACTIVE DESKTOP ==================== -->
-    <section class="hero">
-      <div class="container hero-inner">
-        <h1 class="hero-title" id="heroTitle">
-          A living focus pet.<br />Now on your <span class="marker">screen</span>
-        </h1>
-        <p class="hero-sub" data-i18n="heroSub">Name your task and pick the apps and sites that count. The timer only runs there. Drift away and your pet pops out to bring you back.</p>
-
+    <section class="hero place">
+      <div class="hero-text in">
+        <h1 id="heroTitle" data-i18n="heroTitle">A pet that keeps you on your task</h1>
+        <p class="hero-sub" data-i18n="heroSub">Write down what you’re going to do and pick the apps and sites that go with it. If you wander off, the clock stops and your pet comes to get you.</p>
         <div class="hero-actions">
-          <a href="#download" class="pill-btn pill-primary">
-            <svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3v10m0 0-3.8-3.8M10 13l3.8-3.8M4 16h12"/></svg>
-            <span data-i18n="heroCtaDownload">Download Free</span>
+          <a class="btn main big" href="#download" id="heroDownload">Download</a>
+          <a class="btn big" href="#try" data-i18n="heroTry">Try it here</a>
+        </div>
+        <p class="hero-trust"><span data-i18n="heroFree">Free and open source</span> · <span data-i18n="heroOffline">100% offline</span><span class="hero-beta"> · <span class="hero-version">v0.4</span> <span data-i18n="betaWord">beta</span></span></p>
+      </div>
+      <div class="hero-pet">
+        <p class="bubble pop" id="heroBubble"><span id="heroSays">Oh good, you’re here! What’s the one thing we do first?</span><i></i></p>
+        <button type="button" class="pet-btn" id="heroPet" aria-label="Pet Mofle" data-i18n-label="labelPat"><span class="pet"></span></button>
+      </div>
+    </section>
+
+    <section class="band" id="try">
+      <div class="in">
+        <div class="lead">
+          <h2 class="section-title" data-i18n="tryTitle">Wander off and see</h2>
+          <p data-i18n="trySub">Say this is your screen. Mofle keeps you company while you write. Now open the Videos tab.</p>
+        </div>
+        <!-- The screen is always laid out from left to right, like the pet's walks; scene.js turns
+             only its texts around for Arabic (data-turn). -->
+        <div class="stage place" id="desktopStage" dir="ltr" role="group" aria-label="An example screen" data-i18n-label="labelScreen">
+          <div class="clock" id="simClock">
+            <p id="simStatus" data-turn>On the task</p>
+            <p class="num" id="simTimer">24:58</p>
+            <p class="small" id="simOf" data-turn>left of 25 min</p>
+            <div class="meter" id="simMeter" aria-hidden="true"><i></i></div>
+          </div>
+          <div class="win box raised" id="simWindow" data-tab="work">
+            <div class="win-tabs" role="group" aria-label="Tabs of the example window" data-i18n-label="labelTabs">
+              <button type="button" class="tab" data-open="work" aria-pressed="true" data-turn><span class="i" style="--n: 21" aria-hidden="true"></span><span class="cut" data-i18n="task">Write the report</span></button>
+              <button type="button" class="tab" data-open="videos" aria-pressed="false" data-turn><span class="i" style="--n: 5" aria-hidden="true"></span><span class="cut" data-i18n="videos">Videos</span></button>
+            </div>
+            <div class="win-page paper-page" data-page="work" data-turn>
+              <p class="page-title" data-i18n="task">Write the report</p>
+              <div class="written" id="simWritten" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+            </div>
+            <div class="win-page video-page" data-page="videos" data-turn hidden>
+              <div class="video" aria-hidden="true"><span class="face-pic" style="--at: 2"></span><span class="i big" style="--n: 8"></span></div>
+              <p class="cut" data-i18n="videoTitle">10 hours of cats knocking over cups</p>
+              <p class="cut small muted" data-i18n="videoMeta">4.8M views · Autoplay</p>
+            </div>
+          </div>
+          <div class="walker" id="desktopPet">
+            <div class="bubble pop" id="petBubble" hidden>
+              <p id="petBubbleText" data-turn></p>
+              <div class="answers" id="petBubbleActions">
+                <button type="button" class="btn main tiny" id="bubbleBackBtn" data-turn data-i18n="takeBack">Take me back</button>
+                <button type="button" class="btn tiny" id="bubbleBreakBtn" data-turn data-i18n="giveMe5">Give me 5 min</button>
+                <button type="button" class="btn tiny" id="bubbleWorkBtn" data-turn data-i18n="itIsWork">It’s for the task</button>
+              </div>
+              <i></i>
+            </div>
+            <button type="button" class="pet-btn" id="desktopPetBtn" aria-label="Pet Mofle, or drag it to another spot" data-i18n-label="labelDrag"><span class="pet"></span></button>
+          </div>
+        </div>
+        <div class="under-stage">
+          <fieldset class="chips-row">
+            <legend data-i18n="blockLabel">When I open a distraction</legend>
+            <label class="chip"><input type="radio" name="block" value="nudge" checked /><span data-i18n="blockNudge">Just tell me</span></label>
+            <label class="chip"><input type="radio" name="block" value="shield" /><span data-i18n="blockShield">Put it away</span></label>
+          </fieldset>
+          <button type="button" class="btn" id="simSkip" data-i18n="skip">Skip to the end</button>
+        </div>
+        <p class="aside" data-i18n="tryNote">On Windows and on a Mac the pet lives on your desktop, and it can put the window away for you. On Linux that depends on the desktop you use. In the browser the pet pops up on the page.</p>
+        <div class="sr" id="simAnnouncer" role="status"></div>
+      </div>
+    </section>
+
+    <section class="band well-band" id="day">
+      <div class="in day">
+        <div class="day-text">
+          <h2 class="section-title" data-i18n="dayTitle">It asks if you finished</h2>
+          <p data-i18n="daySub">Keep a short list for today and start with one thing. When the time is up, your pet asks how it went.</p>
+          <figure class="diary">
+            <h3 data-i18n="diaryTitle">A week in jars</h3>
+            <p data-i18n="diarySub">The diary keeps minutes, tasks and app names. Never what you write or what you read.</p>
+            <div class="week" id="dayWeek" role="img" aria-label="Example week, in focused minutes"></div>
+            <figcaption class="small muted" data-i18n="diaryNote">An example week. Each block is 10 min.</figcaption>
+          </figure>
+        </div>
+        <div class="app-win">
+          <div class="bar app-bar" aria-hidden="true"><span class="logo">pop<b>_</b>OUT</span><span class="i" style="--n: 11"></span><span class="i" style="--n: 14"></span><span class="i" style="--n: 10"></span></div>
+          <div class="place day-place">
+            <div class="note" id="dayNote"><h3 data-i18n="today">Today</h3><ul id="dayList"></ul></div>
+            <div class="clock" id="dayClock" hidden><p class="cut" id="dayTask"></p><p class="num" id="dayTimer">25:00</p><div class="meter" aria-hidden="true"><i></i></div></div>
+            <div class="day-pet">
+              <p class="bubble pop" id="dayBubble" role="status" hidden><span id="daySays"></span><i></i></p>
+              <span class="pet" id="dayPet"></span>
+            </div>
+          </div>
+          <form class="panel" id="dayForm">
+            <div class="field big"><input id="dayInput" type="text" maxlength="60" autocomplete="off" aria-label="What are you going to do?" data-i18n-label="askTask" placeholder="What are you going to do?" data-i18n-hint="askTask" /></div>
+            <div class="row wrap">
+              <button type="submit" class="btn main big" data-i18n="start">Start</button>
+              <button type="button" class="btn" id="dayAdd" data-i18n="add">Add to the list</button>
+            </div>
+            <p class="small muted" data-i18n="hurry">Here 25 minutes go by in a moment.</p>
+          </form>
+          <div class="panel" id="dayAsk" role="group" aria-labelledby="daySays" hidden>
+            <div class="story" aria-hidden="true"><i style="flex: 35"></i><i class="off" style="flex: 12"></i><i style="flex: 25"></i><i class="away" style="flex: 8"></i><i style="flex: 20"></i></div>
+            <p class="small muted" data-i18n="dayStory">For example: 80% on the task, 12% off it and 8% resting.</p>
+            <div class="row wrap">
+              <button type="button" class="btn good" data-answer="yes" data-i18n="finishYes">Yes, all done</button>
+              <button type="button" class="btn" data-answer="almost" data-i18n="finishAlmost">Nearly, 10 min more</button>
+              <button type="button" class="btn" data-answer="later" data-i18n="finishLater">No, later</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="band" id="pets">
+      <div class="in">
+        <div class="lead">
+          <h2 class="section-title" data-i18n="petsTitle">120 pets, and each has its own trick</h2>
+          <p data-i18n="petsSub">Pick one to meet it. All 120 are in the app for your computer and in the browser extension.</p>
+        </div>
+        <div class="meet" id="meet">
+          <div class="place meet-place">
+            <p class="bubble pop" id="meetBubble" role="status" hidden><span id="meetSays"></span><i></i></p>
+            <button type="button" class="pet-btn" id="meetPet" aria-label="Pet it" data-i18n-label="petPat"><span class="pet"></span></button>
+          </div>
+          <div class="meet-info">
+            <div aria-live="polite">
+              <h3 id="meetName">Mofle</h3>
+              <p class="muted" id="meetKind">Peach hamster</p>
+              <p id="meetBio">Keeps every minute you work in its cheeks.</p>
+            </div>
+            <div class="row wrap">
+              <button type="button" class="btn" data-care="pat"><span class="i" style="--n: 24" aria-hidden="true"></span><span data-i18n="petPat">Pet it</span></button>
+              <button type="button" class="btn" data-care="eat"><span class="i" style="--n: 8" aria-hidden="true"></span><span data-i18n="petFeed">Feed it</span></button>
+              <button type="button" class="btn" data-care="signature"><span class="i" style="--n: 25" aria-hidden="true"></span><span data-i18n="petTrick">Its trick</span></button>
+            </div>
+            <p class="with-you" id="meetWith"><span class="i" style="--n: 9" aria-hidden="true"></span><span data-i18n="petWithYou">It’s with you on this page</span></p>
+            <button type="button" class="btn main" id="meetChoose" data-i18n="petChoose" hidden>Come with me</button>
+          </div>
+        </div>
+      </div>
+      <div class="in shelf-tools">
+        <div class="field"><span class="i" style="--n: 15" aria-hidden="true"></span><input type="search" id="petSearch" autocomplete="off" aria-label="Search 120 pets" data-i18n-label="petsSearch" placeholder="Search 120 pets" data-i18n-hint="petsSearch" /></div>
+        <div class="chips-row" id="petGroups" role="group" aria-label="Kinds of pet" data-i18n-label="petsGroups">
+          <button type="button" class="chip" data-group="" aria-pressed="true" data-i18n="petsAll">All</button>
+          <button type="button" class="chip" data-group="animal" aria-pressed="false" data-i18n="petsAnimals">Animals</button>
+          <button type="button" class="chip" data-group="sea" aria-pressed="false" data-i18n="petsSea">Sea</button>
+          <button type="button" class="chip" data-group="plant bug weather" aria-pressed="false" data-i18n="petsGarden">Garden and sky</button>
+          <button type="button" class="chip" data-group="mythic dino robot" aria-pressed="false" data-i18n="petsMagic">Fantasy</button>
+          <button type="button" class="chip" data-group="object food" aria-pressed="false" data-i18n="petsThings">Things and food</button>
+        </div>
+      </div>
+      <!-- shelf.js fills it when it comes near the screen. -->
+      <div class="shelf" id="shelf"><noscript><img src="../pets/atlas/faces.png" width="1152" height="960" loading="lazy" alt="The 120 pets, one by one" /></noscript></div>
+      <div class="in"><p class="aside" id="petsNone" role="status"></p><p class="aside"><a href="https://github.com/adnanbkz/pop_OUT/blob/main/docs/PET_FORMAT.md" target="_blank" rel="noopener noreferrer" data-i18n="petOwn">Bring a pet of your own</a></p></div>
+    </section>
+
+    <section class="band well-band" id="places">
+      <div class="in">
+        <div class="lead">
+          <h2 class="section-title" id="placesTitle" data-i18n="placesTitle">Six places to call home</h2>
+          <p data-i18n="placesSub">Pick one and this page moves in.</p>
+        </div>
+        <div class="spots" role="radiogroup" aria-labelledby="placesTitle">
+          <label class="spot" data-theme="paper"><input type="radio" name="place" value="paper" checked /><span class="place"><span class="face-pic" style="--at: 0"></span></span><span class="spot-name" data-i18n="placePaper">Study</span></label>
+          <label class="spot" data-theme="obsidian"><input type="radio" name="place" value="obsidian" /><span class="place"><span class="face-pic" style="--at: 3"></span></span><span class="spot-name" data-i18n="placeObsidian">Attic</span></label>
+          <label class="spot" data-theme="forest"><input type="radio" name="place" value="forest" /><span class="place"><span class="face-pic" style="--at: 9"></span></span><span class="spot-name" data-i18n="placeForest">Forest</span></label>
+          <label class="spot" data-theme="sakura"><input type="radio" name="place" value="sakura" /><span class="place"><span class="face-pic" style="--at: 21"></span></span><span class="spot-name" data-i18n="placeSakura">Cherry trees</span></label>
+          <label class="spot" data-theme="butter"><input type="radio" name="place" value="butter" /><span class="place"><span class="face-pic" style="--at: 4"></span></span><span class="spot-name" data-i18n="placeButter">Bakery</span></label>
+          <label class="spot" data-theme="matcha"><input type="radio" name="place" value="matcha" /><span class="place"><span class="face-pic" style="--at: 5"></span></span><span class="spot-name" data-i18n="placeMatcha">Tea room</span></label>
+        </div>
+      </div>
+    </section>
+
+    <section class="band dark-band" id="privacy">
+      <div class="in privacy">
+        <div class="privacy-pet"><span class="pet" id="privacyPet"></span></div>
+        <div class="privacy-text">
+          <h2 class="section-title" data-i18n="privacyTitle">What happens on your screen stays there</h2>
+          <p data-i18n="privacySub">There is no account, no server and no tracking. The apps don’t go online at all.</p>
+          <div class="knows">
+            <div><h3 data-i18n="seesTitle">It looks at</h3><ul><li data-i18n="seesOne">The app or tab in front</li><li data-i18n="seesTwo">Whether you’re there or away</li></ul></div>
+            <div><h3 data-i18n="keepsTitle">It keeps, on your device</h3><ul><li data-i18n="keepsOne">Your settings and your tasks</li><li data-i18n="keepsTwo">Your minutes, and what distracted you</li></ul></div>
+            <div><h3 data-i18n="neverTitle">It never keeps</h3><ul><li data-i18n="neverOne">What you type in other apps</li><li data-i18n="neverTwo">The pages you visit</li></ul></div>
+          </div>
+          <h3 data-i18n="proofTitle">You don’t have to take our word for it</h3>
+          <p><span data-i18n="proofTest">These tests fail if an app tries to go online:</span>
+            <a href="https://github.com/adnanbkz/pop_OUT/blob/main/desktop/tests/privacy.test.ts" target="_blank" rel="noopener noreferrer">Windows, Linux, macOS</a>,
+            <a href="https://github.com/adnanbkz/pop_OUT/blob/main/extension/tests/privacy.test.ts" target="_blank" rel="noopener noreferrer" data-i18n="dlBrowser">Browser</a></p>
+          <div class="row wrap">
+            <a class="btn" href="privacy.html" data-privacy-link data-i18n="proofPolicy">The privacy policy</a>
+            <a class="btn" href="https://github.com/adnanbkz/pop_OUT" target="_blank" rel="noopener noreferrer" data-i18n="proofCode">All the code</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="band" id="download">
+      <div class="in download">
+        <div class="lead">
+          <h2 class="section-title" data-i18n="dlTitle">Bring it home</h2>
+          <p data-i18n="dlSub">Free, with the code open to anyone. It’s a beta: things still change, and some will break.</p>
+          <span class="pet" id="downloadPet"></span>
+        </div>
+        <div class="platforms">
+          <!-- app.js fills this in for visitors on a Mac or a phone. -->
+          <p class="platform-hint" id="platformHint" hidden><span id="platformHintText"></span> <button type="button" class="btn tiny" id="shareBtn" hidden data-i18n="dlShare">Share this page</button></p>
+          <a href="https://github.com/adnanbkz/pop_OUT/releases/latest" target="_blank" rel="noopener noreferrer" class="platform-tile box" data-platform="windows">
+            <span class="plat-name"><strong>Windows</strong> <span class="plat-pick tag" data-i18n="dlForYou">For your system</span></span>
+            <span class="plat-meta">EXE · MSI · ~5 MB</span>
+            <span class="plat-note" data-i18n="noteWindows">The installer isn’t signed yet, so Windows may stop it. Choose More info, then Run anyway.</span>
+            <span class="btn" data-i18n="dlGet">Download</span>
           </a>
-          <a href="https://github.com/adnanbkz/pop_OUT" target="_blank" rel="noopener noreferrer" class="pill-btn pill-sand" data-i18n="heroCtaGithub">View on GitHub</a>
-        </div>
-        <p class="hero-trust">
-          <span data-i18n="heroCtaOpen">100% Offline</span>
-          <span class="mini-dark-tag">MIT</span>
-          <!-- On phones the header has no room for the beta pill, so it shows here instead. -->
-          <span class="hero-beta"><span class="hero-version">v0.3</span> <span data-i18n="betaWord">beta</span></span>
-        </p>
-
-        <!-- LIVE INTERACTIVE DESKTOP SIMULATOR -->
-        <div class="desktop-wrap">
-          <div class="desktop-stage" id="desktopStage" data-wallpaper="twilight" dir="ltr">
-            <!-- Layered Atmospheric Vector Wallpaper (100% offline, 4K crisp) -->
-            <svg class="desktop-wallpaper" viewBox="0 0 1200 680" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-              <defs>
-                <linearGradient id="wpSky" x1="0" y1="0" x2="1" y2="1">
-                  <stop offset="0%" class="wp-stop-1" />
-                  <stop offset="52%" class="wp-stop-2" />
-                  <stop offset="100%" class="wp-stop-3" />
-                </linearGradient>
-                <radialGradient id="wpGlow" cx="62%" cy="76%" r="58%">
-                  <stop offset="0%" class="wp-glow-1" />
-                  <stop offset="100%" class="wp-glow-2" />
-                </radialGradient>
-              </defs>
-              <rect width="1200" height="680" fill="url(#wpSky)" />
-              <rect width="1200" height="680" fill="url(#wpGlow)" />
-              <path class="wp-hill-1" d="M0 410 C190 300 350 385 570 330 C770 280 960 355 1200 280 L1200 680 L0 680 Z" />
-              <path class="wp-hill-2" d="M0 485 C230 390 420 465 670 405 C910 348 1060 430 1200 385 L1200 680 L0 680 Z" />
-              <path class="wp-hill-3" d="M0 565 C280 485 540 555 830 495 C1010 460 1110 515 1200 490 L1200 680 L0 680 Z" />
-            </svg>
-
-            <!-- Top Translucent Menu Bar + Morphing Dynamic Island -->
-            <div class="os-menubar">
-              <div class="menubar-pill focus-status-pill" id="focusStatusPill" data-state="focus">
-                <span class="status-dot" aria-hidden="true"></span>
-                <span class="timer-readout" id="simTimer">24:58</span>
-                <span class="status-word" id="simStatusLabel" data-i18n="simFocusing">Focus</span>
-              </div>
-
-              <div class="dynamic-island" id="dynamicIsland">
-                <span class="island-dot" id="islandDot" aria-hidden="true"></span>
-                <span class="island-text" id="islandText">pop_OUT</span>
-              </div>
-
-              <div class="menubar-right">
-                <button type="button" class="menubar-pill motivate-toggle-btn" id="motivateToggleBtn" aria-pressed="true">
-                  <svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h7A2.5 2.5 0 0 1 16 5.5v5A2.5 2.5 0 0 1 13.5 13H9l-3.5 3v-3H6.5A2.5 2.5 0 0 1 4 10.5v-5Z"/></svg>
-                  <span id="motivateToggleLabel" data-i18n="motivateOn">Quotes: On</span>
-                </button>
-                <button type="button" class="menubar-pill shield-toggle-btn" id="shieldToggleBtn" aria-pressed="false">
-                  <svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2.5 16.5 5v4.5c0 3.9-2.7 6.8-6.5 8-3.8-1.2-6.5-4.1-6.5-8V5L10 2.5Z"/></svg>
-                  <span id="shieldToggleLabel" data-i18n="shieldOff">Shield: Off</span>
-                </button>
-                <button type="button" class="menubar-pill wallpaper-btn" id="wallpaperBtn" title="Switch wallpaper" aria-label="Switch wallpaper" data-i18n-label="labelWallpaper">
-                  <span class="wp-swatch" aria-hidden="true"></span>
-                </button>
-                <span class="menubar-clock" id="simClock">13:14</span>
-              </div>
-            </div>
-
-            <!-- Confetti burst layer for celebration -->
-            <div class="confetti-layer" id="confettiLayer" aria-hidden="true"></div>
-
-            <!-- Simulated App Window -->
-            <div class="os-window" id="simWindow" data-app="code">
-              <div class="win-titlebar">
-                <div class="traffic-lights" aria-hidden="true">
-                  <span class="tl red"></span>
-                  <span class="tl yellow"></span>
-                  <span class="tl green"></span>
-                </div>
-                <span class="win-title" id="simWinTitle">focus_engine.rs — VS Code</span>
-                <span class="win-tag" id="simWinTag" data-i18n="tagAllowed">Focus</span>
-              </div>
-
-              <!-- App Screen 1: VS Code -->
-              <div class="win-body app-view active" data-app-view="code">
-                <div class="code-line"><span class="ln">01</span><span class="kw">pub fn</span> <span class="fn">on_window_focus</span>(app: &amp;<span class="ty">str</span>) -&gt; <span class="ty">Mood</span> {</div>
-                <div class="code-line"><span class="ln">02</span>  <span class="kw">if</span> is_distraction(app) {</div>
-                <div class="code-line"><span class="ln">03</span>    timer.<span class="fn">pause</span>();</div>
-                <div class="code-line"><span class="ln">04</span>    <span class="kw">return</span> <span class="ty">Mood</span>::<span class="str">Alert</span>;</div>
-                <div class="code-line"><span class="ln">05</span>  }</div>
-                <div class="code-line"><span class="ln">06</span>  <span class="ty">Mood</span>::<span class="str">Flow</span> <span class="cm">// sleeps until you switch</span></div>
-                <div class="code-line"><span class="ln">07</span>}</div>
-              </div>
-
-              <!-- App Screen 2: Figma -->
-              <div class="win-body app-view" data-app-view="figma">
-                <div class="figma-canvas">
-                  <div class="figma-card">
-                    <span class="figma-badge">Frame 01</span>
-                    <div class="figma-shapes">
-                      <span class="fg-orb"></span>
-                      <div class="fg-bars">
-                        <span class="fg-bar long"></span>
-                        <span class="fg-bar short"></span>
-                      </div>
-                    </div>
-                  </div>
-                  <span class="figma-cursor">✦ Pip</span>
-                </div>
-              </div>
-
-              <!-- App Screen 3: YouTube (Distraction!) -->
-              <div class="win-body app-view" data-app-view="youtube">
-                <div class="yt-player">
-                  <div class="yt-thumb">
-                    <span class="yt-play-btn" aria-hidden="true">▶</span>
-                    <span class="yt-duration">10:00:00</span>
-                  </div>
-                  <div class="yt-meta">
-                    <strong data-i18n="ytVideoTitle">10 Hours of Cats Knocking Over Cups</strong>
-                    <span data-i18n="ytMeta">4.8M views · Autoplay</span>
-                  </div>
-                  <div class="yt-bar"><span class="yt-progress"></span></div>
-                </div>
-              </div>
-
-              <!-- App Screen 4: Discord (Distraction!) -->
-              <div class="win-body app-view" data-app-view="discord">
-                <div class="dc-chat">
-                  <div class="dc-msg">
-                    <span class="dc-avatar av1">A</span>
-                    <div><strong>alex</strong> <span class="dc-ping">@everyone</span> <span data-i18n="dcMsg1">check this meme real quick 😂</span></div>
-                  </div>
-                  <div class="dc-msg">
-                    <span class="dc-avatar av2">M</span>
-                    <div><strong>milo</strong> <span data-i18n="dcMsg2">hopping on ranked in 5 min?</span></div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <!-- Living Draggable Floating Pet inside the Desktop (rests small, walks across on distraction!) -->
-            <div class="desktop-pet" id="desktopPet" data-pos="rest" data-state="rest">
-              <div class="pet-nudge-bubble" id="petBubble" hidden>
-                <p id="petBubbleText">Hey! YouTube?</p>
-                <div class="bubble-actions" id="petBubbleActions" hidden>
-                  <button type="button" class="bubble-act primary" id="bubbleBackBtn" data-i18n="btnBack">Back</button>
-                  <button type="button" class="bubble-act" id="bubbleShieldBtn" data-i18n="btnShield">Shield</button>
-                </div>
-              </div>
-
-              <div class="pet-hearts" id="petHearts" aria-hidden="true"></div>
-              <div class="pet-dust-trail" id="petDustTrail" aria-hidden="true"></div>
-
-              <button type="button" class="desktop-pet-btn" id="desktopPetBtn" aria-label="Pat or drag the pet" data-i18n-label="labelPet">
-                <span class="pet-sprite stage-sprite" id="desktopPetSprite" data-pet="pip" data-mood="idle"></span>
-              </button>
-
-              <span class="pet-ground-shadow" aria-hidden="true"></span>
-              <span class="pet-mini-pill" id="petMiniPill">Pip</span>
-            </div>
-
-            <!-- Frosted Bottom App Dock -->
-            <div class="os-dock" role="toolbar" aria-label="Desktop apps" data-i18n-label="labelDock">
-              <button type="button" class="dock-item active" data-dock-app="code" title="VS Code" aria-label="VS Code" aria-pressed="true">
-                <span class="dock-icon icon-code">
-                  <svg viewBox="0 0 24 24" width="26" height="26" fill="none" aria-hidden="true"><path d="M17.5 3.5 9.2 11.4 5.3 8.4 3.5 9.7v4.6l1.8 1.3 3.9-3 8.3 7.9 3-1.5V5l-3-1.5Zm0 4.5v8l-4.6-4 4.6-4Z" fill="#fff"/></svg>
-                </span>
-                <span class="dock-dot" aria-hidden="true"></span>
-              </button>
-
-              <button type="button" class="dock-item" data-dock-app="figma" title="Figma" aria-label="Figma" aria-pressed="false">
-                <span class="dock-icon icon-figma">
-                  <svg viewBox="0 0 24 24" width="24" height="24" fill="none" aria-hidden="true"><path d="M9 3h3v6H9a3 3 0 0 1 0-6Z" fill="#F24E1E"/><path d="M12 3h3a3 3 0 0 1 0 6h-3V3Z" fill="#FF7262"/><path d="M12 9h3a3 3 0 1 1 0 6h-3V9Z" fill="#1ABCFE"/><path d="M9 9h3v6H9a3 3 0 0 1 0-6Z" fill="#A259FF"/><path d="M9 15h3v3a3 3 0 1 1-3-3Z" fill="#0ACF83"/></svg>
-                </span>
-                <span class="dock-dot" aria-hidden="true"></span>
-              </button>
-
-              <button type="button" class="dock-item" data-dock-app="youtube" title="YouTube" aria-label="YouTube, 1 unread" aria-pressed="false">
-                <span class="dock-icon icon-youtube">
-                  <svg viewBox="0 0 24 24" width="26" height="26" fill="none" aria-hidden="true"><rect x="2" y="5.5" width="20" height="13" rx="4" fill="#fff"/><path d="m10 9.2 5.2 2.8L10 14.8V9.2Z" fill="#EF4444"/></svg>
-                </span>
-                <span class="dock-badge" id="ytBadge" aria-hidden="true">1</span>
-                <span class="dock-dot" aria-hidden="true"></span>
-              </button>
-
-              <button type="button" class="dock-item" data-dock-app="discord" title="Discord" aria-label="Discord, 3 unread" aria-pressed="false">
-                <span class="dock-icon icon-discord">
-                  <svg viewBox="0 0 24 24" width="24" height="24" fill="#fff" aria-hidden="true"><path d="M19.3 5.8a15.3 15.3 0 0 0-3.8-1.2l-.5 1a14 14 0 0 0-6 0l-.5-1a15.3 15.3 0 0 0-3.8 1.2C2.3 9.4 1.6 13 2 16.5a15.5 15.5 0 0 0 4.7 2.4l1-1.6a10 10 0 0 1-1.6-.8l.4-.3a11 11 0 0 0 11 0l.4.3c-.5.3-1 .6-1.6.8l1 1.6a15.5 15.5 0 0 0 4.7-2.4c.5-4-.8-7.5-2.7-10.7ZM8.8 14.3c-.9 0-1.6-.8-1.6-1.8s.7-1.8 1.6-1.8 1.6.8 1.6 1.8-.7 1.8-1.6 1.8Zm6.4 0c-.9 0-1.6-.8-1.6-1.8s.7-1.8 1.6-1.8 1.6.8 1.6 1.8-.7 1.8-1.6 1.8Z"/></svg>
-                </span>
-                <span class="dock-badge" id="dcBadge" aria-hidden="true">3</span>
-                <span class="dock-dot" aria-hidden="true"></span>
-              </button>
-
-              <span class="dock-divider" aria-hidden="true"></span>
-
-              <button type="button" class="dock-item" id="dockCelebrateBtn" title="Complete focus goal" aria-label="Complete focus goal" data-i18n-label="labelGoal">
-                <span class="dock-icon icon-goal">
-                  <svg viewBox="0 0 24 24" width="22" height="22" fill="#fff" aria-hidden="true"><path d="m12 2.5 2.7 5.7 6.3.9-4.5 4.4 1.1 6.2L12 16.7l-5.6 3 1.1-6.2L3 9.1l6.3-.9L12 2.5Z"/></svg>
-                </span>
-              </button>
-            </div>
-          </div>
-
-          <!-- Screen readers hear the pet here. It stays rendered on phones, where the island is hidden. -->
-          <p class="visually-hidden" id="simAnnouncer" role="status" aria-live="polite"></p>
-          <p class="interactive-hint" data-i18n="psstHint">▸ Psst… click YouTube, toggle Shield, or drag the pet!</p>
-        </div>
-      </div>
-    </section>
-
-    <!-- ==================== 2. OPEN BORDERLESS 10-PET PLAYGROUND ==================== -->
-    <section id="pets" class="pets-section">
-      <div class="container">
-        <div class="section-head">
-          <h2 class="section-title" data-i18n="petsTitle">10 pets on Windows and in the browser. Pip everywhere.</h2>
-          <div class="segmented-controls">
-            <div class="seg-group" role="group" aria-label="Art style" data-i18n-label="labelStyle">
-              <button type="button" class="seg-btn active" data-showcase-style="all" aria-pressed="true" data-i18n="styleAll">All</button>
-              <button type="button" class="seg-btn" data-showcase-style="cozy" aria-pressed="false" data-i18n="styleCozy">Cozy</button>
-              <button type="button" class="seg-btn" data-showcase-style="pixel" aria-pressed="false" data-i18n="stylePixel">Pixel 16-bit</button>
-              <button type="button" class="seg-btn" data-showcase-style="studio" aria-pressed="false" data-i18n="styleStudio">Studio 2D</button>
-            </div>
-            <div class="seg-group mood-seg" role="group" aria-label="Mood" data-i18n-label="labelMood">
-              <button type="button" class="seg-btn active" data-showcase-mood="idle" aria-pressed="true" data-i18n="moodIdle">Idle</button>
-              <button type="button" class="seg-btn" data-showcase-mood="happy" aria-pressed="false" data-i18n="moodHappy">Happy</button>
-              <button type="button" class="seg-btn" data-showcase-mood="alert" aria-pressed="false" data-i18n="moodAlert">Alert</button>
-              <button type="button" class="seg-btn" data-showcase-mood="annoyed" aria-pressed="false" data-i18n="moodAnnoyed">Grumpy</button>
-              <button type="button" class="seg-btn" data-showcase-mood="celebrate" aria-pressed="false" data-i18n="moodCelebrate">Party</button>
-            </div>
-          </div>
-        </div>
-
-        <div class="pets-shelf">
-          <button type="button" class="pet-pedestal selected" data-style="cozy" data-pick-pet="pip" aria-pressed="true">
-            <span class="pet-sprite shelf-sprite" data-pet="pip" data-mood="idle"></span>
-            <span class="pedestal-shadow" aria-hidden="true"></span>
-            <strong>Pip</strong>
-            <span class="pet-sub" data-i18n="petPipTag">Sprout</span>
-            <span class="where pet-where" data-where="all"><span data-i18n="whereAll">Every platform</span></span>
-          </button>
-
-          <button type="button" class="pet-pedestal" data-style="cozy" data-pick-pet="miso" aria-pressed="false">
-            <span class="pet-sprite shelf-sprite" data-pet="miso" data-mood="idle"></span>
-            <span class="pedestal-shadow" aria-hidden="true"></span>
-            <strong>Miso</strong>
-            <span class="pet-sub" data-i18n="petMisoTag">Cat</span>
-            <span class="where pet-where" data-where="win-browser"><span>Windows</span><span data-i18n="dlBrowser">Browser</span></span>
-          </button>
-
-          <button type="button" class="pet-pedestal" data-style="cozy" data-pick-pet="ollie" aria-pressed="false">
-            <span class="pet-sprite shelf-sprite" data-pet="ollie" data-mood="idle"></span>
-            <span class="pedestal-shadow" aria-hidden="true"></span>
-            <strong>Ollie</strong>
-            <span class="pet-sub" data-i18n="petOllieTag">Owl</span>
-            <span class="where pet-where" data-where="win-browser"><span>Windows</span><span data-i18n="dlBrowser">Browser</span></span>
-          </button>
-
-          <button type="button" class="pet-pedestal" data-style="cozy" data-pick-pet="boba" aria-pressed="false">
-            <span class="pet-sprite shelf-sprite" data-pet="boba" data-mood="idle"></span>
-            <span class="pedestal-shadow" aria-hidden="true"></span>
-            <strong>Boba</strong>
-            <span class="pet-sub" data-i18n="petBobaTag">Capybara</span>
-            <span class="where pet-where" data-where="win-browser"><span>Windows</span><span data-i18n="dlBrowser">Browser</span></span>
-          </button>
-
-          <button type="button" class="pet-pedestal" data-style="cozy" data-pick-pet="kero" aria-pressed="false">
-            <span class="pet-sprite shelf-sprite" data-pet="kero" data-mood="idle"></span>
-            <span class="pedestal-shadow" aria-hidden="true"></span>
-            <strong>Kero</strong>
-            <span class="pet-sub" data-i18n="petKeroTag">Frog</span>
-            <span class="where pet-where" data-where="win-browser"><span>Windows</span><span data-i18n="dlBrowser">Browser</span></span>
-          </button>
-
-          <button type="button" class="pet-pedestal" data-style="pixel" data-pick-pet="bitty" aria-pressed="false">
-            <span class="pet-sprite shelf-sprite" data-pet="bitty" data-mood="idle"></span>
-            <span class="pedestal-shadow" aria-hidden="true"></span>
-            <strong>Bitty</strong>
-            <span class="pet-sub" data-i18n="petBittyTag">16-bit Shiba</span>
-            <span class="where pet-where" data-where="win-browser"><span>Windows</span><span data-i18n="dlBrowser">Browser</span></span>
-          </button>
-
-          <button type="button" class="pet-pedestal" data-style="pixel" data-pick-pet="byte" aria-pressed="false">
-            <span class="pet-sprite shelf-sprite" data-pet="byte" data-mood="idle"></span>
-            <span class="pedestal-shadow" aria-hidden="true"></span>
-            <strong>Byte</strong>
-            <span class="pet-sub" data-i18n="petByteTag">16-bit Robot</span>
-            <span class="where pet-where" data-where="win-browser"><span>Windows</span><span data-i18n="dlBrowser">Browser</span></span>
-          </button>
-
-          <button type="button" class="pet-pedestal" data-style="pixel" data-pick-pet="nori" aria-pressed="false">
-            <span class="pet-sprite shelf-sprite" data-pet="nori" data-mood="idle"></span>
-            <span class="pedestal-shadow" aria-hidden="true"></span>
-            <strong>Nori</strong>
-            <span class="pet-sub" data-i18n="petNoriTag">16-bit Cat</span>
-            <span class="where pet-where" data-where="win-browser"><span>Windows</span><span data-i18n="dlBrowser">Browser</span></span>
-          </button>
-
-          <button type="button" class="pet-pedestal" data-style="studio" data-pick-pet="kuma" aria-pressed="false">
-            <span class="pet-sprite shelf-sprite" data-pet="kuma" data-mood="idle"></span>
-            <span class="pedestal-shadow" aria-hidden="true"></span>
-            <strong>Kuma</strong>
-            <span class="pet-sub" data-i18n="petKumaTag">Red Panda</span>
-            <span class="where pet-where" data-where="win-browser"><span>Windows</span><span data-i18n="dlBrowser">Browser</span></span>
-          </button>
-
-          <button type="button" class="pet-pedestal" data-style="studio" data-pick-pet="axo" aria-pressed="false">
-            <span class="pet-sprite shelf-sprite" data-pet="axo" data-mood="idle"></span>
-            <span class="pedestal-shadow" aria-hidden="true"></span>
-            <strong>Axo</strong>
-            <span class="pet-sub" data-i18n="petAxoTag">Axolotl</span>
-            <span class="where pet-where" data-where="win-browser"><span>Windows</span><span data-i18n="dlBrowser">Browser</span></span>
-          </button>
-        </div>
-
-        <div class="custom-pet-row">
-          <a href="https://github.com/adnanbkz/pop_OUT/blob/main/docs/PET_FORMAT.md" target="_blank" rel="noopener noreferrer" class="custom-pet-pill">
-            <span aria-hidden="true">+</span>
-            <span data-i18n="petCustomCta">Import any 4×5 PNG sprite</span>
+          <a href="https://github.com/adnanbkz/pop_OUT/releases/latest" target="_blank" rel="noopener noreferrer" class="platform-tile box" data-platform="browser">
+            <span class="plat-name"><strong data-i18n="dlBrowser">Browser</strong> <span class="plat-pick tag" data-i18n="dlForYou">For your system</span></span>
+            <span class="plat-meta">Chrome · Edge · Brave · Firefox</span>
+            <span class="plat-note" data-i18n="noteBrowser">It isn’t in the stores yet. Chrome, Edge and Brave: Load unpacked. Firefox: as a temporary add-on.</span>
+            <span class="btn" data-i18n="dlGet">Download</span>
           </a>
-        </div>
-      </div>
-    </section>
-
-    <!-- ==================== 3. ALCOVE-STYLE BORDERLESS 4×2 ICON CLUSTER ==================== -->
-    <section class="highlights-section" aria-label="Highlights" data-i18n-label="labelHighlights">
-      <div class="container">
-        <div class="alcove-grid">
-          <div class="alcove-item">
-            <svg viewBox="0 0 36 36" width="38" height="38" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="18" r="12.5"/><circle cx="13.8" cy="15.5" r="1.2" fill="currentColor" stroke="none"/><circle cx="22.2" cy="15.5" r="1.2" fill="currentColor" stroke="none"/><path d="M14 21.5a4.5 4.5 0 0 0 8 0"/></svg>
-            <span data-i18n="feat1">Floating<br />desktop pet</span>
-            <small class="where" data-where="win"><span>Windows</span></small>
-          </div>
-
-          <div class="alcove-item">
-            <svg viewBox="0 0 36 36" width="38" height="38" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 4.5 29.5 9v8.5c0 7.2-4.8 12.6-11.5 14.8C11.3 30.1 6.5 24.7 6.5 17.5V9L18 4.5Z"/><path d="m13.5 18.2 3.2 3.2 6.2-6.5"/></svg>
-            <span data-i18n="feat2">Instant<br />Focus Shield</span>
-            <small class="where" data-where="win"><span>Windows</span></small>
-          </div>
-
-          <div class="alcove-item">
-            <svg viewBox="0 0 36 36" width="38" height="38" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="11" width="24" height="14" rx="7"/><circle cx="13.5" cy="18" r="3" fill="currentColor" stroke="none"/><path d="M20 18h5"/></svg>
-            <span data-i18n="feat3">Dynamic<br />Island iOS</span>
-            <small class="where" data-where="soon"><span data-i18n="dlSoon">Coming soon</span></small>
-          </div>
-
-          <div class="alcove-item">
-            <svg viewBox="0 0 36 36" width="38" height="38" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9.5" y="4.5" width="17" height="27" rx="4"/><path d="M15.5 27.5h5"/></svg>
-            <span data-i18n="feat4">Android<br />pet overlay</span>
-            <small class="where" data-where="soon"><span data-i18n="dlSoon">Coming soon</span></small>
-          </div>
-
-          <div class="alcove-item">
-            <svg viewBox="0 0 36 36" width="38" height="38" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="10.5" height="10.5" rx="3"/><rect x="20" y="5.5" width="10.5" height="10.5" rx="3"/><rect x="5.5" y="20" width="10.5" height="10.5" rx="3"/><rect x="20" y="20" width="10.5" height="10.5" rx="3"/></svg>
-            <span data-i18n="feat5">Focus<br />presets</span>
-            <small class="where" data-where="win-linux-browser"><span>Windows</span><span>Linux</span><span data-i18n="dlBrowser">Browser</span></small>
-          </div>
-
-          <div class="alcove-item">
-            <svg viewBox="0 0 36 36" width="38" height="38" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18 5 3.6 7.4 8.2 1.2-5.9 5.8 1.4 8.1L18 23.6l-7.3 3.9 1.4-8.1-5.9-5.8 8.2-1.2L18 5Z"/></svg>
-            <span data-i18n="feat6">Custom<br />2D sprites</span>
-            <small class="where" data-where="win-browser"><span>Windows</span><span data-i18n="dlBrowser">Browser</span></small>
-          </div>
-
-          <div class="alcove-item">
-            <svg viewBox="0 0 36 36" width="38" height="38" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="16" width="22" height="14.5" rx="4"/><path d="M12.5 16v-4.5a5.5 5.5 0 0 1 11 0V16"/></svg>
-            <span data-i18n="feat7">100% offline<br />zero tracking</span>
-            <small class="where" data-where="all"><span data-i18n="whereAll">Every platform</span></small>
-          </div>
-
-          <div class="alcove-item circled-item">
-            <svg viewBox="0 0 36 36" width="38" height="38" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4.5" y="11" width="24" height="14" rx="4"/><path d="M32 16v4"/><path d="M9.5 18h9"/></svg>
-            <span class="circled-label" id="feat8Label">
-              <span data-i18n="feat8Top">Light on battery</span><br />
-              <span class="hand-circle">
-                <span data-i18n="feat8Bot">no polling</span>
-                <svg class="hand-loop" viewBox="0 0 180 50" preserveAspectRatio="none" fill="none" aria-hidden="true"><path d="M12 31C4 17 28 5 90 5c62 0 85 11 82 23-3 13-44 17-92 16-46-1-73-8-68-19" stroke="#9B6AF5" stroke-width="2.6" vector-effect="non-scaling-stroke" stroke-linecap="round"/></svg>
-              </span>
-            </span>
-            <small class="where" data-where="win-linux-browser"><span>Windows</span><span>Linux</span><span data-i18n="dlBrowser">Browser</span></small>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ==================== 4. SCULPTED FLOATING DOWNLOAD CAPSULE ==================== -->
-    <section id="download" class="download-section">
-      <div class="container">
-        <div class="download-capsule">
-          <div class="capsule-head">
-            <h2 data-i18n="dlTitle">Download pop_OUT</h2>
-            <span class="capsule-badge" data-i18n="dlBadge">Free · Open Source · MIT</span>
-          </div>
-
-          <!-- Filled in by markPlatform() in app.js for Mac and phone visitors. -->
-          <p class="platform-hint" id="platformHint" hidden>
-            <span id="platformHintText"></span>
-            <button type="button" class="share-btn" id="shareBtn" hidden data-i18n="dlShare">Share this page</button>
-          </p>
-
-          <div class="platform-row">
-            <a href="https://github.com/adnanbkz/pop_OUT/releases/latest" target="_blank" rel="noopener noreferrer" class="platform-tile" data-platform="windows">
-              <span class="plat-pick" data-i18n="dlForYou">For your system</span>
-              <span class="plat-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" width="30" height="30" fill="currentColor"><path d="M2 3.7 10.6 2.5v8.8H2V3.7Zm9.8-1.4L22 1v10.3H11.8V2.3ZM2 12.6h8.6v8.8L2 20.2v-7.6Zm9.8 0H22V23l-10.2-1.4v-9Z"/></svg>
-              </span>
-              <strong>Windows</strong>
-              <span class="plat-meta">EXE · MSI · ~5 MB</span>
-              <span class="plat-note" data-i18n="noteWindows">SmartScreen may warn: More info → Run anyway</span>
-            </a>
-
-            <div class="platform-tile is-soon" aria-disabled="true" data-platform="android">
-              <span class="plat-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" width="30" height="30" fill="currentColor"><path d="M17.6 9.48 19.44 6.3a.63.63 0 0 0-.23-.86.63.63 0 0 0-.86.23l-1.87 3.23A11.43 11.43 0 0 0 12 8a11.43 11.43 0 0 0-4.48.9L5.65 5.67a.63.63 0 0 0-.86-.23.63.63 0 0 0-.23.86L6.4 9.48A10.78 10.78 0 0 0 1 18h22a10.78 10.78 0 0 0-5.4-8.52ZM7 15.25a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5Zm10 0a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5Z"/></svg>
-              </span>
-              <strong>Android</strong>
-              <span class="plat-meta" data-i18n="dlSoon">Coming soon</span>
-            </div>
-
-            <div class="platform-tile is-soon" aria-disabled="true" data-platform="ios">
-              <span class="plat-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" width="30" height="30" fill="currentColor"><path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11Z"/></svg>
-              </span>
-              <strong>iOS</strong>
-              <span class="plat-meta" data-i18n="dlSoon">Coming soon</span>
-            </div>
-
-            <a href="https://github.com/adnanbkz/pop_OUT/releases/latest" target="_blank" rel="noopener noreferrer" class="platform-tile" data-platform="linux">
-              <span class="plat-pick" data-i18n="dlForYou">For your system</span>
-              <span class="plat-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m7.5 9.5 3 2.5-3 2.5M12.5 14.5h4"/></svg>
-              </span>
-              <strong>Linux</strong>
-              <span class="plat-meta">DEB · RPM · AppImage<br />x64 · ARM64</span>
-              <span class="plat-note" data-i18n="noteLinux">Detects apps on X11 and Sway; manual timer on GNOME/KDE Wayland</span>
-            </a>
-
-            <a href="https://github.com/adnanbkz/pop_OUT/releases/latest" target="_blank" rel="noopener noreferrer" class="platform-tile" data-platform="browser">
-              <span class="plat-pick" data-i18n="dlForYou">For your system</span>
-              <span class="plat-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3.5 12h17M12 3a13 13 0 0 1 0 18M12 3a13 13 0 0 0 0 18"/></svg>
-              </span>
-              <strong data-i18n="dlBrowser">Browser</strong>
-              <span class="plat-meta">Chrome · Firefox</span>
-              <span class="plat-note" data-i18n="noteBrowser">Chrome, Edge, Brave: Load unpacked. Firefox: temporary add-on for now</span>
-            </a>
-          </div>
-
-          <div class="capsule-links">
+          <a href="https://github.com/adnanbkz/pop_OUT/releases/latest" target="_blank" rel="noopener noreferrer" class="platform-tile box" data-platform="linux">
+            <span class="plat-name"><strong>Linux</strong> <span class="plat-pick tag" data-i18n="dlForYou">For your system</span></span>
+            <span class="plat-meta">DEB · RPM · AppImage · x64 · ARM64</span>
+            <span class="plat-note" data-i18n="noteLinux">It notices your apps on X11 and Sway. On GNOME and KDE with Wayland you start and pause the clock yourself.</span>
+            <span class="btn" data-i18n="dlGet">Download</span>
+          </a>
+          <a href="https://github.com/adnanbkz/pop_OUT/releases/latest" target="_blank" rel="noopener noreferrer" class="platform-tile box" data-platform="macos">
+            <span class="plat-name"><strong>macOS</strong> <span class="plat-pick tag" data-i18n="dlForYou">For your system</span></span>
+            <!-- <bdi>: in Arabic the "+" would jump to the start of the line. -->
+            <span class="plat-meta"><bdi>DMG · Apple silicon · macOS 14+</bdi></span>
+            <span class="plat-note" data-i18n="noteMac">Apple hasn’t checked it, so macOS stops it the first time. Then open System Settings, go to Privacy &amp; Security and choose Open, then Open Anyway.</span>
+            <span class="btn" data-i18n="dlGet">Download</span>
+          </a>
+          <div class="soon">
+            <p class="platform-tile is-soon" data-platform="android"><strong>Android</strong> <span class="plat-meta" data-i18n="dlSoon">Coming soon</span></p>
+            <p class="platform-tile is-soon" data-platform="ios"><strong>iOS</strong> <span class="plat-meta" data-i18n="dlSoon">Coming soon</span></p>
             <a href="https://github.com/adnanbkz/pop_OUT#download" target="_blank" rel="noopener noreferrer" data-i18n="linkInstall">Install guide</a>
-            <span aria-hidden="true">·</span>
-            <a href="../demo/index.html" data-demo-link data-i18n="linkDemo">3D Demo</a>
-            <span aria-hidden="true">·</span>
-            <a href="https://github.com/adnanbkz/pop_OUT/blob/main/docs/HOW_IT_WORKS.md" target="_blank" rel="noopener noreferrer" data-i18n="linkDocs">How it works</a>
-            <span aria-hidden="true">·</span>
-            <a href="https://github.com/adnanbkz/pop_OUT/blob/main/docs/PET_FORMAT.md" target="_blank" rel="noopener noreferrer" data-i18n="linkSpec">Pet Spec</a>
-            <span aria-hidden="true">·</span>
-            <a href="https://github.com/adnanbkz/pop_OUT" target="_blank" rel="noopener noreferrer">GitHub</a>
-            <span aria-hidden="true">·</span>
-            <a href="privacy.html" data-privacy-link data-i18n="linkPrivacy">Privacy</a>
           </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="band well-band" id="faq">
+      <div class="in faq">
+        <div class="lead">
+          <h2 class="section-title" data-i18n="faqTitle">Questions people ask a pet</h2>
+          <span class="pet" id="faqPet"></span>
+        </div>
+        <div class="asked">
+          <details open><summary data-i18n="askFree">Is it really free?</summary><p data-i18n="tellFree">Yes. There is no paid version, no ads and no account. The code is open, under the MIT license.</p></details>
+          <details><summary data-i18n="askClose">Will it close my apps?</summary><p data-i18n="tellClose">No. The app for your computer can put away what is on your list of distractions, and that can be turned off. Closing an app is a separate setting, off until you turn it on.</p></details>
+          <details><summary data-i18n="askHeavy">Will it slow my computer down?</summary><p data-i18n="tellHeavy">It’s built not to. On Windows and on a Mac the download is about 5 MB. The app sleeps until the system says you changed windows: it doesn’t keep checking. The one exception is on a Mac: if you step away from it during a session, it looks every half minute to see if you are back.</p></details>
+          <details><summary data-i18n="askMac">Does it work on a Mac?</summary><p data-i18n="tellMac">Yes, on one with Apple silicon (M1 or later) and macOS 14 or later. The app is new there, and it sees which app you are in but not which page. The browser extension does see the page, and works on any Mac.</p></details>
+          <details><summary data-i18n="askOwn">Can I bring my own pet?</summary><p data-i18n="tellOwn">Yes, in the app for your computer and in the browser. You need one picture with its poses. The guide says how to draw it.</p></details>
+          <details><summary data-i18n="askAi">Does it use AI?</summary><p data-i18n="tellAi">No. Everything your pet says comes written inside the app.</p></details>
         </div>
       </div>
     </section>
   </main>
 
-  <!-- Whisper-quiet borderless footer -->
-  <footer class="footer">
-    <div class="container footer-bar">
-      <div class="footer-left">
-        <img src="assets/icon.png" alt="" width="20" height="20" />
-        <strong>pop_OUT</strong>
-        <span aria-hidden="true">·</span>
-        <span data-i18n="footerMeta">MIT · 100% Offline</span>
-      </div>
-      <div class="footer-links">
+  <footer>
+    <div class="place foot-place" aria-hidden="true"><p class="bubble"><span data-i18n="footerBye">See you in a bit.</span><i></i></p><span class="pet" id="footPet"></span></div>
+    <div class="bar foot-bar">
+      <p><span class="logo">pop<b>_</b>OUT</span> <span data-i18n="footerMeta">MIT license</span></p>
+      <p class="foot-links">
+        <a href="../demo/index.html" data-demo-link data-i18n="linkDemo">Demo</a>
+        <a href="https://github.com/adnanbkz/pop_OUT/blob/main/docs/HOW_IT_WORKS.md" target="_blank" rel="noopener noreferrer" data-i18n="linkDocs">How it works</a>
+        <a href="https://github.com/adnanbkz/pop_OUT/blob/main/docs/PET_FORMAT.md" target="_blank" rel="noopener noreferrer" data-i18n="linkSpec">Draw a pet</a>
         <a href="https://github.com/adnanbkz/pop_OUT" target="_blank" rel="noopener noreferrer">GitHub</a>
-        <a href="https://github.com/adnanbkz/pop_OUT/issues" target="_blank" rel="noopener noreferrer" data-i18n="linkIssues">Issues</a>
-        <a href="../demo/index.html" data-demo-link data-i18n="linkDemo">3D Demo</a>
+        <a href="https://github.com/adnanbkz/pop_OUT/issues" target="_blank" rel="noopener noreferrer" data-i18n="linkIssues">Report a problem</a>
         <a href="privacy.html" data-privacy-link data-i18n="linkPrivacy">Privacy</a>
-      </div>
+      </p>
     </div>
   </footer>
 
-  <!-- Classic deferred script, not a module: modules are blocked on file://, and app.js has no imports. -->
+  <!-- Plain scripts, not modules: browsers refuse modules in a page opened from disk. -->
+  <script defer src="assets/player.js"></script>
+  <script defer src="common.js"></script>
+  <script defer src="texts.js"></script>
   <script defer src="app.js"></script>
+  <script defer src="scene.js"></script>
+  <script defer src="day.js"></script>
+  <script defer src="shelf.js"></script>
 </body>
 </html>

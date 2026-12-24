@@ -24,6 +24,7 @@ test('Stop during a pending nudge wins', async () => {
   assert.equal(fake.session, undefined, 'session must stay deleted');
   assert.equal(fake.badge, '', 'badge must be cleared');
   assert.equal(fake.alarms.size, 0, 'no alarm left behind');
+  assert.equal(fake.onPage.size, 0, 'the bubble that was being drawn leaves too');
 });
 
 // Regression for Codex's review of PR #3: a slow test pop-up held the queue, so a

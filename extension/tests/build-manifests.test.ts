@@ -1,31 +1,24 @@
 import { execFileSync } from 'node:child_process';
-import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { SHARED } from '../shared-files.mjs';
+import { tempTree } from './helpers/temp-tree.ts';
 
 test('Firefox local and Add-ons packages declare compatible manifests', (context) => {
-  const temp = mkdtempSync(join(tmpdir(), 'pop-out-manifests-'));
-  context.after(() => rmSync(temp, { recursive: true, force: true }));
-  const extension = fileURLToPath(new URL('../', import.meta.url));
+  const tree = tempTree(context);
+  const manifest = (target: string) => JSON.parse(readFileSync(tree.dist(target, 'manifest.json'), 'utf8'));
 
-  for (const input of ['src', 'icons', 'pets', 'package.json']) {
-    cpSync(join(extension, input), join(temp, input), { recursive: true });
-  }
-  const build = (flags: string[] = []) => {
-    execFileSync(process.execPath, [join(extension, 'build.mjs'), ...flags], { cwd: temp, stdio: 'pipe' });
-  };
-  const manifest = (target: string) => JSON.parse(readFileSync(join(temp, 'dist', target, 'manifest.json'), 'utf8'));
-
-  build();
+  tree.build();
   const local = manifest('firefox').browser_specific_settings.gecko;
   assert.equal(local.strict_min_version, '121.0');
   assert.equal(local.data_collection_permissions, undefined);
   assert.equal(manifest('chrome').browser_specific_settings, undefined);
 
-  build(['--firefox-amo']);
+  tree.build('--firefox-amo');
   const amo = manifest('firefox-amo').browser_specific_settings;
   assert.equal(amo.gecko.id, local.id);
   assert.equal(amo.gecko.strict_min_version, '140.0');
@@ -37,16 +30,11 @@ test('Firefox local and Add-ons packages declare compatible manifests', (context
 // EXT-13: the name and description in the browser's extension list follow the browser's language.
 // EXT-U7: and in Chinese, Arabic and French, the other apps' languages.
 test('every build ships the descriptions the manifest points to, in all five languages', (context) => {
-  const temp = mkdtempSync(join(tmpdir(), 'pop-out-locales-'));
-  context.after(() => rmSync(temp, { recursive: true, force: true }));
-  const extension = fileURLToPath(new URL('../', import.meta.url));
-  for (const input of ['src', 'icons', 'pets', 'package.json']) {
-    cpSync(join(extension, input), join(temp, input), { recursive: true });
-  }
-  execFileSync(process.execPath, [join(extension, 'build.mjs')], { cwd: temp, stdio: 'pipe' });
+  const tree = tempTree(context);
+  tree.build();
 
   for (const target of ['chrome', 'firefox']) {
-    const dir = join(temp, 'dist', target);
+    const dir = tree.dist(target);
     const manifest = JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8'));
     // EXT-15: an exposed file lets any website detect the extension, so none is exposed.
     assert.equal(manifest.web_accessible_resources, undefined);
@@ -137,15 +125,10 @@ test('no suggested shortcut takes keys that web pages and text fields commonly u
 // EXT-07: Mozilla's reviewers rebuild the Add-ons package from source and compare. It must be
 // readable (not minified) and come out byte for byte the same every time (see BUILDING.md).
 test('the Firefox Add-ons package is readable and the same on every build', (context) => {
-  const extension = fileURLToPath(new URL('../', import.meta.url));
   const builds = [0, 1].map(() => {
-    const temp = mkdtempSync(join(tmpdir(), 'pop-out-amo-'));
-    context.after(() => rmSync(temp, { recursive: true, force: true }));
-    for (const input of ['src', 'icons', 'pets', 'package.json']) {
-      cpSync(join(extension, input), join(temp, input), { recursive: true });
-    }
-    execFileSync(process.execPath, [join(extension, 'build.mjs'), '--firefox-amo'], { cwd: temp, stdio: 'pipe' });
-    return join(temp, 'dist', 'firefox-amo');
+    const tree = tempTree(context);
+    tree.build('--firefox-amo');
+    return tree.dist('firefox-amo');
   });
   for (const file of ['background.js', 'overlay.js', 'popup/popup.js', 'options/options.js', 'manifest.json']) {
     const [a, b] = builds.map((dir) => readFileSync(join(dir, file)));
@@ -154,4 +137,58 @@ test('the Firefox Add-ons package is readable and the same on every build', (con
   const background = readFileSync(join(builds[0], 'background.js'), 'utf8');
   assert.match(background, /async function evaluateNow\(/, 'function names are kept');
   assert.match(background, /\/\/ src\/shared\/engine\.ts/, 'each source file is marked');
+});
+
+test('every build ships the look, the letters with their licence, the icons and all the pets', (context) => {
+  const tree = tempTree(context);
+  tree.build();
+  for (const target of ['chrome', 'firefox']) {
+    const manifest = JSON.parse(readFileSync(tree.dist(target, 'manifest.json'), 'utf8'));
+    for (const [size, file] of Object.entries<string>(manifest.icons)) {
+      const png = readFileSync(tree.dist(target, file));
+      assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [Number(size), Number(size)], file);
+    }
+    assert.match(readFileSync(tree.dist(target, 'fonts/OFL.txt'), 'utf8'), /SIL OPEN FONT LICENSE/i);
+    // What the shared style sheet asks for has to be next to it.
+    const css = readFileSync(tree.dist(target, 'retro.css'), 'utf8');
+    const files = [...css.matchAll(/url\(\s*["']?(?!data:)([^"')]+)/g)].map((m) => m[1]);
+    assert.ok(files.length > 3);
+    for (const file of new Set(files)) assert.ok(existsSync(tree.dist(target, file)), `${target}: ${file}`);
+    const { pets } = JSON.parse(readFileSync(tree.dist(target, 'art/pets.json'), 'utf8'));
+    for (const { id } of pets) assert.ok(existsSync(tree.dist(target, 'art', `${id}.png`)), id);
+    // Nothing that only the people who work on pop_OUT need.
+    const extra = (readdirSync(tree.dist(target), { recursive: true }) as string[]).filter((f) => /\.(ts|map|md)$/.test(f));
+    assert.deepEqual(extra, []);
+  }
+});
+
+// P3 of the second review: the archive for Mozilla's reviewers was written to a path that depended on the
+// folder the script was started from.
+test('the source archive lands in extension/dist from any folder', (context) => {
+  const tree = tempTree(context);
+  const extension = fileURLToPath(new URL('../', import.meta.url));
+  for (const file of ['build.mjs', 'shared-files.mjs', 'scripts/source-zip.mjs']) {
+    cpSync(join(extension, file), join(tree.root, 'extension', file), { recursive: true });
+  }
+  writeFileSync(join(tree.root, 'LICENSE'), 'MIT');
+  writeFileSync(join(tree.root, 'secret.txt'), 'not part of the extension');
+  // The archive holds what is committed, so this copy becomes a repository of its own.
+  const git = (...args: string[]) =>
+    execFileSync('git', ['-c', 'user.name=test', '-c', 'user.email=test@example.invalid', '-c', 'commit.gpgsign=false', '-c', 'core.autocrlf=false', ...args], { cwd: tree.root, stdio: 'pipe' });
+  git('init', '-q');
+  git('add', '-A');
+  git('commit', '-q', '-m', 'test');
+
+  const elsewhere = join(tree.root, 'some', 'where');
+  mkdirSync(elsewhere, { recursive: true });
+  for (const cwd of [elsewhere, tmpdir()]) {
+    execFileSync(process.execPath, [join(tree.root, 'extension/scripts/source-zip.mjs')], { cwd, stdio: 'pipe' });
+    const zip = tree.dist('pop_OUT-extension-source.zip');
+    const names = readFileSync(zip).toString('latin1');
+    for (const file of ['extension/build.mjs', 'LICENSE', ...SHARED.filter((f) => /\.\w+$/.test(f))]) {
+      assert.ok(names.includes(`pop_OUT-extension-source/${file}`), file);
+    }
+    assert.ok(!names.includes('secret.txt'));
+  }
+  assert.ok(!existsSync(join(elsewhere, 'dist')) && !existsSync(join(tree.root, 'some', 'dist')));
 });

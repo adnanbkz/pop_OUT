@@ -1,6 +1,6 @@
 // Phones and tablets: the page must scroll with a finger, and the header must fit small screens.
 import { test, expect } from '@playwright/test';
-import { LANGS, SITE, showStage } from './helpers.mjs';
+import { DEMO, LANGS, PRIVACY, SITE, showStage } from './helpers.mjs';
 
 // A finger swipe up, sent as raw touch events: Chromium turns them into a real page scroll on the Mac
 // and on Linux alike. (Its ready-made "synthesizeScrollGesture" for touch does nothing in headless
@@ -16,20 +16,23 @@ async function swipeUp(page, cdp, x, y, distance) {
 test.describe('touch phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
 
-  test('a swipe that starts on the simulator scrolls the page (SIT-04)', async ({ page }) => {
+  test('a swipe that starts on the example screen, or on the pet, scrolls the page (SIT-04)', async ({ page }) => {
     await page.goto(SITE);
     const cdp = await page.context().newCDPSession(page);
-    // Start on the wallpaper (right side, under the code window) and on the code window itself.
-    for (const spot of ['wallpaper', 'window']) {
+    // Start on the wall (left side, under the window), on the window itself and on the pet.
+    for (const spot of ['wall', 'window', 'pet']) {
       // Scroll (instantly) so the starting point sits 600 px down the 844 px screen, wherever the
       // fonts put the simulator: a 300 px swipe up then stays on screen.
       const start = await page.evaluate((spot) => {
         const pick = () => {
           const stage = document.getElementById('desktopStage').getBoundingClientRect();
           const win = document.getElementById('simWindow').getBoundingClientRect();
-          return spot === 'wallpaper'
-            ? { x: stage.left + stage.width * 0.85, y: stage.top + stage.height * 0.62 }
-            : { x: win.left + 40, y: win.top + win.height / 2 };
+          const pet = document.getElementById('desktopPetBtn').getBoundingClientRect();
+          return {
+            wall: { x: stage.left + 40, y: win.bottom + 60 },
+            window: { x: win.left + 40, y: win.top + win.height / 2 },
+            pet: { x: pet.left + pet.width / 2, y: pet.top + pet.height / 2 },
+          }[spot];
         };
         window.scrollTo({ top: window.scrollY + pick().y - 600, behavior: 'instant' });
         const p = pick();
@@ -38,12 +41,11 @@ test.describe('touch phone', () => {
           x: Math.round(p.x),
           y: Math.round(p.y),
           scrollY: window.scrollY,
-          // What the finger lands on: the bare stage, or the code window.
-          onWallpaper: !!hit && document.getElementById('desktopStage').contains(hit) && !hit.closest('#simWindow, #desktopPet, button, a'),
-          onWindow: !!hit?.closest('#simWindow'),
+          // What the finger lands on.
+          on: hit?.closest('#desktopPetBtn') ? 'pet' : hit?.closest('#simWindow') ? 'window' : hit?.id === 'desktopStage' ? 'wall' : 'something else',
         };
       }, spot);
-      expect(spot === 'wallpaper' ? start.onWallpaper : start.onWindow, `the swipe starts on the ${spot}`).toBe(true);
+      expect(start.on, 'where the swipe starts').toBe(spot);
       expect(start.y - 300, spot).toBeGreaterThan(0);
       await swipeUp(page, cdp, start.x, start.y, 300);
       await expect.poll(() => page.evaluate(() => window.scrollY), { message: spot, timeout: 3000 }).toBeGreaterThan(start.scrollY + 200);
@@ -70,7 +72,7 @@ test.describe('touch tablet', () => {
   });
 });
 
-// Fonts differ from one system to the next: Linux's DejaVu Sans is much wider than the Mac's, and
+// Chinese and Arabic come in the system's letters, which differ from one system to the next, and
 // some visitors widen text on purpose. The WCAG 1.4.12 text spacing (letters +0.12em, words +0.16em,
 // lines 1.5, paragraphs 2em) stands in for that on every machine. It covers the page content and
 // the footer; the header is one fixed row by design and is checked with the real fonts above.
@@ -104,8 +106,8 @@ for (const width of [320, 360, 375, 390, 412, 440, 480, 768]) {
   test.describe(`${width} px screen`, () => {
     test.use({ viewport: { width, height: 700 }, isMobile: true, hasTouch: true });
 
-    test('the header fits and every language button is reachable (SIT-13)', async ({ page }) => {
-      await page.goto(SITE);
+    for (const url of [SITE, PRIVACY, DEMO]) test(`${url}: the header fits and every language button is reachable (SIT-13)`, async ({ page }) => {
+      await page.goto(url);
       for (const lang of LANGS) {
         await page.evaluate((l) => document.querySelector(`.lang-btn[data-lang="${l}"]`).click(), lang);
         await expect(page.locator('html')).toHaveAttribute('lang', lang);
@@ -121,12 +123,20 @@ for (const width of [320, 360, 375, 390, 412, 440, 480, 768]) {
           expect(right, lang).toBeLessThanOrEqual(r.vw);
         }
         // The beta label stays on the first screen at every width (header pill, or the hero badge on phones).
-        expect(r.beta, lang).toBe(1);
+        if (url === SITE) expect(r.beta, lang).toBe(1);
       }
     });
 
-    test('nothing is cut off at either screen edge, even with wider text (SIT-13)', async ({ page }) => {
-      await page.goto(SITE);
+    for (const url of [SITE, PRIVACY, DEMO]) test(`${url}: nothing is cut off at either screen edge, even with wider text (SIT-13)`, async ({ page }) => {
+      await page.goto(url);
+      // With a question open and the shelf full, which is when the page is widest.
+      if (url === SITE) {
+        await page.locator('#pets').scrollIntoViewIfNeeded();
+        await expect(page.locator('.face')).toHaveCount(120);
+        await showStage(page);
+        await page.click('[data-open="videos"]');
+        await expect(page.locator('#bubbleBackBtn')).toBeVisible();
+      }
       for (const spacing of [false, true]) {
         if (spacing) await page.addStyleTag({ content: TEXT_SPACING });
         for (const lang of LANGS) {

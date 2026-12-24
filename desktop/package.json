@@ -1,14 +1,28 @@
 {
-  "name": "pop-out-desktop",
-  "version": "0.3.0",
+  "name": "pop-out-windows",
+  "version": "0.4.0",
   "private": true,
+  "description": "pop_OUT for the desktop: a local-only, event-driven focus companion for Windows, Linux and macOS, with a floating pet and 5 languages.",
+  "license": "MIT",
+  "type": "module",
   "scripts": {
-    "test": "node --test tests/*.test.mjs",
-    "build": "tauri build -- --locked",
-    "licenses": "node scripts/third-party-licenses.mjs",
-    "appimage-sources": "node scripts/appimage-sources.mjs"
+    "build": "node build.mjs",
+    "watch": "node build.mjs --watch",
+    "preview": "node build.mjs --preview",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test tests/*.test.ts",
+    "tauri": "tauri",
+    "tauri:dev": "tauri dev",
+    "tauri:build": "tauri build",
+    "licenses": "node packaging/third-party-licenses.mjs",
+    "appimage-sources": "node packaging/linux/appimage-sources.mjs"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.5.0"
   },
   "devDependencies": {
-    "@tauri-apps/cli": "2.13.0"
+    "@tauri-apps/cli": "^2.5.0",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.8.2"
   }
 }

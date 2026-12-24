@@ -1,0 +1,18 @@
+[package]
+name = "popout-wasm"
+description = "The rules of pop_OUT for browsers and the Windows app: one small WebAssembly file, called with JSON."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+# Only the build for the browser means something; the tests run on that file, from Node.
+test = false
+doctest = false
+
+[dependencies]
+popout-core = { path = "../popout-core" }
+# Reads and writes the JSON. float_roundtrip: decimals exact to the last digit, as in JavaScript.
+serde_json = { version = "1", features = ["float_roundtrip"] }

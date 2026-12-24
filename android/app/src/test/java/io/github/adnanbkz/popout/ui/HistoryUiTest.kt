@@ -2,21 +2,26 @@ package io.github.adnanbkz.popout.ui
 
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import io.github.adnanbkz.popout.core.FocusEngine
 import io.github.adnanbkz.popout.data.StateCodec
 import io.github.adnanbkz.popout.model.AppThemeMode
 import io.github.adnanbkz.popout.model.DailyStat
+import io.github.adnanbkz.popout.model.DayTask
 import io.github.adnanbkz.popout.model.Lang
-import io.github.adnanbkz.popout.service.PermissionSnapshot
-import io.github.adnanbkz.popout.ui.screens.InsightsScreen
-import io.github.adnanbkz.popout.ui.screens.SettingsScreen
-import io.github.adnanbkz.popout.ui.theme.PopOutTheme
+import io.github.adnanbkz.popout.model.PersistedState
+import io.github.adnanbkz.popout.model.Preset
+import io.github.adnanbkz.popout.ui.diary.DiaryScreen
+import io.github.adnanbkz.popout.ui.kit.RetroTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -24,6 +29,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.time.LocalDate
 
+/** The diary on the screen, and deleting it. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class HistoryUiTest {
@@ -31,88 +37,100 @@ class HistoryUiTest {
     @get:Rule
     val rule = createComposeRule()
 
-    private fun showSettings(onDelete: ((Boolean) -> Unit) -> Unit) {
-        rule.setContent {
-            PopOutTheme(themeMode = AppThemeMode.OBSIDIAN, lang = Lang.EN) {
-                SettingsScreen(
-                    state = StateCodec.defaultState(),
-                    permissions = PermissionSnapshot(false, false, false, false),
-                    onSetLanguage = {},
-                    onSetTheme = {},
-                    onUpdateSettings = {},
-                    onRequestOverlayPermission = {},
-                    onRequestUsagePermission = {},
-                    onRequestNotificationPermission = {},
-                    onRequestVpnPermission = {},
-                    onEmergencyRestore = {},
-                    onDeleteHistory = onDelete
-                )
-            }
-        }
+    // Saturday.
+    private val today = LocalDate.of(2026, 12, 12)
+
+    private fun show(
+        state: PersistedState = StateCodec.defaultState(),
+        tasks: List<DayTask> = emptyList(),
+        actions: AppActions = object : AppActions {}
+    ) = rule.setContent {
+        RetroTheme(AppThemeMode.OBSIDIAN, Lang.EN) { DiaryScreen(state, state.presets.first(), tasks, today, actions) }
     }
 
+    private fun showWithDelete(onDelete: ((Boolean) -> Unit) -> Unit) = show(actions = object : AppActions {
+        override fun deleteDiary(done: (Boolean) -> Unit) = onDelete(done)
+    })
+
+    private fun deleteButton() = rule.onNodeWithText("Delete my diary")
+    private fun ask() = deleteButton().performScrollTo().performClick()
+    private fun sayYes() = rule.onNode(hasText("Delete my diary") and hasClickAction() and hasAnyAncestor(isDialog())).performClick()
+
     @Test
-    fun deletingHistoryAsksFirstAndCancelKeepsIt() {
+    fun deletingTheDiaryAsksFirstAndKeepItKeepsIt() {
         var deleted = 0
-        showSettings { done -> deleted++; done(true) }
-        rule.onNodeWithText("Delete focus history").performScrollTo().performClick()
-        rule.onNodeWithText("Delete focus history?").assertExists()
-        rule.onNodeWithText("Cancel").performClick()
+        showWithDelete { done -> deleted++; done(true) }
+        ask()
+        rule.onNodeWithText("Delete your whole diary?").assertExists()
+        rule.onNodeWithText("Keep it").performClick()
         assertEquals(0, deleted)
 
-        rule.onNodeWithText("Delete focus history").performScrollTo().performClick()
-        rule.onNodeWithText("Delete").performClick()
+        ask()
+        sayYes()
         assertEquals(1, deleted)
-        rule.onNodeWithText("Focus history deleted").assertIsNotEnabled()
+        rule.onNodeWithText("Your diary is deleted.").assertIsNotEnabled()
     }
 
     @Test
     fun itSaysDeletedOnlyOnceTheDiskHasIt() {
         var finish: ((Boolean) -> Unit)? = null
-        showSettings { done -> finish = done }
-        rule.onNodeWithText("Delete focus history").performScrollTo().performClick()
-        rule.onNodeWithText("Delete").performClick()
+        showWithDelete { done -> finish = done }
+        ask()
+        sayYes()
 
         // Still writing: no "deleted" yet, and no second tap.
-        rule.onNodeWithText("Focus history deleted").assertDoesNotExist()
-        rule.onNodeWithText("Delete focus history").assertIsNotEnabled()
+        rule.onNodeWithText("Your diary is deleted.").assertDoesNotExist()
+        deleteButton().assertIsNotEnabled()
 
         finish!!(true)
-        rule.onNodeWithText("Focus history deleted").assertIsNotEnabled()
+        rule.onNodeWithText("Your diary is deleted.").assertIsNotEnabled()
     }
 
     @Test
     fun aFailedDeletionSaysSoAndCanBeTriedAgain() {
         var attempts = 0
-        showSettings { done -> attempts++; done(attempts > 1) }
-        rule.onNodeWithText("Delete focus history").performScrollTo().performClick()
-        rule.onNodeWithText("Delete").performClick()
+        showWithDelete { done -> attempts++; done(attempts > 1) }
+        ask()
+        sayYes()
 
-        rule.onNodeWithText("Focus history deleted").assertDoesNotExist()
-        rule.onNodeWithText("couldn't be deleted", substring = true).assertExists()
+        rule.onNodeWithText("Your diary is deleted.").assertDoesNotExist()
+        rule.onNodeWithText("I couldn’t delete it", substring = true).assertExists()
 
-        rule.onNodeWithText("Delete focus history").performScrollTo().assertIsEnabled().performClick()
-        rule.onNodeWithText("Delete").performClick()
+        deleteButton().performScrollTo().assertIsEnabled().performClick()
+        sayYes()
         assertEquals(2, attempts)
-        rule.onNodeWithText("couldn't be deleted", substring = true).assertDoesNotExist()
-        rule.onNodeWithText("Focus history deleted").assertIsNotEnabled()
+        rule.onNodeWithText("I couldn’t delete it", substring = true).assertDoesNotExist()
+        rule.onNodeWithText("Your diary is deleted.").assertIsNotEnabled()
     }
 
     @Test
-    fun insightsSummariseTheWeekAndSayHowLongHistoryIsKept() {
-        val today = LocalDate.of(2026, 12, 12)
-        val stats = listOf(0L, 1L, 3L).associate { ago ->
+    fun theDiaryTellsTheWeekAndHowLongItIsKept() {
+        val stats = listOf(0L, 1L, 2L).associate { ago ->
             val key = today.minusDays(ago).toString()
-            key to DailyStat(dateKey = key, focusedSec = 1800)
+            key to DailyStat(key, focusedSec = 1800, distractions = mapOf("YouTube" to 1))
         }
-        rule.setContent {
-            PopOutTheme(themeMode = AppThemeMode.OBSIDIAN, lang = Lang.EN) {
-                InsightsScreen(FocusEngine.computeInsights(stats, today))
+        val tasks = listOf(
+            DayTask("a", "Read chapter 3", today.toString(), focusedMs = 1_800_000L, sessions = 1, workedOn = today.toString(), workedMs = 1_800_000L),
+            DayTask("b", "Not started", today.toString()),
+            // Its minutes are from another day.
+            DayTask("c", "Worked on yesterday", "2026-12-11", focusedMs = 900_000L, sessions = 1, workedOn = "2026-12-11", workedMs = 900_000L)
+        )
+        val changed = mutableListOf<Preset>()
+        val state = StateCodec.defaultState().copy(stats = stats)
+        show(state, tasks, object : AppActions {
+            override fun editProfile(id: String, change: (Preset) -> Preset) {
+                changed += change(state.presets.first { it.id == id })
             }
-        }
-        rule.onNodeWithText("3 of 7").assertExists()
-        rule.onNodeWithText("Dec 12, 2026").assertExists()
-        rule.onNodeWithContentDescription("Last 7 days: 1h 30min of focus on 3 of 7 days", substring = true).assertExists()
+        })
+        rule.onNodeWithText("This week, 1 h 30 min").assertExists()
+        rule.onNodeWithText("3 days in a row").assertExists()
+        rule.onNodeWithText("Read chapter 3").assertExists()
+        rule.onNodeWithText("Not started").assertDoesNotExist()
+        rule.onNodeWithText("Worked on yesterday").assertDoesNotExist()
+        rule.onNodeWithText("3 times").performScrollTo().assertExists()
+        // One tap teaches the profile what that app is.
+        rule.onNodeWithContentDescription("YouTube goes with the task", substring = true).performScrollTo().performClick()
+        assertTrue("com.google.android.youtube" in changed.single().allowApps)
         rule.onNodeWithText("keeps the last 90 days", substring = true).performScrollTo().assertExists()
     }
 }

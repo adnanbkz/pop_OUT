@@ -1,6 +1,7 @@
 package io.github.adnanbkz.popout.core
 
 import kotlin.math.abs
+import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -12,7 +13,11 @@ data class PixelBox(val left: Int, val top: Int, val width: Int, val height: Int
 
 /** Pure sizing rules for importing a custom pet picture. */
 object SpriteImportRules {
-    /** Saved sheets are at most the size of the bundled ones: 4 × 5 frames of 256 px. */
+    /** A pet someone brings has four drawings for each of its five moods. */
+    const val COLS = 4
+    const val ROWS = 5
+
+    /** Saved sheets are at most this big: frames of 256 px. */
     const val MAX_W = 1024
     const val MAX_H = 1280
     const val CELL = 256
@@ -23,9 +28,9 @@ object SpriteImportRules {
     private const val RATIO_TOLERANCE = 0.03
 
     fun kindOf(width: Int, height: Int): SpriteKind {
-        if (width < SpriteSampling.COLS || height < SpriteSampling.ROWS) return SpriteKind.STILL
+        if (width < COLS || height < ROWS) return SpriteKind.STILL
         val ratio = width.toDouble() / height
-        val sheetRatio = SpriteSampling.COLS.toDouble() / SpriteSampling.ROWS
+        val sheetRatio = COLS.toDouble() / ROWS
         return if (abs(ratio - sheetRatio) / sheetRatio <= RATIO_TOLERANCE) SpriteKind.SHEET else SpriteKind.STILL
     }
 
@@ -52,16 +57,25 @@ object SpriteImportRules {
         SpriteKind.STILL -> fitWithin(width, height, CELL, CELL)
     }
 
-    /** Where a still picture of (width, height) sits in a square frame: centered, shape kept. */
-    fun stillPlacement(width: Int, height: Int): PixelBox {
+    /** Where a still picture of (width, height) sits in a frame of [cell] pixels: centred, shape kept. */
+    fun stillPlacement(width: Int, height: Int, cell: Int = CELL): PixelBox {
         val (w, h) = if (width >= height) {
-            CELL to max(1, (height * CELL.toDouble() / width).roundToInt())
+            cell to max(1, (height * cell.toDouble() / width).roundToInt())
         } else {
-            max(1, (width * CELL.toDouble() / height).roundToInt()) to CELL
+            max(1, (width * cell.toDouble() / height).roundToInt()) to cell
         }
-        return PixelBox((CELL - w) / 2, (CELL - h) / 2, w, h)
+        return PixelBox((cell - w) / 2, (cell - h) / 2, w, h)
     }
 
-    /** "Pet 3" in the app's language. */
-    fun defaultName(template: String, number: Int): String = template.replace("{n}", number.toString())
+    /**
+     * Where a drawing of ([width], [height]) goes in a square of [box] pixels: in the middle and
+     * standing on the floor. A [sharp] one only grows in whole steps, so its squares stay even.
+     */
+    fun frameIn(box: Int, width: Int, height: Int, sharp: Boolean): PixelBox {
+        val scale = minOf(box.toDouble() / width, box.toDouble() / height)
+        val step = if (sharp && scale >= 1) floor(scale) else scale
+        val w = max(1, (width * step).roundToInt())
+        val h = max(1, (height * step).roundToInt())
+        return PixelBox((box - w) / 2, box - h, w, h)
+    }
 }

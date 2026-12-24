@@ -1,53 +1,35 @@
-// The pets that ship inside the extension: all ten, each with a pet.json and a picture that fit.
+// Our pets and the ids of the imported ones.
 // Regression for Codex's review of PR #4: importing "miso.png" gave the custom pet the id "miso",
 // the same as the built-in Miso, so selecting one marked both and the pop-up drew the wrong sprite.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
+import { petsFromBook } from '../../pets/player.ts';
 import { loadSource } from './helpers/load-source.ts';
 
-const { customPetId, slug } = await loadSource<typeof import('../src/shared/pets.ts')>('src/shared/pets.ts');
-const { BUILTIN_PETS } = await loadSource<typeof import('../src/shared/storage.ts')>('src/shared/storage.ts');
+const { customPetId, FIRST_PET, OLD_IDS, slug } = await loadSource<typeof import('../src/shared/pets.ts')>('src/shared/pets.ts');
 
-const petsDir = new URL('../pets/', import.meta.url);
-const manifest = (dir: string) => JSON.parse(readFileSync(new URL(`${dir}/pet.json`, petsDir), 'utf8'));
-const builtinIds = BUILTIN_PETS.map((p) => p.id);
+const atlas = new URL('../../pets/atlas/', import.meta.url);
+const pets = petsFromBook(JSON.parse(readFileSync(new URL('pets.json', atlas), 'utf8')), '/art');
+const builtinIds = pets.map((p) => p.id);
 
-/** Width, height and kind of a WebP file, read from its header. */
-function webpInfo(bytes: Buffer): { kind: string; width: number; height: number } {
-  assert.equal(bytes.toString('latin1', 0, 4), 'RIFF');
-  assert.equal(bytes.toString('latin1', 8, 12), 'WEBP');
-  const kind = bytes.toString('latin1', 12, 16);
-  assert.equal(kind, 'VP8L', 'lossless, so every pixel is the artist\'s');
-  const bits = bytes.readUInt32LE(21); // after the 0x2f signature: 14 bits width-1, 14 bits height-1
-  return { kind, width: (bits & 0x3fff) + 1, height: ((bits >> 14) & 0x3fff) + 1 };
-}
-
-// EXT-U3: the website promised ten pets in three styles; the extension had three.
-test('all ten companions ship, the same as on the website and in the other apps', () => {
-  assert.deepEqual(
-    BUILTIN_PETS.map((p) => p.dir),
-    ['pip', 'miso', 'ollie', 'boba', 'kero', 'bitty', 'byte', 'nori', 'kuma', 'axo'],
-  );
-  const folders = readdirSync(petsDir, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
-  assert.deepEqual(folders.sort(), BUILTIN_PETS.map((p) => p.dir).sort(), 'no folder shipped unused, none missing');
+test('the ten pets of older versions are still here, and the first one too', () => {
+  for (const id of ['pip', ...Object.values(OLD_IDS)]) assert.ok(builtinIds.includes(id), id);
+  assert.ok(builtinIds.includes(FIRST_PET));
 });
 
-test('each built-in pet has a matching pet.json and a lossless 4 × 5 sheet of 256 px cells', () => {
-  for (const { id, dir, style } of BUILTIN_PETS) {
-    const m = manifest(dir);
-    assert.equal(m.id, id, `${dir}: the id in storage.ts is the one in pet.json`);
-    assert.equal(m.sheet, 'sprites.webp');
-    assert.ok(!existsSync(new URL(`${dir}/sprites.png`, petsDir)), `${dir}: no leftover PNG in the download`);
-    const sheet = webpInfo(readFileSync(new URL(`${dir}/${m.sheet}`, petsDir)));
-    assert.deepEqual([sheet.width, sheet.height], [m.frameWidth * m.frames, m.frameHeight * 5], dir);
-    assert.deepEqual([m.frameWidth, m.frames], [256, 4], dir);
-    assert.equal(m.pixelated === true, style === 'pixel', `${dir}: only the pixel-art pets are drawn pixelated`);
+test('every pet has a picture that fits its clips, and no picture is left over', () => {
+  assert.equal(new Set(builtinIds).size, builtinIds.length, 'ids are unique');
+  for (const { id, sheet, clips } of pets) {
+    const png = readFileSync(new URL(`${id}.png`, atlas));
+    const [width, height] = [png.readUInt32BE(16), png.readUInt32BE(20)];
+    assert.deepEqual([width / sheet.columns, height / sheet.rows], [48, 48], id);
+    for (const [name, clip] of Object.entries(clips)) {
+      assert.ok(clip.row < sheet.rows && clip.ms.length <= sheet.columns, `${id}: ${name}`);
+    }
   }
-});
-
-test('built-in pet ids are unique', () => {
-  assert.equal(new Set(builtinIds).size, builtinIds.length);
+  const pictures = readdirSync(atlas).filter((f) => f.endsWith('.png') && !/^(place-|icons|faces)/.test(f));
+  assert.deepEqual(pictures.map((f) => f.slice(0, -4)).sort(), [...builtinIds].sort());
 });
 
 test('no slug of an imported name can equal a built-in id once customPetId is applied', () => {
@@ -59,7 +41,8 @@ test('no slug of an imported name can equal a built-in id once customPetId is ap
 
 test('customPetId only changes ids that clash', () => {
   assert.equal(customPetId('pip', builtinIds), 'pip-custom');
-  assert.equal(customPetId('miso', builtinIds), 'miso');
+  assert.equal(customPetId('miso', builtinIds), 'miso-custom');
+  assert.equal(customPetId('zorrito', builtinIds), 'zorrito');
 });
 
 // EXT-U7: with the app in Chinese or Arabic, pets get names in those scripts. slug() kept only
