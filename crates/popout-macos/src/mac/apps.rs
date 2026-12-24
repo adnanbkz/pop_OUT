@@ -16,7 +16,7 @@ use std::path::Path;
 use std::sync::Mutex;
 
 /// What is in front now.
-pub fn front() -> Front {
+pub(super) fn front() -> Front {
     autoreleasepool(|_| seen(app_in_front().as_deref()))
 }
 
@@ -151,8 +151,8 @@ fn open_as_the_dock_does(app: &NSRunningApplication) {
 }
 
 /// Hides the app in front, or asks it to quit, but only if it still is `app` (as in [`Front::app`]),
-/// and never pop_OUT or a part of macOS. True if macOS took the request; then the remembered work
-/// app comes to the front, as on Windows.
+/// and never pop_OUT or a part of macOS. True if it was asked to go, which is all that is known by
+/// then; the remembered work app comes to the front, as on Windows.
 pub fn put_away(app: &str, close: bool) -> bool {
     let expected = app.to_lowercase();
     if names::is_system(&expected) {
@@ -162,14 +162,34 @@ pub fn put_away(app: &str, close: bool) -> bool {
         let Some(app) = app_in_front().filter(|app| !is_us(app) && name_of(app) == expected) else {
             return false;
         };
-        // Never by force: it can ask the user to save first.
-        let done = if close { app.terminate() } else { app.hide() };
+        // Never by force: it can ask the user to save first. A no to this one is believed: nobody has
+        // seen an app say it and quit, and the pet would say that it closed one that is still open.
+        let done = if close { app.terminate() } else { hide(&app) };
         if let Some(work) = work().filter(|work| done && **work != *app) {
             bring_forward(&work);
         }
         done
     });
     done.unwrap_or(false)
+}
+
+/// On the main thread. True if it was asked and it can (see [`rules::goes_away`]).
+fn hide(app: &Retained<NSRunningApplication>) -> bool {
+    let answered = app.hide();
+    let in_the_dock = app.activationPolicy() == NSApplicationActivationPolicy::Regular;
+    let goes = rules::goes_away(answered, app.isTerminated(), in_the_dock);
+    if goes {
+        // An app that is still opening can miss it, or come out after it. macOS only says so once
+        // this thread is free, so look again then. The pet has spoken by then: if the app stays after
+        // this, nobody is told.
+        let app = app.clone();
+        after(0.5, move || {
+            if !app.isHidden() && !app.isTerminated() {
+                app.hide();
+            }
+        });
+    }
+    goes
 }
 
 /// Opens a folder in Finder.

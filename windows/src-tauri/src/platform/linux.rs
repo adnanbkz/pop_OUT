@@ -250,6 +250,25 @@ pub fn keep_keyboard(work: impl FnOnce()) {
     work();
 }
 
+/// GTK never makes a window that cannot be resized smaller than 200 by 200, unless the window asks for
+/// a size of its own. The pet is drawn in the far corner of its window, so it was left off the screen.
+pub fn insist_on_size(pet: &tauri::WebviewWindow, size: tauri::PhysicalSize<u32>) {
+    let window = pet.clone();
+    let _ = pet.run_on_main_thread(move || {
+        use gtk::prelude::WidgetExt;
+        if let Ok(gtk) = window.gtk_window() {
+            ask_for_size(&gtk, size, gtk.scale_factor().into());
+        }
+    });
+}
+
+/// `size` is in pixels of the screen, and GTK counts in its own.
+fn ask_for_size(window: &impl gtk::prelude::IsA<gtk::Widget>, size: tauri::PhysicalSize<u32>, scale: f64) {
+    use gtk::prelude::WidgetExt;
+    let size = size.to_logical::<i32>(scale);
+    window.set_size_request(size.width, size.height);
+}
+
 pub fn return_to_work() -> &'static str {
     match popout_linux::go_back() {
         WentBack::Done => "done",
@@ -304,6 +323,40 @@ mod tests {
         let locked = window(Front { locked: true, ..front });
         assert_eq!((locked.process_name.as_str(), locked.window_title.as_str()), (LOCK_SCREEN, ""));
         assert_eq!(locked.sees, Sees::Apps, "also where apps are not seen, the clock has to stop");
+    }
+
+    /// `xvfb-run -a cargo test --locked -- --ignored`
+    #[test]
+    #[ignore = "needs a screen"]
+    fn gtk_makes_a_window_as_small_as_the_pet_only_if_it_asks() {
+        use gtk::prelude::{ContainerExt, GtkWindowExt, WidgetExt};
+        let ask = |window: &gtk::Window, (width, height): (u32, u32), scale| {
+            ask_for_size(window, tauri::PhysicalSize { width, height }, scale);
+        };
+        gtk::init().expect("a screen");
+        let window = gtk::Window::new(gtk::WindowType::Toplevel);
+        // As Tauri makes the pet's, with something inside that asks for no size, as a page does.
+        window.set_resizable(false);
+        window.add(&gtk::DrawingArea::new());
+        window.show_all();
+        let becomes = |wanted: (i32, i32)| {
+            window.resize(wanted.0, wanted.1);
+            let start = std::time::Instant::now();
+            while window.size() != wanted && start.elapsed().as_secs() < 3 {
+                gtk::main_iteration_do(false);
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+            window.size()
+        };
+        assert_eq!(becomes((104, 126)), (200, 200), "if not, insist_on_size is not needed any more");
+        ask(&window, crate::overlay::compact_size("sm", 1.0), 1.0);
+        assert_eq!(becomes((104, 126)), (104, 126));
+        // A bubble comes and goes.
+        ask(&window, (376, 246), 1.0);
+        assert_eq!(becomes((376, 246)), (376, 246));
+        // The same pet on a screen at 200% has twice the pixels, and the same size for GTK.
+        ask(&window, crate::overlay::compact_size("sm", 2.0), 2.0);
+        assert_eq!(becomes((104, 126)), (104, 126));
     }
 
     #[test]

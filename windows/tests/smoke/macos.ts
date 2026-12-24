@@ -4,7 +4,8 @@
 // the internet.
 //
 // Nobody touches this computer, and it may have been alone for long. So the first part, with the
-// shortest time away there is, looks at that; the rest is a day with settings that never call it away.
+// shortest time away there is, looks at that; the rest are days with settings that never call it away:
+// one with Instant Shield, which is how pop_OUT comes, and one where the pet only speaks.
 //
 //   POP_OUT_DMG=/path/to/pop_OUT.dmg node tests/smoke/macos.ts
 import { existsSync, mkdirSync, mkdtempSync } from 'node:fs';
@@ -12,8 +13,8 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { processorSeconds } from './mac-times.ts';
 import {
-  atTheEnd, check, checkPrivate, connections, familyOf, newHome, nextPicture, onlyOnATestComputer, OUT, putJson, readJson, result, run,
-  savedSession, say, savedState, signal, sleep, smoke, step, until, writeFacts,
+  atTheEnd, check, checkPrivate, connections, familyOf, isAtHome, newHome, nextPicture, onlyOnATestComputer, OUT, putJson, readJson, result,
+  run, savedSession, say, savedState, signal, sleep, smoke, step, until, writeFacts, type Area,
 } from './tools.ts';
 
 onlyOnATestComputer();
@@ -38,11 +39,55 @@ function takePicture(name: string): void {
 /** Asks macOS in its own scripting language. */
 const ask = (script: string) => run('osascript', ['-l', 'JavaScript', '-e', script]);
 
-/** How wide the windows of a program are. Their names would need a permission; their size does not. */
-const widths = (pid: number): number[] => JSON.parse(ask(`
+/** Where the windows of a program are. Their names would need a permission; their place does not. */
+const windowsOf = (pid: number): Area[] => JSON.parse(ask(`
   ObjC.import('CoreGraphics');
   const all = ObjC.deepUnwrap(ObjC.castRefToObject($.CGWindowListCopyWindowInfo($.kCGWindowListOptionOnScreenOnly, $.kCGNullWindowID)));
-  JSON.stringify(all.filter((w) => w.kCGWindowOwnerPID === ${pid}).map((w) => w.kCGWindowBounds.Width));`));
+  JSON.stringify(all.filter((w) => w.kCGWindowOwnerPID === ${pid}).map((w) => w.kCGWindowBounds)
+    .map((b) => ({ x: b.X, y: b.Y, width: b.Width, height: b.Height })));`));
+/** What the pet says needs a window this wide; the pet alone is narrower, and the main window wider. */
+const petSpeaks = () => windowsOf(pid).some(({ width }) => width >= 300 && width < 620);
+
+/** What the menu bar and the Dock leave of the screen, counted from the top as the windows are: macOS counts it from the bottom. */
+const freeArea = (): Area => JSON.parse(ask(`
+  ObjC.import('AppKit');
+  const screen = $.NSScreen.screens.objectAtIndex(0);
+  const [whole, free] = [screen.frame, screen.visibleFrame];
+  JSON.stringify({
+    x: free.origin.x, y: whole.size.height - free.origin.y - free.size.height, width: free.size.width, height: free.size.height,
+  });`));
+/** The small pet is in its corner, all of it. The Dock gets lower as more apps open, and the pet does not follow it. */
+const petAtHome = () => until('the pet is in its corner, all of it', () => {
+  const free = freeArea();
+  return windowsOf(pid).some((win) => isAtHome(win, free, 8));
+}, 20);
+
+const inFront = () => ask("ObjC.import('AppKit'); $.NSWorkspace.sharedWorkspace.frontmostApplication.bundleIdentifier.js;");
+/** "true" or "false". Nothing if macOS does not know the Calculator yet. */
+const calculatorIsHidden = () => run('osascript', ['-l', 'JavaScript', '-e',
+  "ObjC.import('AppKit'); $.NSRunningApplication.runningApplicationsWithBundleIdentifier('com.apple.calculator').objectAtIndex(0).isHidden;",
+], { mayFail: true });
+
+/**
+ * Opens the Calculator and asks macOS to hide it as soon as it is in front, as pop_OUT does. All in one
+ * script: starting another one to ask would be too late, with the Calculator already open.
+ */
+const openAndHide = () => run('osascript', ['-l', 'JavaScript', '-e', `
+  ObjC.import('AppKit');
+  const me = Application.currentApplication();
+  me.includeStandardAdditions = true;
+  me.doShellScript('open -a Calculator > /dev/null 2>&1 &');
+  const start = Date.now();
+  let app, id;
+  do {
+    // What a program knows of the others only changes while it lets macOS speak.
+    $.NSRunLoop.currentRunLoop.runUntilDate($.NSDate.dateWithTimeIntervalSinceNow(0.01));
+    app = $.NSWorkspace.sharedWorkspace.frontmostApplication;
+    id = ObjC.unwrap(app.bundleIdentifier);
+  } while (id !== 'com.apple.calculator' && Date.now() - start < 10000);
+  const was = app.isFinishedLaunching ? 'had finished opening' : 'was still opening';
+  id === 'com.apple.calculator' ? 'the Calculator ' + was + ', and macOS answered ' + app.hide : 'the Calculator did not come to the front';
+`], { mayFail: true });
 
 /** For how many seconds nobody has touched this computer, asked as pop_OUT asks it. */
 const idleSeconds = () => Number(ask(`
@@ -89,7 +134,7 @@ async function openWith(settings: object): Promise<void> {
   pid = await until('it is running', () => Number(run('pgrep', ['-f', join(app, 'Contents/MacOS/pop_OUT')], { mayFail: true }).split('\n')[0]), 20);
   const mine = pid;
   atTheEnd(() => signal(mine, 'SIGKILL'));
-  await until('its window is on screen', () => widths(pid).some((width) => width >= 620), 25);
+  await until('its window is on screen', () => windowsOf(pid).some(({ width }) => width >= 620), 25);
 }
 
 /** Tells it to quit as its menu does, and waits until it has gone. */
@@ -131,9 +176,9 @@ await smoke('macos', 330, async () => {
 
   await step('It opens', () => openWith({ idleMinutes: 1 }), 'vital');
   await step('The pet is on the desktop', async () => {
-    // It comes out once the page of the window has been drawn. What is narrower is the icon in the menu bar.
-    await until('it is on screen', () => widths(pid).some((width) => width >= 90 && width < 300), 20);
-    await sleep(1);
+    // It comes out once the page of the window has been drawn.
+    await petAtHome();
+    await sleep(3); // The room and the clock are drawn a moment later.
     takePicture('open');
   });
 
@@ -184,13 +229,17 @@ await smoke('macos', 330, async () => {
     check('it takes less than half of one core', cpu < 50);
   });
 
-  await step('Off to something else', async () => {
+  await step('Off to something else: it is put away, and the pet says so', async () => {
     atTheEnd(() => run('pkill', ['-x', 'Calculator'], { mayFail: true }));
     run('open', ['-a', 'Calculator']);
-    await untilStatus('distracted');
-    await until('the pet says something', () => widths(pid).some((width) => width >= 300 && width < 620), 15);
-    takePicture('nudge');
-    await until('the nudge is counted', () => session()?.totalNudges >= 1);
+    // It may be gone before anybody sees it, so what is looked for is what is left.
+    await until('the Calculator is hidden', () => calculatorIsHidden() === 'true');
+    await until('it is counted', () => session()?.shieldBlocks >= 1);
+    await until('the pet says something', petSpeaks, 15);
+    takePicture('put-away');
+    await until('the work is in front', () => inFront() === 'com.apple.Terminal');
+    await until('the pet has said what it had to say', () => !petSpeaks(), 15);
+    await petAtHome();
   });
 
   await step('It is not connected to anything', () => {
@@ -199,24 +248,50 @@ await smoke('macos', 330, async () => {
     check(`no internet sockets in its ${pids.length} processes ${open.join('\n')}`, open.length === 0);
   });
 
-  await step('Back at work', async () => {
-    run('open', ['-a', 'Terminal']);
-    await untilStatus('focus');
-    await until('the pet has said what it had to say', () => !widths(pid).some((width) => width >= 300 && width < 620), 15);
-    takePicture('back');
-  });
-
   await step('Quit, as its menu does', async () => {
     const asked = await quit();
     check('it saved the session as it left', session()?.task === TASK && session().lastTick >= asked - 1000);
     check('the time worked was counted', session().focusedMs > 60_000 + 18_000);
     checkPrivate(home, ['state.json', 'session.json']);
   });
+
+  await step('What macOS answers when an app that has just opened is hidden', async () => {
+    // Nothing to do with pop_OUT, which is closed: it is why it does not believe a no (goes_away in rules.rs).
+    run('pkill', ['-x', 'Calculator'], { mayFail: true });
+    await until('the Calculator is closed', () => !run('pgrep', ['-x', 'Calculator'], { mayFail: true }));
+    const answer = openAndHide();
+    await sleep(1);
+    result(`Asked to hide it at once: ${answer || 'no answer'}. A second later, hidden is "${calculatorIsHidden()}"`);
+  });
+
+  const nudges = await step('It opens again, for somebody who only wants to be told', () => openWith({ blockMode: 'nudge' }));
+  if (nudges) {
+    await step('Off to something else: the pet says so', async () => {
+      run('open', ['-a', 'Terminal']);
+      await untilStatus('focus');
+      run('open', ['-a', 'Calculator']);
+      await untilStatus('distracted');
+      await until('the pet says something', petSpeaks, 15);
+      await until('the nudge is counted', () => session()?.totalNudges >= 1);
+      takePicture('nudge');
+      check('the Calculator is still there', calculatorIsHidden() === 'false');
+    });
+    await step('Back at work', async () => {
+      run('open', ['-a', 'Terminal']);
+      await untilStatus('focus');
+      await until('the pet has said what it had to say', () => !petSpeaks(), 15);
+      await petAtHome();
+      takePicture('back');
+    });
+    await step('Quit again', quit);
+  }
 }, () => {
   writeFacts(home, {
     'how long nobody has touched it': () => `${idleSeconds()} s`,
-    'the app in front': () => ask("ObjC.import('AppKit'); $.NSWorkspace.sharedWorkspace.frontmostApplication.bundleIdentifier.js;"),
-    'how wide its windows are': () => JSON.stringify(widths(pid)),
+    'the app in front': inFront,
+    'the Calculator is hidden': () => calculatorIsHidden(),
+    'where its windows are': () => JSON.stringify(windowsOf(pid)),
+    'the free part of the screen': () => JSON.stringify(freeArea()),
   });
   takePicture('failed');
 });

@@ -144,6 +144,31 @@ export function simulateWindow(source: () => ActiveWindow): void {
   windowSource = async () => source();
 }
 
+/** How many times the system has said by itself which window is in front. */
+let told = 0;
+
+/** The system says it by itself. */
+export function windowCameToFront(win: ActiveWindow): void {
+  told += 1;
+  app.latestWindow = win;
+  if (running()) void check(true);
+}
+
+/**
+ * Asks the system. Its answer and what it says by itself can cross on their way, and then nothing here
+ * tells which of the two is older: asking again does. The system says each thing once, so what is wrong
+ * here would stay wrong until the person changes windows.
+ */
+export async function askWhatIsInFront(): Promise<void> {
+  let before: number;
+  let win: ActiveWindow | null;
+  do {
+    before = told;
+    win = await windowSource();
+  } while (told !== before);
+  app.latestWindow = win;
+}
+
 const evaluator = new Evaluator({
   now: () => Date.now(),
   getSession: () => app.session,
@@ -153,7 +178,7 @@ const evaluator = new Evaluator({
   settings: settingsHere,
   readWindow: async (fromOsEvent, checkIdle) => {
     // The system is asked only at a deadline that needs it or when nothing is known yet.
-    if (!isTauriEnv() || (!fromOsEvent && (checkIdle || !app.latestWindow))) app.latestWindow = await windowSource();
+    if (!isTauriEnv() || (!fromOsEvent && (checkIdle || !app.latestWindow))) await askWhatIsInFront();
     return app.latestWindow;
   },
   recordAllowed: () => void recordAllowedWindow(),
@@ -259,7 +284,7 @@ export async function startSession({ task, presetId, goalMin }: Start): Promise<
   forgetHeld();
   resetForNewSession();
   await shieldForNewSession(presetId, now, goalMin);
-  app.latestWindow = await windowSource();
+  await askWhatIsInFront();
   await check(true);
   saveCheckpoint(true);
   planNextCheck();

@@ -109,6 +109,14 @@ pub fn is_news(front: &Front, told: Option<&Front>) -> bool {
     })
 }
 
+/// The main window asked and got `answer`, and it goes by the last thing it hears. If that is not what
+/// it was told, the next word is news whatever it says, also that the one it was told is back.
+pub fn answered(told: &mut Option<Front>, answer: &Front) {
+    if is_news(answer, told.as_ref()) {
+        *told = None;
+    }
+}
+
 /// Each app once, by name, without pop_OUT nor the desktop.
 pub fn open_list(windows: impl IntoIterator<Item = (String, String)>) -> Vec<OpenApp> {
     let mut list: Vec<OpenApp> = Vec::new();
@@ -343,6 +351,33 @@ mod tests {
             },
             Some(&front("a", 0))
         ));
+    }
+
+    #[test]
+    fn going_back_to_a_window_is_news_after_asking_about_another() {
+        let front = |app: &str, idle_seconds| Front {
+            app: app.into(),
+            is_self: app == "pop_out.exe",
+            idle_seconds,
+            ..Front::default()
+        };
+        let (work, ours) = (front("code.exe", 0), front("pop_out.exe", 0));
+        let mut told = Some(work.clone());
+        answered(&mut told, &front("code.exe", 7));
+        assert!(!is_news(&work, told.as_ref()), "it got what it knew");
+        // pop_OUT is in front for a moment, a session starts and asks, and the work is back before
+        // the thread of the screen has looked.
+        answered(&mut told, &ours);
+        assert!(
+            is_news(&work, told.as_ref()),
+            "or the session would go on \"between windows\""
+        );
+        let mut told = None;
+        answered(&mut told, &ours);
+        assert!(
+            is_news(&work, told.as_ref()),
+            "asked before anything was told"
+        );
     }
 
     #[test]

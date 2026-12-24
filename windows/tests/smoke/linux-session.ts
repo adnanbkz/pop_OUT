@@ -1,12 +1,14 @@
 // The whole thing, as on the first day: write a task, start, close, open again, work, go off to
-// something else, hear the pet, and go back. On X11, with the installed package.
+// something else, hear the pet, and go back. Then another day, with Instant Shield, which is how pop_OUT
+// comes: there the calculator is put away as soon as it opens. On X11, with the installed package.
 import { randomUUID } from 'node:crypto';
 import {
-  barIn, bringToFront, bubble, bubbleAtRest, click, inFront, lookAround, mainWindow, measure, openApp, openPopOut, petWindow, quitPopOut, sessionOf,
-  startDesktop, stateOf, takePicture, untilStatus, type Running,
+  barIn, bringToFront, bubble, bubbleAtRest, calculator, click, inFront, lookAround, mainWindow, measure, openApp, openPopOut, petAtHome,
+  quitPopOut, sessionOf, startDesktop, stateOf, takePicture, untilDrawn, untilStatus, windowNamed, type Running, type Win,
 } from './linux.ts';
 import {
-  check, checkForgotten, checkOffline, checkPrivate, newHome, onlyOnATestComputer, putJson, run, savedSession, savedState, smoke, step, until,
+  check, checkForgotten, checkOffline, checkPrivate, newHome, onlyOnATestComputer, putJson, run, savedSession, savedState, sleep, smoke, start, step,
+  until,
 } from './tools.ts';
 
 onlyOnATestComputer();
@@ -21,6 +23,7 @@ await smoke('linux-session', 300, async () => {
     popOut = await openPopOut(home);
     await writeATask();
   });
+  await step('The pet comes out', petAtHome);
 
   await step('Closing it does not lose the session', async () => {
     await quitPopOut(popOut);
@@ -29,25 +32,27 @@ await smoke('linux-session', 300, async () => {
   // If the first day went wrong, the second one can still be tried.
   if (sessionOf(home)?.task !== TASK) putJson(home, 'session.json', savedSession(TASK, 'xcalc'));
   const first = sessionOf(home);
-  // The person has chosen the shortest wait in Settings, and that the calculator is not work.
+  // The person has chosen in Settings that the pet only speaks, after the shortest wait, and that the
+  // calculator is not work.
   const state = stateOf(home);
-  const { settings, ...rest } = savedState('xcalc') as { settings: object };
+  const { settings, ...rest } = savedState('xcalc', { blockMode: 'nudge' }) as { settings: object };
   putJson(home, 'state.json', { ...rest, ...state, settings: { ...state?.settings, ...settings } });
 
   // What a window is called can be private. This name must never be written down.
   const secret = `Diary-${randomUUID()}`;
-  let work = { id: '' };
+  let work: Win = { id: '', x: 0, y: 0, width: 0, height: 0 };
   await step('Opened again, it shows its window', async () => {
     popOut = await openPopOut(home);
   }, 'vital');
   await step('It goes on where it was', async () => {
-    work = await openApp('xterm', ['-geometry', '80x20+20+20', '-T', secret, '-e', 'sleep', '600'], secret, home.env);
+    work = await openApp('xterm', ['-geometry', '80x20+20+20', '-T', secret, '-e', 'sleep', '600'], () => windowNamed(secret), home.env);
     await untilStatus(home, 'focus');
     const now = sessionOf(home);
     check('it is the same session', now.startedAt === first.startedAt && now.task === TASK);
   });
   await step('The pet is on the desktop', async () => {
-    await until('it is on screen', petWindow);
+    await petAtHome();
+    await untilDrawn();
     takePicture('working');
   });
 
@@ -56,12 +61,12 @@ await smoke('linux-session', 300, async () => {
   await step('It is not connected to anything', () => checkOffline(pid));
 
   await step('Off to something else', async () => {
-    const calculator = await openApp('xcalc', ['-geometry', '+60+80'], 'Calculator', home.env);
+    const other = await openApp('xcalc', ['-geometry', '+60+80'], calculator, home.env);
     await untilStatus(home, 'distracted');
     await until('the pet says something', bubble, 15);
     const pet = await bubbleAtRest();
     await until('"Take me back" is drawn', () => barIn(pet, 'brand', 250));
-    check('it did not take the keyboard away', inFront() === calculator.id);
+    check('it did not take the keyboard away', inFront() === other.id);
     await until('the nudge is counted', () => sessionOf(home)?.totalNudges >= 1);
     takePicture('nudge');
   });
@@ -73,6 +78,7 @@ await smoke('linux-session', 300, async () => {
     await until('the work window is in front again', () => inFront() === work.id);
     await untilStatus(home, 'focus');
     await until('the pet has said what it had to say', () => !bubble(), 15);
+    await petAtHome();
     takePicture('back');
   });
 
@@ -84,6 +90,32 @@ await smoke('linux-session', 300, async () => {
     check(`the time worked was counted, and no more (${Math.round(focusedMs / 1000)} of ${Math.round(most / 1000)} s)`,
       focusedMs > 18_000 && focusedMs <= most);
   });
+
+  const shield = await step('Another day, with Instant Shield', async () => {
+    run('pkill', ['-x', 'xcalc'], { mayFail: true });
+    putJson(home, 'state.json', savedState('xcalc'));
+    putJson(home, 'session.json', savedSession(TASK, 'xcalc'));
+    popOut = await openPopOut(home);
+    await bringToFront(work);
+    await untilStatus(home, 'focus');
+    await petAtHome();
+  });
+  if (shield) {
+    await step('The calculator is put away, and the pet says so', async () => {
+      // It may be gone before anybody sees it, so what is looked for is what is left.
+      start('xcalc', 'xcalc', ['-geometry', '+60+80'], home.env);
+      await until('it is counted', () => sessionOf(home)?.shieldBlocks >= 1);
+      await until('the pet says something', bubble, 15);
+      await bubbleAtRest();
+      takePicture('put-away');
+      check('the calculator is still open', run('pgrep', ['-x', 'xcalc'], { mayFail: true }));
+      check('but not on the screen', !calculator());
+      await until('the work window is in front', () => inFront() === work.id);
+      await until('the pet has said what it had to say', () => !bubble(), 15);
+      await petAtHome();
+    });
+    await step('The end of that day', () => quitPopOut(popOut));
+  }
   await step('What it leaves behind', () => {
     checkPrivate(home, ['state.json', 'session.json']);
     checkForgotten(secret, home);
@@ -103,6 +135,7 @@ async function writeATask(): Promise<void> {
   await until('the session is saved', () => sessionOf(home)?.task === TASK);
   await until('so are the settings', () => stateOf(home)?.version === 1);
   checkPrivate(home, ['state.json', 'session.json']);
+  await sleep(1); // The page changes a moment after it is saved.
   takePicture('started');
   const win = mainWindow();
   if (win) await bringToFront(win);

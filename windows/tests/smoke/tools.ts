@@ -384,6 +384,21 @@ export function findBar(picture: Picture, colour: Colour, area: Area): { x: numb
   return best > 0 ? { ...rows[Math.floor(rows.length / 2)], width: best } : null;
 }
 
+/**
+ * Whether a page is drawn in this part of a picture. A window that is still empty has one or two colours,
+ * and the pages of pop_OUT, with a pet and its room, have hundreds.
+ */
+export function isDrawn(picture: Picture, area: Area): boolean {
+  const colours = new Set<number>();
+  for (let y = Math.max(0, area.y); y < Math.min(area.y + area.height, picture.height); y += 1) {
+    for (let x = Math.max(0, area.x); x < Math.min(area.x + area.width, picture.width); x += 1) {
+      const i = (y * picture.width + x) * 3;
+      colours.add((picture.rgb[i] << 16) | (picture.rgb[i + 1] << 8) | picture.rgb[i + 2]);
+    }
+  }
+  return colours.size > 100;
+}
+
 /** A colour of a theme ("brand" of "paper"), read from the look itself: design/retro.css. */
 export function colourOf(theme: string, name: string): Colour {
   const css = readFileSync(new URL('../../../design/retro.css', import.meta.url), 'utf8');
@@ -391,6 +406,16 @@ export function colourOf(theme: string, name: string): Colour {
   const hex = new RegExp(`--${name}:\\s*#([0-9a-f]{6})\\b`, 'i').exec(block)?.[1];
   if (!hex) throw new Error(`design/retro.css has no --${name} in "${theme}"`);
   return [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16)) as Colour;
+}
+
+/**
+ * Whether the small pet stands, whole, where it lives until somebody drags it: 20 from the right and from
+ * the bottom of the part of the screen that is `free` of bars (compact_size and compute_default_anchor in
+ * overlay.rs). `slack` is for a bar that has changed its size since the pet came out.
+ */
+export function isAtHome(pet: Area, free: Area, slack = 0): boolean {
+  const [x, y] = [free.x + free.width - 20 - 104, free.y + free.height - 20 - 126];
+  return pet.width === 104 && pet.height === 126 && Math.abs(pet.x - x) <= slack && Math.abs(pet.y - y) <= slack;
 }
 
 let pictures = 0;

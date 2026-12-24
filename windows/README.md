@@ -158,6 +158,8 @@ needs no Linux and no Mac. The rest of Linux needs a screen and a message bus, s
 xvfb-run -a dbus-run-session -- cargo test --no-fail-fast -p popout-linux -- --ignored
 ```
 
+The app has one of its own, about the size GTK gives to the pet's window. From `src-tauri/`: `xvfb-run -a cargo test -- --ignored`.
+
 **Smoke tests.** Nobody here has a Linux or a Mac at hand, so **Actions → Desktop apps (Linux and macOS)** installs the
 packages and uses them as a person would: writes a task, starts, opens a terminal, goes off to the calculator, waits for
 the pet, goes back, quits and opens it again. It also checks that nothing is connected to the internet, that only you

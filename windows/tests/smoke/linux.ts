@@ -9,8 +9,8 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
-  bytes, check, colourOf, familyOf, findBar, hasEnded, logOf, nextPicture, readJson, readPpm, result, run, signal, sleep, start, step,
-  until, writeFacts, type Area, type Env, type Home,
+  bytes, check, colourOf, familyOf, findBar, hasEnded, isAtHome, isDrawn, logOf, nextPicture, readJson, readPpm, result, run, signal, sleep,
+  start, step, until, writeFacts, type Area, type Env, type Home,
 } from './tools.ts';
 
 /** The program as the package installs it, unless another is given (the AppImage). */
@@ -76,9 +76,9 @@ export function parseWindow(id: string, text: string): Win | null {
   return /Map State: IsViewable/.test(text) && !Number.isNaN(win.x + win.y + win.width + win.height) ? win : null;
 }
 
-/** The window that is on screen with exactly this title. */
-export function windowNamed(title: string): Win | null {
-  const ids = run('xdotool', ['search', '--onlyvisible', '--name', `^${title}$`], { mayFail: true }).split('\n').filter(Boolean);
+/** The window that is on screen with exactly this title, or of this class. */
+function windowBy(what: '--name' | '--class', words: string): Win | null {
+  const ids = run('xdotool', ['search', '--onlyvisible', what, `^${words}$`], { mayFail: true }).split('\n').filter(Boolean);
   for (const id of ids) {
     const win = parseWindow(id, run('xwininfo', ['-id', id], { mayFail: true }));
     if (win) return win;
@@ -86,8 +86,21 @@ export function windowNamed(title: string): Win | null {
   return null;
 }
 
+export const windowNamed = (title: string) => windowBy('--name', title);
 export const mainWindow = () => windowNamed('pop_OUT');
 export const petWindow = () => windowNamed('pop_OUT Pet');
+/** By its class: its title is not the same everywhere. */
+export const calculator = () => windowBy('--class', 'XCalc');
+
+/** The small pet is in its corner, all of it. This desktop has no panel: the whole screen is free. */
+export async function petAtHome(): Promise<void> {
+  const [width, height] = run('xdotool', ['getdisplaygeometry']).split(' ').map(Number);
+  await until('the pet is in its corner, all of it', () => {
+    const pet = petWindow();
+    return pet && isAtHome(pet, { x: 0, y: 0, width, height });
+  }, 20);
+}
+
 /** The pet alone is at most 200 wide; what it says needs a window of 376. */
 export const bubble = () => {
   const pet = petWindow();
@@ -114,10 +127,9 @@ export async function bringToFront(win: Win): Promise<void> {
 }
 
 /** Opens another program and puts it in front. */
-export async function openApp(name: string, args: string[], title: string, env: Env): Promise<Win> {
+export async function openApp(name: string, args: string[], find: () => Win | null, env: Env): Promise<Win> {
   start(name, name, args, env);
-  // Without the title: one of them is a secret of the test.
-  const win = await until(`${name} is open`, () => windowNamed(title));
+  const win = await until(`${name} is open`, find);
   await bringToFront(win);
   return win;
 }
@@ -143,9 +155,17 @@ export function lookAround(home: Home): void {
   takePicture('failed');
 }
 
+const screen = () => readPpm(bytes('import', ['-window', 'root', '-depth', '8', 'ppm:-']));
+
+/** The window comes up before its page: a picture taken at once is empty. */
+export const untilDrawn = () => until('its page is drawn', () => {
+  const win = mainWindow();
+  return win && isDrawn(screen(), win);
+}, 20);
+
 /** The middle of the widest bar of this colour of the theme "paper" in a window. */
 export function barIn(win: Area, colour: string, atLeast: number): { x: number; y: number } | null {
-  const bar = findBar(readPpm(bytes('import', ['-window', 'root', '-depth', '8', 'ppm:-'])), colourOf('paper', colour), win);
+  const bar = findBar(screen(), colourOf('paper', colour), win);
   return bar && bar.width >= atLeast ? bar : null;
 }
 

@@ -13,7 +13,6 @@ import { loadLines } from '../shared/brain.ts';
 import {
   closeOrHideWindow,
   exitReady,
-  getActiveWindow,
   getPlatform,
   getShieldStatus,
   getAutostart,
@@ -51,6 +50,7 @@ import {
   act,
   actFromToast,
   applyHotkeys,
+  askWhatIsInFront,
   bankMinutes,
   bankSession,
   check,
@@ -59,6 +59,7 @@ import {
   saveCheckpoint,
   syncTray,
   userReturned,
+  windowCameToFront,
   writeSession,
 } from './session.ts';
 import { removeShield, shieldInUse, shieldMessage, turnOnShield, whenShieldChanges } from './shield.ts';
@@ -280,10 +281,7 @@ async function listenToSystem(): Promise<void> {
   // What changed since the first question, with nobody listening yet: a Linux desktop answers little by
   // little while it starts. Nothing is drawn yet, so it is enough to know it.
   setPlatform(await getPlatform());
-  await onActiveWindowChanged((win) => {
-    app.latestWindow = win;
-    if (running()) void check(true);
-  });
+  await onActiveWindowChanged(windowCameToFront);
   await onTrayCommand((cmd) => act(cmd));
   await onToastAction((action) => actFromToast(action));
   await onPetMoved((pos) => {
@@ -423,7 +421,7 @@ async function init(): Promise<void> {
 
   if (running()) {
     playAmbient();
-    if (isTauriEnv()) app.latestWindow = await getActiveWindow().catch(() => null);
+    if (isTauriEnv()) await askWhatIsInFront();
     await check(true);
     syncTray(true);
   }

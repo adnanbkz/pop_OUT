@@ -94,6 +94,11 @@ jobs:
         run: |
           cargo clippy --locked --all-targets -- -D warnings
           cargo test --locked
+      - name: The program, on a screen
+        id: program-on-a-screen
+        continue-on-error: true
+        working-directory: windows/src-tauri
+        run: xvfb-run -a cargo test --locked -- --ignored
       - name: Nothing in it can talk to the internet
         id: no-internet
         continue-on-error: true

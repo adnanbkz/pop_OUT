@@ -16,7 +16,7 @@ use std::sync::{
     Arc, Mutex,
 };
 use std::time::{Duration, Instant};
-use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, Position, Size};
+use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, Position};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Rect {
@@ -631,10 +631,8 @@ fn apply_layout(
 
     let _ = win.set_shadow(false);
     let _ = win.set_always_on_top(true);
-    let _ = win.set_size(Size::Physical(PhysicalSize {
-        width: placement.width,
-        height: placement.height,
-    }));
+    let size = PhysicalSize { width: placement.width, height: placement.height };
+    crate::platform::size_pet(&win, size);
     let _ = win.set_position(Position::Physical(PhysicalPosition {
         x: placement.x,
         y: placement.y,
@@ -897,10 +895,8 @@ pub fn show_overlay_bubble(
         x: path.hidden.x,
         y: path.hidden.y,
     }));
-    let _ = win.set_size(Size::Physical(PhysicalSize {
-        width: compact_px.0,
-        height: compact_px.1,
-    }));
+    let size = PhysicalSize { width: compact_px.0, height: compact_px.1 };
+    crate::platform::size_pet(&win, size);
     show_pet(&win);
 
     let facing = if path.target.x < path.peek.x {
@@ -1268,6 +1264,18 @@ mod tests {
         assert_eq!(expanded_size("sm", 120, 1.25), (470, 182 + 150));
         // A nonsense height can't cover the whole screen.
         assert_eq!(expanded_size("sm", 99_999, 1.0).1, 126 + 640);
+    }
+
+    #[test]
+    fn the_pet_stands_in_its_corner_with_no_room_for_a_bigger_window() {
+        // GitHub's Linux, 1280 x 800. The smoke tests look for the pet in this place (isAtHome). With the
+        // 200 by 200 that GTK gives by itself it is not all on the screen: see insist_on_size in linux.rs.
+        let screen = Rect { x: 0, y: 0, width: 1280, height: 800 };
+        let (width, height) = compact_size("sm", 1.0);
+        let place = compute_default_anchor(screen, (width, height), 20, "bottom-right");
+        assert_eq!((place.x, place.y), (1156, 654));
+        assert_eq!((place.x + width as i32, place.y + height as i32), (1280 - 20, 800 - 20));
+        assert!(place.x + 200 > 1280 && place.y + 200 > 800);
     }
 
     #[test]

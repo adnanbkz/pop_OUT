@@ -5,7 +5,7 @@ import test from 'node:test';
 import { cpuSeconds, memoryMb, parseWindow } from './smoke/linux.ts';
 import { processorSeconds } from './smoke/mac-times.ts';
 import { windowsIn } from './smoke/sway.ts';
-import { colourOf, connections, family, findBar, readPpm, savedSession, savedState } from './smoke/tools.ts';
+import { colourOf, connections, family, findBar, isAtHome, isDrawn, readPpm, savedSession, savedState } from './smoke/tools.ts';
 import { cleanState } from '../src/shared/clean.ts';
 import { defaultPersistedState } from '../src/shared/storage.ts';
 import { evaluateTick, restoreSession } from './core.ts';
@@ -81,6 +81,33 @@ test('it finds a button by its colour, whatever is around it', () => {
   assert.throws(() => readPpm(Buffer.from('PNG')), /not a PPM/);
 });
 
+test('it tells a page from a window that is still empty', () => {
+  const [width, height] = [40, 30];
+  const picture = { width, height, rgb: new Uint8Array(width * height * 3).fill(246) };
+  const page = { x: 10, y: 5, width: 20, height: 20 };
+  // The desktop around it does not count.
+  for (let i = 0; i < width * 4 * 3; i += 1) picture.rgb[i] = i % 251;
+  assert.equal(isDrawn(picture, page), false, 'one colour');
+  for (let y = 5; y < 25; y += 1) for (let x = 10; x < 30; x += 1) picture.rgb.set([x * 8, y * 9, 40], (y * width + x) * 3);
+  assert.equal(isDrawn(picture, page), true);
+  assert.equal(isDrawn(picture, { ...page, x: 30 }), false, 'only looks where it is told');
+  assert.equal(isDrawn(picture, { ...page, x: 35, y: 28 }), false, 'nor outside the picture');
+});
+
+test('the calculator is a nudge or is put away, as the settings say', () => {
+  const start = Date.now();
+  const withMode = (settings: object) => {
+    const state = cleanState(savedState('xcalc', settings), defaultPersistedState(), start);
+    const { session } = restoreSession(savedSession('Write the report', 'xcalc'), start);
+    assert.ok(session);
+    return evaluateTick(session, state.settings, {
+      processName: 'xcalc.exe', windowTitle: '', exePath: '', isSelf: false, idleSeconds: 0, timestamp: start + 1000, sees: 'titles',
+    }, start + 1000).shieldIntercept;
+  };
+  assert.ok(withMode({}), 'pop_OUT comes with Instant Shield: the calculator is not there to be found');
+  assert.equal(withMode({ blockMode: 'nudge' }), null);
+});
+
 test('a window counts only if it can be seen', () => {
   const text = (state: string) => `
 xwininfo: Window id: 0x1400003 "pop_OUT Pet"
@@ -96,6 +123,25 @@ xwininfo: Window id: 0x1400003 "pop_OUT Pet"
   assert.deepEqual(parseWindow('20971523', text('IsViewable')), { id: '20971523', x: 1112, y: -4, width: 152, height: 174 });
   assert.equal(parseWindow('20971523', text('IsUnMapped')), null);
   assert.equal(parseWindow('1', ''), null);
+});
+
+test('the pet is at home only whole and in its corner', () => {
+  // GitHub's Linux, without a panel. The unit test of overlay.rs has the same place.
+  const free = { x: 0, y: 0, width: 1280, height: 800 };
+  const home = { x: 1156, y: 654, width: 104, height: 126 };
+  assert.equal(isAtHome(home, free), true);
+  assert.equal(isAtHome({ ...home, width: 200, height: 200 }, free), false, 'as GTK made it, with the pet off the screen');
+  for (const [where, place] of Object.entries({
+    'where it speaks': { x: 588, y: 8 }, 'the way in': { x: 1160, y: 8 }, 'another corner': { x: 20, y: 654 }, 'a bit off': { x: 1156, y: 655 },
+  })) assert.equal(isAtHome({ ...home, ...place }, free), false, where);
+
+  // GitHub's Mac, under its menu bar, with a Dock that got 2 lower when it had more icons.
+  const mac = { x: 0, y: 24, width: 1024, height: 685 };
+  const onTheMac = { x: 900, y: 563, width: 104, height: 126 };
+  assert.equal(isAtHome(onTheMac, mac), true);
+  assert.equal(isAtHome(onTheMac, { ...mac, height: 687 }), false);
+  assert.equal(isAtHome(onTheMac, { ...mac, height: 687 }, 8), true);
+  assert.equal(isAtHome({ ...onTheMac, y: 539 }, mac, 8), false, 'the menu bar counted twice');
 });
 
 test('it reads the windows of sway, wherever they hang', () => {

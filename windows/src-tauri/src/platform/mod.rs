@@ -326,6 +326,13 @@ pub fn keep_keyboard(work: impl FnOnce()) {
     system::keep_keyboard(work);
 }
 
+/// Gives the pet's window this size, also where the system would rather have it bigger.
+pub fn size_pet(pet: &tauri::WebviewWindow, size: tauri::PhysicalSize<u32>) {
+    #[cfg(target_os = "linux")]
+    system::insist_on_size(pet, size);
+    let _ = pet.set_size(size);
+}
+
 /// Tells the pet's window apart from every other one (see give_back_keyboard).
 #[cfg(windows)]
 pub fn set_pet_window(hwnd: isize) {
@@ -369,7 +376,7 @@ pub fn foreground_monitor_center() -> Option<(i32, i32)> {
     system::foreground_monitor_center()
 }
 
-/// Minimizes (or closes) the window in front if it is still one of this program. True if it did.
+/// Minimizes (or closes) the window in front if it is still one of this program. True if it was told to.
 pub fn enforce_window_shield(expected_process: &str, close_app: bool) -> bool {
     system::enforce_window_shield(expected_process, close_app)
 }

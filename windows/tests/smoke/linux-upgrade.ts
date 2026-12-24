@@ -2,7 +2,7 @@
 // folder: the language, the profiles, the times and the session in progress have to come along.
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { lookAround, openPopOut, quitPopOut, sessionOf, startDesktop, stateOf, takePicture, type Running } from './linux.ts';
+import { lookAround, openPopOut, quitPopOut, sessionOf, startDesktop, stateOf, takePicture, untilDrawn, type Running } from './linux.ts';
 import { check, checkPrivate, newHome, onlyOnATestComputer, putJson, smoke, step, until } from './tools.ts';
 
 onlyOnATestComputer();
@@ -26,6 +26,7 @@ await smoke('linux-upgrade', 150, async () => {
   }, 'vital');
   await step('The settings came along', async () => {
     const { settings } = await until('they are in the new file', () => stateOf(home));
+    await untilDrawn();
     takePicture('brought-over');
     check('the language', settings.lang === 'fr');
     check('the time before the pet speaks', settings.graceSeconds === 30);

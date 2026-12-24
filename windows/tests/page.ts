@@ -194,6 +194,12 @@ export async function settle(): Promise<void> {
   for (let i = 0; i < 20; i += 1) await turn();
 }
 
+/** Something Rust says. */
+export async function tell(event: string, payload: unknown = null): Promise<void> {
+  heard.get(event)?.({ event, id: 0, payload });
+  await settle();
+}
+
 export interface Saved {
   now: number;
   state: PersistedState;
@@ -236,11 +242,7 @@ export async function openPage(t: TestContext, { now, state, session, answers = 
       el.onclick({});
       await settle();
     },
-    /** Something Rust says. */
-    async tell(event: string, payload: unknown = null) {
-      heard.get(event)?.({ event, id: 0, payload });
-      await settle();
-    },
+    tell,
     async look(hidden: boolean) {
       doc.hidden = hidden;
       page.listeners.get('visibilitychange')?.forEach((then) => then({}));

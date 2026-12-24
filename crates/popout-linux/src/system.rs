@@ -62,10 +62,10 @@ pub fn abilities() -> Abilities {
     hub().abilities()
 }
 
-/// What is in front now.
+/// What is in front now, for the main window. It counts as told: see [`watch_front`].
 pub fn front() -> Front {
     let hub = hub();
-    let mut front = hub.front();
+    let mut front = hub.answer_front();
     let knows = hub
         .screen()
         .is_some_and(|screen| screen.idle_seconds().is_some());

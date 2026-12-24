@@ -2,10 +2,10 @@
 // Run with POP_OUT=/path/to/pop_OUT.AppImage; it is unpacked to run, because a test computer has no FUSE.
 import { basename } from 'node:path';
 import {
-  barIn, lookAround, mainWindow, openApp, openPopOut, petWindow, POP_OUT, quitPopOut, sessionOf, startDesktop, takePicture, untilStatus,
-  type Running,
+  lookAround, openApp, openPopOut, petAtHome, POP_OUT, quitPopOut, sessionOf, startDesktop, takePicture, untilDrawn, untilStatus,
+  windowNamed, type Running,
 } from './linux.ts';
-import { check, checkOffline, newHome, onlyOnATestComputer, putJson, savedSession, savedState, smoke, step, until } from './tools.ts';
+import { check, checkOffline, newHome, onlyOnATestComputer, putJson, savedSession, savedState, smoke, step } from './tools.ts';
 
 onlyOnATestComputer();
 
@@ -23,14 +23,11 @@ await smoke('linux-appimage', 210, async () => {
     popOut = await openPopOut(home, 60);
   }, 'vital');
   await step('Its pages are drawn', async () => {
-    await until('the one of the window', () => {
-      const win = mainWindow();
-      return win && barIn(win, 'card', 600);
-    }, 20);
-    await until('the pet is on screen', petWindow);
+    await untilDrawn();
+    await petAtHome();
   });
   await step('Work', async () => {
-    await openApp('xterm', ['-geometry', '80x20+20+20', '-T', 'Work', '-e', 'sleep', '600'], 'Work', home.env);
+    await openApp('xterm', ['-geometry', '80x20+20+20', '-T', 'Work', '-e', 'sleep', '600'], () => windowNamed('Work'), home.env);
     await untilStatus(home, 'focus');
     takePicture('working');
   });

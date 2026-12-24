@@ -84,6 +84,42 @@ impl Lock {
     }
 }
 
+// ---------- the app in front ----------
+
+/// What the main window was told last of the app in front. macOS says some things twice (an app and
+/// then its window), and only changes are passed on.
+pub struct Told<T>(Option<T>);
+
+impl<T: PartialEq> Told<T> {
+    pub const fn new() -> Self {
+        Self(None)
+    }
+
+    /// Whether to tell it.
+    pub fn is_news(&mut self, now: T) -> bool {
+        let news = self.0.as_ref() != Some(&now);
+        self.0 = Some(now);
+        news
+    }
+
+    /// The main window asked and got this, and it goes by the last thing it hears. If that is not
+    /// what it was told, the next word is news whatever it says, also that the one it was told is back.
+    pub fn answered(&mut self, answer: &T) {
+        if self.0.as_ref() != Some(answer) {
+            self.0 = None;
+        }
+    }
+}
+
+// ---------- putting an app away ----------
+
+/// Whether to count on an app that was asked to hide. macOS can answer no and hide it all the same: on
+/// GitHub's Mac a Calculator that had just opened went away, and the pet said nothing. So a no only
+/// counts from an app that cannot be hidden: one that has quit, or that is not in the Dock.
+pub fn goes_away(answered: bool, has_quit: bool, in_the_dock: bool) -> bool {
+    answered || (in_the_dock && !has_quit)
+}
+
 // ---------- notifications ----------
 
 /// The notifications that should be there now, one for each tag. macOS takes its time between being
@@ -252,6 +288,30 @@ mod tests {
         lock.hear(LockSignal::Locked);
         lock.hear(LockSignal::Unlocked);
         assert!(!lock.is_locked());
+    }
+
+    #[test]
+    fn going_back_to_an_app_is_news_after_asking_about_another() {
+        let mut told = Told::new();
+        assert!(told.is_news("code.exe"));
+        assert!(!told.is_news("code.exe"), "the app and then its window");
+        told.answered(&"code.exe");
+        assert!(!told.is_news("code.exe"), "it got what it knew");
+        // A session starts from pop_OUT's window and asks before macOS has announced it.
+        told.answered(&"pop_out.exe");
+        assert!(
+            told.is_news("code.exe"),
+            "or it would go on \"between windows\""
+        );
+        assert!(told.is_news("notes.exe"));
+    }
+
+    #[test]
+    fn an_app_that_can_be_hidden_goes_away_whatever_macos_answers() {
+        assert!(goes_away(true, false, true));
+        assert!(goes_away(false, false, true), "a Calculator still opening");
+        assert!(!goes_away(false, true, true), "it has quit");
+        assert!(!goes_away(false, false, false), "it cannot be hidden");
     }
 
     #[test]

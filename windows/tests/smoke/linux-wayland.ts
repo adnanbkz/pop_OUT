@@ -8,8 +8,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { hearNotifications, POP_OUT, sessionOf, showNotifications, untilStatus, wasAsked } from './linux.ts';
 import {
-  check, checkOffline, checkPrivate, hasEnded, newHome, nextPicture, onlyOnATestComputer, putJson, run, savedSession, savedState, smoke, start,
-  step, until, writeFacts, type Env,
+  bytes, check, checkOffline, checkPrivate, familyOf, hasEnded, isDrawn, newHome, nextPicture, onlyOnATestComputer, putJson, readPpm, result,
+  run, savedSession, savedState, signal, smoke, start, step, until, writeFacts, type Env,
 } from './tools.ts';
 import { windowsIn, type SwayWindow } from './sway.ts';
 
@@ -24,8 +24,13 @@ const windows = () => windowsIn(JSON.parse(tree()));
 const windowOf = (is: (win: SwayWindow) => boolean) => windows().find((win) => is(win) && win.visible);
 const sway = (command: string) => run('swaymsg', [command], { env });
 const takePicture = (name: string) => void run('grim', [nextPicture(name)], { env });
+const mainWindow = () => windowOf((win) => win.title === 'pop_OUT');
+const untilDrawn = (seconds: number) => until('its page is drawn', () => {
+  const win = mainWindow();
+  return win && isDrawn(readPpm(bytes('grim', ['-t', 'ppm', '-'], { env })), win);
+}, seconds);
 
-await smoke('linux-wayland', 210, async () => {
+await smoke('linux-wayland', 300, async () => {
   await step('A Wayland desktop', async () => {
     const runtime = mkdtempSync(join(tmpdir(), 'pop-out-run-'));
     chmodSync(runtime, 0o700);
@@ -51,6 +56,8 @@ await smoke('linux-wayland', 210, async () => {
   await step('The test can hear what is asked of the notifications', () => hearNotifications(env));
 
   const popOut = await openHere();
+  // In the first run on GitHub the clock worked, and the window stayed empty.
+  const drawn = await step('Its page is drawn', () => untilDrawn(20));
   await step('Work', async () => {
     start('foot', 'foot', ['--app-id', 'foot', 'sleep', '600'], env);
     await until('the terminal is open', () => windowOf((win) => win.app === 'foot'));
@@ -81,6 +88,7 @@ await smoke('linux-wayland', 210, async () => {
     check('the session waits on disk', sessionOf(home)?.task === TASK);
     checkPrivate(home, ['state.json', 'session.json']);
   });
+  if (!drawn) await step('What would draw it', whatWouldDrawIt);
 }, () => {
   writeFacts(home, { windows: tree });
   takePicture('failed');
@@ -92,7 +100,34 @@ async function openHere() {
   const child = start('pop_OUT', POP_OUT, [], env);
   await step('pop_OUT opens', () => until('its window is on screen', () => {
     if (hasEnded(child)) throw new Error('pop_OUT ended by itself; see its log');
-    return windowOf((win) => win.title === 'pop_OUT');
+    return mainWindow();
   }, 25), 'vital');
   return child;
+}
+
+/** Opens it in other ways, to know who does not draw: WebKit, the X11 door of Wayland, or a window that was resized at once. */
+async function whatWouldDrawIt(): Promise<void> {
+  result(`WebKitGTK ${run('dpkg-query', ['-W', '-f=${Version}', 'libwebkit2gtk-4.1-0'], { mayFail: true })}`);
+  const ways: Array<[string, Env]> = [
+    ['opened again as it was', {}],
+    ['WEBKIT_DISABLE_DMABUF_RENDERER=1', { WEBKIT_DISABLE_DMABUF_RENDERER: '1' }],
+    ['WEBKIT_DISABLE_COMPOSITING_MODE=1', { WEBKIT_DISABLE_COMPOSITING_MODE: '1' }],
+    ['WEBKIT_SKIA_ENABLE_CPU_RENDERING=1', { WEBKIT_SKIA_ENABLE_CPU_RENDERING: '1' }],
+    ['GDK_BACKEND=wayland', { GDK_BACKEND: 'wayland' }],
+    ['a floating window', {}],
+  ];
+  for (const [way, more] of ways) {
+    if (way === 'a floating window') sway('for_window [title="^pop_OUT$"] floating enable');
+    const child = start('pop_OUT', POP_OUT, [], { ...env, ...more });
+    let how = 'drawn';
+    try {
+      await until('its window is on screen', mainWindow, 15);
+      await untilDrawn(8);
+    } catch (error) {
+      how = `NOT drawn (${error instanceof Error ? error.message : error})`;
+    }
+    result(`${way}: ${how}`);
+    for (const one of familyOf(child.pid as number)) signal(one, 'SIGKILL');
+    await until('it is gone', () => hasEnded(child) && !mainWindow());
+  }
 }

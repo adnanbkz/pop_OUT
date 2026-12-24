@@ -2,7 +2,7 @@
 //! end of the session. Each of them sleeps until something is said to it, and tells it here.
 use crate::desktop::Desktop;
 use crate::session_bus::SessionBus;
-use crate::state::{abilities, behind_the_lock, is_news, BusCan, Lock, Locks, ScreenCan};
+use crate::state::{abilities, answered, behind_the_lock, is_news, BusCan, Lock, Locks, ScreenCan};
 use crate::work::{Windows, Work};
 use crate::{autostart, signals, system_bus, wayland, x11};
 use crate::{Abilities, Event, Front, OpenApp, Shortcut};
@@ -45,8 +45,11 @@ pub struct Hub {
     changed: Condvar,
     pub on_front: Listener<Front>,
     pub on_event: Listener<Event>,
-    /// The last one told. Held while telling, so that they arrive in order.
+    /// The last one told. Held while looking, so that no change slips in between looking and writing
+    /// it down.
     told: Mutex<Option<Front>>,
+    /// Held while telling, so that they arrive in order. The main window never waits for this one.
+    telling: Mutex<()>,
     ending: Mutex<Option<Instant>>,
 }
 
@@ -81,6 +84,7 @@ pub fn hub() -> &'static Hub {
         on_front: OnceLock::new(),
         on_event: OnceLock::new(),
         told: Mutex::default(),
+        telling: Mutex::default(),
         ending: Mutex::default(),
     });
     STARTED.get_or_init(|| hub.start());
@@ -198,7 +202,15 @@ impl Hub {
 
     // ---------- what happens ----------
 
-    pub fn front(&self) -> Front {
+    /// The main window asks.
+    pub fn answer_front(&self) -> Front {
+        let mut told = lock(&self.told);
+        let front = self.front();
+        answered(&mut told, &front);
+        front
+    }
+
+    fn front(&self) -> Front {
         let front = self.screen().map(Screen::front).unwrap_or_default();
         behind_the_lock(front, lock(&self.state).locks.locked())
     }
@@ -212,12 +224,17 @@ impl Hub {
         let Some(listener) = self.on_front.get() else {
             return;
         };
-        let mut told = lock(&self.told);
-        let front = self.front();
-        if is_news(&front, told.as_ref()) {
+        let _in_order = lock(&self.telling);
+        let front = {
+            let mut told = lock(&self.told);
+            let front = self.front();
+            if !is_news(&front, told.as_ref()) {
+                return;
+            }
             *told = Some(front.clone());
-            listener(front);
-        }
+            front
+        };
+        listener(front);
     }
 
     /// Waits for the next change in front. One that came since the last time counts too.

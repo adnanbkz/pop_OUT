@@ -10,7 +10,7 @@ mod notices;
 mod pet;
 mod quit;
 
-pub use apps::{front, go_back, open_apps, open_folder, put_away, remember_work};
+pub use apps::{go_back, open_apps, open_folder, put_away, remember_work};
 pub use keys::set_shortcuts;
 pub use listen::{watch_front, watch_return, watch_system};
 pub use notices::{remove_notice, show_notice};
@@ -145,13 +145,24 @@ fn tell_event(event: Event) {
     });
 }
 
-/// macOS says some things twice (an app and then its window): only changes are passed on.
+/// The app, whether it is pop_OUT, and the lock. Time away changes always and is not news.
+static TOLD: Mutex<rules::Told<(String, bool, bool)>> = Mutex::new(rules::Told::new());
+
+fn what_counts(front: &Front) -> (String, bool, bool) {
+    (front.app.clone(), front.is_self, front.locked)
+}
+
+/// What is in front now, for the main window.
+pub fn front() -> Front {
+    let front = apps::front();
+    lock(&TOLD).answered(&what_counts(&front));
+    front
+}
+
 fn tell_front(front: Front) {
-    static LAST: Mutex<Option<(String, bool, bool)>> = Mutex::new(None);
     tell(move || {
-        let now = (front.app.clone(), front.is_self, front.locked);
-        let before = lock(&LAST).replace(now.clone());
-        if before != Some(now) {
+        let is_news = lock(&TOLD).is_news(what_counts(&front));
+        if is_news {
             if let Some(on_change) = ON_FRONT.get() {
                 on_change(front);
             }

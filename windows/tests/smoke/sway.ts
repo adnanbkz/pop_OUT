@@ -1,10 +1,10 @@
+import type { Area } from './tools.ts';
+
 /** A window, from what `swaymsg -t get_tree` says. */
-export interface SwayWindow {
+export interface SwayWindow extends Area {
   /** The app id of a Wayland window, or the class of an X11 one. */
   app: string;
   title: string;
-  width: number;
-  height: number;
   focused: boolean;
   visible: boolean;
 }
@@ -14,7 +14,7 @@ interface Node {
   app_id?: string | null;
   window_properties?: { class?: string };
   pid?: number;
-  rect?: { width: number; height: number };
+  rect?: Partial<Area>;
   focused?: boolean;
   visible?: boolean;
   nodes?: Node[];
@@ -28,6 +28,8 @@ export function windowsIn(node: Node): SwayWindow[] {
   return [{
     app: node.app_id ?? node.window_properties?.class ?? '',
     title: node.name ?? '',
+    x: node.rect?.x ?? 0,
+    y: node.rect?.y ?? 0,
     width: node.rect?.width ?? 0,
     height: node.rect?.height ?? 0,
     focused: node.focused === true,
