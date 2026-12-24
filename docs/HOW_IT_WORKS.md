@@ -81,7 +81,7 @@ Each time it does the same small job (`evaluateNow` in `background.ts`):
 
 1. If you were focused since last time, that time is added. An alarm is always due within about a minute while you focus, so if far more has passed the computer was asleep, and only the time until that alarm counts.
 2. It looks at the active tab and decides the status.
-3. If you just drifted, it sets the reminder for after the grace time. Going from one such site to another does not start the count again. If you came back, went idle or paused, it cancels it.
+3. If you just drifted, it sets the reminder for after the grace time. Going from one such site to another does not start the count again. Twenty seconds of work, going idle or a pause cancel it; a shorter visit to the work does not.
 4. It checks the quarters and the goal, and sets the next alarm.
 5. If anything changed, it saves and updates the badge. Then the browser puts it back to sleep.
 
@@ -94,12 +94,13 @@ The clock you see moving in the toolbar window is worked out by that window, onl
 | `focus` | the page goes with the task (or you are outside the browser and the profile counts that) | runs |
 | `distracted` | a page that is on the "distracts me" list, or on neither list | stops, and the pet will come |
 | `neutral` | a new tab, browser settings, a local file the profile does not name, or the browser behind another window | stops, and nobody says anything |
-| `idle` | no keyboard or mouse for some minutes | stops |
+| `idle` | no keyboard or mouse for the minutes you chose, or for half the session if that is less (never under one minute) | stops |
 | `paused` | you paused, or you are on a break | stops |
 
-About a page on neither list the pet waits twice as long and asks instead of telling. "Count when the browser is
-in the background" exists because a browser cannot see other programs: with the Code and Work profiles you are
-probably in one of them.
+On a page of neither list the pet waits twice as long, and the first time it asks instead of telling. If you have
+also been to something that distracts you since you left the task, it waits the short time and tells (with the
+gentle tone it always asks). "Count when the browser is in the background" exists because a browser cannot see
+other programs: with the Code and Work profiles you are probably in one of them.
 
 ### The two lists
 
@@ -108,7 +109,8 @@ A site covers what is inside it (`github.com` also means `gist.github.com`; `*.g
 (`localhost:3000`), or a folder to count local files in it (`file:///Users/me/Notes`). When both lists name the
 page, the more exact one wins. Settings warns about lines that can never match.
 
-From the pet's bubble you can let a site in for this session only, or put it on the list for good.
+From the pet's bubble you can let a site in for this session only, or put it on the list for good. In Firefox the
+second one is only in the toolbar window, because Firefox cannot tell whether a page is covering the bubble.
 
 ### Incognito and private windows
 
@@ -133,6 +135,15 @@ When there is something to say, the background puts `overlay.js` into the tab an
 and the pet. It draws inside a *closed Shadow DOM*: the page's styles can't change it and the page can't read it.
 Words are added as plain text, never as HTML, and it removes itself when it closes. Where nothing can be drawn
 (new tab, browser pages, extension stores), a system notification says it.
+
+While a page has a player in full screen, the browser gives every click to that player, so the bubble goes inside it
+and comes out when full screen ends. A bare video, a picture or a page inside the page can't hold it: there the pet
+only says its words, and its buttons appear when you leave full screen.
+
+A page could try to get one of those presses for something else: cover the bubble, empty it of words or make it too
+small to see. So the bubble always keeps its size; its colours have names that change every time, and a page can't say
+what they mean without knowing them; if a page touches its letters, it writes with the system's; and in Chrome and Edge
+a press only counts when the bubble has been whole and in sight for half a second.
 
 The picture travels inside the message, so the extension opens no files to web pages and a site can't tell that it
 is there. The pet is drawn on a canvas, which also works on pages that forbid pictures. For screen readers a

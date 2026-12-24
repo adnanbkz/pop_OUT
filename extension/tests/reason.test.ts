@@ -28,8 +28,10 @@ test('waiting tells a new tab from a local file', () => {
   assert.match(statusReason(s, settings, 'file:///Users/me/notes.pdf', T0), /^Local file/);
 });
 
-test('away says how long it waits, from the setting', () => {
+test('away says how long it waits, from the setting and the length of the session', () => {
   assert.equal(statusReason(session({ status: 'idle' }), { ...settings, idleMinutes: 3 }, '', T0), 'No activity for 3 min');
+  assert.equal(statusReason(session({ status: 'idle', goalMin: 5 }), settings, '', T0), 'No activity for 2 min', 'two and a half');
+  assert.equal(statusReason(session({ status: 'idle', goalMin: 1 }), settings, '', T0), 'No activity for 1 min');
 });
 
 test('a break counts down; a plain pause waits for you', () => {

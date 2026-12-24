@@ -9,6 +9,7 @@ import { loadSource } from './helpers/load-source.ts';
 
 const { daysInARow, weekOf } = await loadSource<typeof import('../src/shared/diary.ts')>('src/shared/diary.ts');
 const { dayBefore, dayKey, splitAcrossDays } = await loadSource<typeof import('../src/shared/stats.ts')>('src/shared/stats.ts');
+const { idleAfterMs } = await loadSource<typeof import('../src/shared/engine.ts')>('src/shared/engine.ts');
 const today = await loadSource<typeof import('../src/shared/today.ts')>('src/shared/today.ts');
 type Totals = import('../src/shared/stats.ts').Totals;
 
@@ -51,6 +52,7 @@ const RULES: Record<string, (...args: any[]) => unknown> = {
   localDateKey: dayKey,
   localDateKeyDaysAgo: dayBefore,
   splitAcrossDays,
+  idleThresholdMs: (session, settings) => idleAfterMs(session, settings.idleMinutes),
   daysInARow: (days, now) => daysInARow(totals(days), now),
   weekOf: (days, now, weeksAgo, firstDay) => weekOf(totals(days), now, weeksAgo, firstDay).days.map((d) => [d.date, d.minutes, d.when]),
 };
@@ -151,9 +153,11 @@ async function live(h: History, shared: Record<string, any>): Promise<History['w
     else if (what !== 'nobody') {
       if (browser.idleState !== 'active') await browser.setIdle('active');
       await browser.goTo(PAGES[what]);
-    } else if (at + idleMinutes * 60 < next) {
-      // The browser only says that nobody is there after the minutes chosen in Settings.
-      await until(at + idleMinutes * 60);
+    } else {
+      // The browser only says that nobody is there after the seconds the extension asked for.
+      const away = at + browser.log.idleIntervals.at(-1)!;
+      if (away >= next) continue;
+      await until(away);
       await browser.setIdle('idle');
     }
   }

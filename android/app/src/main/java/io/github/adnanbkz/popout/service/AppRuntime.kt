@@ -690,7 +690,10 @@ object AppRuntime {
         bankAnd(context)
     }
 
-    /** The screen is back on: start counting again from now, without crediting the time it was off. */
+    /**
+     * The screen is back on, or the phone was unlocked: start counting again from now, without crediting
+     * the time it was off. The check that follows reads what was opened meanwhile.
+     */
     fun resumeAfterScreenOn() {
         val cur = _session.value
         if (!cur.active) return
@@ -757,7 +760,9 @@ object AppRuntime {
         } else {
             window.now
         }
-        applyTickResult(latest, action(latest, window, now), now, forcePersist = true)
+        val result = action(latest, window, now)
+        applyTickResult(latest, result, now, forcePersist = true)
+        FocusSessionService.announceEnd(context, result.effects)
     }
 
     /** Applies a tick: session, diary, what the pet says, and a save when something meaningful changed. */

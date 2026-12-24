@@ -1,7 +1,7 @@
 // Why the clock is doing what it does, in a few words for the popup ("Break: 3:12 left"). A status
 // alone ("Waiting") reads as if it were stuck. Built from what the session already keeps: nothing
 // new is stored to explain it.
-import { FOREVER } from './engine';
+import { FOREVER, idleAfterMs } from './engine';
 import { t, tf } from './i18n';
 import { isFileUrl } from './match';
 import type { Session, Settings } from './types';
@@ -36,7 +36,7 @@ export function statusReason(session: Session, settings: Settings, tabUrl: strin
     case 'neutral':
       return t(lang, isFileUrl(tabUrl) ? 'whyLocalFile' : 'whyBrowserPage');
     case 'idle':
-      return tf(lang, 'whyIdle', { min: settings.idleMinutes });
+      return tf(lang, 'whyIdle', { min: Math.floor(idleAfterMs(session, settings.idleMinutes) / 60_000) });
     case 'paused': {
       const until = session.pausedUntil;
       if (until === null || until >= FOREVER) return t(lang, 'whyPaused');

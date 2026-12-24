@@ -282,6 +282,28 @@ test('the idle threshold follows the setting', async () => {
   assert.equal(fake.session.status, 'focus');
 });
 
+// Half of the session, as in every app: a short one could reach its goal with nobody there.
+test('in a short session the browser says sooner that nobody is there', async () => {
+  const fake = await bootBackground();
+  const last = () => [fake.log.idleIntervals.at(-1), fake.log.idleAsked.at(-1)];
+  await start(fake, 5);
+  assert.deepEqual(last(), [150, 150]);
+  const settings = defaultSettings();
+  await fake.saveSettings({ ...settings, idleMinutes: 2 });
+  assert.deepEqual(last(), [120, 120], 'the minutes chosen, when they are less');
+  await fake.saveSettings({ ...settings, idleMinutes: 10 });
+  assert.deepEqual(last(), [150, 150]);
+  await fake.restart([fake.tab.url]);
+  assert.deepEqual(last(), [150, 150], 'also after the browser starts again');
+  fake.chrome.runtime.onInstalled.fire({ reason: 'update' });
+  await fake.settle();
+  assert.deepEqual(last(), [150, 150], 'or the extension is updated');
+  await start(fake, 60);
+  assert.deepEqual(last(), [600, 600], 'the next session has its own');
+  await start(fake, 1);
+  assert.deepEqual(last(), [60, 60], 'never less than a minute');
+});
+
 // ---------- EXT-11: restart and update ----------
 
 test('after a browser restart the status is checked again', async () => {

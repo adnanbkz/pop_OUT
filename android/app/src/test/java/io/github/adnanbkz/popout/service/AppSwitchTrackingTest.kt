@@ -178,6 +178,95 @@ class AppSwitchTrackingTest {
         assertEquals(5, session().focusedSec)
     }
 
+    // --- An app opened from the lock screen, a moment before Android says that the phone is unlocked ---
+
+    /** The screen goes off now, and what it had so far is counted. */
+    private fun screenOff() {
+        AppRuntime.bankBeforeScreenOff(context)
+        val deadline = System.currentTimeMillis() + 5_000
+        while (session().lastTickElapsedMs != clock.elapsedMs && System.currentTimeMillis() < deadline) {
+            shadowOf(Looper.getMainLooper()).idle()
+            Thread.sleep(5)
+        }
+        assertEquals(clock.elapsedMs, session().lastTickElapsedMs)
+    }
+
+    /** What the service does when Android says that the screen is on, and again when it is unlocked. */
+    private fun screenOn(): TickResult {
+        AppRuntime.resumeAfterScreenOn()
+        return tick()
+    }
+
+    @Test
+    fun aLockedAppOpenedFromTheLockScreenIsSeen() {
+        launchWith(startedOnPopOut())
+        advance(10_000)
+        screenOff()
+        advance(30_000)
+        assertFalse(screenOn().effects.any { it is TickEffect.EnforceAppShield })
+        // They tap a notification of TikTok: it opens as the phone unlocks, and only then Android says so.
+        advance(3_000)
+        open(tiktok)
+        advance(400)
+        assertTrue(screenOn().effects.any { it is TickEffect.EnforceAppShield })
+        assertEquals(AppCategory.BLOCKED, session().currentCategory)
+        checksFor(60_000)
+        assertEquals("only the time before the screen went off", 10, session().focusedSec)
+        assertEquals(1, session().blockedCount)
+    }
+
+    @Test
+    fun anAppThatTurnsTheScreenOnByItselfIsSeen() {
+        launchWith(startedOnPopOut())
+        advance(10_000)
+        screenOff()
+        advance(30_000)
+        open(youtube)
+        advance(400)
+        screenOn()
+        assertEquals(AppCategory.DISTRACT, session().currentCategory)
+        checksFor(60_000)
+        assertEquals(10, session().focusedSec)
+        assertEquals(1, session().distractCount)
+    }
+
+    @Test
+    fun goingToWorkFromTheLockScreenCountsFromTheUnlock() {
+        // The other way round: the phone was left in the locked app.
+        launchWith(startedOnPopOut().copy(currentPkg = tiktok, currentCategory = AppCategory.BLOCKED))
+        advance(10_000)
+        screenOff()
+        advance(30_000)
+        screenOn()
+        advance(3_000)
+        open("com.github.android")
+        advance(400)
+        assertFalse(screenOn().effects.any { it is TickEffect.EnforceAppShield })
+        assertEquals(AppCategory.ALLOW, session().currentCategory)
+        advance(5_000)
+        tick()
+        assertEquals(5, session().focusedSec)
+    }
+
+    @Test
+    fun anotherLockedAppFromTheLockScreenIsAVisitOfItsOwn() {
+        // Three tries at TikTok are enough for TikTok, not for the next locked app.
+        val netflix = "com.netflix.mediaclient"
+        launchWith(startedOnPopOut())
+        AppRuntime.updatePreset("code") { it.copy(blockApps = listOf(tiktok, netflix)) }
+        advance(1_000)
+        open(tiktok)
+        checksFor(30_000)
+        assertFalse(tick().effects.any { it is TickEffect.EnforceAppShield })
+        screenOff()
+        advance(10_000)
+        screenOn()
+        open(netflix)
+        advance(400)
+        assertTrue(screenOn().effects.any { it is TickEffect.EnforceAppShield })
+        assertEquals(2, session().blockedCount)
+    }
+
     @Test
     fun anAppOpenedLongBeforeAGapIsStillTheOneInFront() {
         // pop_OUT was killed a minute after the user opened YouTube, and comes back 20 minutes later.

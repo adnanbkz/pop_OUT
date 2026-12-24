@@ -62,6 +62,12 @@ const histories = [
     goalMin: 60,
     browser: { focus: 300, why: 'A browser says that nobody has been there for five minutes, when those minutes are already counted.' },
   }),
+  // Away after half the session, when that is less than the five minutes.
+  history('a detour left open in a short session', [[0, 'distracts'], [10, 'nobody'], [400, 'distracts']], 500, { goalMin: 5 }),
+  history('a short session does not reach its goal with nobody there', [[0, 'work'], [60, 'nobody'], [600, 'work']], 640, {
+    goalMin: 5,
+    browser: { focus: 60, why: 'A browser says that nobody has been there for two and a half minutes, when the last of them is already counted.' },
+  }),
 ];
 
 const preset = { id: 'p', name: 'P', emoji: '', apps: ['code.exe'], browserKeywords: [], blockedKeywords: ['discord.exe'], allowUnknownBrowsers: false };
