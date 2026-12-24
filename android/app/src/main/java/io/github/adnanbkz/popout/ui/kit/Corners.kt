@@ -12,13 +12,15 @@ enum class Corners(vararg val cuts: Int) {
 
     /**
      * Covers the shape with rectangles, for squares of [p] pixels. Only the part between [fromY] and
-     * [toY] is covered, which is how one shape gets a band of another colour.
+     * [toY] is covered, which is how one shape gets a band of another colour. A shape squeezed to
+     * nothing, as the inside of a box lower than its outline, covers nothing.
      */
     inline fun cover(
         left: Int, top: Int, right: Int, bottom: Int, p: Int,
         fromY: Int = top, toY: Int = bottom,
         rect: (left: Int, top: Int, right: Int, bottom: Int) -> Unit
     ) {
+        if (bottom <= top || toY <= fromY) return
         val rows = minOf(cuts.size, (bottom - top) / (2 * p))
         for (i in 0 until rows) {
             val inset = cuts[i] * p

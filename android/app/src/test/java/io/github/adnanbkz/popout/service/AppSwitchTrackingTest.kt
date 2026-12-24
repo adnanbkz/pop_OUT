@@ -178,6 +178,21 @@ class AppSwitchTrackingTest {
         assertEquals(5, session().focusedSec)
     }
 
+    @Test
+    fun withoutUsageAccessItIsJustAClockFromTheNextCheckOn() {
+        // Taken away in the middle of the session, Android gives no error: it says nobody opened anything.
+        launchWith(startedOnPopOut())
+        advance(10_000)
+        assertTrue(tick().session.tracking)
+        shadowOf(context.getSystemService(AppOpsManager::class.java)).setMode(
+            AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), context.packageName, AppOpsManager.MODE_IGNORED
+        )
+        advance(10_000)
+        assertFalse(tick().session.tracking)
+        assertEquals("what nobody saw is not told as seen", 10, session().untrackedSec)
+        assertEquals(20, session().focusedSec)
+    }
+
     // --- An app opened from the lock screen, a moment before Android says that the phone is unlocked ---
 
     /** The screen goes off now, and what it had so far is counted. */

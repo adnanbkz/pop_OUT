@@ -51,8 +51,9 @@ internal object SessionNotification {
     ): Notification {
         val notice = SessionNotices.of(session, now.elapsedMs, now.wallMs, endArmed, clockStopped)
         val left = I18n.t(lang, "minLeft", "min" to Durations.minutes(lang, notice.remainingMin))
-        val state = when {
-            notice.waitingKey != null -> I18n.t(lang, notice.waitingKey)
+        val waiting = notice.waitingKey?.let { I18n.t(lang, it) }
+        val more = when {
+            waiting != null -> left
             vpnActive -> I18n.t(lang, "blockCut")
             !session.tracking -> I18n.t(lang, "timerOnly")
             else -> null
@@ -60,7 +61,10 @@ internal object SessionNotification {
         val builder = NotificationCompat.Builder(context, FocusSessionService.CHANNEL_SESSION)
             .setSmallIcon(R.drawable.ic_stat_pet)
             .setContentTitle(session.task.ifBlank { I18n.t(lang, "status_focus") })
-            .setContentText(listOfNotNull(left, state).joinToString(" · "))
+            // Folded, Android 16 hides the text to make room for the bar: what matters most goes in the
+            // line at the top, which is always there.
+            .setSubText(waiting ?: left)
+            .setContentText(more)
             .setProgress(notice.progressMax, notice.progress, false)
             .setCategory(NotificationCompat.CATEGORY_PROGRESS)
             .setOngoing(true)
@@ -87,7 +91,7 @@ internal object SessionNotification {
         return builder.build()
     }
 
-    /** What the pet would say if it could be seen, with its answers as buttons. */
+    /** What the pet would say if it could be seen, with its answers as buttons. [quiet] when it is saying it. */
     fun reminder(
         context: Context,
         effect: TickEffect,
@@ -95,7 +99,8 @@ internal object SessionNotification {
         session: FocusSession,
         lang: Lang,
         profile: String,
-        wayBack: Intent
+        wayBack: Intent,
+        quiet: Boolean = false
     ): Notification {
         val done = effect is TickEffect.SessionCompleted
         val title = when {
@@ -114,6 +119,7 @@ internal object SessionNotification {
             // App Shield re-checks every few seconds while the blocked app stays open: update the
             // notice quietly instead of buzzing each time.
             .setOnlyAlertOnce(effect is TickEffect.EnforceAppShield)
+            .setSilent(quiet)
             // Its own request code, so the end-of-session notice and a reminder don't share intents.
             .setContentIntent(activity(context, if (done) 7 else 2, openToday(context)))
         if (message.answers.isEmpty() && !done) builder.setTimeoutAfter(NEWS_STAY_MS)

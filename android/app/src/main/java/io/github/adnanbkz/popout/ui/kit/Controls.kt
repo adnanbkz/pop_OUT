@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectableGroup
@@ -31,10 +32,13 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
+
+private val CHIP_HIGH = 10.dp
 
 /** One choice among a few. The chosen one is also ticked, so colour isn't the only sign. */
 @Composable
@@ -64,7 +68,7 @@ fun Chip(
                 this.selected = selected
                 if (description != null) contentDescription = description
             }
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+            .padding(horizontal = 14.dp, vertical = CHIP_HIGH),
         horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -83,11 +87,16 @@ fun <T> Chips(
     modifier: Modifier = Modifier,
     onChoose: (T) -> Unit
 ) {
+    // The letters of Chinese and Arabic are taller, and their chips have to match the others.
+    val measurer = rememberTextMeasurer()
+    val body = Retro.letters.body
+    val tallest = remember(measurer, options, body) { options.maxOf { (_, text) -> measurer.measure(text, body).size.height } }
+    val high = with(LocalDensity.current) { tallest.toDp() } + CHIP_HIGH * 2
     FlowRow(
         modifier.selectableGroup().semantics { contentDescription = label },
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        options.forEach { (value, text) -> Chip(text, value == chosen, { onChoose(value) }) }
+        options.forEach { (value, text) -> Chip(text, value == chosen, { onChoose(value) }, Modifier.heightIn(min = high)) }
     }
 }
 

@@ -170,6 +170,8 @@ internal class FloatingPetOverlay(
             // The bubble reads in pop_OUT's language, not in the phone's. Before addView: a window
             // whose root still "inherits" gets the phone's direction forced on it at its first layout.
             layoutDirection = OverlayViews.layoutDirectionFor(look.lang)
+            // Also a line that begins with "YouTube": by itself, each one goes by its first letter.
+            textDirection = if (look.lang.isRtl) View.TEXT_DIRECTION_RTL else View.TEXT_DIRECTION_LTR
         }
         val corner = Gravity.TOP or Gravity.LEFT
         val bubble = ScrollView(context).apply {
@@ -198,6 +200,8 @@ internal class FloatingPetOverlay(
         val time = TextView(context).apply {
             setTextColor(look.palette.onBar.toArgb())
             pixelLetters(look.lang, PixelFont.BODY, 18f)
+            // With big letters it takes two lines.
+            gravity = Gravity.CENTER
             background = PixelBoxDrawable(BoxColours(fill = look.palette.bar.toArgb()), Corners.SMALL, p)
             setPadding(dp(10), dp(5), dp(10), dp(5))
             visibility = View.GONE

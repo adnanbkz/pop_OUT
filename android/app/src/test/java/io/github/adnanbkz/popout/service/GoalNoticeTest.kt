@@ -27,6 +27,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ServiceController
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowSettings
 
 /**
  * The last seconds of the goal are counted by something that is not one of the service's checks: the
@@ -80,14 +81,20 @@ class GoalNoticeTest {
         assertTrue(AppRuntime.session.value.completedSummary!!.reachedGoal)
     }
 
-    private fun title(): String? =
-        shadowOf(nm).getNotification(FocusSessionService.NOTIF_ID_DONE)?.extras?.getString(Notification.EXTRA_TITLE)
+    private fun notice(): Notification? = shadowOf(nm).getNotification(FocusSessionService.NOTIF_ID_DONE)
+
+    private fun title(): String? = notice()?.extras?.getString(Notification.EXTRA_TITLE)
+
+    /** It waits in the shade: no sound, and nothing comes down over the app. */
+    private fun isQuiet() = notice()!!.groupAlertBehavior == Notification.GROUP_ALERT_SUMMARY
 
     @Test
     fun whenTheScreenGoesOff() {
+        ShadowSettings.setCanDrawOverlays(true)
         context.sendBroadcast(Intent(Intent.ACTION_SCREEN_OFF))
         awaitEnd()
         assertEquals("Time is up", title())
+        assertFalse(isQuiet())
     }
 
     @Test
@@ -96,6 +103,18 @@ class GoalNoticeTest {
         send(FocusSessionService.ACTION_BREAK)
         awaitEnd()
         assertEquals("Time is up", title())
+        assertFalse("there is no pet to say it", isQuiet())
+    }
+
+    @Test
+    fun whileThePetSaysItTheNoticeOnlyWaitsInTheShade() {
+        // Found in the review: the pet and a notification at the top of the screen said the same words at once.
+        ShadowSettings.setCanDrawOverlays(true)
+        screen.setIsInteractive(true)
+        send(FocusSessionService.ACTION_BREAK)
+        awaitEnd()
+        assertEquals("Time is up", title())
+        assertTrue(isQuiet())
     }
 
     @Test

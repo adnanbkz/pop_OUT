@@ -86,14 +86,14 @@ private fun During(
     }
     val idlePause = state.settings.idlePauseSec
     Stage(scene = { modifier, inset ->
-        PetScene(pet, part, message, inset, onPat, modifier) { small ->
+        PetScene(pet, part, message, inset, onPat, modifier) { room ->
             ClockBox(
                 leftSec = SessionClock.leftSec(session, preset, now, idlePause),
                 breakLeftSec = SessionClock.breakLeftSec(session, now),
                 goalMin = session.durationSec / 60,
                 paused = session.isPaused,
                 stopped = stopped,
-                small = small
+                room = room
             )
         }
     }) {
@@ -119,10 +119,6 @@ private fun afterPart(summary: SessionSummary, session: FocusSession, actions: A
         pose = "idle",
         once = if (yes || summary.reachedGoal) "celebrate" else "wave"
     ) {
-        when {
-            yes -> actions.line(PetEvent.Finished)
-            summary.reachedGoal -> actions.line(PetEvent.Done(summary.goalSec / 60))
-            else -> actions.line(PetEvent.Stopped(summary.focusedSec / 60))
-        }
+        actions.line(if (yes || summary.reachedGoal) PetEvent.finished(summary) else PetEvent.Stopped(summary.focusedSec / 60))
     }
 }

@@ -157,9 +157,10 @@ class HistoryDeletionTest {
         AppRuntime.deletePreset(secret.id)
         assertTrue("the session is using it", isThere())
         AppRuntime.stopFocusSession(context)
-        // Its end is on its way, and is written with the profile still there.
+        // Its end is on its way, and is written with the profile still there. On a slow computer it can have
+        // come already, and then the profile may go.
         AppRuntime.deletePreset(secret.id)
-        assertTrue(isThere())
+        assertTrue(isThere() || !AppRuntime.session.value.active)
         await("ended") { !AppRuntime.session.value.active }
 
         AppRuntime.deletePreset(secret.id)

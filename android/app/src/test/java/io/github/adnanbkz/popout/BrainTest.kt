@@ -58,6 +58,30 @@ class BrainTest {
     }
 
     @Test
+    fun aNumberAndItsUnitStayOnTheSameLine() {
+        // Found in the review: "The rest is 1" and, alone on the next line, "min."
+        val apart = Regex("""\d \p{L}""")
+        for (lang in Lang.entries) for (voice in listOf("sunny", "calm", "nerdy", "dramatic", "sleepy", "coach")) for (event in everything) repeat(6) {
+            val said = brain.react(event, scene.copy(lang = lang, voice = voice))
+            for (words in listOf(said.text, said.about.orEmpty())) assertFalse("${lang.code} $voice: $words", apart.containsMatchIn(words))
+        }
+        // The names people give are left as they are.
+        val named = List(40) { brain.react(PetEvent.Started(25), scene.copy(task = "Read 3 books")).text }
+        assertTrue(named.any { "Read 3 books" in it })
+    }
+
+    @Test
+    fun nobodyIsToldThatZeroMinutesCount() {
+        // Found on the emulator: "Okay, those 0 min are yours to keep."
+        for (lang in Lang.entries) for (voice in listOf("sunny", "calm", "nerdy", "dramatic", "sleepy", "coach")) repeat(12) {
+            val said = brain.react(PetEvent.Stopped(0), scene.copy(lang = lang, voice = voice)).text
+            assertTrue("${lang.code} $voice", said.isNotBlank())
+            assertFalse(said, "0" in said)
+        }
+        assertTrue(List(40) { brain.react(PetEvent.Stopped(3), scene).text }.any { "3\u00A0min" in it })
+    }
+
+    @Test
     fun withoutATaskItStillMakesSense() {
         val lineWithTask = generateSequence { brain.react(PetEvent.Working, scene.copy(task = "  ")).text }.take(40)
         assertTrue(lineWithTask.none { "“”" in it || "{" in it })
@@ -81,7 +105,7 @@ class BrainTest {
     @Test
     fun aReminderSaysWhatItIsAboutAndOffersTheFourAnswers() {
         val said = brain.react(astray, scene, nowMs = 5L)
-        assertEquals("YouTube, 9 s off task", said.about)
+        assertEquals("YouTube, 9\u00A0s off task", said.about)
         assertEquals("com.google.android.youtube", said.pkg)
         assertEquals(5L, said.createdAtMs)
         assertEquals(

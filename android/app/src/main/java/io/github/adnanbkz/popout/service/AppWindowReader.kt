@@ -29,7 +29,8 @@ internal class AppWindow(
 /** Asks Android for the app switches, off the main thread. */
 internal class AppWindowReader {
 
-    // Cached Usage Access check; refreshed when the session (re)starts watching and on resume.
+    // Cached Usage Access check; refreshed when the session (re)starts watching, on resume, and by every
+    // reading that finds no app switches: an empty list is all Android gives once the permission is gone.
     @Volatile
     private var allowed = false
 
@@ -56,7 +57,8 @@ internal class AppWindowReader {
             } else {
                 null
             }
-            if (changes == null) {
+            // Nobody opened anything, or the permission is gone: only asking tells which.
+            if (changes == null || changes.isEmpty() && !refreshPermission(context)) {
                 allowed = false
                 return@withContext AppWindow(now, emptyList(), false, null, emptySet())
             }

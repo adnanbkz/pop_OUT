@@ -570,6 +570,24 @@ class FocusEngineTest {
         assertFalse(FocusEngine.endBreak(s, preset, settings, at(41 * minute)).session.isOnBreak(41 * minute))
     }
 
+    @Test
+    fun atTheLockScreenOnlyTheEndOfABreakIsWorthWaking() {
+        val start = FocusEngine.startSession("Read", preset.id, durationMin = 25, now = at(0L))
+        // Each of these is due at once with the phone unlocked, and would be "in a second" for as long as it is locked.
+        val forgotten = FocusEngine.startBreak(start, now = at(0L), breakMinutes = null)
+        val overdue = start.copy(focusedSec = 1_499, focusCarryMs = 990)
+        val away = start.copy(currentPkg = "com.google.android.youtube", currentCategory = AppCategory.DISTRACT)
+        for (s in listOf(forgotten, overdue, away)) {
+            val now = 16 * 60_000L
+            assertTrue(FocusEngine.nextWakeDelayMs(s, preset, settings, now) <= FocusEngine.OFF_TASK_CHECK_MS)
+            assertEquals(FocusEngine.LOCKED_CHECK_MS, FocusEngine.nextWakeDelayMs(s, preset, settings, now, locked = true))
+        }
+        val onBreak = FocusEngine.startBreak(start, now = at(0L), breakMinutes = 5)
+        assertEquals(290_000L, FocusEngine.nextWakeDelayMs(onBreak, preset, settings, 10_000L, locked = true))
+        val asked = forgotten.copy(pauseReminded = true)
+        assertEquals(FocusEngine.NO_DEADLINE, FocusEngine.nextWakeDelayMs(asked, preset, settings, 20 * 60_000L, locked = true))
+    }
+
     // --- What the person answers ---
 
     @Test

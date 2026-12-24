@@ -74,7 +74,11 @@ class NudgeRoutingTest {
     fun theEndOfASessionIsAlwaysAnnouncedAndBookkeepingIsSilent() {
         val summary = SessionSummary("Code", "code", 1500, 1500, 0, 0, 0L, reachedGoal = true)
         val done = TickEffect.SessionCompleted(summary)
-        assertEquals(setOf(ServiceAction.NOTIFY), NudgeRouting.actionsFor(done, petEnabled = true, canDrawOverlays = true))
+        assertEquals(setOf(ServiceAction.NOTIFY), NudgeRouting.actionsFor(done, petEnabled = false, canDrawOverlays = true))
+        assertEquals(setOf(ServiceAction.NOTIFY), NudgeRouting.actionsFor(done, petEnabled = true, canDrawOverlays = false))
+        assertEquals(setOf(ServiceAction.NOTIFY), NudgeRouting.actionsFor(done, petEnabled = true, canDrawOverlays = true, screenOn = false))
+        // The pet is saying it: the notification is only for whoever looks later.
+        assertEquals(setOf(ServiceAction.NOTIFY_QUIETLY), NudgeRouting.actionsFor(done, petEnabled = true, canDrawOverlays = true))
         // Unless the person is looking at pop_OUT, where the question already is.
         assertTrue(NudgeRouting.actionsFor(done, petEnabled = true, canDrawOverlays = true, appInFront = true).isEmpty())
         assertEquals(

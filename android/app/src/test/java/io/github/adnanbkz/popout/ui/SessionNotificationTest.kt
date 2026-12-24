@@ -3,11 +3,15 @@ package io.github.adnanbkz.popout.ui
 import android.app.Notification
 import android.content.Context
 import android.content.Intent
+import android.icu.text.Bidi
+import android.text.TextDirectionHeuristics
 import androidx.core.app.NotificationCompat
 import androidx.test.core.app.ApplicationProvider
 import io.github.adnanbkz.popout.core.I18n
 import io.github.adnanbkz.popout.core.TickEffect
 import io.github.adnanbkz.popout.core.TimePoint
+import io.github.adnanbkz.popout.core.voice.Brain
+import io.github.adnanbkz.popout.core.voice.Lines
 import io.github.adnanbkz.popout.core.voice.PetEvent
 import io.github.adnanbkz.popout.model.FocusSession
 import io.github.adnanbkz.popout.model.Lang
@@ -15,8 +19,10 @@ import io.github.adnanbkz.popout.model.PetAnswer
 import io.github.adnanbkz.popout.model.PetMessage
 import io.github.adnanbkz.popout.service.FocusSessionService
 import io.github.adnanbkz.popout.service.SessionNotification
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -58,7 +64,9 @@ class SessionNotificationTest {
     fun focusHasAProgressBarAndBreakAndEndButtons() {
         val n = SessionNotification.build(context, running, Lang.EN, vpnActive = false, now = start)
         assertEquals("Essay", n.extras.getString(Notification.EXTRA_TITLE))
-        assertEquals("15 min left", n.extras.getString(Notification.EXTRA_TEXT))
+        // Folded, Android 16 shows the name, this line and the bar, and not the text.
+        assertEquals("15 min left", n.extras.getString(Notification.EXTRA_SUB_TEXT))
+        assertNull("nothing is said twice", n.extras.getString(Notification.EXTRA_TEXT))
         assertEquals(1500, n.extras.getInt(Notification.EXTRA_PROGRESS_MAX))
         assertEquals(600, n.extras.getInt(Notification.EXTRA_PROGRESS))
         assertEquals(listOf("5 min break", "I’m stopping"), actionTitles(n))
@@ -73,18 +81,42 @@ class SessionNotificationTest {
         assertTrue(n.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER))
         assertTrue(n.extras.getBoolean(Notification.EXTRA_CHRONOMETER_COUNT_DOWN))
         assertEquals(301_000L, n.`when`)
-        assertTrue(n.extras.getString(Notification.EXTRA_TEXT)!!.endsWith(I18n.t(Lang.FR, "onBreak")))
+        assertEquals(I18n.t(Lang.FR, "onBreak"), n.extras.getString(Notification.EXTRA_SUB_TEXT))
+        assertEquals(I18n.t(Lang.FR, "minLeft", "min" to "15 min"), n.extras.getString(Notification.EXTRA_TEXT))
     }
 
     @Test
     fun itSaysWhenTheClockIsStoppedAndWhenThereIsNoCountdown() {
         // Found on the emulator: in an app outside the profile the time stood still without a word.
         val stopped = SessionNotification.build(context, running, Lang.EN, vpnActive = false, now = start, clockStopped = true)
-        assertEquals("15 min left · The clock is stopped", stopped.extras.getString(Notification.EXTRA_TEXT))
+        assertEquals("The clock is stopped", stopped.extras.getString(Notification.EXTRA_SUB_TEXT))
+        assertEquals("15 min left", stopped.extras.getString(Notification.EXTRA_TEXT))
         val paused = running.copy(breakUntilElapsedMs = FocusSession.OPEN_PAUSE)
         val n = SessionNotification.build(context, paused, Lang.EN, vpnActive = false, now = start)
-        assertEquals("15 min left · Paused", n.extras.getString(Notification.EXTRA_TEXT))
+        assertEquals("Paused", n.extras.getString(Notification.EXTRA_SUB_TEXT))
         assertFalse(n.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER))
+        val justTheClock = SessionNotification.build(context, running.copy(tracking = false), Lang.EN, vpnActive = false, now = start)
+        assertEquals("15 min left", justTheClock.extras.getString(Notification.EXTRA_SUB_TEXT))
+        assertEquals("Just the clock", justTheClock.extras.getString(Notification.EXTRA_TEXT))
+    }
+
+    @Test
+    fun anEnglishNameDoesNotTurnAnArabicReminderAround() {
+        // Android goes by the first letter, and a number beside "YouTube" was read together with it.
+        val lines = Lines.parse(File("../../pets/voices/ar.json").readText())
+        for (voice in listOf("sunny", "calm", "nerdy", "dramatic", "sleepy", "coach")) repeat(8) {
+            val event = PetEvent.Astray("YouTube", "youtube", asks = false, reminders = 0, visits = 1, focusedMin = 5, awaySec = 8)
+            val said = Brain({ lines }).react(event, Brain.Scene(Lang.AR, "Essay", voice))
+            val n = SessionNotification.reminder(
+                context, TickEffect.Say(event), said, running, Lang.AR, profile = "Code", wayBack = Intent("back to work")
+            )
+            val title = n.extras.getCharSequence(Notification.EXTRA_TITLE).toString()
+            for (line in listOf(title, n.extras.getCharSequence(Notification.EXTRA_TEXT).toString())) {
+                assertTrue(line, TextDirectionHeuristics.FIRSTSTRONG_LTR.isRtl(line, 0, line.length))
+            }
+            val drawn = Bidi(title, Bidi.LEVEL_DEFAULT_LTR.toInt())
+            assertTrue("$title: first the name, and to its left the time", drawn.getVisualIndex(title.indexOf('8')) < drawn.getVisualIndex(title.indexOf('Y')))
+        }
     }
 
     private fun reminder(message: PetMessage, effect: TickEffect) = SessionNotification.reminder(

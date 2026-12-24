@@ -37,6 +37,9 @@ import io.github.adnanbkz.popout.ui.today.Answers
 import io.github.adnanbkz.popout.ui.today.answersInApp
 import io.github.adnanbkz.popout.ui.today.rememberSessionNow
 
+/** Today has the whole name of the task; a strip is not the place for a long one. */
+private const val TASK_LINES = 2
+
 /** The session on the other tabs: the time, what the pet asks, and the way back to it. */
 @Composable
 fun SessionStrip(session: FocusSession, preset: Preset, message: PetMessage?, idlePauseSec: Int, actions: AppActions, onOpen: () -> Unit) {
@@ -55,7 +58,8 @@ fun SessionStrip(session: FocusSession, preset: Preset, message: PetMessage?, id
             Modifier
                 .fillMaxWidth()
                 .defaultMinSize(minHeight = 52.dp)
-                .clickable(touch, indication = null, role = Role.Button, onClick = onOpen),
+                .clickable(touch, indication = null, role = Role.Button, onClick = onOpen)
+                .padding(vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -64,7 +68,7 @@ fun SessionStrip(session: FocusSession, preset: Preset, message: PetMessage?, id
                 Durations.clock(breakLeft ?: SessionClock.leftSec(session, preset, now, idlePauseSec)),
                 style = Retro.letters.heading
             )
-            Hint(state, Modifier.weight(1f))
+            Hint(state, Modifier.weight(1f), maxLines = TASK_LINES)
             PixelIcon(PixelIcon.NEXT)
         }
         if (asks != null) {
@@ -87,13 +91,13 @@ fun FinishedStrip(task: String, onOpen: () -> Unit) {
             .defaultMinSize(minHeight = 52.dp)
             .clickable(touch, indication = null, role = Role.Button, onClick = onOpen)
             .semantics { liveRegion = LiveRegionMode.Polite }
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = 16.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         PixelIcon(PixelIcon.CLOCK)
         Words(tr("status_done"), style = Retro.letters.heading)
-        Hint(task, Modifier.weight(1f))
+        Hint(task, Modifier.weight(1f), maxLines = TASK_LINES)
         PixelIcon(PixelIcon.NEXT)
     }
 }
