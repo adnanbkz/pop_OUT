@@ -125,8 +125,9 @@ test('the app treats only "back at work" as back: every other way of closing is 
   assert.match(session, /closeNudge: \(\) => closeNudge\('back'\)/);
   assert.match(
     bubbles,
-    /if \(event\.kind === 'back' && !settings\.desktopPetEnabled && nudgeToast\.isOpen\(\)\) \{\s*answerNudge\('back'\);/,
+    /if \(event\.kind === 'back' && !petIsOut\(\) && nudgeToast\.isOpen\(\)\) \{\s*answerNudge\('back'\);/,
   );
+  assert.match(bubbles, /const petIsOut = \(\) => app\.state\.settings\.desktopPetEnabled && can\(\)\.floatingPet;/);
   const all = ['app', 'bubbles', 'home', 'session', 'settings', 'shield'].map(read).join('\n');
   assert.equal([...all.matchAll(/(?:closeNudge|answerNudge)\('back'\)/g)].length, 3);
 });
@@ -147,7 +148,7 @@ test('showing the pet again, or reaching the goal, takes the nudge notification 
   const read = (name: string) => readFileSync(new URL(`../src/ui/${name}.ts`, import.meta.url), 'utf8');
   const petSwitch = /function setDesktopPet\(enabled: boolean\): Promise<void> \{([\s\S]*?)\n\}/.exec(read('bubbles'));
   assert.ok(petSwitch, 'setDesktopPet');
-  assert.match(petSwitch[1], /if \(enabled && nudgeToast\.close\('over'\)\) void hideWindowsToast\('nudge'\);/);
+  assert.match(petSwitch[1], /if \(enabled && nudgeToast\.close\('over'\)\) void hideToast\('nudge'\);/);
   const finished = /if \(out\.justCompleted\) \{\s*if \(alive\) \{([\s\S]*?)\n {4}\}/.exec(read('session'));
   assert.ok(finished, 'afterCheck files a finished session');
   assert.match(finished[1], /closeNudge\('over'\);/);

@@ -13,12 +13,13 @@ import { PetPlayer } from '../../../pets/player.ts';
 import { pickLine, type SharedPool, type VoicePool } from '../shared/brain.ts';
 import type { Key } from '../shared/i18n.ts';
 import { fmtClock } from '../shared/petsync.ts';
+import { can, isManual } from '../shared/platform.ts';
 import { playChime } from '../shared/sound.ts';
 import { reasonToSpeak } from '../shared/speech.ts';
 import type { AmbientSound, Session, Task } from '../shared/types.ts';
 import { app, currentPet, drawWith, lang, minutes, persist, persistForgetting, resolvedTheme, running, say, tr } from './app-state.ts';
 import { clipFor, watchPlayer } from './bubbles.ts';
-import { button, chips, h, icon, iconButton, openDialog, swap } from './dom.ts';
+import { button, chips, h, icon, iconButton, openDialog, swap, typedNumber } from './dom.ts';
 import {
   act,
   allowForSession,
@@ -28,6 +29,7 @@ import {
   newId,
   playAmbient,
   startSession,
+  statusWords,
   takeBreak,
   today,
   togglePause,
@@ -127,7 +129,7 @@ function taskRow(t: Task): HTMLElement {
           document.querySelector<HTMLElement>('[data-k="start"]')?.focus();
         },
       },
-      h('span', {}, t.text),
+      h('span', { dir: 'auto' }, t.text),
     ),
     h('button.drop', { 'aria-label': tr('taskRemove', { task: t.text }), 'data-k': `drop:${t.id}`, onclick: () => void change(removeTask(tasks, t.id), true) }, icon('close')),
   );
@@ -172,7 +174,7 @@ function minutesDial(): HTMLElement {
     maxLength: 3,
     'aria-label': tr('minutesLabel'),
     'data-k': 'minutes',
-    onchange: () => set(Number(input.value)),
+    onchange: () => set(typedNumber(input.value)),
     onfocus: () => input.select(),
     onkeydown: (e: KeyboardEvent) => {
       if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
@@ -238,6 +240,7 @@ function setup(): HTMLElement[] {
         ),
         h('button.btn.main.big', { type: 'submit', disabled: shieldBusy(), 'data-k': 'start' }, icon('play', true), tr('start')),
       ),
+      isManual() && h('p.small.muted', {}, tr('manualTimer')),
     ),
   ];
 }
@@ -273,7 +276,7 @@ function during(session: Session): HTMLElement[] {
     h(
       'section.panel',
       {},
-      h('div.row', {}, h('h1.grow.cut', { title: session.task }, session.task), where),
+      h('div.row', {}, h('h1.grow.cut', { title: session.task, dir: 'auto' }, session.task), where),
       meter,
       stopping ? askToStop() : controls(paused),
     ),
@@ -371,14 +374,14 @@ function drawWhere(el: HTMLElement, session: Session): void {
   if (el.dataset.key === key) return;
   el.dataset.key = key;
   el.classList.toggle('good', session.status === 'focus');
-  if (session.status === 'focus') el.replaceChildren(icon('check'), h('span.cut', {}, tr('whereWork', { target })));
+  if (session.status === 'focus' && !isManual()) el.replaceChildren(icon('check'), h('span.cut', {}, tr('whereWork', { target })));
   else if (session.status === 'distracted') {
     el.replaceChildren(
       icon('warn'),
       h('span.cut', {}, tr('whereAstray', { target })),
       button('tiny', tr('itIsWork'), () => allowForSession(target), { 'data-k': 'allow' }),
     );
-  } else el.replaceChildren(h('span', {}, tr(`status_${session.status}`)));
+  } else el.replaceChildren(h('span', {}, tr(statusWords(session))));
 }
 
 // ---------- After a session ----------
@@ -405,8 +408,9 @@ function finished(session: Session): HTMLElement[] {
     h(
       'section.panel',
       {},
-      h('div', {}, h('h1', {}, tr('finishAsk', { task: session.task })), h('p.muted', {}, howItWent(session))),
-      story(session),
+      h('div', {}, h('h1', {}, tr('finishAsk', { task: session.task })), !isManual() && h('p.muted', {}, howItWent(session))),
+      // Without seeing the apps nobody can say how it went.
+      !isManual() && story(session),
       h(
         'div.row.wrap',
         {},
@@ -422,7 +426,7 @@ function ended(): HTMLElement[] {
   const end = app.ending as NonNullable<typeof app.ending>;
   const min = Math.floor(end.focusedMs / 60_000);
   const done = end.kind === 'finished';
-  const words = done ? line('finished', end) : end.reply ? tr(end.reply) : line('stopped', end);
+  const words = done ? line('finished', end) : end.reply ? tr(end.reply) : line('stopped', { ...end, focusedMin: min });
   const again = (goalMin: number) => () => void startSession({ task: end.task, presetId: end.presetId, goalMin });
   return [
     scene(`end:${end.kind}`, words, { live: 'idle', once: done ? 'celebrate' : 'bye' }),
@@ -462,6 +466,7 @@ export function drawHome(force = false): void {
     settings.petId,
     settings.presets.map((p) => p.id + p.name),
     settings.ambientSound,
+    can().sees,
     shieldBusy(),
     stopping,
     ending,
@@ -497,7 +502,7 @@ export function drawCompact(view: HTMLElement, big: () => void): void {
       h('strong.num', { id: 'miniTime', 'data-tauri-drag-region': '' }, session ? '' : fmtClock(over ? 0 : form.goalMin * 60_000)),
       over
         ? h('p.small.cut', { role: 'status', 'data-tauri-drag-region': '' }, tr('finishAsk', { task: over.task }))
-        : h('p.small.cut', { 'data-tauri-drag-region': '' }, session?.task ?? tr('compactReady')),
+        : h('p.small.cut', { 'data-tauri-drag-region': '', dir: 'auto' }, session?.task ?? tr('compactReady')),
     ),
     session && iconButton(paused ? 'play' : 'pause', tr(paused ? 'resume' : 'pause'), () => act('toggle-pause'), 'tiny', { 'data-k': 'pause' }),
     iconButton('large', tr('expand'), big, 'tiny', { 'data-k': 'big' }),

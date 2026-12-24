@@ -53,8 +53,8 @@ const DATA = path.join(process.env.APPDATA ?? '', opts.id);
 const LOCAL_DATA = path.join(process.env.LOCALAPPDATA ?? '', opts.id);
 const INSTALLED = path.join(process.env.LOCALAPPDATA ?? '', 'pop_OUT');
 const EXE = opts.exe ? path.resolve(opts.exe) : path.join(INSTALLED, 'pop-out-windows.exe');
-/** Where WebView2 keeps its things. Here a new folder of ours; on GitHub the app's own, new because nothing was installed. */
-const BROWSER_DATA = CI ? LOCAL_DATA : path.join(WORK, 'webview');
+/** Where WebView2 keeps its things. Here a new folder of ours, with the app's name so it knows it as its own; on GitHub the app's own, new because nothing was installed. */
+const BROWSER_DATA = CI ? LOCAL_DATA : path.join(WORK, 'webview', opts.id);
 
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 const run = promisify(execFile);
@@ -77,15 +77,18 @@ class Stop extends Error {}
 /** Goes up when a step runs out of time, so that whatever it was still waiting for gives up too. */
 let turn = 0;
 
+/** What a failed call says, with its reason: "fetch failed" alone says nothing. */
+const why = (e) => [e.message, e.cause?.message || e.cause?.code].filter(Boolean).join(': ');
+
 /** Why the run ended before its last step, if it did. */
 let stopped = '';
 /** Ends the run from outside its steps. The one that is running fails, and the rest goes on as after any Stop. */
 let giveUp;
 const halted = new Promise((_, fail) => {
-  giveUp = (why) => {
-    stopped ||= why;
+  giveUp = (reason) => {
+    stopped ||= reason;
     turn++;
-    fail(new Stop(why));
+    fail(new Stop(reason));
   };
 });
 halted.catch(() => {});
@@ -100,7 +103,7 @@ async function until(what, test, ms = 5000) {
       .then(test)
       .catch((e) => {
         if (e instanceof Stop) throw e;
-        trouble = ` (${e.message})`;
+        trouble = ` (${why(e)})`;
       });
     if (value) return value;
     if (Date.now() > end) throw new Error(`waited ${ms / 1000} s for: ${what}${trouble}`);
@@ -191,6 +194,28 @@ public static class Desk {
     w.onTop = (GetWindowLong(h, -20) & 8) != 0; w.x = r.Left; w.y = r.Top; w.width = r.Right - r.Left; w.height = r.Bottom - r.Top;
     Spot p = new Spot(); ClientToScreen(h, ref p); w.pageX = p.X; w.pageY = p.Y;
     return w; }
+  delegate void Told(IntPtr hook, uint what, IntPtr h, int part, int child, uint thread, uint at);
+  [StructLayout(LayoutKind.Sequential)] struct Post { public IntPtr H; public uint What; public IntPtr W, L; public uint At; public Spot P; }
+  [DllImport("user32.dll")] static extern IntPtr SetWinEventHook(uint from, uint to, IntPtr m, Told f, uint pid, uint thread, uint how);
+  [DllImport("user32.dll")] static extern int GetMessage(out Post p, IntPtr h, uint from, uint to);
+  [DllImport("user32.dll")] static extern IntPtr DispatchMessage(ref Post p);
+  public class News { public string at, what; public long hwnd, front; }
+  static readonly Queue<News> heard = new Queue<News>(); static Told ear;
+  /// A witness of what Windows tells every program: a window in front, one that goes down to the taskbar or comes up.
+  public static void Listen() {
+    System.Threading.ManualResetEvent ready = new System.Threading.ManualResetEvent(false); bool listens = false;
+    ear = delegate (IntPtr hook, uint what, IntPtr h, int part, int child, uint thread, uint at) {
+      if (part != 0) return;
+      News n = new News(); n.at = DateTime.UtcNow.ToString("ss.fff"); n.hwnd = h.ToInt64(); n.front = GetForegroundWindow().ToInt64();
+      n.what = what == 3 ? "in front" : what == 0x16 ? "down" : "up";
+      lock (heard) { heard.Enqueue(n); if (heard.Count > 12) heard.Dequeue(); } };
+    System.Threading.Thread t = new System.Threading.Thread(delegate () {
+      IntPtr front = SetWinEventHook(3, 3, IntPtr.Zero, ear, 0, 0, 0), bar = SetWinEventHook(0x16, 0x17, IntPtr.Zero, ear, 0, 0, 0);
+      listens = front != IntPtr.Zero && bar != IntPtr.Zero; ready.Set();
+      Post p; while (GetMessage(out p, IntPtr.Zero, 0, 0) > 0) DispatchMessage(ref p); });
+    t.IsBackground = true; t.Start(); ready.WaitOne();
+    if (!listens) throw new InvalidOperationException("Windows gave no ear to the witness"); }
+  public static News[] Heard() { lock (heard) return heard.ToArray(); }
   static Win Named(Win w) {
     try { w.program = System.Diagnostics.Process.GetProcessById((int)w.pid).ProcessName; } catch { w.program = "a program that ended"; }
     return w; }
@@ -225,6 +250,9 @@ public static class Desk {
     if (Arrived(h)) return true;
     ShowWindow(h, 6); ShowWindow(h, 9); SetForegroundWindow(h);
     return Arrived(h); }
+  [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h, uint what, IntPtr w, IntPtr l);
+  /// What a click on its button in the taskbar tells a window: go down there, or come back.
+  public static void Taskbar(long hwnd, bool down) { SendMessage(new IntPtr(hwnd), 0x112, new IntPtr(down ? 0xF020 : 0xF120), IntPtr.Zero); }
   [DllImport("user32.dll")] static extern void SwitchToThisWindow(IntPtr h, bool asWithTheKeyboard);
   /// Up from the taskbar, once, after some time down there. ToFront insists, and would fight with an app that
   /// puts the window away.
@@ -252,6 +280,7 @@ public static class Desk {
 '@
 $do = @{
   front = { [Desk]::Front() }
+  heard = { [Desk]::Heard() }
   under = { param($q) [Desk]::Under($q.x, $q.y) }
   comeUp = { param($q) [Desk]::ComeUp([long]$q.hwnd) }
   pressed = { param($q) [Desk]::Pressed([long]$q.hwnd) }
@@ -260,7 +289,10 @@ $do = @{
   toFront = { param($q) [Desk]::ToFront([long]$q.hwnd) }
   bounce = { param($q) [Desk]::Bounce([long]$q.hwnd) }
   moveTo = { param($q) [Desk]::MoveTo([long]$q.hwnd, $q.x, $q.y) }
+  taskbar = { param($q) [Desk]::Taskbar([long]$q.hwnd, $q.down) }
   stir = { [Desk]::Stir() }
+  children = { param($q) Get-CimInstance Win32_Process -Filter "ParentProcessId=$($q.pid) and Name='$($q.child)'" | ForEach-Object {
+      @{ pid = $_.ProcessId; file = $_.ExecutablePath } } }
   path = { param($q) (Get-Process -Id $q.pid -ErrorAction SilentlyContinue).Path }
   who = { param($q) Get-CimInstance Win32_Process -Filter "ProcessId=$($q.pid)" | ForEach-Object {
       @{ file = $_.ExecutablePath; options = $_.CommandLine } } }
@@ -270,6 +302,7 @@ $do = @{
 }
 #MORE#
 [Desk]::RealPixels()
+[Desk]::Listen()
 $utf8 = New-Object Text.UTF8Encoding $false
 $in = New-Object IO.StreamReader ([Console]::OpenStandardInput()), $utf8
 $out = New-Object IO.StreamWriter ([Console]::OpenStandardOutput()), $utf8
@@ -289,7 +322,7 @@ Add-Type -Namespace Real -Name Mouse -MemberDefinition @'
 [DllImport("user32.dll")] public static extern void mouse_event(uint flags, int x, int y, uint data, IntPtr extra);
 '@
 $do.mouse = { param($q)
-  $down, $up = if ($q.right) { 8, 16 } else { 2, 4 }
+  $down, $up = switch ($q.button) { right { 8, 16 } middle { 32, 64 } default { 2, 4 } }
   [void][Real.Mouse]::SetCursorPos($q.x, $q.y); Start-Sleep -Milliseconds 120
   [Real.Mouse]::mouse_event(1, 1, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 60
   $under = [Desk]::Under($q.x, $q.y); $before = [Desk]::Front()
@@ -418,7 +451,8 @@ class Page {
     };
   }
 
-  static async open(name, url) {
+  /** `ms`: how long the page may take to answer. One that has just crashed never does. */
+  static async open(name, url, ms) {
     const socket = new WebSocket(url);
     await new Promise((done, fail) => {
       socket.onopen = done;
@@ -426,9 +460,12 @@ class Page {
     });
     const page = new Page(name, socket);
     // Both also tell what was written before we came.
-    await page.send('Runtime.enable');
-    await page.send('Log.enable');
-    await page.send('Network.enable');
+    try {
+      for (const part of ['Runtime', 'Log', 'Network']) await page.send(`${part}.enable`, {}, ms);
+    } catch (e) {
+      socket.close();
+      throw e;
+    }
     return page;
   }
 
@@ -451,6 +488,8 @@ class Page {
       this.waiting.delete(id);
       if (error) fail?.(new Error(error.message));
       else done?.(result);
+    } else if (method === 'Inspector.targetCrashed') {
+      this.crashed = true;
     } else if (method === 'Runtime.exceptionThrown') {
       const { exceptionDetails: e } = params;
       // Rust refuses a call with plain words, which are in "value"; an Error of the page is in "description".
@@ -574,6 +613,24 @@ const policy = {
   },
 };
 
+/** A port of this computer that nobody uses, and that fetch accepts: it refuses some, like 10080. */
+async function freePort() {
+  for (;;) {
+    const port = await new Promise((done) => {
+      const server = net.createServer().listen(0, '127.0.0.1', () => {
+        const { port } = server.address();
+        server.close(() => done(port));
+      });
+    });
+    const refused = await fetch(`http://127.0.0.1:${port}/`).then(() => '', (e) => e.cause?.message);
+    if (refused !== 'bad port') return port;
+  }
+}
+
+/** With its five pages to choose from, or as the small window. */
+const MAIN_IS_DRAWN = () => document.querySelectorAll('button.tab').length === 5 || Boolean(document.querySelector('#miniTime'));
+const PET_IS_DRAWN = () => Boolean(document.getElementById('pet')?.style.backgroundImage);
+
 const app = {
   child: null,
   pid: 0,
@@ -607,12 +664,7 @@ const app = {
   /** Starts it and waits until both pages are drawn. Returns how long that took. */
   async start(args = []) {
     if (stopped) throw new Stop(stopped);
-    app.port = await new Promise((done) => {
-      const server = net.createServer().listen(0, '127.0.0.1', () => {
-        const { port } = server.address();
-        server.close(() => done(port));
-      });
-    });
+    app.port = await freePort();
     await app.browserGone();
     const netLog = path.join(CI ? OUT : WORK, `network-of-start-${app.starts.length + 1}.json`);
     const options = `--remote-debugging-port=${app.port} --log-net-log=${/\s/.test(netLog) ? `"${netLog}"` : netLog}`;
@@ -635,9 +687,16 @@ const app = {
       if (app.pid === child.pid) app.exitCode = code ?? signal;
     });
     await app.pages().catch(async (e) => {
-      throw new Stop(`the app's pages did not open, and every other step needs them: ${e.message}; ${await app.whyClosed()}`);
+      throw new Stop(`the app's pages did not open at port ${app.port}, and every other step needs them: ${why(e)}; ${await app.whyClosed()}`);
     });
     start.newFolder &&= exists(path.join(BROWSER_DATA, 'EBWebView'));
+    await app.listen();
+    app.family = await desk.all('family', { pid: app.pid, child: WEBVIEW });
+    return Date.now() - at;
+  },
+
+  /** Notes what each page notices, to explain a step that fails. A page that is loaded again has forgotten it. */
+  async listen() {
     // What the mouse did in each page, to explain a press that came to nothing.
     for (const page of [app.main, app.pet]) {
       await page.run(() => {
@@ -652,8 +711,6 @@ const app = {
         }
       });
     }
-    app.family = await desk.all('family', { pid: app.pid, child: WEBVIEW });
-    const took = Date.now() - at;
     // The same news about the window in front that the app gets, to explain a step that fails.
     const foreign = isForeign(await desk.one('front'));
     await app.main.run(
@@ -673,25 +730,65 @@ const app = {
       windows.youTube.title,
       foreign,
     );
-    return took;
   },
 
+  /** Where DevTools has the pages of the app that are open now, main first. */
+  async targets() {
+    if (!app.running()) throw new Stop(`the app ended by itself (${app.exitCode})`);
+    const list = await (await fetch(`http://127.0.0.1:${app.port}/json`)).json();
+    return ['', 'overlay.html'].map((end) => list.find((x) => x.type === 'page' && x.url === `http://tauri.localhost/${end}`)?.webSocketDebuggerUrl);
+  },
+
+  /** Asks the app for its two pages until both are there and drawn. */
   async pages() {
-    const targets = await until(
-      'both pages of the app',
-      async () => {
-        if (!app.running()) throw new Stop(`the app ended by itself (${app.exitCode})`);
-        const list = await (await fetch(`http://127.0.0.1:${app.port}/json`)).json();
-        const find = (end) => list.find((x) => x.type === 'page' && x.url === `http://tauri.localhost/${end}`);
-        return find('') && find('overlay.html') && [find(''), find('overlay.html')];
-      },
-      45_000,
-    );
-    app.main = await Page.open('main', targets[0].webSocketDebuggerUrl);
-    app.pet = await Page.open('pet', targets[1].webSocketDebuggerUrl);
-    await until('the main page to be drawn', () => app.main.run(() => document.querySelectorAll('button.tab').length === 5), 15_000);
-    await until('the pet to be drawn', () => app.pet.run(() => document.getElementById('pet').style.backgroundImage !== ''), 15_000);
+    const [main, pet] = await until('both pages of the app', async () => {
+      const both = await app.targets();
+      return both.every(Boolean) && both;
+    }, 45_000);
+    app.main = await Page.open('main', main);
+    app.pet = await Page.open('pet', pet);
+    await until('the main page to be drawn', () => app.main.run(MAIN_IS_DRAWN), 15_000);
+    await until('the pet to be drawn', () => app.pet.run(PET_IS_DRAWN), 15_000);
     app.lang = await app.main.run(() => document.documentElement.lang);
+  },
+
+  /** A page that crashed, once the app has loaded it again. The other one goes on as it was. */
+  async pageBack(name) {
+    app[name].socket.close();
+    app[name] = await until(`the ${name} page to come back`, async () => {
+      const [main, pet] = await app.targets();
+      const page = await Page.open(name, name === 'pet' ? pet : main, 1000);
+      if (await page.run(name === 'pet' ? PET_IS_DRAWN : MAIN_IS_DRAWN)) return page;
+      page.socket.close();
+    }, 15_000);
+  },
+
+  /** What this app started of its own kind: only that can be it, starting again. */
+  async heir() {
+    const all = await desk.all('children', { pid: app.pid, child: path.basename(EXE) });
+    return all.find((p) => p.file?.toLowerCase() === EXE.toLowerCase())?.pid;
+  },
+
+  /** The app started again by itself. From here on, that one is the app of this test. */
+  async followHeir() {
+    const pid = await until('the app to start again by itself', () => app.heir(), 15_000);
+    const start = { ...app.starts.at(-1), newFolder: false, at: Date.now(), ended: 0 };
+    app.starts.push(start);
+    app.child = { kill: () => process.kill(pid) };
+    [app.pid, app.exitCode, app.since] = [pid, null, start.at];
+    const look = setInterval(() => {
+      try {
+        process.kill(pid, 0);
+      } catch {
+        clearInterval(look);
+        start.ended = Date.now();
+        // Windows only tells it to whoever started it, and that one is gone.
+        if (app.pid === pid) app.exitCode = 'unknown';
+      }
+    }, 100);
+    await app.pages();
+    await app.listen();
+    app.family = await desk.all('family', { pid, child: WEBVIEW });
   },
 
   /** What can be said about a start whose pages never opened. */
@@ -790,19 +887,18 @@ async function onScreen(page, { x, y }) {
  * Windows knows nothing of a click made through DevTools, so there the window is put in front first, as a
  * press with the mouse does. Returns a function that tells what is known about it, for when nothing comes of it.
  */
-async function click(page, at, { right = false, twice = false } = {}) {
+async function click(page, at, { button = 'left', twice = false } = {}) {
   const { x, y, hwnd } = await onScreen(page, at);
   await page.run(() => void (window.touched = []));
   let where = 'it was made through DevTools';
   if (CI) {
-    const { under, before, held } = await desk.one('mouse', { x, y, right, twice });
+    const { under, before, held } = await desk.one('mouse', { x, y, button, twice });
     where = `at ${x},${y} was ${whose(under)}, in front was ${whose(before)}, and with the button down ${whose(held)}`;
   } else {
-    const button = right ? 'right' : 'left';
     for (const clickCount of twice ? [1, 2] : [1]) {
       check(await desk.one('pressed', { hwnd }), 'inconclusive: Windows did not let this test put the window in front, as a press does');
       for (const kind of ['mouseMoved', 'mousePressed', 'mouseReleased']) {
-        await page.send('Input.dispatchMouseEvent', { type: kind, ...at, button, buttons: right ? 2 : 1, clickCount });
+        await page.send('Input.dispatchMouseEvent', { type: kind, ...at, button, buttons: { left: 1, right: 2, middle: 4 }[button], clickCount });
       }
     }
   }
@@ -914,7 +1010,7 @@ const counting = () =>
   until('the session to count as work', async () => {
     if (await onPage('.where.good')) return true;
     const front = whose(await desk.one('front'));
-    const told = await app.main.run(() => [new Date().toISOString().slice(17, 23), ...window.fronts].join(', '));
+    const told = await app.main.run(() => [new Date().toISOString().slice(17, 23), ...(window.fronts ?? [])].join(', '));
     throw new Error(`the page says "${await shy(await pageText('.where'))}", in front is ${front}, and Windows told the app (now it is ${told})`);
   });
 
@@ -1104,7 +1200,7 @@ const bubble = () =>
 
 /** Right click on the pet: the words of its menu. */
 async function openMenu() {
-  const story = await click(app.pet, await petMiddle(), { right: true });
+  const story = await click(app.pet, await petMiddle(), { button: 'right' });
   return proves(story, "the pet's menu", () =>
     app.pet.run(() => {
       const menu = document.getElementById('menu');
@@ -1166,10 +1262,16 @@ const sockets = {
       if (!owner || !/^(TCP|UDP)$/.test(kind) || here === `127.0.0.1:${app.port}`) continue;
       const way = `${kind} ${here.replace(/:\d+$/, ':*')} -> ${there}`;
       const what = `${owner} ${way}`;
-      if (this.seen.has(what)) continue;
       const [at, pid] = [Date.now(), Number(rest.at(-1))];
+      const socket = `${pid} ${here}`;
+      const known = this.seen.get(what);
+      if (known) {
+        if (known.sockets.has(socket)) known.stayed = true;
+        known.sockets.add(socket);
+        continue;
+      }
       const after = Math.round((at - app.since) / 1000);
-      this.seen.set(what, { owner, line: what, here, there, at, after });
+      this.seen.set(what, { owner, line: what, here, there, at, after, sockets: new Set([socket]), stayed: false });
       if (isLocal(here) && isLocal(there)) continue;
       // Which part of WebView2 it is says what it was for. And the number can be somebody else's by now.
       const [is] = await desk.all('who', { pid });
@@ -1233,7 +1335,13 @@ async function scene() {
       const own = await desk.all('windows', { pids: [app.pid] });
       return own.filter((w) => w.title.startsWith('pop_OUT')).map((w) => `${w.title} ${w.visible ? 'open' : 'hidden'} at ${w.x},${w.y}, ${w.width} x ${w.height}`).join('; ');
     }],
-    ['what Windows told it', async () => shy(await app.main.run(() => window.fronts.join(', ')))],
+    ['what Windows told everybody', async () => {
+      const own = await desk.all('windows', { pids: [app.pid] });
+      const name = (hwnd) =>
+        [['work', windows.work], ['YouTube', windows.youTube], ...own.map((w) => [w.title, w])].find(([, w]) => w?.hwnd === hwnd)?.[0] ?? 'another window';
+      return (await desk.all('heard')).map((n) => `${n.at} ${name(n.hwnd)} ${n.what}${n.front === n.hwnd ? '' : `, with ${name(n.front)} in front`}`).join('; ');
+    }],
+    ['what Windows told it', async () => shy(await app.main.run(() => window.fronts?.join(', ')))],
     ['the mouse in the main window', async () => shy(await touched(app.main))],
     ['the mouse in the pet', async () => shy(await touched(app.pet))],
     ['its last calls', async () => app.trail()],
@@ -1492,6 +1600,8 @@ async function putAway({ note, picture }) {
   await begin('Smoke test: put away');
   await windows.front('work');
   await counting();
+  const place = ({ x, y, width, height }) => `${x},${y}, ${width} x ${height}`;
+  const was = place(await windows.state('youTube'));
   // More than once, because it does not go wrong every time.
   for (let i = 0; i < 3; i++) await windows.putAway();
   const said = await until('the pet to say so', bubble);
@@ -1503,6 +1613,9 @@ async function putAway({ note, picture }) {
   await counting();
   await sleep(1500);
   check(await windows.isFront('youTube'), 'YouTube was minimized again although it is for the task');
+  // Put away while it was still coming up, it could keep "off the screen" as its place: open, and nowhere to be seen.
+  const now = place(await windows.state('youTube'));
+  check(now === was, `YouTube was at ${was}, and came back at ${now}`);
 }
 
 async function petMenu({ note, picture }) {
@@ -1529,21 +1642,27 @@ async function petMenu({ note, picture }) {
   // Only a real drag puts the pet in front, and that is only tried on GitHub.
   if (CI) await keyboardBack(() => 'The pet was dragged with the mouse', before);
   await keyboardBack(await click(app.pet, await petMiddle()), before);
+  await keyboardBack(await click(app.pet, await petMiddle(), { button: 'middle' }), before);
   await openMenu();
   const escape = { key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 };
   for (const type of ['keyDown', 'keyUp']) await app.pet.send('Input.dispatchKeyEvent', { type, ...escape });
   await until('Escape to close the menu', () => app.pet.run(() => document.getElementById('menu').hidden));
   await keyboardBack(() => 'Escape closed the menu of the pet', before);
-  note('the keyboard goes back after a click on the pet, and after closing its menu with Escape');
+  note('the keyboard goes back after a click on the pet, also with the middle button, and after closing its menu with Escape');
 
-  const words = await openMenu();
+  const choices = await openMenu();
   const expected = ['petMenuOpen', 'petMenuMotivate', 'petMenuReset', 'petMenuHide'].map((k) => say(k));
-  check(words.join() === expected.join(), `its menu has: ${words.join(' | ')}`);
+  check(choices.join() === expected.join(), `its menu has: ${choices.join(' | ')}`);
   await picture('menu');
   await answerPet(say('petMenuMotivate'), { before });
   const said = await until('something nice', bubble);
   note(`something nice: "${said.words}"`);
   check(said.whole, 'the bubble does not fit in its window');
+  const words = await app.pet.run(() => {
+    const r = document.querySelector('#bubble .words').getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  });
+  await keyboardBack(await click(app.pet, words, { button: 'right' }), before);
   await until('the pet to be quiet again', async () => (await bubble()) === null, 20_000);
 
   await chooseInMenu('petMenuHide');
@@ -1681,40 +1800,176 @@ async function killed({ note }) {
 const AFTER_CRASH_MS = 10_000;
 
 /**
- * A page crashes, and then the whole browser. Left alone, WebView2 sends Microsoft a report of each, with a copy
- * of some of its memory: what the person typed and the title of their window can be there. The options that close
- * the browser's network do not reach its crash reporter, so there is one more, and here it has to work.
+ * The page of each window crashes, then both, and then the whole browser: the app has to come back by itself each
+ * time, with the same session, and give up when it is too much. Meanwhile nobody may be told. Left alone, WebView2
+ * sends Microsoft a report of each crash, with a copy of some of its memory: what the person typed and the title of
+ * their window can be there. The options that close the browser's network do not reach its crash reporter, so there
+ * is one more, and here it has to work.
  */
-async function webViewCrash({ note }) {
+async function webViewCrash({ note, look }) {
   await firstStartLongEnough();
   const [options = ''] = await desk.all('browserOptions', { pid: app.pid, child: WEBVIEW });
   const quiet = options.includes('--edge-webview-disable-crash-reporting=1');
   // On a person's computer, a report that got out would be about them. On GitHub's, better to see it go.
   check(CI || quiet, 'WebView2 was started without the option that keeps its crash reports here, so it was not made to crash');
   const folder = path.join(BROWSER_DATA, 'EBWebView', 'Crashpad', 'reports');
-  const reports = () => (exists(folder) ? fs.readdirSync(folder).length : 0);
-  const before = reports();
-  const { webSocketDebuggerUrl } = await (await fetch(`http://127.0.0.1:${app.port}/json/version`)).json();
+  const reports = () => (exists(folder) ? fs.readdirSync(folder) : []);
+
+  const task = 'Smoke test: a page that dies';
+  const start = Date.now();
+  await begin(task);
+  await windows.front('work');
+  await counting();
+  await sleep(3000);
+  await app.main.press(say('pause'));
+  await until('the pause to be saved', () => session()?.status === 'paused');
+  await app.main.press(say('resume'));
+  await windows.front('work');
+  const before = await until('the session to go on', () => session()?.status === 'focus' && session());
+  const places = async () =>
+    (await Promise.all([app.mainWindow(), app.petWindow()]))
+      .map((w) => (w.visible && w.minimized ? 'in the taskbar' : `${w.visible ? 'open' : 'hidden'} at ${w.x},${w.y}, ${w.width} x ${w.height}`))
+      .join('; ');
+  /** The same session on the page, the clock going on, and both windows as they were, if it is known how. */
+  const isBack = async (what, was) => {
+    const text = await until(`the session on the page, after ${what}`, async () => ((await onPage('.clock')) || (await onPage('#miniTime'))) && pageText('#app'));
+    check(text.includes(task), `after ${what}, the window says: ${await shy(text)}`);
+    await windows.front('work');
+    await until(`the clock to go on, after ${what}`, async () => (await clockMoves(1200)) > 0, 12_000);
+    if (was) {
+      await until(`the windows to be as before ${what}, ${was}`, async () => {
+        const now = await places();
+        if (now === was) return true;
+        throw new Error(`now: ${now}`);
+      });
+    }
+    const now = session();
+    check(now?.startedAt === before.startedAt, `after ${what} it is another session`);
+    check(now.focusedMs >= before.focusedMs && now.focusedMs <= Date.now() - start, `after ${what}, ${now.focusedMs} ms counted; ${before.focusedMs} were saved, and it all took ${Date.now() - start}`);
+  };
+  /** DevTools says that a page is gone. It does not wait for the report: WebView2 has missed one on GitHub. */
+  const crash = async (...pages) => {
+    for (const page of pages) await page.send('Inspector.enable');
+    // Never answered: whoever had to do it is gone.
+    for (const page of pages) page.send('Page.crash').catch(() => {});
+    await until('the pages to crash', () => pages.every((page) => page.crashed), 10_000);
+  };
+
+  /**
+   * The whole browser: every window is gone, and the app starts again. The new browser writes its log over the old one,
+   * so the old one is kept as soon as it is finished. Returns how long the app was away.
+   */
+  const crashBrowser = async () => {
+    const old = app.starts.at(-1);
+    const [browser] = await desk.all('children', { pid: app.pid, child: WEBVIEW });
+    const { webSocketDebuggerUrl } = await (await fetch(`http://127.0.0.1:${app.port}/json/version`)).json();
+    const socket = new WebSocket(webSocketDebuggerUrl);
+    socket.onopen = () => socket.send(JSON.stringify({ id: 1, method: 'Browser.crash' }));
+    for (let open = true; open; await sleep(20)) {
+      try {
+        process.kill(browser.pid, 0);
+      } catch {
+        open = false;
+      }
+    }
+    const kept = old.netLog.replace('.json', `-crashed-${app.starts.length}.json`);
+    fs.copyFileSync(old.netLog, kept);
+    const gone = Date.now();
+    await until('the app to end', () => !app.running(), 10_000);
+    await app.followHeir();
+    old.netLog = kept;
+    return Date.now() - gone;
+  };
 
   const at = Date.now();
-  try {
-    // Neither is ever answered: whoever had to do it is gone.
-    app.main.send('Page.crash').catch(() => {});
-    await until('the report of the page that crashed', () => reports() > before);
-    const browser = new WebSocket(webSocketDebuggerUrl);
-    browser.onopen = () => browser.send(JSON.stringify({ id: 1, method: 'Browser.crash' }));
-    await until('the report of the browser that crashed', () => reports() > before + 1);
-    // Counted from here: on a slow computer, the two reports can take most of that time to appear.
-    const both = Date.now();
-    while (Date.now() - both < AFTER_CRASH_MS) await sockets.look();
-  } finally {
-    // Closed whatever happens: there is no page left to ask anything, and the next steps need a new one.
-    app.main = app.pet = null;
-    await app.kill();
-  }
+  const { pid } = app;
+  const was = await places();
+  await crash(app.main);
+  await app.pageBack('main');
+  await isBack('the crash of its page', was);
+  check((await pageText('#strips')).includes(say('sessionRestored')), 'the window does not say that the session goes on');
+
+  // The pet alone: the main window has not even noticed.
+  await app.main.run(() => void (window.sameAsBefore = true));
+  await crash(app.pet);
+  await app.pageBack('pet');
+  await isBack('the crash of the pet', was);
+  check(await app.main.run(() => window.sameAsBefore), 'the main page was loaded again for a crash of the pet');
+
+  // Both at once, with the window next to the clock: it stays there.
+  await app.main.press(say('winTray'));
+  await until('the main window to go', async () => !(await app.mainWindow()).visible);
+  const hidden = await places();
+  await crash(app.main, app.pet);
+  await Promise.all([app.pageBack('main'), app.pageBack('pet')]);
+  await isBack('the crash of both pages', hidden);
+  check(app.pid === pid && app.running(), 'the app is not the same one any more');
+  note('its page crashed, the pet, and both at once: each came back with the same session, where it was, and hidden if it was hidden');
+  await openMain();
+  await app.main.press(say('winSmall'));
+  await until('the small window', async () => (await onPage('#miniTime')) && (await app.mainWindow()).onTop);
+  const small = await places();
+
+  const listed = await until('WebView2 to write the crashes down', () => reports().length > 0 && reports(), 20_000).catch(() => []);
+  if (listed.length === 0) look('WebView2 wrote no report of any crash, so nobody saw whether the next start deletes them');
+  const crashed = Date.now();
+  note(`the browser crashed, and the app was back ${((await crashBrowser()) / 1000).toFixed(1)} s later, as another process`);
+  await until('the small window again', async () => (await onPage('#miniTime')) && (await app.mainWindow()).onTop);
+  await isBack('the crash of the browser', small);
+  check(reports().every((name) => !listed.includes(name)), 'the reports of the crashes from before are still there');
+
+  // Once more is too much. It says so and closes, and what was counted stays for the next start.
+  const again = app.pid;
+  app.main.send('Page.crash').catch(() => {});
+  await until('the app to give up and close', () => !app.running(), 10_000);
+  await sleep(1000);
+  check(!(await app.heir()), 'the app gave up, and started again all the same');
+  app.main = app.pet = null;
+  const left = session();
+  check(left?.startedAt === before.startedAt && left.focusedMs >= before.focusedMs, 'the app gave up and lost the session');
+  while (Date.now() - crashed < AFTER_CRASH_MS) await sockets.look();
   const told = sockets.outside(at);
-  check(told.length === 0, `after the crash: ${told.join(' / ')}`);
-  note(`${reports() - before} crash reports, kept in the folder of WebView2, and nobody was told in ${AFTER_CRASH_MS / 1000} s`);
+  check(told.length === 0, `after the crashes: ${told.join(' / ')}`);
+  note(`the fourth time in a while it closed (process ${again}) with the session saved. Nobody was told of any crash`);
+
+  await app.browserGone();
+  await app.start();
+  await isBack('giving up');
+
+  // It starts again for the window next to the clock too, and that is not starting with Windows: no first hello.
+  const greeted = () => saved('state.json')?.trayHelloShown === true;
+  const knew = greeted();
+  await app.main.press(say('winTray'));
+  await until('the main window to go', async () => !(await app.mainWindow()).visible);
+  const away = await places();
+  await crashBrowser();
+  await isBack('the crash of the browser with the window next to the clock', away);
+  check(greeted() === knew, 'after a crash the pet said that it had started with Windows');
+
+  // In the taskbar, it is there again, and a click on it opens it where it was left.
+  await openMain();
+  const main = await app.mainWindow();
+  await desk.one('moveTo', { hwnd: main.hwnd, x: main.x + 40, y: main.y + 24 });
+  const moved = await places();
+  const taskbar = async (down) => void (await desk.one('taskbar', { hwnd: (await app.mainWindow()).hwnd, down }));
+  await taskbar(true);
+  await until('the window to go down', async () => (await app.mainWindow()).minimized);
+  await crashBrowser();
+  await isBack('the crash of the browser with the window in the taskbar', moved.replace(/^[^;]*/, 'in the taskbar'));
+  await taskbar(false);
+  await until(`the window to open where it was, ${moved}`, async () => {
+    const now = await places();
+    if (now === moved) return true;
+    throw new Error(`now: ${now}`);
+  });
+  note('the browser crashed twice more: the window stayed next to the clock with no hello from the pet, and in the taskbar, from where it opened in its place');
+  await stop();
+  fs.writeFileSync(path.join(folder, 'smoke-test.dmp'), 'a task');
+  await go('navDiary');
+  await app.main.press(say('diaryForget'));
+  await app.main.press(say('diaryForget'));
+  await until('the reports of crashes to go with the diary', () => reports().length === 0);
+  note('the reports of the crashes are deleted at the start, and with the diary');
 }
 
 async function notifications({ note, look, picture }) {
@@ -1728,6 +1983,8 @@ async function notifications({ note, look, picture }) {
   await counting();
   const setting = CI ? await desk.one('toastSetting', { app: opts.id }).catch((e) => e.message) : 'unknown';
   if (CI) note(`Windows says notifications for pop_OUT are: ${setting}`);
+  // pop_OUT looks again a second after each change of window. Past that, only the news itself can tell it.
+  await sleep(1500);
   const since = Date.now();
   await windows.front('youTube');
   const asked = (tag) => app.calls.filter((c) => c.command === 'show_toast' && c.at >= since && c.args.tag === tag && c.answer !== undefined);
@@ -1796,7 +2053,7 @@ async function quit() {
   const at = Date.now();
   await app.main.press(say('winClose'));
   await until('the app to end', () => !app.running(), 8000);
-  check(app.exitCode === 0, `it ended with ${app.exitCode}`);
+  check([0, 'unknown'].includes(app.exitCode), `it ended with ${app.exitCode}`);
   return Date.now() - at;
 }
 
@@ -2053,9 +2310,14 @@ async function internet({ note }) {
 
   // A UDP "connection" is only a note that Windows takes; the browser's log says whether anything was sent.
   const isSilent = (udp, address) => udp && silent.has(address);
+  // This list never says where a UDP socket goes (`*:*`). One of the first seconds that is gone at the next look
+  // is that question to Windows, caught in the act: the two logs say if it sent anything (on a person's computer,
+  // only the browser's). One that stays is waiting for others.
+  const isGone = ({ line, there, after, stayed }) => line.includes(' UDP ') && there === '*:*' && silent.size > 0 && after <= 5 && !stayed;
   check(sockets.looks > 0, 'nobody looked at the open sockets');
-  for (const { owner, line, here, there, after } of sockets.seen.values()) {
-    if (owner === 'WebView2' && ((isLocal(here) && isLocal(there)) || isSilent(line.includes(' UDP '), there))) continue;
+  for (const socket of sockets.seen.values()) {
+    const { owner, line, here, there, after } = socket;
+    if (owner === 'WebView2' && ((isLocal(here) && isLocal(there)) || isGone(socket))) continue;
     wrong.push(`a socket of ${line} (${after} s after it started)`);
   }
   note(`${sockets.looks} looks at the open sockets of ${sockets.owners.size} processes`);
@@ -2119,6 +2381,10 @@ async function cleanUp() {
   for (const [what, work] of [
     ['the hosts file', () => network.restore()],
     ['the app', () => app.kill()],
+    ['the app that started again', async () => {
+      const heir = app.pid && desk.child && (await app.heir());
+      if (heir) process.kill(heir);
+    }],
     ['the windows of the test', () => windows.close()],
     ['the policy of WebView2', () => policy.remove()],
     ['the saved files', () => CI || putBack()],
@@ -2185,7 +2451,7 @@ try {
   await step('small', 'The small window', smallWindow);
   await step('tray', 'Next to the clock, and a second copy', secondCopy);
   await step('crash', 'Killed in the middle of a session', killed, { limit: 150 });
-  await step('report', 'WebView2 crashes, and nobody is told', webViewCrash, { limit: 120 });
+  await step('report', 'WebView2 crashes: the app comes back, and nobody is told', webViewCrash, { limit: 180 });
   await step('toast', 'Windows notifications while the pet is hidden', notifications, { limit: 180 });
   await step('quit', 'Quitting, and starting as at sign-in', quitAndSignIn, { limit: 150 });
   if (real) {

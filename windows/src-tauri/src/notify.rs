@@ -1,8 +1,8 @@
-// Windows notifications ("toasts") for when the desktop pet is hidden: the nudge, milestones and
-// "goal reached" then come through Windows itself, which also reads them to screen readers and
-// holds them during Do not disturb. Shown and handled on this PC by Windows; nothing leaves it.
-// This file builds the toast's XML and reads back which button was pressed (any OS, testable);
-// platform/toast.rs shows it (Windows only).
+// The system's notifications ("toasts" on Windows) for when the desktop pet is hidden or cannot be
+// there: the nudge, milestones and "goal reached" then come through the system itself, which also
+// reads them to screen readers and holds them during Do not disturb. Shown and handled on this
+// computer; nothing leaves it. This file says what one may have, builds Windows' XML for it and reads
+// back which button was pressed (any OS, testable); platform/ shows it.
 use serde::Deserialize;
 use std::time::Duration;
 
@@ -12,13 +12,43 @@ pub const TOAST_ACTIONS: [&str; 5] = ["take-back", "break5", "allow-once", "resu
 /// Clicking the toast itself (not a button) opens the main window.
 pub const TOAST_OPEN: &str = "open";
 
+/// The tag of the one that says why pop_OUT closes by itself. It has to stay when pop_OUT is gone.
+pub const LAST_WORDS: &str = "closed";
+
 #[derive(Debug, Clone, Deserialize)]
 pub struct ToastButton {
     pub id: String,
     pub label: String,
 }
 
+/// A notification, as the main window asks for it.
+#[derive(Debug, Clone)]
+pub struct Notice {
+    /// One on screen per tag: a new nudge replaces the last one.
+    pub tag: String,
+    pub title: String,
+    pub text: String,
+    pub buttons: Vec<ToastButton>,
+    pub silent: bool,
+}
+
+impl Notice {
+    pub fn lifetime(&self) -> Duration {
+        toast_lifetime(&self.tag)
+    }
+}
+
+/// The buttons a notification really gets: known ones, with something written on them, three at most.
+pub fn known_buttons(buttons: &[ToastButton]) -> Vec<&ToastButton> {
+    buttons
+        .iter()
+        .filter(|b| TOAST_ACTIONS.contains(&b.id.as_str()) && !b.label.trim().is_empty())
+        .take(3)
+        .collect()
+}
+
 /// Escape text for an XML attribute or element.
+#[cfg(any(windows, test))]
 pub fn escape_xml(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for c in text.chars() {
@@ -37,17 +67,14 @@ pub fn escape_xml(text: &str) -> String {
 }
 
 /// The toast: who's talking, what they say, up to three known buttons, and the sound (or none).
+#[cfg(any(windows, test))]
 pub fn toast_xml(title: &str, text: &str, buttons: &[ToastButton], silent: bool) -> String {
     let mut xml = format!(
         "<toast launch=\"{TOAST_OPEN}\" activationType=\"foreground\"><visual><binding template=\"ToastGeneric\"><text>{}</text><text>{}</text></binding></visual>",
         escape_xml(title),
         escape_xml(text)
     );
-    let known: Vec<&ToastButton> = buttons
-        .iter()
-        .filter(|b| TOAST_ACTIONS.contains(&b.id.as_str()) && !b.label.trim().is_empty())
-        .take(3)
-        .collect();
+    let known = known_buttons(buttons);
     if !known.is_empty() {
         xml.push_str("<actions>");
         for b in known {
@@ -66,9 +93,10 @@ pub fn toast_xml(title: &str, text: &str, buttons: &[ToastButton], silent: bool)
     xml
 }
 
-/// How long a toast stays in Action Center. A nudge can name a page from its window title, which
-/// pop_OUT never keeps on disk, so Windows shouldn't keep it for days either. pop_OUT takes a nudge
-/// away as soon as it is answered; this covers a crash, or a notification nobody looked at.
+/// How long a toast stays in Action Center, or in the list other systems keep. A nudge can name a
+/// page from its window title, which pop_OUT never keeps on disk, so the system shouldn't keep it for
+/// days either. pop_OUT takes a nudge away as soon as it is answered; this covers a crash, or a
+/// notification nobody looked at.
 pub fn toast_lifetime(tag: &str) -> Duration {
     match tag {
         "nudge" => Duration::from_secs(10 * 60),
@@ -77,6 +105,7 @@ pub fn toast_lifetime(tag: &str) -> Duration {
 }
 
 /// Windows' clock for `since_unix_epoch + lifetime`: 100 ns steps since 1 January 1601 (UTC).
+#[cfg(any(windows, test))]
 pub fn windows_time_after(since_unix_epoch: Duration, lifetime: Duration) -> i64 {
     const UNIX_EPOCH_IN_WINDOWS_TICKS: i64 = 116_444_736_000_000_000;
     let ticks = since_unix_epoch.saturating_add(lifetime).as_nanos() / 100;

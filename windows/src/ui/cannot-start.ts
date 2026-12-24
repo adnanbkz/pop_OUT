@@ -1,6 +1,6 @@
 // What the window says when the rules (popout.wasm) cannot start. Nothing works without them, not even
 // reading the saved settings, so the language is the computer's and the words live here.
-import { closeOrHideWindow, launchedAtLogin, showMainWindow } from '../shared/bridge.ts';
+import { closeOrHideWindow, showMainWindow, stayedHidden } from '../shared/bridge.ts';
 import { detectLang, isRtl } from '../shared/i18n.ts';
 import type { Lang } from '../shared/types.ts';
 import { $, button, h, swap } from './dom.ts';
@@ -69,6 +69,6 @@ export async function cannotStart(error: unknown): Promise<void> {
       ),
     ),
   );
-  // Started with Windows, the window is in the tray and nobody would read this.
-  if (await launchedAtLogin()) await showMainWindow();
+  // With the window in the tray nobody would read this.
+  if (await stayedHidden()) await showMainWindow();
 }

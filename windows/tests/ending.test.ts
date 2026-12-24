@@ -89,3 +89,21 @@ test('a session stopped while Windows was being asked if the user is busy says n
   assert.equal(page.app.ending?.kind, 'stopped');
   assert.equal(asked('show_overlay').length, said);
 });
+
+test('stopping says the minutes there were, and does not say that a short session is thrown away', async (t) => {
+  for (const [ms, about] of [[90_000, 'endSaved'], [20_000, 'endTooShort']] as const) {
+    await t.test(about, async (t) => {
+      const page = await working(t);
+      await page.pass(ms);
+      page.act('stop');
+      await page.pass(100);
+      const ending = page.app.ending as NonNullable<typeof page.app.ending>;
+      assert.equal(ending.focusedMs >= 60_000, about === 'endSaved');
+      const bubble = page.text('#say');
+      assert.doesNotMatch(bubble, / {2}|\b0 min/, bubble);
+      const day = page.app.state.history.at(-1);
+      assert.ok(day && day.focusedMs > 0, 'it is in the diary, however short');
+      if (about === 'endTooShort') assert.equal(page.times('Less than a minute this time.'), 1);
+    });
+  }
+});

@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "pop_OUT",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "identifier": "io.github.adnanbkz.popout",
   "build": {
     "beforeBuildCommand": "npm run build",
@@ -21,6 +21,7 @@
         "shadow": true,
         "center": true,
         "visible": false,
+        "backgroundThrottling": "disabled",
         "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required --disable-component-update --disable-background-networking --no-proxy-server --host-resolver-rules=\"MAP * ~NOTFOUND\" --edge-webview-disable-crash-reporting=1"
       },
       {
@@ -37,6 +38,8 @@
         "resizable": false,
         "focus": false,
         "visible": false,
+        "acceptFirstMouse": true,
+        "backgroundThrottling": "disabled",
         "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required --disable-component-update --disable-background-networking --no-proxy-server --host-resolver-rules=\"MAP * ~NOTFOUND\" --edge-webview-disable-crash-reporting=1"
       }
     ],
@@ -46,37 +49,13 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis", "msi"],
     "icon": [
       "../../design/icon/32x32.png",
       "../../design/icon/128x128.png",
-      "../../design/icon/128x128@2x.png",
-      "../../design/icon/icon.ico"
+      "../../design/icon/128x128@2x.png"
     ],
     "license": "MIT",
     "category": "Productivity",
-    "shortDescription": "Local focus companion that pulls you out of autopilot",
-    "longDescription": "pop_OUT for Windows is an open-source, 100% local focus companion. It uses native Win32 events (no polling loop) to track your active Windows apps and browser tabs, and pops your animated pet out whenever you drift into autopilot.",
-    "windows": {
-      "webviewInstallMode": {
-        "type": "downloadBootstrapper"
-      },
-      "wix": {
-        "fragmentPaths": ["wix/uninstall-cleanup.wxs"],
-        "componentRefs": ["PopOutUninstallCleanup"]
-      },
-      "nsis": {
-        "installMode": "currentUser",
-        "languages": [
-          "English",
-          "SimpChinese",
-          "Spanish",
-          "Arabic",
-          "French"
-        ],
-        "displayLanguageSelector": true,
-        "installerHooks": "nsis/hooks.nsh"
-      }
-    }
+    "shortDescription": "Local focus companion that pulls you out of autopilot"
   }
 }

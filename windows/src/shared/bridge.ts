@@ -5,6 +5,7 @@ import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { t } from './i18n.ts';
 import { hotkeyCombo, withHotkey } from './hotkeys.ts';
+import type { PlatformInfo } from './platform.ts';
 import type { ToastButton, ToastTag } from './toast.ts';
 import type {
   ActiveWindow,
@@ -31,9 +32,22 @@ export function isTauriEnv(): boolean {
   return typeof window !== 'undefined' && typeof window.__TAURI_INTERNALS__ !== 'undefined';
 }
 
+// ==================== THE SYSTEM ====================
+
+/** What can be done on this system. Null in a browser, which plays at being Windows. */
+export async function getPlatform(): Promise<PlatformInfo | null> {
+  return isTauriEnv() ? invoke<PlatformInfo | null>('platform_info') : null;
+}
+
+/** It changed while pop_OUT was open: the panel with the icons went away, say. */
+export async function onPlatformChanged(cb: (info: PlatformInfo) => void): Promise<UnlistenFn> {
+  if (!isTauriEnv()) return () => {};
+  return listen<PlatformInfo>('platform-changed', (e) => cb(e.payload));
+}
+
 // ==================== SYSTEM NOTIFICATIONS (sleep/wake, user back) ====================
 
-/** The PC is about to sleep; `at` is when Windows said so. */
+/** The PC is about to sleep; `at` is when the system said so. */
 export async function onPowerSuspend(cb: (at: number) => void): Promise<UnlistenFn> {
   if (!isTauriEnv()) return () => {};
   return listen<number>('power-suspend', (e) => cb(e.payload));
@@ -50,7 +64,7 @@ export async function onUserReturned(cb: () => void): Promise<UnlistenFn> {
   return listen('user-returned', () => cb());
 }
 
-/** Ask Windows for a one-shot "mouse moved" notice; only wanted while the session is idle. */
+/** Ask the system for a one-shot "mouse moved" notice; only wanted while the session is idle. */
 export async function watchUserReturn(enabled: boolean): Promise<void> {
   if (!isTauriEnv()) return;
   await invoke('watch_user_return', { enabled }).catch(() => {});
@@ -273,8 +287,8 @@ export function trayLabels(lang: Lang, isPaused: boolean, recent: string[], hotk
   };
 }
 
-/** A Windows notification in place of the pet's bubble; false when Windows won't show it. */
-export async function showWindowsToast(
+/** A notification of the system in place of the pet's bubble; false when it won't show it. */
+export async function showToast(
   tag: ToastTag,
   title: string,
   text: string,
@@ -285,21 +299,27 @@ export async function showWindowsToast(
   return invoke<boolean>('show_toast', { tag, title, text, buttons, silent }).catch(() => false);
 }
 
-export async function hideWindowsToast(tag: ToastTag): Promise<void> {
+export async function hideToast(tag: ToastTag): Promise<void> {
   if (!isTauriEnv()) return;
   await invoke('hide_toast', { tag }).catch(() => {});
 }
 
-/** A button pressed on one of pop_OUT's Windows notifications. */
+/** A button pressed on one of pop_OUT's notifications. */
 export async function onToastAction(cb: (action: ToastButton['id']) => void): Promise<UnlistenFn> {
   if (!isTauriEnv()) return () => {};
   return listen<ToastButton['id']>('toast-action', (e) => cb(e.payload));
 }
 
-/** True when Windows started pop_OUT at sign-in (the main window stayed hidden in the tray). */
+/** True when pop_OUT was started at sign-in (the main window stayed hidden in the tray). Only the first time it is asked. */
 export async function launchedAtLogin(): Promise<boolean> {
   if (!isTauriEnv()) return false;
   return invoke<boolean>('launched_at_login').catch(() => false);
+}
+
+/** True when the main window stayed hidden in the tray: at sign-in, or after a crash if it was there. */
+export async function stayedHidden(): Promise<boolean> {
+  if (!isTauriEnv()) return false;
+  return invoke<boolean>('stayed_hidden').catch(() => false);
 }
 
 /** Bring the main window out of the tray (the same path as the pet's "open pop_OUT"). */
@@ -307,12 +327,12 @@ export async function showMainWindow(): Promise<void> {
   await sendOverlayAction('open-main').catch(() => {});
 }
 
-export async function setWindowsAutostart(enabled: boolean): Promise<boolean> {
+export async function setAutostart(enabled: boolean): Promise<boolean> {
   if (!isTauriEnv()) return enabled;
   return invoke<boolean>('set_autostart', { enabled }).catch(() => false);
 }
 
-export async function getWindowsAutostart(): Promise<boolean> {
+export async function getAutostart(): Promise<boolean> {
   if (!isTauriEnv()) return false;
   return invoke<boolean>('get_autostart').catch(() => false);
 }
@@ -337,8 +357,8 @@ export async function recordAllowedWindow(): Promise<void> {
 
 /**
  * Bring the last work window to the front. 'same': it is the window already there (the work is in
- * another tab of the same browser). 'gone': it was closed, or there was none yet. 'refused':
- * Windows did not let it come forward; its button flashes in the taskbar instead.
+ * another tab of the same browser). 'gone': it was closed, or there was none yet. 'refused': the
+ * system did not let it come forward (on Windows its button flashes in the taskbar instead).
  */
 export type WentBack = 'done' | 'same' | 'gone' | 'refused';
 
@@ -424,11 +444,18 @@ export async function setCompactWindowMode(compact: boolean): Promise<void> {
   await invoke('set_compact_mode', { compact }).catch(() => {});
 }
 
+/** Whether the window is the small one already: a page that is loaded again does not know. */
+export async function isCompactWindow(): Promise<boolean> {
+  if (!isTauriEnv()) return false;
+  return invoke<boolean>('is_compact').catch(() => false);
+}
+
 export async function setMinimizeToTrayPref(enabled: boolean): Promise<void> {
   if (!isTauriEnv()) return;
   await invoke('set_minimize_to_tray', { enabled }).catch(() => {});
 }
 
+/** Next to the clock, or minimized where there is no tray. */
 export async function hideToTray(): Promise<void> {
   if (!isTauriEnv()) return;
   await invoke('hide_main_window').catch(() => {});

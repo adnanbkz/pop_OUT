@@ -12,6 +12,7 @@ import {
   workedOnDay,
   type DiaryDay,
 } from '../../../crates/popout-wasm/core.ts';
+import { isManual } from '../shared/platform.ts';
 import type { Task } from '../shared/types.ts';
 import { app, drawWith, lang, minutes, running, tr } from './app-state.ts';
 import { askFirst, button, h, icon, iconButton, show } from './dom.ts';
@@ -81,7 +82,7 @@ function doneToday(): HTMLElement {
               'li',
               {},
               icon(t.status === 'done' ? 'check' : 'clock'),
-              h('span.grow.cut', { title: t.text }, t.text),
+              h('span.grow.cut', { title: t.text, dir: 'auto' }, t.text),
               spent(t) > 0 && h('span.muted', {}, minutes(spent(t))),
             ),
           ),
@@ -140,7 +141,7 @@ function detours(list: Array<{ name: string; count: number }>): HTMLElement {
     'section',
     {},
     h('h2', {}, tr('detours')),
-    rows.length ? h('ul.log', {}, rows) : h('p.muted', {}, tr('detoursNone')),
+    rows.length ? h('ul.log', {}, rows) : h('p.muted', {}, tr(isManual() ? 'manualTimer' : 'detoursNone')),
     taught && h('p.small.muted', {}, tr('detoursHint', { preset: preset.name })),
   );
 }

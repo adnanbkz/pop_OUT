@@ -1,65 +1,110 @@
-**pop_OUT {{VERSION}} is a public beta.** Tell pop_OUT what you're working on. When you drift off, your pet pops out to bring you back. Everything runs on your device: no account, no server, no tracking ([privacy policy](https://github.com/adnanbkz/pop_OUT/blob/main/docs/PRIVACY.md)).
+**pop_OUT {{VERSION}} is a public beta.** Write down what you are going to do and pick the apps and sites that go with it. If you wander off, the clock stops and your pet comes to get you. Everything stays on your device: no account, no server, no tracking ([privacy policy](https://github.com/adnanbkz/pop_OUT/blob/main/docs/PRIVACY.md)).
+
+## If you have 0.3.0 on Windows, please update
+
+We promise that pop_OUT never goes online. On Windows, 0.3.0 did not keep that promise in full. Its window is drawn by WebView2, a component made by Microsoft, and 0.3.0 let it connect to Microsoft by itself:
+
+- to ask for its settings and its updates;
+- to send a report when it crashed. The report holds a copy of part of its memory, which can include what was on screen, like your task or the title of a window.
+
+pop_OUT itself sent nothing, and none of it came to us. We found it while testing this version, with a copy of the app that starts WebView2 the way 0.3.0 does. **{{VERSION}} closes it:** WebView2 starts with its network closed, and its crash reports stay on your PC. Our tests now fail if that changes.
+
+The browser extension and 0.3.0 for Linux don't use WebView2.
 
 ## Download
 
 | Platform | File | How to install |
 |---|---|---|
-| **Windows 10/11** | `pop_OUT_{{VERSION}}_x64-setup.exe` (or the `.msi`) | Run it. These builds aren't code-signed yet, so Windows SmartScreen may warn you: choose **More info → Run anyway**. `…_x64_portable.exe` runs without installing. |
-| **Linux** (Debian, Ubuntu and derivatives) | `pop_OUT_{{VERSION}}_amd64.deb` or `…_arm64.deb` | `sudo apt install ./pop_OUT_{{VERSION}}_amd64.deb`, then open **pop_OUT** from your app launcher. |
-| **Linux** (Fedora, openSUSE and other RPM distributions) | `pop_OUT-{{VERSION}}-1.x86_64.rpm` or `…-1.aarch64.rpm` | `sudo dnf install ./pop_OUT-{{VERSION}}-1.x86_64.rpm` (on openSUSE, `sudo zypper install …`), then open **pop_OUT** from your app launcher. |
-| **Linux** (any distribution, no install) | `pop_OUT_{{VERSION}}_amd64.AppImage` or `…_aarch64.AppImage` | `chmod +x pop_OUT_{{VERSION}}_amd64.AppImage`, then run it. It doesn't update itself. The `.AppImage.sources.txt` file next to it lists the source code of the libraries it carries. |
-| **Chrome, Edge, Brave, Arc** | `pop_OUT_{{VERSION}}_extension-chrome.zip` | Unzip it. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and pick the unzipped folder. |
-| **Firefox** | `pop_OUT_{{VERSION}}_extension-firefox.zip` | Unzip it. Open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on…** and pick `manifest.json`. Firefox removes temporary add-ons when it closes; the signed version will come through Firefox Add-ons. |
+| **Windows 10/11** | `pop_OUT_{{VERSION}}_x64-setup.exe` (or the `.msi`) | Run it. It isn't signed yet, so Windows may stop it: choose **More info → Run anyway**. `pop_OUT_{{VERSION}}_x64_portable.exe` runs without installing. |
+| **Chrome, Edge, Brave, Arc** | `pop_OUT_{{VERSION}}_extension-chrome.zip` | Unzip it. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and pick the unzipped folder. If you already have it, see **Updating from 0.3.0** below. |
+| **Firefox** | `pop_OUT_{{VERSION}}_extension-firefox.zip` | Unzip it. Open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on…** and pick `manifest.json`. Firefox removes it when it closes, until the signed version is in its store. |
+| **Linux** (Debian, Ubuntu, Mint…) | `pop_OUT_{{VERSION}}_amd64.deb` | `sudo apt install ./pop_OUT_{{VERSION}}_amd64.deb`, then open **pop_OUT** from your app launcher. |
+| **Linux** (Fedora, openSUSE…) | `pop_OUT-{{VERSION}}-1.x86_64.rpm` | `sudo dnf install ./pop_OUT-{{VERSION}}-1.x86_64.rpm` (on openSUSE, `sudo zypper install …`). |
+| **Linux** (any other) | `pop_OUT_{{VERSION}}_amd64.AppImage` | `chmod +x pop_OUT_{{VERSION}}_amd64.AppImage`, then open it. Nothing is installed. |
+| **Mac** with Apple silicon (M1 or later) and macOS 14 or later | `pop_OUT_{{VERSION}}_aarch64.dmg` | New. macOS stops it the first time: see **Opening it on a Mac** below. |
 
-`pop_OUT_{{VERSION}}_extension-firefox-amo.zip` is the package for the Firefox Add-ons store.
+**Linux on ARM** (a Raspberry Pi with a 64-bit system, for example): take `pop_OUT_{{VERSION}}_arm64.deb`, `pop_OUT-{{VERSION}}-1.aarch64.rpm` or `pop_OUT_{{VERSION}}_aarch64.AppImage`.
 
-Android and iOS aren't in this release. They will come through Google Play and the App Store; until then you can build them from source ([Android](https://github.com/adnanbkz/pop_OUT/tree/main/android), [iOS](https://github.com/adnanbkz/pop_OUT/tree/main/ios)).
+Android and iOS aren't in this release. They will come through Google Play and the App Store.
 
 ## What's new
 
-**Every app** speaks English, Chinese, Spanish, Arabic (right to left) and French.
-
-**Browser extension**
-- **Take me back** in the nudge returns you to your work tab in one click. The nudge can also allow a site for this session, and the popup can add it to your preset.
-- A summary when you reach your goal, and your last 7 days in the popup. Only numbers are kept, for 14 days, and **Delete daily totals** in Settings erases them.
-- Keyboard shortcuts: Alt+Shift+O opens pop_OUT, Alt+Shift+K pauses or resumes, and Alt+Shift+J moves to the pet's buttons when it pops out (Control+Shift+O, K and J on a Mac). You can change them in your browser's extension shortcuts.
-- All ten pets, and the pet's message works with screen readers.
-- Time while your computer sleeps no longer counts as focus. Allowed sites can include a port (`localhost:3000`), `*.example.com` or a local folder.
+**In every app**
+- **A new look, in pixels**, with six places for your pet to live in: a study, an attic, a forest, cherry trees, a bakery and a tea room.
+- **120 pets**, each with a trick of its own. You can still bring your own.
+- **A list for today.** Write a few tasks, start one, and at the end your pet asks if you finished. What you didn't stays on the list.
+- **A diary** with your minutes by day and your days in a row. One button deletes it.
+- **It asks before it tells you off.** A profile has two lists: what goes with the task and what distracts you. If you open something that is on neither, your pet waits twice as long and asks if it was for the task.
+- **It knows when to stop.** Two or three reminders and no more, and you choose how it gives them.
 
 **Windows**
-- A session survives quitting, a crash, a restart or an update: it resumes if pop_OUT opens again within an hour, otherwise it is saved to your statistics. Time while the PC sleeps never counts.
-- Nudges have a fourth answer, **Always allow in** your preset (for example, *Always allow in Work*), and Insights can **Block** a detour or mark it **It's work**.
-- The tray offers your last three tasks to start again. Started with Windows, pop_OUT waits in the tray.
-- During a presentation or a full-screen game or video, good news waits. With several monitors, the pet walks onto the one you're using.
-- Optional keyboard shortcuts (off by default), and Windows notifications when the desktop pet is hidden.
-- **Reset local history** deletes your statistics and recent tasks from every copy on disk right away. Removing a pet or a preset also takes it out of the backup copy right away.
+- The diary also says which apps and well-known sites took you away.
+- Jumping from one distraction to the next no longer starts the count again, so your pet comes when it should.
+- **Start with Windows** now also works if no other app had ever used it on your PC.
 
 **Linux**
-- New `.rpm` and AppImage packages next to the `.deb`.
-- Named presets (Work, Study, Project or your own), a one-click chip for every open app, and apps shown by name and icon.
-- The timer pauses when you're away or the screen is locked, reminds you again while you stay distracted, and keeps your session paused if you close the app.
-- Your data is now in three small files that only your user account can read. An ended session is deleted at once, and only today's focus total is kept.
+- It is now the same app as on Windows. Before, there was only Pip, and it could only send you notifications. Now any of the 120 can live on your desktop.
+- If your desktop says which window is open, pop_OUT also knows which site you are on, and it can take you back to your work and put distractions away. There is a table of what each desktop allows below.
 
-**Android and iOS** (build from source)
-- Android: a session notification with a break and resume button, a Quick Settings tile, a Calm pet setting, and 90 days of focus history you can delete. Nothing it keeps goes into a cloud backup or onto a new phone.
-- iOS: Break, Resume and End buttons on the Live Activity, text that follows your iPhone's text size, and VoiceOver labels on every control.
+**Mac**
+- The first version. It asks for no permission except notifications, and only when it has one to show.
+
+## Updating from 0.3.0
+
+- **Windows:** quit pop_OUT (right click on its icon next to the clock, **Quit pop_OUT**) and run the new installer, of the same kind as last time (`.exe` or `.msi`). The `.exe` asks what to do with the version you have: choose **Do not uninstall**. Your settings, your profiles, your pet (also one you brought) and your minutes stay.
+  - It suggests uninstalling first. If you do, leave **Delete the application data** unticked, or all of that is gone, and turn **Start with Windows** on again afterwards, in **Settings**.
+  - With the portable one, quit the old one before you open the new one. If not, the old one comes up again. Then you can delete the old file.
+- **Chrome, Edge, Brave, Arc:** unzip the new files **into the folder you used before**, replacing the old ones, and press the reload arrow of pop_OUT in `chrome://extensions`. Your profiles, your pet and your totals stay, and it asks for no new permissions. From another folder, the browser takes it for a new extension and you start from zero.
+- **Linux:** install the new package over the old one. Your language, your profiles with their apps, your times, today's minutes and a session you left half done come along.
+  - You start with Mofle, a peach hamster. Pip is still in **Pets**.
+  - If you open YouTube, Instagram or another distraction during a session, pop_OUT now minimizes that window, where the desktop lets it. If you only want to be told, choose **Just tell me** in **Settings**.
+  - A session you leave half done now waits for an hour. After that it ends, and its minutes go to the diary.
+
+## Opening it on a Mac
+
+Apple has not checked this app, so macOS can't tell who made it and stops it the first time. These are the steps [in Apple's own guide](https://support.apple.com/guide/mac-help/open-a-mac-app-from-an-unknown-developer-mh40616/mac):
+
+1. Open the `.dmg`, drag **pop_OUT** to **Applications** and open it from there. macOS says no. Close that message, without moving the app to the Trash.
+2. Open **System Settings → Privacy & Security**, go down to **Security** and click **Open**, then **Open Anyway**. You can do this for about an hour after you tried to open it.
+3. Enter the password of your Mac and click **OK**. From then on it opens like any other app.
+
+Apple advises against it for any app it has not checked, because this is the most common way a Mac gets infected. So do it only if you trust this app and downloaded it from this page. If you would rather not, the browser extension works on any Mac and needs none of this.
+
+Nobody has used this app by hand on a Mac yet, or followed these steps with it. A program tried it, on one of GitHub's Macs. If something fails, please [tell us](https://github.com/adnanbkz/pop_OUT/issues).
+
+## What it can do on your Linux desktop
+
+Not every desktop tells an app which window is open. pop_OUT hides or explains what yours doesn't allow.
+
+| Your desktop | Notices your apps and sites | Pet on the desktop | Puts distractions away |
+|---|---|---|---|
+| **X11** (Xfce, Cinnamon, MATE and others) | Yes | Yes, if it can draw see-through windows | Yes, except where nothing can be minimized, like i3 |
+| **GNOME or KDE on Wayland** (what Ubuntu and Fedora start with) | **No.** You start and pause the clock yourself | Yes | No |
+| **Sway** | Yes | No: it speaks with notifications | No |
+| **Hyprland** | Yes | Yes | No |
+| **labwc, Wayfire** | Yes | Yes | Yes |
+
+The clock stops when you step away wherever the desktop tells how long nobody has touched it, and that is most of them; where it does not, *Settings* does not show that choice and you pause it yourself. Shortcuts that work from any app are only for X11.
+
+A program tried it on X11 and on Sway, on GitHub's computers. The rest of the table is what each desktop says it can do. Nobody has used it by hand on any of them yet, and the ARM packages have only been built and checked.
 
 ## Still beta, or missing
 
-- Android and iOS aren't in the stores yet.
-- The Windows installers aren't code-signed, so SmartScreen warns on first run.
-- The Firefox zip installs only as a temporary add-on until the Firefox Add-ons version is signed.
-- Linux detects your active app automatically on X11 and on wlroots compositors such as Sway. On GNOME Wayland and KDE Plasma Wayland the timer is manual.
-- On Linux, Pip is the only pet, nudges arrive as desktop notifications instead of popping out over your app, and presets list apps, not websites.
-- pop_OUT never checks for updates (it makes no network requests). To update, download the new release.
+- On a Mac, pop_OUT sees which app you are in, but not which site: your browser counts as one app. For sites, add the browser extension.
+- Blocking distractions on the network too is only for Windows.
+- On Sway, the window came up empty in one of our tests. It didn't happen again, and we don't know why it did.
+- Nobody who grew up with Chinese, Arabic or French has read those texts yet. Corrections are welcome.
+- pop_OUT never looks for updates, because it never goes online. To update, come back to this page. Only the Windows installer may download something: WebView2, from Microsoft, if your PC doesn't have it.
 - Found a bug? [Open an issue](https://github.com/adnanbkz/pop_OUT/issues).
 
 ## Check your download
 
-`SHA256SUMS.txt` lists the SHA-256 checksum of every file in this release. Download it into the same folder as your file, then:
+`SHA256SUMS.txt` has a long number for every file here, and it changes if the file does. Download it into the same folder as your file, then:
 
 - **Linux:** `sha256sum -c SHA256SUMS.txt --ignore-missing`
-- **macOS:** `shasum -a 256 -c SHA256SUMS.txt --ignore-missing`
+- **Mac:** `shasum -a 256 -c SHA256SUMS.txt --ignore-missing`
 - **Windows (PowerShell):** `Get-FileHash .\pop_OUT_{{VERSION}}_x64-setup.exe` (use your file's name)
 
-On Linux and macOS each file you downloaded should say `OK`. On Windows, the long hash must match the line for that file in `SHA256SUMS.txt` (capital letters don't matter). If it doesn't match, delete the file and download it again.
+On Linux and on a Mac your file should say `OK`. On Windows, the number must be the one of that file in `SHA256SUMS.txt` (capital letters don't matter). If it isn't, delete the file and download it again.
+
+Two kinds of file are not for installing: `pop_OUT_{{VERSION}}_extension-firefox-amo.zip` is for Firefox's store, and each `.AppImage.sources.txt` says where to find the source code of the libraries inside that AppImage.

@@ -1,4 +1,6 @@
-// Windows System Tray integration (left-click restores window, localized right-click menu).
+// The icon next to the clock (left-click restores window, localized right-click menu). Linux panels
+// only open the menu, so everything is there too. Not every system has one: see platform::info().
+use crate::platform;
 use serde::Deserialize;
 use tauri::{
     menu::{Menu, MenuBuilder, MenuItemBuilder},
@@ -8,7 +10,7 @@ use tauri::{
 
 pub const TRAY_ID: &str = "main-tray";
 
-/// The pet's face at each size the tray uses. Windows blurs any other size to fit.
+/// The pet's face at each size the tray uses. The system blurs any other size to fit.
 const ICONS: [(i32, &[u8]); 5] = [
     (16, include_bytes!("../../../design/icon/tray-16.png")),
     (20, include_bytes!("../../../design/icon/tray-20.png")),
@@ -21,18 +23,6 @@ const ICONS: [(i32, &[u8]); 5] = [
 fn icon_for(side: i32) -> &'static [u8] {
     let fits = ICONS.iter().find(|(s, _)| *s >= side);
     fits.unwrap_or(&ICONS[ICONS.len() - 1]).1
-}
-
-#[cfg(windows)]
-fn small_icon_side() -> i32 {
-    use windows_sys::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_CXSMICON};
-    // SAFETY: only reads a system setting.
-    unsafe { GetSystemMetrics(SM_CXSMICON) }
-}
-
-#[cfg(not(windows))]
-fn small_icon_side() -> i32 {
-    32
 }
 
 /// Recent tasks the tray offers to start again (one click each), newest first.
@@ -82,8 +72,9 @@ pub struct TrayState {
     pub recent: usize,
 }
 
-/// The menu, top to bottom: item id and whether it can be clicked (None = a separator).
-pub fn menu_plan(state: TrayState) -> Vec<Option<(&'static str, bool)>> {
+/// The menu, top to bottom: item id and whether it can be clicked (None = a separator). `floats`: the
+/// pet can stand on the desktop here, so it can also be hidden.
+pub fn menu_plan(state: TrayState, floats: bool) -> Vec<Option<(&'static str, bool)>> {
     let mut plan = vec![Some(("open", true))];
     if !state.has_session && state.recent > 0 {
         for id in RECENT_IDS.iter().take(state.recent) {
@@ -96,10 +87,14 @@ pub fn menu_plan(state: TrayState) -> Vec<Option<(&'static str, bool)>> {
     }
     plan.push(Some(("break5", state.has_session && !state.is_paused)));
     plan.push(Some(("toggle-pause", state.has_session)));
-    plan.push(Some(("toggle-pet", true)));
-    plan.push(Some(("test-pop", true)));
+    if floats {
+        plan.push(Some(("toggle-pet", true)));
+        plan.push(Some(("test-pop", true)));
+    }
     plan.push(None);
-    plan.push(Some(("restore-shield", true)));
+    if platform::shield::IS_HERE {
+        plan.push(Some(("restore-shield", true)));
+    }
     plan.push(Some(("quit", true)));
     plan
 }
@@ -126,7 +121,7 @@ pub fn build_tray_menu<R: Runtime>(
     state: TrayState,
 ) -> tauri::Result<Menu<R>> {
     let mut menu = MenuBuilder::new(app);
-    for entry in menu_plan(state) {
+    for entry in menu_plan(state, platform::info().floating_pet) {
         let Some((id, enabled)) = entry else {
             menu = menu.separator();
             continue;
@@ -154,6 +149,9 @@ pub fn build_tray_menu<R: Runtime>(
 }
 
 pub fn show_main_window<R: Runtime>(app: &AppHandle<R>) {
+    // On a Mac, Cmd+H hides the whole app, and then no window of it can be shown on its own.
+    #[cfg(target_os = "macos")]
+    let _ = app.show();
     if let Some(win) = app.get_webview_window("main") {
         let _ = win.unminimize();
         let _ = win.show();
@@ -206,11 +204,31 @@ pub fn init_tray<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
             }
         });
 
-    if let Ok(icon) = tauri::image::Image::from_bytes(icon_for(small_icon_side())) {
+    if let Ok(icon) = tauri::image::Image::from_bytes(icon_for(platform::tray_icon_side())) {
         builder = builder.icon(icon);
     }
 
     builder.build(app)?;
+    Ok(())
+}
+
+/// The panel that shows the icon came or went while pop_OUT runs (Linux).
+pub fn follow_panel<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
+    let shown = app.tray_by_id(TRAY_ID).is_some();
+    if platform::info().tray == shown {
+        return Ok(());
+    }
+    if !shown {
+        return init_tray(app);
+    }
+    app.remove_tray_by_id(TRAY_ID);
+    // If the window was hidden there, nothing else could bring it back. One that is open or minimized
+    // is left alone, and none asks for the keyboard: it was the panel that went, not the user who came.
+    if let Some(win) = app.get_webview_window("main") {
+        if !win.is_visible().unwrap_or(false) {
+            let _ = win.show();
+        }
+    }
     Ok(())
 }
 
@@ -234,7 +252,7 @@ mod tests {
     use super::*;
 
     fn ids(state: TrayState) -> Vec<(&'static str, bool)> {
-        menu_plan(state).into_iter().flatten().collect()
+        menu_plan(state, true).into_iter().flatten().collect()
     }
 
     #[test]
@@ -254,11 +272,20 @@ mod tests {
             &[("start:0", true), ("start:1", true), ("start:2", true)],
             "newest first, at most three"
         );
-        assert_eq!(menu_plan(idle)[4], None, "a separator after them");
+        assert_eq!(menu_plan(idle, true)[4], None, "a separator after them");
         let one = ids(TrayState { recent: 1, ..TrayState::default() });
         assert!(one.contains(&("start:0", true)) && !one.iter().any(|(id, _)| *id == "start:1"));
         let running = TrayState { has_session: true, recent: 3, ..TrayState::default() };
         assert!(!ids(running).iter().any(|(id, _)| id.starts_with("start:")));
+    }
+
+    #[test]
+    fn the_menu_only_offers_what_the_system_can_do() {
+        let has = |floats, id| menu_plan(TrayState::default(), floats).into_iter().flatten().any(|(i, _)| i == id);
+        assert!(has(true, "toggle-pet") && has(true, "test-pop"));
+        assert!(!has(false, "toggle-pet") && !has(false, "test-pop"));
+        assert_eq!(has(true, "restore-shield"), cfg!(windows));
+        assert!(has(false, "open") && has(false, "quit"));
     }
 
     #[test]

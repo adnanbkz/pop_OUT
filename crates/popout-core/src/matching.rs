@@ -1,13 +1,15 @@
 //! Is the window in front part of the task? Same input, same answer: no system calls here.
 use crate::js::{compare, cut, is_letter_or_number, length, trim, trim_end};
 use crate::raw::Raw;
-use crate::sites::{app_name, Site, APPS, BROWSERS, NEUTRAL_APPS, SITES};
+use crate::sites::{
+    app_name, Site, APPS, BROWSERS, NEUTRAL_APPS, SITES, SYSTEM_TERMINAL, WINDOWS_TERMINAL,
+};
 use crate::title::{
     clean_browser_title, compact, contains_word, detect_site, domain_name, host_of,
     is_neutral_tab_title, label_parts, normalize_entry, normalize_process, shares_its_address,
     site_for_entry, title_is_blocked_by, EdgeProfiles, Reserved,
 };
-use crate::types::{ActiveWindow, Lang, Preset};
+use crate::types::{ActiveWindow, Lang, Preset, Sees};
 use serde::Serialize;
 
 /// Buckets for detours on no list. Statistics are saved for 60 days, so they never hold a window
@@ -89,16 +91,16 @@ pub fn is_browser_process(process: &str) -> bool {
 struct Look<'a> {
     win: &'a ActiveWindow,
     process: String,
-    /// The page of a browser tab; None for other programs.
+    /// The page of a browser tab; None for other programs, and for a browser on a system that does
+    /// not tell titles: there it is an app like any other.
     page: Option<String>,
 }
 
 impl<'a> Look<'a> {
     fn at(win: &'a ActiveWindow, reserved: &Reserved, profiles: &mut EdgeProfiles) -> Look<'a> {
         let process = normalize_process(&win.process_name);
-        let page = BROWSERS
-            .contains(&process.as_str())
-            .then(|| clean_browser_title(&win.window_title, reserved, profiles));
+        let tells_page = win.sees == Sees::Titles && BROWSERS.contains(&process.as_str());
+        let page = tells_page.then(|| clean_browser_title(&win.window_title, reserved, profiles));
         Look { win, process, page }
     }
 
@@ -223,6 +225,7 @@ fn app_is(process: &str, name: &str, entry: &str) -> bool {
     let entry = normalize_entry(entry);
     if entry.ends_with(".exe") {
         return process == entry
+            || (process == SYSTEM_TERMINAL && entry == WINDOWS_TERMINAL)
             || app_name(&entry).is_some_and(|same| app_name(process) == Some(same));
     }
     let letters = compact(&entry);
@@ -258,6 +261,16 @@ pub fn evaluate_active_window(
     temp_allowed: &[String],
     profiles: &mut EdgeProfiles,
 ) -> WindowEvaluation {
+    if win.sees == Sees::Nothing {
+        // No name either: whatever is in front, nobody can say it was a detour.
+        return WindowEvaluation {
+            verdict: Verdict::Focus,
+            target: String::new(),
+            stats_key: String::new(),
+            explicitly_blocked: false,
+            reason: Reason::Allowed,
+        };
+    }
     let look = Look::at(win, &Reserved::of(preset), profiles);
     let target = look.target();
     let process = look.process.as_str();
@@ -457,11 +470,13 @@ pub fn entries_for_window(
     process_name: &str,
     window_title: &str,
     preset: Option<&Preset>,
+    sees: Sees,
     profiles: &mut EdgeProfiles,
 ) -> Option<PresetEntries> {
     let win = ActiveWindow {
         process_name: process_name.to_string(),
         window_title: window_title.to_string(),
+        sees,
         ..ActiveWindow::default()
     };
     let look = Look::at(&win, &reserved_of(preset), profiles);
@@ -537,13 +552,21 @@ pub fn is_same_entry(a: &str, b: &str) -> bool {
         return true;
     }
     match (a.strip_suffix(".exe"), b.strip_suffix(".exe")) {
-        (Some(_), Some(_)) => app_name(&a).is_some_and(|name| app_name(&b) == Some(name)),
+        (Some(_), Some(_)) => {
+            app_name(&a).is_some_and(|name| app_name(&b) == Some(name)) || is_any_terminal(&a, &b)
+        }
         (Some(bare), None) => is_app_called(&a, bare, &b),
         (None, Some(bare)) => is_app_called(&b, bare, &a),
         (None, None) => {
             site_for_entry(&a).is_some_and(|site| is_same_site(site_for_entry(&b), site))
         }
     }
+}
+
+/// In a list, Windows' terminal also stands for the one of Linux and macOS (see SYSTEM_TERMINAL), so one
+/// of them can't stay allowed while the other is a distraction.
+fn is_any_terminal(a: &str, b: &str) -> bool {
+    [a, b] == [SYSTEM_TERMINAL, WINDOWS_TERMINAL] || [a, b] == [WINDOWS_TERMINAL, SYSTEM_TERMINAL]
 }
 
 fn is_app_called(exe: &str, bare: &str, name: &str) -> bool {

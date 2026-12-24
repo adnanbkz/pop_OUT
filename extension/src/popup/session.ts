@@ -209,7 +209,7 @@ export function ended(end: Ending): HTMLElement[] {
   return [
     scene(
       `end:${end.kind}`,
-      () => (done ? line(end.goalMin ? 'done' : 'finished', end) : end.reply ? tr(end.reply) : line('stopped', end)),
+      () => (done ? line(end.goalMin ? 'done' : 'finished', end) : end.reply ? tr(end.reply) : line('stopped', { ...end, focusedMin: Math.floor(end.focusedMs / 60_000) })),
       { once: done ? 'celebrate' : 'bye' },
     ),
     h(

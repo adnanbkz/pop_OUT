@@ -1,8 +1,10 @@
-// The network block (hosts file and firewall) as the window sees it. Windows asks for permission
+// The network block (hosts file and firewall) as the window sees it. Only Windows has it: on the other
+// systems nothing here is ever asked for (see blockModeHere). Windows asks for permission
 // on every change, so changes run one after another and the page says what is going on.
 import { sessionShieldPlan, SHIELD_PLAN_MARGIN_MS, shieldPlanAfterTeaching } from '../../../crates/popout-wasm/core.ts';
 import { applyOsShield, clearOsShield } from '../shared/bridge.ts';
 import type { Key } from '../shared/i18n.ts';
+import { blockModeHere } from '../shared/platform.ts';
 import type { ShieldApplyResult, ShieldPlan } from '../shared/types.ts';
 import { app, draw, running } from './app-state.ts';
 
@@ -22,9 +24,11 @@ export function whenShieldChanges(then: () => void): void {
 
 export const shieldBusy = () => job !== null;
 
+const blocksNetwork = () => blockModeHere(app.state.settings.blockMode) === 'strict';
+
 /** True when the network block belongs to the running session, so it should stay on. */
 export function shieldInUse(): boolean {
-  return running() !== null && app.state.settings.blockMode === 'strict';
+  return running() !== null && blocksNetwork();
 }
 
 /** What to say about it above the views, and whether to offer to remove it. */
@@ -72,9 +76,8 @@ export async function turnOnShield(plan: ShieldPlan): Promise<void> {
 }
 
 export async function shieldForNewSession(presetId: string, now: number, goalMin: number): Promise<void> {
-  const { blockMode, presets } = app.state.settings;
-  const preset = presets.find((p) => p.id === presetId);
-  const plan = blockMode === 'strict' && preset ? sessionShieldPlan(preset, now, goalMin * 60_000) : null;
+  const preset = app.state.settings.presets.find((p) => p.id === presetId);
+  const plan = blocksNetwork() && preset ? sessionShieldPlan(preset, now, goalMin * 60_000) : null;
   if (plan) await turnOnShield(plan);
 }
 

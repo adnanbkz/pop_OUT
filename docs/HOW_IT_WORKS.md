@@ -39,6 +39,8 @@ answer the same.
 Most trackers check what you are doing every second. pop_OUT waits to be told:
 
 - **Desktop:** the system says when another window comes to the front, when you come back, when the computer sleeps.
+  A Mac tells when you move the mouse again, but not when you touch the keyboard: there the app looks every half minute,
+  only while you are away in a session.
 - **Browser:** the browser wakes the extension when you change tab or page, and at the moment something is due.
 - **Android** gives no such notice, so there the app does look, every few seconds, only during a session and only with the screen on.
 

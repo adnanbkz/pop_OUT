@@ -195,6 +195,30 @@ impl Settings {
     }
 }
 
+/// How much the system tells about the window in front.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum Sees {
+    /// The app and the title of its window, so also the page of a browser.
+    #[default]
+    Titles,
+    /// Only the app: a browser is one app, whatever page it is on.
+    Apps,
+    /// Not even the app. A session is then a timer that the user runs: every minute counts, except
+    /// breaks and time away.
+    Nothing,
+}
+
+impl Sees {
+    /// Anything else, or nothing, is a system that sees it all: only those say so.
+    pub fn from_text(text: Option<&str>) -> Sees {
+        match text {
+            Some("apps") => Sees::Apps,
+            Some("nothing") => Sees::Nothing,
+            _ => Sees::Titles,
+        }
+    }
+}
+
 /// The window in front, as the system reports it.
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct ActiveWindow {
@@ -204,6 +228,7 @@ pub struct ActiveWindow {
     pub is_self: bool,
     /// Seconds without keyboard or mouse.
     pub idle_seconds: f64,
+    pub sees: Sees,
 }
 
 impl ActiveWindow {
@@ -213,6 +238,7 @@ impl ActiveWindow {
             window_title: raw.get("windowTitle").text_or(""),
             is_self: raw.get("isSelf").is_truthy(),
             idle_seconds: raw.get("idleSeconds").number_or(0.0),
+            sees: Sees::from_text(raw.get("sees").text()),
         })
     }
 }

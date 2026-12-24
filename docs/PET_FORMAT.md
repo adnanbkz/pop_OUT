@@ -21,14 +21,13 @@ Each app stores the picture a little differently:
 
 - **Browser extension:** cells of at most 192 × 192 px, saved as WebP (PNG where the browser can't write WebP).
   That is plenty for the 96 px bubble.
-- **Windows:** rescaled to the exact grid of the `pet.json` and saved as PNG.
+- **Desktop app (Windows, Linux and macOS):** rescaled to the exact grid of the `pet.json` and saved as PNG.
 - **iOS:** refuses pictures smaller than 256 × 320 px or not close to 4:5, and scales larger ones down to 1024 × 1280.
 - **Android:** a 4:5 picture becomes a sprite sheet, scaled down to 1024 × 1280 if needed. Any other picture can be
   saved as a still pet, shown whole in a square.
-- **Linux:** no import yet; it only has Pip.
 
-This is the format of the pets **you bring**. The 120 built-in ones of the extension and the Windows app have more
-movements and their own format: `pets/atlas/`, drawn by `crates/popout-pets`.
+This is the format of the pets **you bring**. The 120 built-in ones of the extension, the desktop app and the Android
+app have more movements and their own format: `pets/atlas/`, drawn by `crates/popout-pets`.
 
 ## pet.json
 
@@ -54,9 +53,9 @@ the pet with hard edges instead of smoothing it, and saves an imported sheet wit
 
 ## Making one with AI
 
-Settings → Pets → **Generate a prompt**. Describe your character, copy the prompt, paste it into any image AI,
-then import the image. The prompt is strict about the grid because image AIs tend to add borders, labels or
-backgrounds; if the result has those, ask the AI to fix them or clean them up before importing.
+Pets → **Bring yours**. Describe your character, press **Copy the request**, paste it into any image AI, then choose
+the picture it gives you. The request is strict about the grid because image AIs tend to add borders, labels or
+backgrounds; if the result has those, ask the AI to fix them or clean them up before bringing it.
 
 ## How it's animated (browser extension)
 

@@ -7,6 +7,7 @@ import {
   importErrorText,
   manifestFor,
   normalizeSheet,
+  unusedName,
   validateManifest,
 } from '../shared/pets.ts';
 import { allPets, app, currentPet, draw, drawWith, lang, persist, persistForgetting, resolvedTheme, tr } from './app-state.ts';
@@ -99,7 +100,7 @@ function info(pet: Pet): HTMLElement {
   return h(
     'section.pet-info',
     {},
-    h('div', {}, h('h1', {}, pet.name), h('p.muted', {}, pet.species?.[lang()] ?? tr('petMine'))),
+    h('div', {}, h('h1', { dir: 'auto' }, pet.name), h('p.muted', {}, pet.species?.[lang()] ?? tr('petMine'))),
     pet.bio && h('p', {}, pet.bio[lang()]),
     h(
       'div.row.wrap',
@@ -145,7 +146,7 @@ function shelf(): HTMLElement {
               },
             },
             face(pet),
-            h('span.cut', {}, pet.name),
+            h('span.cut', { dir: 'auto' }, pet.name),
           ),
         ),
       ),
@@ -224,17 +225,22 @@ function bringYours(): void {
     );
     copied.textContent = tr(ok ? 'bringCopied' : 'bringNotCopied');
   };
+  let coming = false;
   const bring = async () => {
+    // One at a time: the name and the place of the next one depend on this one being saved.
+    if (coming) return;
+    coming = true;
     try {
       const sheet = picture.file();
       if (!sheet) {
         result.textContent = tr('importMissingImage');
         return;
       }
-      const fallback = sheet.name.replace(/\.[a-z0-9]+$/i, '').replace(/[-_]+/g, ' ').trim();
+      const fromFile = sheet.name.replace(/\.[a-z0-9]+$/i, '').replace(/[-_]+/g, ' ').trim();
+      const fallback = unusedName(fromFile || tr('customPetName'), app.state.customPets.map((p) => p.manifest));
       const file = json.file();
       const manifest = validateManifest(
-        file ? JSON.parse(await file.text()) : manifestFor(name.value.trim() || fallback || tr('customPetName')),
+        file ? JSON.parse(await file.text()) : manifestFor(name.value.trim() || fallback),
       );
       const sheetUrl = await normalizeSheet(sheet, manifest);
       const { state } = app;
@@ -249,6 +255,8 @@ function bringYours(): void {
       draw();
     } catch (err) {
       result.textContent = importErrorText(lang(), err);
+    } finally {
+      coming = false;
     }
   };
 

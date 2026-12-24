@@ -205,7 +205,7 @@ async function showBubble(b: BubbleShown): Promise<void> {
   bubble.hidden = false;
   const id = b.showId ?? 0;
   const layout = await fitOverlayBubble(id, Math.ceil(bubble.offsetHeight + BUBBLE_ROOM));
-  // A newer bubble came while Windows made room.
+  // A newer bubble came while the window grew.
   if (open !== b) return;
   if (!layout) {
     closeHere();
@@ -306,15 +306,17 @@ window.addEventListener('pointermove', (e) => {
     .startDragging()
     .finally(() => doOnce('land'));
 });
-window.addEventListener('pointerup', () => {
-  if (!pressedAt) return;
-  pressedAt = null;
-  if (menu.hidden) pat();
-  else void closeMenu();
+window.addEventListener('pointerup', (e) => {
+  if (pressedAt) {
+    pressedAt = null;
+    if (menu.hidden) pat();
+    else void closeMenu();
+  }
+  // Pressed here and let go outside the window: no "click" comes after this.
+  if (!document.elementFromPoint(e.clientX, e.clientY)) handBack();
 });
 stage.addEventListener('dblclick', () => tell('open-main'));
-stage.addEventListener('contextmenu', (e) => {
-  e.preventDefault();
+stage.addEventListener('contextmenu', () => {
   if (menu.hidden) void openMenu();
   else void closeMenu();
 });
@@ -329,8 +331,14 @@ window.addEventListener('click', (e) => {
   if (e.detail !== 2) handBack();
 });
 window.addEventListener('dblclick', handBack);
+window.addEventListener('auxclick', (e) => {
+  // The right button is followed by its "contextmenu".
+  if (e.button !== 2) handBack();
+});
 window.addEventListener('contextmenu', (e) => {
-  if (e.defaultPrevented) handBack();
+  // The browser's menu ("Back", "Reload"...) never opens: the pet has its own.
+  e.preventDefault();
+  handBack();
 });
 
 async function start(): Promise<void> {

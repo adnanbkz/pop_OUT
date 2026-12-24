@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>pop_OUT: a pixel pet that keeps you on your task</title>
-  <meta name="description" content="Write down your task and pick the apps and sites that go with it. If you wander off, your pet comes to get you. Free, open source and 100% offline. Public beta for Windows, Linux and Chrome/Firefox; Android and iOS coming soon." />
+  <meta name="description" content="Write down your task and pick the apps and sites that go with it. If you wander off, your pet comes to get you. Free, open source and 100% offline. Public beta for Windows, Linux, macOS and Chrome/Firefox; Android and iOS coming soon." />
   <meta name="color-scheme" content="light dark" />
   <meta name="theme-color" content="#4a2a3f" />
   <!-- For link previews and search engines. It is only text: the page loads nothing from these
@@ -14,7 +14,7 @@
   <meta property="og:site_name" content="pop_OUT" />
   <meta property="og:url" content="https://adnanbkz.github.io/pop_OUT/" />
   <meta property="og:title" content="pop_OUT: a pixel pet that keeps you on your task" />
-  <meta property="og:description" content="Write down your task and pick the apps and sites that go with it. If you wander off, your pet comes to get you. Free, open source and 100% offline. Public beta for Windows, Linux and Chrome/Firefox; Android and iOS coming soon." />
+  <meta property="og:description" content="Write down your task and pick the apps and sites that go with it. If you wander off, your pet comes to get you. Free, open source and 100% offline. Public beta for Windows, Linux, macOS and Chrome/Firefox; Android and iOS coming soon." />
   <meta property="og:image" content="https://adnanbkz.github.io/pop_OUT/assets/og-image.jpg" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
@@ -26,11 +26,11 @@
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
     "name": "pop_OUT",
-    "description": "Write down your task and pick the apps and sites that go with it. If you wander off, your pet comes to get you. Free, open source and 100% offline. Public beta for Windows, Linux and Chrome/Firefox; Android and iOS coming soon.",
+    "description": "Write down your task and pick the apps and sites that go with it. If you wander off, your pet comes to get you. Free, open source and 100% offline. Public beta for Windows, Linux, macOS and Chrome/Firefox; Android and iOS coming soon.",
     "url": "https://adnanbkz.github.io/pop_OUT/",
     "image": "https://adnanbkz.github.io/pop_OUT/assets/og-image.jpg",
     "applicationCategory": "ProductivityApplication",
-    "operatingSystem": "Windows, Linux, Chrome, Firefox",
+    "operatingSystem": "Windows, Linux, macOS, Chrome, Firefox",
     "isAccessibleForFree": true,
     "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
     "license": "https://opensource.org/licenses/MIT",
@@ -57,7 +57,7 @@
     <a href="#top" class="nav-brand">
       <span class="logo">pop<b>_</b>OUT</span>
       <!-- The version is written here and in the hero, nowhere else: the release check reads this one. -->
-      <span class="beta-pill"><span class="version-pill">v0.3</span> <span data-i18n="betaWord">beta</span></span>
+      <span class="beta-pill"><span class="version-pill">v0.4</span> <span data-i18n="betaWord">beta</span></span>
     </a>
     <nav class="nav-links" aria-label="Main menu" data-i18n-label="labelNav">
       <a class="nav-link" href="#pets" data-i18n="navPets">Pets</a>
@@ -83,7 +83,7 @@
           <a class="btn main big" href="#download" id="heroDownload">Download</a>
           <a class="btn big" href="#try" data-i18n="heroTry">Try it here</a>
         </div>
-        <p class="hero-trust"><span data-i18n="heroFree">Free and open source</span> · <span data-i18n="heroOffline">100% offline</span><span class="hero-beta"> · <span class="hero-version">v0.3</span> <span data-i18n="betaWord">beta</span></span></p>
+        <p class="hero-trust"><span data-i18n="heroFree">Free and open source</span> · <span data-i18n="heroOffline">100% offline</span><span class="hero-beta"> · <span class="hero-version">v0.4</span> <span data-i18n="betaWord">beta</span></span></p>
       </div>
       <div class="hero-pet">
         <p class="bubble pop" id="heroBubble"><span id="heroSays">Oh good, you’re here! What’s the one thing we do first?</span><i></i></p>
@@ -142,7 +142,7 @@
           </fieldset>
           <button type="button" class="btn" id="simSkip" data-i18n="skip">Skip to the end</button>
         </div>
-        <p class="aside" data-i18n="tryNote">On Windows the pet lives on your desktop, and it can put the window away for you. In the browser it pops up on the page. On Linux it sends you a notification.</p>
+        <p class="aside" data-i18n="tryNote">On Windows and on a Mac the pet lives on your desktop, and it can put the window away for you. On Linux that depends on the desktop you use. In the browser the pet pops up on the page.</p>
         <div class="sr" id="simAnnouncer" role="status"></div>
       </div>
     </section>
@@ -150,7 +150,6 @@
     <section class="band well-band" id="day">
       <div class="in day">
         <div class="day-text">
-          <p class="tag" data-i18n="onWindows">In the next Windows version</p>
           <h2 class="section-title" data-i18n="dayTitle">It asks if you finished</h2>
           <p data-i18n="daySub">Keep a short list for today and start with one thing. When the time is up, your pet asks how it went.</p>
           <figure class="diary">
@@ -195,7 +194,7 @@
       <div class="in">
         <div class="lead">
           <h2 class="section-title" data-i18n="petsTitle">120 pets, and each has its own trick</h2>
-          <p data-i18n="petsSub">Pick one to meet it. All 120 arrive with the next Windows version. Until then there are 10 on Windows and in the browser, and Pip on Linux.</p>
+          <p data-i18n="petsSub">Pick one to meet it. All 120 are in the app for your computer and in the browser extension.</p>
         </div>
         <div class="meet" id="meet">
           <div class="place meet-place">
@@ -237,7 +236,6 @@
     <section class="band well-band" id="places">
       <div class="in">
         <div class="lead">
-          <p class="tag" data-i18n="onWindows">In the next Windows version</p>
           <h2 class="section-title" id="placesTitle" data-i18n="placesTitle">Six places to call home</h2>
           <p data-i18n="placesSub">Pick one and this page moves in.</p>
         </div>
@@ -265,9 +263,8 @@
           </div>
           <h3 data-i18n="proofTitle">You don’t have to take our word for it</h3>
           <p><span data-i18n="proofTest">These tests fail if an app tries to go online:</span>
-            <a href="https://github.com/adnanbkz/pop_OUT/blob/main/windows/tests/privacy.test.ts" target="_blank" rel="noopener noreferrer">Windows</a>,
-            <a href="https://github.com/adnanbkz/pop_OUT/blob/main/extension/tests/privacy.test.ts" target="_blank" rel="noopener noreferrer" data-i18n="dlBrowser">Browser</a>,
-            <a href="https://github.com/adnanbkz/pop_OUT/blob/main/desktop/tests/privacy.test.mjs" target="_blank" rel="noopener noreferrer">Linux</a></p>
+            <a href="https://github.com/adnanbkz/pop_OUT/blob/main/windows/tests/privacy.test.ts" target="_blank" rel="noopener noreferrer">Windows, Linux, macOS</a>,
+            <a href="https://github.com/adnanbkz/pop_OUT/blob/main/extension/tests/privacy.test.ts" target="_blank" rel="noopener noreferrer" data-i18n="dlBrowser">Browser</a></p>
           <div class="row wrap">
             <a class="btn" href="privacy.html" data-privacy-link data-i18n="proofPolicy">The privacy policy</a>
             <a class="btn" href="https://github.com/adnanbkz/pop_OUT" target="_blank" rel="noopener noreferrer" data-i18n="proofCode">All the code</a>
@@ -281,7 +278,6 @@
         <div class="lead">
           <h2 class="section-title" data-i18n="dlTitle">Bring it home</h2>
           <p data-i18n="dlSub">Free, with the code open to anyone. It’s a beta: things still change, and some will break.</p>
-          <p class="aside" data-i18n="dlOld">Today’s download still has the earlier look and ten pets. What you see on this page comes with the next version.</p>
           <span class="pet" id="downloadPet"></span>
         </div>
         <div class="platforms">
@@ -305,6 +301,13 @@
             <span class="plat-note" data-i18n="noteLinux">It notices your apps on X11 and Sway. On GNOME and KDE with Wayland you start and pause the clock yourself.</span>
             <span class="btn" data-i18n="dlGet">Download</span>
           </a>
+          <a href="https://github.com/adnanbkz/pop_OUT/releases/latest" target="_blank" rel="noopener noreferrer" class="platform-tile box" data-platform="macos">
+            <span class="plat-name"><strong>macOS</strong> <span class="plat-pick tag" data-i18n="dlForYou">For your system</span></span>
+            <!-- <bdi>: in Arabic the "+" would jump to the start of the line. -->
+            <span class="plat-meta"><bdi>DMG · Apple silicon · macOS 14+</bdi></span>
+            <span class="plat-note" data-i18n="noteMac">Apple hasn’t checked it, so macOS stops it the first time. Then open System Settings, go to Privacy &amp; Security and choose Open, then Open Anyway.</span>
+            <span class="btn" data-i18n="dlGet">Download</span>
+          </a>
           <div class="soon">
             <p class="platform-tile is-soon" data-platform="android"><strong>Android</strong> <span class="plat-meta" data-i18n="dlSoon">Coming soon</span></p>
             <p class="platform-tile is-soon" data-platform="ios"><strong>iOS</strong> <span class="plat-meta" data-i18n="dlSoon">Coming soon</span></p>
@@ -322,10 +325,10 @@
         </div>
         <div class="asked">
           <details open><summary data-i18n="askFree">Is it really free?</summary><p data-i18n="tellFree">Yes. There is no paid version, no ads and no account. The code is open, under the MIT license.</p></details>
-          <details><summary data-i18n="askClose">Will it close my apps?</summary><p data-i18n="tellClose">No. On Windows it can minimize what you put on your blocked list, and that can be turned off. Closing an app is a separate setting, off until you turn it on.</p></details>
-          <details><summary data-i18n="askHeavy">Will it slow my computer down?</summary><p data-i18n="tellHeavy">It’s built not to. On Windows the download is about 5 MB, and the app sleeps until Windows says you changed windows. It doesn’t keep checking.</p></details>
-          <details><summary data-i18n="askMac">Does it work on a Mac?</summary><p data-i18n="tellMac">There is no Mac app yet. The browser extension does work there, in Chrome, Edge, Brave and Firefox.</p></details>
-          <details><summary data-i18n="askOwn">Can I bring my own pet?</summary><p data-i18n="tellOwn">Yes, on Windows and in the browser. You need one picture with its poses. The guide says how to draw it.</p></details>
+          <details><summary data-i18n="askClose">Will it close my apps?</summary><p data-i18n="tellClose">No. The app for your computer can put away what is on your list of distractions, and that can be turned off. Closing an app is a separate setting, off until you turn it on.</p></details>
+          <details><summary data-i18n="askHeavy">Will it slow my computer down?</summary><p data-i18n="tellHeavy">It’s built not to. On Windows and on a Mac the download is about 5 MB. The app sleeps until the system says you changed windows: it doesn’t keep checking. The one exception is on a Mac: if you step away from it during a session, it looks every half minute to see if you are back.</p></details>
+          <details><summary data-i18n="askMac">Does it work on a Mac?</summary><p data-i18n="tellMac">Yes, on one with Apple silicon (M1 or later) and macOS 14 or later. The app is new there, and it sees which app you are in but not which page. The browser extension does see the page, and works on any Mac.</p></details>
+          <details><summary data-i18n="askOwn">Can I bring my own pet?</summary><p data-i18n="tellOwn">Yes, in the app for your computer and in the browser. You need one picture with its poses. The guide says how to draw it.</p></details>
           <details><summary data-i18n="askAi">Does it use AI?</summary><p data-i18n="tellAi">No. Everything your pet says comes written inside the app.</p></details>
         </div>
       </div>

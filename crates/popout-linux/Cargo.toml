@@ -1,0 +1,32 @@
+[package]
+name = "popout-linux"
+description = "What pop_OUT asks of Linux: the app in front, time away, sleep, notifications. Local sockets only (X11, Wayland, D-Bus)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+# The same ones, in the same versions, that pop_OUT for Linux 0.3 shipped with. All of them talk to
+# programs of this computer: the screen (X11 or Wayland) and the session's own message bus (D-Bus,
+# which the window toolkit already uses).
+[target.'cfg(target_os = "linux")'.dependencies]
+dbus = "0.9"
+# Small things Rust's own library has no words for: waiting for two sockets at once, hearing that the
+# session ends (SIGTERM), and asking whether the library that draws icons in the panel is here.
+libc = "0.2"
+# To read what version 0.3 saved.
+serde_json = "1"
+wayland-client = "0.31"
+wayland-protocols = { version = "0.32", features = ["client", "staging", "unstable"] }
+wayland-protocols-wlr = { version = "0.3", features = ["client"] }
+x11rb = { version = "0.13", features = ["randr", "res", "sync", "xfixes"] }
+
+# The tests that need a screen press keys and move the mouse of one that nobody sees.
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+x11rb = { version = "0.13", features = ["xtest"] }
+
+# What needs no Linux is tested on any system, and what version 0.3 saved, against the rules that will
+# read it.
+[dev-dependencies]
+popout-core = { path = "../popout-core" }
+serde_json = "1"

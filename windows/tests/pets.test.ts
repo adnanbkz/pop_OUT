@@ -11,6 +11,7 @@ import {
   petFromStored,
   reservePetIds,
   safeFps,
+  unusedName,
   withCurrentPets,
   validateManifest,
 } from '../src/shared/pets.ts';
@@ -103,6 +104,18 @@ function importPet(saved: StoredPet[], name: string, sheetUrl: string, json?: Pa
   manifest.id = importedPetId(manifest, saved);
   return [...saved.filter((p) => p.manifest.id !== manifest.id), { manifest, sheetUrl, builtin: false }];
 }
+
+test('two pets whose name is only that of their file are two pets', () => {
+  // The image AIs call every file the same. The second one took the place of the first.
+  const one = importPet([], 'sprites', 'a fox');
+  const both = importPet(one, unusedName('sprites', one.map((p) => p.manifest)), 'a cat');
+  const three = importPet(both, unusedName('sprites', both.map((p) => p.manifest)), 'a frog');
+  assert.deepEqual(three.map((p) => [p.manifest.name, p.sheetUrl]), [['sprites', 'a fox'], ['sprites 2', 'a cat'], ['sprites 3', 'a frog']]);
+  assert.equal(new Set(three.map((p) => p.manifest.id)).size, 3);
+  assert.equal(unusedName('Miso', []), 'Miso');
+  // One with a name somebody wrote is still brought up to date in its place.
+  assert.deepEqual(importPet(three, 'sprites', 'a better fox').map((p) => p.sheetUrl).sort(), ['a better fox', 'a cat', 'a frog']);
+});
 
 const importAll = (names: string[]): StoredPet[] =>
   names.reduce<StoredPet[]>((saved, name) => importPet(saved, name, `sheet of ${name}`), []);

@@ -1,6 +1,6 @@
 // What the pet says out loud: nudges, good news and small talk. This file decides when it speaks
-// and how (its own bubble, or a Windows notification while it is hidden), and keeps the same nudge
-// in the main window for people who use the keyboard.
+// and how (its own bubble, or a notification of the system while it is hidden or cannot come out), and
+// keeps the same nudge in the main window for people who use the keyboard.
 import {
   entriesForWindow,
   keepNudgeMirror,
@@ -17,18 +17,19 @@ import type { PetPlayer } from '../../../pets/player.ts';
 import { react, type BrainEvent } from '../shared/brain.ts';
 import {
   dismissPetBubble,
-  hideWindowsToast,
+  hideToast,
   isUserBusy,
   resetDesktopPetPosition,
   showPetOverlay,
-  showWindowsToast,
+  showToast,
   syncDesktopPet,
 } from '../shared/bridge.ts';
 import { prefersReducedMotion, shouldWalkIn } from '../shared/motion.ts';
 import { createPetSyncer, petTimer } from '../shared/petsync.ts';
+import { can } from '../shared/platform.ts';
 import { NudgeToastMemory, toastButtons, toastTagFor, type NudgeCloseReason } from '../shared/toast.ts';
 import type { Session } from '../shared/types.ts';
-import { app, currentPet, draw, drawWith, lang, persist, resolvedTheme, running, tr } from './app-state.ts';
+import { app, currentPet, draw, drawWith, persist, resolvedTheme, running, tr } from './app-state.ts';
 
 // ---------- The pet on the desktop ----------
 
@@ -50,6 +51,9 @@ export function clipFor(session: Session | null): string {
   }
 }
 
+/** On the desktop now: the person wants it there, and the system lets it stand in front of the rest. */
+const petIsOut = () => app.state.settings.desktopPetEnabled && can().floatingPet;
+
 /** Sends the pet a snapshot only when something it shows changed (it counts its timer itself). */
 const petSyncer = createPetSyncer((state) => void syncDesktopPet(state));
 
@@ -61,7 +65,7 @@ export function syncPet(force = false): void {
   const now = Date.now();
   petSyncer.push(
     {
-      visible: settings.desktopPetEnabled,
+      visible: petIsOut(),
       petId: pet.id,
       clip: clipFor(session),
       lang: settings.lang,
@@ -90,7 +94,7 @@ export async function setDesktopPet(enabled: boolean): Promise<void> {
   app.state.settings.desktopPetEnabled = enabled;
   // The pet speaks again, so a nudge notification still up goes: kept, it would swallow every
   // later "welcome back", and its buttons would answer a nudge pop_OUT no longer follows.
-  if (enabled && nudgeToast.close('over')) void hideWindowsToast('nudge');
+  if (enabled && nudgeToast.close('over')) void hideToast('nudge');
   await persist();
   syncMotivationTimer();
   syncPet(true);
@@ -145,7 +149,7 @@ export function keepNudge(): void {
  * back at work (`back`) leaves an Instant Shield notification up.
  */
 export function closeNudge(reason: NudgeCloseReason = 'answered'): void {
-  if (nudgeToast.close(reason)) void hideWindowsToast('nudge');
+  if (nudgeToast.close(reason)) void hideToast('nudge');
   if (!openNudge) return;
   const { id } = openNudge;
   openNudge = null;
@@ -158,7 +162,7 @@ export function answerNudge(reason: NudgeCloseReason = 'answered'): void {
   setNudge(null);
 }
 
-/** The question about a forgotten pause: on the pet (its id) or, with the pet hidden, from Windows. */
+/** The question about a forgotten pause: on the pet (its id) or, with the pet hidden, as a notification. */
 let pauseQuestion: { id: number | null; asToast: boolean } | null = null;
 
 /** The pause ended or another one began (here, in the tray, with a shortcut): the question is old. */
@@ -166,7 +170,7 @@ export function closePauseQuestion(): void {
   if (!pauseQuestion) return;
   const { id, asToast } = pauseQuestion;
   pauseQuestion = null;
-  void (asToast ? hideWindowsToast('news') : dismissPetBubble(id));
+  void (asToast ? hideToast('news') : dismissPetBubble(id));
 }
 
 /** Close whatever the pet is saying; a pet that came to the middle of the screen goes home. */
@@ -176,10 +180,10 @@ export function closeAnyBubble(): void {
   void dismissPetBubble(null);
 }
 
-/** Take every pop_OUT notification away (quitting, or Windows is shutting down). */
+/** Take every pop_OUT notification away (quitting, or the computer is shutting down). */
 export async function clearToasts(): Promise<void> {
   nudgeToast.removed();
-  await Promise.all([hideWindowsToast('nudge'), hideWindowsToast('news')]);
+  await Promise.all([hideToast('nudge'), hideToast('news')]);
 }
 
 /**
@@ -195,7 +199,7 @@ function prepareLesson(event: BrainEvent, allowTarget: string | null): string | 
   const session = app.session;
   if ((event.kind !== 'distracted' && event.kind !== 'blocked') || !allowTarget || !session) return null;
   const preset = app.state.settings.presets.find((p) => p.id === session.presetId);
-  const entries = entriesForWindow(session.currentProcess, session.currentTitle, preset);
+  const entries = entriesForWindow(session.currentProcess, session.currentTitle, preset, app.latestWindow?.sees);
   lesson = preset && entries ? { target: allowTarget, presetId: preset.id, entries } : null;
   return lesson && preset ? tr('alwaysAllowIn', { preset: short(preset.name) }) : null;
 }
@@ -218,7 +222,7 @@ function aboutOf(event: BrainEvent): string | undefined {
   return tr('aboutAstray', { target: event.target, time });
 }
 
-/** Good news, or the question about a pause, kept for later because Windows said the user was busy. */
+/** Good news, or the question about a pause, kept for later because the system said the user was busy. */
 let held: BrainEvent | null = null;
 let heldAt = 0;
 
@@ -230,7 +234,7 @@ export function forgetHeld(): void {
 interface SpeakOptions {
   /** The user asked for it ("Say one now", the test): it shows whatever is on screen. */
   userAsked?: boolean;
-  /** Already known, so Windows isn't asked twice. */
+  /** Already known, so the system isn't asked twice. */
   busy?: boolean;
 }
 
@@ -239,7 +243,8 @@ export async function speak(event: BrainEvent, opts: SpeakOptions = {}): Promise
   const pet = currentPet();
   if (!pet) return false;
   const { settings } = app.state;
-  const wantsWalk = shouldWalkIn(event.kind, settings.tone, prefersReducedMotion());
+  const { floatingPet, noticeButtons } = can();
+  const wantsWalk = floatingPet && shouldWalkIn(event.kind, settings.tone, prefersReducedMotion());
   // Presentation, full-screen game or video, lock screen: good news waits, nudges don't walk.
   const startedAt = app.session?.startedAt;
   const busy =
@@ -256,21 +261,22 @@ export async function speak(event: BrainEvent, opts: SpeakOptions = {}): Promise
     if (event.kind === 'back') answerNudge('back');
     return false;
   }
-  // The nudge came as a Windows notification: "welcome back" just takes it away (no pop-out). An
+  // The nudge came as a notification: "welcome back" just takes it away (no pop-out). An
   // Instant Shield notification stays up so the user can read it. Only while the pet is hidden:
   // once it is shown, it says "welcome back" itself.
-  if (event.kind === 'back' && !settings.desktopPetEnabled && nudgeToast.isOpen()) {
+  if (event.kind === 'back' && !petIsOut() && nudgeToast.isOpen()) {
     answerNudge('back');
     return false;
   }
   const reaction = react(event, settings.lang, { voice: pet.voice, tone: settings.tone });
   const alwaysAllowLabel = prepareLesson(event, reaction.allowTarget);
-  // With the pet hidden, Windows says it (if it will); otherwise the pet pops out as always.
-  const tag = toastTagFor(event.kind, settings.desktopPetEnabled);
-  const asToast =
-    tag !== null &&
-    (await showWindowsToast(tag, pet.name, reaction.text, toastButtons(reaction, settings.lang), !settings.soundEnabled));
-  const id = asToast
+  // With the pet hidden, the system says it (if it will); otherwise the pet pops out as always. Where
+  // it can't come out and there are no notifications either, only this window tells.
+  const tag = toastTagFor(event.kind, petIsOut(), floatingPet);
+  const buttons = noticeButtons ? toastButtons(reaction, settings.lang) : [];
+  const asToast = tag !== null && (await showToast(tag, pet.name, reaction.text, buttons, !settings.soundEnabled));
+  const popsOut = !asToast && floatingPet;
+  const id = !popsOut
     ? null
     : await showPetOverlay({
         text: reaction.text,
@@ -385,7 +391,7 @@ let still = false;
 
 /**
  * In the background (another window in front, minimized or in the tray) the pets of the main window
- * hold still: nobody is looking, and each drawing still costs a redraw. The same when Windows is
+ * hold still: nobody is looking, and each drawing still costs a redraw. The same when the system is
  * set to show no animations.
  */
 export function holdPets(on: boolean): void {

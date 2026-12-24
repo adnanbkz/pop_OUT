@@ -9,7 +9,7 @@ const VOICE_NAMES: Voice[] = ['sunny', 'calm', 'nerdy', 'dramatic', 'sleepy', 'c
 /** The blanks each pool may have. */
 const SHARED: Record<SharedPool, string[]> = {
   repeat: ['visits', 'target'], tired: ['focusedMin'], blocked: ['target', 'task'], breakOver: ['task', 'leftMin'],
-  pause: ['minutes'], finished: ['task'], test: ['target', 'task'], trayHello: [],
+  pause: ['minutes'], finished: ['task'], test: ['target', 'task'], trayHello: [], loginHello: [],
 };
 const OWN: Record<VoicePool, string[]> = {
   hello: [], start: ['task', 'minutes'], working: [], distracted: ['target', 'task'], unsure: ['target', 'task'],
@@ -38,7 +38,7 @@ test('every line fits in the bubble, has only blanks it can fill in, and is said
       for (const [pool, lines] of Object.entries(pools as Record<string, string[]>)) {
         const at = `${lang}.${voice}.${pool}`;
         const allowed = { ...SHARED, ...OWN }[pool as SharedPool | VoicePool];
-        assert.ok(pool === 'trayHello' || lines.length >= 3, `${at}: ${lines.length} lines`);
+        assert.ok(pool.endsWith('Hello') || lines.length >= 3, `${at}: ${lines.length} lines`);
         for (const line of lines) {
           assert.ok([...line].length <= (lang === 'zh' ? 36 : 72), `${at} is long: ${line}`);
           assert.equal(line, line.trim(), at);
@@ -66,6 +66,13 @@ test('no pet blames, threatens or counts what was lost', () => {
     for (const text of [...Object.values(VOICES[lang]).flatMap((pools) => Object.values(pools).flat()), ...Object.values(DICT[lang])]) {
       assert.doesNotMatch(text, mean[lang], lang);
     }
+  }
+});
+
+test('what it put away is "put away": a Mac hides an app, it does not make its window small', () => {
+  const small = { en: /minimi[sz]/i, es: /minimiz/i, fr: /réduit|minimis/i, zh: /最小化/, ar: /صغ/ };
+  for (const lang of LANGS) {
+    for (const line of VOICES[lang].all.blocked) assert.doesNotMatch(line, small[lang], `${lang}: ${line}`);
   }
 });
 
@@ -150,4 +157,22 @@ test('the person\'s own kind words are said as they wrote them', () => {
   const own = (customPhrases: string[]) => react({ kind: 'motivate', customPhrases }, 'en', {}, () => 0).text;
   assert.equal(own(['  Ship it today!  ']), 'Ship it today!');
   assert.equal(own(['']).length > 1, true, 'an empty one is not one');
+});
+
+test('who stops before the first minute is not told about 0 minutes, nor about minutes nobody counted', () => {
+  for (const lang of LANGS) {
+    for (const voice of VOICE_NAMES) {
+      for (const vars of [{ focusedMin: 0 }, {}]) {
+        for (const at of [0, 0.4, 0.9]) assert.doesNotMatch(pickLine(lang, voice, 'stopped', vars, () => at), /\d|\{|^$/, `${lang}.${voice}`);
+      }
+    }
+    const said = [0, 0.4, 0.9].map((at) => pickLine(lang, 'sunny', 'stopped', { focusedMin: 12 }, () => at));
+    assert.ok(said.some((line) => line.includes('12')), `${lang}: with minutes, they count`);
+  }
+});
+
+test('in Arabic a name keeps its own direction inside the sentence', () => {
+  const { text } = react(nudge({ target: 'YouTube' }), 'ar', {}, () => 0);
+  assert.ok(text.includes('\u2068YouTube\u2069'), JSON.stringify(text));
+  assert.ok(!react(nudge(), 'en', {}, () => 0).text.includes('\u2068'));
 });

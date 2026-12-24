@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { existsSync, readFileSync } from 'node:fs';
+import { settingsOf } from './tauri-settings.ts';
 
 const read = (path: string) => readFileSync(new URL(`../src-tauri/${path}`, import.meta.url), 'utf8');
-const conf = JSON.parse(read('tauri.conf.json'));
+const conf = settingsOf('windows');
 const shieldRs = read('src/platform/shield.rs');
 
 // The installers can't be built on every machine (WiX and NSIS run on Windows), so these check

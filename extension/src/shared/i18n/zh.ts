@@ -76,7 +76,7 @@ export const zh: Record<Key, string> = {
   endDone: '“{task}”完成了',
   endStopped: '这次就到这里',
   endSaved: '{min}已记入日记。',
-  endTooShort: '还不到一分钟，没有什么要保存的。',
+  endTooShort: '这次还不到一分钟。',
   endOk: '好的',
   endShort: '只试 10 分钟',
 

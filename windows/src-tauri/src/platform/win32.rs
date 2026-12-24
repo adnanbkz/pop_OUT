@@ -2,6 +2,8 @@
 //
 // Zero polling loops:
 // - SetWinEventHook(EVENT_SYSTEM_FOREGROUND) notifies us the instant the user switches apps.
+// - SetWinEventHook(EVENT_OBJECT_REORDER) tells the same when Windows forgets to: when one window goes on
+//   top of the others, which is a few times a minute at most.
 // - SetWinEventHook(EVENT_OBJECT_NAMECHANGE) notifies us the instant the foreground window
 //   title changes (e.g. switching browser tabs in Edge, Chrome, Firefox, or Brave). This hook
 //   only listens to the app in front: it is moved to the new app on every switch, so title
@@ -16,7 +18,7 @@
 use super::shield::is_protected_process;
 use super::{
     basename_from_path, notification_state_is_busy, now_millis, title_watch_pid, window_in_front,
-    ActiveWindowInfo, RunningAppInfo, SystemEvent,
+    ActiveWindowInfo, RunningAppInfo, Sees, SystemEvent,
 };
 use std::cell::Cell;
 use std::ffi::OsString;
@@ -29,7 +31,7 @@ use std::sync::{
 use std::thread;
 use std::time::Duration;
 use windows_sys::Win32::Foundation::{
-    CloseHandle, BOOL, ERROR_SUCCESS, HWND, LPARAM, LRESULT, WPARAM,
+    CloseHandle, BOOL, ERROR_SUCCESS, HWND, LPARAM, LRESULT, RECT, WPARAM,
 };
 use windows_sys::Win32::Graphics::Gdi::{
     GetMonitorInfoW, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONULL,
@@ -53,14 +55,15 @@ use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
 };
 use windows_sys::Win32::UI::Shell::{SHQueryUserNotificationState, QUERY_USER_NOTIFICATION_STATE};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, DispatchMessageW, EnumWindows, GetForegroundWindow,
-    GetMessageW, GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId, IsIconic,
-    IsWindow, IsWindowVisible, KillTimer, PostMessageW, PostThreadMessageW, RegisterClassW,
-    SetForegroundWindow, SetTimer, ShowWindow, TranslateMessage, EVENT_OBJECT_LOCATIONCHANGE,
-    EVENT_OBJECT_NAMECHANGE, EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_MOVESIZEEND, MSG, OBJID_CURSOR,
-    OBJID_WINDOW, PBT_APMRESUMEAUTOMATIC, PBT_APMSUSPEND, SW_MINIMIZE, SW_RESTORE,
-    WINEVENT_OUTOFCONTEXT, WINEVENT_SKIPOWNPROCESS, WM_APP, WM_CLOSE, WM_DISPLAYCHANGE, WM_HOTKEY,
-    WM_POWERBROADCAST, WM_QUERYENDSESSION, WM_TIMER, WM_WTSSESSION_CHANGE, WNDCLASSW,
+    CreateWindowExW, DefWindowProcW, DispatchMessageW, EnumWindows, GetDesktopWindow, GetForegroundWindow,
+    GetSystemMetrics, GetMessageW, GetWindowPlacement, GetWindowTextLengthW, GetWindowTextW,
+    GetWindowThreadProcessId, IsIconic, IsWindow, IsWindowVisible, KillTimer, PostMessageW,
+    PostThreadMessageW, RegisterClassW, SetForegroundWindow, SetTimer, SetWindowPlacement, ShowWindow,
+    ShowWindowAsync, TranslateMessage, EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_NAMECHANGE,
+    EVENT_OBJECT_REORDER, EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_MOVESIZEEND, MSG, OBJID_CLIENT, OBJID_CURSOR,
+    OBJID_WINDOW, PBT_APMRESUMEAUTOMATIC, PBT_APMSUSPEND, SM_SHUTTINGDOWN, SW_HIDE, SW_MINIMIZE, SW_RESTORE,
+    WINDOWPLACEMENT, WINEVENT_OUTOFCONTEXT, WINEVENT_SKIPOWNPROCESS, WM_APP, WM_CLOSE, WM_DISPLAYCHANGE,
+    WM_HOTKEY, WM_POWERBROADCAST, WM_QUERYENDSESSION, WM_TIMER, WM_WTSSESSION_CHANGE, WNDCLASSW,
     WS_OVERLAPPED, WTS_SESSION_UNLOCK,
 };
 
@@ -88,6 +91,8 @@ thread_local! {
     // Live on the window-hook thread, which installs and moves the title hook.
     static TITLE_HOOK: Cell<HWINEVENTHOOK> = const { Cell::new(null_mut()) };
     static TITLE_PID: Cell<u32> = const { Cell::new(0) };
+    /// The window in front the last time this thread looked.
+    static FRONT: Cell<isize> = const { Cell::new(0) };
 }
 
 fn to_wide_null(s: &str) -> Vec<u16> {
@@ -161,6 +166,7 @@ fn inspect_hwnd(hwnd: HWND) -> ActiveWindowInfo {
             is_self: false,
             idle_seconds,
             timestamp: ts,
+            sees: Sees::Titles,
         };
     }
 
@@ -180,6 +186,7 @@ fn inspect_hwnd(hwnd: HWND) -> ActiveWindowInfo {
         is_self: pid != 0 && pid == self_pid,
         idle_seconds,
         timestamp: ts,
+        sees: Sees::Titles,
     }
 }
 
@@ -276,6 +283,36 @@ pub fn keep_keyboard(work: impl FnOnce()) {
     }
 }
 
+/// Where a window that is minimized or maximized goes when it is not any more. Windows counts it in a way
+/// of its own (from the edge of the taskbar), so only `put_behind` understands the numbers.
+pub fn place_behind(hwnd: HWND) -> Option<[i32; 4]> {
+    unsafe {
+        let mut place: WINDOWPLACEMENT = std::mem::zeroed();
+        place.length = std::mem::size_of::<WINDOWPLACEMENT>() as u32;
+        let known = GetWindowPlacement(hwnd, &mut place) != 0;
+        let RECT { left, top, right, bottom } = place.rcNormalPosition;
+        known.then_some([left, top, right, bottom])
+    }
+}
+
+/// The window has to be hidden, and stays so.
+pub fn put_behind(hwnd: HWND, [left, top, right, bottom]: [i32; 4]) {
+    unsafe {
+        let mut place: WINDOWPLACEMENT = std::mem::zeroed();
+        place.length = std::mem::size_of::<WINDOWPLACEMENT>() as u32;
+        place.showCmd = SW_HIDE as u32;
+        place.rcNormalPosition = RECT { left, top, right, bottom };
+        // Twice: a screen with another scale changes the size of what is moved there.
+        SetWindowPlacement(hwnd, &place);
+        SetWindowPlacement(hwnd, &place);
+    }
+}
+
+/// True from the moment Windows starts to shut down or sign out.
+pub fn computer_is_closing() -> bool {
+    unsafe { GetSystemMetrics(SM_SHUTTINGDOWN) != 0 }
+}
+
 pub fn set_pet_window(hwnd: isize) {
     PET_HWND.store(hwnd, Ordering::Relaxed);
 }
@@ -338,12 +375,14 @@ pub fn return_to_work() -> &'static str {
     went
 }
 
-/// Makes sure that a window which was told to go down did. One that was still on its way up (somebody
-/// had just pressed its button in the taskbar) can end open but far off the screen, where nobody finds
-/// it. Told again when it has finished, it goes down well. Only three looks, in half a second: too
-/// soon for anybody to have opened it again.
-fn stay_minimized(hwnd: HWND) {
-    let (window, pid) = (hwnd as isize, window_pid(hwnd));
+/// Puts a window away. It is asked in the window's own queue, and not done over its head: one that is on
+/// its way up (somebody has just pressed its button in the taskbar) finishes that first. Minimized in the
+/// middle, a browser stayed open but far off the screen, and Windows kept that as its place for good.
+/// Then it is looked at three times, in half a second, too soon for anybody to have opened it again: what
+/// is still up, and still shows the same, is asked once more.
+fn put_away(hwnd: HWND) {
+    unsafe { ShowWindowAsync(hwnd, SW_MINIMIZE) };
+    let (window, pid, title) = (hwnd as isize, window_pid(hwnd), read_window_title(hwnd));
     thread::Builder::new()
         .name("pop-out-put-away".into())
         .spawn(move || {
@@ -354,8 +393,8 @@ fn stay_minimized(hwnd: HWND) {
                     return;
                 }
                 unsafe {
-                    if IsIconic(hwnd) == 0 {
-                        ShowWindow(hwnd, SW_MINIMIZE);
+                    if IsIconic(hwnd) == 0 && read_window_title(hwnd) == title {
+                        ShowWindowAsync(hwnd, SW_MINIMIZE);
                     }
                 }
             }
@@ -383,10 +422,8 @@ pub fn enforce_window_shield(expected_process: &str, close_app: bool) -> bool {
         if close_app {
             PostMessageW(fg, WM_CLOSE, 0, 0);
         } else {
-            ShowWindow(fg, SW_MINIMIZE);
-            stay_minimized(fg);
+            put_away(fg);
         }
-
     }
     if let Some(work) = last_work_window().filter(|work| *work != fg) {
         bring_to_front(work);
@@ -407,8 +444,19 @@ unsafe extern "system" fn win_event_proc(
         return;
     }
     let mut hwnd = hwnd;
-    if event == EVENT_SYSTEM_FOREGROUND {
+    // Windows does not always tell that a window came to the front. If it had to give the front back at once
+    // some time before (another window went down to the taskbar and up again), its program still thinks that
+    // it is in front, and the next time nothing is told. That it goes on top of the others always is.
+    if event == EVENT_OBJECT_REORDER {
         let now = GetForegroundWindow();
+        if id_object != OBJID_CLIENT || hwnd != GetDesktopWindow() || now.is_null() || FRONT.get() == now as isize {
+            return;
+        }
+        hwnd = now;
+    }
+    if event != EVENT_OBJECT_NAMECHANGE {
+        let now = GetForegroundWindow();
+        FRONT.set(now as isize);
         remember_window_in_use(hwnd, now);
         hwnd = window_in_use(window_in_front(hwnd as isize, now as isize) as HWND);
         // Move the title hook to the app now in front. Done from the message loop, not here,
@@ -517,6 +565,15 @@ where
                 0,
                 WINEVENT_OUTOFCONTEXT,
             );
+            let order_hook = SetWinEventHook(
+                EVENT_OBJECT_REORDER,
+                EVENT_OBJECT_REORDER,
+                null_mut(),
+                Some(win_event_proc),
+                0,
+                0,
+                WINEVENT_OUTOFCONTEXT,
+            );
             let drag_hook = SetWinEventHook(
                 EVENT_SYSTEM_MOVESIZEEND,
                 EVENT_SYSTEM_MOVESIZEEND,
@@ -527,6 +584,7 @@ where
                 WINEVENT_OUTOFCONTEXT,
             );
             let fg = GetForegroundWindow();
+            FRONT.set(fg as isize);
             remember_window_in_use(fg, fg);
             if !fg.is_null() {
                 let mut pid: u32 = 0;
@@ -551,6 +609,7 @@ where
                     KillTimer(null_mut(), look_again);
                     look_again = 0;
                     let now = GetForegroundWindow();
+                    FRONT.set(now as isize);
                     remember_window_in_use(now, now);
                     let fg = window_in_use(now);
                     if !fg.is_null() {
@@ -565,7 +624,7 @@ where
                 DispatchMessageW(&msg);
             }
 
-            for hook in [fg_hook, drag_hook] {
+            for hook in [fg_hook, order_hook, drag_hook] {
                 if !hook.is_null() {
                     UnhookWinEvent(hook);
                 }

@@ -35,6 +35,10 @@ function add(el: Node, children: Child[]): void {
   }
 }
 
+/** What was typed in a number field, also with Arabic or Persian digits, or the wide ones of a Chinese keyboard. */
+export const typedNumber = (text: string): number =>
+  Number(text.normalize('NFKC').replace(/[\u0660-\u0669\u06f0-\u06f9]/g, (digit) => String(digit.charCodeAt(0) & 15)));
+
 /** Drawings of art/icons.png, in the order crates/popout-pets/src/icon.rs puts them. */
 const ICONS = [
   'home', 'paw', 'shield', 'diary', 'gear', 'play', 'pause', 'stop', 'cup', 'check', 'close', 'minus',

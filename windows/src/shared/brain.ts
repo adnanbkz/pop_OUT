@@ -1,6 +1,7 @@
 // What the pet says and does when something happens. The words are in pets/voices, one file per
 // language and six voices in each; here we only choose. No network, no AI.
-import { t } from './i18n.ts';
+import { isolate, t } from './i18n.ts';
+import { onWindows } from './platform.ts';
 import type { BubbleKind, Lang, Tone } from './types.ts';
 
 export type BrainEvent =
@@ -23,7 +24,7 @@ export type BrainEvent =
   /** `resting`: asked for with no session on, so it says hello instead of cheering. */
   | { kind: 'motivate'; customPhrases?: string[]; resting?: boolean }
   | { kind: 'test'; target: string; task: string }
-  /** Started with Windows, window hidden: where pop_OUT is (said once). */
+  /** Started at sign-in, window hidden: where pop_OUT is (said once). */
   | { kind: 'trayHello' };
 
 export interface Reaction {
@@ -38,7 +39,7 @@ export interface Reaction {
 }
 
 /** Lines that do not depend on the voice. */
-export type SharedPool = 'repeat' | 'tired' | 'blocked' | 'breakOver' | 'pause' | 'finished' | 'test' | 'trayHello';
+export type SharedPool = 'repeat' | 'tired' | 'blocked' | 'breakOver' | 'pause' | 'finished' | 'test' | 'trayHello' | 'loginHello';
 export type VoicePool =
   | 'hello' | 'start' | 'working' | 'distracted' | 'unsure' | 'firm' | 'back'
   | 'milestone' | 'done' | 'stopped' | 'pat' | 'feed' | 'motivate';
@@ -70,18 +71,21 @@ export function pickLine(
   vars: object = {},
   rand: () => number = Math.random,
 ): string {
-  const lines = loaded.get(lang) ?? loaded.get('en');
-  const own = lines?.[(voice ?? 'sunny') as Voice] ?? lines?.sunny;
-  const all = lines?.all as Record<string, string[]> | undefined;
-  return choose(all?.[pool] ?? (own as Record<string, string[]> | undefined)?.[pool] ?? [], vars, rand);
+  const said = loaded.get(lang) ?? loaded.get('en');
+  const own = said?.[(voice ?? 'sunny') as Voice] ?? said?.sunny;
+  const all = said?.all as Record<string, string[]> | undefined;
+  const lines = all?.[pool] ?? (own as Record<string, string[]> | undefined)?.[pool] ?? [];
+  // Before the first minute there is nothing to count: "those 0 min are yours" would sound like mockery.
+  const fit = (vars as { focusedMin?: number }).focusedMin ? lines : lines.filter((line) => !line.includes('{focusedMin}'));
+  return oneOf(fit, rand).replace(/\{(\w+)\}/g, (_, key: string) => isolate(lang, String((vars as Record<string, unknown>)[key] ?? '')));
 }
 
-function choose(pool: string[], vars: object, rand: () => number): string {
-  if (!pool.length) return '';
-  const at = Math.min(pool.length - 1, Math.floor(rand() * pool.length));
-  const line = pool[at] === last ? pool[(at + 1) % pool.length] : pool[at];
-  last = line;
-  return line.replace(/\{(\w+)\}/g, (_, key: string) => String((vars as Record<string, unknown>)[key] ?? ''));
+/** Never the same twice in a row. */
+function oneOf(lines: string[], rand: () => number): string {
+  if (!lines.length) return '';
+  const at = Math.min(lines.length - 1, Math.floor(rand() * lines.length));
+  last = lines[at] === last ? lines[(at + 1) % lines.length] : lines[at];
+  return last;
 }
 
 /**
@@ -129,7 +133,8 @@ export function react(
     case 'back':
       return news('back', 'cheer', 4);
     case 'trayHello':
-      return news('trayHello', 'wave', 12);
+      // The first one names Windows.
+      return news(onWindows() ? 'trayHello' : 'loginHello', 'wave', 12);
     case 'breakOver':
       return news('breakOver', 'stretch', 8);
     case 'pauseReminder':
@@ -141,7 +146,7 @@ export function react(
     case 'motivate': {
       const own = (event.customPhrases ?? []).map((s) => s.trim()).filter(Boolean);
       const kind = news(event.resting ? 'hello' : 'motivate', 'wave', 7);
-      return own.length ? { ...kind, text: choose(own, {}, rand) } : kind;
+      return own.length ? { ...kind, text: oneOf(own, rand) } : kind;
     }
     case 'test':
       return { ...news('test', 'tap', 0), kind: 'nudge', offerBreak: true };

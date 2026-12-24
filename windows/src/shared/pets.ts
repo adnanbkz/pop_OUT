@@ -118,6 +118,17 @@ export function importedPetId(manifest: PetManifest, saved: StoredPet[]): string
 }
 
 /**
+ * A name that nobody chose, taken from the file of the picture. The image AIs call every file the same, and
+ * a pet with the name of another takes its place: here it gets a number, "sprites 2", and both stay.
+ */
+export function unusedName(name: string, saved: { name: string }[]): string {
+  const taken = new Set(saved.map((pet) => plainName(pet.name)));
+  let free = name;
+  for (let n = 2; taken.has(plainName(free)); n++) free = `${name} ${n}`;
+  return free;
+}
+
+/**
  * Saved pets, each with an id of its own. The first pet with an id keeps it (it is the one shown
  * under it), and a different one gets another. Only a copy, the same in everything, is left out.
  */

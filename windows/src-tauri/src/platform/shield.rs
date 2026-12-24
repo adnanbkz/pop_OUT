@@ -31,6 +31,10 @@ use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
+/// The block needs the hosts file, netsh and administrator rights, which pop_OUT asks for on Windows
+/// and nowhere else. On the other systems nothing offers it.
+pub const IS_HERE: bool = cfg!(windows);
+
 pub const HOSTS_START_MARKER: &str = "# >>> pop_OUT Focus Shield START (auto-cleaned)";
 pub const HOSTS_END_MARKER: &str = "# <<< pop_OUT Focus Shield END";
 pub const FIREWALL_RULE_PREFIX: &str = "pop_OUT_Shield_IPs_";
@@ -1092,6 +1096,11 @@ pub fn clear_os_shield(data_dir: &Path) -> ShieldApplyResult {
             status: ShieldStatus::default(),
         }
     }
+}
+
+/// Returns when no change is under way: Windows may be waiting for the person's permission.
+pub fn wait_for_change() {
+    drop(SHIELD_OP.lock());
 }
 
 /// What the command line asked for, before the GUI starts.

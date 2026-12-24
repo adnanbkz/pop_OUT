@@ -1,11 +1,10 @@
 // Runs the session check ("evaluation") that follows every window switch, deadline and wake.
 //
-// It used to live inside app.ts with no tests. Three things made it fragile:
-// - Several checks could run at once (a window event while a deadline check waited on Windows),
-//   so one could work on a session another had just changed or ended. A check after Stop could
-//   crash (session was null) or show a nudge for a session that was over.
-// Now checks run one at a time, in order, and every check looks at the session again after each
-// wait. The app (session.ts) plugs in the parts that talk to Windows and draw the UI.
+// Several checks could run at once (a window event while a deadline check waits for the system), so one
+// could work on a session another had just changed or ended: a check after Stop could crash, or show a
+// nudge for a session that was over. So they run one at a time, in order, and each looks at the
+// session again after every wait. The app (session.ts) plugs in the parts that talk to the system and
+// draw the UI.
 //
 // What the check decides, and what it remembers from the last one (the computer slept, this window was
 // just put away), is in the shared rules: see checkWindow in core.ts.
@@ -32,7 +31,7 @@ export interface EvaluationHost {
   getSession(): Session | null;
   setSession(session: Session): void;
   settings(): Settings;
-  /** The window to check: the last one Windows reported, or a fresh look (may wait). */
+  /** The window to check: the last one the system told of, or a fresh look (may wait). */
   readWindow(fromOsEvent: boolean, checkIdle: boolean): Promise<ActiveWindow | null>;
   recordAllowed(): void;
   /** Minimize (or close) the blocked window; true when it was. */
@@ -97,7 +96,7 @@ export class Evaluator {
     const alive = () => this.host.getSession()?.startedAt === startedAt;
 
     const win = await this.host.readWindow(fromOsEvent, checkIdle);
-    // Stopped (or replaced) while Windows was answering: nothing left to check.
+    // Stopped (or replaced) while the system was answering: nothing left to check.
     const session = this.host.getSession();
     if (!session || session.startedAt !== startedAt || session.done) return null;
 

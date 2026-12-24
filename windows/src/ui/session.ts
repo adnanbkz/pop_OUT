@@ -1,5 +1,5 @@
 // The running session: starting, pausing, checking the window in front, and ending it.
-// Nothing here runs on a clock of its own: Windows tells us when the window changes, and one timer
+// Nothing here runs on a clock of its own: the system tells us when the window changes, and one timer
 // waits for the next moment something can happen (a nudge, a milestone, the end).
 import {
   addTask,
@@ -40,10 +40,11 @@ import {
 import { Evaluator, type EvaluationResult } from '../shared/evaluation.ts';
 import { refusedCombos } from '../shared/hotkeys.ts';
 import type { Key } from '../shared/i18n.ts';
+import { can, isManual } from '../shared/platform.ts';
 import { setAmbientSound, stopAmbient } from '../shared/sound.ts';
 import { saveActiveSession } from '../shared/storage.ts';
 import type { ActiveWindow, Session } from '../shared/types.ts';
-import { app, draw, lang, persist, persistForgetting, running, say, tr } from './app-state.ts';
+import { app, draw, lang, persist, persistForgetting, running, say, settingsHere, tr } from './app-state.ts';
 import {
   answerNudge,
   closeAnyBubble,
@@ -146,16 +147,41 @@ export function simulateWindow(source: () => ActiveWindow): void {
   windowSource = async () => source();
 }
 
+/** How many times the system has said by itself which window is in front. */
+let told = 0;
+
+/** The system says it by itself. */
+export function windowCameToFront(win: ActiveWindow): void {
+  told += 1;
+  app.latestWindow = win;
+  if (running()) void check(true);
+}
+
+/**
+ * Asks the system. Its answer and what it says by itself can cross on their way, and then nothing here
+ * tells which of the two is older: asking again does. The system says each thing once, so what is wrong
+ * here would stay wrong until the person changes windows.
+ */
+export async function askWhatIsInFront(): Promise<void> {
+  let before: number;
+  let win: ActiveWindow | null;
+  do {
+    before = told;
+    win = await windowSource();
+  } while (told !== before);
+  app.latestWindow = win;
+}
+
 const evaluator = new Evaluator({
   now: () => Date.now(),
   getSession: () => app.session,
   setSession: (next) => {
     app.session = next;
   },
-  settings: () => app.state.settings,
+  settings: settingsHere,
   readWindow: async (fromOsEvent, checkIdle) => {
-    // Windows is asked only at a deadline that needs it or when nothing is known yet.
-    if (!isTauriEnv() || (!fromOsEvent && (checkIdle || !app.latestWindow))) app.latestWindow = await windowSource();
+    // The system is asked only at a deadline that needs it or when nothing is known yet.
+    if (!isTauriEnv() || (!fromOsEvent && (checkIdle || !app.latestWindow))) await askWhatIsInFront();
     return app.latestWindow;
   },
   recordAllowed: () => void recordAllowedWindow(),
@@ -220,7 +246,7 @@ function watchReturn(want: boolean): void {
   void watchUserReturn(want);
 }
 
-/** Windows says somebody touched the mouse or unlocked the computer. */
+/** The system says somebody touched the mouse or unlocked the computer. */
 export function userReturned(): void {
   if (watchingReturn) void check(false, true);
 }
@@ -264,7 +290,7 @@ export async function startSession({ task, presetId: wanted, goalMin }: Start): 
   forgetHeld();
   resetForNewSession();
   await shieldForNewSession(presetId, now, goalMin);
-  app.latestWindow = await windowSource();
+  await askWhatIsInFront();
   await check(true);
   saveCheckpoint(true);
   planNextCheck();
@@ -357,7 +383,7 @@ const BACK_TROUBLE = { same: 'backSameWindow', gone: 'backNoWindow', refused: 'b
 async function takeBack(): Promise<void> {
   answerNudge();
   // The test bubble has the same button, and nowhere to go back to.
-  if (!running()) return;
+  if (!running() || !can().goBack) return;
   const went = await returnToWork();
   // The work is another tab of this same browser window, or its window was closed: we can't go there.
   if (went !== 'done') say({ key: BACK_TROUBLE[went] });
@@ -446,6 +472,9 @@ async function deleteDiary(): Promise<void> {
 
 // ---------- Tray, shortcuts and answers from outside ----------
 
+/** "On task" is something only a system that sees the apps can say. */
+export const statusWords = (s: Session): Key => (s.status === 'focus' && isManual() ? 'whereManual' : `status_${s.status}`);
+
 let lastTraySync = 0;
 let lastTrayMenu = '';
 
@@ -468,19 +497,27 @@ export function syncTray(force = false): void {
   if (session?.done) tip = `pop_OUT · ${tr('status_done')}`;
   if (live) {
     const left = live.goalMin * 60_000 - liveFocusedMs(live, now, state.settings.idleMinutes);
-    tip = `pop_OUT · ${tr('trayLeft', { min: Math.max(0, Math.ceil(left / 60_000)) })} · ${tr(`status_${live.status}`)}`;
+    tip = `pop_OUT · ${tr('trayLeft', { min: Math.max(0, Math.ceil(left / 60_000)) })} · ${tr(statusWords(live))}`;
   }
-  void updateTrayState(tip, lang(), paused, live !== null, nudgeInWindow() !== null, recent, state.settings.hotkeys);
+  // The system draws the tray's menu, and an old one could show the marks of Arabic (isolate) as boxes.
+  const plain = (text: string) => text.replace(/[\u2068\u2069]/g, '');
+  void updateTrayState(plain(tip), lang(), paused, live !== null, nudgeInWindow() !== null, recent.map(plain), state.settings.hotkeys);
 }
 
-/** Combinations Windows refused the last time (another app has them). */
+/** Combinations the system refused the last time (another app has them). */
 export let refusedHotkeys: string[] = [];
 
-export async function applyHotkeys(): Promise<void> {
-  const mode = app.state.settings.hotkeys;
-  refusedHotkeys = refusedCombos(mode, await setGlobalHotkeys(mode));
-  draw('settings');
-  syncTray(true);
+let applying = Promise.resolve();
+
+/** One at a time and in order: the last one asked for is the one that stays, with its own answer. */
+export function applyHotkeys(): Promise<void> {
+  applying = applying.then(async () => {
+    const mode = app.state.settings.hotkeys;
+    refusedHotkeys = refusedCombos(mode, await setGlobalHotkeys(mode));
+    draw('settings');
+    syncTray(true);
+  });
+  return applying;
 }
 
 /** An answer or an order from the pet, a notification, the tray or this window. */

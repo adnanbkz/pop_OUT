@@ -3,8 +3,9 @@ import type { Pet } from '../../../pets/player.ts';
 import { petsFromBook, type PetBook } from '../../../pets/player.ts';
 import { fmtMinutes, t, type Key } from '../shared/i18n.ts';
 import { petFromStored } from '../shared/pets.ts';
+import { blockModeHere, can, wordsHere } from '../shared/platform.ts';
 import { forgetSavePending, savePersistedState, savePersistedStateForgetting } from '../shared/storage.ts';
-import type { ActiveWindow, PersistedState, Session, ShieldStatus, Theme } from '../shared/types.ts';
+import type { ActiveWindow, PersistedState, Session, Settings, ShieldStatus, Theme } from '../shared/types.ts';
 
 export type View = 'home' | 'pets' | 'profiles' | 'diary' | 'settings';
 
@@ -30,7 +31,7 @@ export const app = {
   pets: [] as Pet[],
   session: null as Session | null,
   ending: null as Ending | null,
-  /** The window in front, the last time Windows said so. */
+  /** The window in front, the last time the system said so. */
   latestWindow: null as ActiveWindow | null,
   view: 'home' as View,
   compact: false,
@@ -49,11 +50,21 @@ export const app = {
 };
 
 export const lang = () => app.state.settings.lang;
-export const tr = (key: Key, vars?: Record<string, string | number>) => t(lang(), key, vars);
+export const tr = (key: Key, vars?: Record<string, string | number>) => t(lang(), wordsHere(key), vars);
 export const minutes = (min: number) => fmtMinutes(lang(), min);
 
 export function running(): Session | null {
   return app.session && !app.session.done ? app.session : null;
+}
+
+/** The settings as far as this system can follow them. What the person chose stays as saved. */
+export function settingsHere(): Settings {
+  const { settings } = app.state;
+  return {
+    ...settings,
+    blockMode: blockModeHere(settings.blockMode),
+    shieldCloseApps: settings.shieldCloseApps && can().closeApps,
+  };
 }
 
 // ---------- Drawing ----------

@@ -42,16 +42,16 @@
 <h2 id="privacy-policy">Privacy policy</h2>
 <p><em>Last updated: 24 December 2026</em> · <a href="#política-de-privacidad">Español</a></p>
 <p>pop_OUT is a free, open-source focus companion. <strong>It does not collect, send, sell or share any data.</strong> There is no account, server, analytics, advertising or tracking, and none of the apps makes network requests. Everything pop_OUT knows stays on your device, and you can delete it at any time.</p>
-<p>This policy covers every pop_OUT app: the browser extension, the Windows and Linux apps, the Android and iOS apps, and the website with its demo. The source code is public, so you can check every statement here: <a href="https://github.com/adnanbkz/pop_OUT">github.com/adnanbkz/pop_OUT</a>.</p>
+<p>This policy covers every pop_OUT app: the browser extension, the Windows, Linux and macOS apps, the Android and iOS apps, and the website with its demo. The source code is public, so you can check every statement here: <a href="https://github.com/adnanbkz/pop_OUT">github.com/adnanbkz/pop_OUT</a>.</p>
 <h3 id="the-short-version">The short version</h3>
 <ul>
 <li>pop_OUT reads only what it needs to tell whether you're on your task: the active tab or app, and whether you're away. It reads this on your device and never sends it anywhere.
 </li>
-<li>It doesn't keep a browsing history, window titles or your keystrokes in other apps (on Windows, a crash report that stays on your PC can hold a window title: see its section). Where an app counts distractions, it keeps only the name of the app or site and how many times, as described below.
+<li>It doesn't keep a browsing history, window titles or your keystrokes in other apps (on Windows, a crash report that stays on your PC until pop_OUT opens again can hold a window title: see its section). Where an app counts distractions, it keeps only the name of the app or site and how many times, as described below.
 </li>
 <li>Each app keeps your settings and a few focus numbers on your device. The session in progress is deleted when it ends (the browser extension keeps a finished one, without the sites you visited, until you start a new one or restart the browser).
 </li>
-<li>Uninstalling deletes everything, except on Windows and Linux, where the data folder can stay (see <a href="#deleting-your-data">Deleting your data</a>).
+<li>Uninstalling deletes everything, except on Windows, Linux and macOS, where the data folder can stay (see <a href="#deleting-your-data">Deleting your data</a>).
 </li></ul>
 <h3 id="what-each-app-reads-keeps-and-deletes">What each app reads, keeps and deletes</h3>
 <h4 id="browser-extension-chrome-edge-brave-firefox">Browser extension (Chrome, Edge, Brave, Firefox)</h4>
@@ -117,7 +117,7 @@
 </li>
 <li>only while Network Block is on, a note of what is blocked (<code>shield_receipt.json</code>); and, while Windows shows the administrator prompt to turn it on, the list being applied (<code>shield_pending_plan.json</code>), deleted right after (if pop_OUT is closed during that prompt, it is deleted the next time pop_OUT opens).
 </li></ul>
-<p>Microsoft Edge WebView2, which draws the app's window, keeps its own working files in <code>%LOCALAPPDATA%\io.github.adnanbkz.popout</code>. If a part of it crashes, it writes a crash report there with a copy of some of its memory. That copy can hold your task, and things that pop_OUT itself never saves, like a window title or why you stopped a session. The report is not sent to anybody, and <strong>Delete my diary</strong> doesn't delete it: deleting that folder does.</p>
+<p>Microsoft Edge WebView2, which draws the app's window, keeps its own working files in <code>%LOCALAPPDATA%\io.github.adnanbkz.popout</code>. If a part of it crashes, it writes a crash report there with a copy of some of its memory. That copy can hold your task, and things that pop_OUT itself never saves, like a window title or why you stopped a session. The report is not sent to anybody. pop_OUT deletes these reports each time it opens, and <strong>Delete my diary</strong> deletes them too. One that Windows doesn't let it delete, because another program is using it, goes the next time.</p>
 </li>
 <li><strong>For how long:</strong> statistics cover the last 60 days on which you focused; older days are dropped. <code>session.json</code> is deleted when the session ends. If pop_OUT next opens more than an hour after the session was last saved, the session is added to your statistics and the file is deleted. A leftover <code>session.json</code> with nothing to resume (a session already added, or a finished one) is deleted when pop_OUT opens. The note of the block is deleted when the block is removed. <code>state.json.bak</code> is replaced at every save that finds a readable <code>state.json</code>. A damaged file kept aside stays until you use <strong>Delete my diary</strong> or delete it yourself. If saving <code>state.json</code>, <code>session.json</code> or the note of the block (<code>shield_receipt.json</code>) fails or is cut short, its temporary file (<code>….tmp</code>) is deleted right away, or the next time pop_OUT opens.
 </li>
@@ -127,11 +127,11 @@
 </li>
 <li><strong>Permissions and changes to your PC, all optional:</strong>
 <ul>
-<li><em>Instant Shield</em> (on by default; pick <em>Nudges only</em> in Profiles to turn it off): during a session, when you open an app or site on your profile's <em>Blocked</em> list, pop_OUT minimizes that window, or asks the app to close if you turned on <em>Close blocked apps</em> (a browser is only minimized), and brings your work window back to the front.
+<li><em>Put it away</em> (on by default; choose <em>Just tell me</em> in Settings to turn it off): during a session, when you open an app or site that your profile says distracts you, pop_OUT minimizes that window, or asks the app to close if you turned on <em>Close the app instead of minimizing it</em> (a browser is only minimized), and brings your work window back to the front.
 </li>
 <li><em>Block it on the network too</em> (in Settings): with your administrator consent, it adds temporary lines to the Windows <em>hosts</em> file and firewall rules to block the sites and addresses you chose. While they're on, a copy of your previous hosts file is kept next to it (<code>hosts.pop_out.bak</code>) and deleted with them; if writing the hosts file fails, that copy is deleted when the hosts file is unchanged, and kept, so you can restore it, when it isn't. pop_OUT removes them when the session ends or when you quit, and <strong>Remove the block</strong> (in the window) or <strong>Remove the network block</strong> (in the tray menu) removes them at any time. If pop_OUT closes unexpectedly or the PC restarts, it removes them the next time it opens, unless it resumes that same session, which keeps the block until the session ends. Uninstalling, or running pop_OUT's <code>.exe</code> with <code>--clear-shield</code> (<code>pop-out-windows.exe --clear-shield</code> once installed), removes them too.
 </li>
-<li><em>Start pop_OUT automatically when Windows starts</em>: adds a <code>pop_OUT</code> value under <code>HKCU\Software\Microsoft\Windows\CurrentVersion\Run</code>; pop_OUT then starts in the tray.
+<li><em>Start with Windows</em>: adds a <code>pop_OUT</code> value under <code>HKCU\Software\Microsoft\Windows\CurrentVersion\Run</code>; pop_OUT then starts in the tray.
 </li>
 <li><em>Keyboard shortcuts</em> (off by default): registered with Windows' <code>RegisterHotKey</code>, so pop_OUT only learns that one of its own key combinations was pressed, never any other key.
 </li>
@@ -139,34 +139,79 @@
 </li></ul>
 </li></ul>
 <h4 id="linux">Linux</h4>
+<p>This is about version 0.4.0 and later. Version 0.3.0 was another app, which read and kept less: see <a href="https://github.com/adnanbkz/pop_OUT/blob/v0.3.0/docs/PRIVACY.md#linux">the policy of version 0.3.0</a>.</p>
 <ul>
 <li><strong>Reads:</strong>
 <ul>
-<li>the app ID (Wayland) or window class (X11) of the active window and of your other open windows, so the app picker can offer them. The list of open windows is only shown, never saved;
+<li>the app in front (the name it gives itself or, if that says nothing, its program's) and its window title, kept only in memory. The title tells it which site is open in a browser tab. Your desktop has to allow it: X11 does, and so do some Wayland desktops, such as Sway or labwc. GNOME and KDE on Wayland don't; there pop_OUT knows nothing about your apps, says so, and is a timer that you pause and resume yourself;
 </li>
-<li>on X11, the active window's process ID, only to recognise pop_OUT's own window;
+<li>whether you're idle; whether the screen is locked; and when the computer sleeps or wakes, or you sign out. Your desktop tells it how long ago you last used the keyboard or the mouse, never which key;
 </li>
-<li>the names and icons of installed apps, from their local <code>.desktop</code> files;
+<li>whether a window fills the screen or your desktop is in <em>do not disturb</em>, so good news can wait;
 </li>
-<li>whether you're away (no keyboard or mouse input for the delay you chose), whether the screen is locked, and when the computer wakes from sleep.
+<li>when you open Profiles, the apps that are open right now (names and window titles), to show them in the app picker. That list isn't saved.
 </li></ul>
-<p>On Wayland the compositor also sends window titles; pop_OUT drops them unread. It never reads URLs or what you type.</p>
 </li>
-<li><strong>Keeps,</strong> in three small files in <code>~/.local/share/io.github.adnanbkz.popout</code> (or under <code>$XDG_DATA_HOME</code> if you set it) that only your user account can read:
+<li><strong>Keeps,</strong> in <code>~/.local/share/io.github.adnanbkz.popout</code> (or under <code>$XDG_DATA_HOME</code>, if you set it), the same as on Windows, except for the network block, which it doesn't have. Only your user account can open these files:
 <ul>
-<li><code>settings.json</code>: settings (language, duration, nudge delay, reminders, away delay), your presets with their app lists, and which preset you used last;
+<li><code>state.json</code>: settings, profiles, pets (imported pictures included), your last five tasks, your list of the day and the daily focus statistics, with what each one holds on Windows. Window and tab titles are never saved;
 </li>
-<li><code>session.json</code>: the session in progress: task name, its length and time left, its app list, how many times you drifted and your longest focus stretch, so closing the app doesn't lose it;
+<li><code>state.json.bak</code>, a copy of it as it was before the last save, and, if <code>state.json</code> is ever damaged, that file kept aside (<code>state.corrupt-….json</code>);
 </li>
-<li><code>today.json</code>: today's date and your focus minutes for today, nothing from earlier days.
+<li><code>session.json</code>: the session in progress.
 </li></ul>
-<p>WebKitGTK, which draws the app's window, keeps its own working files in the same folder. If an older version of pop_OUT kept your data in WebKitGTK's storage, it is moved into these files, and the old copy is deleted the next time pop_OUT opens.</p>
+<p>WebKitGTK, which draws the app's window, keeps its own working files in the same folder. An empty file there, <code>open.lock</code>, is how pop_OUT notices that it is already open.</p>
+<p>If you had version 0.3.0, the first time the new one opens it moves your settings, your profiles, today's minutes and the session in progress into these files, and deletes the old ones (<code>settings.json</code> and <code>today.json</code>). An old one that is damaged, or that turns up when this version has already saved something, is kept aside like a damaged <code>state.json</code>.</p>
 </li>
-<li><strong>For how long:</strong> <code>session.json</code> is deleted as soon as the session ends (when the time is up or you choose <strong>New session</strong>). Each save replaces the whole file and keeps no backup, so a deleted preset leaves no copy behind. <code>today.json</code> only holds today's total: at midnight pop_OUT deletes it, whatever screen it shows (if the computer is asleep then, as soon as it wakes), or the next time you open pop_OUT if it was closed.
+<li><strong>For how long:</strong> the same as on Windows. Statistics cover the last 60 days on which you focused, and a finished task goes after 7 days. <code>session.json</code> is deleted when the session ends or, if pop_OUT next opens more than an hour after it was last saved, once it has been added to your statistics. <code>state.json.bak</code> is replaced at every save, and a damaged file kept aside stays until you use <strong>Delete my diary</strong> or delete it yourself.
 </li>
-<li><strong>To delete it:</strong> the folder can stay after uninstalling: see <a href="#deleting-your-data">Deleting your data</a>.
+<li><strong>Never saved:</strong> the reason you pick when you stop a session early.
 </li>
-<li><strong>Permissions:</strong> no special permissions. It asks your desktop, on your computer only, for the active and open windows (Wayland or X11) and how long you've been idle, and uses the local D-Bus buses to show notifications, keep a single copy running, and notice when the screen is locked or the computer wakes from sleep.
+<li><strong>To delete it:</strong> Diary → <strong>Delete my diary</strong>, Pets → <strong>Remove</strong> and Profiles → <strong>Delete profile</strong> delete the same as on Windows, right away, from both <code>state.json</code> and <code>state.json.bak</code>. Uninstalling leaves the folder: see <a href="#deleting-your-data">Deleting your data</a>.
+</li>
+<li><strong>Permissions and changes to your computer:</strong> it never asks for administrator rights. It asks what it needs of your own desktop, through connections that stay on your computer (X11 or Wayland, and the D-Bus message buses). These are optional, and each one is only there if your desktop allows it:
+<ul>
+<li><em>Put it away</em> (on by default; choose <em>Just tell me</em> in Settings to turn it off): during a session, when you open something that your profile says distracts you, pop_OUT minimizes that window, or asks the app to close if you turned on <em>Close the app instead of minimizing it</em> (a browser is only minimized), and brings your work window back to the front.
+</li>
+<li><em>Start with the computer</em>: makes the file <code>~/.config/autostart/io.github.adnanbkz.popout.desktop</code> (or under <code>$XDG_CONFIG_HOME</code>), and deletes it when you turn it off.
+</li>
+<li><em>Shortcuts</em> (off by default, only on X11): pop_OUT only learns that one of its own key combinations was pressed, never any other key.
+</li>
+<li><em>Notifications</em>: when the pet is hidden or your desktop doesn't let it float, nudges and good news come as notifications, and a nudge can name the page you're on. pop_OUT takes them away at the same moments as on Windows: a nudge after 10 minutes at most, the others after an hour at most, and all of them when it closes. If it closes unexpectedly, they stay until you or your desktop clear them.
+</li></ul>
+</li></ul>
+<h4 id="macos">macOS</h4>
+<ul>
+<li><strong>Reads:</strong>
+<ul>
+<li>the app in front (its name and its identifier, such as <code>com.apple.Safari</code>), kept only in memory. It never reads window titles, so a browser is one app to it, whatever page it shows;
+</li>
+<li>whether you're idle; whether the screen is locked or the screen saver is on; and when the Mac sleeps or wakes, or you sign out. macOS tells it how long ago you last used the keyboard or the mouse, never which key. While a session is idle it is also told when the mouse is used (yes or no: no position), and asks every half a minute how long ago the last key was pressed;
+</li>
+<li>whether the app in front fills the screen and keeps it on, as a film or a presentation does, so good news can wait;
+</li>
+<li>when you open Profiles, the names of the apps that are open right now, to show them in the app picker. That list isn't saved.
+</li></ul>
+</li>
+<li><strong>Keeps,</strong> in <code>~/Library/Application Support/io.github.adnanbkz.popout</code>, the same files as on Linux, with the same in them: <code>state.json</code>, <code>state.json.bak</code>, <code>session.json</code> and, if the main file is ever damaged, <code>state.corrupt-….json</code>. Only your user account can open them.
+<p>macOS, whose WebKit draws the app's window, keeps its own working files under the same name in <code>~/Library/WebKit</code>, <code>~/Library/Caches</code> and <code>~/Library/Preferences</code>. While pop_OUT is open there is also an empty file in <code>/tmp</code>, so that a second copy notices.</p>
+</li>
+<li><strong>For how long:</strong> the same as on Linux.
+</li>
+<li><strong>Never saved:</strong> the reason you pick when you stop a session early.
+</li>
+<li><strong>To delete it:</strong> Diary → <strong>Delete my diary</strong>, Pets → <strong>Remove</strong> and Profiles → <strong>Delete profile</strong> delete the same as on Windows and Linux, right away, from both <code>state.json</code> and <code>state.json.bak</code>. Moving the app to the Trash leaves the folder: see <a href="#deleting-your-data">Deleting your data</a>.
+</li>
+<li><strong>Permissions and changes to your Mac:</strong> it never asks for administrator rights, for <em>Accessibility</em> or for <em>Screen Recording</em>, and it doesn't have the network block. All of these are optional:
+<ul>
+<li><em>Put it away</em> (on by default; choose <em>Just tell me</em> in Settings to turn it off): during a session, when you open an app that your profile says distracts you, pop_OUT hides it, or asks it to quit if you turned on <em>Close the app instead of hiding it</em> (a browser is only hidden), and brings your work app back to the front.
+</li>
+<li><em>Start with the computer</em>: makes the file <code>~/Library/LaunchAgents/io.github.adnanbkz.popout.plist</code>, and deletes it when you turn it off.
+</li>
+<li><em>Shortcuts</em> (off by default): pop_OUT only learns that one of its own key combinations was pressed, never any other key.
+</li>
+<li><em>Notifications</em>: with the pet hidden, macOS asks for your permission the first time there is something to say; if you say no, the pet comes out instead. A nudge can name the app you're in. pop_OUT takes them away as on Linux and, if it closed unexpectedly, the next time it opens.
+</li></ul>
 </li></ul>
 <h4 id="android-not-in-google-play-yet">Android <em>(not in Google Play yet)</em></h4>
 <ul>
@@ -252,10 +297,10 @@
 </li>
 <li><strong>Windows installer.</strong> If your PC doesn't have Microsoft Edge WebView2, the installer downloads it from Microsoft. The app itself never goes online, and it starts WebView2 with its network closed and its crash reports kept on your PC: left alone, WebView2 asks Microsoft for its settings and its updates, and sends it a report when it crashes.
 </li>
-<li><strong>Your system.</strong> Notifications are shown by your operating system, which may keep them in its notification list. Backups you make of your device (for example an iCloud backup of your iPhone, or a backup tool on your computer) can include pop_OUT's files, like any app's data. If pop_OUT itself crashes or stops responding, Windows can send Microsoft its own error report, as it does for any app: the program's name and version and, if Windows is set to send optional diagnostic data, also some of the program's memory, where your task or a window title can be.
+<li><strong>Your system.</strong> Notifications are shown by your operating system, which may keep them in its notification list. Backups you make of your device (for example an iCloud backup of your iPhone, or a backup tool on your computer) can include pop_OUT's files, like any app's data. If pop_OUT itself crashes or stops responding, Windows can send Microsoft its own error report, as it does for any app: the program's name and version and, if Windows is set to send optional diagnostic data, also some of the program's memory, where your task or a window title can be. macOS can send Apple the details of the crash, only with your permission (<em>Share Mac Analytics</em>, in System Settings). On Linux it depends on yours: many keep on your computer a copy of the memory of a program that crashes, where your task or a window title can be too. Where systemd does it, it deletes the copy after a few days, or two weeks in its newer versions; Ubuntu asks you before it sends its report, unless you chose something else in its settings.
 </li></ul>
 <h3 id="deleting-your-data">Deleting your data</h3>
-<p>In the browser, on Android and on iOS, uninstalling pop_OUT deletes everything it saved. On Windows and Linux the data folder can stay after uninstalling. On Windows, the setup <code>.exe</code>'s uninstaller deletes it if you tick <em>Delete the application data</em>; the <code>.msi</code> has no such option. To remove it yourself, delete the <code>io.github.adnanbkz.popout</code> folders in <code>%APPDATA%</code> and <code>%LOCALAPPDATA%</code> on Windows, or in <code>~/.local/share</code> (or <code>$XDG_DATA_HOME</code>, if you set it) on Linux. If you used the <code>.msi</code> or the portable <code>.exe</code> and turned on <em>Start pop_OUT automatically when Windows starts</em>, turn it off before you uninstall or delete the app, or delete the <code>pop_OUT</code> value under <code>HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run</code> afterwards. Each app's section above also says what you can delete from inside the app.</p>
+<p>In the browser, on Android and on iOS, uninstalling pop_OUT deletes everything it saved. On Windows, Linux and macOS the data folder can stay after uninstalling. On Windows, the setup <code>.exe</code>'s uninstaller deletes it if you tick <em>Delete the application data</em>; the <code>.msi</code> has no such option. To remove it yourself, delete the <code>io.github.adnanbkz.popout</code> folders: on Windows, in <code>%APPDATA%</code> and <code>%LOCALAPPDATA%</code>; on Linux, in <code>~/.local/share</code> (or <code>$XDG_DATA_HOME</code>, if you set it); on macOS, in <code>Application Support</code>, <code>WebKit</code> and <code>Caches</code> inside <code>~/Library</code>, and the file <code>io.github.adnanbkz.popout.plist</code> in <code>~/Library/Preferences</code>. If you used the <code>.msi</code> or the portable <code>.exe</code> and turned on <em>Start with Windows</em>, turn it off before you uninstall or delete the app, or delete the <code>pop_OUT</code> value under <code>HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run</code> afterwards. On Linux and macOS, if you turned on <em>Start with the computer</em>, turn it off before you uninstall, or delete afterwards the file that its section above names. Each app's section above also says what you can delete from inside the app.</p>
 <h3 id="children">Children</h3>
 <p>pop_OUT collects no personal data from anyone, including children.</p>
 <h3 id="changes-and-contact">Changes and contact</h3>
@@ -265,16 +310,16 @@
 <h2 id="política-de-privacidad">Política de privacidad</h2>
 <p><em>Última actualización: 24 de diciembre de 2026</em> · <a href="#privacy-policy">English</a></p>
 <p>pop_OUT es un compañero de concentración gratuito y de código abierto. <strong>No recoge, envía, vende ni comparte ningún dato.</strong> No hay cuenta, servidor, analíticas, publicidad ni seguimiento, y ninguna de las apps hace peticiones de red. Todo lo que pop_OUT sabe se queda en tu dispositivo, y puedes borrarlo cuando quieras.</p>
-<p>Esta política cubre todas las apps de pop_OUT: la extensión del navegador, las apps de Windows y Linux, las de Android e iOS, y la web con su demo. El código es público, así que puedes comprobar cada afirmación: <a href="https://github.com/adnanbkz/pop_OUT">github.com/adnanbkz/pop_OUT</a>.</p>
+<p>Esta política cubre todas las apps de pop_OUT: la extensión del navegador, las apps de Windows, Linux y macOS, las de Android e iOS, y la web con su demo. El código es público, así que puedes comprobar cada afirmación: <a href="https://github.com/adnanbkz/pop_OUT">github.com/adnanbkz/pop_OUT</a>.</p>
 <h3 id="en-resumen">En resumen</h3>
 <ul>
 <li>pop_OUT solo lee lo que necesita para saber si estás en tu tarea: la pestaña o la app activa, y si estás ausente. Lo lee en tu dispositivo y nunca lo envía a ningún sitio.
 </li>
-<li>No guarda historial de navegación, títulos de ventana ni las teclas que pulsas en otras apps (en Windows, un informe de fallos que se queda en tu PC puede contener el título de una ventana: ver su sección). Cuando una app cuenta distracciones, solo guarda el nombre de la app o la web y cuántas veces, como se explica abajo.
+<li>No guarda historial de navegación, títulos de ventana ni las teclas que pulsas en otras apps (en Windows, un informe de fallos que se queda en tu PC hasta que pop_OUT se vuelve a abrir puede contener el título de una ventana: ver su sección). Cuando una app cuenta distracciones, solo guarda el nombre de la app o la web y cuántas veces, como se explica abajo.
 </li>
 <li>Cada app guarda tus ajustes y algunas cifras de foco en tu dispositivo. La sesión en curso se borra al terminar (la extensión del navegador guarda una terminada, sin las webs que visitaste, hasta que empiezas otra o reinicias el navegador).
 </li>
-<li>Al desinstalar se borra todo, salvo en Windows y Linux, donde la carpeta de datos puede quedarse (ver <a href="#borrar-tus-datos">Borrar tus datos</a>).
+<li>Al desinstalar se borra todo, salvo en Windows, Linux y macOS, donde la carpeta de datos puede quedarse (ver <a href="#borrar-tus-datos">Borrar tus datos</a>).
 </li></ul>
 <h3 id="qué-lee-guarda-y-borra-cada-app">Qué lee, guarda y borra cada app</h3>
 <h4 id="extensión-del-navegador-chrome-edge-brave-firefox">Extensión del navegador (Chrome, Edge, Brave, Firefox)</h4>
@@ -340,7 +385,7 @@
 </li>
 <li>solo mientras el Bloqueo de red está activo, una nota de lo que está bloqueado (<code>shield_receipt.json</code>); y, mientras Windows muestra la petición de administrador para activarlo, la lista que se aplica (<code>shield_pending_plan.json</code>), que se borra justo después (si pop_OUT se cierra durante esa petición, se borra la próxima vez que se abre pop_OUT).
 </li></ul>
-<p>Microsoft Edge WebView2, que dibuja la ventana de la app, guarda sus propios archivos de trabajo en <code>%LOCALAPPDATA%\io.github.adnanbkz.popout</code>. Si una parte falla y se cierra, escribe ahí un informe de fallos con una copia de parte de su memoria. En esa copia pueden estar tu tarea y cosas que pop_OUT nunca guarda, como el título de una ventana o por qué dejaste una sesión. Ese informe no se envía a nadie, y <strong>Borrar mi diario</strong> no lo borra: se borra al borrar esa carpeta.</p>
+<p>Microsoft Edge WebView2, que dibuja la ventana de la app, guarda sus propios archivos de trabajo en <code>%LOCALAPPDATA%\io.github.adnanbkz.popout</code>. Si una parte falla y se cierra, escribe ahí un informe de fallos con una copia de parte de su memoria. En esa copia pueden estar tu tarea y cosas que pop_OUT nunca guarda, como el título de una ventana o por qué dejaste una sesión. Ese informe no se envía a nadie. pop_OUT borra estos informes cada vez que se abre, y <strong>Borrar mi diario</strong> también los borra. Si Windows no le deja borrar alguno, porque otro programa lo está usando, se borra la próxima vez.</p>
 </li>
 <li><strong>Durante cuánto tiempo:</strong> las estadísticas cubren los últimos 60 días en los que te concentraste; los días más antiguos se borran. <code>session.json</code> se borra al terminar la sesión. Si pop_OUT se vuelve a abrir más de una hora después de guardar la sesión por última vez, la sesión se suma a tus estadísticas y el archivo se borra. Un <code>session.json</code> sobrante sin nada que retomar (una sesión ya sumada o una terminada) se borra al abrir pop_OUT. La nota del bloqueo se borra al quitar el bloqueo. <code>state.json.bak</code> se reemplaza en cada guardado que encuentra un <code>state.json</code> legible. Un archivo dañado apartado se queda hasta que uses <strong>Borrar mi diario</strong> o lo borres tú. Si guardar <code>state.json</code>, <code>session.json</code> o la nota del bloqueo (<code>shield_receipt.json</code>) falla o se interrumpe, su archivo temporal (<code>….tmp</code>) se borra al momento, o la próxima vez que se abre pop_OUT.
 </li>
@@ -350,11 +395,11 @@
 </li>
 <li><strong>Permisos y cambios en tu PC, todos opcionales:</strong>
 <ul>
-<li><em>Escudo instantáneo</em> (activado por defecto; elige <em>Solo avisos</em> en Perfiles para quitarlo): durante una sesión, si abres una app o una web de la lista <em>Bloqueadas</em> de tu perfil, pop_OUT minimiza esa ventana, o le pide a la app que se cierre si activaste <em>Cerrar apps al bloquear</em> (un navegador solo se minimiza), y vuelve a poner delante tu ventana de trabajo.
+<li><em>Apartarla</em> (activado por defecto; elige <em>Solo avisar</em> en Ajustes para quitarlo): durante una sesión, si abres una app o una web que tu perfil tiene como distracción, pop_OUT minimiza esa ventana, o le pide a la app que se cierre si activaste <em>Cerrar la app en vez de minimizarla</em> (un navegador solo se minimiza), y vuelve a poner delante tu ventana de trabajo.
 </li>
 <li><em>Cortarle también la red</em> (en Ajustes): con tu permiso de administrador añade líneas temporales al archivo <em>hosts</em> de Windows y reglas al cortafuegos para bloquear las webs y direcciones que elegiste. Mientras están activas, se guarda una copia de tu archivo hosts anterior junto a él (<code>hosts.pop_out.bak</code>), que se borra con ellas; si falla la escritura del archivo hosts, esa copia se borra si el archivo hosts no cambió, y se guarda para que puedas restaurarlo si cambió. pop_OUT las quita al terminar la sesión o al salir, y <strong>Quitar el bloqueo</strong> (en la ventana) o <strong>Quitar el bloqueo de red</strong> (en el menú de la bandeja) las quita en cualquier momento. Si pop_OUT se cierra de forma inesperada o el PC se reinicia, las quita la próxima vez que se abre, salvo que retome esa misma sesión, que mantiene el bloqueo hasta que termina. Desinstalar, o ejecutar el <code>.exe</code> de pop_OUT con <code>--clear-shield</code> (<code>pop-out-windows.exe --clear-shield</code> si está instalado), también las quita.
 </li>
-<li><em>Iniciar pop_OUT automáticamente con Windows</em>: añade un valor <code>pop_OUT</code> en <code>HKCU\Software\Microsoft\Windows\CurrentVersion\Run</code>; pop_OUT arranca entonces en la bandeja.
+<li><em>Arrancar con Windows</em>: añade un valor <code>pop_OUT</code> en <code>HKCU\Software\Microsoft\Windows\CurrentVersion\Run</code>; pop_OUT arranca entonces en la bandeja.
 </li>
 <li><em>Atajos de teclado</em> (desactivados por defecto): se registran con <code>RegisterHotKey</code> de Windows, así que pop_OUT solo sabe que se pulsó una de sus propias combinaciones, nunca otras teclas.
 </li>
@@ -362,34 +407,79 @@
 </li></ul>
 </li></ul>
 <h4 id="linux-1">Linux</h4>
+<p>Aquí se habla de la versión 0.4.0 y las siguientes. La 0.3.0 era otra app, que leía y guardaba menos: ver <a href="https://github.com/adnanbkz/pop_OUT/blob/v0.3.0/docs/PRIVACY.md#linux-1">la política de la versión 0.3.0</a>.</p>
 <ul>
 <li><strong>Lee:</strong>
 <ul>
-<li>el ID de app (Wayland) o la clase de ventana (X11) de la ventana activa y de tus otras ventanas abiertas, para que el selector de apps te las ofrezca. La lista de ventanas abiertas solo se muestra, nunca se guarda;
+<li>la app que está delante (el nombre que se da ella misma o, si no dice nada, el de su programa) y el título de su ventana, solo en memoria. El título le dice qué web está abierta en una pestaña. Tu escritorio tiene que permitirlo: X11 lo hace, y también algunos escritorios Wayland, como Sway o labwc. GNOME y KDE en Wayland no; ahí pop_OUT no sabe nada de tus apps, te lo dice y es un temporizador que pausas y reanudas tú;
 </li>
-<li>en X11, el ID de proceso de la ventana activa, solo para reconocer la ventana de pop_OUT;
+<li>si estás inactivo; si la pantalla está bloqueada; y cuándo el ordenador entra en suspensión o se reactiva, o cierras la sesión del ordenador. Tu escritorio le dice cuánto hace que usaste el teclado o el ratón, nunca qué tecla;
 </li>
-<li>los nombres e iconos de las apps instaladas, de sus archivos <code>.desktop</code> locales;
+<li>si una ventana ocupa toda la pantalla o tu escritorio está en <em>no molestar</em>, para que las buenas noticias esperen;
 </li>
-<li>si estás ausente (sin usar teclado ni ratón durante el tiempo que elegiste), si la pantalla está bloqueada y cuándo el ordenador sale de la suspensión.
+<li>cuando abres Perfiles, las apps que están abiertas en ese momento (nombres y títulos de ventana), para mostrarlas en el selector de apps. Esa lista no se guarda.
 </li></ul>
-<p>En Wayland el compositor también envía los títulos de las ventanas; pop_OUT los descarta sin leerlos. Nunca lee direcciones ni lo que escribes.</p>
 </li>
-<li><strong>Guarda,</strong> en tres archivos pequeños de <code>~/.local/share/io.github.adnanbkz.popout</code> (o dentro de <code>$XDG_DATA_HOME</code> si lo has definido) que solo tu cuenta de usuario puede leer:
+<li><strong>Guarda,</strong> en <code>~/.local/share/io.github.adnanbkz.popout</code> (o dentro de <code>$XDG_DATA_HOME</code>, si lo has definido), lo mismo que en Windows, salvo lo del bloqueo de red, que no tiene. Solo tu cuenta de usuario puede abrir estos archivos:
 <ul>
-<li><code>settings.json</code>: ajustes (idioma, duración, espera antes del aviso, recordatorios, tiempo de ausencia), tus perfiles con sus listas de apps y el perfil que usaste la última vez;
+<li><code>state.json</code>: ajustes, perfiles, mascotas (con las imágenes importadas), tus últimas cinco tareas, tu lista del día y las estadísticas diarias de foco, con lo mismo que lleva cada cosa en Windows. Los títulos de ventanas y pestañas nunca se guardan;
 </li>
-<li><code>session.json</code>: la sesión en curso: tarea, su duración y el tiempo restante, su lista de apps, cuántas veces te distrajiste y tu racha de foco más larga, para no perderla al cerrar la app;
+<li><code>state.json.bak</code>, una copia de ese archivo tal como estaba antes del último guardado, y, si <code>state.json</code> se daña, ese archivo apartado (<code>state.corrupt-….json</code>);
 </li>
-<li><code>today.json</code>: la fecha de hoy y tus minutos de foco de hoy, nada de días anteriores.
+<li><code>session.json</code>: la sesión en curso.
 </li></ul>
-<p>WebKitGTK, que dibuja la ventana de la app, guarda sus propios archivos de trabajo en la misma carpeta. Si una versión anterior de pop_OUT guardaba tus datos en el almacenamiento de WebKitGTK, se pasan a estos archivos, y la copia antigua se borra la próxima vez que se abre pop_OUT.</p>
+<p>WebKitGTK, que dibuja la ventana de la app, guarda sus propios archivos de trabajo en la misma carpeta. Un archivo vacío de esa carpeta, <code>open.lock</code>, le sirve a pop_OUT para saber que ya está abierto.</p>
+<p>Si tenías la versión 0.3.0, la primera vez que se abre la nueva pasa a estos archivos tus ajustes, tus perfiles, los minutos de hoy y la sesión en curso, y borra los antiguos (<code>settings.json</code> y <code>today.json</code>). Si uno está dañado, o aparece cuando esta versión ya ha guardado algo, se aparta igual que un <code>state.json</code> dañado.</p>
 </li>
-<li><strong>Durante cuánto tiempo:</strong> <code>session.json</code> se borra en cuanto termina la sesión (al acabarse el tiempo o al elegir <strong>Nueva sesión</strong>). Cada guardado sustituye el archivo entero y no guarda copias de seguridad, así que un perfil borrado no deja ninguna copia. <code>today.json</code> solo guarda el total de hoy: a medianoche pop_OUT lo borra, sea cual sea la pantalla que muestre (si el ordenador está en suspensión, en cuanto se reactiva), o la próxima vez que abras pop_OUT si estaba cerrado.
+<li><strong>Durante cuánto tiempo:</strong> lo mismo que en Windows. Las estadísticas cubren los últimos 60 días en los que te concentraste, y una tarea hecha se va a los 7 días. <code>session.json</code> se borra al terminar la sesión o, si pop_OUT se vuelve a abrir más de una hora después de guardarla por última vez, en cuanto se suma a tus estadísticas. <code>state.json.bak</code> se reemplaza en cada guardado, y un archivo dañado apartado se queda hasta que uses <strong>Borrar mi diario</strong> o lo borres tú.
 </li>
-<li><strong>Para borrarlo:</strong> la carpeta puede quedarse tras desinstalar: ver <a href="#borrar-tus-datos">Borrar tus datos</a>.
+<li><strong>Nunca se guarda:</strong> el motivo que eliges al dejar una sesión antes de tiempo.
 </li>
-<li><strong>Permisos:</strong> no necesita permisos especiales. Pide a tu escritorio, solo en tu ordenador, la ventana activa y las abiertas (Wayland o X11) y cuánto tiempo llevas inactivo, y usa los buses D-Bus locales para mostrar notificaciones, mantener una sola copia abierta y saber cuándo se bloquea la pantalla o el ordenador sale de la suspensión.
+<li><strong>Para borrarlo:</strong> Diario → <strong>Borrar mi diario</strong>, Mascotas → <strong>Quitar</strong> y Perfiles → <strong>Borrar perfil</strong> borran lo mismo que en Windows, al momento, tanto de <code>state.json</code> como de <code>state.json.bak</code>. Al desinstalar, la carpeta se queda: ver <a href="#borrar-tus-datos">Borrar tus datos</a>.
+</li>
+<li><strong>Permisos y cambios en tu ordenador:</strong> nunca pide permisos de administrador. Lo que necesita se lo pregunta a tu propio escritorio, por conexiones que no salen de tu ordenador (X11 o Wayland, y los buses de mensajes D-Bus). Todo esto es opcional, y cada cosa solo está si tu escritorio la permite:
+<ul>
+<li><em>Apartarla</em> (activado por defecto; elige <em>Solo avisar</em> en Ajustes para quitarlo): durante una sesión, si abres algo que tu perfil tiene como distracción, pop_OUT minimiza esa ventana, o le pide a la app que se cierre si activaste <em>Cerrar la app en vez de minimizarla</em> (un navegador solo se minimiza), y vuelve a poner delante tu ventana de trabajo.
+</li>
+<li><em>Arrancar con el ordenador</em>: crea el archivo <code>~/.config/autostart/io.github.adnanbkz.popout.desktop</code> (o dentro de <code>$XDG_CONFIG_HOME</code>), y lo borra cuando lo desactivas.
+</li>
+<li><em>Atajos de teclado</em> (desactivados por defecto, solo en X11): pop_OUT solo sabe que se pulsó una de sus propias combinaciones, nunca otras teclas.
+</li>
+<li><em>Notificaciones</em>: cuando la mascota está escondida o tu escritorio no la deja flotar, los avisos y las buenas noticias llegan como notificaciones, y un aviso puede nombrar la página en la que estás. pop_OUT las quita en los mismos momentos que en Windows: un aviso, como mucho a los 10 minutos; las demás, como mucho a la hora; y todas al cerrarse. Si se cierra de forma inesperada, se quedan hasta que las quitéis tú o tu escritorio.
+</li></ul>
+</li></ul>
+<h4 id="macos-1">macOS</h4>
+<ul>
+<li><strong>Lee:</strong>
+<ul>
+<li>la app que está delante (su nombre y su identificador, como <code>com.apple.Safari</code>), solo en memoria. Nunca lee los títulos de las ventanas, así que para ella un navegador es una sola app, muestre la página que muestre;
+</li>
+<li>si estás inactivo; si la pantalla está bloqueada o con el salvapantallas; y cuándo el Mac entra en reposo o se reactiva, o cierras la sesión del ordenador. macOS le dice cuánto hace que usaste el teclado o el ratón, nunca qué tecla. Mientras una sesión está inactiva también se entera de que se usa el ratón (sí o no: sin posición), y pregunta cada medio minuto cuánto hace que se pulsó la última tecla;
+</li>
+<li>si la app que está delante ocupa toda la pantalla y no deja que se apague, como una película o una presentación, para que las buenas noticias esperen;
+</li>
+<li>cuando abres Perfiles, los nombres de las apps que están abiertas en ese momento, para mostrarlas en el selector de apps. Esa lista no se guarda.
+</li></ul>
+</li>
+<li><strong>Guarda,</strong> en <code>~/Library/Application Support/io.github.adnanbkz.popout</code>, los mismos archivos que en Linux, con lo mismo dentro: <code>state.json</code>, <code>state.json.bak</code>, <code>session.json</code> y, si el archivo principal se daña, <code>state.corrupt-….json</code>. Solo tu cuenta de usuario puede abrirlos.
+<p>macOS, cuyo WebKit dibuja la ventana de la app, guarda sus propios archivos de trabajo con el mismo nombre en <code>~/Library/WebKit</code>, <code>~/Library/Caches</code> y <code>~/Library/Preferences</code>. Mientras pop_OUT está abierto hay además un archivo vacío en <code>/tmp</code>, para que una segunda copia se dé cuenta.</p>
+</li>
+<li><strong>Durante cuánto tiempo:</strong> lo mismo que en Linux.
+</li>
+<li><strong>Nunca se guarda:</strong> el motivo que eliges al dejar una sesión antes de tiempo.
+</li>
+<li><strong>Para borrarlo:</strong> Diario → <strong>Borrar mi diario</strong>, Mascotas → <strong>Quitar</strong> y Perfiles → <strong>Borrar perfil</strong> borran lo mismo que en Windows y Linux, al momento, tanto de <code>state.json</code> como de <code>state.json.bak</code>. Al mover la app a la Papelera, la carpeta se queda: ver <a href="#borrar-tus-datos">Borrar tus datos</a>.
+</li>
+<li><strong>Permisos y cambios en tu Mac:</strong> nunca pide permisos de administrador, ni el de <em>Accesibilidad</em>, ni el de <em>Grabación de pantalla</em>, y no tiene el bloqueo de red. Todo esto es opcional:
+<ul>
+<li><em>Apartarla</em> (activado por defecto; elige <em>Solo avisar</em> en Ajustes para quitarlo): durante una sesión, si abres una app que tu perfil tiene como distracción, pop_OUT la oculta, o le pide que se cierre si activaste <em>Cerrar la app en vez de ocultarla</em> (un navegador solo se oculta), y vuelve a poner delante tu app de trabajo.
+</li>
+<li><em>Arrancar con el ordenador</em>: crea el archivo <code>~/Library/LaunchAgents/io.github.adnanbkz.popout.plist</code>, y lo borra cuando lo desactivas.
+</li>
+<li><em>Atajos de teclado</em> (desactivados por defecto): pop_OUT solo sabe que se pulsó una de sus propias combinaciones, nunca otras teclas.
+</li>
+<li><em>Notificaciones</em>: con la mascota escondida, macOS te pide permiso la primera vez que hay algo que decir; si dices que no, sale la mascota en su lugar. Un aviso puede nombrar la app en la que estás. pop_OUT las quita igual que en Linux y, si se cerró de forma inesperada, la próxima vez que se abre.
+</li></ul>
 </li></ul>
 <h4 id="android-aún-no-está-en-google-play">Android <em>(aún no está en Google Play)</em></h4>
 <ul>
@@ -475,10 +565,10 @@
 </li>
 <li><strong>Instalador de Windows.</strong> Si tu PC no tiene Microsoft Edge WebView2, el instalador lo descarga de Microsoft. La app nunca se conecta a internet, y arranca WebView2 con la red cerrada y sin enviar informes de fallos, que se quedan en tu PC: por su cuenta, WebView2 pide a Microsoft su configuración y sus actualizaciones, y le envía un informe cuando falla.
 </li>
-<li><strong>Tu sistema.</strong> Las notificaciones las muestra tu sistema operativo, que puede guardarlas en su lista de notificaciones. Las copias de seguridad que hagas de tu dispositivo (por ejemplo, la copia de tu iPhone en iCloud o una herramienta de copias en tu ordenador) pueden incluir los archivos de pop_OUT, como los de cualquier app. Si el propio pop_OUT falla o deja de responder, Windows puede enviar a Microsoft su propio informe de errores, como con cualquier app: el nombre y la versión del programa y, si Windows está configurado para enviar datos de diagnóstico opcionales, también parte de la memoria del programa, donde pueden estar tu tarea o el título de una ventana.
+<li><strong>Tu sistema.</strong> Las notificaciones las muestra tu sistema operativo, que puede guardarlas en su lista de notificaciones. Las copias de seguridad que hagas de tu dispositivo (por ejemplo, la copia de tu iPhone en iCloud o una herramienta de copias en tu ordenador) pueden incluir los archivos de pop_OUT, como los de cualquier app. Si el propio pop_OUT falla o deja de responder, Windows puede enviar a Microsoft su propio informe de errores, como con cualquier app: el nombre y la versión del programa y, si Windows está configurado para enviar datos de diagnóstico opcionales, también parte de la memoria del programa, donde pueden estar tu tarea o el título de una ventana. macOS puede enviar a Apple los detalles del fallo, solo con tu permiso (<em>Compartir análisis del Mac</em>, en Ajustes del Sistema). En Linux depende del tuyo: muchos guardan en tu ordenador una copia de la memoria de un programa que falla, donde también pueden estar tu tarea o el título de una ventana. Donde lo hace systemd, la copia se borra a los pocos días, o a las dos semanas en sus versiones más nuevas; Ubuntu te pregunta antes de enviar su informe, salvo que hayas elegido otra cosa en sus ajustes.
 </li></ul>
 <h3 id="borrar-tus-datos">Borrar tus datos</h3>
-<p>En el navegador, en Android y en iOS, al desinstalar pop_OUT se borra todo lo que guardó. En Windows y Linux la carpeta de datos puede quedarse tras desinstalar. En Windows, el desinstalador del <code>.exe</code> de instalación la borra si marcas <em>Eliminar los datos de aplicación</em>; el <code>.msi</code> no tiene esa opción. Para quitarla tú, borra las carpetas <code>io.github.adnanbkz.popout</code> de <code>%APPDATA%</code> y <code>%LOCALAPPDATA%</code> en Windows, o de <code>~/.local/share</code> (o de <code>$XDG_DATA_HOME</code>, si lo has definido) en Linux. Si usaste el <code>.msi</code> o el <code>.exe</code> portable y activaste <em>Iniciar pop_OUT automáticamente con Windows</em>, desactívalo antes de desinstalar o borrar la app, o borra después el valor <code>pop_OUT</code> en <code>HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run</code>. La sección de cada app explica además qué puedes borrar desde dentro de la app.</p>
+<p>En el navegador, en Android y en iOS, al desinstalar pop_OUT se borra todo lo que guardó. En Windows, Linux y macOS la carpeta de datos puede quedarse tras desinstalar. En Windows, el desinstalador del <code>.exe</code> de instalación la borra si marcas <em>Eliminar los datos de aplicación</em>; el <code>.msi</code> no tiene esa opción. Para quitarla tú, borra las carpetas <code>io.github.adnanbkz.popout</code>: en Windows, de <code>%APPDATA%</code> y <code>%LOCALAPPDATA%</code>; en Linux, de <code>~/.local/share</code> (o de <code>$XDG_DATA_HOME</code>, si lo has definido); en macOS, de <code>Application Support</code>, <code>WebKit</code> y <code>Caches</code> dentro de <code>~/Library</code>, y el archivo <code>io.github.adnanbkz.popout.plist</code> de <code>~/Library/Preferences</code>. Si usaste el <code>.msi</code> o el <code>.exe</code> portable y activaste <em>Arrancar con Windows</em>, desactívalo antes de desinstalar o borrar la app, o borra después el valor <code>pop_OUT</code> en <code>HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run</code>. En Linux y macOS, si activaste <em>Arrancar con el ordenador</em>, desactívalo antes de desinstalar, o borra después el archivo que nombra su sección de arriba. La sección de cada app explica además qué puedes borrar desde dentro de la app.</p>
 <h3 id="menores">Menores</h3>
 <p>pop_OUT no recoge datos personales de nadie, incluidos menores.</p>
 <h3 id="cambios-y-contacto">Cambios y contacto</h3>

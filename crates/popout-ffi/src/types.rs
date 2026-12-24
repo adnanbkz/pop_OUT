@@ -200,15 +200,26 @@ impl Cross<types::Settings> for RuleSettings {
     }
 }
 
-record! {
-    /// What is in front. On a phone: the package name and the name of the app.
-    ActiveWindow = types::ActiveWindow {
-        process_name: String,
-        window_title: String,
-        /// pop_OUT itself.
-        is_self: bool,
-        /// Seconds since the person last touched anything.
-        idle_seconds: i64,
+/// What is in front. On a phone: the package name and the name of the app.
+#[derive(Clone, Debug, PartialEq, uniffi::Record)]
+pub struct ActiveWindow {
+    pub process_name: String,
+    pub window_title: String,
+    /// pop_OUT itself.
+    pub is_self: bool,
+    /// Seconds since the person last touched anything.
+    pub idle_seconds: i64,
+}
+impl Cross<types::ActiveWindow> for ActiveWindow {
+    fn cross(self) -> types::ActiveWindow {
+        types::ActiveWindow {
+            process_name: self.process_name,
+            window_title: self.window_title,
+            is_self: self.is_self,
+            idle_seconds: self.idle_seconds.cross(),
+            // Only computers differ in this. A phone gives its own verdict on what is in front.
+            sees: types::Sees::Titles,
+        }
     }
 }
 record! {

@@ -13,16 +13,18 @@ import { loadLines } from '../shared/brain.ts';
 import {
   closeOrHideWindow,
   exitReady,
-  getActiveWindow,
+  getPlatform,
   getShieldStatus,
-  getWindowsAutostart,
+  getAutostart,
   hideToTray,
+  isCompactWindow,
   isTauriEnv,
   launchedAtLogin,
   onActiveWindowChanged,
   onAppExiting,
   onOverlayAction,
   onPetMoved,
+  onPlatformChanged,
   onPowerResume,
   onPowerSuspend,
   onToastAction,
@@ -30,13 +32,15 @@ import {
   onUserReturned,
   setCompactWindowMode,
   setMinimizeToTrayPref,
-  setWindowsAutostart,
+  setAutostart,
   showMainWindow,
+  stayedHidden,
 } from '../shared/bridge.ts';
 import { debounce } from '../shared/debounce.ts';
 import { isRtl, type Key } from '../shared/i18n.ts';
 import { withCurrentPets } from '../shared/pets.ts';
 import { fitPixels } from '../shared/pixel.ts';
+import { blockModeHere, can, onMac, setPlatform, type PlatformInfo } from '../shared/platform.ts';
 import { forgetSavePending, loadActiveSession, loadPersistedState } from '../shared/storage.ts';
 import type { Session } from '../shared/types.ts';
 import { app, draw, drawWith, lang, persist, persistForgetting, resolvedTheme, running, say, setPetBook, tr, type View } from './app-state.ts';
@@ -48,6 +52,7 @@ import {
   act,
   actFromToast,
   applyHotkeys,
+  askWhatIsInFront,
   bankMinutes,
   bankSession,
   check,
@@ -56,6 +61,7 @@ import {
   saveCheckpoint,
   syncTray,
   userReturned,
+  windowCameToFront,
   writeSession,
 } from './session.ts';
 import { removeShield, shieldInUse, shieldMessage, turnOnShield, whenShieldChanges } from './shield.ts';
@@ -85,8 +91,19 @@ async function setCompact(on: boolean): Promise<void> {
   draw();
 }
 
+/** The buttons a window has, in the place and the order people know from the rest of their windows. */
+function windowButtons(): HTMLElement {
+  const hide: Key = can().tray ? 'winTray' : 'winMinimize';
+  const all = [
+    h('button', { 'aria-label': tr('winSmall'), title: tr('winSmall'), 'data-k': 'win-', onclick: () => void setCompact(true) }, icon('small')),
+    h('button', { 'aria-label': tr(hide), title: tr(hide), 'data-k': 'win_', onclick: () => void hideToTray() }, icon('minus')),
+    h('button', { 'aria-label': tr('winClose'), title: tr('winClose'), 'data-k': 'winx', onclick: () => void closeOrHideWindow() }, icon('close')),
+  ];
+  return h('div.wins', {}, onMac() ? all.reverse() : all);
+}
+
 function bar(): HTMLElement[] {
-  return [
+  const parts = [
     h('span.logo', { 'data-tauri-drag-region': '' }, 'pop', h('b', {}, '_'), 'OUT'),
     h(
       'nav.tabs',
@@ -100,14 +117,8 @@ function bar(): HTMLElement[] {
         ),
       ),
     ),
-    h(
-      'div.wins',
-      {},
-      h('button', { 'aria-label': tr('winSmall'), title: tr('winSmall'), 'data-k': 'win-', onclick: () => void setCompact(true) }, icon('small')),
-      h('button', { 'aria-label': tr('winTray'), title: tr('winTray'), 'data-k': 'win_', onclick: () => void hideToTray() }, icon('minus')),
-      h('button', { 'aria-label': tr('winClose'), title: tr('winClose'), 'data-k': 'winx', onclick: () => void closeOrHideWindow() }, icon('close')),
-    ),
   ];
+  return onMac() ? [windowButtons(), ...parts] : [...parts, windowButtons()];
 }
 
 // ---------- What needs to be read ----------
@@ -237,14 +248,19 @@ function listen(): void {
   window.addEventListener('blur', onAttention);
   window.addEventListener('focus', onAttention);
   document.addEventListener('keydown', (e) => {
-    if (!e.ctrlKey || e.altKey) return;
+    if (!(e.ctrlKey || (onMac() && e.metaKey)) || e.altKey) return;
     if (e.key >= '1' && e.key <= '5') {
       e.preventDefault();
       open(TABS[Number(e.key) - 1].view);
-    } else if (e.key.toLowerCase() === 'm') {
+    } else if (e.key.toLowerCase() === 'm' && e.ctrlKey) {
+      // Not Cmd+M: on a Mac that minimizes any window.
       e.preventDefault();
       void setCompact(!app.compact);
     }
+  });
+  document.addEventListener('contextmenu', (e) => {
+    // The browser's menu ("Back", "Reload", "Print"...) has no place in an app. It stays where one can paste.
+    if (!(e.target as Element).closest('input')) e.preventDefault();
   });
   window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => {
     if (app.state.settings.theme !== 'auto') return;
@@ -261,11 +277,27 @@ function listen(): void {
 /** The pet was dragged: its new place is saved once, when it has stopped moving. */
 const savePosition = debounce(() => persist(), 500);
 
-async function listenToWindows(): Promise<void> {
-  await onActiveWindowChanged((win) => {
-    app.latestWindow = win;
-    if (running()) void check(true);
+/** What can be done here, as the system says it now. */
+function canDo(info: PlatformInfo | null): void {
+  const late = info?.hotkeys && !can().hotkeys;
+  setPlatform(info);
+  // Until now this desktop could have none.
+  if (late && app.state.settings.hotkeys !== 'off') void applyHotkeys();
+}
+
+async function listenToSystem(): Promise<void> {
+  await onPlatformChanged((info) => {
+    if (info.petFailed && !can().petFailed) app.notice = { key: 'petFailed' };
+    canDo(info);
+    draw();
+    syncPet(true);
+    syncTray(true);
+    if (running()) void check(false, true);
   });
+  // What changed since the first question, with nobody listening yet: a Linux desktop answers little by
+  // little while it starts. Nothing is drawn yet, so it is enough to know it.
+  canDo(await getPlatform());
+  await onActiveWindowChanged(windowCameToFront);
   await onTrayCommand((cmd) => act(cmd));
   await onToastAction((action) => actFromToast(action));
   await onPetMoved((pos) => {
@@ -290,7 +322,7 @@ async function listenToWindows(): Promise<void> {
     await bankMinutes();
     // A deletion that could not be saved: one more try, or the next start would load it again.
     if (forgetSavePending()) await persist().catch(() => {});
-    // A nudge notification can name a page: none stays behind in Windows.
+    // A nudge notification can name a page: none stays behind in the system's list.
     await clearToasts();
     await exitReady();
   });
@@ -346,6 +378,7 @@ async function startRules(): Promise<void> {
 
 async function init(): Promise<void> {
   fitPixels();
+  setPlatform(await getPlatform());
   try {
     await startRules();
   } catch (error) {
@@ -361,6 +394,7 @@ async function init(): Promise<void> {
   await loadLines(lang()).catch(() => {});
   if (loaded.recovery) app.notice = { key: loaded.recovery === 'reset' ? 'stateReset' : 'stateRestored' };
   app.shield = await getShieldStatus();
+  app.compact = await isCompactWindow();
 
   await scrubOldHistory();
   await pickUpSession();
@@ -380,12 +414,14 @@ async function init(): Promise<void> {
   whenShieldChanges(() => saveCheckpoint(true));
   await onOverlayAction(({ action, target }) => (action === 'ready' ? sendPetAgain() : act(action, target)));
   if (isTauriEnv()) {
-    state.settings.launchAtStartup = await getWindowsAutostart();
-    // Written again so it has --autostart (older versions left it out) and the .exe of today.
-    if (state.settings.launchAtStartup) void setWindowsAutostart(true);
+    state.settings.launchAtStartup = await getAutostart();
+    // Written again so it has --autostart (older versions left it out) and the program of today. Not on
+    // Linux: there it is a file the person may have changed (to start later, say), it was never without
+    // the word, and Rust puts right the one whose program is gone.
+    if (state.settings.launchAtStartup && can().system !== 'linux') void setAutostart(true);
     await setMinimizeToTrayPref(state.settings.minimizeToTray);
-    if (state.settings.hotkeys !== 'off') void applyHotkeys();
-    await listenToWindows();
+    if (can().hotkeys && state.settings.hotkeys !== 'off') void applyHotkeys();
+    await listenToSystem();
   } else {
     await import('./preview.ts').then((m) => m.startPreview());
   }
@@ -402,7 +438,7 @@ async function init(): Promise<void> {
 
   if (running()) {
     playAmbient();
-    if (isTauriEnv()) app.latestWindow = await getActiveWindow().catch(() => null);
+    if (isTauriEnv()) await askWhatIsInFront();
     await check(true);
     syncTray(true);
   }
@@ -417,12 +453,12 @@ async function blockAgainOrSayHello(): Promise<void> {
   const { session, state } = app;
   const { settings } = state;
   const preset = session ? (settings.presets.find((p) => p.id === session.presetId) ?? session.presetSnapshot) : undefined;
-  const plan = restoredSessionShieldPlan(session, settings.blockMode, app.shield.osActive, preset, Date.now());
+  const plan = restoredSessionShieldPlan(session, blockModeHere(settings.blockMode), app.shield.osActive, preset, Date.now());
   const atLogin = await launchedAtLogin();
   if (plan) {
     if (app.notice?.key === 'sessionRestored') say({ key: 'sessionRestoredBlock' });
-    // Started with Windows, the window is in the tray and the question would come out of nowhere.
-    if (atLogin) await showMainWindow();
+    // With the window in the tray, the question would come out of nowhere.
+    if (await stayedHidden()) await showMainWindow();
     void turnOnShield(plan);
   } else if (atLogin && !state.trayHelloShown && (await speak({ kind: 'trayHello' }))) {
     // Only now: a hello that could not be shown is for the next time.

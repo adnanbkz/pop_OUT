@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { REPO_ROOT } from './helpers.mjs';
 
 const read = (path) => readFileSync(join(REPO_ROOT, path), 'utf8');
-// The site shows only major.minor: 0.3.0 -> "v0.3".
+// The site shows only major.minor: 0.4.0 -> "v0.4".
 const appVersion = JSON.parse(read('extension/package.json')).version;
 const shown = `v${appVersion.split('.').slice(0, 2).join('.')}`;
 

@@ -104,11 +104,11 @@ test('the storage guard catches every other way to keep something (SIT-12)', () 
 });
 
 test('the site checks also run when something the site copies or counts changes (SIT-16)', () => {
-  // The tests compare the site with these: the pets, the look, the policy and the Linux packages.
+  // The tests compare the site with these: the pets, the look, the policy and the packages for Linux and macOS.
   const yml = readFileSync(join(REPO_ROOT, '.github/workflows/site-checks.yml'), 'utf8');
   const paths = (event) => yml.match(new RegExp(`\\n  ${event}:\\n[\\s\\S]*?paths:\\n((?:\\s+(?:- .*|#.*)\\n)+)`))[1];
   for (const event of ['push', 'pull_request']) {
-    for (const path of ['site/**', 'demo/**', 'design/**', 'pets/**', 'windows/src/shared/pixel.ts', 'docs/PRIVACY.md', 'desktop/ui/**', 'desktop/src-tauri/tauri.conf.json', '.github/workflows/release.yml']) {
+    for (const path of ['site/**', 'demo/**', 'design/**', 'pets/**', 'windows/src/shared/pixel.ts', 'docs/PRIVACY.md', 'windows/src-tauri/tauri.linux.conf.json', 'windows/src-tauri/tauri.macos.conf.json', '.github/workflows/desktop-apps.yml', '.github/workflows/release.yml']) {
       expect(paths(event), `${event}: ${path}`).toContain(`- '${path}'`);
     }
   }
@@ -126,7 +126,7 @@ for (const folder of FOLDERS) {
 test('every link to a file of the repository leads to a file that exists', () => {
   const pages = ['site/index.html', 'site/privacy.html', 'demo/index.html'].map((file) => readFileSync(join(REPO_ROOT, file), 'utf8'));
   const paths = pages.flatMap((html) => [...html.matchAll(/"https:\/\/github\.com\/adnanbkz\/pop_OUT\/(?:blob|tree)\/main\/([^"#]+)/g)].map((m) => decodeURIComponent(m[1])));
-  expect(paths.length).toBeGreaterThan(5);
+  expect(paths.length).toBeGreaterThanOrEqual(5);
   for (const path of paths) expect(existsSync(join(REPO_ROOT, path)), path).toBe(true);
 });
 

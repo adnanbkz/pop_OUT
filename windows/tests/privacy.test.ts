@@ -1,18 +1,19 @@
 // pop_OUT promises that nothing leaves your computer. These tests keep that promise from being broken
-// by accident in the Windows app: a network call, a looser security policy, a new window permission,
-// an HTTP crate or an updater fails here.
+// by accident in the app for Windows, Linux and macOS: a network call, a looser security policy, a new
+// window permission, an HTTP crate or an updater fails here.
 //
 // If one fails, ask first whether the feature can work without it. If it really can't, add it to the
 // lists below with a reason, and update docs/PRIVACY.md. The lists are exact, so an entry nothing
 // needs any more fails too.
 //
 // The guards look for mistakes, not for someone hiding code on purpose ('htt' + 'ps://').
-// extension/ and desktop/ have a privacy test of their own: each app is built and tested by itself.
+// extension/ has a privacy test of its own: each app is built and tested by itself.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
+import { commonSettings, merge, ownSettings, settingsOf, SYSTEMS, type System } from './tauri-settings.ts';
 
 const app = fileURLToPath(new URL('../', import.meta.url));
 
@@ -41,7 +42,7 @@ const CSP: Record<string, string[]> = {
   'img-src': ["'self'", 'data:', 'blob:'],
   'font-src': ["'self'"], // the pixel fonts packaged with the app
   // The pets and what they say, packaged with the app, and Tauri's own channel between the window and the
-  // app's Rust part: a made-up address that WebView2 answers inside the app and never leaves it.
+  // app's Rust part: a made-up address that the web view answers inside the app and never leaves it.
   'connect-src': ["'self'", 'ipc:', 'http://ipc.localhost'],
 };
 
@@ -58,13 +59,14 @@ const WINDOW_PERMISSIONS = [
 ];
 
 const TAURI_PLUGINS: Record<string, string> = {
-  'tauri-plugin-single-instance': 'keeps one pop_OUT open at a time, with a local mutex and a window message',
+  'tauri-plugin-single-instance': 'keeps one pop_OUT open at a time, on this computer: a mutex and a window message (Windows), the session\'s message bus (Linux), a socket file (macOS)',
 };
 
 /**
  * HTTP crates that Cargo.lock lists, and the crates that bring them. Tauri only uses reqwest on Android
- * and iOS, but a lock file covers every system: none of these is compiled into the Windows app. Check with
- * `cargo tree --locked --target x86_64-pc-windows-msvc -i reqwest`, which must print nothing.
+ * and iOS, but a lock file covers every system: none of these is compiled into the app. Check with
+ * `cargo tree --locked --target <system> -i reqwest`, which must print nothing for x86_64-pc-windows-msvc,
+ * x86_64-unknown-linux-gnu and aarch64-apple-darwin.
  */
 const LOCKED_HTTP_CRATES: Record<string, string[]> = {
   reqwest: ['tauri'],
@@ -155,8 +157,8 @@ const WEBVIEW_ARGS = [
   '--edge-webview-disable-crash-reporting=1',
 ].join(' ');
 
-/** What tauri.conf.json opens up beyond today's settings. */
-function configProblems(conf: any): string[] {
+/** What the settings of a system open up beyond today's. */
+function configProblems(conf: any, system: System): string[] {
   const problems: string[] = [];
   const csp = parseCsp(conf.app?.security?.csp ?? '');
   for (const name of new Set([...Object.keys(CSP), ...Object.keys(csp)])) {
@@ -178,9 +180,22 @@ function configProblems(conf: any): string[] {
   // The one download there is, and the installer makes it, not the app: a PC without Microsoft's WebView2,
   // which draws the window, gets it from Microsoft. docs/PRIVACY.md says so.
   const webview = conf.bundle?.windows?.webviewInstallMode;
-  if (JSON.stringify(webview) !== '{"type":"downloadBootstrapper"}') problems.push('bundle.windows.webviewInstallMode');
+  if (system === 'windows' && JSON.stringify(webview) !== '{"type":"downloadBootstrapper"}') problems.push('bundle.windows.webviewInstallMode');
+  // Linux packages can carry scripts that run as administrator. There is nothing for them to do.
+  for (const [kind, linux] of Object.entries<any>(conf.bundle?.linux ?? {})) {
+    for (const key of Object.keys(linux ?? {})) if (/Script$/.test(key)) problems.push(`bundle.linux.${kind}.${key}`);
+  }
+  // This one lets the window load a site without encryption on a Mac.
+  if (conf.bundle?.macOS?.exceptionDomain) problems.push('bundle.macOS.exceptionDomain');
   return problems;
 }
+
+/**
+ * What a system may have for itself: how it is packaged, and the name of the program. The windows, the
+ * policy and the permissions are the same everywhere, so they stay in tauri.conf.json.
+ */
+const OWN_SETTINGS = ['$schema', 'bundle', 'mainBinaryName'];
+const ownProblems = (own: object) => Object.keys(own).filter((key) => !OWN_SETTINGS.includes(key));
 
 /** What a capability file allows beyond the list above, or no longer asks for. */
 function capabilityProblems(capability: any): string[] {
@@ -197,6 +212,9 @@ function capabilityProblems(capability: any): string[] {
 /** HTTP, WebSocket and mail clients, TLS libraries, and the telemetry services with a crate of their own. */
 const NETWORK_CRATE =
   /^(?:reqwest|hyper|hyper-util|ureq|curl|curl-sys|isahc|surf|attohttpc|minreq|awc|h2|h3|quinn|tungstenite|tokio-tungstenite|async-tungstenite|websocket|ws|lettre|rustls|native-tls|openssl|openssl-sys|schannel|libp2p|sentry|posthog-rs|opentelemetry-otlp|self_update)$/;
+
+/** The network libraries of Linux desktops and macOS. The web view brings its own, so only our tables are looked at. */
+const SYSTEM_NETWORK_CRATE = /^(?:soup\d?(?:-sys)?|gio-sys|objc2-(?:network|cf-network))$/;
 
 /** Crates named in any dependency table of a Cargo.toml, with the text of their entry. */
 function directCrates(toml: string): { name: string; entry: string }[] {
@@ -215,10 +233,12 @@ function directCrates(toml: string): { name: string; entry: string }[] {
 
 function cargoProblems(toml: string): string[] {
   return directCrates(toml).flatMap(({ name, entry }) => [
-    ...(NETWORK_CRATE.test(name) ? [`crate ${name}`] : []),
+    ...(NETWORK_CRATE.test(name) || SYSTEM_NETWORK_CRATE.test(name) ? [`crate ${name}`] : []),
     ...(name.startsWith('tauri-plugin-') && !(name in TAURI_PLUGINS) ? [`plugin ${name}`] : []),
     // Windows has HTTP and sockets built in; the Microsoft crates only offer them when asked.
     ...[...entry.matchAll(/"((?:Win32_)?(?:Networking|Web)(?:_\w+)?|Win32_System_Com_Urlmon)"/g)].map((m) => `${name} feature ${m[1]}`),
+    // So does Apple's Foundation.
+    ...[...entry.matchAll(/"(NSURL(?:Session|Connection|Download|Protocol|Request|Response)\w*)"/g)].map((m) => `${name} feature ${m[1]}`),
     // These only set up HTTPS for Tauri's own HTTP client.
     ...(name === 'tauri' ? [...entry.matchAll(/"((?:native|rustls)-tls[\w-]*)"/g)].map((m) => `tauri feature ${m[1]}`) : []),
   ]);
@@ -240,9 +260,12 @@ function lockProblems(lock: string): string[] {
   return problems;
 }
 
-/** Sockets, Windows' own HTTP functions, download tools and web addresses in Rust code. */
+/**
+ * Sockets, the HTTP functions of Windows and macOS, download tools, message buses over the network and
+ * web addresses in Rust code.
+ */
 const RUST_NETWORK =
-  /\b(?:TcpStream|TcpListener|UdpSocket|ToSocketAddrs|WSAStartup|WinHttp\w*|Internet(?:Open|Connect|ReadFile)\w*|HttpOpenRequest\w*|URLDownloadToFile\w*)\b|"(?:curl|wget|bitsadmin|certutil|powershell|pwsh)(?:\.exe)?"|\b(?:https?|wss?|ftp):\/\/[^\s"]*/gi;
+  /\b(?:TcpStream|TcpListener|UdpSocket|ToSocketAddrs|WSAStartup|WinHttp\w*|Internet(?:Open|Connect|ReadFile)\w*|HttpOpenRequest\w*|URLDownloadToFile\w*|NSURL(?:Session|Connection|Download|Request)\w*|CFHTTP\w*|CFStreamCreatePair\w*|nw_connection\w*|tcp:host=)|"(?:curl|wget|nc|ncat|socat|ssh|scp|bitsadmin|certutil|powershell|pwsh)(?:\.exe)?"|\b(?:https?|wss?|ftp):\/\/[^\s"]*/gi;
 
 const rustNetworkUse = (code: string): string[] => [...code.replace(/^\s*\/\/.*$/gm, '').matchAll(RUST_NETWORK)].map((m) => m[0]);
 
@@ -296,9 +319,14 @@ test('only the listed npm packages ship inside the app', () => {
 });
 
 test('the web view refuses every web address, and there is no updater', () => {
-  assert.deepEqual(configProblems(JSON.parse(read('src-tauri/tauri.conf.json'))), []);
-  // Tauri merges tauri.windows.conf.json over this one, and reads other formats: they would need the same check.
-  assert.deepEqual(readdirSync(`${app}src-tauri`).filter((file) => /^tauri\..*(?:json5?|toml)$/i.test(file)), ['tauri.conf.json']);
+  // Tauri merges the settings of the system over tauri.conf.json, and reads other formats: they would need the same check.
+  const files = readdirSync(`${app}src-tauri`).filter((file) => /^tauri\..*(?:json5?|toml)$/i.test(file));
+  assert.deepEqual(files.sort(), ['tauri.conf.json', ...SYSTEMS.map((system) => `tauri.${system}.conf.json`)].sort());
+  for (const system of SYSTEMS) {
+    assert.deepEqual(ownProblems(ownSettings(system)), [], `tauri.${system}.conf.json`);
+    assert.deepEqual(configProblems(settingsOf(system), system), [], system);
+    assert.deepEqual(settingsOf(system).app, commonSettings().app, `${system}: the same windows and the same policy`);
+  }
 });
 
 test('the windows have exactly the listed Tauri permissions', () => {
@@ -317,6 +345,7 @@ test('no HTTP crate and no network plugin is built into the app', () => {
 
 test('the Rust code opens no connection, and neither do the installer scripts', () => {
   const shared = localCrates(read('src-tauri/Cargo.lock')).map((name) => `../crates/${name}`);
+  for (const name of ['popout-linux', 'popout-macos']) assert.ok(shared.includes(`../crates/${name}`), `the scan reads ${name}`);
   const rust = ['src-tauri', ...shared].flatMap((crate) => [
     ...filesIn(`${crate}/src`, /\.rs$/),
     ...readdirSync(`${app}${crate}`).filter((file) => file === 'build.rs').map((file) => `${crate}/${file}`),
@@ -386,10 +415,10 @@ test('the page guard catches remote scripts, styles, pictures and fonts', () => 
 });
 
 test('the settings guard catches a looser policy, a remote page and an updater', () => {
-  const change = (edit: (conf: any) => void) => {
-    const conf = JSON.parse(read('src-tauri/tauri.conf.json'));
+  const change = (edit: (conf: any) => void, system: System = 'windows') => {
+    const conf = settingsOf(system);
     edit(conf);
-    return configProblems(conf);
+    return configProblems(conf, system);
   };
   const withCsp = (from: string, to: string) => change((c) => (c.app.security.csp = c.app.security.csp.replace(from, to)));
   assert.deepEqual(withCsp('http://ipc.localhost', 'http://ipc.localhost https://example.com'), ["csp connect-src: 'self' ipc: http://ipc.localhost https://example.com"]);
@@ -404,6 +433,12 @@ test('the settings guard catches a looser policy, a remote page and an updater',
   assert.deepEqual(change((c) => delete c.app.windows[0].additionalBrowserArgs), ['window main: additionalBrowserArgs']);
   assert.deepEqual(change((c) => (c.plugins = { updater: { endpoints: ['https://example.com'] } })), ['plugins.updater']);
   assert.deepEqual(change((c) => (c.bundle.createUpdaterArtifacts = true)), ['bundle.createUpdaterArtifacts']);
+  assert.deepEqual(change((c) => (c.bundle.windows.webviewInstallMode = { type: 'skip' })), ['bundle.windows.webviewInstallMode']);
+  assert.deepEqual(change((c) => (c.bundle.linux = { deb: { postInstallScript: 'setup.sh' } }), 'linux'), ['bundle.linux.deb.postInstallScript']);
+  assert.deepEqual(change((c) => (c.bundle.macOS = { exceptionDomain: 'example.com' }), 'macos'), ['bundle.macOS.exceptionDomain']);
+  // A system can't have a policy or windows of its own, not even the same ones.
+  assert.deepEqual(ownProblems({ bundle: {}, app: {}, build: {}, plugins: {}, identifier: 'x' }), ['app', 'build', 'plugins', 'identifier']);
+  assert.deepEqual(merge({ a: { b: 1, c: 2 }, d: [1, 2] }, { a: { b: null, e: 3 }, d: [4] }), { a: { c: 2, e: 3 }, d: [4] }, 'joined as Tauri does');
 });
 
 test('the permission guard catches a new permission and a remote site', () => {
@@ -434,6 +469,8 @@ test('the crate guard catches HTTP crates, plugins and Windows network functions
     '  "Win32_Networking_WinHttp",',
     '] }',
     'windows = { version = "0.62", features = ["Web_Http"] }',
+    'soup3 = "0.9"',
+    'objc2-foundation = { version = "0.3", features = ["NSURL", "NSURLSession"] }',
     '[profile.release]',
     'strip = true',
   ].join('\r\n');
@@ -445,6 +482,8 @@ test('the crate guard catches HTTP crates, plugins and Windows network functions
     'crate curl',
     'windows-sys feature Win32_Networking_WinHttp',
     'windows feature Web_Http',
+    'crate soup3',
+    'objc2-foundation feature NSURLSession',
   ]);
 
   const entry = (name: string, needs: string[]) => `[[package]]\r\nname = "${name}"\r\nversion = "1.0.0"\r\ndependencies = [\r\n${needs.map((n) => ` "${n}",\r\n`).join('')}]\r\n`;
@@ -459,8 +498,12 @@ test("the Rust guard also reads this repo's own crates once the app uses them", 
 });
 
 test('the Rust guard catches sockets, Windows HTTP functions and download tools', () => {
-  const bad = ['TcpStream::connect(addr)', 'std::net::UdpSocket::bind(a)', 'WinHttpOpen(p)', 'URLDownloadToFileW(p)', 'Command::new("powershell")', 'let u = "https://example.com";'];
+  const bad = [
+    'TcpStream::connect(addr)', 'std::net::UdpSocket::bind(a)', 'WinHttpOpen(p)', 'URLDownloadToFileW(p)', 'Command::new("powershell")',
+    'let u = "https://example.com";', 'NSURLSession::sharedSession()', 'Command::new("curl")', 'open("tcp:host=example.com,port=1")',
+    'Command::new("xdg-open").arg("https://example.com")',
+  ];
   for (const code of bad) assert.equal(rustNetworkUse(code).length, 1, code);
-  const good = ['use std::net::{IpAddr, Ipv4Addr};', '// see https://example.com', 'Command::new("netsh")'];
+  const good = ['use std::net::{IpAddr, Ipv4Addr};', '// see https://example.com', 'Command::new("netsh")', 'NSURL::fileURLWithPath(&dir)', 'UnixStream::connect(path)'];
   for (const code of good) assert.deepEqual(rustNetworkUse(code), [], code);
 });
