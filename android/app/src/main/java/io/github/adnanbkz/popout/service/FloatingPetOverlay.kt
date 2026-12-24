@@ -91,6 +91,8 @@ internal class FloatingPetOverlay(
     /** One of the answers was just pressed. */
     private var answered = false
     private var leaving: Job? = null
+    /** It has somewhere to go once [leaving] is over. */
+    private var walksAfter = false
 
     // Where the pet is on the screen now. The window moves around it to fit the bubble.
     private var petX = 0
@@ -122,7 +124,10 @@ internal class FloatingPetOverlay(
         if (fresh || next.pose != before?.pose || next.pet != before.pet) views.petView.live(next.pet, next.pose)
         showTime(views, next)
         if (fresh || words !== message) speak(views, next, words)
-        if (!fresh && next.inTheMiddle != before?.inTheMiddle) walkHome(views) else layoutAroundPet()
+        val walks = walksAfter || !fresh && next.inTheMiddle != before?.inTheMiddle
+        // Not yet: its window has to stay under a second tap (see leaveSlowly).
+        walksAfter = walks && leaving?.isActive == true
+        if (walks && !walksAfter) walkHome(views) else layoutAroundPet()
         patAction = OverlayViews.describePet(
             views.petView, next.pet.name, next.time, next.lang, patAction,
             onOpen = { onAnswer(PetAnswer.OPEN_APP) },
@@ -142,6 +147,7 @@ internal class FloatingPetOverlay(
         walk?.cancel()
         walk = null
         leaving?.cancel()
+        walksAfter = false
         parts?.let {
             try {
                 windowManager.removeView(it.root)
@@ -302,7 +308,8 @@ internal class FloatingPetOverlay(
         leaving = scope.launch {
             delay(ViewConfiguration.getDoubleTapTimeout().toLong())
             speak(views, look ?: return@launch, null)
-            layoutAroundPet()
+            if (walksAfter) walkHome(views) else layoutAroundPet()
+            walksAfter = false
         }
     }
 

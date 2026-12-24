@@ -69,6 +69,26 @@ test('every control in Settings and the popup has a name, and nothing sticks out
 });
 
 // EXT-U6: shortcuts to open pop_OUT and to pause, listed with the keys the browser really uses.
+// The second click of a double one is dropped only when it falls on something else (see session.e2e.ts).
+test('a switch clicked twice by its words goes on and off, also when the words change with it', async () => {
+  await b.clean({ settings: { lang: 'en', theme: 'paper' }, welcomed: true });
+  const page = await b.settings('settings');
+  const words = page.locator('label.line', { has: page.locator(k('auto')) }).locator('b');
+  const press = async (count: number) => {
+    const at = (await words.boundingBox())!;
+    await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+    await page.mouse.down({ clickCount: count });
+    await page.mouse.up({ clickCount: count });
+  };
+  const theme = async () => (await b.state()).settings.theme;
+  await press(1);
+  await waitFor('on', theme, (t) => t === 'auto');
+  await words.evaluate((el) => (el.textContent = 'Other words'));
+  await press(2);
+  await waitFor('off again', theme, (t) => t !== 'auto');
+  await page.close();
+});
+
 test('Settings lists the keyboard shortcuts and where to change them', async () => {
   await b.clean();
   const page = await b.settings('settings');

@@ -729,6 +729,8 @@ object AppRuntime {
     /** The service begins: nobody told it how the phone is, and from here on it is told of each change. */
     internal fun onServiceBegins(context: Context) {
         inUse = context.isInUse()
+        // Started again by Android with nobody there: if it ends this one too, that time is still not work.
+        if (!inUse && _session.value.active) _session.value = _session.value.copy(away = true)
     }
 
     /**

@@ -234,6 +234,20 @@ class LockScreenTest {
     }
 
     @Test
+    fun norWhenAndroidEndsItAgainInTheDark() {
+        // Found in the review: the start in the dark (see above) forgot that nobody was there.
+        val saved = LocalStore(context)
+        await { saved.load().runningSession?.away == true }
+        AppRuntime.resetForTest()
+        pass(60_000)
+        AppRuntime.clock = { clock }
+        screen.setIsInteractive(true)
+        AppRuntime.ensureInit(context)
+        look()
+        assertEquals(300, done)
+    }
+
+    @Test
     fun aBreakAskedForThereDoesNotCountTheTimeBeforeIt() {
         screenOnAtTheLock()
         pass(20_000)
