@@ -37,6 +37,40 @@ test('the list of the day: write it, tick it, take it off, start from it', async
   await popup.close();
 });
 
+// Start and then, without a look, the second click of the two on what has come up in its place.
+test('the second click of a double one presses nothing new', async () => {
+  await b.clean({ settings: { lang: 'en' } });
+  const work = await b.open(GITHUB);
+  const popup = await b.popup();
+  await work.bringToFront();
+  const press = async (key: string, count: number) => {
+    const at = (await popup.locator(k(key)).boundingBox())!;
+    await popup.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+    await popup.mouse.down({ clickCount: count });
+    await popup.mouse.up({ clickCount: count });
+  };
+  const minutes = () => popup.inputValue(k('minutes'));
+  const before = Number(await minutes());
+  for (let count = 1; count <= 4; count += 1) await press('min+', count);
+  assert.equal(Number(await minutes()), before + 20, 'the same button, as fast as you like');
+  await popup.fill(k('task'), 'Write the essay');
+  await press('start', 1);
+  await popup.waitForSelector(k('break'));
+  await press('break', 2);
+  await popup.waitForTimeout(300);
+  assert.notEqual((await b.state()).session?.status, 'paused');
+  await press('pause', 1);
+  await waitFor('a pause', b.state, statusIs('paused'));
+  await popup.locator(k('pause')).filter({ hasText: 'Carry on' }).waitFor();
+  await press('pause', 2);
+  await popup.waitForTimeout(300);
+  assert.equal((await b.state()).session.status, 'paused', 'nor does it undo the first');
+  await press('pause', 1);
+  await waitFor('the clock again', b.state, (s) => s.session?.status !== 'paused');
+  await b.send({ type: 'stop' });
+  for (const p of [popup, work]) await p.close();
+});
+
 // EXT-U1: a site the profile forgot used to mean a reminder every 2 minutes until you found Settings.
 test('off the task: the bubble lets the site through for this session, the popup for good', async () => {
   await b.clean({ settings: { lang: 'en' } });

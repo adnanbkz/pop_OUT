@@ -1,5 +1,5 @@
 // The Settings tab: the bar with its sections, and the welcome of the first time.
-import { button, h, icon, iconButton, swap, type IconName } from '../../../windows/src/ui/dom.ts';
+import { button, h, icon, iconButton, ignoreSecondClicks, swap, type IconName } from '../../../windows/src/ui/dom.ts';
 import type { Key } from '../shared/i18n';
 import { getNote, setNote } from '../shared/storage';
 import { openPage, tr, type View } from '../ui/app';
@@ -77,6 +77,7 @@ function draw(): void {
 }
 
 async function init(): Promise<void> {
+  ignoreSecondClicks();
   await openPage(async (keys) => {
     if (keys.includes('petIndex') || keys.includes('customPets')) await readPets();
     // While the clock runs the background saves the session: only what is on screen matters here.

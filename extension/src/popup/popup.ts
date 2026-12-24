@@ -1,6 +1,6 @@
 // The toolbar popup: the pet, the task of now and the diary of the week. It redraws when something
 // saved changes, and once a second only while the clock is moving.
-import { h, icon, iconButton, swap, type IconName } from '../../../windows/src/ui/dom.ts';
+import { h, icon, iconButton, ignoreSecondClicks, swap, type IconName } from '../../../windows/src/ui/dom.ts';
 import type { Key } from '../shared/i18n';
 import { incognitoTipKey } from '../shared/incognito';
 import { getPet, ourPets } from '../shared/petstore';
@@ -126,6 +126,7 @@ async function readTab(): Promise<void> {
 }
 
 async function init(): Promise<void> {
+  ignoreSecondClicks();
   void send({ type: 'drop-old' });
   await openPage(async () => {
     popup.pet = await getPet(app.settings.petId);

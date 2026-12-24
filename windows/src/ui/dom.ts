@@ -67,6 +67,31 @@ export function swap(box: HTMLElement, ...children: Child[]): void {
   if (key) box.querySelector<HTMLElement>(`[data-k="${CSS.escape(key)}"]`)?.focus({ preventScroll: true });
 }
 
+/** What tells a button from the one that comes up in its place: Pause and Carry on have the same `data-k`. */
+function nameOf(target: EventTarget | null): string {
+  const el = (target as Element | null)?.closest?.('label, button, a, select, input, textarea') as HTMLElement | null;
+  if (!el) return '';
+  const own = (el as HTMLInputElement).labels?.[0] ?? el;
+  return [own.dataset.k, own.getAttribute('aria-label'), own.textContent].join(' ');
+}
+
+/**
+ * Many people click twice without thinking, and the second click falls on whatever has come up under the
+ * mouse meanwhile, which nobody has read: after Start, on the button of the break. That one does not count.
+ * The same button can be clicked as fast as anybody likes. Once per page.
+ */
+export function ignoreSecondClicks(): void {
+  let last = '';
+  document.addEventListener('click', (e) => {
+    const name = nameOf(e.target);
+    // `detail`: the first, second... click of a quick row in the same place. 0 with the keyboard.
+    if (e.detail > 1 && name !== last) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    } else last = name;
+  }, true);
+}
+
 // ---------- Pieces every view uses ----------
 
 type Click = (e: MouseEvent) => void;
