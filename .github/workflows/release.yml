@@ -41,7 +41,10 @@ jobs:
         with:
           persist-credentials: false
       # On a tag, every app must carry the tag's version; otherwise they must agree with each other.
-      - run: node .github/scripts/check-versions.mjs ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}
+      # The tag goes in a variable: written into the command, the shell would read a $ in it as its own.
+      - run: node .github/scripts/check-versions.mjs "$TAG"
+        env:
+          TAG: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}
 
   extension:
     name: Browser extension

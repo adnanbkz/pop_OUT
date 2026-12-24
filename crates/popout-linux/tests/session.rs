@@ -166,7 +166,7 @@ fn second_copy() {
 }
 
 fn start_second_copy(started_by: &str) {
-    start_only("second_copy", SECOND_COPY, started_by);
+    start_only("second_copy", &[(SECOND_COPY, started_by)]);
 }
 
 /// Not a test of its own either: the program that says why pop_OUT closed.
@@ -178,10 +178,10 @@ fn last_words() {
     }
 }
 
-fn start_only(what: &str, name: &str, value: &str) {
+fn start_only(what: &str, env: &[(&str, &str)]) {
     let ended = Command::new(std::env::current_exe().unwrap())
         .args(["--ignored", "--exact", what])
-        .env(name, value)
+        .envs(env.iter().copied())
         .status()
         .unwrap();
     assert!(ended.success());
@@ -205,6 +205,10 @@ fn a_day_on_gnome() {
     ] {
         std::env::set_var(name, value);
     }
+    // A folder of the session of its own, whatever this computer has.
+    let session = std::env::temp_dir().join(format!("pop_OUT session {}", std::process::id()));
+    std::fs::create_dir_all(&session).unwrap();
+    std::env::set_var("XDG_RUNTIME_DIR", &session);
 
     assert!(!popout_linux::hand_over(false), "the first copy stays");
     let (tell, events) = channel();
@@ -241,6 +245,9 @@ fn a_day_on_gnome() {
         *event == Event::OpenedAgain
     });
     start_second_copy("desktop");
+    // And one that is on another bus, or on none: it writes the same files, so it ends too.
+    let nowhere = ("DBUS_SESSION_BUS_ADDRESS", "unix:path=/there-is-none");
+    start_only("second_copy", &[(SECOND_COPY, "user"), nowhere]);
 
     // Notifications.
     let notice = |tag: &str| Notice {
@@ -315,6 +322,26 @@ fn a_day_on_gnome() {
         .unwrap();
     wait_for(&events, "they are back", |event| *event == Event::Returned);
 
+    // GNOME's part that knows of it can come later than pop_OUT, which starts with the session.
+    let mutter = |now: &str| {
+        let mut owner = signal(
+            "/org/freedesktop/DBus",
+            "org.freedesktop.DBus",
+            "NameOwnerChanged",
+        )
+        .append3(IDLE, "", now);
+        owner.set_destination(Some("io.github.adnanbkz.popout".into()));
+        says.send(owner).unwrap();
+        wait_for(&events, "something else can be done", |event| {
+            *event == Event::AbilitiesChanged
+        });
+    };
+    mutter("");
+    assert!(!popout_linux::abilities().idle);
+    mutter(":1.99");
+    assert!(popout_linux::abilities().idle);
+    assert_eq!(popout_linux::front().idle_seconds, 42);
+
     // The lock.
     let locks = |locked: bool| {
         says.send(signal("/org/gnome/ScreenSaver", SAVER, "ActiveChanged").append1(locked))
@@ -374,7 +401,7 @@ fn a_day_on_gnome() {
     );
     // Why it closed is still there when it has gone.
     assert_eq!(popout_linux::say_last_words(), None, "this is pop_OUT");
-    start_only("last_words", popout_linux::LAST_WORDS, "It broke.");
+    start_only("last_words", &[(popout_linux::LAST_WORDS, "It broke.")]);
     let last = wait_for(&asked, "why it closes", |asked| {
         matches!(asked, Asked::Notice { id: 4, .. })
     });

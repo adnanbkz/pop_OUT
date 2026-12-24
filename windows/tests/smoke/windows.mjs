@@ -53,8 +53,8 @@ const DATA = path.join(process.env.APPDATA ?? '', opts.id);
 const LOCAL_DATA = path.join(process.env.LOCALAPPDATA ?? '', opts.id);
 const INSTALLED = path.join(process.env.LOCALAPPDATA ?? '', 'pop_OUT');
 const EXE = opts.exe ? path.resolve(opts.exe) : path.join(INSTALLED, 'pop-out-windows.exe');
-/** Where WebView2 keeps its things. Here a new folder of ours; on GitHub the app's own, new because nothing was installed. */
-const BROWSER_DATA = CI ? LOCAL_DATA : path.join(WORK, 'webview');
+/** Where WebView2 keeps its things. Here a new folder of ours, with the app's name so it knows it as its own; on GitHub the app's own, new because nothing was installed. */
+const BROWSER_DATA = CI ? LOCAL_DATA : path.join(WORK, 'webview', opts.id);
 
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 const run = promisify(execFile);
@@ -194,6 +194,25 @@ public static class Desk {
     w.onTop = (GetWindowLong(h, -20) & 8) != 0; w.x = r.Left; w.y = r.Top; w.width = r.Right - r.Left; w.height = r.Bottom - r.Top;
     Spot p = new Spot(); ClientToScreen(h, ref p); w.pageX = p.X; w.pageY = p.Y;
     return w; }
+  delegate void Told(IntPtr hook, uint what, IntPtr h, int part, int child, uint thread, uint at);
+  [StructLayout(LayoutKind.Sequential)] struct Post { public IntPtr H; public uint What; public IntPtr W, L; public uint At; public Spot P; }
+  [DllImport("user32.dll")] static extern IntPtr SetWinEventHook(uint from, uint to, IntPtr m, Told f, uint pid, uint thread, uint how);
+  [DllImport("user32.dll")] static extern int GetMessage(out Post p, IntPtr h, uint from, uint to);
+  [DllImport("user32.dll")] static extern IntPtr DispatchMessage(ref Post p);
+  public class News { public string at, what; public long hwnd, front; }
+  static readonly Queue<News> heard = new Queue<News>(); static Told ear;
+  /// A witness of what Windows tells every program: a window in front, one that goes down to the taskbar or comes up.
+  public static void Listen() {
+    ear = delegate (IntPtr hook, uint what, IntPtr h, int part, int child, uint thread, uint at) {
+      if (part != 0) return;
+      News n = new News(); n.at = DateTime.UtcNow.ToString("ss.fff"); n.hwnd = h.ToInt64(); n.front = GetForegroundWindow().ToInt64();
+      n.what = what == 3 ? "in front" : what == 0x16 ? "down" : "up";
+      lock (heard) { heard.Enqueue(n); if (heard.Count > 12) heard.Dequeue(); } };
+    System.Threading.Thread t = new System.Threading.Thread(delegate () {
+      SetWinEventHook(3, 3, IntPtr.Zero, ear, 0, 0, 0); SetWinEventHook(0x16, 0x17, IntPtr.Zero, ear, 0, 0, 0);
+      Post p; while (GetMessage(out p, IntPtr.Zero, 0, 0) > 0) DispatchMessage(ref p); });
+    t.IsBackground = true; t.Start(); }
+  public static News[] Heard() { lock (heard) return heard.ToArray(); }
   static Win Named(Win w) {
     try { w.program = System.Diagnostics.Process.GetProcessById((int)w.pid).ProcessName; } catch { w.program = "a program that ended"; }
     return w; }
@@ -258,6 +277,7 @@ public static class Desk {
 '@
 $do = @{
   front = { [Desk]::Front() }
+  heard = { [Desk]::Heard() }
   under = { param($q) [Desk]::Under($q.x, $q.y) }
   comeUp = { param($q) [Desk]::ComeUp([long]$q.hwnd) }
   pressed = { param($q) [Desk]::Pressed([long]$q.hwnd) }
@@ -279,6 +299,7 @@ $do = @{
 }
 #MORE#
 [Desk]::RealPixels()
+[Desk]::Listen()
 $utf8 = New-Object Text.UTF8Encoding $false
 $in = New-Object IO.StreamReader ([Console]::OpenStandardInput()), $utf8
 $out = New-Object IO.StreamWriter ([Console]::OpenStandardOutput()), $utf8
@@ -464,6 +485,8 @@ class Page {
       this.waiting.delete(id);
       if (error) fail?.(new Error(error.message));
       else done?.(result);
+    } else if (method === 'Inspector.targetCrashed') {
+      this.crashed = true;
     } else if (method === 'Runtime.exceptionThrown') {
       const { exceptionDetails: e } = params;
       // Rust refuses a call with plain words, which are in "value"; an Error of the page is in "description".
@@ -1304,6 +1327,12 @@ async function scene() {
       const own = await desk.all('windows', { pids: [app.pid] });
       return own.filter((w) => w.title.startsWith('pop_OUT')).map((w) => `${w.title} ${w.visible ? 'open' : 'hidden'} at ${w.x},${w.y}, ${w.width} x ${w.height}`).join('; ');
     }],
+    ['what Windows told everybody', async () => {
+      const own = await desk.all('windows', { pids: [app.pid] });
+      const name = (hwnd) =>
+        [['work', windows.work], ['YouTube', windows.youTube], ...own.map((w) => [w.title, w])].find(([, w]) => w?.hwnd === hwnd)?.[0] ?? 'another window';
+      return (await desk.all('heard')).map((n) => `${n.at} ${name(n.hwnd)} ${n.what}${n.front === n.hwnd ? '' : `, with ${name(n.front)} in front`}`).join('; ');
+    }],
     ['what Windows told it', async () => shy(await app.main.run(() => window.fronts?.join(', ')))],
     ['the mouse in the main window', async () => shy(await touched(app.main))],
     ['the mouse in the pet', async () => shy(await touched(app.pet))],
@@ -1758,7 +1787,7 @@ const AFTER_CRASH_MS = 10_000;
  * their window can be there. The options that close the browser's network do not reach its crash reporter, so there
  * is one more, and here it has to work.
  */
-async function webViewCrash({ note }) {
+async function webViewCrash({ note, look }) {
   await firstStartLongEnough();
   const [options = ''] = await desk.all('browserOptions', { pid: app.pid, child: WEBVIEW });
   const quiet = options.includes('--edge-webview-disable-crash-reporting=1');
@@ -1799,11 +1828,12 @@ async function webViewCrash({ note }) {
     check(now?.startedAt === before.startedAt, `after ${what} it is another session`);
     check(now.focusedMs >= before.focusedMs && now.focusedMs <= Date.now() - start, `after ${what}, ${now.focusedMs} ms counted; ${before.focusedMs} were saved, and it all took ${Date.now() - start}`);
   };
-  /** Never answered: whoever had to do it is gone. */
+  /** DevTools says that a page is gone. It does not wait for the report: WebView2 has missed one on GitHub. */
   const crash = async (...pages) => {
-    const had = reports().length;
+    for (const page of pages) await page.send('Inspector.enable');
+    // Never answered: whoever had to do it is gone.
     for (const page of pages) page.send('Page.crash').catch(() => {});
-    await until('the report of the crash', () => reports().length >= had + pages.length, 10_000);
+    await until('the pages to crash', () => pages.every((page) => page.crashed), 10_000);
   };
 
   /**
@@ -1861,7 +1891,8 @@ async function webViewCrash({ note }) {
   await until('the small window', async () => (await onPage('#miniTime')) && (await app.mainWindow()).onTop);
   const small = await places();
 
-  const listed = reports();
+  const listed = await until('WebView2 to write the crashes down', () => reports().length > 0 && reports(), 20_000).catch(() => []);
+  if (listed.length === 0) look('WebView2 wrote no report of any crash, so nobody saw whether the next start deletes them');
   const crashed = Date.now();
   note(`the browser crashed, and the app was back ${((await crashBrowser()) / 1000).toFixed(1)} s later, as another process`);
   await until('the small window again', async () => (await onPage('#miniTime')) && (await app.mainWindow()).onTop);

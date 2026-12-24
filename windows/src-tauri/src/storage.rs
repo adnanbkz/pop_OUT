@@ -67,10 +67,11 @@ fn read_valid(path: &Path) -> Option<String> {
 /// Move a damaged state.json out of the way so the next save can't destroy it.
 fn set_aside_corrupt(dir: &Path) {
     let stamp = crate::platform::now_millis();
-    let _ = fs::rename(
-        state_path(dir),
-        dir.join(format!("state.corrupt-{stamp}.json")),
-    );
+    let _ = fs::rename(state_path(dir), dir.join(corrupt_name(stamp)));
+}
+
+fn corrupt_name(stamp: u64) -> String {
+    format!("state.corrupt-{stamp}.json")
 }
 
 /// The temp file a save of `name` goes through (the shield cleans up its receipt's by this name).
@@ -320,7 +321,7 @@ pub fn bring_over(
 ) -> Result<bool, String> {
     const SETTINGS: &str = "settings.json";
     const TODAY: &str = "today.json";
-    let old = [SETTINGS, SESSION_FILE, TODAY].map(|name| fs::read_to_string(dir.join(name)).ok());
+    let old = [read_old(dir, SETTINGS)?, fs::read_to_string(dir.join(SESSION_FILE)).ok(), read_old(dir, TODAY)?];
     let Some((state, session)) = convert([old[0].as_deref(), old[1].as_deref(), old[2].as_deref()]) else {
         return Ok(false);
     };
@@ -345,6 +346,26 @@ pub fn bring_over(
         }
     }
     Ok(true)
+}
+
+/// A file of 0.3, or None if there is none. One that is there and cannot be read (a disk that fails, a
+/// file of another user) is not "none": it would be deleted below as if it had been brought over. It
+/// gets the name of a damaged copy, which only *Delete my diary* deletes, and the rest goes on.
+#[cfg(any(target_os = "linux", test))]
+fn read_old(dir: &Path, name: &str) -> Result<Option<String>, String> {
+    let file = dir.join(name);
+    let why = match fs::read(&file) {
+        Ok(bytes) => return Ok(Some(String::from_utf8_lossy(&bytes).into_owned())),
+        Err(e) if e.kind() == ErrorKind::NotFound => return Ok(None),
+        Err(e) => e,
+    };
+    let mut stamp = crate::platform::now_millis();
+    while dir.join(corrupt_name(stamp)).exists() {
+        stamp += 1;
+    }
+    fs::rename(&file, dir.join(corrupt_name(stamp))).map_err(|e| format!("read {name} failed: {why}; keep it aside: {e}"))?;
+    eprintln!("pop_OUT could not read {name} of version 0.3 ({why}): it is kept as {}", corrupt_name(stamp));
+    Ok(None)
 }
 
 #[cfg(test)]
@@ -385,6 +406,33 @@ mod tests {
         assert_eq!(bring_over(&dir, new), Ok(true));
         assert_eq!(get(STATE_FILE).as_deref(), Some(r#"{"from":1}"#));
         assert_eq!(get("settings.json"), None);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    // It was taken for "there is none": the rest was brought over and the file was deleted.
+    #[test]
+    fn what_cannot_be_read_is_kept() {
+        let dir = temp_dir("bring_over_unreadable");
+        fs::create_dir_all(&dir).unwrap();
+        // A folder with its name: it is there, and it cannot be read.
+        for name in ["settings.json", "today.json"] {
+            fs::create_dir(dir.join(name)).unwrap();
+            fs::write(dir.join(name).join("inside"), name).unwrap();
+        }
+        assert_eq!(bring_over(&dir, converted), Ok(false));
+        let mut kept: Vec<String> = fs::read_dir(&dir)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+            .filter(|name| is_corrupt_copy(name))
+            .map(|name| fs::read_to_string(dir.join(name).join("inside")).unwrap())
+            .collect();
+        kept.sort();
+        assert_eq!(kept, ["settings.json", "today.json"]);
+
+        fs::create_dir(dir.join("settings.json")).unwrap();
+        fs::write(dir.join("today.json"), "2").unwrap();
+        assert_eq!(bring_over(&dir, converted), Ok(true), "what can be read is brought over");
+        assert!(dir.join(STATE_FILE).exists() && !dir.join("settings.json").exists());
         let _ = fs::remove_dir_all(&dir);
     }
 

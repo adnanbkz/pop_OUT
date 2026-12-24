@@ -82,7 +82,7 @@ Not every desktop tells an app which window is open. pop_OUT hides or explains w
 | **Hyprland** | Yes | Yes | No |
 | **labwc, Wayfire** | Yes | Yes | Yes |
 
-On all of them the clock stops when you step away. Shortcuts that work from any app are only for X11.
+The clock stops when you step away wherever the desktop tells how long nobody has touched it, and that is most of them; where it does not, *Settings* does not show that choice and you pause it yourself. Shortcuts that work from any app are only for X11.
 
 A program tried it on X11 and on Sway, on GitHub's computers. The rest of the table is what each desktop says it can do. Nobody has used it by hand on any of them yet, and the ARM packages have only been built and checked.
 

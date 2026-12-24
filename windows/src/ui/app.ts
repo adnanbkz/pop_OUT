@@ -40,7 +40,7 @@ import { debounce } from '../shared/debounce.ts';
 import { isRtl, type Key } from '../shared/i18n.ts';
 import { withCurrentPets } from '../shared/pets.ts';
 import { fitPixels } from '../shared/pixel.ts';
-import { blockModeHere, can, onMac, setPlatform } from '../shared/platform.ts';
+import { blockModeHere, can, onMac, setPlatform, type PlatformInfo } from '../shared/platform.ts';
 import { forgetSavePending, loadActiveSession, loadPersistedState } from '../shared/storage.ts';
 import type { Session } from '../shared/types.ts';
 import { app, draw, drawWith, lang, persist, persistForgetting, resolvedTheme, running, say, setPetBook, tr, type View } from './app-state.ts';
@@ -272,10 +272,18 @@ function listen(): void {
 /** The pet was dragged: its new place is saved once, when it has stopped moving. */
 const savePosition = debounce(() => persist(), 500);
 
+/** What can be done here, as the system says it now. */
+function canDo(info: PlatformInfo | null): void {
+  const late = info?.hotkeys && !can().hotkeys;
+  setPlatform(info);
+  // They were asked for before this desktop could have them, so it said no to all.
+  if (late && app.state.settings.hotkeys !== 'off') void applyHotkeys();
+}
+
 async function listenToSystem(): Promise<void> {
   await onPlatformChanged((info) => {
     if (info.petFailed && !can().petFailed) app.notice = { key: 'petFailed' };
-    setPlatform(info);
+    canDo(info);
     draw();
     syncPet(true);
     syncTray(true);
@@ -283,7 +291,7 @@ async function listenToSystem(): Promise<void> {
   });
   // What changed since the first question, with nobody listening yet: a Linux desktop answers little by
   // little while it starts. Nothing is drawn yet, so it is enough to know it.
-  setPlatform(await getPlatform());
+  canDo(await getPlatform());
   await onActiveWindowChanged(windowCameToFront);
   await onTrayCommand((cmd) => act(cmd));
   await onToastAction((action) => actFromToast(action));

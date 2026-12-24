@@ -4,11 +4,13 @@ use crate::session_bus::{claim, say_alone, Copy, SessionBus};
 use crate::{autostart as file, desktop, folder};
 use crate::{Abilities, Event, Front, Notice, OpenApp, Shortcut, WentBack};
 use std::ffi::OsString;
-use std::fs::File;
+use std::fs::{File, TryLockError};
 use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::OnceLock;
+use std::thread::sleep;
+use std::time::Duration;
 
 fn env(name: &str) -> Option<String> {
     std::env::var(name).ok()
@@ -19,16 +21,16 @@ fn env(name: &str) -> Option<String> {
 /// desktop, not by the user), and this one has to end.
 pub fn hand_over(quiet: bool) -> bool {
     match claim(quiet) {
-        Copy::First => false,
         Copy::Second => true,
-        // Without a message bus the other copy cannot be told anything, but two at a time would
-        // still write over each other.
-        Copy::NoBus => !is_only_copy(),
+        // The first on this bus. There can be another copy on another one (`dbus-run-session` makes
+        // one), and without a bus nobody can be asked. Two at a time would write over each other.
+        Copy::First | Copy::NoBus => !is_only_copy(),
     }
 }
 
-/// A file only one program can hold. Linux lets go of it when that program ends, however it ends.
-/// Where it cannot be made, nothing is known and pop_OUT opens.
+/// A file only one program can hold. Linux lets go of it when that program ends, however it ends; a
+/// copy that is ending now gets half a second to do it. Where it cannot be made, nothing is known and
+/// pop_OUT opens.
 fn is_only_copy() -> bool {
     static HELD: OnceLock<File> = OnceLock::new();
     // The folder of this session: private, and gone when the user signs out.
@@ -45,14 +47,17 @@ fn is_only_copy() -> bool {
     else {
         return true;
     };
-    match file.try_lock() {
-        Ok(()) => {
-            let _ = HELD.set(file);
-            true
+    for _ in 0..10 {
+        match file.try_lock() {
+            Ok(()) => {
+                let _ = HELD.set(file);
+                return true;
+            }
+            Err(TryLockError::WouldBlock) => sleep(Duration::from_millis(50)),
+            Err(TryLockError::Error(_)) => return true,
         }
-        Err(std::fs::TryLockError::WouldBlock) => false,
-        Err(std::fs::TryLockError::Error(_)) => true,
     }
+    false
 }
 
 /// What can be done here, now. Called often (each time the window is closed, say): the answer is

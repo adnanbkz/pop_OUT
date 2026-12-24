@@ -278,7 +278,7 @@ struct Listener {
 impl Listener {
     fn start(&mut self) {
         // Listen first and ask later, so that a change in between is not missed.
-        let who = [NOTIFICATIONS, PANEL];
+        let who = [NOTIFICATIONS, PANEL, IDLE];
         let mut wanted: Vec<String> = who
             .iter()
             .map(|name| {
@@ -396,6 +396,11 @@ impl Listener {
                         }
                     }
                     Ok((PANEL, _, _)) => self.ask_panel(),
+                    // pop_OUT can start with the session, before this part of GNOME.
+                    Ok((IDLE, _, now)) => {
+                        self.can.idle = self.hub.desktop.wayland && !now.is_empty();
+                        self.return_watch = None;
+                    }
                     _ => return,
                 }
                 self.hub.set_bus(self.can);

@@ -76,15 +76,22 @@ fn death_of(kind: COREWEBVIEW2_PROCESS_FAILED_KIND) -> Option<Death> {
 
 /// WebView2 keeps its reports here, sent or not, and never deletes them for us.
 pub fn forget_crashes(app_id: &str) {
-    // The first one is WebView2's own way to use another folder.
-    let moved = std::env::var_os("WEBVIEW2_USER_DATA_FOLDER").map(PathBuf::from);
-    let usual = || std::env::var_os("LOCALAPPDATA").map(|local| Path::new(&local).join(app_id));
-    let Some(data) = moved.or_else(usual) else {
+    let folder = |name: &str| std::env::var_os(name).filter(|dir| !dir.is_empty()).map(PathBuf::from);
+    let Some(data) = own_browser_data(folder("WEBVIEW2_USER_DATA_FOLDER"), folder("LOCALAPPDATA"), app_id) else {
         return;
     };
     let crashes = data.join("EBWebView").join("Crashpad");
     for folder in ["reports", "attachments"] {
         crate::storage::empty_folder(&crashes.join(folder));
+    }
+}
+
+/// Where WebView2 keeps pop_OUT's things. `moved` is WebView2's own way to use another folder, which can
+/// be for every app of this PC: without pop_OUT's name in it, the reports there may be of others.
+fn own_browser_data(moved: Option<PathBuf>, local: Option<PathBuf>, app_id: &str) -> Option<PathBuf> {
+    match moved {
+        Some(dir) => dir.components().any(|part| part.as_os_str() == app_id).then_some(dir),
+        None => local.map(|local| local.join(app_id)),
     }
 }
 
@@ -187,6 +194,19 @@ pub fn tray_icon_side() -> i32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // Its folder can be moved to one that other apps use too, and their reports are not ours to delete.
+    #[test]
+    fn only_a_folder_of_pop_out_is_emptied() {
+        let id = "io.github.adnanbkz.popout";
+        let of = |moved: Option<&str>| own_browser_data(moved.map(PathBuf::from), Some(r"C:\Local".into()), id);
+        assert_eq!(of(None), Some(Path::new(r"C:\Local").join(id)));
+        assert_eq!(of(Some(r"D:\WebView2")), None);
+        assert_eq!(of(Some(r"D:\io.github.adnanbkz.popout.other")), None);
+        let ours = Path::new(r"D:\WebView2").join(id);
+        assert_eq!(of(ours.to_str()), Some(ours));
+        assert_eq!(own_browser_data(None, None, id), None);
+    }
 
     #[test]
     fn only_a_dead_page_or_browser_is_mended_and_webview2_does_the_rest() {

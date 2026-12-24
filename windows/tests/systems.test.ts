@@ -287,3 +287,15 @@ test('the greeting at sign-in names Windows only there', async () => {
   await on(MACOS);
   assert.doesNotMatch(react({ kind: 'trayHello' }, 'en').text, /Windows/);
 });
+
+test('a desktop that can have shortcuts only later is asked for them again', async () => {
+  await on({ ...LINUX, hotkeys: false }, { hotkeys: 'ctrl-alt' });
+  assert.deepEqual(asked('set_hotkeys'), [], 'it cannot yet');
+  await emit('platform-changed', LINUX);
+  assert.deepEqual(asked('set_hotkeys'), [{ mode: 'ctrl-alt' }]);
+  await emit('platform-changed', { ...LINUX, notices: false });
+  assert.equal(asked('set_hotkeys').length, 1, 'once is enough');
+  await on({ ...LINUX, hotkeys: false }, { hotkeys: 'off' });
+  await emit('platform-changed', LINUX);
+  assert.deepEqual(asked('set_hotkeys'), [], 'and never if nobody wants them');
+});
