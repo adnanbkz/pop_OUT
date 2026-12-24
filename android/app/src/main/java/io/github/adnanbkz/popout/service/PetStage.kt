@@ -2,6 +2,7 @@ package io.github.adnanbkz.popout.service
 
 import android.content.Context
 import android.content.res.Configuration
+import android.view.ViewConfiguration
 import io.github.adnanbkz.popout.core.I18n
 import io.github.adnanbkz.popout.core.pets.Pet
 import io.github.adnanbkz.popout.core.pets.PetPose
@@ -156,9 +157,13 @@ internal class PetStage(
     fun leave() = autoHide.hideNow()
 
     fun hideForSession() {
-        hiddenForSession = true
+        // First its bubble, which waits for the second tap of a double one; then the pet.
         hush()
-        refresh()
+        hiddenForSession = true
+        scope.launch {
+            delay(ViewConfiguration.getDoubleTapTimeout().toLong())
+            refresh()
+        }
     }
 
     /** Settings: a look at how it stands over other apps. */

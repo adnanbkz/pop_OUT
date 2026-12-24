@@ -9,4 +9,7 @@ object Confirmations {
      * long, then it goes back.
      */
     const val NOTIFICATION_END_WINDOW_MS = 5_000L
+
+    /** Sooner than this it is still the first tap: a quick double one, before anybody could read the button. */
+    const val NOTIFICATION_END_LEAST_MS = 600L
 }

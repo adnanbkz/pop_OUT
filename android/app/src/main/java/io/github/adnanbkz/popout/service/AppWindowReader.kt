@@ -20,9 +20,22 @@ internal class AppWindow(
     val helpers: Set<String>
 ) {
     /** Only the switches [session] hasn't read yet; earlier ones were already counted. */
-    fun changesSince(session: FocusSession): List<ForegroundChange> {
-        val fromWall = now.wallMs - (now.elapsedMs - session.readFromElapsedMs).coerceAtLeast(0L)
-        return changes.filter { it.atWallMs >= fromWall }
+    fun changesSince(session: FocusSession): List<ForegroundChange> = newFor(session, now, changes)
+
+    companion object {
+        /**
+         * Android writes the app switches down with a clock of its own, a moment after they happen, and
+         * only puts it right when it is more than two seconds off. So a switch can seem older than the
+         * last check, which didn't see it, or still to come: the reading goes this far past both ends.
+         */
+        const val RECORDS_OFF_MS = 3_000L
+
+        fun newFor(session: FocusSession, now: TimePoint, changes: List<ForegroundChange>): List<ForegroundChange> {
+            val fromWall = now.wallMs - (now.elapsedMs - session.readFromElapsedMs).coerceAtLeast(0L) - RECORDS_OFF_MS
+            // One still to come after that is from before the phone's clock was put back.
+            val known = session.lastSwitchWallMs.takeIf { it <= now.wallMs + RECORDS_OFF_MS } ?: 0L
+            return changes.filter { it.atWallMs >= fromWall && it.atWallMs > known }
+        }
     }
 }
 
@@ -53,7 +66,9 @@ internal class AppWindowReader {
             // Longer than this is a break or a gap: only the app in front matters before it.
             val recentMs = (settings.idlePauseSec + 60) * 1_000L
             val changes = if (allowed) {
-                ForegroundTracker.switchesSince(context, now.wallMs - sinceMs, now.wallMs, recentMs)
+                ForegroundTracker.switchesSince(
+                    context, now.wallMs - sinceMs - AppWindow.RECORDS_OFF_MS, now.wallMs + AppWindow.RECORDS_OFF_MS, recentMs
+                )
             } else {
                 null
             }
@@ -62,7 +77,7 @@ internal class AppWindowReader {
                 allowed = false
                 return@withContext AppWindow(now, emptyList(), false, null, emptySet())
             }
-            val label = changes.lastOrNull()?.let { PermissionsHelper.loadAppLabel(context, it.pkg) }
+            val label = AppWindow.newFor(session, now, changes).lastOrNull()?.let { PermissionsHelper.loadAppLabel(context, it.pkg) }
             val seen = changes.mapTo(mutableSetOf()) { it.pkg.lowercase() }
             session.currentPkg?.let { seen += it }
             val helpers = seen.filterNotTo(mutableSetOf()) { pkg ->

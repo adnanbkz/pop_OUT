@@ -2,6 +2,7 @@ package io.github.adnanbkz.popout.ui
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Color
 import android.view.View
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.foundation.layout.Box
@@ -19,10 +20,13 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDisplayed
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -35,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import io.github.adnanbkz.popout.core.I18n
 import io.github.adnanbkz.popout.core.pets.Pet
 import io.github.adnanbkz.popout.core.pets.PetBook
 import io.github.adnanbkz.popout.core.voice.PetEvent
@@ -255,6 +260,32 @@ class TidyLayoutTest {
 
     @Test
     @Config(qualifiers = "w360dp-h640dp-320dpi")
+    fun theFieldAsksItsWholeQuestionOnASmallPhone() {
+        // It said "What are you goi…".
+        var lang by mutableStateOf(Lang.EN)
+        rule.setContent {
+            RetroTheme(AppThemeMode.PAPER, lang) {
+                TodayScreen(
+                    state, FocusSession(), null, book.first, emptyList(), LocalDate.of(2026, 12, 23), allowed, ShieldRuntimeStatus(),
+                    object : AppActions {}
+                )
+            }
+        }
+        for (one in Lang.entries) {
+            lang = one
+            val question = I18n.t(one, "taskPlaceholder")
+            val asked = rule.onNodeWithText(question, useUnmergedTree = true).laidOut()
+            assertFalse(question, asked.isLineEllipsized(asked.lineCount - 1))
+        }
+        // Writing takes its place, and nothing below moves.
+        lang = Lang.EN
+        val start = rule.onNodeWithText("Start").bounds()
+        rule.onNodeWithContentDescription("What are you going to work on?").performTextInput("Essay")
+        assertEquals(start, rule.onNodeWithText("Start").bounds())
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp-320dpi")
     fun theButtonsStayWhereTheyAreWhenThePetSaysSomethingElse() {
         // Where the panel is full, the place of the pet grew and shrank with every line.
         showToday(running, "", PetMessage("Hee hee, that tickles!", "pat"))
@@ -336,7 +367,11 @@ class TidyLayoutTest {
                 Onboarding(book.pets, mine, book.facesPerRow, null, allowed, object : AppActions {}) {}
             }
         }
-        repeat(2) { rule.onNodeWithText("Next").performScrollTo().performClick() }
+        repeat(2) {
+            rule.onNodeWithText("Next").performScrollTo().performClick()
+            // Without hurry: a double tap doesn't skip a step (see DoubleTapTest).
+            rule.mainClock.advanceTimeBy(500)
+        }
         val offered = book.pets.groupBy { it.kind }.values.map { it.first() }.take(8)
         for (pet in offered) {
             mine = offered.first { it != pet }
@@ -377,6 +412,36 @@ class TidyLayoutTest {
             assertTrue("${lang.nativeName}: ${name.bounds()} for $needs", name.bounds().width >= needs - 1f)
         }
         for ((i, one) in languages.withIndex()) for (other in languages.drop(i + 1)) assertFalse("$one and $other", one.overlaps(other))
+    }
+
+    @Test
+    fun theNameOfThePetWithYouIsApartFromItsBox() {
+        // "Temblique" ran into the round corners of the box around the chosen pet.
+        var mine by mutableStateOf(book.first)
+        rule.setContent {
+            view = LocalView.current
+            RetroTheme(AppThemeMode.PAPER, Lang.EN) { PetsScreen(book.pets, mine, book.facesPerRow, object : AppActions {}) }
+        }
+        val square = with(rule.density) { 3.dp.roundToPx() }
+        for (pet in book.pets.sortedByDescending { it.name.length }.take(12)) {
+            mine = pet
+            rule.onNode(hasScrollAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
+                .performScrollToNode(hasText(pet.name) and hasClickAction())
+            val box = rule.onNode(hasText(pet.name) and isSelected()).bounds()
+            val name = rule.onNode(hasText(pet.name) and hasAnyAncestor(isSelected()), useUnmergedTree = true)
+            val words = name.laidOut()
+            val baseline = (name.bounds().top + words.firstBaseline).toInt()
+            val image = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+            rule.runOnIdle { view.draw(Canvas(image)) }
+            fun dark(x: Int, y: Int) = image.getPixel(x, y).let { Color.luminance(it) < 0.2f }
+            for (y in baseline - words.layoutInput.style.fontSize.let { with(rule.density) { it.toPx() } }.toInt() / 2 until baseline) {
+                val line = generateSequence(box.left.toInt()) { it + 1 }.first { dark(it, y) }
+                val inside = generateSequence(line) { it + 1 }.first { !dark(it, y) }
+                val letter = generateSequence(inside) { it + 1 }.first { it > box.right || dark(it, y) }
+                assertTrue("${pet.name}, a line of ${inside - line} px", inside - line <= square * 2)
+                assertTrue("${pet.name}, ${letter - inside} px apart", letter - inside >= square / 2)
+            }
+        }
     }
 
     @Test

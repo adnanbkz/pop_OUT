@@ -15,6 +15,7 @@ import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.View.MeasureSpec
+import android.view.ViewConfiguration
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.WindowManager
 import android.widget.FrameLayout
@@ -41,7 +42,9 @@ import io.github.adnanbkz.popout.ui.kit.square
 import kotlin.math.abs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -84,6 +87,10 @@ internal class FloatingPetOverlay(
     private var message: PetMessage? = null
     private var patAction = View.NO_ID
     private var walk: ValueAnimator? = null
+
+    /** One of the answers was just pressed. */
+    private var answered = false
+    private var leaving: Job? = null
 
     // Where the pet is on the screen now. The window moves around it to fit the bubble.
     private var petX = 0
@@ -134,6 +141,7 @@ internal class FloatingPetOverlay(
     fun hide() {
         walk?.cancel()
         walk = null
+        leaving?.cancel()
         parts?.let {
             try {
                 windowManager.removeView(it.root)
@@ -263,6 +271,8 @@ internal class FloatingPetOverlay(
 
     private fun speak(views: Parts, look: Look, words: PetMessage?) {
         message = words
+        leaving?.cancel()
+        if (words == null && answered) return leaveSlowly(views)
         views.bubble.removeAllViews()
         views.bubble.visibility = if (words == null) View.GONE else View.VISIBLE
         views.tail.visibility = views.bubble.visibility
@@ -282,6 +292,20 @@ internal class FloatingPetOverlay(
         if (asks && look.haptics) views.petView.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
     }
 
+    /**
+     * After an answer the bubble isn't seen any more, but its place stays the pet's for a moment: the
+     * second tap of a quick double one would press whatever the app below has there.
+     */
+    private fun leaveSlowly(views: Parts) {
+        views.bubble.visibility = View.INVISIBLE
+        views.tail.visibility = View.INVISIBLE
+        leaving = scope.launch {
+            delay(ViewConfiguration.getDoubleTapTimeout().toLong())
+            speak(views, look ?: return@launch, null)
+            layoutAroundPet()
+        }
+    }
+
     private fun line(text: String, look: Look, colour: Int, sp: Float) = TextView(context).apply {
         this.text = text
         setTextColor(colour)
@@ -295,7 +319,11 @@ internal class FloatingPetOverlay(
         val first = words.answers.first().takeIf { it == PetAnswer.TAKE_ME_BACK || it == PetAnswer.CARRY_ON }
         fun button(answer: PetAnswer) = OverlayViews.answerButton(
             context, answer.label(look.lang, look.profile), look.lang, look.palette, main = answer == first
-        ) { onAnswer(answer) }
+        ) {
+            answered = true
+            onAnswer(answer)
+            answered = false
+        }
 
         // One below the other: long translations and big letters always fit.
         words.answers.sortedBy { it != first }.forEachIndexed { i, answer ->
@@ -378,7 +406,7 @@ internal class FloatingPetOverlay(
     private fun layoutAroundPet() {
         val views = parts ?: return
         val free = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
-        if (views.bubble.visibility == View.VISIBLE) {
+        if (views.bubble.visibility != View.GONE) {
             val screen = screen()
             views.column.measure(free, free)
             val place = BubblePlacement.place(

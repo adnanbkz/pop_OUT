@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -41,6 +42,7 @@ import io.github.adnanbkz.popout.ui.kit.Stage
 import io.github.adnanbkz.popout.ui.kit.Title
 import io.github.adnanbkz.popout.ui.kit.Words
 import io.github.adnanbkz.popout.ui.kit.focusRing
+import io.github.adnanbkz.popout.ui.kit.ignoresDoubleTaps
 import io.github.adnanbkz.popout.ui.kit.pixelBox
 import io.github.adnanbkz.popout.ui.kit.tr
 import io.github.adnanbkz.popout.ui.settings.PermissionRows
@@ -84,16 +86,19 @@ fun Onboarding(
             }
             else -> ChoosePet(pets, pet, facesPerRow, actions)
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (step == 1) {
-                PixelButton(tr("onbSkip"), onDone, Modifier.weight(1f), kind = ButtonKind.PLAIN)
-            } else {
-                PixelButton(tr("back"), { step-- }, Modifier.weight(1f))
+        // "Next" is another button on each step, although it stays where it was: a double tap doesn't skip one.
+        key(step) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (step == 1) {
+                    PixelButton(tr("onbSkip"), onDone, Modifier.weight(1f), kind = ButtonKind.PLAIN)
+                } else {
+                    PixelButton(tr("back"), { step-- }, Modifier.weight(1f))
+                }
+                PixelButton(
+                    tr(if (step < STEPS) "next" else "onbGo"), { if (step < STEPS) step++ else onDone() },
+                    Modifier.weight(1f), kind = ButtonKind.MAIN
+                )
             }
-            PixelButton(
-                tr(if (step < STEPS) "next" else "onbGo"), { if (step < STEPS) step++ else onDone() },
-                Modifier.weight(1f), kind = ButtonKind.MAIN
-            )
         }
     }
 }
@@ -120,6 +125,7 @@ private fun Choice(pet: Pet, chosen: Boolean, facesPerRow: Int, onClick: () -> U
         Modifier
             .focusRing(touch)
             .pixelBox(BoxColours(fill = if (chosen) palette.well else palette.card, line = if (chosen) palette.ink else palette.edge))
+            .ignoresDoubleTaps(pet.id)
             .clickable(touch, indication = null, role = Role.RadioButton, onClick = onClick)
             .semantics(mergeDescendants = true) { selected = chosen }
             .padding(horizontal = 5.dp, vertical = 6.dp),

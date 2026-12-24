@@ -4,6 +4,8 @@ import android.app.Notification
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.os.Build
+import android.net.Uri
 import androidx.core.app.NotificationCompat
 import io.github.adnanbkz.popout.MainActivity
 import io.github.adnanbkz.popout.R
@@ -135,7 +137,9 @@ internal object SessionNotification {
                     .putExtra(FocusSessionService.EXTRA_PKG, message.pkg)
                 service(context, 10 + answer.ordinal, order, session)
             }
-            builder.addAction(0, answer.label(lang, profile), pending)
+            // Up to Android 9 the buttons are in capitals and in one line: with these words the last one was cut.
+            val short = answer == PetAnswer.FIVE_MINUTES && Build.VERSION.SDK_INT < Build.VERSION_CODES.Q
+            builder.addAction(0, if (short) Durations.minutes(lang, 5) else answer.label(lang, profile), pending)
         }
         return builder.build()
     }
@@ -143,11 +147,15 @@ internal object SessionNotification {
     private fun activity(context: Context, code: Int, intent: Intent): PendingIntent =
         PendingIntent.getActivity(context, code, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
-    /** The order says which session it is about, so that an old button does nothing in the next one. */
+    /**
+     * The order says which session it is about, so that an old button does nothing in the next one. Android
+     * keeps one order for each code and address: without its own, an old button would get the new one's.
+     */
     private fun service(context: Context, code: Int, order: Intent, session: FocusSession): PendingIntent =
         PendingIntent.getService(
             context, code,
             order.setClass(context, FocusSessionService::class.java)
+                .setData(Uri.fromParts("popout", "${session.startedAtMs}", order.getStringExtra(FocusSessionService.EXTRA_PKG)))
                 .putExtra(FocusSessionService.EXTRA_SESSION, session.startedAtMs),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )

@@ -264,6 +264,7 @@ object FocusEngine {
             lastTickElapsedMs = now.elapsedMs,
             lastTickWallMs = now.wallMs,
             unreadSinceElapsedMs = session.readFromElapsedMs,
+            away = false,
             focusCarryMs = 0,
             offTaskSinceElapsedMs = null,
             detour = if (now.elapsedMs - session.lastTickElapsedMs in 0L until AWAY_MS) session.detour else Detour(),
@@ -285,11 +286,13 @@ object FocusEngine {
     /**
      * Brings back a session saved to disk after the app was killed or the phone restarted.
      * Same boot: keep it as is; the next tick works out what the gap was worth (gaps longer than
-     * the idle pause are never credited). After a reboot the monotonic clock restarted, so the time
-     * the phone was off is never credited and a running break keeps its real end time.
+     * the idle pause are never credited, nor one that began with the screen off). After a reboot the
+     * monotonic clock restarted, so the time the phone was off is never credited and a running break
+     * keeps its real end time.
      */
     fun restoreSession(saved: FocusSession, now: TimePoint, sameBoot: Boolean): FocusSession {
-        if (!saved.active || sameBoot) return saved
+        if (!saved.active) return saved
+        if (sameBoot) return if (saved.away) pauseForGap(saved, now) else saved
         val wallGap = max(0L, now.wallMs - saved.lastTickWallMs)
         val shift = now.elapsedMs - (saved.lastTickElapsedMs + wallGap)
         val breakUntil = when {
@@ -300,6 +303,8 @@ object FocusEngine {
         return saved.copy(
             lastTickElapsedMs = now.elapsedMs,
             lastTickWallMs = now.wallMs,
+            unreadSinceElapsedMs = null,
+            away = false,
             focusCarryMs = 0,
             breakUntilElapsedMs = if (breakUntil > now.elapsedMs) breakUntil else 0L,
             pausedSinceElapsedMs = saved.pausedSinceElapsedMs + shift,
@@ -482,6 +487,7 @@ object FocusEngine {
             null
         }
         val breakUntil = if (breakEnded) 0L else session.breakUntilElapsedMs
+        val lastSwitch = changes.lastOrNull()?.atWallMs ?: session.lastSwitchWallMs
 
         // Screen off, a clock that ran backwards, or an unwatched gap longer than the idle pause
         // (deep sleep, the app was killed): we can't know what happened, so none of it counts.
@@ -502,6 +508,7 @@ object FocusEngine {
             return TickResult(
                 session = paused.copy(
                     unreadSinceElapsedMs = null,
+                    lastSwitchWallMs = lastSwitch,
                     tracking = tracking,
                     allowOncePkg = paused.allowOncePkg.takeIf { tracking }
                 ),
@@ -593,6 +600,7 @@ object FocusEngine {
             lastTickElapsedMs = windowEnd,
             lastTickWallMs = now.wallMs,
             unreadSinceElapsedMs = null,
+            lastSwitchWallMs = lastSwitch,
             tracking = tracking,
             allowOncePkg = allowOnce,
             currentPkg = pkg,

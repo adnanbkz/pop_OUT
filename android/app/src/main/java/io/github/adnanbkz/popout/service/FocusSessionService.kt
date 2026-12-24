@@ -15,6 +15,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
+import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
@@ -40,6 +41,9 @@ private fun Context.isScreenInteractive(): Boolean =
 internal fun Context.isPhoneLocked(): Boolean =
     (getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager)?.isKeyguardLocked == true
 
+/** The screen is on and past its lock. */
+internal fun Context.isInUse(): Boolean = isScreenInteractive() && !isPhoneLocked()
+
 /**
  * Event & deadline-driven foreground focus service:
  * - Listens to ACTION_SCREEN_OFF / ACTION_SCREEN_ON / ACTION_USER_PRESENT. On screen off it banks
@@ -59,6 +63,7 @@ class FocusSessionService : LifecycleService() {
     private var lastNotifKey: String? = null
     // The notification's End was tapped once and waits for a second tap (see ACTION_END_TAP).
     private var endArmed = false
+    private var endCountsFromMs = 0L
     private var disarmJob: Job? = null
     // What the notification on show asks, to take it away once there is nothing left to answer.
     private var asked: PetMessage? = null
@@ -101,6 +106,7 @@ class FocusSessionService : LifecycleService() {
     override fun onCreate() {
         super.onCreate()
         AppRuntime.ensureInit(this)
+        AppRuntime.onServiceBegins(this)
         ensureChannels(this)
         registerScreenReceiver()
     }
@@ -114,6 +120,8 @@ class FocusSessionService : LifecycleService() {
         }
         when (intent?.action) {
             ACTION_STOP -> {
+                // The second tap of a quick double one: nobody has read "Tap again to stop" yet.
+                if (SystemClock.elapsedRealtime() < endCountsFromMs) return START_STICKY
                 if (AppRuntime.session.value.active) {
                     // The service stops itself once the session is marked inactive (see watchSession).
                     watchSession()
@@ -207,11 +215,11 @@ class FocusSessionService : LifecycleService() {
                 .distinctUntilChanged()
                 .collect { active -> if (!active) stopSchedulerAndService() }
         }
-        // A break started or ended (from the app, the pet or the notification): show it right
-        // away. This reacts to session changes only; it never polls.
+        // A break started or ended, or the clock stopped or went on (from the app, the pet or the
+        // notification): show it right away. This reacts to session changes only; it never polls.
         lifecycleScope.launch {
             AppRuntime.session
-                .map { it.active to it.breakUntilElapsedMs }
+                .map { Triple(it.active, it.breakUntilElapsedMs, AppRuntime.clockStopped()) }
                 .distinctUntilChanged()
                 .collect {
                     setBreakAlarm(FocusEngine.breakAlarmAt(AppRuntime.session.value, AppRuntime.now().elapsedMs))
@@ -311,7 +319,7 @@ class FocusSessionService : LifecycleService() {
                     preset = AppRuntime.sessionPreset(),
                     settings = AppRuntime.state.value.settings,
                     nowElapsedMs = AppRuntime.now().elapsedMs,
-                    locked = AppRuntime.atLockScreen
+                    locked = !AppRuntime.inUse
                 )
                 // A forgotten pause that was already mentioned: nothing to wait for until they are back.
                 if (sleepMs <= 0L || sleepMs == FocusEngine.NO_DEADLINE) break
@@ -331,6 +339,7 @@ class FocusSessionService : LifecycleService() {
 
     /** Shows "Tap again to stop" on the notification, and goes back to "I'm stopping" after a while. */
     private fun armNotificationEnd() {
+        if (!endArmed) endCountsFromMs = SystemClock.elapsedRealtime() + Confirmations.NOTIFICATION_END_LEAST_MS
         endArmed = true
         refreshSessionNotification()
         disarmJob?.cancel()
@@ -425,9 +434,18 @@ class FocusSessionService : LifecycleService() {
         internal const val NOTIF_ID_NUDGE = 1002
         internal const val NOTIF_ID_DONE = 1003
 
-        /** The end of a session keeps its own notice; every other notice is a nudge. */
-        internal fun noticeIdFor(effect: TickEffect): Int =
-            if (effect is TickEffect.SessionCompleted) NOTIF_ID_DONE else NOTIF_ID_NUDGE
+        /**
+         * News without buttons, which goes by itself. Not the number of the nudges: Android 9 keeps the
+         * time of a notice that was replaced, and then takes away whatever has its number.
+         */
+        internal const val NOTIF_ID_NEWS = 1004
+
+        /** The end of a session keeps its own notice; every other one is a nudge or, with nothing to answer, news. */
+        internal fun noticeIdFor(effect: TickEffect, message: PetMessage): Int = when {
+            effect is TickEffect.SessionCompleted -> NOTIF_ID_DONE
+            message.answers.isEmpty() -> NOTIF_ID_NEWS
+            else -> NOTIF_ID_NUDGE
+        }
 
         /** What [effect] needs besides the pet, with the phone as it is now. */
         private fun actionsFor(context: Context, effect: TickEffect): Set<ServiceAction> =
@@ -436,7 +454,7 @@ class FocusSessionService : LifecycleService() {
                 petEnabled = AppRuntime.petMayComeOut,
                 canDrawOverlays = PermissionsHelper.hasOverlayPermission(context),
                 // The pet is hidden behind the lock screen.
-                screenOn = context.isScreenInteractive() && !context.isPhoneLocked(),
+                screenOn = context.isInUse(),
                 appInFront = AppRuntime.appInFront
             )
 
@@ -457,7 +475,10 @@ class FocusSessionService : LifecycleService() {
                 quiet = quiet
             )
             val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            nm.notify(noticeIdFor(effect), notice)
+            val id = noticeIdFor(effect, message)
+            // The pet says one thing at a time: a nudge takes the place of the news, and the other way round.
+            if (id != NOTIF_ID_DONE) nm.cancel(if (id == NOTIF_ID_NEWS) NOTIF_ID_NUDGE else NOTIF_ID_NEWS)
+            nm.notify(id, notice)
             return message
         }
 
@@ -478,6 +499,7 @@ class FocusSessionService : LifecycleService() {
         fun clearNudgeNotice(context: Context) {
             val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             nm.cancel(NOTIF_ID_NUDGE)
+            nm.cancel(NOTIF_ID_NEWS)
         }
 
         /**

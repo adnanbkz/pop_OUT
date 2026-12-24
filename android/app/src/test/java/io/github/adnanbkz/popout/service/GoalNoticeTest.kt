@@ -9,6 +9,7 @@ import android.content.Intent
 import android.os.Looper
 import android.os.PowerManager
 import androidx.test.core.app.ApplicationProvider
+import io.github.adnanbkz.popout.core.Confirmations
 import io.github.adnanbkz.popout.core.FocusEngine
 import io.github.adnanbkz.popout.core.TimePoint
 import io.github.adnanbkz.popout.data.LocalStore
@@ -28,6 +29,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ServiceController
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowSettings
+import java.time.Duration
 
 /**
  * The last seconds of the goal are counted by something that is not one of the service's checks: the
@@ -55,6 +57,10 @@ class GoalNoticeTest {
         AppRuntime.ensureInit(context)
         service = Robolectric.buildService(FocusSessionService::class.java, order(FocusSessionService.ACTION_START)).create().startCommand(0, 1)
         shadowOf(Looper.getMainLooper()).idle()
+        // The app knows somebody is there, and ten seconds of work go by.
+        screen.setIsInteractive(true)
+        AppRuntime.onServiceBegins(context)
+        screen.setIsInteractive(false)
         clock = TimePoint(clock.wallMs + 10_000, clock.elapsedMs + 10_000)
     }
 
@@ -120,6 +126,8 @@ class GoalNoticeTest {
     @Test
     fun whenTheEndIsTapped() {
         send(FocusSessionService.ACTION_END_TAP)
+        // Too soon after the first, the second tap would be a slip.
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(Confirmations.NOTIFICATION_END_LEAST_MS))
         screen.setIsInteractive(true)
         send(FocusSessionService.ACTION_STOP)
         awaitEnd()

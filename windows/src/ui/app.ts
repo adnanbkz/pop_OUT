@@ -46,7 +46,7 @@ import type { Session } from '../shared/types.ts';
 import { app, draw, drawWith, lang, persist, persistForgetting, resolvedTheme, running, say, setPetBook, tr, type View } from './app-state.ts';
 import { clearToasts, holdPets, nudgeInWindow, sendPetAgain, speak, syncPet, whenNudgeChanges } from './bubbles.ts';
 import { cannotStart } from './cannot-start.ts';
-import { $, button, h, icon, iconButton, swap, type IconName } from './dom.ts';
+import { $, button, h, icon, iconButton, ignoreSecondClicks, swap, type IconName } from './dom.ts';
 import { drawCompact, form, tick } from './home.ts';
 import {
   act,
@@ -237,6 +237,7 @@ function onAttention(): void {
 }
 
 function listen(): void {
+  ignoreSecondClicks();
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) {
       void forgetOldTasks();

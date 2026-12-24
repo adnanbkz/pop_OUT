@@ -89,6 +89,13 @@ class LockScreenTest {
         lock.setKeyguardLocked(true)
         screen.setIsInteractive(true)
         tell(Intent.ACTION_SCREEN_ON)
+        settle()
+    }
+
+    /** The service looks at once when the screen comes on: that is over before anything else happens. */
+    private fun settle() = repeat(20) {
+        shadowOf(Looper.getMainLooper()).idle()
+        Thread.sleep(5)
     }
 
     private fun screenOff() {
@@ -104,10 +111,7 @@ class LockScreenTest {
     private fun nextLook(): Long? {
         val looper = shadowOf(Looper.getMainLooper())
         // The check is over once its session is there, but its wait begins a moment later.
-        repeat(20) {
-            looper.idle()
-            Thread.sleep(5)
-        }
+        settle()
         val at = looper.nextScheduledTaskTime
         return if (at.isZero) null else at.toMillis() - SystemClock.uptimeMillis()
     }
@@ -157,6 +161,78 @@ class LockScreenTest {
         assertEquals(310, done)
     }
 
+    private fun look() = kotlinx.coroutines.runBlocking { AppRuntime.runTick(context) }
+
+    @Test
+    fun aPhoneThatLocksWithItsScreenOnStopsTheClock() {
+        lock.setKeyguardLocked(false)
+        screen.setIsInteractive(true)
+        tell(Intent.ACTION_SCREEN_ON)
+        lock.setKeyguardLocked(true)
+        repeat(3) {
+            pass(20_000)
+            look()
+        }
+        assertEquals(300, done)
+    }
+
+    @Test
+    fun startedAgainByAndroidAtTheLockScreenItDoesNotCount() {
+        screenOnAtTheLock()
+        service.destroy()
+        AppRuntime.resetForTest()
+        AppRuntime.clock = { clock }
+        AppRuntime.ensureInit(context)
+        // Android starts it again by itself, with no order.
+        service = Robolectric.buildService(FocusSessionService::class.java).create()
+        service.get().onStartCommand(null, 0, 1)
+        shadowOf(Looper.getMainLooper()).idle()
+        pass(20_000)
+        look()
+        assertEquals(300, done)
+    }
+
+    @Test
+    fun toldLateThatItWasUnlockedTheSecondsBeforeStillCount() {
+        lock.setKeyguardLocked(false)
+        screen.setIsInteractive(true)
+        tell(Intent.ACTION_SCREEN_ON)
+        pass(10_000)
+        context.sendBroadcast(Intent(Intent.ACTION_USER_PRESENT))
+        await { done == 310 }
+    }
+
+    @Test
+    fun andToldInTheOtherOrderToo() {
+        lock.setKeyguardLocked(false)
+        screen.setIsInteractive(true)
+        tell(Intent.ACTION_USER_PRESENT)
+        assertEquals(300, done)
+        pass(10_000)
+        context.sendBroadcast(Intent(Intent.ACTION_SCREEN_ON))
+        await { done == 310 }
+    }
+
+    @Test
+    fun killedWithTheScreenOffTheDarkTimeIsNotWork() {
+        lock.setKeyguardLocked(false)
+        screen.setIsInteractive(true)
+        tell(Intent.ACTION_SCREEN_ON)
+        pass(10_000)
+        screenOff()
+        assertEquals(310, done)
+        val saved = LocalStore(context)
+        await { saved.load().runningSession?.away == true }
+        AppRuntime.resetForTest()
+        pass(90_000)
+        AppRuntime.clock = { clock }
+        lock.setKeyguardLocked(false)
+        screen.setIsInteractive(true)
+        AppRuntime.ensureInit(context)
+        look()
+        assertEquals(310, done)
+    }
+
     @Test
     fun aBreakAskedForThereDoesNotCountTheTimeBeforeIt() {
         screenOnAtTheLock()
@@ -185,7 +261,7 @@ class LockScreenTest {
         pass(10_000)
         alarm.onAlarmListener!!.onAlarm()
         await { AppRuntime.session.value.breakUntilElapsedMs == 0L }
-        val notice = shadowOf(context.getSystemService(NotificationManager::class.java)).getNotification(FocusSessionService.NOTIF_ID_NUDGE)
+        val notice = shadowOf(context.getSystemService(NotificationManager::class.java)).getNotification(FocusSessionService.NOTIF_ID_NEWS)
         assertEquals("The break is over", notice.extras.getString(Notification.EXTRA_TITLE))
     }
 }

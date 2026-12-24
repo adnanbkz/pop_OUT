@@ -6,6 +6,7 @@ import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -32,6 +33,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
@@ -63,6 +65,7 @@ fun Chip(
             .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
             .focusRing(touch)
             .pixelBox(colours, Corners.MEDIUM, insetY = 3.dp)
+            .ignoresDoubleTaps(text)
             .clickable(touch, indication = null, role = Role.RadioButton, onClick = onClick)
             .semantics {
                 this.selected = selected
@@ -116,6 +119,7 @@ fun SwitchRow(
             .fillMaxWidth()
             .defaultMinSize(minHeight = 48.dp)
             .focusRing(touch)
+            .ignoresDoubleTaps(text)
             .toggleable(on, touch, indication = null, enabled = enabled, role = Role.Switch, onValueChange = onChange)
             .padding(vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -191,8 +195,6 @@ fun Field(
     val touch = remember { MutableInteractionSource() }
     val focused by touch.collectIsFocusedAsState()
     val style = (if (big) Retro.letters.field else Retro.letters.body).copy(color = palette.text)
-    // What is written is one line that scrolls; the hint doesn't, so with big letters it takes two.
-    val hintLines = if (lines > 1) lines + 2 else if (LocalDensity.current.fontScale < 1.3f) 1 else 2
     BasicTextField(
         value = value,
         onValueChange = onValueChange,
@@ -217,10 +219,27 @@ fun Field(
         ) {
             if (icon != null) PixelIcon(icon, ink = palette.text)
             Box(Modifier.weight(1f)) {
-                if (value.isEmpty()) Words(hint, style = style, ink = palette.muted, maxLines = hintLines)
+                if (value.isEmpty()) {
+                    if (lines == 1) LineHint(hint, style) else Words(hint, style = style, ink = palette.muted, maxLines = lines + 2)
+                }
                 input()
             }
         }
+    }
+}
+
+/**
+ * What is written is one line that scrolls, but the hint doesn't. On a narrow phone, or with big letters,
+ * it takes two lines of smaller letters, three at most, close together: with two the field stays as high as
+ * when it is written on.
+ */
+@Composable
+private fun LineHint(hint: String, style: TextStyle) {
+    val measurer = rememberTextMeasurer()
+    val small = Retro.letters.body.run { copy(lineHeight = fontSize * 1.05f) }
+    BoxWithConstraints {
+        val fits = measurer.measure(hint, style).size.width <= constraints.maxWidth
+        Words(hint, style = if (fits) style else small, ink = Retro.palette.muted, maxLines = 3)
     }
 }
 
@@ -233,6 +252,7 @@ fun Tick(on: Boolean, name: String, onChange: (Boolean) -> Unit, modifier: Modif
         modifier
             .size(48.dp)
             .focusRing(touch)
+            .ignoresDoubleTaps(name)
             .toggleable(on, touch, indication = null, role = Role.Checkbox, onValueChange = onChange)
             .semantics { contentDescription = name },
         contentAlignment = Alignment.Center

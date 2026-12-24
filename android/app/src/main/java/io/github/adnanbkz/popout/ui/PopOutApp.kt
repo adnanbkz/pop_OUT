@@ -6,11 +6,17 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -48,14 +54,22 @@ import io.github.adnanbkz.popout.ui.today.rememberToday
 /**
  * The whole app: its theme and language, the tabs, and the dialogs that can come up over any of
  * them. [todayAsked] changes when something outside (a notification) asks for the first tab.
+ * [onBars] tells whether it is dark behind Android's bars, at the top and at the bottom.
  */
 @Composable
-fun PopOutApp(permissions: PermissionSnapshot, screens: PhoneScreens, todayAsked: Int = 0, onDark: (Boolean) -> Unit = {}) {
+fun PopOutApp(
+    permissions: PermissionSnapshot,
+    screens: PhoneScreens,
+    todayAsked: Int = 0,
+    onBars: (darkTop: Boolean, darkBottom: Boolean) -> Unit = { _, _ -> }
+) {
     val state by AppRuntime.state.collectAsStateWithLifecycle()
     val settings = state.settings
     RetroTheme(settings.theme, settings.lang, rememberStill(settings.calmPet)) {
         val dark = Retro.palette.dark
-        LaunchedEffect(dark) { onDark(dark) }
+        // The bar of the tabs is always dark; the first screens don't have it yet.
+        val darkBottom = dark || settings.onboardingDone
+        LaunchedEffect(dark, darkBottom) { onBars(dark, darkBottom) }
 
         val context = LocalContext.current
         var asking by remember { mutableStateOf<SensitivePermission?>(null) }
@@ -84,7 +98,7 @@ fun PopOutApp(permissions: PermissionSnapshot, screens: PhoneScreens, todayAsked
             Tabs(permissions, todayAsked, actions)
         } else {
             val message by AppRuntime.message.collectAsStateWithLifecycle()
-            Box(Modifier.fillMaxSize().background(Retro.palette.card).navigationBarsPadding().imePadding()) {
+            Box(Modifier.fillMaxSize().background(Retro.palette.card).clearOfTheSides().navigationBarsPadding().imePadding()) {
                 Onboarding(pets, pet, facesPerRow, message, permissions, actions) { actions.change { it.copy(onboardingDone = true) } }
             }
         }
@@ -117,6 +131,11 @@ fun PopOutApp(permissions: PermissionSnapshot, screens: PhoneScreens, todayAsked
     }
 }
 
+/** On its side the phone has Android's buttons at an edge, or the camera: nothing goes under them. */
+@Composable
+private fun Modifier.clearOfTheSides(): Modifier =
+    windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Horizontal))
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Tabs(permissions: PermissionSnapshot, todayAsked: Int, actions: AppActions) {
@@ -141,7 +160,7 @@ private fun Tabs(permissions: PermissionSnapshot, todayAsked: Int, actions: AppA
 
     // While writing, the keyboard needs the room of the bar.
     val writing = WindowInsets.isImeVisible
-    Column(Modifier.fillMaxSize().background(Retro.palette.card)) {
+    Column(Modifier.fillMaxSize().background(Retro.palette.bar).clearOfTheSides().background(Retro.palette.card)) {
         Column(Modifier.weight(1f).fillMaxWidth().then(if (writing) Modifier.imePadding() else Modifier)) {
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 kept.SaveableStateProvider(tab) {

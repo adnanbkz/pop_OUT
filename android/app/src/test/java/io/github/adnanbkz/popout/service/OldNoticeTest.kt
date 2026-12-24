@@ -5,6 +5,7 @@ import android.app.AppOpsManager
 import android.app.Application
 import android.app.Notification
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
 import android.content.Context
@@ -21,6 +22,7 @@ import io.github.adnanbkz.popout.data.LocalStore
 import io.github.adnanbkz.popout.data.StateCodec
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -115,13 +117,15 @@ class OldNoticeTest {
 
     private fun notice(): Notification? = shadowOf(nm).getNotification(FocusSessionService.NOTIF_ID_NUDGE)
 
-    /** What a button of [notice] sends. */
-    private fun button(notice: Notification?, title: String): Intent {
+    /** A button of [notice]. What it sends is only known when it is pressed: Android can have changed it since. */
+    private fun button(notice: Notification?, title: String): PendingIntent {
         assertNotNull("there is a notification", notice)
         val action = (0 until NotificationCompat.getActionCount(notice!!)).map { NotificationCompat.getAction(notice, it)!! }
             .first { it.title.toString() == title }
-        return Intent(shadowOf(action.actionIntent).savedIntent)
+        return action.actionIntent!!
     }
+
+    private fun press(button: PendingIntent) = send(Intent(shadowOf(button).savedIntent))
 
     private fun askedAboutYoutube(): Notification? {
         goTo(youtube, 9_000)
@@ -140,7 +144,7 @@ class OldNoticeTest {
         // Review P2: "It's for the task" on YouTube's notification allowed the app opened after it.
         val old = button(askedAboutYoutube(), "It’s for the task")
         goTo(reddit, 5_000)
-        send(old)
+        press(old)
         settle()
         assertEquals(emptySet<String>(), AppRuntime.session.value.sessionAllowed)
         assertEquals(1, AppRuntime.state.value.stats.values.single().distractions["YouTube"])
@@ -148,7 +152,7 @@ class OldNoticeTest {
 
     @Test
     fun whileTheyAreStillInTheAppItsButtonAllowsThatApp() {
-        send(button(askedAboutYoutube(), "It’s for the task"))
+        press(button(askedAboutYoutube(), "It’s for the task"))
         await("allowed") { AppRuntime.session.value.sessionAllowed == setOf(youtube) }
         assertNull(notice())
         assertEquals(emptyMap<String, Int>(), AppRuntime.state.value.stats.values.single().distractions)
@@ -164,15 +168,48 @@ class OldNoticeTest {
     }
 
     @Test
+    fun aQuestionDoesNotTakeTheNumberOfNewsThatGoesByItself() {
+        // Found on Android 9: it keeps the time of a notice that was replaced, and "The break is over"
+        // took the question about YouTube away with its buttons, seconds after it was asked.
+        goTo(github, 5_000)
+        AppRuntime.takeBreak(5)
+        await("on a break") { AppRuntime.session.value.breakUntilElapsedMs > 0L }
+        advance(300_000)
+        send(order(FocusSessionService.ACTION_WAKE))
+        await("told") { nm.activeNotifications.any { it.notification.timeoutAfter > 0L } }
+        val news = nm.activeNotifications.single { it.notification.timeoutAfter > 0L }.id
+
+        goTo(youtube, 9_000)
+        val asked = nm.activeNotifications.single { it.notification.channelId == FocusSessionService.CHANNEL_NUDGE }
+        assertTrue("it asks", NotificationCompat.getActionCount(asked.notification) > 0)
+        assertNotEquals(news, asked.id)
+    }
+
+    @Test
     fun aButtonOfAnotherSessionDoesNothingInThisOne() {
         val old = button(askedAboutYoutube(), "Give me 5 min")
         AppRuntime.stopFocusSession(context)
         await("ended") { !AppRuntime.session.value.active }
         advance(60_000)
         AppRuntime.startFocusSession(context, "Maths", 25)
-        send(old)
+        press(old)
         settle()
         assertTrue(AppRuntime.session.value.active)
+        assertEquals("no break", 0L, AppRuntime.session.value.breakUntilElapsedMs)
+    }
+
+    @Test
+    fun norWhenTheNewSessionHasTheSameButton() {
+        // Codex's review: Android gives the new session's order to the old button too.
+        val old = button(askedAboutYoutube(), "Give me 5 min")
+        AppRuntime.stopFocusSession(context)
+        await("ended") { !AppRuntime.session.value.active }
+        advance(60_000)
+        AppRuntime.startFocusSession(context, "Maths", 25)
+        settle()
+        assertNotNull(button(askedAboutYoutube(), "Give me 5 min"))
+        press(old)
+        settle()
         assertEquals("no break", 0L, AppRuntime.session.value.breakUntilElapsedMs)
     }
 
@@ -193,7 +230,7 @@ class OldNoticeTest {
         // Tapped late, it must not cut the next break short.
         AppRuntime.takeBreak(5)
         await("on a break") { AppRuntime.session.value.breakUntilElapsedMs > 0L }
-        send(old)
+        press(old)
         settle()
         assertTrue("still on the break", AppRuntime.session.value.breakUntilElapsedMs > 0L)
     }

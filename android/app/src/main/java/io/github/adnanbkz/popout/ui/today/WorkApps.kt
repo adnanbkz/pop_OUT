@@ -21,6 +21,7 @@ import io.github.adnanbkz.popout.ui.AppActions
 import io.github.adnanbkz.popout.ui.kit.AppIcon
 import io.github.adnanbkz.popout.ui.kit.Hint
 import io.github.adnanbkz.popout.ui.kit.focusRing
+import io.github.adnanbkz.popout.ui.kit.ignoresDoubleTaps
 import io.github.adnanbkz.popout.ui.kit.rememberInstalledApps
 import io.github.adnanbkz.popout.ui.kit.tr
 
@@ -43,6 +44,7 @@ internal fun WorkApps(preset: Preset, actions: AppActions) {
                     Modifier
                         .size(56.dp)
                         .focusRing(touch)
+                        .ignoresDoubleTaps(app.packageName)
                         .clickable(touch, indication = null, role = Role.Button) { actions.openApp(app.packageName) }
                         .semantics { contentDescription = name },
                     contentAlignment = Alignment.Center

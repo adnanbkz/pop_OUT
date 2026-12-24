@@ -26,6 +26,7 @@ import io.github.adnanbkz.popout.ui.kit.PixelIcon
 import io.github.adnanbkz.popout.ui.kit.Retro
 import io.github.adnanbkz.popout.ui.kit.Words
 import io.github.adnanbkz.popout.ui.kit.focusRing
+import io.github.adnanbkz.popout.ui.kit.ignoresDoubleTaps
 import io.github.adnanbkz.popout.ui.kit.tr
 
 enum class Tab(val key: String, val icon: PixelIcon) {
@@ -66,6 +67,7 @@ fun TabBar(current: Tab, onChoose: (Tab) -> Unit, modifier: Modifier = Modifier)
                     .weight(if (roomy) measurer.measure(label, letters).size.width.toFloat().coerceAtLeast(least) else if (here) 1.8f else 1f)
                     .defaultMinSize(minHeight = 60.dp)
                     .focusRing(touch)
+                    .ignoresDoubleTaps()
                     .selectable(here, touch, indication = null, role = Role.Tab) { onChoose(tab) }
                     .semantics(mergeDescendants = true) { if (!roomy && !here) contentDescription = label }
                     .padding(vertical = 6.dp),
