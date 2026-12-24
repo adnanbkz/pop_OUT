@@ -311,6 +311,7 @@ export const zh: Record<Key, string> = {
 
   stateRestored: '保存的数据损坏了，我打开了最近一份完好的副本。',
   stateReset: '读不了保存的数据，所以我们重新开始。损坏的文件还在数据文件夹里。',
+  saveFailed: '没能保存最近的更改。请看看磁盘是否还有空间，我会自己再试。',
   forgetSaveFailed: '没能从磁盘上删除，我会自己再试。',
   sessionRestored: '你的专注从原来的地方继续。pop_OUT 关闭期间不计时。',
   sessionRestoredBlock: '你的专注从原来的地方继续。要再次屏蔽网络，Windows 会请求许可。',

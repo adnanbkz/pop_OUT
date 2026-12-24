@@ -934,6 +934,21 @@ async function pressMain(what, find, ...args) {
   throw new Error(`nobody could press ${what}: ${problem}`);
 }
 
+/**
+ * One click on a button of the main window with another app in front, as somebody who comes back to it does:
+ * the same press brings the window to the front. False when another window covers the button.
+ */
+async function clickFromOutside(key, done) {
+  await windows.front('work');
+  const label = say(key);
+  const { problem, ...at } = await app.main.run((name) => reach(name, null, 'nearest'), label);
+  check(!problem, `"${label}": ${problem}`);
+  const { x, y, hwnd } = await onScreen(app.main, at);
+  if ((await desk.one('under', { x, y })).hwnd !== hwnd) return false;
+  await proves(await click(app.main, at), `the first click on "${label}", coming from another app, to count`, done, 2500);
+  return true;
+}
+
 /** The switches of the settings this test uses, and the name each one is saved with. */
 const SWITCHES = { deskPet: 'desktopPetEnabled', trayLabel: 'minimizeToTray', autostart: 'launchAtStartup' };
 /** Turns a switch of the settings on or off, and sees that it stays so and is saved. */
@@ -1594,6 +1609,35 @@ async function distraction({ note, look, picture }) {
   check(distractions.YouTube === 2 && totalNudges === 2, `counted: ${distractions.YouTube} times YouTube, ${totalNudges} reminders, ${Object.keys(distractions).length} names`);
 }
 
+/** With the firm tone it comes to the middle of the screen. Afterwards it goes back to where it lives. */
+async function firmTone({ note, picture }) {
+  const tone = async (key, value) => {
+    await go('navSettings');
+    await app.main.press(say(key), say('toneLabel'));
+    await until('the tone to be saved', () => settings().tone === value);
+  };
+  await tone('toneFirm', 'firm');
+  await begin('Smoke test: the firm tone');
+  await windows.front('work');
+  await counting();
+  const home = await app.petWindow();
+  const lives = () => JSON.stringify(settings().petPosition ?? null);
+  const lived = lives();
+  const said = await drift();
+  const out = await app.petWindow();
+  check(Math.abs(out.x - home.x) > 100 || Math.abs(out.y - home.y) > 100, `it said it from its place: ${out.x},${out.y}`);
+  await picture('bubble');
+  await answerPet(say('itIsWork'));
+  const back = await until('the pet to go home', async () => {
+    const now = await app.petWindow();
+    return Math.abs(now.x - home.x) < 3 && Math.abs(now.y - home.y) < 3 && now;
+  }, 20_000);
+  await sleep(1000);
+  check(lives() === lived, `another place was saved as its home: ${lives()}, and it was ${lived}`);
+  note(`it came from ${home.x},${home.y} to ${out.x},${out.y} to say "${said.words}", and went back to ${back.x},${back.y}`);
+  await tone('toneNormal', 'normal');
+}
+
 /** The way the app comes: a distraction is minimized at once, and the pet says so. */
 async function putAway({ note, picture }) {
   await blockMode('shield');
@@ -1704,14 +1748,27 @@ async function smallWindow({ note, picture }) {
   });
   await until('a clock in the small window', async () => /^\d\d:\d\d$/.test(await pageText('#miniTime')));
   await picture('small');
+  const paused = () => session()?.status === 'paused';
+  if (CI) {
+    // More than once: it depends on what comes first, the end of the press or the news that it is in front.
+    for (let i = 0; i < 4; i++) {
+      check(await clickFromOutside('pause', paused), 'something covers the small window');
+      check(await clickFromOutside('resume', () => !paused()), 'something covers the small window');
+    }
+    note('coming from another app, the first click on the small window counts, eight times out of eight');
+  }
   await app.main.press(say('pause'));
-  await until('a pause from the small window', () => session()?.status === 'paused');
+  await until('a pause from the small window', paused);
   await app.main.press(say('expand'));
   const big = await until('the big window, not in front of everything', async () => {
     const win = await app.mainWindow();
     return win.height > 500 * ratio && !win.onTop && win;
   });
   note(`small ${size(small)}, big again ${size(big)}`);
+  if (CI) {
+    const seen = await clickFromOutside('resume', () => !paused());
+    note(seen ? 'and so does the first one on the big window' : 'the big window was covered: its first click was not tried');
+  }
 }
 
 async function secondCopy({ note }) {
@@ -2104,6 +2161,17 @@ async function signInSwitch({ note }) {
   const value = await until('the registry value', runValue);
   check(value.toLowerCase() === `"${EXE}" --autostart`.toLowerCase(), `Windows would run: ${value}`);
   note(`on: ${value}`);
+
+  // Switched off in Task Manager: Windows writes it somewhere else, and leaves the other value there.
+  const ask = (command, args) => app.main.run((name, given) => window.__TAURI_INTERNALS__.invoke(name, given), command, args);
+  const approved = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run';
+  await run('reg', ['add', approved, '/v', 'pop_OUT', '/t', 'REG_BINARY', '/d', '030000000000000000000000', '/f']);
+  check((await ask('get_autostart', {})) === false, 'switched off in Task Manager, the app says that it starts with Windows');
+  check((await ask('set_autostart', { enabled: true })) === true, 'the app cannot switch it on again');
+  const still = await run('reg', ['query', approved, '/v', 'pop_OUT']).then(() => true, () => false);
+  check(!still, 'Windows would go on not starting it');
+  note('switched off in Task Manager: the app knows, and can switch it on again');
+
   await toggle('autostart', false);
   await until('the registry value to go', async () => (await runValue()) === null);
   note('off: the value is gone');
@@ -2446,6 +2514,7 @@ try {
   await step('start', 'The window opens for somebody new, with no errors', firstStart, { needsApp: false });
   await step('session', 'A session: the pet, the pause, the end and the diary', firstSession);
   await step('detour', 'A detour: the pet asks, and its buttons do what they say', distraction, { limit: 120 });
+  await step('firm', 'The firm tone: the pet comes, and goes home', firmTone, { limit: 120 });
   if (CI) await step('away', 'A distraction is minimized at once, as the app comes', putAway);
   await step('pet', 'The pet: moving it, its menu, hiding it', petMenu);
   await step('small', 'The small window', smallWindow);

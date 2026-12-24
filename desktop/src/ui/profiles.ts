@@ -1,5 +1,5 @@
 // Profiles: for each kind of work, what goes with it and what takes you away.
-import { withoutMissingPresets } from '../../../crates/popout-wasm/core.ts';
+import { validateIpOrCidr, withoutMissingPresets } from '../../../crates/popout-wasm/core.ts';
 import { listRunningApps } from '../shared/bridge.ts';
 import { can, isManual, onWindows } from '../shared/platform.ts';
 import { slug } from '../shared/pets.ts';
@@ -47,6 +47,14 @@ function limits(): HTMLElement | null {
 
 const KIND_ICON: Record<'app' | 'site' | 'address', IconName> = { app: 'app', site: 'globe', address: 'lock' };
 
+/** 0.3.0 let you save ranges that hold part of the home network. They are never blocked, and here it says so. */
+function refused(address: string): HTMLElement | null {
+  if (!can().networkBlock) return null;
+  const check = validateIpOrCidr(address);
+  if (check.ok || check.reason === 'invalid') return null;
+  return h('p.small.muted', {}, h('b', { dir: 'ltr' }, address), ' ', tr(check.reason === 'too_broad' ? 'ipErrTooBroad' : 'ipErrProtected'));
+}
+
 function list(preset: Preset, side: Side): HTMLElement {
   const items = profileItems(preset, side);
   return h(
@@ -77,6 +85,7 @@ function list(preset: Preset, side: Side): HTMLElement {
           ),
         )
       : h('p.muted', {}, tr(side === 'allow' ? 'listGoodEmpty' : 'listBadEmpty')),
+    items.map((item) => item.kind === 'address' && refused(item.entry)),
     button('', [icon('plus'), tr('listAdd')], () => addTo(side), { 'data-k': `${side}+` }),
   );
 }
@@ -95,7 +104,9 @@ function addTo(side: Side): void {
     onkeydown: (e: KeyboardEvent) => {
       if (e.key !== 'Enter') return;
       e.preventDefault();
-      body.querySelector<HTMLButtonElement>('button')?.click();
+      // What is already on the list has a tick, and pressing it takes it off: that is for the mouse.
+      const first = body.querySelector<HTMLButtonElement>('button');
+      if (first?.getAttribute('aria-pressed') !== 'true') first?.click();
     },
   });
 

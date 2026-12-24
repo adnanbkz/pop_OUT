@@ -77,16 +77,56 @@ export function drawWith(view: Drawn, draw: () => void): void {
   drawers.set(view, draw);
 }
 
+/**
+ * Coming from another app, the press that brings the window to the front already changes what it says, and
+ * the web view sends no click to a button that is gone when the mouse comes up. So from the press until the
+ * click everything stays where it is, and what changed meanwhile is drawn right after.
+ */
+let pressed = false;
+let late: (() => void) | null = null;
+
+/** Once per page. */
+export function keepStillWhilePressed(): void {
+  const release = () => {
+    if (!pressed) return;
+    pressed = false;
+    // The click comes right after the button goes up.
+    if (late) setTimeout(late, 0);
+    late = null;
+  };
+  document.addEventListener('pointerdown', (e) => {
+    // Not a list of the system's own (`select`): it may keep the mouse for itself until it closes.
+    pressed = (e.target as Element | null)?.closest?.('button, label, input') != null;
+  }, true);
+  document.addEventListener('pointerup', release, true);
+  document.addEventListener('pointercancel', release, true);
+  // The button went up out of the window, and nobody said so.
+  window.addEventListener('blur', release);
+  document.addEventListener('pointermove', (e) => {
+    if (!e.buttons) release();
+  }, true);
+}
+
 export function draw(view: View = app.view): void {
+  if (pressed) {
+    late = draw;
+    return;
+  }
   drawers.get('frame')?.();
   // The small window has no views.
   if (view === app.view && !app.compact) drawers.get(view)?.();
   drawers.get('after')?.();
 }
 
+/** Only the bar and the strips. */
+export function drawTop(): void {
+  if (pressed) late ??= drawTop;
+  else drawers.get('frame')?.();
+}
+
 export function say(notice: Notice | null): void {
   app.notice = notice;
-  drawers.get('frame')?.();
+  drawTop();
 }
 
 // ---------- Look ----------
@@ -114,9 +154,24 @@ export function currentPet(): Pet {
 
 // ---------- Saving ----------
 
-export async function persist(): Promise<void> {
-  await savePersistedState(app.state);
-  hideForgetNoticeOnceSaved();
+/** What the person has to know about their own data. Nothing else takes its place. */
+const ABOUT_DATA: Key[] = ['stateReset', 'stateRestored', 'forgetSaveFailed'];
+export const mustStay = (notice: Notice | null): boolean => notice !== null && ABOUT_DATA.includes(notice.key);
+
+/**
+ * Whether it worked. If not (disk full, the file held by another program), the window says so and goes on
+ * with what it has: the next save takes everything.
+ */
+export async function persist(): Promise<boolean> {
+  try {
+    await savePersistedState(app.state);
+  } catch {
+    if (forgetSavePending()) say({ key: 'forgetSaveFailed' });
+    else if (!mustStay(app.notice)) say({ key: 'saveFailed' });
+    return false;
+  }
+  hideNoticeOnceSaved();
+  return true;
 }
 
 /**
@@ -134,11 +189,11 @@ export async function persistForgetting(dropDamagedCopies = false): Promise<bool
     say({ key: 'forgetSaveFailed' });
     return false;
   }
-  hideForgetNoticeOnceSaved();
+  hideNoticeOnceSaved();
   return true;
 }
 
-function hideForgetNoticeOnceSaved(): void {
+function hideNoticeOnceSaved(): void {
   // While a deletion is not saved yet, every save is a forgetting one: this one may have done it.
-  if (app.notice?.key === 'forgetSaveFailed' && !forgetSavePending()) say(null);
+  if (app.notice?.key === 'saveFailed' || (app.notice?.key === 'forgetSaveFailed' && !forgetSavePending())) say(null);
 }

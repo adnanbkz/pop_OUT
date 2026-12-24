@@ -86,6 +86,8 @@ function remove(pet: Pet): void {
       state.customPets = state.customPets.filter((p) => p.manifest.id !== pet.id);
       if (state.settings.petId === pet.id) state.settings.petId = app.pets[0].id;
       shown = '';
+      // There is no "Mine" to press any more, and nothing in it.
+      if (group === 'mine' && !state.customPets.length) group = 'all';
       // Its pictures must not stay behind in the backup copy.
       await persistForgetting();
       syncPet(true);
@@ -249,7 +251,7 @@ function bringYours(): void {
       state.customPets = [...state.customPets.filter((p) => p.manifest.id !== manifest.id), { manifest, sheetUrl, builtin: false }];
       state.settings.petId = manifest.id;
       shown = manifest.id;
-      await persist();
+      if (!(await persist())) throw new Error('state.json');
       syncPet(true);
       box.close();
       draw();

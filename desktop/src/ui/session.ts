@@ -44,7 +44,7 @@ import { can, isManual } from '../shared/platform.ts';
 import { setAmbientSound, stopAmbient } from '../shared/sound.ts';
 import { saveActiveSession } from '../shared/storage.ts';
 import type { ActiveWindow, Session } from '../shared/types.ts';
-import { app, draw, lang, persist, persistForgetting, running, say, settingsHere, tr } from './app-state.ts';
+import { app, draw, lang, persist, persistForgetting, running, say, settingsHere, tr, type Notice } from './app-state.ts';
 import {
   answerNudge,
   closeAnyBubble,
@@ -109,8 +109,8 @@ export async function bankSession(s: Session, completed: boolean, at: number): P
   }
   // Saved together with the diary, so a crash before the file is cleared can't count it twice.
   state.lastBankedSessionStart = s.startedAt;
-  await persist();
-  await writeSession(null);
+  // If it was not saved, the session's own file is the only copy of its minutes, and the next start adds them.
+  if (await persist()) await writeSession(null);
   // The day that made room for this one must not stay in the backup copy.
   if (oldest && state.history[0]?.date !== oldest) await persistForgetting();
 }
@@ -267,7 +267,8 @@ export interface Start {
   goalMin: number;
 }
 
-export async function startSession({ task, presetId: wanted, goalMin }: Start): Promise<void> {
+/** `extra`: a few minutes more of what was being done, and not the length the person likes. */
+export async function startSession({ task, presetId: wanted, goalMin }: Start, extra = false): Promise<void> {
   // Not while a session runs or Windows is still being asked about the network block.
   if (shieldBusy() || running()) return;
   const now = Date.now();
@@ -279,9 +280,12 @@ export async function startSession({ task, presetId: wanted, goalMin }: Start): 
   const added = addTask(state.tasks ?? [], { id: newId(), text: task }, today());
   if (added) state.tasks = added.tasks;
   state.lastPresetId = presetId;
-  state.lastGoalMin = goalMin;
-  state.recentTasks = rememberTask(state.recentTasks, { task, presetId, goalMin });
+  if (!extra) {
+    state.lastGoalMin = goalMin;
+    state.recentTasks = rememberTask(state.recentTasks, { task, presetId, goalMin });
+  }
   app.ending = null;
+  if (app.notice && isAboutSession(app.notice)) app.notice = null;
   await (forgetting ? persistForgetting() : persist());
 
   const preset = state.settings.presets.find((p) => p.id === presetId);
@@ -301,7 +305,7 @@ export async function startSession({ task, presetId: wanted, goalMin }: Start): 
 async function startRecent(index: number): Promise<void> {
   const saved = app.state.recentTasks?.[index];
   const next = saved ? recentToStart(saved, app.state.settings.presets) : null;
-  if (!next || running()) return;
+  if (!next || running() || shieldBusy()) return;
   if (app.session) leave();
   await startSession(next);
 }
@@ -378,6 +382,9 @@ export async function profileChanged(): Promise<void> {
   void narrowShield();
 }
 
+/** Said about a session: old news once it is over. */
+export const isAboutSession = (notice: Notice): boolean => /^(sessionRestored|back)/.test(notice.key);
+
 const BACK_TROUBLE = { same: 'backSameWindow', gone: 'backNoWindow', refused: 'backRefused' } as const;
 
 async function takeBack(): Promise<void> {
@@ -432,7 +439,7 @@ export async function answerFinish(answer: 'yes' | 'almost' | 'later'): Promise<
     await persist();
   }
   leave();
-  if (answer === 'almost') await startSession({ task: session.task, presetId: session.presetId, goalMin: 10 });
+  if (answer === 'almost') await startSession({ task: session.task, presetId: session.presetId, goalMin: 10 }, true);
 }
 
 /** Back to the start: the page has nothing more to say about the last session. */

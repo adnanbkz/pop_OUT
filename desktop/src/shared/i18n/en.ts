@@ -324,6 +324,7 @@ export const en = {
   // News above the page
   stateRestored: 'Your saved data was damaged. I opened the last good copy.',
   stateReset: 'I couldn’t read your saved data, so we start fresh. The damaged file is still in the data folder.',
+  saveFailed: 'I couldn’t save the last changes. Check that the disk has room. I’ll try again on my own.',
   forgetSaveFailed: 'I couldn’t delete it from the disk. I’ll try again on my own.',
   sessionRestored: 'Your session goes on where it was. The time with pop_OUT closed doesn’t count.',
   sessionRestoredBlock: 'Your session goes on where it was. To block the network again, Windows is going to ask for permission.',

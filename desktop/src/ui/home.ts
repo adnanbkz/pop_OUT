@@ -415,7 +415,7 @@ function finished(session: Session): HTMLElement[] {
         'div.row.wrap',
         {},
         button('good big grow', [icon('check', true), tr('finishYes')], () => void answerFinish('yes'), { 'data-k': 'yes' }),
-        button('big grow', tr('finishAlmost'), () => void answerFinish('almost'), { 'data-k': 'almost' }),
+        button('big grow', tr('finishAlmost'), () => void answerFinish('almost'), { 'data-k': 'almost', disabled: shieldBusy() }),
         button('big grow', tr('finishLater'), () => void answerFinish('later'), { 'data-k': 'notyet' }),
       ),
     ),
@@ -427,7 +427,7 @@ function ended(): HTMLElement[] {
   const min = Math.floor(end.focusedMs / 60_000);
   const done = end.kind === 'finished';
   const words = done ? line('finished', end) : end.reply ? tr(end.reply) : line('stopped', { ...end, focusedMin: min });
-  const again = (goalMin: number) => () => void startSession({ task: end.task, presetId: end.presetId, goalMin });
+  const again = (goalMin: number) => () => void startSession({ task: end.task, presetId: end.presetId, goalMin }, true);
   return [
     scene(`end:${end.kind}`, words, { live: 'idle', once: done ? 'celebrate' : 'bye' }),
     h(
@@ -443,7 +443,7 @@ function ended(): HTMLElement[] {
         'div.row.wrap',
         {},
         button('main big', tr('endOk'), leave, { 'data-k': 'ok' }),
-        !done && button('big', tr('endShort'), again(10), { 'data-k': 'short' }),
+        !done && button('big', tr('endShort'), again(10), { 'data-k': 'short', disabled: shieldBusy() }),
       ),
     ),
   ];

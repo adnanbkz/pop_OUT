@@ -43,7 +43,7 @@ import { fitPixels } from '../shared/pixel.ts';
 import { blockModeHere, can, onMac, setPlatform, type PlatformInfo } from '../shared/platform.ts';
 import { forgetSavePending, loadActiveSession, loadPersistedState } from '../shared/storage.ts';
 import type { Session } from '../shared/types.ts';
-import { app, draw, drawWith, lang, persist, persistForgetting, resolvedTheme, running, say, setPetBook, tr, type View } from './app-state.ts';
+import { app, draw, drawTop, drawWith, keepStillWhilePressed, lang, mustStay, persist, persistForgetting, resolvedTheme, running, say, setPetBook, tr, type View } from './app-state.ts';
 import { clearToasts, holdPets, nudgeInWindow, sendPetAgain, speak, syncPet, whenNudgeChanges } from './bubbles.ts';
 import { cannotStart } from './cannot-start.ts';
 import { $, button, h, icon, iconButton, ignoreSecondClicks, swap, type IconName } from './dom.ts';
@@ -57,6 +57,7 @@ import {
   bankSession,
   check,
   forgetOldTasks,
+  isAboutSession,
   playAmbient,
   saveCheckpoint,
   syncTray,
@@ -166,7 +167,7 @@ function shieldStrip(): HTMLElement | null {
 function noticeStrip(): HTMLElement | null {
   const { notice } = app;
   // What it said about the session is old news once the session is over.
-  if (!notice || (!running() && notice.key.startsWith('sessionRestored'))) return null;
+  if (!notice || (!running() && isAboutSession(notice))) return null;
   const { action } = notice;
   return h(
     'section.strip',
@@ -238,6 +239,7 @@ function onAttention(): void {
 
 function listen(): void {
   ignoreSecondClicks();
+  keepStillWhilePressed();
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) {
       void forgetOldTasks();
@@ -279,7 +281,7 @@ const savePosition = debounce(() => persist(), 500);
 
 /** Settings says it too, so it does not take the place of what the person has to know about their own data. */
 function sayPetFailed(): void {
-  if (!['stateReset', 'stateRestored', 'forgetSaveFailed'].includes(app.notice?.key ?? '')) app.notice = { key: 'petFailed' };
+  if (!mustStay(app.notice)) app.notice = { key: 'petFailed' };
 }
 
 /** What can be done here, as the system says it now. */
@@ -326,7 +328,7 @@ async function listenToSystem(): Promise<void> {
     await savePosition.flush()?.catch(() => {});
     await bankMinutes();
     // A deletion that could not be saved: one more try, or the next start would load it again.
-    if (forgetSavePending()) await persist().catch(() => {});
+    if (forgetSavePending()) await persist();
     // A nudge notification can name a page: none stays behind in the system's list.
     await clearToasts();
     await exitReady();
@@ -414,7 +416,7 @@ async function init(): Promise<void> {
   form.goalMin = state.lastGoalMin || 25;
 
   whenNudgeChanges(() => {
-    drawFrame();
+    drawTop();
     onAttention();
     syncTray(true);
   });
