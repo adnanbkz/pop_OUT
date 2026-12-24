@@ -12,7 +12,7 @@ pops out and asks: go back, five minutes more, or was it for the task after all?
 - 🪶 **Light.** Nothing checks what you do in a loop: the system tells pop_OUT when something changes. There are two exceptions. Android has no such notice, so the app looks every few seconds, only during a session. And a Mac does not say when you touch the keyboard again without a permission to read all you type, which pop_OUT never asks for: while you are away it looks every half minute.
 - 🌍 English, Chinese, Spanish, Arabic (right to left) and French in every app, the website and the demo.
 
-Status: **version 0.4.0, public beta**, for the browser, Windows and Linux, and the first one for the Mac. [What is new](https://github.com/adnanbkz/pop_OUT/releases/latest).
+Status: **version 0.4.1, public beta**, for the browser, Windows, Linux and the Mac. [What is new](https://github.com/adnanbkz/pop_OUT/releases/latest).
 
 ## Download
 
@@ -118,7 +118,7 @@ Checks for every change, by folder:
 
 1. Set the same version in every app, then check it from the repository root: `node .github/scripts/check-versions.mjs`.
 2. Write what is new in [.github/release-notes.md](.github/release-notes.md). It becomes the text of the release.
-3. Merge to `main`, then tag it: `git tag v0.4.0 && git push origin v0.4.0`.
+3. Merge to `main`, then tag it: `git tag v0.4.1 && git push origin v0.4.1`.
 4. The **Release** workflow builds and tries everything (the extension, the Windows installers, the Linux `.deb`, `.rpm` and AppImage for two kinds of processor, and the Mac `.dmg`), checks that no file is missing, and creates a **draft** release with checksums. Read it on GitHub, check that there is only one draft and that it has 16 files, and press **Publish release**. If the last job failed, delete the draft it left before you run it again: it would make a second one. A pull request that changes one of these workflows does the same without the draft.
 5. The website (`site/` with `demo/` inside) is on Vercel, which deploys `main` by itself using `vercel.json`. So, from the merge until you publish, it talks about a version nobody can download yet: do steps 3 and 4 right after each other. Vercel runs `node site/tests/build-pages.mjs _site`, the same build the site tests check. One-time setup: import the repository in Vercel and keep the settings from `vercel.json` (framework: Other). The pages get the project's domain at build time; set `SITE_URL` in Vercel if you use your own domain.
 

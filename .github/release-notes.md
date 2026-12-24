@@ -7,7 +7,7 @@ We promise that pop_OUT never goes online. On Windows, 0.3.0 did not keep that p
 - to ask for its settings and its updates;
 - to send a report when it crashed. The report holds a copy of part of its memory, which can include what was on screen, like your task or the title of a window.
 
-pop_OUT itself sent nothing, and none of it came to us. We found it while testing this version, with a copy of the app that starts WebView2 the way 0.3.0 does. **{{VERSION}} closes it:** WebView2 starts with its network closed, and its crash reports stay on your PC. Our tests now fail if that changes.
+pop_OUT itself sent nothing, and none of it came to us. We found it while testing 0.4.0, with a copy of the app that starts WebView2 the way 0.3.0 does. **0.4.0 closed it, and {{VERSION}} keeps it closed:** WebView2 starts with its network closed, and its crash reports stay on your PC. Our tests now fail if that changes.
 
 The browser extension and 0.3.0 for Linux don't use WebView2.
 
@@ -16,18 +16,39 @@ The browser extension and 0.3.0 for Linux don't use WebView2.
 | Platform | File | How to install |
 |---|---|---|
 | **Windows 10/11** | `pop_OUT_{{VERSION}}_x64-setup.exe` (or the `.msi`) | Run it. It isn't signed yet, so Windows may stop it: choose **More info → Run anyway**. `pop_OUT_{{VERSION}}_x64_portable.exe` runs without installing. |
-| **Chrome, Edge, Brave, Arc** | `pop_OUT_{{VERSION}}_extension-chrome.zip` | Unzip it. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and pick the unzipped folder. If you already have it, see **Updating from 0.3.0** below. |
+| **Chrome, Edge, Brave, Arc** | `pop_OUT_{{VERSION}}_extension-chrome.zip` | Unzip it. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and pick the unzipped folder. If you already have it, see **Updating** below. |
 | **Firefox** | `pop_OUT_{{VERSION}}_extension-firefox.zip` | Unzip it. Open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on…** and pick `manifest.json`. Firefox removes it when it closes, until the signed version is in its store. |
 | **Linux** (Debian, Ubuntu, Mint…) | `pop_OUT_{{VERSION}}_amd64.deb` | `sudo apt install ./pop_OUT_{{VERSION}}_amd64.deb`, then open **pop_OUT** from your app launcher. |
 | **Linux** (Fedora, openSUSE…) | `pop_OUT-{{VERSION}}-1.x86_64.rpm` | `sudo dnf install ./pop_OUT-{{VERSION}}-1.x86_64.rpm` (on openSUSE, `sudo zypper install …`). |
 | **Linux** (any other) | `pop_OUT_{{VERSION}}_amd64.AppImage` | `chmod +x pop_OUT_{{VERSION}}_amd64.AppImage`, then open it. Nothing is installed. |
-| **Mac** with Apple silicon (M1 or later) and macOS 14 or later | `pop_OUT_{{VERSION}}_aarch64.dmg` | New. macOS stops it the first time: see **Opening it on a Mac** below. |
+| **Mac** with Apple silicon (M1 or later) and macOS 14 or later | `pop_OUT_{{VERSION}}_aarch64.dmg` | macOS stops it the first time: see **Opening it on a Mac** below. |
 
 **Linux on ARM** (a Raspberry Pi with a 64-bit system, for example): take `pop_OUT_{{VERSION}}_arm64.deb`, `pop_OUT-{{VERSION}}-1.aarch64.rpm` or `pop_OUT_{{VERSION}}_aarch64.AppImage`.
 
 Android and iOS aren't in this release. They will come through Google Play and the App Store.
 
-## What's new
+## New in {{VERSION}}
+
+It mends what we found after 0.4.0. Nothing looks different.
+
+**Windows, Linux and Mac**
+- With the disk full, **Start** did nothing, or the page at the end of a session stayed there. Now pop_OUT says that it could not save, goes on, and tries again with your next change and when you quit.
+- When you came back from another app, the first click on a button of pop_OUT could be lost.
+- With the **Firm** tone, your pet could stay at the edge of the screen instead of going home, and forget where it lived.
+- **Ten minutes more** no longer changes how long your next session is.
+- In the lists of a profile, Enter only adds. On something that was already there, it took it off.
+- An address that pop_OUT never blocks, like one of your own network, says so in the list.
+
+**Windows**
+- If you turned off pop_OUT in Task Manager, **Start with Windows** said it was on, and you could not turn it on again.
+
+**Mac and Linux**
+- If the part of the system that draws the windows crashed, pop_OUT could come back with an empty window. Now it comes back whole, with your pet where it was.
+
+**Firefox**
+- The notifications you get when you are in another app never came. Now they do.
+
+## New since 0.3.0 (it came with 0.4.0)
 
 **In every app**
 - **A new look, in pixels**, with six places for your pet to live in: a study, an attic, a forest, cherry trees, a bakery and a tea room.
@@ -47,15 +68,19 @@ Android and iOS aren't in this release. They will come through Google Play and t
 - If your desktop says which window is open, pop_OUT also knows which site you are on, and it can take you back to your work and put distractions away. There is a table of what each desktop allows below.
 
 **Mac**
-- The first version. It asks for no permission except notifications, and only when it has one to show.
+- 0.4.0 was the first version. It asks for no permission except notifications, and only when it has one to show.
 
-## Updating from 0.3.0
+## Updating
+
+From 0.4.0 or from 0.3.0, the steps are the same.
 
 - **Windows:** quit pop_OUT (right click on its icon next to the clock, **Quit pop_OUT**) and run the new installer, of the same kind as last time (`.exe` or `.msi`). The `.exe` asks what to do with the version you have: choose **Do not uninstall**. Your settings, your profiles, your pet (also one you brought) and your minutes stay.
   - It suggests uninstalling first. If you do, leave **Delete the application data** unticked, or all of that is gone, and turn **Start with Windows** on again afterwards, in **Settings**.
   - With the portable one, quit the old one before you open the new one. If not, the old one comes up again. Then you can delete the old file.
 - **Chrome, Edge, Brave, Arc:** unzip the new files **into the folder you used before**, replacing the old ones, and press the reload arrow of pop_OUT in `chrome://extensions`. Your profiles, your pet and your totals stay, and it asks for no new permissions. From another folder, the browser takes it for a new extension and you start from zero.
-- **Linux:** install the new package over the old one. Your language, your profiles with their apps, your times, today's minutes and a session you left half done come along.
+- **Linux:** quit pop_OUT and install the new package over the old one. With the AppImage, open the new file and delete the old one.
+- **Mac:** quit pop_OUT, open the new `.dmg`, drag **pop_OUT** to **Applications** and choose **Replace**. macOS stops it again, as the first time.
+- **Linux, from 0.3.0:** your language, your profiles with their apps, your times, today's minutes and a session you left half done come along.
   - You start with Mofle, a peach hamster. Pip is still in **Pets**.
   - If you open YouTube, Instagram or another distraction during a session, pop_OUT now minimizes that window, where the desktop lets it. If you only want to be told, choose **Just tell me** in **Settings**.
   - A session you leave half done now waits for an hour. After that it ends, and its minutes go to the diary.
@@ -66,7 +91,7 @@ Apple has not checked this app, so macOS can't tell who made it and stops it the
 
 1. Open the `.dmg`, drag **pop_OUT** to **Applications** and open it from there. macOS says no. Close that message, without moving the app to the Trash.
 2. Open **System Settings → Privacy & Security**, go down to **Security** and click **Open**, then **Open Anyway**. You can do this for about an hour after you tried to open it.
-3. Enter the password of your Mac and click **OK**. From then on it opens like any other app.
+3. Enter the password of your Mac and click **OK**. From then on it opens like any other app, until you install a new version: Apple has not checked that one either, so macOS asks again.
 
 Apple advises against it for any app it has not checked, because this is the most common way a Mac gets infected. So do it only if you trust this app and downloaded it from this page. If you would rather not, the browser extension works on any Mac and needs none of this.
 

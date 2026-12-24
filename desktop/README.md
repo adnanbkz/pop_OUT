@@ -83,6 +83,8 @@ What it changes, and nothing else:
 - **Windows Defender Firewall**: outbound block rules named `pop_OUT_Shield_IPs_0`, `pop_OUT_Shield_IPs_1`, … (only when a profile lists IP addresses).
 - A note of what is active, `shield_receipt.json`, in `%APPDATA%\io.github.adnanbkz.popout`.
 
+If you are going to use it, install the `.msi`: it goes to `Program Files`, where changing a file needs administrator rights. The setup `.exe` and the portable one stay in folders of yours, where any other program you open could change `pop_OUT` before Windows asks you to let it.
+
 It is removed when the session ends, when you choose another way in Settings, with **Remove the block** (window) or **Remove the network block** (tray menu), and when you quit from the tray (open `pop_OUT` again within the hour and it picks the session back up: if the block was on when you quit, Windows asks to turn it back on, and when `pop_OUT` starts with Windows its window opens first to say why; if you had declined or removed the block, it doesn't ask). After a crash, a forced shutdown or a restart, `pop_OUT` removes it the next time it opens, unless it picks that same session back up; then the block stays until the session ends. Uninstalling removes it too, with the setup `.exe` or the `.msi` (Windows asks for admin rights only if a block is still on).
 
 **Without opening the app**, run this in a terminal (Windows asks for admin rights once):
@@ -99,7 +101,7 @@ Installed with the `.msi`? Use `& "$env:ProgramFiles\pop_OUT\pop-out-windows.exe
 
 ## Download & Install
 
-Every file is in the [latest release](https://github.com/adnanbkz/pop_OUT/releases/latest). pop_OUT never checks for updates, because it never goes online: to update, install the new one over the old one.
+Every file is in the [latest release](https://github.com/adnanbkz/pop_OUT/releases/latest). pop_OUT never checks for updates, because it never goes online: to update, quit it and install the new one over the old one.
 
 ### On Windows 10 / 11
 
@@ -127,7 +129,7 @@ can't tell who made it and stops it the first time. These are the steps in [Appl
 
 1. Open the `.dmg`, drag **pop_OUT** to **Applications** and open it from there. macOS says no: close that message, without moving the app to the Trash.
 2. Open **System Settings → Privacy & Security**, go down to **Security** and click **Open**, then **Open Anyway**. You can do this for about an hour after you tried to open it.
-3. Enter the password of your Mac and click **OK**. From then on it opens like any other app.
+3. Enter the password of your Mac and click **OK**. From then on it opens like any other app, until you install a new version: then macOS asks again.
 
 Apple advises against it for any app it has not checked, because this is the most common way a Mac gets infected. So do it
 only if you trust this app. If you would rather not, the browser extension works on any Mac.

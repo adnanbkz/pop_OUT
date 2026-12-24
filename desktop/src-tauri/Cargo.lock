@@ -2566,7 +2566,7 @@ dependencies = [
 
 [[package]]
 name = "pop-out-windows"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "gtk",
  "popout-linux",
@@ -2584,7 +2584,7 @@ dependencies = [
 
 [[package]]
 name = "popout-linux"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "dbus",
  "libc",
@@ -2597,7 +2597,7 @@ dependencies = [
 
 [[package]]
 name = "popout-macos"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "block2",
  "objc2",
