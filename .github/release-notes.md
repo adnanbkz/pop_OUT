@@ -33,14 +33,14 @@ It mends what we found after 0.4.0. Nothing looks different.
 
 **Windows, Linux and Mac**
 - With the disk full, **Start** did nothing, or a session could not be closed. Now pop_OUT says that it could not save, goes on, and tries again with your next change and when you quit.
-- When you came back from another app, the first click on a button of pop_OUT could be lost.
+- On Windows and Linux, when you came back from another app, the first click on a button of pop_OUT could be lost.
 - With the **Firm** tone, your pet could stay at the edge of the screen instead of going home, and forget where it lived.
 - **Nearly, 10 min more** and **Try just 10 min** no longer change the length that pop_OUT offers you the next time.
 - In the lists of a profile, Enter only adds. On something that was already there, it took it off.
-- An address that pop_OUT never blocks, like one of your own network, says so in the list.
 
 **Windows**
 - If you turned off pop_OUT in Task Manager, **Start with Windows** said it was on, and you could not turn it on again.
+- In a profile, an address that pop_OUT never blocks, like one of your own network, now says so.
 
 **Mac and Linux**
 - If the part of the system that draws the windows crashed, pop_OUT could come back with an empty window. Now the window comes back, and your pet with it. If it crashes again and again, your pet stays inside the window.
@@ -78,7 +78,7 @@ From 0.4.0 or from 0.3.0, the steps are the same.
   - It suggests uninstalling first. If you do, leave **Delete the application data** unticked, or all of that is gone, and turn **Start with Windows** on again afterwards, in **Settings**.
   - With the portable one, quit the old one before you open the new one. If not, the old one comes up again. Then you can delete the old file.
 - **Chrome, Edge, Brave, Arc:** unzip the new files **into the folder you used before**, replacing the old ones, and press the reload arrow of pop_OUT in `chrome://extensions`. Your profiles, your pet and your totals stay, and it asks for no new permissions. From another folder, the browser takes it for a new extension and you start from zero.
-- **Linux:** quit pop_OUT and install the new package over the old one. With the AppImage, open the new file and delete the old one.
+- **Linux:** quit pop_OUT and install the new package over the old one. With the AppImage, quit pop_OUT, delete the old file and then open the new one: in that order, the start with your computer keeps working.
 - **Mac:** quit pop_OUT, open the new `.dmg`, drag **pop_OUT** to **Applications** and choose **Replace**. macOS stops it again, as the first time.
 - **Linux, from 0.3.0:** your language, your profiles with their apps, your times, today's minutes and a session you left half done come along.
   - You start with Mofle, a peach hamster. Pip is still in **Pets**.
