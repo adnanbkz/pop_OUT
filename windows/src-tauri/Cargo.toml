@@ -1,6 +1,6 @@
 [package]
 name = "pop-out-windows"
-version = "0.3.0"
+version = "0.4.0"
 description = "pop_OUT for the desktop — local-only, event-driven focus companion"
 authors = ["pop_OUT contributors"]
 edition = "2021"

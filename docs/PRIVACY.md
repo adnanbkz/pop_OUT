@@ -62,7 +62,7 @@ This policy covers every pop_OUT app: the browser extension, the Windows, Linux 
 
 ### Linux
 
-This is about the app that takes the place of version 0.3.0. Until it comes out, the one you can download reads and keeps less: see [the policy of version 0.3.0](https://github.com/adnanbkz/pop_OUT/blob/v0.3.0/docs/PRIVACY.md#linux).
+This is about version 0.4.0 and later. Version 0.3.0 was another app, which read and kept less: see [the policy of version 0.3.0](https://github.com/adnanbkz/pop_OUT/blob/v0.3.0/docs/PRIVACY.md#linux).
 
 - **Reads:**
   - the app in front (the name it gives itself or, if that says nothing, its program's) and its window title, kept only in memory. The title tells it which site is open in a browser tab. Your desktop has to allow it: X11 does, and so do some Wayland desktops, such as Sway or labwc. GNOME and KDE on Wayland don't; there pop_OUT knows nothing about your apps, says so, and is a timer that you pause and resume yourself;
@@ -86,7 +86,7 @@ This is about the app that takes the place of version 0.3.0. Until it comes out,
   - *Shortcuts* (off by default, only on X11): pop_OUT only learns that one of its own key combinations was pressed, never any other key.
   - *Notifications*: when the pet is hidden or your desktop doesn't let it float, nudges and good news come as notifications, and a nudge can name the page you're on. pop_OUT takes them away at the same moments as on Windows: a nudge after 10 minutes at most, the others after an hour at most, and all of them when it closes. If it closes unexpectedly, they stay until you or your desktop clear them.
 
-### macOS *(not released yet)*
+### macOS
 
 - **Reads:**
   - the app in front (its name and its identifier, such as `com.apple.Safari`), kept only in memory. It never reads window titles, so a browser is one app to it, whatever page it shows;
@@ -233,7 +233,7 @@ Esta política cubre todas las apps de pop_OUT: la extensión del navegador, las
 
 ### Linux
 
-Aquí se habla de la app que sustituye a la versión 0.3.0. Hasta que salga, la que puedes descargar lee y guarda menos: ver [la política de la versión 0.3.0](https://github.com/adnanbkz/pop_OUT/blob/v0.3.0/docs/PRIVACY.md#linux-1).
+Aquí se habla de la versión 0.4.0 y las siguientes. La 0.3.0 era otra app, que leía y guardaba menos: ver [la política de la versión 0.3.0](https://github.com/adnanbkz/pop_OUT/blob/v0.3.0/docs/PRIVACY.md#linux-1).
 
 - **Lee:**
   - la app que está delante (el nombre que se da ella misma o, si no dice nada, el de su programa) y el título de su ventana, solo en memoria. El título le dice qué web está abierta en una pestaña. Tu escritorio tiene que permitirlo: X11 lo hace, y también algunos escritorios Wayland, como Sway o labwc. GNOME y KDE en Wayland no; ahí pop_OUT no sabe nada de tus apps, te lo dice y es un temporizador que pausas y reanudas tú;
@@ -257,7 +257,7 @@ Aquí se habla de la app que sustituye a la versión 0.3.0. Hasta que salga, la 
   - *Atajos de teclado* (desactivados por defecto, solo en X11): pop_OUT solo sabe que se pulsó una de sus propias combinaciones, nunca otras teclas.
   - *Notificaciones*: cuando la mascota está escondida o tu escritorio no la deja flotar, los avisos y las buenas noticias llegan como notificaciones, y un aviso puede nombrar la página en la que estás. pop_OUT las quita en los mismos momentos que en Windows: un aviso, como mucho a los 10 minutos; las demás, como mucho a la hora; y todas al cerrarse. Si se cierra de forma inesperada, se quedan hasta que las quitéis tú o tu escritorio.
 
-### macOS *(aún no publicada)*
+### macOS
 
 - **Lee:**
   - la app que está delante (su nombre y su identificador, como `com.apple.Safari`), solo en memoria. Nunca lee los títulos de las ventanas, así que para ella un navegador es una sola app, muestre la página que muestre;

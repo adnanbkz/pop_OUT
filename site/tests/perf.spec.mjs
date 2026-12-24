@@ -17,7 +17,7 @@ test.describe('without JavaScript', () => {
     await page.locator('#shelf img').scrollIntoViewIfNeeded();
     await expect.poll(() => [...pictures]).toEqual(expect.arrayContaining(['mofle.png', 'faces.png']));
     await expect(page.locator('#shelf img')).toHaveAttribute('alt', /120/);
-    expect(await page.locator('a.platform-tile').count()).toBe(3);
+    expect(await page.locator('a.platform-tile').count()).toBe(4);
     // The policy is text: it needs no script.
     await page.goto(PRIVACY);
     await expect(page.locator('.policy article')).toHaveCount(2);

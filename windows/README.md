@@ -6,9 +6,9 @@ Built with **Tauri 2** and each system's own API, `pop_OUT` watches which app or
 
 | | |
 |---|---|
-| **Windows 10/11** | Released. |
-| **Linux** | Not released yet. It will take the place of version 0.3.0, which is still in [`desktop/`](../desktop). |
-| **macOS 14 or later** | Not released: it isn't signed, and nobody has used it on a Mac yet. GitHub Actions builds and tests it. |
+| **Windows 10/11** | Beta. |
+| **Linux** | Beta. It takes the place of version 0.3.0, which was another app. GitHub Actions tries it on X11 and on Sway; nobody has used it by hand yet. |
+| **macOS 14 or later** | Beta, the first version, only for Apple silicon. Apple has not checked it. GitHub Actions tries it; nobody has used it by hand on a Mac yet. |
 
 > The folder is still called `windows/` for now.
 
@@ -99,9 +99,13 @@ Installed with the `.msi`? Use `& "$env:ProgramFiles\pop_OUT\pop-out-windows.exe
 
 ---
 
-## Download & Install on Windows 10 / 11
+## Download & Install
 
-Download the installer from the [latest release](https://github.com/adnanbkz/pop_OUT/releases/latest). The packages aren't code-signed yet, so Windows SmartScreen may warn you: choose **More info → Run anyway**.
+Every file is in the [latest release](https://github.com/adnanbkz/pop_OUT/releases/latest). pop_OUT never checks for updates, because it never goes online: to update, install the new one over the old one.
+
+### On Windows 10 / 11
+
+The packages aren't code-signed yet, so Windows SmartScreen may warn you: choose **More info → Run anyway**.
 
 1. Run the **NSIS installer (`pop_OUT_<version>_x64-setup.exe`)**. It installs for your current user, needs no admin prompt, and lets you pick EN/ZH/ES/AR/FR.
 2. Or use the **`.msi` installer**, or run `pop_OUT_<version>_x64_portable.exe` without installing.
@@ -109,6 +113,26 @@ Download the installer from the [latest release](https://github.com/adnanbkz/pop
 Every pull request that touches `windows/` also builds these packages in **Actions → Windows Desktop Build** (artifact `pop_OUT-windows-x64-installers`).
 
 *(Windows 10/11 already includes Microsoft Edge WebView2.)*
+
+### On Linux
+
+There are packages for 64-bit PCs (`amd64`, `x86_64`) and for ARM (`arm64`, `aarch64`):
+
+- **Debian, Ubuntu, Linux Mint, Pop!_OS:** `sudo apt install ./pop_OUT_<version>_amd64.deb`.
+- **Fedora, openSUSE:** `sudo dnf install ./pop_OUT-<version>-1.x86_64.rpm` (or `sudo zypper install …`).
+- **Any other:** `chmod +x pop_OUT_<version>_amd64.AppImage`, then open it. It is larger because it carries its own copy of GTK and WebKitGTK. The `.sources.txt` file next to it says where their source code is.
+
+### On a Mac
+
+`pop_OUT_<version>_aarch64.dmg`, for Apple silicon (M1 or later) and macOS 14 or later. Apple has not checked it, so macOS
+can't tell who made it and stops it the first time. These are the steps in [Apple's own guide](https://support.apple.com/guide/mac-help/open-a-mac-app-from-an-unknown-developer-mh40616/mac):
+
+1. Open the `.dmg`, drag **pop_OUT** to **Applications** and open it from there. macOS says no: close that message, without moving the app to the Trash.
+2. Open **System Settings → Privacy & Security**, go down to **Security** and click **Open**, then **Open Anyway**. You can do this for about an hour after you tried to open it.
+3. Enter the password of your Mac and click **OK**. From then on it opens like any other app.
+
+Apple advises against it for any app it has not checked, because this is the most common way a Mac gets infected. So do it
+only if you trust this app. If you would rather not, the browser extension works on any Mac.
 
 ---
 
@@ -138,11 +162,12 @@ Outputs:
 
 Each package is built on its own system, with the same commands as above:
 
-- **Linux** (on Ubuntu 22.04, so that they also open on older systems): `.deb`, `.rpm` and `.AppImage`. They keep
-  the names of version 0.3.0 (package `pop-out`, program `pop-out-desktop`), so installing one replaces it.
+- **Linux** (on Ubuntu 22.04, so that they also open on older systems): `.deb`, `.rpm` and `.AppImage`, each for the kind
+  of processor it was built on. They keep the names of version 0.3.0 (package `pop-out`, program `pop-out-desktop`), so
+  installing one replaces it.
 - **macOS 14 or later**: `.app` and `.dmg`. They are signed only by themselves ("ad hoc"): Apple silicon asks for that
-  to run anything, but it says nothing about who made them. They are built and tested, not offered for download. Before
-  macOS 14 there is no way to stop WebKit from putting a window nobody sees to sleep, and the clock of the session with it.
+  to run anything, but it says nothing about who made them. Before macOS 14 there is no way to stop WebKit from putting a window
+  nobody sees to sleep, and the clock of the session with it.
 
 What goes in them is in `src-tauri/tauri.linux.conf.json` and `tauri.macos.conf.json`, and the texts they carry are in
 [`packaging/`](packaging). Two commands go with them:
@@ -162,11 +187,12 @@ xvfb-run -a dbus-run-session -- cargo test --no-fail-fast -p popout-linux -- --i
 The app has one of its own, about the size GTK gives to the pet's window. From `src-tauri/`: `xvfb-run -a cargo test -- --ignored`.
 
 **Smoke tests.** Nobody here has a Linux or a Mac at hand, so **Actions → Desktop apps (Linux and macOS)** installs the
-packages and uses them as a person would: writes a task, starts, opens a terminal, goes off to the calculator, waits for
-the pet, goes back, quits and opens it again. It also checks that nothing is connected to the internet, that only you
-can read what is saved, and what it costs in memory and processor. The pictures of every step, the logs and the packages
-can be downloaded from the run for a week. The scripts are in [`tests/smoke/`](tests/smoke); they open windows, type and
-install programs, so on your own computer they refuse to start unless you ask for it (`SMOKE_HERE=yes`).
+packages (the ones for ARM are only built and checked) and uses them as a person would: writes a task, starts, opens a
+terminal, goes off to the calculator, waits for the pet, goes back, quits and opens it again. It also checks that
+nothing is connected to the internet, that only you can read what is saved, and what it costs in memory and processor.
+The pictures of every step, the logs and the packages can be downloaded from the run for a week. The scripts are in
+[`tests/smoke/`](tests/smoke); they open windows, type and install programs, so on your own computer they refuse to
+start unless you ask for it (`SMOKE_HERE=yes`).
 
 A run takes long, so it tells all it can: a step that fails is told on the page of the run, leaves its picture and a
 text with what was going on (`…-facts.txt`), and the next ones go on without it. The run is red all the same.

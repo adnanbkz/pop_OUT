@@ -60,8 +60,9 @@ function detectPlatform() {
   return 'other';
 }
 
-// Windows and Linux have their app, and any other computer the browser extension. The phone apps
-// aren't out, so phones get a note and a button to send the page to a computer.
+// Windows and Linux have their app, and any other computer the browser extension. Macs too: a browser
+// says "Intel" on all of them, so the page can't tell the ones that run the app, and a note says which.
+// The phone apps aren't out, so phones get a note and a button to send the page to a computer.
 function markPlatform(platform = detectPlatform()) {
   const phone = platform === 'android' || platform === 'ios';
   const pick = phone ? null : ['windows', 'linux'].includes(platform) ? platform : 'browser';
