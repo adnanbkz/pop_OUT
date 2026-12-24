@@ -29,7 +29,7 @@ import { createPetSyncer, petTimer } from '../shared/petsync.ts';
 import { can } from '../shared/platform.ts';
 import { NudgeToastMemory, toastButtons, toastTagFor, type NudgeCloseReason } from '../shared/toast.ts';
 import type { Session } from '../shared/types.ts';
-import { app, currentPet, draw, drawWith, lang, persist, resolvedTheme, running, tr } from './app-state.ts';
+import { app, currentPet, draw, drawWith, persist, resolvedTheme, running, tr } from './app-state.ts';
 
 // ---------- The pet on the desktop ----------
 

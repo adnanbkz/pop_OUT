@@ -10,7 +10,7 @@
 import { petsFromBook, type Pet, type PetBook } from '../../../pets/player.ts';
 import { cleanManifest } from './clean';
 import { ownJson } from './files';
-import { customPetId, FIRST_PET, freePetId, importedPetId, petFromStored } from './pets';
+import { FIRST_PET, freePetId, importedPetId, petFromStored } from './pets';
 import type { PetManifest, StoredPet } from './types';
 
 const INDEX = 'petIndex';

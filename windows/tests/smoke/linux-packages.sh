@@ -52,7 +52,7 @@ sudo dpkg --install "$new_deb" || sudo apt-get install --yes --no-install-recomm
 same 'the package is installed' \
   "$(dpkg-query --show --showformat='${Status} ${Version}' "$name")" \
   "install ok installed $(dpkg-deb --field "$new_deb" Version)"
-# The version does not tell them apart until it is raised for a release: the program does.
+# In between two releases the version does not tell them apart: the program does.
 dpkg-deb --extract "$new_deb" "$unpacked"
 if cmp /usr/bin/pop-out-desktop "$unpacked/usr/bin/pop-out-desktop"; then ok 'and it is the new one'; else fail 'the program installed is not the one of the new package'; fi
 for place in "${places[@]}" /usr/share/doc/pop-out/copyright /usr/share/doc/pop-out/OFL.txt; do
