@@ -3,10 +3,11 @@
 //  - No broken local links, assets or #fragments, as the files sit in the repository.
 //  - Links to other websites only go to the project's own homes on GitHub, or to the host's privacy notice.
 import { test, expect } from '@playwright/test';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { REPO_ROOT } from './helpers.mjs';
 import { checkLinks, externalLoads, listFiles } from './links.mjs';
+import { copies, policyHtml } from './sync.mjs';
 
 const FOLDERS = ['site', 'demo'];
 // vercel.com: the privacy page links to the website host's privacy notice.
@@ -65,8 +66,8 @@ test('the site and the demo keep nothing but the language choice (SIT-12)', () =
       expect(storageProblems(src), relative(REPO_ROOT, file)).toEqual([]);
     }
   }
-  // site/app.js and demo/demo.js both remember the language, so the check really looked at them.
-  expect(checked).toBe(2);
+  // The site and the demo share site/common.js, which remembers the language: the check saw it.
+  expect(checked).toBe(1);
 });
 
 test('the storage guard catches every other way to keep something (SIT-12)', () => {
@@ -102,13 +103,12 @@ test('the storage guard catches every other way to keep something (SIT-12)', () 
   expect(storageProblems(`${lang}let other; LANG_KEY = 'pet';`)).not.toEqual([]);
 });
 
-test('the site checks also run when an app changes its pets or Linux packages (SIT-16)', () => {
-  // claims.spec and perf.spec read these files, so a pet renamed or removed in an app, or a Linux
-  // package added or dropped, must run them.
+test('the site checks also run when something the site copies or counts changes (SIT-16)', () => {
+  // The tests compare the site with these: the pets, the look, the policy and the packages for Linux and macOS.
   const yml = readFileSync(join(REPO_ROOT, '.github/workflows/site-checks.yml'), 'utf8');
   const paths = (event) => yml.match(new RegExp(`\\n  ${event}:\\n[\\s\\S]*?paths:\\n((?:\\s+(?:- .*|#.*)\\n)+)`))[1];
   for (const event of ['push', 'pull_request']) {
-    for (const path of ['site/**', 'demo/**', 'windows/public/pets/**', 'extension/pets/**', 'desktop/ui/**', 'desktop/src-tauri/tauri.conf.json', '.github/workflows/release.yml']) {
+    for (const path of ['site/**', 'demo/**', 'design/**', 'pets/**', 'desktop/src/shared/pixel.ts', 'docs/PRIVACY.md', 'desktop/src-tauri/tauri.linux.conf.json', 'desktop/src-tauri/tauri.macos.conf.json', '.github/workflows/desktop-apps.yml', '.github/workflows/release.yml']) {
       expect(paths(event), `${event}: ${path}`).toContain(`- '${path}'`);
     }
   }
@@ -122,3 +122,29 @@ for (const folder of FOLDERS) {
     for (const host of hosts) expect(ALLOWED_HOSTS, host).toContain(host);
   });
 }
+
+test('every link to a file of the repository leads to a file that exists', () => {
+  const pages = ['site/index.html', 'site/privacy.html', 'demo/index.html'].map((file) => readFileSync(join(REPO_ROOT, file), 'utf8'));
+  const paths = pages.flatMap((html) => [...html.matchAll(/"https:\/\/github\.com\/adnanbkz\/pop_OUT\/(?:blob|tree)\/main\/([^"#]+)/g)].map((m) => decodeURIComponent(m[1])));
+  expect(paths.length).toBeGreaterThanOrEqual(5);
+  for (const path of paths) expect(existsSync(join(REPO_ROOT, path)), path).toBe(true);
+});
+
+// ---------- The copies (sync.mjs) ----------
+
+for (const [path, wanted] of copies()) {
+  test(`${path} is what site/tests/sync.mjs makes from the originals`, () => {
+    // If this fails: `node site/tests/sync.mjs`, and look at what changed.
+    const same = Buffer.from(wanted).equals(Buffer.from(readFileSync(join(REPO_ROOT, path))));
+    expect(same, `${path} is out of date: run node site/tests/sync.mjs`).toBe(true);
+  });
+}
+
+test('the policy keeps the code inside a link, and no address can get out of its quotes', () => {
+  const html = (text) => policyHtml(`${text}\n---\nx`);
+  expect(html('See [`docs/HOW.md` here](https://github.com/a) and `b*c`.')).toContain('<p>See <a href="https://github.com/a"><code>docs/HOW.md</code> here</a> and <code>b*c</code>.</p>');
+  expect(html('[a](https://x.example/"onclick="alert)')).toContain('<a href="https://x.example/&quot;onclick=&quot;alert">a</a>');
+  expect(html('<script> & "quotes"')).toContain('&lt;script&gt; &amp; &quot;quotes&quot;');
+  // What is put aside while the text is read leaves a mark (a NUL). None may stay.
+  for (const [path, wanted] of copies()) if (path.endsWith('.html')) expect(String(wanted), path).not.toContain('\0');
+});

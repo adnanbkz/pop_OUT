@@ -1,0 +1,15 @@
+[package]
+name = "popout-pets"
+description = "Draws and animates every pop_OUT pet from code: no image files, no third-party art."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+# Same results on every system; the standard library's sin and pow may differ in the last digit,
+# and one digit is enough to move a pixel.
+libm = "0.2"
+png = { version = "0.18", default-features = false }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }

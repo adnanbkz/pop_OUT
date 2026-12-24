@@ -1,0 +1,84 @@
+[package]
+name = "popout-macos"
+description = "What pop_OUT asks of macOS: the app in front, time away, sleep, notifications. No permissions and no connections."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+# Apple's own libraries, through the crates Tauri already builds in these same versions, and one more
+# of the same family (notifications). Only the parts named here are compiled.
+[target.'cfg(target_os = "macos")'.dependencies]
+block2 = "0.6"
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = [
+  "std",
+  "block2",
+  "libc",
+  "NSApplication",
+  "NSEvent",
+  "NSPanel",
+  "NSResponder",
+  "NSRunningApplication",
+  "NSScreen",
+  "NSWindow",
+  "NSWorkspace",
+] }
+objc2-core-graphics = { version = "0.3", default-features = false, features = [
+  "std",
+  "CGEventSource",
+  "CGEventTypes",
+  "CGSession",
+] }
+objc2-foundation = { version = "0.3", default-features = false, features = [
+  "std",
+  "block2",
+  "NSAppleEventDescriptor",
+  "NSAppleEventManager",
+  "NSArray",
+  "NSBundle",
+  "NSDate",
+  "NSDictionary",
+  "NSDistributedNotificationCenter",
+  "NSEnumerator",
+  "NSError",
+  "NSGeometry",
+  "NSKeyValueObserving",
+  "NSLocale",
+  "NSNotification",
+  "NSObject",
+  "NSOperation",
+  "NSProcessInfo",
+  "NSSet",
+  "NSString",
+  "NSTimer",
+  "NSURL",
+  "NSValue",
+] }
+objc2-user-notifications = { version = "0.3", default-features = false, features = [
+  "std",
+  "block2",
+  "UNNotification",
+  "UNNotificationAction",
+  "UNNotificationCategory",
+  "UNNotificationContent",
+  "UNNotificationRequest",
+  "UNNotificationResponse",
+  "UNNotificationSettings",
+  "UNNotificationSound",
+  "UNNotificationTrigger",
+  "UNUserNotificationCenter",
+] }
+
+objc2-web-kit = { version = "0.3", default-features = false, features = [
+  "std",
+  "objc2-app-kit",
+  "WKProcessPool",
+  "WKWebView",
+  "WKWebViewConfiguration",
+  "WKWebsiteDataStore",
+] }
+
+# The names are tested against the rules that will read them, on any system.
+[dev-dependencies]
+popout-core = { path = "../popout-core" }

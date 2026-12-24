@@ -2,11 +2,15 @@ name: Release
 
 # Builds the downloadable apps and attaches them to a draft GitHub Release.
 #
-# - Push a tag like v0.3.0: everything is built and a DRAFT release is created.
+# - Push a tag like v0.4.0: everything is built and a DRAFT release is created.
 #   Read it on GitHub, then press "Publish release" yourself.
-# - Pull requests that touch this file or desktop/: the extension and Linux packages are
-#   built as a check (no release). This is also the only CI the Linux app has.
-# - Run it by hand (Actions → Release → Run workflow): everything is built, no release.
+# - Pull requests that touch this file, or one of the two workflows it calls: everything is built and
+#   collected as for a release, and nothing is released.
+# - Run it by hand (Actions → Release → Run workflow): the same, nothing is released, not even if you
+#   choose a tag there.
+#
+# The apps are not built here but by the workflows that check them on every pull request
+# (desktop-apps.yml and windows-desktop.yml), so a release is made of what was tested, in the same run.
 
 on:
   push:
@@ -14,9 +18,10 @@ on:
   pull_request:
     paths:
       - '.github/workflows/release.yml'
+      - '.github/workflows/desktop-apps.yml'
+      - '.github/workflows/windows-desktop.yml'
       - '.github/scripts/check-versions.mjs'
       - '.github/release-notes.md'
-      - 'desktop/**'
   workflow_dispatch:
 
 permissions:
@@ -36,7 +41,10 @@ jobs:
         with:
           persist-credentials: false
       # On a tag, every app must carry the tag's version; otherwise they must agree with each other.
-      - run: node .github/scripts/check-versions.mjs ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}
+      # The tag goes in a variable: written into the command, the shell would read a $ in it as its own.
+      - run: node .github/scripts/check-versions.mjs "$TAG"
+        env:
+          TAG: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}
 
   extension:
     name: Browser extension
@@ -75,86 +83,70 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  linux:
-    name: Linux (${{ matrix.arch }})
+  desktop:
+    name: Linux and macOS
     needs: versions
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          # Ubuntu 22.04 keeps the .deb installable on older distributions (older glibc).
-          - arch: amd64
-            runner: ubuntu-22.04
-          - arch: arm64
-            runner: ubuntu-22.04-arm
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 30
-    defaults:
-      run:
-        working-directory: desktop
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '24'
-          cache: npm
-          cache-dependency-path: desktop/package-lock.json
-      - name: Install the Tauri build libraries
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
-      - name: Make sure Rust is installed
-        run: |
-          if ! command -v cargo >/dev/null; then
-            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
-            echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
-          fi
-      - run: npm ci
-      - run: npm test
-      # The focus detector is Rust: test it and keep it lint-clean, like the Windows app's CI does.
-      - name: Rust tests and lints
-        working-directory: desktop/src-tauri
-        run: |
-          rustup component add clippy
-          cargo test --locked
-          cargo clippy --locked --all-targets -- -D warnings
-      # The packages ship every crate's license and copyright notice in THIRD_PARTY_LICENSES.md.
-      # This fails if Cargo.lock changed and nobody ran `npm run licenses` to update it.
-      - name: Third-party licenses match Cargo.lock
-        run: npm run licenses -- --check
-      # One build makes three packages: .deb (Debian, Ubuntu), .rpm (Fedora, openSUSE) and an
-      # AppImage that runs on most other distributions without installing.
-      - name: Build the .deb, .rpm and AppImage
-        run: npm run build
-      # The AppImage carries Ubuntu's GTK and WebKitGTK libraries, mostly LGPL. This fails if it lacks
-      # a license text their notices name, and writes <AppImage>.sources.txt for the release: the
-      # exact source package and version of every bundled library, with a link to its source code.
-      - name: List the sources of the AppImage's libraries
-        run: npm run appimage-sources
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: linux-${{ matrix.arch }}
-          path: |
-            desktop/src-tauri/target/release/bundle/deb/*.deb
-            desktop/src-tauri/target/release/bundle/rpm/*.rpm
-            desktop/src-tauri/target/release/bundle/appimage/*.AppImage
-            desktop/src-tauri/target/release/bundle/appimage/*.sources.txt
-          if-no-files-found: error
-          retention-days: 7
+    uses: ./.github/workflows/desktop-apps.yml
 
   windows:
     name: Windows
     needs: versions
-    # Pull requests that change windows/ already run this in the Windows Desktop Build workflow.
-    if: github.event_name != 'pull_request'
     uses: ./.github/workflows/windows-desktop.yml
+
+  # Also on a pull request, so that a file that is missing or has another name is seen there and not on
+  # the day of the release.
+  files:
+    name: The files of the release
+    needs: [extension, desktop, windows]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Without a name it downloads everything, each artifact in a folder called like it.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: artifacts
+      - name: Collect the files and their checksums
+        run: |
+          # The same as the tag: the first job compares them.
+          version=$(node -p "require('./extension/package.json').version")
+          mkdir release
+          find artifacts -type f \( -name '*.zip' -o -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' -o -name '*.AppImage.sources.txt' -o -name '*.dmg' -o -name '*.msi' -o -name '*-setup.exe' \) -exec cp {} release/ \;
+          cp artifacts/pop_OUT-windows-x64-installers/pop-out-windows.exe "release/pop_OUT_${version}_x64_portable.exe"
+          # These and no others. The release notes, README.md and people's links count on the names.
+          sort > expected.txt <<FILES
+          pop_OUT_${version}_x64-setup.exe
+          pop_OUT_${version}_x64_en-US.msi
+          pop_OUT_${version}_x64_portable.exe
+          pop_OUT_${version}_amd64.deb
+          pop_OUT_${version}_arm64.deb
+          pop_OUT-${version}-1.x86_64.rpm
+          pop_OUT-${version}-1.aarch64.rpm
+          pop_OUT_${version}_amd64.AppImage
+          pop_OUT_${version}_amd64.AppImage.sources.txt
+          pop_OUT_${version}_aarch64.AppImage
+          pop_OUT_${version}_aarch64.AppImage.sources.txt
+          pop_OUT_${version}_aarch64.dmg
+          pop_OUT_${version}_extension-chrome.zip
+          pop_OUT_${version}_extension-firefox.zip
+          pop_OUT_${version}_extension-firefox-amo.zip
+          FILES
+          ls release | sort | diff expected.txt -
+          (cd release && sha256sum -- * > SHA256SUMS.txt && cat SHA256SUMS.txt)
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: release/
+          if-no-files-found: error
+          retention-days: 7
 
   publish:
     name: Draft GitHub Release
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: [extension, linux, windows]
+    # The event too: a run by hand can be told to use a tag.
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: files
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -165,16 +157,9 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          path: artifacts
-      - name: Collect the files and their checksums
-        run: |
-          version="${GITHUB_REF_NAME#v}"
-          mkdir release
-          find artifacts -type f \( -name '*.zip' -o -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' -o -name '*.AppImage.sources.txt' -o -name '*.msi' -o -name '*-setup.exe' \) -exec cp {} release/ \;
-          portable=$(find artifacts -type f -name 'pop-out-windows.exe' | head -n 1)
-          if [ -n "$portable" ]; then cp "$portable" "release/pop_OUT_${version}_x64_portable.exe"; fi
-          (cd release && sha256sum -- * > SHA256SUMS.txt && cat SHA256SUMS.txt)
-          sed "s/{{VERSION}}/${version}/g" .github/release-notes.md > notes.md
+          name: release
+          path: release
+      - run: sed "s/{{VERSION}}/${GITHUB_REF_NAME#v}/g" .github/release-notes.md > notes.md
       - name: Create the draft release
         env:
           GH_TOKEN: ${{ github.token }}

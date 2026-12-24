@@ -5,10 +5,22 @@ on:
     branches: [main, "antigravity/**"]
     paths:
       - "android/**"
+      # The app is built with these: pets and what they say, fonts, icon, colours and the shared cases.
+      - "pets/**"
+      - "design/fonts/**"
+      - "design/icon/**"
+      - "design/retro.css"
+      - "rules/cases/**"
       - ".github/workflows/android-app.yml"
   pull_request:
     paths:
       - "android/**"
+      # The app is built with these: pets and what they say, fonts, icon, colours and the shared cases.
+      - "pets/**"
+      - "design/fonts/**"
+      - "design/icon/**"
+      - "design/retro.css"
+      - "rules/cases/**"
       - ".github/workflows/android-app.yml"
   workflow_dispatch:
 

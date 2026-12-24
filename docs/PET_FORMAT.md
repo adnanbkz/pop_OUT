@@ -21,13 +21,13 @@ Each app stores the picture a little differently:
 
 - **Browser extension:** cells of at most 192 × 192 px, saved as WebP (PNG where the browser can't write WebP).
   That is plenty for the 96 px bubble.
-- **Windows:** rescaled to the exact grid of the `pet.json` and saved as PNG.
+- **Desktop app (Windows, Linux and macOS):** rescaled to the exact grid of the `pet.json` and saved as PNG.
 - **iOS:** refuses pictures smaller than 256 × 320 px or not close to 4:5, and scales larger ones down to 1024 × 1280.
 - **Android:** a 4:5 picture becomes a sprite sheet, scaled down to 1024 × 1280 if needed. Any other picture can be
   saved as a still pet, shown whole in a square.
-- **Linux:** no import yet; it only has Pip.
 
-The built-in pets of the extension ship as lossless WebP sheets (`sprites.webp`), the same pixels as the PNG.
+This is the format of the pets **you bring**. The 120 built-in ones of the extension, the desktop app and the Android
+app have more movements and their own format: `pets/atlas/`, drawn by `crates/popout-pets`.
 
 ## pet.json
 
@@ -53,15 +53,15 @@ the pet with hard edges instead of smoothing it, and saves an imported sheet wit
 
 ## Making one with AI
 
-Settings → Pets → **Generate a prompt**. Describe your character, copy the prompt, paste it into any image AI,
-then import the image. The prompt is strict about the grid because image AIs tend to add borders, labels or
-backgrounds; if the result has those, ask the AI to fix them or clean them up before importing.
+Pets → **Bring yours**. Describe your character, press **Copy the request**, paste it into any image AI, then choose
+the picture it gives you. The request is strict about the grid because image AIs tend to add borders, labels or
+backgrounds; if the result has those, ask the AI to fix them or clean them up before bringing it.
 
 ## How it's animated (browser extension)
 
-In the popup and Settings, the pet is a `<div>` whose background is the sheet. A CSS animation with `steps(4)`
-slides the background one cell at a time, so the browser does the work without any JavaScript per frame.
+In the popup and Settings, the pet is a `<div>` whose background is the sheet. `pets/player.ts` shows one drawing,
+waits as long as that drawing lasts and shows the next: nothing runs while the pet rests, while the page is hidden or
+while the pet is not on screen. A pet you brought has five rows of drawings, so each movement uses the one closest to it.
 
-On a web page, the pet is drawn on a `<canvas>` instead, because some pages forbid loading images. Only the row
-of the current mood is decoded, and a small timer (6 frames a second for the built-in pets) changes the frame
-only while the pet is visible. With "reduce motion" turned on in your system, the pet stays still.
+On a web page, the same player draws on a `<canvas>` instead, because some pages forbid loading images. Only your
+pet's picture travels to the page. With "reduce motion" turned on in your system, the pet stays still.

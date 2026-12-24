@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ic_launcher_background">#0B0F14</color>
+    <!-- While the app opens: the wall of the study, or of the attic at night (see Palette.kt). -->
+    <color name="opening">#BFE3D4</color>
 </resources>

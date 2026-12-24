@@ -1,0 +1,10 @@
+disallowed-methods = [
+  { path = "f32::sin", reason = "differs between systems; use popout_pets::math" },
+  { path = "f32::cos", reason = "differs between systems; use popout_pets::math" },
+  { path = "f32::sin_cos", reason = "differs between systems; use popout_pets::math" },
+  { path = "f32::tan", reason = "differs between systems; use popout_pets::math" },
+  { path = "f32::atan2", reason = "differs between systems; use popout_pets::math" },
+  { path = "f32::powf", reason = "differs between systems; use popout_pets::math" },
+  { path = "f32::powi", reason = "differs between systems; multiply instead" },
+  { path = "f32::exp", reason = "differs between systems; use popout_pets::math" },
+]

@@ -1,0 +1,136 @@
+{
+  "now": 1798013790000,
+  "store": {
+    "pet:luna": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+    "petIndex": [
+      {
+        "format": 1,
+        "id": "luna",
+        "name": "Luna",
+        "sheet": "sprites.png",
+        "frameWidth": 256,
+        "frameHeight": 256,
+        "frames": 4,
+        "fps": 6,
+        "rows": {
+          "idle": 0,
+          "happy": 1,
+          "alert": 2,
+          "annoyed": 3,
+          "celebrate": 4
+        }
+      },
+      {
+        "format": 1,
+        "id": "zorro",
+        "name": "Zorro",
+        "sheet": "sprites.png",
+        "frameWidth": 256,
+        "frameHeight": 256,
+        "frames": 6.5,
+        "fps": 6,
+        "rows": {
+          "idle": 0,
+          "happy": 1,
+          "alert": 2,
+          "annoyed": 3,
+          "celebrate": 4
+        }
+      }
+    ],
+    "pet:zorro": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+    "settings": {
+      "lang": "es",
+      "petId": "pop_kuma",
+      "presets": [
+        {
+          "id": "work",
+          "name": "Work",
+          "emoji": "💼",
+          "sites": [
+            "mail.google.com",
+            "calendar.google.com",
+            "docs.google.com",
+            "notion.so",
+            "slack.com",
+            "linear.app",
+            "figma.com",
+            "youtube.com/@micurso"
+          ],
+          "countOutsideBrowser": true
+        },
+        {
+          "id": "project",
+          "name": "Project",
+          "emoji": "🚀",
+          "sites": [
+            "github.com",
+            "stackoverflow.com",
+            "developer.mozilla.org",
+            "claude.ai",
+            "localhost",
+            "127.0.0.1"
+          ],
+          "countOutsideBrowser": true
+        },
+        {
+          "id": "mine-lx1",
+          "name": "Oposición",
+          "emoji": "⚖️",
+          "sites": [
+            "boe.es",
+            "file:///C:/Users/yo/Temario"
+          ],
+          "countOutsideBrowser": false
+        }
+      ],
+      "graceSeconds": 60,
+      "idleMinutes": 8
+    },
+    "welcomed": true,
+    "incognitoTipHidden": true,
+    "lastPreset": "mine-lx1",
+    "lastGoal": 50,
+    "totals": {
+      "2026-12-22": {
+        "focusedMs": 1500000,
+        "sessions": 1,
+        "goals": 1,
+        "nudges": 0,
+        "comebacks": 0
+      }
+    },
+    "session": {
+      "presetId": "mine-lx1",
+      "task": "Tema 13",
+      "goalMin": 50,
+      "focusedMs": 900000,
+      "status": "focus",
+      "since": 1798013610000,
+      "lastTick": 1798013790000,
+      "startedAt": 1798012800000,
+      "currentHost": "",
+      "distractions": {
+        "youtube.com": 1
+      },
+      "streakNudges": 0,
+      "totalNudges": 1,
+      "comebacks": 1,
+      "lastMilestone": 1,
+      "pausedUntil": null,
+      "done": false,
+      "preset": {
+        "sites": [
+          "boe.es",
+          "file:///C:/Users/yo/Temario"
+        ],
+        "countOutsideBrowser": false
+      },
+      "nudgeAt": null,
+      "checkAt": 1798013850000,
+      "workTab": {
+        "tabId": 1
+      }
+    }
+  }
+}
