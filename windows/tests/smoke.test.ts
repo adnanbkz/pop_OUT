@@ -2,10 +2,10 @@
 // understand from other programs (a picture, a list of windows, memory) is tested here, on any computer.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { cpuSeconds, memoryMb, parseWindow } from './smoke/linux.ts';
+import { cpuSeconds, lastWordsStay, memoryMb, parseWindow } from './smoke/linux.ts';
 import { processorSeconds } from './smoke/mac-times.ts';
 import { windowsIn } from './smoke/sway.ts';
-import { colourOf, connections, family, findBar, isAtHome, isDrawn, readPpm, savedSession, savedState } from './smoke/tools.ts';
+import { colourOf, connections, family, findBar, isAtHome, isDrawn, pagesIn, readPpm, savedSession, savedState } from './smoke/tools.ts';
 import { cleanState } from '../src/shared/clean.ts';
 import { defaultPersistedState } from '../src/shared/storage.ts';
 import { evaluateTick, restoreSession } from './core.ts';
@@ -23,6 +23,26 @@ test('the settings and the session it writes are ones pop_OUT accepts as they ar
   assert.equal(session.startedAt, saved.startedAt);
   assert.equal(session.focusedMs, 60_000);
   assert.notEqual(session.status, 'focus', 'only pop_OUT says that somebody is working');
+});
+
+test('the programs that draw the windows are told from the other ones of WebKit, on Linux and on a Mac', () => {
+  const linux = '  901 pop-out-desktop\n  950 WebKitNetworkPr\n  951 WebKitWebProces\n 1003 WebKitWebProces\n';
+  assert.deepEqual(pagesIn(linux), [951, 1003]);
+  const inside = '/System/Library/Frameworks/WebKit.framework/Versions/A/XPCServices';
+  const mac = ['WebContent', 'Networking', 'WebContent', 'GPU'].map((what, i) => `${70 + i} ${inside}/com.apple.WebKit.${what}.xpc/Contents/MacOS/com.apple.WebKit.${what}`);
+  assert.deepEqual(pagesIn(mac.join('\n')), [70, 72]);
+});
+
+test('it hears whether what pop_OUT says when it closes by itself stays on the screen', () => {
+  const said = (what: string, ...words: string[]) =>
+    [`method call time=1.5 sender=:1.9 -> destination=:1.4 serial=7 path=/org/freedesktop/Notifications; interface=org.freedesktop.Notifications; member=${what}`, ...words, ''].join('\n');
+  const nudge = said('Notify', '   string "pop_OUT"', '   uint32 0');
+  const taken = said('CloseNotification', '   uint32 1');
+  const goodbye = said('Notify', '   string "pop_OUT "', '   uint32 0');
+  assert.equal(lastWordsStay(nudge + taken + goodbye), true);
+  assert.equal(lastWordsStay(nudge + goodbye + taken), false, 'it went with pop_OUT');
+  assert.equal(lastWordsStay(goodbye + nudge), false, 'another came after');
+  assert.equal(lastWordsStay(''), false);
 });
 
 test('nobody touches the computer of a test: that is being away only when the test wants it', () => {

@@ -32,6 +32,7 @@ pub fn info() -> PlatformInfo {
         hotkeys: can.hotkeys,
         notices: can.notices,
         notice_buttons: can.notice_buttons,
+        pet_failed: false,
     }
 }
 
@@ -81,7 +82,9 @@ const CLOSE: &str = "mac-close";
 /// Minimize and Close are ours: macOS' own Quit would not save first, and the other two only work
 /// on windows with macOS' own title bar.
 fn set_menu(app: &AppHandle, dir: Option<&Path>) -> tauri::Result<()> {
-    let words = popout_macos::menu_words(saved_language(dir).as_deref());
+    // The menu is made before the window has read the language, so a change of it is seen here the next
+    // time pop_OUT starts.
+    let words = popout_macos::menu_words(dir.and_then(crate::storage::saved_language).as_deref());
     let item = |id: &str, text: &str, keys: &str| MenuItemBuilder::with_id(id, text).accelerator(keys).build(app);
     let pop_out = SubmenuBuilder::new(app, "pop_OUT")
         .about_with_text(words.about, None)
@@ -117,14 +120,6 @@ fn set_menu(app: &AppHandle, dir: Option<&Path>) -> tauri::Result<()> {
         }
     });
     Ok(())
-}
-
-/// The one chosen in Settings. The menu is made before the window has read it, so a change there is
-/// seen here the next time pop_OUT starts.
-fn saved_language(dir: Option<&Path>) -> Option<String> {
-    let text = std::fs::read_to_string(crate::storage::state_path(dir?)).ok()?;
-    let state: serde_json::Value = serde_json::from_str(&text).ok()?;
-    state["settings"]["lang"].as_str().map(str::to_string)
 }
 
 /// A click on the icon in the Dock brings the window back, as with any other Mac app.

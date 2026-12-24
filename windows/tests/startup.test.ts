@@ -17,7 +17,7 @@ test('the main window starts hidden; Rust shows it unless pop_OUT was started at
 // On Linux the panel with the icons can come and go while pop_OUT runs, also while it starts.
 test('a panel that comes or goes never leaves the window out of reach, nor takes the keyboard', () => {
   const source = (name: string) => readFileSync(new URL(`../src-tauri/src/${name}`, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
-  const setup = source('main.rs').split('.setup(|app| {')[1].split('.on_window_event(')[0];
+  const setup = source('main.rs').split('.setup(move |app| {')[1].split('.on_window_event(')[0];
   const [listens, looks] = ['platform::start_system_monitor(', 'let _ = tray::follow_panel(app.handle());'].map((call) => setup.indexOf(call));
   assert.ok(listens > 0 && looks > listens, 'what changed before anybody listened is looked at once more');
 

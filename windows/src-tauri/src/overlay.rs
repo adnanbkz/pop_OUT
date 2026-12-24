@@ -176,6 +176,22 @@ impl OverlayState {
         self.bubble.show_id -= 1;
         Some(payload)
     }
+
+    /// The process of the pet's page ended. What it was saying is lost, and nobody hears until its next
+    /// page says so. The pet goes home without a walk: there is nobody to draw it.
+    pub fn page_died(&mut self) {
+        self.page_ready = false;
+        self.waiting = None;
+        self.walk_gen.fetch_add(1, Ordering::SeqCst);
+        (self.bubble.open, self.bubble.walking) = (false, false);
+        (self.expanded, self.ambush) = (false, false);
+        if self.away_from_home {
+            self.anchor = self.home_anchor;
+        }
+        self.away_from_home = false;
+        self.door = None;
+        self.applied = None;
+    }
 }
 
 impl Default for OverlayState {
@@ -986,6 +1002,17 @@ pub fn page_ready(app: &AppHandle, state_lock: &Mutex<OverlayState>) -> Result<(
     }
 }
 
+/// The process of the pet's page ended. `for_good`: it is not loaded again (see revive.rs).
+pub fn page_died(app: &AppHandle, state_lock: &Mutex<OverlayState>, for_good: bool) {
+    if let Ok(mut st) = state_lock.lock() {
+        st.page_died();
+        if for_good {
+            st.always_visible = false;
+        }
+    }
+    let _ = apply_layout(app, state_lock, false, false);
+}
+
 pub fn set_expanded(
     app: &AppHandle,
     state_lock: &Mutex<OverlayState>,
@@ -1487,6 +1514,35 @@ mod tests {
             assert_eq!(st.page_can_hear(), None);
             assert_eq!(st.waiting, None, "what it said is not kept");
             assert_eq!(st.keep_for_page(&Value::from("news")), None);
+        }
+    }
+
+    #[test]
+    fn a_pet_whose_page_died_stands_at_home_and_says_only_what_comes_later() {
+        let home = PetPosition { x: 1700, y: 820 };
+        let walking = |st: &OverlayState| st.walk_gen.load(Ordering::SeqCst);
+        for on_its_way in [true, false] {
+            let mut st = OverlayState::default();
+            st.page_can_hear();
+            st.home_anchor = Some(home);
+            st.anchor = Some(PetPosition { x: 900, y: 8 });
+            st.door = Some(PetPosition { x: 1700, y: -126 });
+            (st.away_from_home, st.ambush, st.expanded, st.bubble_height) = (true, true, true, 300);
+            let old = st.bubble.begin_show(on_its_way);
+            let walk = walking(&st);
+
+            st.page_died();
+            assert_eq!((st.anchor, st.home_anchor, st.door), (Some(home), Some(home), None));
+            assert!(!st.away_from_home && !st.ambush && !st.expanded, "small, and at home");
+            assert!(!st.bubble.open && !st.bubble.walking, "hidden, if the person keeps it hidden");
+            assert_ne!(walking(&st), walk, "a walk under way stops");
+            assert_eq!(st.applied, None, "and the window is laid out again");
+            // The main window may still close the bubble it knew.
+            assert!(!st.bubble.accept_dismiss(Some(old), st.away_from_home));
+
+            let next = st.keep_for_page(&Value::from("nudge")).expect("nobody can hear until the page is back");
+            assert_ne!(next, old);
+            assert_eq!(st.page_can_hear(), Some(Value::from("nudge")));
         }
     }
 

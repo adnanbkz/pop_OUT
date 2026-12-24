@@ -11,7 +11,7 @@
       "Déjà {focusedMin} min d’une traite. Lève-toi, bois un peu, puis reviens."
     ],
     "blocked": [
-      "J’ai réduit {target} : c’est sur ta liste de blocage.",
+      "J’ai écarté {target} : c’est sur ta liste de blocage.",
       "Je range {target}, comme le veut ta liste. Place à « {task} ».",
       "Ta liste bloque {target}, alors hop, de côté. On continue « {task} »."
     ],

@@ -1098,6 +1098,11 @@ pub fn clear_os_shield(data_dir: &Path) -> ShieldApplyResult {
     }
 }
 
+/// Returns when no change is under way: Windows may be waiting for the person's permission.
+pub fn wait_for_change() {
+    drop(SHIELD_OP.lock());
+}
+
 /// What the command line asked for, before the GUI starts.
 #[derive(Debug, PartialEq, Eq)]
 #[cfg_attr(not(windows), allow(dead_code))]

@@ -197,6 +197,35 @@ export function family(root: number, ps: string): number[] {
 
 export const familyOf = (root: number) => family(root, run('ps', ['-A', '-o', 'pid=', '-o', 'ppid=']));
 
+// ---------- A page that dies ----------
+
+/** The programs that draw pages, from what `ps -A -o pid= -o comm=` says. Linux keeps 15 letters of a name. */
+export const pagesIn = (ps: string): number[] =>
+  ps.split('\n').filter((line) => /WebKitWebProces|com\.apple\.WebKit\.WebContent$/.test(line)).map((line) => Number.parseInt(line, 10));
+
+export const allPages = () => pagesIn(run('ps', ['-A', '-o', 'pid=', '-o', 'comm=']));
+
+/**
+ * Ends the program that draws the main window and the one that draws the pet, one after the other, as a crash
+ * would. pop_OUT has to notice, and have another one draw that window, and the session has to go on. `mine`: the
+ * ones of this pop_OUT that are running. `back`: what has to be on the screen again after each.
+ */
+export async function pagesDie(mine: () => number[], home: Home, back: () => Promise<void>): Promise<void> {
+  const saved = () => readJson(join(home.data, 'session.json'));
+  const { startedAt } = saved();
+  const two = mine();
+  check(`each of its two windows is drawn by another program (${two.join(', ')})`, two.length === 2);
+  const at = Date.now();
+  for (const one of two) {
+    signal(one, 'SIGKILL');
+    await until('a new one draws that window', () => mine().length === 2 && !mine().includes(one), 15);
+    await back();
+  }
+  // Only the page of the main window counts and saves, and the one that did it before is dead.
+  await until('the session goes on', () => saved()?.lastTick > at, 15);
+  check('it is the same session', saved().startedAt === startedAt);
+}
+
 // ---------- A home of its own ----------
 
 export interface Home {

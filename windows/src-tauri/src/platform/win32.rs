@@ -29,7 +29,7 @@ use std::sync::{
 use std::thread;
 use std::time::Duration;
 use windows_sys::Win32::Foundation::{
-    CloseHandle, BOOL, ERROR_SUCCESS, HWND, LPARAM, LRESULT, WPARAM,
+    CloseHandle, BOOL, ERROR_SUCCESS, HWND, LPARAM, LRESULT, RECT, WPARAM,
 };
 use windows_sys::Win32::Graphics::Gdi::{
     GetMonitorInfoW, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONULL,
@@ -53,13 +53,13 @@ use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
 };
 use windows_sys::Win32::UI::Shell::{SHQueryUserNotificationState, QUERY_USER_NOTIFICATION_STATE};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, DispatchMessageW, EnumWindows, GetForegroundWindow,
-    GetMessageW, GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId, IsIconic,
+    CreateWindowExW, DefWindowProcW, DispatchMessageW, EnumWindows, GetForegroundWindow, GetSystemMetrics,
+    GetMessageW, GetWindowPlacement, GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId, IsIconic,
     IsWindow, IsWindowVisible, KillTimer, PostMessageW, PostThreadMessageW, RegisterClassW,
-    SetForegroundWindow, SetTimer, ShowWindow, TranslateMessage, EVENT_OBJECT_LOCATIONCHANGE,
+    SetForegroundWindow, SetTimer, SetWindowPlacement, ShowWindow, TranslateMessage, EVENT_OBJECT_LOCATIONCHANGE,
     EVENT_OBJECT_NAMECHANGE, EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_MOVESIZEEND, MSG, OBJID_CURSOR,
-    OBJID_WINDOW, PBT_APMRESUMEAUTOMATIC, PBT_APMSUSPEND, SW_MINIMIZE, SW_RESTORE,
-    WINEVENT_OUTOFCONTEXT, WINEVENT_SKIPOWNPROCESS, WM_APP, WM_CLOSE, WM_DISPLAYCHANGE, WM_HOTKEY,
+    OBJID_WINDOW, PBT_APMRESUMEAUTOMATIC, PBT_APMSUSPEND, SM_SHUTTINGDOWN, SW_HIDE, SW_MINIMIZE, SW_RESTORE,
+    WINDOWPLACEMENT, WINEVENT_OUTOFCONTEXT, WINEVENT_SKIPOWNPROCESS, WM_APP, WM_CLOSE, WM_DISPLAYCHANGE, WM_HOTKEY,
     WM_POWERBROADCAST, WM_QUERYENDSESSION, WM_TIMER, WM_WTSSESSION_CHANGE, WNDCLASSW,
     WS_OVERLAPPED, WTS_SESSION_UNLOCK,
 };
@@ -276,6 +276,36 @@ pub fn keep_keyboard(work: impl FnOnce()) {
             SetForegroundWindow(before);
         }
     }
+}
+
+/// Where a window that is minimized or maximized goes when it is not any more. Windows counts it in a way
+/// of its own (from the edge of the taskbar), so only `put_behind` understands the numbers.
+pub fn place_behind(hwnd: HWND) -> Option<[i32; 4]> {
+    unsafe {
+        let mut place: WINDOWPLACEMENT = std::mem::zeroed();
+        place.length = std::mem::size_of::<WINDOWPLACEMENT>() as u32;
+        let known = GetWindowPlacement(hwnd, &mut place) != 0;
+        let RECT { left, top, right, bottom } = place.rcNormalPosition;
+        known.then_some([left, top, right, bottom])
+    }
+}
+
+/// The window has to be hidden, and stays so.
+pub fn put_behind(hwnd: HWND, [left, top, right, bottom]: [i32; 4]) {
+    unsafe {
+        let mut place: WINDOWPLACEMENT = std::mem::zeroed();
+        place.length = std::mem::size_of::<WINDOWPLACEMENT>() as u32;
+        place.showCmd = SW_HIDE as u32;
+        place.rcNormalPosition = RECT { left, top, right, bottom };
+        // Twice: a screen with another scale changes the size of what is moved there.
+        SetWindowPlacement(hwnd, &place);
+        SetWindowPlacement(hwnd, &place);
+    }
+}
+
+/// True from the moment Windows starts to shut down or sign out.
+pub fn computer_is_closing() -> bool {
+    unsafe { GetSystemMetrics(SM_SHUTTINGDOWN) != 0 }
 }
 
 pub fn set_pet_window(hwnd: isize) {

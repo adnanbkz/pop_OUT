@@ -71,8 +71,8 @@ async function setCorner(corner: OverlayCorner): Promise<void> {
 }
 
 function deskPet(s: Settings): HTMLElement[] {
-  const { floatingPet, notices } = can();
-  if (!floatingPet) return [h('p.small.muted', {}, tr(notices ? 'petStays' : 'petStaysQuiet'))];
+  const { floatingPet, notices, petFailed } = can();
+  if (!floatingPet) return [h('p.small.muted', {}, tr(petFailed ? 'petFailed' : notices ? 'petStays' : 'petStaysQuiet'))];
   const hint = s.desktopPetEnabled ? tr('deskPetHint') : notices ? tr('deskPetOffHint') : null;
   return [
     line(tr('deskPet'), hint, toggle('desk', s.desktopPetEnabled, (on) => void setDesktopPet(on))),

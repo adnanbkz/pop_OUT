@@ -231,6 +231,7 @@ export const es: Record<Key, string> = {
   deskPetOffHintAny: 'Mientras está escondida, te habla con notificaciones.',
   petStays: 'Este escritorio no la deja ponerse delante de otras ventanas. Se queda en esta y te habla con notificaciones.',
   petStaysQuiet: 'Este escritorio no la deja ponerse delante de otras ventanas, así que se queda en esta.',
+  petFailed: 'La ventana de tu mascota ha dejado de funcionar varias veces seguidas, así que se queda en esta hasta que abras pop_OUT otra vez.',
   petSizeLabel: 'Tamaño',
   petSizeSm: 'Pequeña',
   petSizeMd: 'Mediana',

@@ -38,6 +38,16 @@ pub fn ui_saved(gate: &ExitGate) {
     }
 }
 
+/// pop_OUT is on its way out, or the whole computer is.
+pub fn is_closing<R: Runtime>(app: &AppHandle<R>) -> bool {
+    app.state::<ExitGate>().exiting.load(Ordering::SeqCst) || crate::platform::computer_is_closing()
+}
+
+/// There is no page left to save anything: from now on pop_OUT only ends.
+pub fn close_at_once<R: Runtime>(app: &AppHandle<R>) {
+    app.state::<ExitGate>().exiting.store(true, Ordering::SeqCst);
+}
+
 /// Quit the app after the UI has saved (or after SAVE_TIMEOUT). Safe to call twice.
 pub fn request_graceful_exit<R: Runtime>(app: &AppHandle<R>) {
     if app.state::<ExitGate>().exiting.swap(true, Ordering::SeqCst) {

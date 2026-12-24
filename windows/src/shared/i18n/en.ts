@@ -242,6 +242,7 @@ export const en = {
   deskPetOffHintAny: 'While it is hidden, it tells you things with notifications.',
   petStays: 'This desktop doesn’t let it stand in front of other windows. It stays in this one and talks to you with notifications.',
   petStaysQuiet: 'This desktop doesn’t let it stand in front of other windows, so it stays in this one.',
+  petFailed: 'Your pet’s window stopped working several times in a row, so it stays in this one until you open pop_OUT again.',
   petSizeLabel: 'Size',
   petSizeSm: 'Small',
   petSizeMd: 'Medium',

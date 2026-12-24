@@ -12,6 +12,9 @@ pub const TOAST_ACTIONS: [&str; 5] = ["take-back", "break5", "allow-once", "resu
 /// Clicking the toast itself (not a button) opens the main window.
 pub const TOAST_OPEN: &str = "open";
 
+/// The tag of the one that says why pop_OUT closes by itself. It has to stay when pop_OUT is gone.
+pub const LAST_WORDS: &str = "closed";
+
 #[derive(Debug, Clone, Deserialize)]
 pub struct ToastButton {
     pub id: String,

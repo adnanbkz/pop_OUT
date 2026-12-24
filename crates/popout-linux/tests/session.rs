@@ -48,6 +48,8 @@ enum Asked {
         title: String,
         text: String,
         actions: Vec<String>,
+        /// GNOME knows whose it is, and takes it away when that app leaves the bus.
+        goes_with_app: bool,
     },
     Close(u32),
     Folder(Vec<String>),
@@ -84,13 +86,13 @@ fn desktop(ready: Sender<()>, tell: Sender<Asked>, orders: Receiver<Message>) {
                 "GetCapabilities" => reply.append1(vec!["actions", "body", "body-markup"]),
                 "Notify" => {
                     let mut words = message.iter_init();
-                    let _app: String = words.read().unwrap();
+                    let app: String = words.read().unwrap();
                     let replaces: u32 = words.read().unwrap();
                     let _icon: String = words.read().unwrap();
                     let (title, text) = (words.read().unwrap(), words.read().unwrap());
                     let actions = words.read().unwrap();
                     let hints: PropMap = words.read().unwrap();
-                    assert!(hints.contains_key("desktop-entry"));
+                    let goes_with_app = app == "pop_OUT" || hints.contains_key("desktop-entry");
                     last = if replaces == 0 { last + 1 } else { replaces };
                     if replaces == 0 && last == 1 {
                         // As on a desktop where this notification has just started the server: the bus
@@ -114,6 +116,7 @@ fn desktop(ready: Sender<()>, tell: Sender<Asked>, orders: Receiver<Message>) {
                         title,
                         text,
                         actions,
+                        goes_with_app,
                     })
                     .unwrap();
                     reply.append1(last)
@@ -163,9 +166,22 @@ fn second_copy() {
 }
 
 fn start_second_copy(started_by: &str) {
+    start_only("second_copy", SECOND_COPY, started_by);
+}
+
+/// Not a test of its own either: the program that says why pop_OUT closed.
+#[test]
+#[ignore = "needs a display"]
+fn last_words() {
+    if std::env::var_os(popout_linux::LAST_WORDS).is_some() {
+        assert_eq!(popout_linux::say_last_words(), Some(true));
+    }
+}
+
+fn start_only(what: &str, name: &str, value: &str) {
     let ended = Command::new(std::env::current_exe().unwrap())
-        .args(["--ignored", "--exact", "second_copy"])
-        .env(SECOND_COPY, started_by)
+        .args(["--ignored", "--exact", what])
+        .env(name, value)
         .status()
         .unwrap();
     assert!(ended.success());
@@ -257,7 +273,8 @@ fn a_day_on_gnome() {
             replaces: 0,
             title: "Mofle".into(),
             text,
-            actions
+            actions,
+            goes_with_app: true
         }
     );
     show("nudge");
@@ -355,8 +372,29 @@ fn a_day_on_gnome() {
         events.try_iter().any(|event| event == Event::SessionEnding),
         "it was told to save before that"
     );
+    // Why it closed is still there when it has gone.
+    assert_eq!(popout_linux::say_last_words(), None, "this is pop_OUT");
+    start_only("last_words", popout_linux::LAST_WORDS, "It broke.");
+    let last = wait_for(&asked, "why it closes", |asked| {
+        matches!(asked, Asked::Notice { id: 4, .. })
+    });
+    assert_eq!(
+        last,
+        Asked::Notice {
+            id: 4,
+            replaces: 0,
+            title: "pop_OUT".into(),
+            text: "It broke.".into(),
+            actions: Vec::new(),
+            goes_with_app: false
+        }
+    );
     popout_linux::say_goodbye();
     wait_for(&asked, "its notification goes with it", |asked| {
         *asked == Asked::Close(3)
     });
+    assert!(
+        !asked.try_iter().any(|asked| asked == Asked::Close(4)),
+        "but not the last one"
+    );
 }

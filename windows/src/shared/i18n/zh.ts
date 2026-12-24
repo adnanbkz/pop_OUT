@@ -231,6 +231,7 @@ export const zh: Record<Key, string> = {
   deskPetOffHintAny: '隐藏时，它会用通知跟你说话。',
   petStays: '这个桌面不让它待在其他窗口前面。它会留在这个窗口里，用通知跟你说话。',
   petStaysQuiet: '这个桌面不让它待在其他窗口前面，所以它会留在这个窗口里。',
+  petFailed: '宠物的窗口连续几次停止工作，所以在你重新打开 pop_OUT 之前，它会留在这个窗口里。',
   petSizeLabel: '大小',
   petSizeSm: '小',
   petSizeMd: '中',

@@ -447,3 +447,36 @@ dialog::backdrop { background: var(--shade); }
   .home-place:has(> .note, > .clock) { padding-inline-end: 186px; background-position-x: calc(50% - 93px); }
   [dir="rtl"] .home-place:has(> .note, > .clock) { background-position-x: calc(50% + 93px); }
 }
+
+/* ---------- The window on the computer (#app), narrower than it lets itself be made ---------- */
+
+/* A long task name is cut; it does not make the page wider than the window. */
+#app, #app > .home, #app .panel { grid-template-columns: minmax(0, 1fr); }
+/* Some desktops give every window its size and do not ask (tiling ones, like Sway): from 620 px down to 400, one
+   thing goes below the other and the whole page scrolls. The extension has rules of its own in options.css. */
+@media (max-width: 619px) {
+  #app > .bar { gap: 8px; padding-inline: 10px 6px; }
+  #app .logo { display: none; }
+  #app .tabs { gap: 2px; }
+  #app .tab { padding-inline: 11px; }
+  #app > :is(.pets, .split) { display: block; overflow: auto; }
+  #app :is(.pet-info, .pet-shelf, .faces, .side, .split > .page) { overflow: visible; }
+  #app .pet-shelf { box-shadow: 0 calc(-1 * var(--p)) 0 var(--ink); }
+  #app .side { display: flex; flex-wrap: wrap; align-items: center; padding: 14px 16px; box-shadow: 0 var(--p) 0 var(--ink); }
+  #app .side .btn { margin-top: 0; }
+  /* The words keep a readable width; a button that no longer fits beside them goes below. */
+  #app .line { flex-wrap: wrap; }
+  #app .line > .grow { flex-basis: 180px; }
+  /* The pet always has its room, and where you are goes below the task. */
+  #app > .home { grid-template-rows: minmax(260px, 1fr) auto; overflow: auto; }
+  #app .home-pet { max-width: 100%; }
+  #app .panel > .row:has(> .where) { flex-wrap: wrap; }
+  #app .panel > .row:has(> .where) > h1 { flex-basis: 100%; }
+  #app .where { max-width: 100%; }
+}
+/* No room for the name of the page that is open either. */
+@media (max-width: 519px) {
+  #app .tab > span:not(.i) { display: none; }
+  #app :is(.note, .clock) { width: 170px; inset-inline-end: 8px; }
+  #app .home-place:has(> .note, > .clock) { padding-inline-start: 6px; }
+}

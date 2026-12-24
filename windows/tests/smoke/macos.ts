@@ -13,7 +13,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { processorSeconds } from './mac-times.ts';
 import {
-  atTheEnd, check, checkPrivate, connections, familyOf, isAtHome, newHome, nextPicture, onlyOnATestComputer, OUT, putJson, readJson, result,
+  allPages, atTheEnd, check, checkPrivate, connections, familyOf, isAtHome, newHome, nextPicture, onlyOnATestComputer, OUT, pagesDie, putJson, readJson, result,
   run, savedSession, say, savedState, signal, sleep, smoke, step, until, writeFacts, type Area,
 } from './tools.ts';
 
@@ -151,7 +151,7 @@ async function quit(): Promise<number> {
   return asked;
 }
 
-await smoke('macos', 330, async () => {
+await smoke('macos', 360, async () => {
   await step('The disk image', () => {
     const image = resolve(process.env.POP_OUT_DMG ?? '');
     check('it is there', image.endsWith('.dmg') && existsSync(image));
@@ -211,6 +211,15 @@ await smoke('macos', 330, async () => {
     run('open', ['-a', 'Terminal']);
     await untilStatus('focus');
     takePicture('working');
+  });
+  // Before the rest, which then says whether everything works as it did.
+  await step('Its pages crash, and come back by themselves', async () => {
+    await pagesDie(() => allPages().filter((one) => !others.includes(one)), home, async () => {
+      await until('its window is on screen', () => windowsOf(pid).some(({ width }) => width >= 620));
+      await petAtHome();
+    });
+    await sleep(2); // The room and the clock are drawn a moment later.
+    takePicture('crashed');
   });
   await step('What it costs while somebody works', async () => {
     const time = (one: number) => processorSeconds(run('ps', ['-o', 'time=', '-p', String(one)], { mayFail: true }));

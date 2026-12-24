@@ -35,11 +35,15 @@ windows-sys = { version = "0.59", features = [
 # Windows notifications (WinRT toasts) when the pet is hidden. The same Microsoft crate and
 # version Tauri already builds, so no new code is downloaded; only these parts are compiled.
 windows = { version = "0.62", features = ["Data_Xml_Dom", "Foundation", "UI_Notifications"] }
+# Tauri's own way to talk to WebView2, to know when the process that draws a window ends.
+webview2-com = "0.39"
 
 [target.'cfg(target_os = "linux")'.dependencies]
 popout-linux = { path = "../../crates/popout-linux" }
 # Tauri's own window toolkit, to mark the pet's window as one that floats.
 gtk = "0.19"
+# And its web view, to know when the process that draws a window ends.
+webkit2gtk = { version = "3", features = ["v2_20"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 popout-macos = { path = "../../crates/popout-macos" }

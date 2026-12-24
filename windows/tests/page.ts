@@ -144,6 +144,7 @@ const usual: Answers = {
   show_toast: () => true,
   is_user_busy: () => false,
   launched_at_login: () => false,
+  stayed_hidden: () => false,
   get_autostart: () => false,
   set_hotkeys: () => [],
   get_shield_status: () => noShield,

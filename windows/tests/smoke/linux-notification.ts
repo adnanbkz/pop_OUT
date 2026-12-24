@@ -2,17 +2,19 @@
 // message bus, where they pass by, and looks at the picture of dunst showing one. With the settings of
 // somebody who only wants to be told: the notification of Instant Shield stays until it is read.
 import {
-  bubble, calculator, hearNotifications, lookAround, openApp, openPopOut, petWindow, quitPopOut, sessionOf, startDesktop, takePicture,
-  untilStatus, wasAsked, windowNamed, type Running,
+  bubble, calculator, hearNotifications, lastWordsStay, lookAround, openApp, openPopOut, petWindow, sessionOf, startDesktop,
+  takePicture, untilStatus, wasAsked, windowNamed, type Running,
 } from './linux.ts';
-import { check, newHome, onlyOnATestComputer, putJson, savedSession, savedState, sleep, smoke, step, until } from './tools.ts';
+import {
+  allPages, check, familyOf, hasEnded, newHome, onlyOnATestComputer, putJson, savedSession, savedState, signal, sleep, smoke, step, until,
+} from './tools.ts';
 
 onlyOnATestComputer();
 
 const TASK = 'Write the report';
 const home = newHome();
 
-await smoke('linux-notification', 180, async () => {
+await smoke('linux-notification', 240, async () => {
   await startDesktop(home);
   await step('The test can hear what is asked of the notifications', () => hearNotifications(home.env), 'vital');
   let popOut: Running | undefined;
@@ -40,5 +42,20 @@ await smoke('linux-notification', 180, async () => {
     await until('the notification is taken away', () => wasAsked('CloseNotification'));
     takePicture('taken-away');
   });
-  await step('The end', () => quitPopOut(popOut));
+  // The way it closes in linux-session.ts is the usual one. This is the other: nobody is left to say it but the desktop.
+  await step('Its pages crash too many times: it closes, and says why', async () => {
+    const { child, pid } = popOut as Running;
+    const pages = () => allPages().filter((one) => familyOf(pid).includes(one));
+    for (let time = 1; time <= 4; time += 1) {
+      const old = pages();
+      check(`its two windows are drawn, before crash ${time} (${old.join(', ')})`, old.length === 2);
+      for (const one of old) signal(one, 'SIGKILL');
+      if (time < 4) await until('new ones draw them', () => pages().length === 2 && !pages().some((one) => old.includes(one)), 15);
+    }
+    await until('pop_OUT closes', () => hasEnded(child), 15);
+    await until('it said why, and that stays', () => lastWordsStay());
+    check('the session is saved', sessionOf(home)?.task === TASK);
+    await sleep(1);
+    takePicture('gave-up');
+  });
 }, () => lookAround(home));

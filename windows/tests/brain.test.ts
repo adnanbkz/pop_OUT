@@ -69,6 +69,13 @@ test('no pet blames, threatens or counts what was lost', () => {
   }
 });
 
+test('what it put away is "put away": a Mac hides an app, it does not make its window small', () => {
+  const small = { en: /minimi[sz]/i, es: /minimiz/i, fr: /réduit|minimis/i, zh: /最小化/, ar: /صغ/ };
+  for (const lang of LANGS) {
+    for (const line of VOICES[lang].all.blocked) assert.doesNotMatch(line, small[lang], `${lang}: ${line}`);
+  }
+});
+
 test('whatever happens it says something finished, in every language and voice', () => {
   const events: BrainEvent[] = [
     nudge(), nudge({ streakNudges: 1 }), nudge({ streakNudges: 2 }), nudge({ visits: 4 }), nudge({ focusedMin: 55 }), nudge({ soft: true }),

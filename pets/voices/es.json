@@ -11,7 +11,7 @@
       "{focusedMin} min del tirón. Levántate, bebe agua y luego seguimos."
     ],
     "blocked": [
-      "He minimizado {target}: está en tu lista de bloqueo.",
+      "He apartado {target}: está en tu lista de bloqueo.",
       "Fuera {target}, como dice tu lista. Seguimos con «{task}».",
       "Tu lista bloquea {target}, así que a un lado. Ahora toca «{task}»."
     ],

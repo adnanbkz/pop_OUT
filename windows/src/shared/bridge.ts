@@ -310,10 +310,16 @@ export async function onToastAction(cb: (action: ToastButton['id']) => void): Pr
   return listen<ToastButton['id']>('toast-action', (e) => cb(e.payload));
 }
 
-/** True when pop_OUT was started at sign-in (the main window stayed hidden in the tray). */
+/** True when pop_OUT was started at sign-in (the main window stayed hidden in the tray). Only the first time it is asked. */
 export async function launchedAtLogin(): Promise<boolean> {
   if (!isTauriEnv()) return false;
   return invoke<boolean>('launched_at_login').catch(() => false);
+}
+
+/** True when the main window stayed hidden in the tray: at sign-in, or after a crash if it was there. */
+export async function stayedHidden(): Promise<boolean> {
+  if (!isTauriEnv()) return false;
+  return invoke<boolean>('stayed_hidden').catch(() => false);
 }
 
 /** Bring the main window out of the tray (the same path as the pet's "open pop_OUT"). */
@@ -436,6 +442,12 @@ async function failedShieldCall(err: unknown): Promise<ShieldApplyResult> {
 export async function setCompactWindowMode(compact: boolean): Promise<void> {
   if (!isTauriEnv()) return;
   await invoke('set_compact_mode', { compact }).catch(() => {});
+}
+
+/** Whether the window is the small one already: a page that is loaded again does not know. */
+export async function isCompactWindow(): Promise<boolean> {
+  if (!isTauriEnv()) return false;
+  return invoke<boolean>('is_compact').catch(() => false);
 }
 
 export async function setMinimizeToTrayPref(enabled: boolean): Promise<void> {

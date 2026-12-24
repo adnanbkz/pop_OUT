@@ -253,6 +253,24 @@ fn remove_corrupt_copies(dir: &Path) -> Result<(), String> {
     result
 }
 
+/// The language chosen in Settings, for what is said without the page (it is not there yet, or it died).
+pub fn saved_language(dir: &Path) -> Option<String> {
+    let state: serde_json::Value = serde_json::from_str(&fs::read_to_string(state_path(dir)).ok()?).ok()?;
+    state["settings"]["lang"].as_str().map(str::to_string)
+}
+
+/// Deletes what is inside a folder and leaves the folder. What cannot be deleted is left for the next
+/// time: somebody is using it, or it is not there.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub fn empty_folder(dir: &Path) {
+    for entry in fs::read_dir(dir).into_iter().flatten().flatten() {
+        let _ = match entry.file_type() {
+            Ok(kind) if kind.is_dir() => fs::remove_dir_all(entry.path()),
+            _ => fs::remove_file(entry.path()),
+        };
+    }
+}
+
 /// The saved running session, if there is a readable one. A damaged checkpoint is deleted:
 /// there is nothing to resume from it, and history in state.json is unaffected.
 pub fn read_session(dir: &Path) -> Option<String> {
@@ -419,6 +437,34 @@ mod tests {
             std::env::temp_dir().join(format!("pop_out_storage_{tag}_{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         dir
+    }
+
+    #[test]
+    fn the_language_is_the_one_chosen_in_settings() {
+        let dir = temp_dir("language");
+        assert_eq!(saved_language(&dir), None, "the first start");
+        write_state_atomic(&dir, r#"{"settings":{"lang":"fr"}}"#).unwrap();
+        assert_eq!(saved_language(&dir).as_deref(), Some("fr"));
+        fs::write(state_path(&dir), "not json").unwrap();
+        assert_eq!(saved_language(&dir), None);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_folder_is_emptied_and_stays() {
+        let dir = temp_dir("reports");
+        empty_folder(&dir);
+        assert!(!dir.exists(), "one that was never made is not made for this");
+        let (reports, beside) = (dir.join("reports"), dir.join("settings.dat"));
+        fs::create_dir_all(reports.join("inside")).unwrap();
+        for file in [&beside, &reports.join("a.dmp"), &reports.join("inside").join("b.txt")] {
+            fs::write(file, "a task").unwrap();
+        }
+        empty_folder(&reports);
+        assert!(reports.is_dir());
+        assert_eq!(fs::read_dir(&reports).unwrap().count(), 0);
+        assert!(beside.exists(), "nothing outside it is touched");
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]

@@ -25,6 +25,8 @@ export interface PlatformInfo {
   hotkeys: boolean;
   notices: boolean;
   noticeButtons: boolean;
+  /** Its window died too many times, so it stays in the main one (see src-tauri/src/revive.rs). */
+  petFailed: boolean;
 }
 
 /** Everything is possible there. Also what the page in a browser (npm run preview) pretends to be. */
@@ -42,6 +44,7 @@ export const WINDOWS: Readonly<PlatformInfo> = {
   hotkeys: true,
   notices: true,
   noticeButtons: true,
+  petFailed: false,
 };
 
 let here: Readonly<PlatformInfo> = WINDOWS;

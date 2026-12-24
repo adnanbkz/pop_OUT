@@ -1,6 +1,6 @@
 //! What the rest of pop_OUT calls.
 use crate::hub::hub;
-use crate::session_bus::{claim, Copy, SessionBus};
+use crate::session_bus::{claim, say_alone, Copy, SessionBus};
 use crate::{autostart as file, desktop, folder};
 use crate::{Abilities, Event, Front, Notice, OpenApp, Shortcut, WentBack};
 use std::ffi::OsString;
@@ -135,6 +135,24 @@ pub fn remove_notice(tag: &str) {
     if let Some(bus) = hub().bus.get() {
         bus.remove(tag);
     }
+}
+
+/// Where [`leave_notice`] puts what the other program has to say.
+pub const LAST_WORDS: &str = "POP_OUT_LAST_WORDS";
+
+/// Shows a notification that is still there when pop_OUT has ended. GNOME takes away the ones of an
+/// app as soon as it ends, but not those of a program without windows or launcher, as `notify-send`.
+/// So this program is started once more, only to say it. False if the desktop did not take it.
+pub fn leave_notice(text: &str) -> bool {
+    let said = std::env::current_exe()
+        .and_then(|program| Command::new(program).env(LAST_WORDS, text).status());
+    said.is_ok_and(|end| end.success())
+}
+
+/// The very first thing of all: if this program was only started to say something, says it and tells
+/// how it went. Then it has to end. None: this is pop_OUT.
+pub fn say_last_words() -> Option<bool> {
+    env(LAST_WORDS).map(|text| say_alone(&text))
 }
 
 /// Before the app ends: takes away its notifications, whose buttons nobody would answer.

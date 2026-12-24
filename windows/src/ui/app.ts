@@ -17,6 +17,7 @@ import {
   getShieldStatus,
   getAutostart,
   hideToTray,
+  isCompactWindow,
   isTauriEnv,
   launchedAtLogin,
   onActiveWindowChanged,
@@ -33,6 +34,7 @@ import {
   setMinimizeToTrayPref,
   setAutostart,
   showMainWindow,
+  stayedHidden,
 } from '../shared/bridge.ts';
 import { debounce } from '../shared/debounce.ts';
 import { isRtl, type Key } from '../shared/i18n.ts';
@@ -272,6 +274,7 @@ const savePosition = debounce(() => persist(), 500);
 
 async function listenToSystem(): Promise<void> {
   await onPlatformChanged((info) => {
+    if (info.petFailed && !can().petFailed) app.notice = { key: 'petFailed' };
     setPlatform(info);
     draw();
     syncPet(true);
@@ -378,6 +381,7 @@ async function init(): Promise<void> {
   await loadLines(lang()).catch(() => {});
   if (loaded.recovery) app.notice = { key: loaded.recovery === 'reset' ? 'stateReset' : 'stateRestored' };
   app.shield = await getShieldStatus();
+  app.compact = await isCompactWindow();
 
   await scrubOldHistory();
   await pickUpSession();
@@ -440,8 +444,8 @@ async function blockAgainOrSayHello(): Promise<void> {
   const atLogin = await launchedAtLogin();
   if (plan) {
     if (app.notice?.key === 'sessionRestored') say({ key: 'sessionRestoredBlock' });
-    // Started at sign-in, the window is in the tray and the question would come out of nowhere.
-    if (atLogin) await showMainWindow();
+    // With the window in the tray, the question would come out of nowhere.
+    if (await stayedHidden()) await showMainWindow();
     void turnOnShield(plan);
   } else if (atLogin && !state.trayHelloShown && (await speak({ kind: 'trayHello' }))) {
     // Only now: a hello that could not be shown is for the next time.

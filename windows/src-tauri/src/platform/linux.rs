@@ -2,7 +2,8 @@
 // into the ones the app uses, and does the little that needs Tauri or its window toolkit.
 use super::{now_millis, ActiveWindowInfo, PlatformInfo, RunningAppInfo, Sees, SystemEvent, AUTOSTART_ARG};
 use crate::hotkeys::{Combo, HOTKEYS};
-use crate::notify::{known_buttons, Notice};
+use crate::notify::{known_buttons, Notice, LAST_WORDS};
+use crate::revive::{window_died, Death};
 use popout_linux::{Event, Front, Shortcut, WentBack};
 use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
 use std::path::Path;
@@ -16,6 +17,9 @@ const LOCK_SCREEN: &str = "lockapp.exe";
 static APP: OnceLock<tauri::AppHandle> = OnceLock::new();
 
 pub fn prepare() {
+    if let Some(said) = popout_linux::say_last_words() {
+        std::process::exit(i32::from(!said));
+    }
     // Before Tauri's own check of the same: this one also sees a copy of version 0.3, which may still
     // be open after an update and keeps its files in the same folder.
     if popout_linux::hand_over(super::is_autostart_launch(std::env::args())) {
@@ -44,6 +48,7 @@ pub fn info() -> PlatformInfo {
         hotkeys: can.hotkeys,
         notices: can.notices,
         notice_buttons: can.notice_buttons,
+        pet_failed: false,
     }
 }
 
@@ -79,6 +84,20 @@ pub fn set_up(app: &tauri::AppHandle, dir: Option<&Path>) {
         // floating, and none gives it the keyboard.
         gtk.set_type_hint(gtk::gdk::WindowTypeHint::Utility);
         gtk.set_accept_focus(false);
+    }
+}
+
+/// The page of a window died, for whatever reason: WebKit never loads it again by itself.
+pub fn watch_pages(app: &tauri::AppHandle) {
+    for label in ["main", "overlay"] {
+        let Some(window) = app.get_webview_window(label) else {
+            continue;
+        };
+        let app = app.clone();
+        let _ = window.with_webview(move |page| {
+            use webkit2gtk::WebViewExt;
+            page.inner().connect_web_process_terminated(move |_, _| window_died(&app, label, Death::Page));
+        });
     }
 }
 
@@ -189,6 +208,9 @@ pub fn show_notice<F>(_app_id: &str, notice: &Notice, on_click: F) -> bool
 where
     F: Fn(String) + Send + 'static,
 {
+    if notice.tag == LAST_WORDS {
+        return popout_linux::leave_notice(&notice.text);
+    }
     let buttons = known_buttons(&notice.buttons);
     let notice = popout_linux::Notice {
         tag: notice.tag.clone(),

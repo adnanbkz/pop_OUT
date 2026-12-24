@@ -127,22 +127,34 @@ const POLICY = readFileSync(join(REPO_ROOT, 'docs/PRIVACY.md'), 'utf8').split(/^
 const [EN, ES] = POLICY;
 
 test('wherever the policy says window titles are not kept, it names the one exception, in both languages', () => {
-  // Windows only: when WebView2 crashes, it leaves a copy of some of its memory on the disk.
+  // Windows only: when WebView2 crashes, it leaves a copy of some of its memory on the disk. What each system does
+  // by itself when any app crashes is in "Your system". So: the short version and the section about Windows.
+  const upToWindows = (lines) => lines.slice(0, lines.indexOf('### Linux'));
   const said = [
     { lines: EN, titles: /window (and tab )?titles?/i, notKept: /doesn't keep|only in memory|isn't saved|never save[ds]?/i, exception: /crash report/ },
     { lines: ES, titles: /títulos? de (la |su |una )?ventanas?|títulos de ventanas/i, notKept: /no guarda|solo en memoria|no se guarda|nunca (se )?guardan?/i, exception: /informe de fallos/ },
   ];
   for (const { lines, titles, notKept, exception } of said) {
-    const promises = lines.filter((line) => titles.test(line) && notKept.test(line));
+    const promises = upToWindows(lines).filter((line) => titles.test(line) && notKept.test(line));
     // The short version, the app in front, the list of open apps and the statistics.
     expect(promises.length).toBeGreaterThanOrEqual(4);
     expect(promises.filter((line) => !exception.test(line))).toEqual([]);
   }
 });
 
-test('the policy tells what Windows itself sends when the app stops working, in both languages', () => {
-  // That report is Windows' own, not WebView2's, and the app does nothing about it. The memory goes only with that setting.
+test('the policy says when the crash reports of WebView2 are deleted, in both languages', () => {
+  const about = (lines) => lines.find((line) => line.startsWith('  Microsoft Edge WebView2'));
+  expect(about(EN)).toMatch(/deletes these reports each time it opens.*\*\*Delete my diary\*\* deletes them too/);
+  expect(about(ES)).toMatch(/borra estos informes cada vez que se abre.*\*\*Borrar mi diario\*\* también los borra/);
+});
+
+test('the policy tells what each system does by itself when the app stops working, in both languages', () => {
+  // Windows' report is its own, not WebView2's, and the app does nothing about it. The memory goes only with that setting.
   const system = (lines, title) => lines.find((line) => line.startsWith(`- **${title}.**`));
   expect(system(EN, 'Your system')).toMatch(/Windows can send Microsoft its own error report.*optional diagnostic data/);
   expect(system(ES, 'Tu sistema')).toMatch(/Windows puede enviar a Microsoft su propio informe de errores.*datos de diagnóstico opcionales/);
+  // From the systems' own documentation: Apple's Mac User Guide, systemd-coredump(8) and Ubuntu's page about Apport.
+  // systemd kept the copy three days until version 256, and two weeks since then (its NEWS and tmpfiles.d/systemd.conf).
+  expect(system(EN, 'Your system')).toMatch(/macOS.*only with your permission.*Linux.*copy of the memory.*after a few days, or two weeks in its newer versions.*Ubuntu asks/);
+  expect(system(ES, 'Tu sistema')).toMatch(/macOS.*solo con tu permiso.*Linux.*copia de la memoria.*a los pocos días, o a las dos semanas en sus versiones más nuevas.*Ubuntu te pregunta/);
 });

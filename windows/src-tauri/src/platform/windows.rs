@@ -6,7 +6,14 @@ use super::{
 };
 use crate::hotkeys::{windows_modifiers, Combo};
 use crate::notify::{toast_xml, windows_time_after, Notice};
-use std::path::Path;
+use crate::revive::{window_died, Death};
+use std::path::{Path, PathBuf};
+use tauri::Manager;
+use webview2_com::Microsoft::Web::WebView2::Win32::{
+    COREWEBVIEW2_PROCESS_FAILED_KIND, COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED,
+    COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED, COREWEBVIEW2_PROCESS_FAILED_KIND_UNKNOWN_PROCESS_EXITED,
+};
+use webview2_com::ProcessFailedEventHandler;
 
 pub fn prepare() {}
 
@@ -25,10 +32,61 @@ pub fn info() -> PlatformInfo {
         hotkeys: true,
         notices: true,
         notice_buttons: true,
+        pet_failed: false,
     }
 }
 
 pub fn set_up(_app: &tauri::AppHandle, _dir: Option<&Path>) {}
+
+/// WebView2 tells it of both windows when what they share ends.
+pub fn watch_pages(app: &tauri::AppHandle) {
+    for label in ["main", "overlay"] {
+        let Some(window) = app.get_webview_window(label) else {
+            continue;
+        };
+        let app = app.clone();
+        let _ = window.with_webview(move |page| {
+            let on_death = ProcessFailedEventHandler::create(Box::new(move |_, event| {
+                let Some(event) = event else {
+                    return Ok(());
+                };
+                let mut kind = COREWEBVIEW2_PROCESS_FAILED_KIND_UNKNOWN_PROCESS_EXITED;
+                // SAFETY: WebView2 has just given the event, and writes one number.
+                unsafe { event.ProcessFailedKind(&mut kind)? };
+                if let Some(death) = death_of(kind) {
+                    window_died(&app, label, death);
+                }
+                Ok(())
+            }));
+            // SAFETY: the window is there, and this is its thread. It is watched until it ends.
+            let _ = unsafe { page.controller().CoreWebView2().and_then(|page| page.add_ProcessFailed(&on_death, &mut 0)) };
+        });
+    }
+}
+
+/// None for what WebView2 starts again by itself (graphics, sound, network) and for a page that is only
+/// slow: Microsoft's documentation of the event says which are which.
+fn death_of(kind: COREWEBVIEW2_PROCESS_FAILED_KIND) -> Option<Death> {
+    match kind {
+        COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED => Some(Death::Page),
+        COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED => Some(Death::Browser),
+        _ => None,
+    }
+}
+
+/// WebView2 keeps its reports here, sent or not, and never deletes them for us.
+pub fn forget_crashes(app_id: &str) {
+    // The first one is WebView2's own way to use another folder.
+    let moved = std::env::var_os("WEBVIEW2_USER_DATA_FOLDER").map(PathBuf::from);
+    let usual = || std::env::var_os("LOCALAPPDATA").map(|local| Path::new(&local).join(app_id));
+    let Some(data) = moved.or_else(usual) else {
+        return;
+    };
+    let crashes = data.join("EBWebView").join("Crashpad");
+    for folder in ["reports", "attachments"] {
+        crate::storage::empty_folder(&crashes.join(folder));
+    }
+}
 
 pub fn on_run_event(_app: &tauri::AppHandle, _event: &tauri::RunEvent) {}
 
@@ -124,4 +182,16 @@ pub fn tray_icon_side() -> i32 {
     use windows_sys::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_CXSMICON};
     // SAFETY: only reads a system setting.
     unsafe { GetSystemMetrics(SM_CXSMICON) }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_dead_page_or_browser_is_mended_and_webview2_does_the_rest() {
+        let mended: Vec<_> = (0..=9).filter_map(|kind| death_of(COREWEBVIEW2_PROCESS_FAILED_KIND(kind)).map(|d| (kind, d))).collect();
+        assert_eq!(mended, [(0, Death::Browser), (1, Death::Page)], "2 is a slow page, 6 the graphics");
+        assert_eq!(death_of(COREWEBVIEW2_PROCESS_FAILED_KIND(99)), None, "one that WebView2 does not have yet");
+    }
 }

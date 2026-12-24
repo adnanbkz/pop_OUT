@@ -12,6 +12,7 @@ use crate::hotkeys::Combo;
 use crate::notify::Notice;
 use serde::{Deserialize, Serialize};
 use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 // The network block exists on Windows only. Its rules (what may be blocked) are checked everywhere,
@@ -79,6 +80,15 @@ pub struct PlatformInfo {
     pub notices: bool,
     /// Buttons in them.
     pub notice_buttons: bool,
+    /// The pet's window died too many times: it stays in the main one until pop_OUT starts again.
+    pub pet_failed: bool,
+}
+
+static PET_FAILED: AtomicBool = AtomicBool::new(false);
+
+/// From now on `info()` says so.
+pub fn pet_failed() {
+    PET_FAILED.store(true, Ordering::Relaxed);
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -199,13 +209,61 @@ pub fn prepare() {
 
 /// What can be done here, now. Cheap: it is asked each time a window is closed.
 pub fn info() -> PlatformInfo {
-    system::info()
+    let pet_failed = PET_FAILED.load(Ordering::Relaxed);
+    let here = system::info();
+    PlatformInfo { pet_failed, floating_pet: here.floating_pet && !pet_failed, ..here }
 }
 
 /// Once, when the app is up and before anything is shown: files another version left in `dir`, and the
 /// pet's window made one that floats.
 pub fn set_up(app: &tauri::AppHandle, dir: Option<&Path>) {
     system::set_up(app, dir);
+}
+
+/// Tells revive.rs when the process that draws a window ends. A Mac tells it through Tauri: see main.rs.
+#[cfg(not(target_os = "macos"))]
+pub fn watch_pages(app: &tauri::AppHandle) {
+    system::watch_pages(app);
+}
+
+/// The computer is shutting down, and that ends the processes that draw the windows too. Only Windows
+/// has to know: it starts pop_OUT again, and the others only load a page.
+pub fn computer_is_closing() -> bool {
+    #[cfg(windows)]
+    return win32::computer_is_closing();
+    #[cfg(not(windows))]
+    false
+}
+
+/// Where a window that is minimized or maximized goes when it is not any more, in the system's own
+/// numbers. Only for `put_behind`, and only on Windows, where pop_OUT starts again by itself.
+pub fn place_behind(window: &tauri::WebviewWindow) -> Option<[i32; 4]> {
+    #[cfg(windows)]
+    return win32::place_behind(window.hwnd().ok()?.0);
+    #[cfg(not(windows))]
+    {
+        let _ = window;
+        None
+    }
+}
+
+/// Puts a hidden window there, before it is minimized or maximized again.
+pub fn put_behind(window: &tauri::WebviewWindow, place: [i32; 4]) {
+    #[cfg(windows)]
+    if let Ok(hwnd) = window.hwnd() {
+        win32::put_behind(hwnd.0, place);
+    }
+    #[cfg(not(windows))]
+    let _ = (window, place);
+}
+
+/// Deletes what WebView2 wrote about its crashes: such a report can hold a task or the title of a
+/// window, and nobody reads it. Windows only: the web views of the others keep none.
+pub fn forget_crashes(app_id: &str) {
+    #[cfg(windows)]
+    system::forget_crashes(app_id);
+    #[cfg(not(windows))]
+    let _ = app_id;
 }
 
 /// What happens to the whole app that has no window of its own (a click on the Dock, Cmd+Q).
@@ -398,7 +456,7 @@ mod tests {
         let sent = serde_json::to_value(info).unwrap();
         for key in [
             "system", "sees", "idle", "floatingPet", "networkBlock", "tray", "autostart", "putAway", "closeApps",
-            "goBack", "hotkeys", "notices", "noticeButtons",
+            "goBack", "hotkeys", "notices", "noticeButtons", "petFailed",
         ] {
             assert!(sent.get(key).is_some(), "{key} (see windows/src/shared/platform.ts)");
         }
@@ -411,8 +469,8 @@ mod tests {
     fn windows_can_do_everything() {
         let sent = serde_json::to_value(info()).unwrap();
         assert_eq!(sent["sees"], "titles");
-        let cannot: Vec<_> = sent.as_object().unwrap().iter().filter(|(_, v)| **v == false).collect();
-        assert!(cannot.is_empty(), "{cannot:?}");
+        let cannot: Vec<_> = sent.as_object().unwrap().iter().filter(|(_, v)| **v == false).map(|(k, _)| k).collect();
+        assert_eq!(cannot, ["petFailed"]);
     }
 
     #[test]

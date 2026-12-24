@@ -231,6 +231,7 @@ export const fr: Record<Key, string> = {
   deskPetOffHintAny: 'Tant qu’il est caché, il te parle par notifications.',
   petStays: 'Ce bureau ne le laisse pas se mettre devant les autres fenêtres. Il reste dans celle-ci et te parle par notifications.',
   petStaysQuiet: 'Ce bureau ne le laisse pas se mettre devant les autres fenêtres, alors il reste dans celle-ci.',
+  petFailed: 'La fenêtre de ton compagnon s’est arrêtée plusieurs fois de suite, alors il reste dans celle-ci jusqu’à ce que tu rouvres pop_OUT.',
   petSizeLabel: 'Taille',
   petSizeSm: 'Petite',
   petSizeMd: 'Moyenne',

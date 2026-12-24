@@ -7,8 +7,8 @@ import {
   quitPopOut, sessionOf, startDesktop, stateOf, takePicture, untilDrawn, untilStatus, windowNamed, type Running, type Win,
 } from './linux.ts';
 import {
-  check, checkForgotten, checkOffline, checkPrivate, newHome, onlyOnATestComputer, putJson, run, savedSession, savedState, sleep, smoke, start, step,
-  until,
+  allPages, check, checkForgotten, checkOffline, checkPrivate, familyOf, newHome, onlyOnATestComputer, pagesDie, putJson, run, savedSession,
+  savedState, sleep, smoke, start, step, until,
 } from './tools.ts';
 
 onlyOnATestComputer();
@@ -16,7 +16,7 @@ onlyOnATestComputer();
 const TASK = 'Write the report';
 const home = newHome();
 
-await smoke('linux-session', 300, async () => {
+await smoke('linux-session', 330, async () => {
   await startDesktop(home);
   let popOut: Running | undefined;
   await step('The first time: a task, and start', async () => {
@@ -57,6 +57,14 @@ await smoke('linux-session', 300, async () => {
   });
 
   const { pid } = popOut as Running;
+  // Before the rest, which then says whether everything works as it did.
+  await step('Its pages crash, and come back by themselves', async () => {
+    await pagesDie(() => allPages().filter((one) => familyOf(pid).includes(one)), home, async () => {
+      await petAtHome();
+      await untilDrawn();
+    });
+    takePicture('crashed');
+  });
   await step('What it costs while somebody works', () => measure(pid, 20));
   await step('It is not connected to anything', () => checkOffline(pid));
 

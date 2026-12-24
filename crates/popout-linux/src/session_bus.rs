@@ -96,6 +96,27 @@ fn connect() -> Option<Connection> {
     Some(channel.into())
 }
 
+/// A notification from a program that does nothing else (see [`crate::leave_notice`]). `text` is
+/// pop_OUT's own, with nothing in it that a server could read as a tag.
+pub fn say_alone(text: &str) -> bool {
+    // GNOME also looks for the app by this name, and would find it without the space at the end.
+    let words = (
+        "pop_OUT ",
+        0u32,
+        "pop-out-desktop",
+        "pop_OUT",
+        text,
+        Vec::<&str>::new(),
+        PropMap::new(),
+        -1i32,
+    );
+    let said = connect().map(|conn| {
+        conn.with_proxy(NOTIFICATIONS, NOTIFICATIONS_PATH, PATIENCE)
+            .method_call::<(u32,), _, _, _>(NOTIFICATIONS, "Notify", words)
+    });
+    said.is_some_and(|answer| answer.is_ok())
+}
+
 /// How the rest of pop_OUT gives jobs to the thread.
 pub struct SessionBus {
     jobs: Sender<Job>,

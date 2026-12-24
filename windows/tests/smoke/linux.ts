@@ -63,6 +63,13 @@ export async function hearNotifications(env: Env): Promise<void> {
 export const wasAsked = (what: 'Notify' | 'CloseNotification') =>
   new RegExp(`^method call .*member=${what}\\b`, 'm').test(logOf('bus'));
 
+/** Whether the last notification is the one of a pop_OUT that closed by itself, and nobody took it away. */
+export function lastWordsStay(log = logOf('bus')): boolean {
+  const last = log.slice(log.lastIndexOf('member=Notify\n'));
+  // The name has a space at the end: see say_alone in crates/popout-linux.
+  return last.includes('string "pop_OUT "') && !last.includes('member=CloseNotification');
+}
+
 export interface Win extends Area {
   id: string;
 }

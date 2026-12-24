@@ -6,6 +6,7 @@ mod lifecycle;
 mod notify;
 mod overlay;
 mod platform;
+mod revive;
 mod storage;
 mod tray;
 
@@ -23,8 +24,12 @@ use tray::TrayLabels;
 
 struct AppPrefs {
     minimize_to_tray: AtomicBool,
-    /// Started at sign-in, and the window was not shown.
+    /// The window was not shown at the start: at sign-in, or if it was in the tray before a crash.
     stayed_hidden: AtomicBool,
+    /// It was the sign-in, and the page has not asked yet.
+    at_login: AtomicBool,
+    /// The main window is the small one. The page forgets it when it is loaded again.
+    compact: AtomicBool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -53,7 +58,8 @@ fn save_state(app: AppHandle, json: String) -> Result<(), String> {
 }
 
 /// Save after a deletion (history reset, pet removed, preset deleted): no older copy keeps it.
-/// `drop_damaged_copies`: also delete damaged files kept aside (Reset local history only).
+/// `drop_damaged_copies`: also delete damaged files kept aside, and reports of crashes (Reset local
+/// history only).
 #[tauri::command]
 fn save_state_forgetting(
     app: AppHandle,
@@ -64,6 +70,9 @@ fn save_state_forgetting(
         .path()
         .app_data_dir()
         .map_err(|e| format!("app_data_dir failed: {e}"))?;
+    if drop_damaged_copies {
+        platform::forget_crashes(&app.config().identifier);
+    }
     storage::write_state_forgetting_old_copies(&dir, &json, drop_damaged_copies)
 }
 
@@ -260,12 +269,19 @@ fn starts_hidden() -> bool {
     platform::is_autostart_launch(std::env::args()) && platform::info().tray
 }
 
-/// True when pop_OUT was started at sign-in, so the page knows the window stayed hidden. It is what was
-/// done then, not asked again: on Linux the panel can come or go in the meantime, and the pet would say
-/// that it waits up there with the window open, or with nowhere to wait.
+/// True when the window stayed hidden in the tray. It is what was done at the start, not asked again: on
+/// Linux the panel can come or go in the meantime, and the pet would say that it waits up there with the
+/// window open, or with nowhere to wait.
+#[tauri::command]
+fn stayed_hidden(prefs: State<'_, AppPrefs>) -> bool {
+    prefs.stayed_hidden.load(Ordering::Relaxed) && platform::info().tray
+}
+
+/// True when that was because pop_OUT was started at sign-in. Said once: a page that is loaded again
+/// after a crash was not started by the sign-in, and the pet would say so.
 #[tauri::command]
 fn launched_at_login(prefs: State<'_, AppPrefs>) -> bool {
-    prefs.stayed_hidden.load(Ordering::Relaxed) && platform::info().tray
+    prefs.at_login.swap(false, Ordering::Relaxed) && platform::info().tray
 }
 
 #[tauri::command]
@@ -367,6 +383,7 @@ fn set_compact_mode(app: AppHandle, compact: bool) -> Result<(), String> {
         .get_webview_window("main")
         .ok_or_else(|| "main window not found".to_string())?;
 
+    app.state::<AppPrefs>().compact.store(compact, Ordering::Relaxed);
     if compact {
         let _ = win.set_min_size(Some(Size::Logical(LogicalSize::new(320.0, 96.0))));
         let _ = win.set_size(Size::Logical(LogicalSize::new(380.0, 96.0)));
@@ -380,13 +397,29 @@ fn set_compact_mode(app: AppHandle, compact: bool) -> Result<(), String> {
     Ok(())
 }
 
+/// For a page that is loaded again: the window kept its size.
+#[tauri::command]
+fn is_compact(prefs: State<'_, AppPrefs>) -> bool {
+    prefs.compact.load(Ordering::Relaxed)
+}
+
 fn main() {
     if let Some(code) = platform::shield::maybe_handle_cli_shield_args() {
         std::process::exit(code);
     }
     platform::prepare();
+    let context = tauri::generate_context!();
+    // Before WebView2 opens, which may be writing there later.
+    platform::forget_crashes(&context.config().identifier);
+    let comeback = revive::Comeback::read();
 
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    // Tauri would load the page again by itself, also one that dies again and again.
+    #[cfg(target_os = "macos")]
+    let builder = builder.on_web_content_process_terminate(|page| {
+        revive::window_died(page.app_handle(), page.label(), revive::Death::Page);
+    });
+    builder
         // Registered first: launching pop_OUT again (Start menu, autostart plus a manual start)
         // hands over to the running copy, which comes to the front, and the new process exits.
         // Two copies would each have a tray icon, hooks and pet, and overwrite each other's state.
@@ -398,11 +431,14 @@ fn main() {
         }))
         .manage(AppPrefs {
             minimize_to_tray: AtomicBool::new(true),
-            stayed_hidden: AtomicBool::new(false),
+            stayed_hidden: AtomicBool::new(comeback.hidden()),
+            at_login: AtomicBool::new(false),
+            compact: AtomicBool::new(comeback.compact()),
         })
+        .manage(Mutex::new(comeback.deaths()))
         .manage(Mutex::new(OverlayState::default()))
         .manage(lifecycle::ExitGate::default())
-        .setup(|app| {
+        .setup(move |app| {
             // Temp files a network-block change cut short left behind (they list blocked sites).
             // A second copy of the app never gets here: single-instance ends it first.
             let dir = app.path().app_data_dir().ok();
@@ -410,16 +446,23 @@ fn main() {
                 platform::shield::remove_leftover_files(dir);
             }
             platform::set_up(app.handle(), dir.as_deref());
+            #[cfg(not(target_os = "macos"))]
+            platform::watch_pages(app.handle());
             if platform::info().tray {
                 tray::init_tray(app.handle())?;
             }
 
             // The main window starts hidden (tauri.conf.json). Started by hand: show it now.
             // Started at sign-in: stay in the tray; the page says so once (see app.ts).
-            if !starts_hidden() {
-                tray::show_main_window(app.handle());
-            } else {
-                app.state::<AppPrefs>().stayed_hidden.store(true, Ordering::Relaxed);
+            // Started again on its own (see revive.rs): as it was.
+            if !comeback.put_window_back(app.handle()) {
+                if !starts_hidden() {
+                    tray::show_main_window(app.handle());
+                } else {
+                    let prefs = app.state::<AppPrefs>();
+                    prefs.stayed_hidden.store(true, Ordering::Relaxed);
+                    prefs.at_login.store(true, Ordering::Relaxed);
+                }
             }
 
             #[cfg(windows)]
@@ -519,6 +562,7 @@ fn main() {
             reset_pet_position,
             overlay_action,
             set_hotkeys,
+            stayed_hidden,
             launched_at_login,
             show_toast,
             hide_toast,
@@ -536,8 +580,9 @@ fn main() {
             set_minimize_to_tray,
             hide_main_window,
             set_compact_mode,
+            is_compact,
         ])
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("could not launch pop_OUT")
         .run(|app, event| platform::on_run_event(app, &event));
 }
