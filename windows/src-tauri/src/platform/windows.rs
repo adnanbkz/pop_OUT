@@ -87,10 +87,11 @@ pub fn forget_crashes(app_id: &str) {
 }
 
 /// Where WebView2 keeps pop_OUT's things. `moved` is WebView2's own way to use another folder, which can
-/// be for every app of this PC: without pop_OUT's name in it, the reports there may be of others.
+/// be for every app of this PC: without pop_OUT's name in it, the reports there may be of others. What
+/// counts is where it really is, after any ".." and any folder that only points to another.
 fn own_browser_data(moved: Option<PathBuf>, local: Option<PathBuf>, app_id: &str) -> Option<PathBuf> {
     match moved {
-        Some(dir) => dir.components().any(|part| part.as_os_str() == app_id).then_some(dir),
+        Some(dir) => dir.canonicalize().ok().filter(|dir| dir.components().any(|part| part.as_os_str() == app_id)),
         None => local.map(|local| local.join(app_id)),
     }
 }
@@ -199,13 +200,20 @@ mod tests {
     #[test]
     fn only_a_folder_of_pop_out_is_emptied() {
         let id = "io.github.adnanbkz.popout";
-        let of = |moved: Option<&str>| own_browser_data(moved.map(PathBuf::from), Some(r"C:\Local".into()), id);
+        let of = |moved: Option<PathBuf>| own_browser_data(moved, Some(r"C:\Local".into()), id);
         assert_eq!(of(None), Some(Path::new(r"C:\Local").join(id)));
-        assert_eq!(of(Some(r"D:\WebView2")), None);
-        assert_eq!(of(Some(r"D:\io.github.adnanbkz.popout.other")), None);
-        let ours = Path::new(r"D:\WebView2").join(id);
-        assert_eq!(of(ours.to_str()), Some(ours));
         assert_eq!(own_browser_data(None, None, id), None);
+
+        let dir = std::env::temp_dir().join(format!("pop_out_browser_{}", std::process::id()));
+        let (ours, other) = (dir.join(id), dir.join(format!("{id}.other")));
+        for folder in [&ours, &other] {
+            std::fs::create_dir_all(folder).unwrap();
+        }
+        assert_eq!(of(Some(ours.clone())), ours.canonicalize().ok());
+        for not_ours in [&dir, &other, &ours.join("..").join(format!("{id}.other")), &dir.join("not there").join(id)] {
+            assert_eq!(of(Some(not_ours.clone())), None, "{not_ours:?}");
+        }
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

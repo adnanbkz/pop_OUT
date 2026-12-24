@@ -52,6 +52,7 @@ enum Asked {
         goes_with_app: bool,
     },
     Close(u32),
+    TellOfTheirReturn,
     Folder(Vec<String>),
     MayEnd(bool),
 }
@@ -128,7 +129,10 @@ fn desktop(ready: Sender<()>, tell: Sender<Asked>, orders: Receiver<Message>) {
                 // "Do not disturb".
                 "Get" => reply.append1(Variant(true)),
                 "GetIdletime" => reply.append1(42_000u64),
-                "AddUserActiveWatch" => reply.append1(5u32),
+                "AddUserActiveWatch" => {
+                    tell.send(Asked::TellOfTheirReturn).unwrap();
+                    reply.append1(5u32)
+                }
                 "RegisterClient" => reply.append1(client()),
                 "EndSessionResponse" => {
                     tell.send(Asked::MayEnd(message.read1().unwrap())).unwrap();
@@ -205,10 +209,9 @@ fn a_day_on_gnome() {
     ] {
         std::env::set_var(name, value);
     }
-    // A folder of the session of its own, whatever this computer has.
-    let session = std::env::temp_dir().join(format!("pop_OUT session {}", std::process::id()));
-    std::fs::create_dir_all(&session).unwrap();
-    std::env::set_var("XDG_RUNTIME_DIR", &session);
+    // What it saves goes to a folder of its own, whatever this computer has. It is not there yet.
+    let data = std::env::temp_dir().join(format!("pop_OUT data {}", std::process::id()));
+    std::env::set_var("XDG_DATA_HOME", &data);
 
     assert!(!popout_linux::hand_over(false), "the first copy stays");
     let (tell, events) = channel();
@@ -315,23 +318,35 @@ fn a_day_on_gnome() {
         *asked == Asked::Close(2)
     });
 
-    // Somebody is back.
-    popout_linux::watch_return(true);
-    std::thread::sleep(Duration::from_millis(300));
-    says.send(signal("/org/gnome/Mutter/IdleMonitor/Core", IDLE, "WatchFired").append1(5u32))
-        .unwrap();
-    wait_for(&events, "they are back", |event| *event == Event::Returned);
-
-    // GNOME's part that knows of it can come later than pop_OUT, which starts with the session.
-    let mutter = |now: &str| {
+    // Somebody is back. GNOME's part that knows it can start again meanwhile, and that one has to be
+    // asked too.
+    let mutter_is = |before: &str, now: &str| {
         let mut owner = signal(
             "/org/freedesktop/DBus",
             "org.freedesktop.DBus",
             "NameOwnerChanged",
         )
-        .append3(IDLE, "", now);
+        .append3(IDLE, before, now);
         owner.set_destination(Some("io.github.adnanbkz.popout".into()));
         says.send(owner).unwrap();
+    };
+    let is_asked = || {
+        wait_for(&asked, "to say when they are back", |asked| {
+            *asked == Asked::TellOfTheirReturn
+        })
+    };
+    popout_linux::watch_return(true);
+    is_asked();
+    mutter_is(":1.97", ":1.98");
+    is_asked();
+    std::thread::sleep(Duration::from_millis(300));
+    says.send(signal("/org/gnome/Mutter/IdleMonitor/Core", IDLE, "WatchFired").append1(5u32))
+        .unwrap();
+    wait_for(&events, "they are back", |event| *event == Event::Returned);
+
+    // And it can come later than pop_OUT, which starts with the session.
+    let mutter = |now: &str| {
+        mutter_is("", now);
         wait_for(&events, "something else can be done", |event| {
             *event == Event::AbilitiesChanged
         });
@@ -424,4 +439,5 @@ fn a_day_on_gnome() {
         !asked.try_iter().any(|asked| asked == Asked::Close(4)),
         "but not the last one"
     );
+    let _ = std::fs::remove_dir_all(&data);
 }

@@ -22,7 +22,11 @@ const win = (processName: string, windowTitle: string, sees: Sees): ActiveWindow
   processName, windowTitle, exePath: '', isSelf: false, idleSeconds: 0, timestamp: 0, sees,
 });
 
-const os = { info: LINUX, front: win('', '', 'nothing'), asked: [] as Array<[string, any]> };
+const os = {
+  info: LINUX, front: win('', '', 'nothing'), asked: [] as Array<[string, any]>,
+  /** Says which shortcuts another app has. */
+  shortcuts: async (_mode: string): Promise<string[]> => [],
+};
 const callbacks: Array<(e: unknown) => void> = [];
 const listening = new Map<string, number>();
 Object.assign(globalThis, {
@@ -43,7 +47,7 @@ Object.assign(globalThis, {
         case 'show_toast': return os.info.notices;
         case 'show_overlay': return 1;
         case 'enforce_window_shield': return true;
-        case 'set_hotkeys': return [];
+        case 'set_hotkeys': return os.shortcuts(args.mode);
         case 'get_shield_status': return { osActive: false, domainsCount: 0, ipsCount: 0, domains: [], ips: [], expiresAtMs: null, staleRecovery: false, isElevated: false };
         default: return null;
       }
@@ -72,7 +76,8 @@ const press = async (k: string) => {
 };
 
 const { app } = await import('../src/ui/app-state.ts');
-const { endSession, startSession } = await import('../src/ui/session.ts');
+const session = await import('../src/ui/session.ts');
+const { endSession, startSession } = session;
 await import('../src/ui/app.ts');
 // The rules and the drawings come from the disk, so the first page takes a moment.
 for (let i = 0; i < 400 && !el('tab:home'); i += 1) await new Promise((done) => setTimeout(done, 5));
@@ -298,4 +303,25 @@ test('a desktop that can have shortcuts only later is asked for them again', asy
   await on({ ...LINUX, hotkeys: false }, { hotkeys: 'off' });
   await emit('platform-changed', LINUX);
   assert.deepEqual(asked('set_hotkeys'), [], 'and never if nobody wants them');
+});
+
+test('of two changes of the shortcuts the last one counts, however late the system answers the first', async () => {
+  await on(LINUX, { hotkeys: 'ctrl-alt' });
+  os.asked = [];
+  const answers: Array<(refused: string[]) => void> = [];
+  os.shortcuts = () => new Promise((answer) => answers.push(answer));
+  const first = session.applyHotkeys();
+  await settle();
+  app.state.settings.hotkeys = 'ctrl-alt-shift';
+  const second = session.applyHotkeys();
+  await settle();
+  assert.deepEqual(asked('set_hotkeys'), [{ mode: 'ctrl-alt' }], 'the system does one at a time');
+  answers[0](['pause']);
+  await first;
+  await settle();
+  answers[1]([]);
+  await second;
+  assert.deepEqual(asked('set_hotkeys').map(({ mode }) => mode), ['ctrl-alt', 'ctrl-alt-shift']);
+  assert.deepEqual(session.refusedHotkeys, []);
+  os.shortcuts = async () => [];
 });

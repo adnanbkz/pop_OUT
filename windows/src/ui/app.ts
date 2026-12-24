@@ -276,7 +276,7 @@ const savePosition = debounce(() => persist(), 500);
 function canDo(info: PlatformInfo | null): void {
   const late = info?.hotkeys && !can().hotkeys;
   setPlatform(info);
-  // They were asked for before this desktop could have them, so it said no to all.
+  // Until now this desktop could have none.
   if (late && app.state.settings.hotkeys !== 'off') void applyHotkeys();
 }
 
@@ -415,7 +415,7 @@ async function init(): Promise<void> {
     // the word, and Rust puts right the one whose program is gone.
     if (state.settings.launchAtStartup && can().system !== 'linux') void setAutostart(true);
     await setMinimizeToTrayPref(state.settings.minimizeToTray);
-    if (state.settings.hotkeys !== 'off') void applyHotkeys();
+    if (can().hotkeys && state.settings.hotkeys !== 'off') void applyHotkeys();
     await listenToSystem();
   } else {
     await import('./preview.ts').then((m) => m.startPreview());

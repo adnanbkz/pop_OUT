@@ -507,11 +507,17 @@ export function syncTray(force = false): void {
 /** Combinations the system refused the last time (another app has them). */
 export let refusedHotkeys: string[] = [];
 
-export async function applyHotkeys(): Promise<void> {
-  const mode = app.state.settings.hotkeys;
-  refusedHotkeys = refusedCombos(mode, await setGlobalHotkeys(mode));
-  draw('settings');
-  syncTray(true);
+let applying = Promise.resolve();
+
+/** One at a time and in order: the last one asked for is the one that stays, with its own answer. */
+export function applyHotkeys(): Promise<void> {
+  applying = applying.then(async () => {
+    const mode = app.state.settings.hotkeys;
+    refusedHotkeys = refusedCombos(mode, await setGlobalHotkeys(mode));
+    draw('settings');
+    syncTray(true);
+  });
+  return applying;
 }
 
 /** An answer or an order from the pet, a notification, the tray or this window. */

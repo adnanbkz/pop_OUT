@@ -144,6 +144,7 @@ impl SessionBus {
             can: BusCan::default(),
             server: Server::default(),
             shown: Shown::default(),
+            return_wanted: false,
             return_watch: None,
             client: None,
         };
@@ -269,6 +270,8 @@ struct Listener {
     can: BusCan,
     server: Server,
     shown: Shown<Click>,
+    /// Somebody waits for them to be back, whether Mutter can be asked for it now or not.
+    return_wanted: bool,
     /// The number Mutter gave to "tell me when they are back".
     return_watch: Option<u32>,
     /// Where the session manager talks to us.
@@ -399,7 +402,9 @@ impl Listener {
                     // pop_OUT can start with the session, before this part of GNOME.
                     Ok((IDLE, _, now)) => {
                         self.can.idle = self.hub.desktop.wayland && !now.is_empty();
+                        // The one before took its watch along.
                         self.return_watch = None;
+                        self.watch_return(self.return_wanted);
                     }
                     _ => return,
                 }
@@ -423,6 +428,7 @@ impl Listener {
                 let fired: Option<u32> = message.get1();
                 if fired.is_some() && fired == self.return_watch {
                     self.return_watch = None;
+                    self.return_wanted = false;
                     self.hub.tell(Event::Returned);
                 }
             }
@@ -581,6 +587,7 @@ impl Listener {
     }
 
     fn watch_return(&mut self, on: bool) {
+        self.return_wanted = on;
         if !self.can.idle {
             return;
         }

@@ -203,15 +203,18 @@ public static class Desk {
   static readonly Queue<News> heard = new Queue<News>(); static Told ear;
   /// A witness of what Windows tells every program: a window in front, one that goes down to the taskbar or comes up.
   public static void Listen() {
+    System.Threading.ManualResetEvent ready = new System.Threading.ManualResetEvent(false); bool listens = false;
     ear = delegate (IntPtr hook, uint what, IntPtr h, int part, int child, uint thread, uint at) {
       if (part != 0) return;
       News n = new News(); n.at = DateTime.UtcNow.ToString("ss.fff"); n.hwnd = h.ToInt64(); n.front = GetForegroundWindow().ToInt64();
       n.what = what == 3 ? "in front" : what == 0x16 ? "down" : "up";
       lock (heard) { heard.Enqueue(n); if (heard.Count > 12) heard.Dequeue(); } };
     System.Threading.Thread t = new System.Threading.Thread(delegate () {
-      SetWinEventHook(3, 3, IntPtr.Zero, ear, 0, 0, 0); SetWinEventHook(0x16, 0x17, IntPtr.Zero, ear, 0, 0, 0);
+      IntPtr front = SetWinEventHook(3, 3, IntPtr.Zero, ear, 0, 0, 0), bar = SetWinEventHook(0x16, 0x17, IntPtr.Zero, ear, 0, 0, 0);
+      listens = front != IntPtr.Zero && bar != IntPtr.Zero; ready.Set();
       Post p; while (GetMessage(out p, IntPtr.Zero, 0, 0) > 0) DispatchMessage(ref p); });
-    t.IsBackground = true; t.Start(); }
+    t.IsBackground = true; t.Start(); ready.WaitOne();
+    if (!listens) throw new InvalidOperationException("Windows gave no ear to the witness"); }
   public static News[] Heard() { lock (heard) return heard.ToArray(); }
   static Win Named(Win w) {
     try { w.program = System.Diagnostics.Process.GetProcessById((int)w.pid).ProcessName; } catch { w.program = "a program that ended"; }

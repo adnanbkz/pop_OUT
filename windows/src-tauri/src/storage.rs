@@ -65,13 +65,14 @@ fn read_valid(path: &Path) -> Option<String> {
 }
 
 /// Move a damaged state.json out of the way so the next save can't destroy it.
-fn set_aside_corrupt(dir: &Path) {
-    let stamp = crate::platform::now_millis();
-    let _ = fs::rename(state_path(dir), dir.join(corrupt_name(stamp)));
-}
-
-fn corrupt_name(stamp: u64) -> String {
-    format!("state.corrupt-{stamp}.json")
+/// Keeps a file that is no use now under another name, which it gives back. Only a deletion of the user
+/// deletes it.
+fn set_aside(dir: &Path, name: &str) -> io::Result<String> {
+    let kept = (crate::platform::now_millis()..)
+        .map(|stamp| format!("state.corrupt-{stamp}.json"))
+        .find(|kept| !dir.join(kept).exists())
+        .expect("there is always another number");
+    fs::rename(dir.join(name), dir.join(&kept)).map(|()| kept)
 }
 
 /// The temp file a save of `name` goes through (the shield cleans up its receipt's by this name).
@@ -105,7 +106,7 @@ pub fn read_state(dir: &Path) -> LoadedState {
         _ => true,
     };
     if main_damaged {
-        set_aside_corrupt(dir);
+        let _ = set_aside(dir, STATE_FILE);
     }
     match read_valid(&dir.join(BACKUP_FILE)) {
         // A missing state.json with a good backup means the app stopped between the two
@@ -229,7 +230,7 @@ pub fn write_state_forgetting_old_copies(
     }
 }
 
-/// "state.corrupt-<digits>.json", the name set_aside_corrupt gives a damaged state.json.
+/// "state.corrupt-<digits>.json", the name [`set_aside`] gives a file.
 fn is_corrupt_copy(name: &str) -> bool {
     name.strip_prefix("state.corrupt-")
         .and_then(|rest| rest.strip_suffix(".json"))
@@ -244,7 +245,9 @@ fn remove_corrupt_copies(dir: &Path) -> Result<(), String> {
     };
     let mut result = Ok(());
     for entry in entries.flatten() {
-        if is_corrupt_copy(&entry.file_name().to_string_lossy()) {
+        // A folder is nothing of ours, whatever its name.
+        let is_folder = entry.file_type().is_ok_and(|kind| kind.is_dir());
+        if !is_folder && is_corrupt_copy(&entry.file_name().to_string_lossy()) {
             // Keep going after a failure, so one locked file doesn't keep the others.
             if let Err(e) = fs::remove_file(entry.path()) {
                 result = Err(format!("remove damaged copy failed: {e}"));
@@ -311,9 +314,9 @@ pub fn write_session(dir: &Path, json: Option<&str>) -> Result<(), String> {
 /// else here reads the folder: both versions call the running session session.json.
 ///
 /// The old files go only after the new ones are safe. If the app stops in the middle, the next start
-/// does it again, and what this version has saved by then is never replaced. That is why the page has to
-/// see what could not be written: it would start from nothing, save that, and the next start would take
-/// it for the good one.
+/// does it again, and what this version has saved by then is never replaced: then the old ones are kept
+/// aside, because nobody can tell whether it has what they say. That is why the page has to see what could
+/// not be written: it would start from nothing, save that, and the next start would take it for the good one.
 #[cfg(any(target_os = "linux", test))]
 pub fn bring_over(
     dir: &Path,
@@ -321,8 +324,9 @@ pub fn bring_over(
 ) -> Result<bool, String> {
     const SETTINGS: &str = "settings.json";
     const TODAY: &str = "today.json";
-    let old = [read_old(dir, SETTINGS)?, fs::read_to_string(dir.join(SESSION_FILE)).ok(), read_old(dir, TODAY)?];
-    let Some((state, session)) = convert([old[0].as_deref(), old[1].as_deref(), old[2].as_deref()]) else {
+    let [settings, today] = [SETTINGS, TODAY].map(|name| read_old(dir, name));
+    let session = fs::read_to_string(dir.join(SESSION_FILE)).ok();
+    let Some((state, session)) = convert([settings.as_deref(), session.as_deref(), today.as_deref()]) else {
         return Ok(false);
     };
     let mut written = Ok(());
@@ -332,40 +336,47 @@ pub fn bring_over(
             written = Err(why);
         }
     };
-    if !state_path(dir).exists() && !dir.join(BACKUP_FILE).exists() {
+    let first = !state_path(dir).exists() && !dir.join(BACKUP_FILE).exists();
+    if first {
         put(STATE_FILE, state);
     }
     if let Some(session) = session {
         put(SESSION_FILE, session);
     }
     written?;
-    for name in [SETTINGS, TODAY] {
-        match fs::remove_file(dir.join(name)) {
-            Err(e) if e.kind() != ErrorKind::NotFound => return Err(format!("remove {name} failed: {e}")),
-            _ => {}
-        }
+    // One that nobody could read stays where it is.
+    for (name, _) in [(SETTINGS, settings), (TODAY, today)].iter().filter(|(_, text)| text.is_some()) {
+        let gone = if first { fs::remove_file(dir.join(name)) } else { set_aside(dir, name).map(|_| ()) };
+        gone.map_err(|e| format!("put {name} away failed: {e}"))?;
     }
     Ok(true)
 }
 
-/// A file of 0.3, or None if there is none. One that is there and cannot be read (a disk that fails, a
-/// file of another user) is not "none": it would be deleted below as if it had been brought over. It
-/// gets the name of a damaged copy, which only *Delete my diary* deletes, and the rest goes on.
+/// A file of 0.3, or None if there is none. One that is there and says nothing (it is damaged, the disk
+/// fails, it belongs to another user) is not "none": it would be deleted as if it had been brought over.
+/// It is kept aside and the rest goes on.
 #[cfg(any(target_os = "linux", test))]
-fn read_old(dir: &Path, name: &str) -> Result<Option<String>, String> {
+fn read_old(dir: &Path, name: &str) -> Option<String> {
     let file = dir.join(name);
     let why = match fs::read(&file) {
-        Ok(bytes) => return Ok(Some(String::from_utf8_lossy(&bytes).into_owned())),
-        Err(e) if e.kind() == ErrorKind::NotFound => return Ok(None),
-        Err(e) => e,
+        Ok(bytes) => {
+            // A name of a task cut in half costs only its last letter.
+            let text = String::from_utf8_lossy(&bytes).into_owned();
+            match serde_json::from_str::<serde::de::IgnoredAny>(&text) {
+                Ok(_) => return Some(text),
+                Err(e) => e.to_string(),
+            }
+        }
+        Err(e) if e.kind() == ErrorKind::NotFound => return None,
+        // 0.3 never made a folder.
+        Err(_) if file.is_dir() => return None,
+        Err(e) => e.to_string(),
     };
-    let mut stamp = crate::platform::now_millis();
-    while dir.join(corrupt_name(stamp)).exists() {
-        stamp += 1;
+    match set_aside(dir, name) {
+        Ok(kept) => eprintln!("pop_OUT could not read {name} of version 0.3 ({why}): it is kept as {kept}"),
+        Err(e) => eprintln!("pop_OUT could not read {name} of version 0.3 ({why}), nor keep it aside ({e})"),
     }
-    fs::rename(&file, dir.join(corrupt_name(stamp))).map_err(|e| format!("read {name} failed: {why}; keep it aside: {e}"))?;
-    eprintln!("pop_OUT could not read {name} of version 0.3 ({why}): it is kept as {}", corrupt_name(stamp));
-    Ok(None)
+    None
 }
 
 #[cfg(test)]
@@ -409,30 +420,89 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
-    // It was taken for "there is none": the rest was brought over and the file was deleted.
-    #[test]
-    fn what_cannot_be_read_is_kept() {
-        let dir = temp_dir("bring_over_unreadable");
-        fs::create_dir_all(&dir).unwrap();
-        // A folder with its name: it is there, and it cannot be read.
-        for name in ["settings.json", "today.json"] {
-            fs::create_dir(dir.join(name)).unwrap();
-            fs::write(dir.join(name).join("inside"), name).unwrap();
-        }
-        assert_eq!(bring_over(&dir, converted), Ok(false));
-        let mut kept: Vec<String> = fs::read_dir(&dir)
-            .unwrap()
-            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
-            .filter(|name| is_corrupt_copy(name))
-            .map(|name| fs::read_to_string(dir.join(name).join("inside")).unwrap())
-            .collect();
+    fn kept_aside(dir: &Path) -> Vec<Vec<u8>> {
+        let names = fs::read_dir(dir).unwrap().map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned());
+        let mut kept: Vec<_> = names.filter(|name| is_corrupt_copy(name)).map(|name| fs::read(dir.join(name)).unwrap()).collect();
         kept.sort();
-        assert_eq!(kept, ["settings.json", "today.json"]);
+        kept
+    }
 
-        fs::create_dir(dir.join("settings.json")).unwrap();
+    // It counted as brought over, with nothing in it, and was deleted.
+    #[test]
+    fn a_damaged_file_of_0_3_is_kept_and_the_other_is_brought_over() {
+        let dir = temp_dir("bring_over_damaged");
+        fs::create_dir_all(&dir).unwrap();
+        let damaged = b"{\"language\":\"es\"}\xff";
+        fs::write(dir.join("settings.json"), damaged).unwrap();
         fs::write(dir.join("today.json"), "2").unwrap();
+        assert_eq!(bring_over(&dir, converted), Ok(true));
+        assert_eq!(read_state(&dir).json.as_deref(), Some(r#"{"from":null}"#));
+        assert!(!dir.join("settings.json").exists() && !dir.join("today.json").exists());
+        assert_eq!(kept_aside(&dir), [damaged]);
+
+        // Both at once, and at the same moment: neither takes the name of the other.
+        fs::write(dir.join("settings.json"), "a").unwrap();
+        fs::write(dir.join("today.json"), "b").unwrap();
+        assert_eq!(bring_over(&dir, converted), Ok(false));
+        assert_eq!(kept_aside(&dir), [b"a".to_vec(), b"b".to_vec(), damaged.to_vec()]);
+        write_state_forgetting_old_copies(&dir, "{}", true).unwrap();
+        assert!(kept_aside(&dir).is_empty(), "Delete my diary");
+
+        // A name with a letter cut in half is still a name.
+        fs::write(dir.join("settings.json"), b"\"caf\xc3\"").unwrap();
+        assert!(read_old(&dir, "settings.json").is_some_and(|text| text.starts_with("\"caf")));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    // Kept aside, a folder could not be deleted as a file, and *Delete my diary* failed for ever.
+    #[test]
+    fn a_folder_with_the_name_of_a_file_is_left_alone() {
+        let dir = temp_dir("bring_over_folder");
+        for name in ["settings.json", "state.corrupt-1.json"] {
+            fs::create_dir_all(dir.join(name)).unwrap();
+        }
+        fs::write(dir.join("today.json"), "2").unwrap();
+        assert_eq!(bring_over(&dir, converted), Ok(true));
+        assert!(dir.join("settings.json").is_dir() && !dir.join("today.json").exists());
+        assert_eq!(write_state_forgetting_old_copies(&dir, "{}", true), Ok(()));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// Nobody can read this file until what is given back is called. Windows does not let it be renamed either.
+    #[cfg(windows)]
+    fn out_of_reach(file: &Path) -> impl FnOnce() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let held = File::options().read(true).share_mode(0).open(file).unwrap();
+        move || drop(held)
+    }
+
+    #[cfg(unix)]
+    fn out_of_reach(file: &Path) -> impl FnOnce() {
+        use std::os::unix::fs::PermissionsExt;
+        let allow = |file: &Path, mode| fs::set_permissions(file, fs::Permissions::from_mode(mode)).unwrap();
+        allow(file, 0);
+        let dir = file.parent().unwrap().to_path_buf();
+        // It can have another name by then.
+        move || fs::read_dir(dir).unwrap().flatten().for_each(|entry| allow(&entry.path(), 0o600))
+    }
+
+    // The page saved a state of its own, and the next start took that for "brought over" and deleted it.
+    #[test]
+    fn what_cannot_be_read_now_is_not_deleted_later() {
+        let dir = temp_dir("bring_over_held");
+        fs::create_dir_all(&dir).unwrap();
+        let settings = dir.join("settings.json");
+        fs::write(&settings, "1").unwrap();
+        fs::write(dir.join("today.json"), "2").unwrap();
+        let let_go = out_of_reach(&settings);
         assert_eq!(bring_over(&dir, converted), Ok(true), "what can be read is brought over");
-        assert!(dir.join(STATE_FILE).exists() && !dir.join("settings.json").exists());
+        assert_eq!(read_state(&dir).json.as_deref(), Some(r#"{"from":null}"#));
+        let_go();
+        // On Windows it is still in its place, and now it can be read.
+        assert_eq!(bring_over(&dir, converted), Ok(cfg!(windows)), "the next start");
+        assert_eq!(read_state(&dir).json.as_deref(), Some(r#"{"from":null}"#), "what is newer stays");
+        assert!(!settings.exists());
+        assert_eq!(kept_aside(&dir), [b"1"]);
         let _ = fs::remove_dir_all(&dir);
     }
 

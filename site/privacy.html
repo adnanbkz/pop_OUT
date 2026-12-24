@@ -160,8 +160,8 @@
 </li>
 <li><code>session.json</code>: the session in progress.
 </li></ul>
-<p>WebKitGTK, which draws the app's window, keeps its own working files in the same folder. An empty file in your desktop's folder for temporary things (<code>$XDG_RUNTIME_DIR</code>) can be used to notice that pop_OUT is already open; it goes when you sign out.</p>
-<p>If you had version 0.3.0, the first time the new one opens it moves your settings, your profiles, today's minutes and the session in progress into these files, and deletes the old ones (<code>settings.json</code> and <code>today.json</code>).</p>
+<p>WebKitGTK, which draws the app's window, keeps its own working files in the same folder. An empty file there, <code>open.lock</code>, is how pop_OUT notices that it is already open.</p>
+<p>If you had version 0.3.0, the first time the new one opens it moves your settings, your profiles, today's minutes and the session in progress into these files, and deletes the old ones (<code>settings.json</code> and <code>today.json</code>). An old one that is damaged, or that turns up when this version has already saved something, is kept aside like a damaged <code>state.json</code>.</p>
 </li>
 <li><strong>For how long:</strong> the same as on Windows. Statistics cover the last 60 days on which you focused, and a finished task goes after 7 days. <code>session.json</code> is deleted when the session ends or, if pop_OUT next opens more than an hour after it was last saved, once it has been added to your statistics. <code>state.json.bak</code> is replaced at every save, and a damaged file kept aside stays until you use <strong>Delete my diary</strong> or delete it yourself.
 </li>
@@ -428,8 +428,8 @@
 </li>
 <li><code>session.json</code>: la sesión en curso.
 </li></ul>
-<p>WebKitGTK, que dibuja la ventana de la app, guarda sus propios archivos de trabajo en la misma carpeta. Un archivo vacío en la carpeta de cosas temporales de tu escritorio (<code>$XDG_RUNTIME_DIR</code>) puede servir para saber que pop_OUT ya está abierto; desaparece al cerrar la sesión del ordenador.</p>
-<p>Si tenías la versión 0.3.0, la primera vez que se abre la nueva pasa a estos archivos tus ajustes, tus perfiles, los minutos de hoy y la sesión en curso, y borra los antiguos (<code>settings.json</code> y <code>today.json</code>).</p>
+<p>WebKitGTK, que dibuja la ventana de la app, guarda sus propios archivos de trabajo en la misma carpeta. Un archivo vacío de esa carpeta, <code>open.lock</code>, le sirve a pop_OUT para saber que ya está abierto.</p>
+<p>Si tenías la versión 0.3.0, la primera vez que se abre la nueva pasa a estos archivos tus ajustes, tus perfiles, los minutos de hoy y la sesión en curso, y borra los antiguos (<code>settings.json</code> y <code>today.json</code>). Si uno está dañado, o aparece cuando esta versión ya ha guardado algo, se aparta igual que un <code>state.json</code> dañado.</p>
 </li>
 <li><strong>Durante cuánto tiempo:</strong> lo mismo que en Windows. Las estadísticas cubren los últimos 60 días en los que te concentraste, y una tarea hecha se va a los 7 días. <code>session.json</code> se borra al terminar la sesión o, si pop_OUT se vuelve a abrir más de una hora después de guardarla por última vez, en cuanto se suma a tus estadísticas. <code>state.json.bak</code> se reemplaza en cada guardado, y un archivo dañado apartado se queda hasta que uses <strong>Borrar mi diario</strong> o lo borres tú.
 </li>

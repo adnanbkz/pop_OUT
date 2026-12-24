@@ -4,13 +4,15 @@ use crate::session_bus::{claim, say_alone, Copy, SessionBus};
 use crate::{autostart as file, desktop, folder};
 use crate::{Abilities, Event, Front, Notice, OpenApp, Shortcut, WentBack};
 use std::ffi::OsString;
-use std::fs::{File, TryLockError};
+use std::fs::{DirBuilder, File, TryLockError};
+use std::io;
 use std::os::unix::ffi::OsStrExt;
+use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::OnceLock;
 use std::thread::sleep;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 fn env(name: &str) -> Option<String> {
     std::env::var(name).ok()
@@ -28,36 +30,47 @@ pub fn hand_over(quiet: bool) -> bool {
     }
 }
 
-/// A file only one program can hold. Linux lets go of it when that program ends, however it ends; a
-/// copy that is ending now gets half a second to do it. Where it cannot be made, nothing is known and
-/// pop_OUT opens.
+/// Holds a file that only one program can hold. Linux lets go of it when that program ends, however it
+/// ends; a copy that is ending now gets half a second to do it. Where it cannot be made, or the disk
+/// knows nothing of this, pop_OUT opens: two copies are rare, and one that never opens is no use.
 fn is_only_copy() -> bool {
     static HELD: OnceLock<File> = OnceLock::new();
-    // The folder of this session: private, and gone when the user signs out.
-    let Some(dir) = std::env::var_os("XDG_RUNTIME_DIR").filter(|dir| Path::new(dir).is_absolute())
-    else {
+    let Some(Ok(file)) = data_folder().map(only_copy_file) else {
         return true;
     };
-    let name = PathBuf::from(dir).join("io.github.adnanbkz.popout.lock");
-    let Ok(file) = File::options()
-        .write(true)
-        .create(true)
-        .truncate(false)
-        .open(name)
-    else {
-        return true;
-    };
-    for _ in 0..10 {
+    let give_up = Instant::now() + Duration::from_millis(500);
+    loop {
         match file.try_lock() {
             Ok(()) => {
                 let _ = HELD.set(file);
                 return true;
             }
-            Err(TryLockError::WouldBlock) => sleep(Duration::from_millis(50)),
             Err(TryLockError::Error(_)) => return true,
+            Err(TryLockError::WouldBlock) if Instant::now() >= give_up => return false,
+            Err(TryLockError::WouldBlock) => sleep(Duration::from_millis(50)),
         }
     }
-    false
+}
+
+/// Next to the diary, which is what two copies would write over each other.
+fn only_copy_file(dir: PathBuf) -> io::Result<File> {
+    DirBuilder::new().recursive(true).mode(0o700).create(&dir)?;
+    File::options()
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .mode(0o600)
+        .open(dir.join("open.lock"))
+}
+
+/// Where pop_OUT keeps what it saves. The app has it from Tauri, which is not there yet when this is
+/// asked and which looks for it in the same way.
+fn data_folder() -> Option<PathBuf> {
+    let data = std::env::var_os("XDG_DATA_HOME")
+        .map(PathBuf::from)
+        .filter(|data| data.is_absolute())
+        .or_else(|| Some(std::env::home_dir()?.join(".local/share")))?;
+    Some(data.join("io.github.adnanbkz.popout"))
 }
 
 /// What can be done here, now. Called often (each time the window is closed, say): the answer is

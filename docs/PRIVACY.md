@@ -74,9 +74,9 @@ This is about version 0.4.0 and later. Version 0.3.0 was another app, which read
   - `state.json.bak`, a copy of it as it was before the last save, and, if `state.json` is ever damaged, that file kept aside (`state.corrupt-….json`);
   - `session.json`: the session in progress.
 
-  WebKitGTK, which draws the app's window, keeps its own working files in the same folder. An empty file in your desktop's folder for temporary things (`$XDG_RUNTIME_DIR`) can be used to notice that pop_OUT is already open; it goes when you sign out.
+  WebKitGTK, which draws the app's window, keeps its own working files in the same folder. An empty file there, `open.lock`, is how pop_OUT notices that it is already open.
 
-  If you had version 0.3.0, the first time the new one opens it moves your settings, your profiles, today's minutes and the session in progress into these files, and deletes the old ones (`settings.json` and `today.json`).
+  If you had version 0.3.0, the first time the new one opens it moves your settings, your profiles, today's minutes and the session in progress into these files, and deletes the old ones (`settings.json` and `today.json`). An old one that is damaged, or that turns up when this version has already saved something, is kept aside like a damaged `state.json`.
 - **For how long:** the same as on Windows. Statistics cover the last 60 days on which you focused, and a finished task goes after 7 days. `session.json` is deleted when the session ends or, if pop_OUT next opens more than an hour after it was last saved, once it has been added to your statistics. `state.json.bak` is replaced at every save, and a damaged file kept aside stays until you use **Delete my diary** or delete it yourself.
 - **Never saved:** the reason you pick when you stop a session early.
 - **To delete it:** Diary → **Delete my diary**, Pets → **Remove** and Profiles → **Delete profile** delete the same as on Windows, right away, from both `state.json` and `state.json.bak`. Uninstalling leaves the folder: see [Deleting your data](#deleting-your-data).
@@ -245,9 +245,9 @@ Aquí se habla de la versión 0.4.0 y las siguientes. La 0.3.0 era otra app, que
   - `state.json.bak`, una copia de ese archivo tal como estaba antes del último guardado, y, si `state.json` se daña, ese archivo apartado (`state.corrupt-….json`);
   - `session.json`: la sesión en curso.
 
-  WebKitGTK, que dibuja la ventana de la app, guarda sus propios archivos de trabajo en la misma carpeta. Un archivo vacío en la carpeta de cosas temporales de tu escritorio (`$XDG_RUNTIME_DIR`) puede servir para saber que pop_OUT ya está abierto; desaparece al cerrar la sesión del ordenador.
+  WebKitGTK, que dibuja la ventana de la app, guarda sus propios archivos de trabajo en la misma carpeta. Un archivo vacío de esa carpeta, `open.lock`, le sirve a pop_OUT para saber que ya está abierto.
 
-  Si tenías la versión 0.3.0, la primera vez que se abre la nueva pasa a estos archivos tus ajustes, tus perfiles, los minutos de hoy y la sesión en curso, y borra los antiguos (`settings.json` y `today.json`).
+  Si tenías la versión 0.3.0, la primera vez que se abre la nueva pasa a estos archivos tus ajustes, tus perfiles, los minutos de hoy y la sesión en curso, y borra los antiguos (`settings.json` y `today.json`). Si uno está dañado, o aparece cuando esta versión ya ha guardado algo, se aparta igual que un `state.json` dañado.
 - **Durante cuánto tiempo:** lo mismo que en Windows. Las estadísticas cubren los últimos 60 días en los que te concentraste, y una tarea hecha se va a los 7 días. `session.json` se borra al terminar la sesión o, si pop_OUT se vuelve a abrir más de una hora después de guardarla por última vez, en cuanto se suma a tus estadísticas. `state.json.bak` se reemplaza en cada guardado, y un archivo dañado apartado se queda hasta que uses **Borrar mi diario** o lo borres tú.
 - **Nunca se guarda:** el motivo que eliges al dejar una sesión antes de tiempo.
 - **Para borrarlo:** Diario → **Borrar mi diario**, Mascotas → **Quitar** y Perfiles → **Borrar perfil** borran lo mismo que en Windows, al momento, tanto de `state.json` como de `state.json.bak`. Al desinstalar, la carpeta se queda: ver [Borrar tus datos](#borrar-tus-datos).
