@@ -1262,10 +1262,16 @@ const sockets = {
       if (!owner || !/^(TCP|UDP)$/.test(kind) || here === `127.0.0.1:${app.port}`) continue;
       const way = `${kind} ${here.replace(/:\d+$/, ':*')} -> ${there}`;
       const what = `${owner} ${way}`;
-      if (this.seen.has(what)) continue;
       const [at, pid] = [Date.now(), Number(rest.at(-1))];
+      const socket = `${pid} ${here}`;
+      const known = this.seen.get(what);
+      if (known) {
+        if (known.sockets.has(socket)) known.stayed = true;
+        known.sockets.add(socket);
+        continue;
+      }
       const after = Math.round((at - app.since) / 1000);
-      this.seen.set(what, { owner, line: what, here, there, at, after });
+      this.seen.set(what, { owner, line: what, here, there, at, after, sockets: new Set([socket]), stayed: false });
       if (isLocal(here) && isLocal(there)) continue;
       // Which part of WebView2 it is says what it was for. And the number can be somebody else's by now.
       const [is] = await desk.all('who', { pid });
@@ -2302,9 +2308,13 @@ async function internet({ note }) {
 
   // A UDP "connection" is only a note that Windows takes; the browser's log says whether anything was sent.
   const isSilent = (udp, address) => udp && silent.has(address);
+  // This list never says where a UDP socket goes (`*:*`). One that is gone at the next look is that question to
+  // Windows, caught in the act, and the two logs say if it sent anything. One that stays is waiting for others.
+  const isGone = ({ line, there, stayed }) => line.includes(' UDP ') && there === '*:*' && silent.size > 0 && !stayed;
   check(sockets.looks > 0, 'nobody looked at the open sockets');
-  for (const { owner, line, here, there, after } of sockets.seen.values()) {
-    if (owner === 'WebView2' && ((isLocal(here) && isLocal(there)) || isSilent(line.includes(' UDP '), there))) continue;
+  for (const socket of sockets.seen.values()) {
+    const { owner, line, here, there, after } = socket;
+    if (owner === 'WebView2' && ((isLocal(here) && isLocal(there)) || isGone(socket))) continue;
     wrong.push(`a socket of ${line} (${after} s after it started)`);
   }
   note(`${sockets.looks} looks at the open sockets of ${sockets.owners.size} processes`);
