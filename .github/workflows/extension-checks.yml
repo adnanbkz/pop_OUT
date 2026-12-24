@@ -39,7 +39,7 @@ jobs:
           npm run source:zip
           rm -rf "$RUNNER_TEMP/review" && mkdir -p "$RUNNER_TEMP/review"
           unzip -q dist/pop_OUT-extension-source.zip -d "$RUNNER_TEMP/review"
-          cd "$RUNNER_TEMP/review/pop_OUT-extension-source"
+          cd "$RUNNER_TEMP/review/pop_OUT-extension-source/extension"
           npm ci
           node build.mjs --firefox-amo
           diff -r dist/firefox-amo "$GITHUB_WORKSPACE/extension/dist/firefox-amo"

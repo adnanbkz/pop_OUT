@@ -7,6 +7,8 @@
 import { build } from 'esbuild';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import type { PopMessage, TabMessage } from '../../src/shared/types.ts';
+import { COPIED } from '../../shared-files.mjs';
 
 type Listener = (...args: any[]) => unknown;
 
@@ -44,6 +46,29 @@ interface Alarm {
 }
 
 const extensionDir = fileURLToPath(new URL('../../', import.meta.url));
+
+/**
+ * The file behind an address of the extension ("ext://art/pets.json"). The pets, their words and the
+ * letters are copied from the rest of the repository when it is built, so they are read from there.
+ */
+export function ownFile(url: string): Buffer {
+  const path = url.replace(/^ext:\/\/\/?/, '');
+  for (const [from, to] of Object.entries(COPIED as Record<string, string>)) {
+    if (path === to || path.startsWith(`${to}/`)) return readFileSync(`${extensionDir}../${from}${path.slice(to.length)}`);
+  }
+  return readFileSync(`${extensionDir}src/${path}`);
+}
+
+/** What fetch() gives for the extension's own files, and nothing else. */
+export async function fakeFetch(url: string) {
+  const bytes = ownFile(url);
+  return {
+    ok: true,
+    json: async () => JSON.parse(bytes.toString('utf8')),
+    arrayBuffer: async () => new Uint8Array(bytes).buffer,
+  };
+}
+
 let bundle: string | undefined;
 
 async function backgroundBundle(): Promise<string> {
@@ -74,6 +99,8 @@ export class FakeBrowser {
   /** The active tab. Other open tabs (see openTab) wait in `tabs`. */
   tab = { id: 1, url: 'https://github.com/adnanbkz/pop_OUT', active: true, windowId: 1 };
   tabs = new Map<number, FakeBrowser['tab']>([[1, this.tab]]);
+  /** The bubble each tab shows now (one that closes by itself, or by a click, is still here). */
+  onPage = new Map<number, PopMessage & { tabId: number; at: number }>();
   windowFocused = true;
   idleState: 'active' | 'idle' | 'locked' = 'active';
   badge = '';
@@ -84,21 +111,14 @@ export class FakeBrowser {
     writes: 0,
     /** Every storage key read, in order. */
     reads: [] as string[],
-    injected: [] as {
-      tabId: number;
-      text: string;
-      mood: string;
-      autoHide: number;
-      sheetUrl: string;
-      allowHost?: string;
-      goBack?: boolean;
-      lang: string;
-      labels: { first: string; break5: string; allow: string };
-    }[],
+    /** Every pop-up drawn on a page, with the message it got and when. */
+    injected: [] as (PopMessage & { tabId: number; at: number })[],
     notified: [] as string[],
     /** Messages sent to tabs that aren't a pop-up, e.g. the keyboard shortcut. */
     tabMessages: [] as { tabId: number; msg: unknown }[],
     idleIntervals: [] as number[],
+    /** The seconds without input that each question about it asked for. */
+    idleAsked: [] as number[],
     optionsOpened: 0,
     /** Tabs and windows the background brought to the front. */
     activated: [] as number[],
@@ -166,23 +186,14 @@ export class FakeBrowser {
       },
       tabs: {
         query: async () => [{ ...self.tab }],
-        sendMessage: async (
-          tabId: number,
-          msg: {
-            type: string;
-            text: string;
-            mood: string;
-            autoHide: number;
-            pet: { sheetUrl: string };
-            allowHost?: string;
-            goBack?: boolean;
-            lang: string;
-            labels: { first: string; break5: string; allow: string };
-          },
-        ) => {
-          if (msg.type !== 'pop') return void self.log.tabMessages.push({ tabId, msg });
-          const { text, mood, autoHide, allowHost, goBack, lang, labels } = msg;
-          self.log.injected.push({ tabId, text, mood, autoHide, sheetUrl: msg.pet.sheetUrl, allowHost, goBack, lang, labels });
+        sendMessage: async (tabId: number, msg: TabMessage) => {
+          if (msg.type === 'pop') {
+            const shown = { tabId, at: self.now, ...structuredClone(msg) };
+            self.log.injected.push(shown);
+            self.onPage.set(tabId, shown);
+          } else if (msg.type === 'close-pet') {
+            if (self.onPage.get(tabId)?.stamp === msg.stamp) self.onPage.delete(tabId);
+          } else self.log.tabMessages.push({ tabId, msg });
         },
         get: async (tabId: number) => {
           const tab = self.tabs.get(tabId);
@@ -208,7 +219,10 @@ export class FakeBrowser {
         onFocusChanged: fakeEvent(),
       },
       idle: {
-        queryState: async () => self.idleState,
+        queryState: async (seconds: number) => {
+          self.log.idleAsked.push(seconds);
+          return self.idleState;
+        },
         setDetectionInterval: (seconds: number) => void self.log.idleIntervals.push(seconds),
         onStateChanged: fakeEvent(),
       },
@@ -244,6 +258,14 @@ export class FakeBrowser {
     for (const api of opts.missing ?? []) delete this.chrome[api];
   }
 
+  /** The last pop-up drawn on a page, and the words on its buttons. */
+  get bubble(): (PopMessage & { tabId: number }) | undefined {
+    return this.log.injected.at(-1);
+  }
+  get answers(): string[] {
+    return (this.bubble?.buttons ?? []).map((b) => b.label);
+  }
+
   get session(): any {
     return this.store.session;
   }
@@ -273,9 +295,9 @@ export class FakeBrowser {
   }
 
   /** Send a command like the pet's bubble does, from inside the page open in the current tab. */
-  sendFromPage(cmd: unknown): Promise<{ ok: boolean; error?: string }> {
+  sendFromPage(cmd: object, bubble = this.onPage.get(this.tab.id)): Promise<{ ok: boolean; error?: string }> {
     const sender = { tab: { ...this.tab }, url: this.tab.url };
-    return new Promise((resolve) => this.chrome.runtime.onMessage.fire(cmd, sender, resolve));
+    return new Promise((resolve) => this.chrome.runtime.onMessage.fire({ ...cmd, stamp: bubble?.stamp }, sender, resolve));
   }
 
   /** Switch the active tab to a URL. */
@@ -384,11 +406,7 @@ export async function bootBackground(opts: BootOptions = {}): Promise<FakeBrowse
   const g = globalThis as any;
   g.chrome = fake.chrome;
   setBrowserLanguages(opts.languages);
-  const file = (url: string) => readFileSync(`${extensionDir}${url.replace('ext://', '')}`);
-  g.fetch = async (url: string) => ({
-    json: async () => JSON.parse(file(url).toString('utf8')),
-    arrayBuffer: async () => new Uint8Array(file(url)).buffer,
-  });
+  g.fetch = fakeFetch;
   Date.now = () => fake.now;
   new Function(code)();
   return fake;

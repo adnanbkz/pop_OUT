@@ -6,23 +6,23 @@
 // needs any more fails too.
 //
 // The guards look for mistakes, not for someone hiding code on purpose ('htt' + 'ps://').
-// windows/ and desktop/ have a privacy test of their own: each app is built and tested by itself.
-import { execFileSync } from 'node:child_process';
-import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+// windows/ has a privacy test of its own: each app is built and tested by itself.
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import ts from 'typescript';
+import { COPIED, IMPORTED } from '../shared-files.mjs';
 import { bootBackground } from './helpers/fake-browser.ts';
+import { tempTree } from './helpers/temp-tree.ts';
 
 const extension = fileURLToPath(new URL('../', import.meta.url));
 
 // ---------- what is allowed today, and why ----------
 
 const PERMISSIONS: Record<string, string> = {
-  storage: 'settings, presets, pets, the session and daily totals, kept on this computer',
+  storage: 'settings, profiles, pets, tasks, the session and daily totals, kept on this computer',
   tabs: "read the active tab's address, to compare it with the preset",
   alarms: 'wake up once when something is due, instead of a loop',
   idle: 'stop the timer when you step away',
@@ -46,12 +46,14 @@ const MANIFEST_KEYS = [
   'background', 'minimum_chrome_version', 'browser_specific_settings', // added by build.mjs
 ];
 
-/** The only places in src/ that use a network function or write a web address. None goes online. */
+/** The only places in the code that use a network function or write a web address. None goes online. */
 const CODE_EXCEPTIONS = [
-  { file: 'src/background.ts', code: 'fetch(pet.sheetUrl)', why: "reads a built-in pet's picture from the extension's own files" },
-  { file: 'src/shared/storage.ts', code: 'fetch(chrome.runtime.getURL(`pets/${dir}/pet.json`))', why: "reads a built-in pet's pet.json from the extension's own files" },
+  { file: 'src/shared/files.ts', code: 'fetch(chrome.runtime.getURL(path))', why: "reads the extension's own files: the pets, what they say and the letters" },
+  { file: 'src/background.ts', code: '`https://${host}/`', why: 'a site the person allows from the popup, only compared with the lists; never opened' },
   { file: 'src/shared/match.ts', code: '`http://${host}/`', why: 'only parsed, to clean up a site the user typed; never opened' },
   { file: 'src/shared/match.ts', code: '`http://${hostPart}/`', why: 'only parsed, to check a site the user typed; never opened' },
+  { file: 'src/shared/match.ts', code: '`https://${p}`', why: 'only compared, to see if one entry of a list covers another; never opened' },
+  { file: 'src/overlay.ts', code: "'http://www.w3.org/2000/svg'", why: 'the name of the drawing language in document.createElementNS; browsers never open it' },
 ];
 
 // ---------- the guards ----------
@@ -138,15 +140,21 @@ const filesIn = (dir: string, type: RegExp) =>
 // ---------- the extension as it is ----------
 
 test('the code goes online nowhere: it only reads its own packaged files', () => {
-  const files = filesIn('src', SCRIPT);
+  // Also what it takes from the rest of the repository (shared-files.mjs).
+  const files = [...filesIn('src', SCRIPT), ...IMPORTED.map((file) => `../${file}`)];
   assert.ok(files.includes('src/background.ts') && files.includes('src/overlay.ts'), 'the scan reads the real code');
+  const imported = files.flatMap((file) => [...read(file).matchAll(/from '((?:\.\.\/)+(?:pets|windows|design)\/[^']+)'/g)].map((m) => m[1].replace(/^(\.\.\/)+/, '')));
+  assert.deepEqual([...new Set(imported)].sort(), [...IMPORTED].sort(), 'every shared file is on the list, so it is scanned');
   const found = files.flatMap((file) => networkUse(read(file)).map((code) => `${file}: ${code}`));
   assert.deepEqual(found.sort(), CODE_EXCEPTIONS.map(({ file, code }) => `${file}: ${code}`).sort());
 });
 
 test('pages, styles and texts load nothing from the web', () => {
-  const files = [...filesIn('src', /\.(html|css|json)$/), ...filesIn('pets', /\.json$/)];
-  assert.ok(files.includes('src/popup/popup.html') && files.includes('src/options/options.css'), 'the scan reads the real pages');
+  const files = [
+    ...filesIn('src', /\.(html|css|json)$/),
+    ...Object.keys(COPIED).flatMap((from) => (/\.\w+$/.test(from) ? [`../${from}`] : filesIn(`../${from}`, /\.json$/))).filter((file) => /\.(css|json)$/.test(file)),
+  ];
+  assert.ok(files.includes('src/popup/popup.html') && files.includes('../design/retro.css') && files.includes('../pets/atlas/pets.json'), 'the scan reads the real pages');
   assert.deepEqual(files.flatMap((file) => remoteLinks(read(file)).map((url) => `${file}: ${url}`)), []);
 });
 
@@ -158,24 +166,24 @@ test('the manifest asks for exactly the listed permissions, in the source and in
   assert.deepEqual(manifestProblems(JSON.parse(read('src/manifest.base.json'))), []);
 
   // Built in a temporary folder: dist/ may be old, or missing.
-  const temp = mkdtempSync(join(tmpdir(), 'pop-out-privacy-'));
-  context.after(() => rmSync(temp, { recursive: true, force: true }));
-  for (const input of ['src', 'icons', 'pets', 'package.json']) cpSync(join(extension, input), join(temp, input), { recursive: true });
-  for (const flags of [[], ['--firefox-amo']]) {
-    execFileSync(process.execPath, [join(extension, 'build.mjs'), ...flags], { cwd: temp, stdio: 'pipe' });
-  }
+  const tree = tempTree(context);
+  tree.build();
+  tree.build('--firefox-amo');
   for (const target of ['chrome', 'firefox', 'firefox-amo']) {
-    const dir = join(temp, 'dist', target);
+    const dir = tree.dist(target);
     assert.deepEqual(manifestProblems(JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8'))), [], target);
-    // The build adds nothing to the code either. It shortens names, so the exceptions are only counted.
-    const count = (file: string) => networkUse(readFileSync(join(dir, file), 'utf8')).length;
-    const counts = Object.fromEntries(['background.js', 'overlay.js', 'popup/popup.js', 'options/options.js'].map((file) => [file, count(file)]));
-    assert.deepEqual(counts, {
-      'background.js': 4, // all of CODE_EXCEPTIONS
-      'overlay.js': 0, // the script drawn into web pages
-      'popup/popup.js': 1, // pet.json
-      'options/options.js': 2, // pet.json, and checking a site typed in a preset
-    }, target);
+    // The build adds nothing to the code either. It shortens names, so those are left out of the comparison.
+    const uses = (file: string) =>
+      networkUse(readFileSync(join(dir, file), 'utf8'))
+        .map((code) => code.replace(/\$\{\w+\}/g, '${}').replace(/getURL\(\w+\)/, 'getURL()').replace(/^"(.*)"$/, "'$1'"))
+        .sort();
+    const ownFiles = 'fetch(chrome.runtime.getURL())';
+    const typedSite = '`http://${}/`';
+    const inAnother = '`https://${}`';
+    assert.deepEqual(uses('background.js'), [ownFiles, typedSite, typedSite, '`https://${}/`', inAnother].sort(), target);
+    assert.deepEqual(uses('overlay.js'), ["'http://www.w3.org/2000/svg'"], `${target}: the script drawn into web pages`);
+    assert.deepEqual(uses('popup/popup.js'), [ownFiles, typedSite, inAnother].sort(), target);
+    assert.deepEqual(uses('options/options.js'), [ownFiles, typedSite, typedSite, inAnother].sort(), target);
   }
 });
 

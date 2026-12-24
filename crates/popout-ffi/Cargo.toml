@@ -1,0 +1,29 @@
+[package]
+name = "popout-ffi"
+description = "The rules of pop_OUT for Kotlin (Android) and Swift."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+# cdylib: the .so that travels inside the Android app. staticlib: what Xcode links on Apple.
+# lib: for the tests of this crate.
+crate-type = ["cdylib", "staticlib", "lib"]
+name = "popout_ffi"
+
+[[bin]]
+name = "uniffi-bindgen"
+required-features = ["bindgen"]
+
+[features]
+# Only to write the Kotlin and Swift files on a computer. It never goes inside an app.
+bindgen = ["uniffi/cli"]
+
+[dependencies]
+popout-core = { path = "../popout-core" }
+# Writes the Kotlin and Swift side from the types below. Made by Mozilla, who use it in Firefox.
+# The exact version, because the library and the file it generates have to match.
+uniffi = "=0.33.0"
+# Reads and writes saved sessions, and callJson.
+serde_json = { version = "1", features = ["float_roundtrip"] }

@@ -1,34 +1,47 @@
 // Global keyboard shortcuts (opt-in): pause/resume, close the pet's bubble, start the last task.
-// They're registered with Windows' own RegisterHotKey on the system thread (see win32.rs), so
-// nothing reads the keyboard: Windows tells us only when one of these exact combinations is
-// pressed. Off by default, because a global combination takes those keys away from every other
-// app (Ctrl+Alt+B/P/F are used by some editors, and Ctrl+Alt is AltGr on many keyboards).
+// The system registers them (on Windows its own RegisterHotKey, see win32.rs), so nothing reads the
+// keyboard: it tells us only when one of these exact combinations is pressed. Off by default,
+// because a global combination takes those keys away from every other app (Ctrl+Alt+B/P/F are used
+// by some editors, and Ctrl+Alt is AltGr on many keyboards).
 
-/// Windows' MOD_* flags (winuser.h), kept here so the choice can be tested on any OS.
-const MOD_ALT: u32 = 0x0001;
-const MOD_CONTROL: u32 = 0x0002;
-const MOD_SHIFT: u32 = 0x0004;
-/// Holding the keys down fires once, not over and over.
-const MOD_NOREPEAT: u32 = 0x4000;
+/// The keys held down with the letter. On a Mac they are called Control and Option.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Combo {
+    CtrlAlt,
+    CtrlAltShift,
+}
 
-/// Hotkey id, virtual-key code (the letter) and what it does (a "tray-command" the main
-/// window already understands).
+/// Hotkey id, the letter (on Windows, also its virtual-key code) and what it does (a
+/// "tray-command" the main window already understands).
 pub const HOTKEYS: [(i32, u32, &str); 3] = [
     (1, b'P' as u32, "toggle-pause"),
     (2, b'B' as u32, "dismiss-bubble"),
     (3, b'F' as u32, "start:0"),
 ];
 
-/// The modifier flags for a setting value, or None when shortcuts are off (or unknown).
-pub fn modifiers_for(mode: &str) -> Option<u32> {
+/// The keys for a setting value, or None when shortcuts are off (or unknown).
+pub fn combo_for(mode: &str) -> Option<Combo> {
     match mode {
-        "ctrl-alt-shift" => Some(MOD_CONTROL | MOD_ALT | MOD_SHIFT | MOD_NOREPEAT),
-        "ctrl-alt" => Some(MOD_CONTROL | MOD_ALT | MOD_NOREPEAT),
+        "ctrl-alt-shift" => Some(Combo::CtrlAltShift),
+        "ctrl-alt" => Some(Combo::CtrlAlt),
         _ => None,
     }
 }
 
+/// Windows' MOD_* flags (winuser.h) for them.
+#[cfg(any(windows, test))]
+pub fn windows_modifiers(combo: Combo) -> u32 {
+    const MOD_ALT: u32 = 0x0001;
+    const MOD_CONTROL: u32 = 0x0002;
+    const MOD_SHIFT: u32 = 0x0004;
+    // Holding the keys down fires once, not over and over.
+    const MOD_NOREPEAT: u32 = 0x4000;
+    let shift = if combo == Combo::CtrlAltShift { MOD_SHIFT } else { 0 };
+    MOD_CONTROL | MOD_ALT | shift | MOD_NOREPEAT
+}
+
 /// What a pressed hotkey id does.
+#[cfg(any(windows, test))]
 pub fn action_for(id: i32) -> Option<&'static str> {
     HOTKEYS
         .iter()
@@ -53,11 +66,11 @@ mod tests {
 
     #[test]
     fn shortcuts_are_off_unless_the_user_picks_a_combination() {
-        assert_eq!(modifiers_for("off"), None);
-        assert_eq!(modifiers_for(""), None);
-        assert_eq!(modifiers_for("ctrl-alt-del"), None);
-        assert_eq!(modifiers_for("ctrl-alt"), Some(0x4003));
-        assert_eq!(modifiers_for("ctrl-alt-shift"), Some(0x4007));
+        assert_eq!(combo_for("off"), None);
+        assert_eq!(combo_for(""), None);
+        assert_eq!(combo_for("ctrl-alt-del"), None);
+        assert_eq!(combo_for("ctrl-alt").map(windows_modifiers), Some(0x4003));
+        assert_eq!(combo_for("ctrl-alt-shift").map(windows_modifiers), Some(0x4007));
     }
 
     #[test]

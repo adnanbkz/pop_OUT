@@ -1,7 +1,9 @@
 // Builds the folder the website host (Vercel, see vercel.json) publishes: the website (site/) at
-// the root and the demo (demo/) inside it, at demo/. In the repository the two are sibling folders, so the site links
-// to ../demo/ and the demo to ../site/. On the web the demo sits inside the site, so those links
-// are rewritten here, and the build fails if anything still points outside the published folder.
+// the root, the demo (demo/) inside it, at demo/, and the look both share with the apps, at look/:
+// colours and letters (design/) and the pets' pictures (pets/atlas/). In the repository these are
+// sibling folders, so the site links to ../demo/ and the demo to ../site/. On the web they sit
+// inside the site, so those links are rewritten here, and the build fails if anything still points
+// outside the published folder.
 //
 // One script for both the deploy (vercel.json) and the tests (pages.spec.mjs), so what we test
 // is exactly what we publish. No dependencies.
@@ -15,7 +17,7 @@
 //   node site/tests/build-pages.mjs _site    what Vercel runs, in its fresh checkout
 //
 // Locally, leave the folder out: the build then lands outside the repository, where a later
-// `git add -A` can't commit a whole copy of the site (about 1 MB of pictures) by accident.
+// `git add -A` can't commit a whole copy of the site (about 3 MB of pictures) by accident.
 import { cpSync, existsSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, extname, join, resolve, sep } from 'node:path';
@@ -61,7 +63,7 @@ export function checkOutDir(out, repo = REPO) {
   };
   if (basename(dir) !== '_site') refuse('the output folder is deleted first, so it must be a folder named _site');
   if (within(root, dir)) refuse('it holds the repository');
-  for (const source of ['site', 'demo']) {
+  for (const source of ['site', 'demo', 'design', 'pets']) {
     if (within(dir, join(root, source))) refuse(`it is inside ${source}/, which the build copies`);
   }
   return dir;
@@ -80,13 +82,22 @@ export function buildPages(out, siteUrl = SOURCE_URL) {
   // site/tests/ holds these checks; it is not part of the website.
   cpSync(join(REPO, 'site'), out, { recursive: true, filter: (src) => src !== tests && !src.startsWith(tests + sep) });
   cpSync(join(REPO, 'demo'), join(out, 'demo'), { recursive: true });
+  cpSync(join(REPO, 'design', 'retro.css'), join(out, 'look', 'retro.css'));
+  cpSync(join(REPO, 'design', 'fonts'), join(out, 'look', 'fonts'), { recursive: true });
+  const atlas = join(REPO, 'pets', 'atlas');
+  for (const name of readdirSync(atlas)) if (extname(name) === '.png') cpSync(join(atlas, name), join(out, 'look', 'art', name));
 
   const demoDir = join(out, 'demo') + sep;
   for (const file of listFiles(out)) {
     if (!TEXT_FILES.has(extname(file))) continue;
     const inDemo = file.startsWith(demoDir);
     const before = readFileSync(file, 'utf8');
-    const moved = inDemo ? before.replaceAll('../site/', '../') : before.replaceAll('../demo/', 'demo/');
+    const up = inDemo ? '../' : '';
+    const moved = before
+      .replaceAll('../site/', up)
+      .replaceAll('../demo/', 'demo/')
+      .replaceAll('../design/', `${up}look/`)
+      .replaceAll('../pets/atlas', `${up}look/art`);
     const after = moved.replaceAll(SOURCE_URL, siteUrl);
     if (after !== before) writeFileSync(file, after);
     if (leavesFolder(after, inDemo)) throw new Error(`${file.slice(out.length + 1)} still links outside the published folder`);
@@ -96,7 +107,7 @@ export function buildPages(out, siteUrl = SOURCE_URL) {
 
 // After the rewrite, the demo may go up one level (to the site); nothing else may leave the folder.
 export function leavesFolder(text, inDemo) {
-  return inDemo ? /\.\.\/(?:site\/|demo\/|\.\.)/.test(text) : /\.\.\//.test(text);
+  return inDemo ? /\.\.\/(?:site\/|demo\/|design\/|pets\/|\.\.)/.test(text) : /\.\.\//.test(text);
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

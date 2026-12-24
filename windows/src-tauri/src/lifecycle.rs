@@ -38,6 +38,16 @@ pub fn ui_saved(gate: &ExitGate) {
     }
 }
 
+/// pop_OUT is on its way out, or the whole computer is.
+pub fn is_closing<R: Runtime>(app: &AppHandle<R>) -> bool {
+    app.state::<ExitGate>().exiting.load(Ordering::SeqCst) || crate::platform::computer_is_closing()
+}
+
+/// There is no page left to save anything: from now on pop_OUT only ends.
+pub fn close_at_once<R: Runtime>(app: &AppHandle<R>) {
+    app.state::<ExitGate>().exiting.store(true, Ordering::SeqCst);
+}
+
 /// Quit the app after the UI has saved (or after SAVE_TIMEOUT). Safe to call twice.
 pub fn request_graceful_exit<R: Runtime>(app: &AppHandle<R>) {
     if app.state::<ExitGate>().exiting.swap(true, Ordering::SeqCst) {
@@ -61,8 +71,8 @@ pub fn request_graceful_exit<R: Runtime>(app: &AppHandle<R>) {
     });
 }
 
-/// Windows is ending the session (shutdown, restart, sign-out): let the UI save, waiting here
-/// on the system-monitor thread (never the main thread) for at most SAVE_TIMEOUT. Windows may
+/// The system is ending the session (shutdown, restart, sign-out): let the UI save, waiting here
+/// on the system-monitor thread (never the main thread) for at most SAVE_TIMEOUT. The system may
 /// end the process right after, so this does not try to exit on its own.
 pub fn save_before_shutdown<R: Runtime>(app: &AppHandle<R>) {
     let rx = ask_ui_to_save(app);

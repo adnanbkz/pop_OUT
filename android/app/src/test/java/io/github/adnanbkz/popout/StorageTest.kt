@@ -1,17 +1,21 @@
 package io.github.adnanbkz.popout
 
 import io.github.adnanbkz.popout.core.FocusEngine
+import io.github.adnanbkz.popout.core.FocusHistory
 import io.github.adnanbkz.popout.core.TimePoint
 import io.github.adnanbkz.popout.data.LatestOnlyWriter
 import io.github.adnanbkz.popout.data.LocalStore
 import io.github.adnanbkz.popout.data.StateCodec
 import io.github.adnanbkz.popout.model.AppCategory
+import io.github.adnanbkz.popout.model.CustomPet
 import io.github.adnanbkz.popout.model.DailyStat
 import io.github.adnanbkz.popout.model.Detour
+import io.github.adnanbkz.popout.model.FocusSession
 import io.github.adnanbkz.popout.model.PersistedState
-import io.github.adnanbkz.popout.model.PetDescriptor
 import io.github.adnanbkz.popout.model.SessionSummary
 import io.github.adnanbkz.popout.model.Settings
+import io.github.adnanbkz.popout.model.Stretch
+import io.github.adnanbkz.popout.model.StretchKind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -80,6 +84,8 @@ class StorageTest {
             .copy(
                 focusedSec = 600,
                 focusCarryMs = 250,
+                // Less than in all: the diary was deleted on the way.
+                focusedByDay = mapOf("2026-12-22" to 90, "2026-12-23" to 30),
                 bootCount = 12,
                 tracking = false,
                 untrackedSec = 30,
@@ -87,6 +93,12 @@ class StorageTest {
                 blockedCount = 1,
                 lastMilestone = 0,
                 breakUntilElapsedMs = 99_000L,
+                pausedSinceElapsedMs = 41_500L,
+                networkOff = true,
+                taskId = "t1",
+                timeline = listOf(Stretch(StretchKind.FOCUS, 600_000L), Stretch(StretchKind.OFF, 9_000L)),
+                // Review P2: "it's for the task" was forgotten when Android restarted the app.
+                sessionAllowed = setOf("com.android.chrome", "org.wikipedia"),
                 allowOncePkg = "com.google.android.youtube",
                 currentPkg = "com.google.android.youtube",
                 currentAppLabel = "YouTube",
@@ -95,10 +107,12 @@ class StorageTest {
                 detour = Detour(
                     driftMs = 9_000L,
                     workMs = 4_000L,
+                    listed = true,
                     nudges = 2,
                     lastNudgeElapsedMs = 41_000L,
                     pkg = "com.google.android.youtube",
                     counted = true,
+                    asked = true,
                     welcomeDue = true,
                     shieldTries = 1,
                     lastShieldElapsedMs = 39_000L
@@ -109,11 +123,18 @@ class StorageTest {
 
         // The privacy policy says only the app in front is saved, so a distraction the user already
         // left isn't named in the file. Its nudges still count.
-        val left = running.copy(currentPkg = "com.android.launcher3", currentAppLabel = "Launcher", allowOncePkg = null)
+        val left = running.copy(
+            currentPkg = "com.android.launcher3", currentAppLabel = "Launcher", allowOncePkg = null,
+            visits = mapOf("com.google.android.youtube" to 3)
+        )
         val raw = StateCodec.encode(state.copy(runningSession = left, presets = emptyList()))
         assertFalse(raw.contains("com.google.android.youtube"))
         val restored = StateCodec.decode(raw).runningSession!!.detour
-        assertEquals(running.detour.copy(pkg = null, counted = false), restored)
+        assertEquals(running.detour.copy(pkg = null, counted = false, asked = false), restored)
+
+        // A pause without an end is still one after a restart.
+        val paused = running.copy(breakUntilElapsedMs = FocusSession.OPEN_PAUSE, pauseReminded = true)
+        assertEquals(paused, StateCodec.decode(StateCodec.encode(state.copy(runningSession = paused))).runningSession)
 
         // Finished sessions are never written as "running".
         val finished = state.copy(runningSession = running.copy(active = false))
@@ -173,7 +194,7 @@ class StorageTest {
         val today = LocalDate.now().toString()
         return StateCodec.defaultState().copy(
             stats = mapOf(today to DailyStat(today, focusedSec = 1500, distractions = mapOf("YouTube" to 3))),
-            lastSessionSummary = SessionSummary("Essay", "code", 1500, 1500, 3, 0, 1L, reachedGoal = true)
+            lastSessionSummary = SessionSummary("Essay", "code", 1500, 1500, 3, 0, System.currentTimeMillis(), reachedGoal = true)
         )
     }
 
@@ -188,11 +209,11 @@ class StorageTest {
             // The temporary file can't be created (here because a folder is in the way).
             val blocker = File(dir, "popout_state_v1.json.tmp").apply { mkdirs() }
             File(blocker, "x").writeText("x")
-            assertFalse(store.save(FocusEngine.withoutHistory(stateWithHistory())))
+            assertFalse(store.save(FocusHistory.withoutHistory(stateWithHistory())))
             assertEquals("the old file is untouched", 1, LocalStore(dir).load().stats.size)
 
             blocker.deleteRecursively()
-            assertTrue(store.save(FocusEngine.withoutHistory(stateWithHistory())))
+            assertTrue(store.save(FocusHistory.withoutHistory(stateWithHistory())))
             val reloaded = LocalStore(dir).load()
             assertTrue(reloaded.stats.isEmpty())
             assertNull(reloaded.lastSessionSummary)
@@ -227,18 +248,12 @@ class StorageTest {
         try {
             val kept = petPicture(dir, "custom_aaaa1111.png")
             val orphan = petPicture(dir, "custom_bbbb2222.png")
-            val pet = PetDescriptor(
-                id = "custom_aaaa1111",
-                name = "Mochi",
-                taglineKey = "pet_custom_tag",
-                customFileName = "custom_aaaa1111.png",
-                isBuiltIn = false
-            )
+            val pet = CustomPet("custom_aaaa1111", "Mochi", "custom_aaaa1111.png")
             assertTrue(LocalStore(dir).save(StateCodec.defaultState().copy(customPets = listOf(pet))))
 
             val loaded = LocalStore(dir).load()
 
-            assertEquals(listOf(pet.customFileName), loaded.customPets.map { it.customFileName })
+            assertEquals(listOf(pet), loaded.customPets)
             assertTrue(kept.exists())
             assertFalse(orphan.exists())
         } finally {

@@ -1,5 +1,6 @@
 package io.github.adnanbkz.popout
 
+import io.github.adnanbkz.popout.core.I18n
 import io.github.adnanbkz.popout.core.NoticeAction
 import io.github.adnanbkz.popout.core.SessionNotices
 import io.github.adnanbkz.popout.model.FocusSession
@@ -56,8 +57,21 @@ class SessionNoticeTest {
     @Test
     fun theTileSaysTimeLeftBreakOrHowToStartInTheAppLanguage() {
         assertEquals("15 min", SessionNotices.tileSubtitle(running, 0L, Lang.EN))
-        assertEquals("Pausa", SessionNotices.tileSubtitle(running.copy(breakUntilElapsedMs = 10_000L), 0L, Lang.ES))
-        assertEquals("Toca para enfocarte", SessionNotices.tileSubtitle(FocusSession(), 0L, Lang.ES))
+        assertEquals("Descanso", SessionNotices.tileSubtitle(running.copy(breakUntilElapsedMs = 10_000L), 0L, Lang.ES))
+        assertEquals(I18n.t(Lang.ES, "tileStart"), SessionNotices.tileSubtitle(FocusSession(), 0L, Lang.ES))
+    }
+
+    @Test
+    fun aPauseHasNoCountdownAndAStoppedClockSaysSo() {
+        val paused = running.copy(breakUntilElapsedMs = FocusSession.OPEN_PAUSE)
+        val notice = SessionNotices.of(paused, nowElapsedMs = 50_000L, nowWallMs = 1_000_000L)
+        assertNull("nothing to count down to", notice.breakEndsAtWallMs)
+        assertEquals("status_paused", notice.waitingKey)
+        assertEquals(listOf(NoticeAction.RESUME, NoticeAction.END), notice.actions)
+
+        val stopped = SessionNotices.of(running, 0L, 0L, clockStopped = true)
+        assertEquals("clockStopped", stopped.waitingKey)
+        assertNotEquals(SessionNotices.of(running, 0L, 0L).key, stopped.key)
     }
 
     @Test

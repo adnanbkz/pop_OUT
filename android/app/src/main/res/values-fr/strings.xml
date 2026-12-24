@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="vpn_service_name">Bouclier Focus pop_OUT</string>
-    <string name="notif_channel_session">Session Focus en cours</string>
-    <string name="notif_channel_session_desc">Affiche votre minuteur de focus pendant une session.</string>
-    <string name="notif_channel_nudge">Rappels du compagnon</string>
-    <string name="notif_channel_nudge_desc">Alertes douces quand vous passez sur une app qui distrait.</string>
-    <string name="qs_tile_label">Focus pop_OUT</string>
+    <string name="vpn_service_name">pop_OUT\u00A0: blocage du réseau</string>
+    <string name="notif_channel_session">Session en cours</string>
+    <string name="notif_channel_session_desc">Le temps restant pendant une session.</string>
+    <string name="notif_channel_nudge">Quand ton compagnon t’appelle</string>
+    <string name="notif_channel_nudge_desc">Pour quand tu t’égares et que ton compagnon ne peut pas sortir.</string>
+    <string name="qs_tile_label">Session</string>
 </resources>

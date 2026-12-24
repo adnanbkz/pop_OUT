@@ -1,65 +1,32 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { CATALOG, resolveVisualItem, scopeSvgIds } from '../src/shared/catalog.ts';
+import { CATALOG, catalogItem, entryLabel } from '../src/shared/catalog.ts';
 
-test('resolves typical Windows apps and popular websites to authentic brand icons', () => {
-  const vscode = resolveVisualItem('code.exe');
-  assert.equal(vscode.known, true);
-  assert.equal(vscode.label, 'VS Code');
-  assert.equal(vscode.color, '#007ACC');
-  assert.ok(vscode.viewBox.length > 0);
-
-  const yt = resolveVisualItem('youtube', true);
-  assert.equal(yt.known, true);
-  assert.equal(yt.label, 'YouTube');
-  assert.equal(yt.color, '#FF0033');
-
-  const discord = resolveVisualItem('Discord.exe');
-  assert.equal(discord.known, true);
-  assert.equal(discord.label, 'Discord');
-
-  const gh = resolveVisualItem('github.com', true);
-  assert.equal(gh.known, true);
-  assert.equal(gh.label, 'GitHub');
-
-  const blender = resolveVisualItem('blender.exe');
-  assert.equal(blender.known, true);
-  assert.equal(blender.label, 'Blender');
-
-  const ig = resolveVisualItem('instagram', true);
-  assert.equal(ig.known, true);
-  assert.equal(ig.label, 'Instagram');
-  assert.ok(ig.svg.includes('radialGradient'));
+test('a well-known app or site gets its name, whatever it was saved under', () => {
+  assert.equal(entryLabel('code.exe'), 'VS Code');
+  assert.equal(entryLabel('Discord.exe'), 'Discord');
+  assert.equal(entryLabel('discord'), 'Discord');
+  assert.equal(entryLabel('youtube.com'), 'YouTube');
+  assert.equal(entryLabel('github.com'), 'GitHub');
+  assert.equal(catalogItem('twitter')?.label, 'X / Twitter');
 });
 
-test('produces clean deterministic fallback visuals for custom apps and sites', () => {
-  const customApp = resolveVisualItem('my-custom-tool.exe', false);
-  assert.equal(customApp.known, false);
-  assert.equal(customApp.label, 'My-custom-tool');
-  assert.ok(customApp.color.startsWith('#'));
-  assert.ok(customApp.svg.includes('<rect'));
-
-  const customSite = resolveVisualItem('my-docs.internal', true);
-  assert.equal(customSite.known, false);
-  assert.ok(customSite.svg.includes('<circle'));
+test('an unknown one is written so that it can be read', () => {
+  assert.equal(entryLabel('my-custom-tool.exe'), 'My-custom-tool');
+  assert.equal(entryLabel('my-docs.internal'), 'my-docs.internal');
+  assert.equal(catalogItem('my-docs.internal'), null);
+  assert.equal(entryLabel(''), '');
 });
 
-test('scopes internal SVG gradient and clipPath IDs uniquely per instance', () => {
-  const sample = '<defs><linearGradient id="g1"></linearGradient></defs><path fill="url(#g1)"/><use href="#g1"/>';
-  const a = scopeSvgIds(sample, '1');
-  const b = scopeSvgIds(sample, '2');
-  assert.ok(a.includes('id="g1_1"'));
-  assert.ok(a.includes('url(#g1_1)'));
-  assert.ok(a.includes('href="#g1_1"'));
-  assert.notEqual(a, b);
-});
-
-test('catalog contains 60+ authentic unique entries with valid viewBoxes', () => {
+test('every entry is its own, and no name points at two of them', () => {
   assert.ok(CATALOG.length >= 60);
-  const values = new Set(CATALOG.map((c) => c.value));
-  assert.equal(values.size, CATALOG.length);
-  for (const item of CATALOG) {
-    assert.ok(/^\d+\s+\d+\s+\d+\s+\d+$/.test(item.viewBox), `Invalid viewBox for ${item.value}: ${item.viewBox}`);
-    assert.ok(item.svg.length > 20, `Empty SVG for ${item.value}`);
+  const owner = new Map<string, string>();
+  for (const { value, label, aliases = [] } of CATALOG) {
+    assert.ok(label.trim(), value);
+    for (const name of new Set([value, ...aliases].map((n) => n.replace(/\.exe$/, '')))) {
+      assert.equal(name, name.trim().toLowerCase(), 'entries are compared in lower case');
+      assert.equal(owner.get(name), undefined, `"${name}" is ${owner.get(name)} and ${label}`);
+      owner.set(name, label);
+    }
   }
 });

@@ -31,6 +31,10 @@ use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
+/// The block needs the hosts file, netsh and administrator rights, which pop_OUT asks for on Windows
+/// and nowhere else. On the other systems nothing offers it.
+pub const IS_HERE: bool = cfg!(windows);
+
 pub const HOSTS_START_MARKER: &str = "# >>> pop_OUT Focus Shield START (auto-cleaned)";
 pub const HOSTS_END_MARKER: &str = "# <<< pop_OUT Focus Shield END";
 pub const FIREWALL_RULE_PREFIX: &str = "pop_OUT_Shield_IPs_";
@@ -669,6 +673,13 @@ fn system_program(name: &str) -> Result<PathBuf, String> {
     program_in(&system_directory()?, name)
 }
 
+/// The file explorer is not in System32 but in the folder above it.
+#[cfg(windows)]
+pub(super) fn explorer_program() -> Result<PathBuf, String> {
+    let system = system_directory()?;
+    program_in(system.parent().unwrap_or(&system), "explorer.exe")
+}
+
 #[cfg(windows)]
 fn hosts_file_path() -> Result<PathBuf, String> {
     Ok(system_directory()?
@@ -1087,6 +1098,11 @@ pub fn clear_os_shield(data_dir: &Path) -> ShieldApplyResult {
     }
 }
 
+/// Returns when no change is under way: Windows may be waiting for the person's permission.
+pub fn wait_for_change() {
+    drop(SHIELD_OP.lock());
+}
+
 /// What the command line asked for, before the GUI starts.
 #[derive(Debug, PartialEq, Eq)]
 #[cfg_attr(not(windows), allow(dead_code))]
@@ -1453,7 +1469,8 @@ example.com -> invalid
     // a new one (a name in a constant too) fails until someone checks that it is a full path.
     #[test]
     fn no_program_is_started_by_a_bare_name() {
-        let full_paths = ["netsh)", "ipconfig)"]; // both from system_program()
+        // From system_program() and explorer_program().
+        let full_paths = ["netsh)", "ipconfig)", "explorer)"];
         let mut unknown = Vec::new();
         for path in rust_sources(&Path::new(env!("CARGO_MANIFEST_DIR")).join("src")) {
             let source = fs::read_to_string(&path).unwrap();

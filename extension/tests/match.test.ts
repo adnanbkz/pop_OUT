@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { hostOf, isBrokenPattern, isFileUrl, isNeutralUrl, matchesAny, matchesPattern, normalizePattern } from '../src/shared/match.ts';
+import { bestMatch, covers, hostOf, isBrokenPattern, isFileUrl, isNeutralUrl, matchesAny, matchesPattern, normalizePattern } from '../src/shared/match.ts';
 
 test('normalizePattern cleans what users type', () => {
   assert.equal(normalizePattern(' https://www.GitHub.com/ '), 'github.com');
@@ -76,4 +76,29 @@ test('a local folder pattern matches files inside it, spaces included', () => {
   assert.ok(!matchesPattern('file:///Users/me/Downloads/a.pdf', 'file:///Users/me/Study'));
   assert.ok(!matchesPattern('https://example.com/users/me/study', 'file:///Users/me/Study'), 'a folder never matches a website');
   assert.ok(!matchesPattern('file:///Users/me/a.pdf', 'github.com'));
+});
+
+// P2 of the second review: allowing "/@micurso" also let "/@micurso2" through.
+test('a path has to match by whole parts', () => {
+  assert.ok(matchesPattern('https://www.youtube.com/@micurso', 'youtube.com/@micurso'));
+  assert.ok(matchesPattern('https://www.youtube.com/@micurso/videos', 'youtube.com/@micurso'));
+  assert.ok(matchesPattern('https://www.youtube.com/@micurso?tab=1', 'youtube.com/@micurso/'));
+  assert.ok(!matchesPattern('https://www.youtube.com/@micurso2', 'youtube.com/@micurso'));
+  assert.ok(!matchesPattern('https://docs.google.com/documentary', 'docs.google.com/document'));
+  assert.ok(!matchesPattern('file:///Users/me/Study-old/a.pdf', 'file:///Users/me/Study'));
+});
+
+test('the more exact entry is the longer one, however it was typed', () => {
+  const page = 'https://www.youtube.com/@micurso/videos';
+  assert.ok(bestMatch(page, ['youtube.com/@micurso']) > bestMatch(page, ['https://www.youtube.com/']));
+  assert.equal(bestMatch(page, ['https://www.youtube.com/']), bestMatch(page, ['youtube.com']));
+  assert.equal(bestMatch(page, ['github.com']), 0);
+});
+
+test('an entry covers everything inside it, and nothing beside it', () => {
+  assert.ok(covers('youtube.com', 'm.youtube.com'));
+  assert.ok(covers('youtube.com', 'https://www.youtube.com/shorts'));
+  assert.ok(covers('file:///Users/me', 'file:///Users/me/Study'));
+  assert.ok(!covers('youtube.com/shorts', 'youtube.com'));
+  assert.ok(!covers('youtube.com', 'notyoutube.com'));
 });

@@ -1,0 +1,109 @@
+// The goal can be reached with the window on any page, the pet hidden and Windows keeping its
+// notifications to itself. The window says it, wherever it is, and once.
+import assert from 'node:assert/strict';
+import test, { type TestContext } from 'node:test';
+import { DICT, t as say } from '../src/shared/i18n.ts';
+import type { Lang } from '../src/shared/types.ts';
+import { asked, openPage } from './page.ts';
+import { defaultState } from './state.ts';
+
+const NOW = new Date(2026, 11, 23, 10).getTime();
+const TASK = 'Report';
+
+async function working(t: TestContext, lang: Lang = 'en') {
+  const state = { ...defaultState({ lang, blockMode: 'nudge', motivationIntervalMin: 0, desktopPetEnabled: false }), historyFormat: 2 as const, metMofle: true };
+  const page = await openPage(t, { now: NOW, state });
+  await page.startSession({ task: TASK, presetId: 'project', goalMin: 2 });
+  return {
+    ...page,
+    question: say(lang, 'finishAsk', { task: TASK }),
+    times: (text: string) => page.text('#app').split(text).length - 1,
+  };
+}
+
+test('whatever page is open, the window says that the time is up', async (t) => {
+  const page = await working(t);
+  for (const view of ['settings', 'diary', 'pets', 'profiles']) {
+    await page.click(`tab:${view}`);
+    assert.equal(page.times(page.question), 0, `${view}: not before`);
+  }
+  await page.click('tab:settings');
+  await page.pass(3 * 60_000);
+  assert.equal(page.app.session?.done, true);
+  assert.equal(asked('show_toast').at(-1)?.tag, 'news', 'Windows took the notification, and nobody knows if it was shown');
+  for (const view of ['settings', 'diary', 'pets', 'profiles']) {
+    await page.click(`tab:${view}`);
+    assert.equal(page.times(page.question), 1, view);
+    const strip = page.findAll('.strip').find((el) => el.textContent.includes(page.question));
+    assert.equal(strip?.attributes.role, 'status', `${view}: read out like the other strips`);
+  }
+
+  await page.click('done');
+  assert.equal(page.app.view, 'home');
+  assert.equal(page.times(page.question), 1, 'Today asks it already');
+  assert.equal(page.text('#strips'), '');
+  await page.click('yes');
+  await page.click('tab:settings');
+  assert.equal(page.times(page.question), 0, 'answered');
+});
+
+test('the small window says it too, instead of "ready"', async (t) => {
+  for (const lang of Object.keys(DICT) as Lang[]) {
+    await t.test(lang, async (t) => {
+      const page = await working(t, lang);
+      await page.click('win-');
+      assert.equal(page.times(page.question), 0);
+      await page.pass(3 * 60_000);
+      assert.ok(page.text('#view').includes(page.question), page.text('#view'));
+      assert.equal(page.text('#view').includes(say(lang, 'compactReady')), false);
+      assert.equal(page.findAll('[role="status"]').filter((el) => el.textContent === page.question).length, 1, 'read out');
+      await page.click('big');
+      assert.equal(page.times(page.question), 1);
+    });
+  }
+});
+
+test('a block that is still on does not hide it, nor the other way round', async (t) => {
+  const page = await working(t);
+  await page.click('tab:settings');
+  await page.pass(3 * 60_000);
+  page.app.shield = { ...page.app.shield, osActive: true };
+  await page.click('tab:diary');
+  assert.equal(page.times(page.question), 1);
+  assert.equal(page.times(say('en', 'shieldLeftover')), 1);
+});
+
+test('a session stopped while Windows was being asked if the user is busy says nothing more', async (t) => {
+  let answer = (_busy: boolean) => {};
+  const state = { ...defaultState({ lang: 'en', blockMode: 'nudge', motivationIntervalMin: 0 }), historyFormat: 2 as const, metMofle: true };
+  const asking = () => new Promise<boolean>((then) => (answer = then));
+  const page = await openPage(t, { now: NOW, state, answers: { is_user_busy: asking } });
+  await page.startSession({ task: TASK, presetId: 'project', goalMin: 8 });
+  // A quarter of the time: good news, and good news asks first.
+  while (!asked('is_user_busy').length) await page.pass(1000);
+  assert.ok(page.app.session && !page.app.session.done);
+  const said = asked('show_overlay').length;
+  page.act('stop');
+  answer(false);
+  await page.pass(1000);
+  assert.equal(page.app.ending?.kind, 'stopped');
+  assert.equal(asked('show_overlay').length, said);
+});
+
+test('stopping says the minutes there were, and does not say that a short session is thrown away', async (t) => {
+  for (const [ms, about] of [[90_000, 'endSaved'], [20_000, 'endTooShort']] as const) {
+    await t.test(about, async (t) => {
+      const page = await working(t);
+      await page.pass(ms);
+      page.act('stop');
+      await page.pass(100);
+      const ending = page.app.ending as NonNullable<typeof page.app.ending>;
+      assert.equal(ending.focusedMs >= 60_000, about === 'endSaved');
+      const bubble = page.text('#say');
+      assert.doesNotMatch(bubble, / {2}|\b0 min/, bubble);
+      const day = page.app.state.history.at(-1);
+      assert.ok(day && day.focusedMs > 0, 'it is in the diary, however short');
+      if (about === 'endTooShort') assert.equal(page.times('Less than a minute this time.'), 1);
+    });
+  }
+});

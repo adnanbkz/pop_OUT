@@ -2,17 +2,21 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   buildPrompt,
-  BUILTIN_PET_IDS,
   importedPetId,
   manifestFor,
   MAX_FPS,
   normalizeSheet,
   PetImportError,
   safeCustomPetId,
+  petFromStored,
+  reservePetIds,
   safeFps,
-  spriteStyle,
+  unusedName,
+  withCurrentPets,
   validateManifest,
 } from '../src/shared/pets.ts';
+import { cleanState } from '../src/shared/clean.ts';
+import { defaultState } from './state.ts';
 import type { PetManifest, StoredPet } from '../src/shared/types.ts';
 
 test('caps pet fps at MAX_FPS = 12 to protect CPU from malformed manifests', () => {
@@ -26,31 +30,66 @@ test('caps pet fps at MAX_FPS = 12 to protect CPU from malformed manifests', () 
   });
   assert.equal(m.fps, 12);
 
-  const css = spriteStyle({ ...manifestFor('Legacy'), fps: 500 }, 'data:image/png;base64,AA', 'happy', 96);
-  // 4 frames / 12 fps = 0.333s
-  assert.ok(css.includes('0.333s'), `Expected capped animation duration in: ${css}`);
+  const legacy = { ...manifestFor('Legacy'), fps: 500 };
+  const pet = petFromStored({ manifest: legacy, sheetUrl: 'data:image/png;base64,AA', builtin: false });
+  assert.deepEqual(pet.clips.happy, { row: 1, ms: [83, 83, 83, 83], loop: true }, 'a drawing never takes less than 1/12 s');
 });
 
-test('prevents custom pet IDs from colliding with built-in pets', () => {
-  assert.deepEqual(BUILTIN_PET_IDS, [
-    'pip',
-    'pop_miso',
-    'pop_ollie',
-    'pop_boba',
-    'pop_kero',
-    'pop_bitty',
-    'pop_byte',
-    'pop_nori',
-    'pop_kuma',
-    'pop_axo',
-  ]);
-  assert.equal(safeCustomPetId('pip'), 'pip-custom');
-  assert.equal(safeCustomPetId('Pip'), 'pip-custom');
-  assert.equal(safeCustomPetId('Miso'), 'miso'); // built-in is pop_miso so no clash!
-  assert.equal(safeCustomPetId('Ollie'), 'ollie'); // built-in is pop_ollie so no clash!
+test('an imported pet never gets the id of one of ours, old or new', () => {
+  reservePetIds(['mofle']);
+  assert.equal(safeCustomPetId('Mofle'), 'mofle-custom');
+  assert.equal(safeCustomPetId('pip'), 'pip-custom', 'the pet of the first version');
+  assert.equal(safeCustomPetId('Miso'), 'miso-custom');
+  assert.equal(safeCustomPetId('Pippa'), 'pippa');
+});
 
-  const pixCss = spriteStyle({ ...manifestFor('Bitty'), pixelated: true }, 'pets/bitty/sprites.png', 'idle', 96);
-  assert.ok(pixCss.includes('image-rendering:pixelated'), `Expected pixelated CSS rule in: ${pixCss}`);
+test('whoever chose one of the first ten pets keeps it, in its new drawing', () => {
+  const ours = ['mofle', 'miso', 'pip', 'kero'];
+  const with_ = (petId: string) => withCurrentPets(defaultState({ petId }), ours).settings.petId;
+  assert.equal(with_('pop_miso'), 'miso');
+  assert.equal(with_('pip'), 'pip');
+  assert.equal(with_('kero'), 'kero');
+  assert.equal(with_('gone'), 'mofle', 'a pet that is not there any more');
+});
+
+test('an imported pet whose name we use now is still there and still chosen', () => {
+  const state = defaultState({ petId: 'otto' });
+  state.customPets = [savedPet('otto', 'Otto'), savedPet('nube', 'Nube')];
+  const next = withCurrentPets(state, ['mofle', 'otto']);
+  const [otto, nube] = next.customPets.map((p) => p.manifest);
+  assert.notEqual(otto.id, 'otto');
+  assert.equal(otto.name, 'Otto');
+  assert.equal(next.settings.petId, otto.id);
+  assert.equal(nube.id, 'nube');
+  assert.deepEqual(withCurrentPets(next, ['mofle', 'otto']), next, 'the next start changes nothing');
+});
+
+test('two imported pets never end up with the same id, and the chosen one keeps its own picture', () => {
+  // 0.3.0 took both: the pet.json of one said "miso-custom", and "miso" was not ours yet.
+  const ours = ['mofle', 'miso'];
+  const picture = (id: string, more: Partial<PetManifest> = {}): StoredPet => ({
+    manifest: { ...manifestFor('Miso'), id, ...more },
+    sheetUrl: `data:image/png;base64,${id}`,
+    builtin: false,
+  });
+  // The third one already has the id the first would get next.
+  const code = importedPetId(picture('miso-custom').manifest, [picture('miso-custom', { name: 'Other' })]);
+  const pets = [picture('miso'), picture('miso-custom'), picture(code, { name: 'Another' })];
+  for (const saved of [pets, [...pets].reverse()]) {
+    for (const chosen of saved) {
+      let state = defaultState({ petId: chosen.manifest.id });
+      state.customPets = saved;
+      // Three starts: what one saves is what the next one reads.
+      for (let start = 1; start <= 3; start++) {
+        state = withCurrentPets(cleanState(JSON.parse(JSON.stringify(state)), defaultState(), 0), ours);
+        assert.deepEqual(state.customPets.map((p) => p.sheetUrl), saved.map((p) => p.sheetUrl), `start ${start}: nobody is lost`);
+        const ids = state.customPets.map((p) => p.manifest.id);
+        assert.equal(new Set([...ids, ...ours]).size, ids.length + ours.length, `start ${start}: ${ids}`);
+        const shown = state.customPets.find((p) => p.manifest.id === state.settings.petId);
+        assert.equal(shown?.sheetUrl, chosen.sheetUrl, `start ${start}: still the chosen one`);
+      }
+    }
+  }
 });
 
 test('buildPrompt produces valid 1024x1280 grid instructions with JSON template', () => {
@@ -65,6 +104,18 @@ function importPet(saved: StoredPet[], name: string, sheetUrl: string, json?: Pa
   manifest.id = importedPetId(manifest, saved);
   return [...saved.filter((p) => p.manifest.id !== manifest.id), { manifest, sheetUrl, builtin: false }];
 }
+
+test('two pets whose name is only that of their file are two pets', () => {
+  // The image AIs call every file the same. The second one took the place of the first.
+  const one = importPet([], 'sprites', 'a fox');
+  const both = importPet(one, unusedName('sprites', one.map((p) => p.manifest)), 'a cat');
+  const three = importPet(both, unusedName('sprites', both.map((p) => p.manifest)), 'a frog');
+  assert.deepEqual(three.map((p) => [p.manifest.name, p.sheetUrl]), [['sprites', 'a fox'], ['sprites 2', 'a cat'], ['sprites 3', 'a frog']]);
+  assert.equal(new Set(three.map((p) => p.manifest.id)).size, 3);
+  assert.equal(unusedName('Miso', []), 'Miso');
+  // One with a name somebody wrote is still brought up to date in its place.
+  assert.deepEqual(importPet(three, 'sprites', 'a better fox').map((p) => p.sheetUrl).sort(), ['a better fox', 'a cat', 'a frog']);
+});
 
 const importAll = (names: string[]): StoredPet[] =>
   names.reduce<StoredPet[]>((saved, name) => importPet(saved, name, `sheet of ${name}`), []);

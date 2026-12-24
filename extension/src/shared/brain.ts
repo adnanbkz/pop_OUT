@@ -1,262 +1,129 @@
-// The "smart" part, fully local. No AI model: a few rules that read the
-// session and pick what the pet says and how it feels. Rules are instant
-// and use no memory, which keeps pop_OUT tiny.
+// What the pet says and does when something happens. The words are in pets/voices, one file per
+// language and six voices in each, shared with the other apps; here we only choose. No network, no AI.
 //
-// Rules:
-//  - First visit to a distracting site in a streak: gentle reminder (alert).
-//  - Still there after more nudges, or a site you keep going back to: firmer (annoyed).
-//  - A site visited 3+ times this session gets called out by name and count.
-//  - Coming back to an allowed site after a nudge: happy "welcome back".
-//  - Every 25% of the goal: short happy message. Goal reached: celebrate.
-import { frenchSpaces, isolate } from './i18n';
-import type { Lang, Mood } from './types';
+// The choices are the same as in windows/src/shared/brain.ts. This is a small copy because that file
+// brings the Windows app's texts and types with it (the shared rules will replace both one day).
+import { ownJson } from './files';
+import { isolate } from './langs';
+import type { BubbleKind, Lang, Tone } from './types';
 
 export type Event =
-  | { kind: 'distracted'; site: string; task: string; streakNudges: number; visits: number; focusedMin: number }
+  | {
+      kind: 'distracted';
+      site: string;
+      task: string;
+      streakNudges: number;
+      visits: number;
+      focusedMin: number;
+      /** Time off task in this detour, on this site and on others. */
+      awayMs?: number;
+      /** Ask instead of telling: the gentle tone, or the first reminder about what is on neither list. */
+      ask?: boolean;
+    }
   | { kind: 'back'; task: string; leftMin: number }
+  | { kind: 'breakOver'; task: string; leftMin: number }
+  | { kind: 'pause'; task: string; minutes: number }
   | { kind: 'milestone'; percent: number; leftMin: number; task: string }
-  | { kind: 'done'; task: string; goalMin: number };
+  | { kind: 'done'; task: string; goalMin: number }
+  | { kind: 'test'; site: string; task: string };
 
 export interface Reaction {
   text: string;
-  mood: Mood;
-  offerBreak: boolean;
+  kind: BubbleKind;
+  /** What the pet does while it says it (a clip of pets.json). */
+  clip: string;
+  /** Seconds until the bubble closes by itself, 0 for never. */
   autoHide: number;
 }
 
-/** Every language has every pool, so the pet never falls silent in one of them. */
-type Pools = Record<'gentle' | 'firm' | 'repeat' | 'tired' | 'back' | 'milestone' | 'done', string[]>;
+/** Lines that do not depend on the voice. */
+export type SharedPool = 'repeat' | 'tired' | 'breakOver' | 'pause' | 'finished' | 'test';
+export type VoicePool =
+  | 'hello' | 'start' | 'working' | 'distracted' | 'unsure' | 'firm' | 'back'
+  | 'milestone' | 'done' | 'stopped' | 'pat' | 'feed' | 'motivate';
+export type Pool = SharedPool | VoicePool;
+export const VOICES = ['sunny', 'calm', 'nerdy', 'dramatic', 'sleepy', 'coach'] as const;
 
-/** French typography: no-break spaces before ? ! : % and inside « » (see frenchSpaces). */
-function frenchPools(pools: Pools): Pools {
-  return Object.fromEntries(Object.entries(pools).map(([k, list]) => [k, list.map(frenchSpaces)])) as Pools;
+/** pets/voices/<lang>.json: "all" has the shared pools, and each voice its own. */
+export type Lines = Record<string, Record<string, string[]>>;
+
+const loaded = new Map<Lang, Promise<Lines>>();
+
+/** The lines of a language, read once from the extension's own files. */
+export function linesOf(lang: Lang): Promise<Lines> {
+  let lines = loaded.get(lang);
+  if (!lines) {
+    lines = ownJson<Lines>(`voices/${lang}.json`);
+    loaded.set(lang, lines);
+    // Not kept if it failed, so the next pop-up tries again.
+    lines.catch(() => loaded.delete(lang));
+  }
+  return lines;
 }
 
-export const phrases: Record<Lang, Pools> = {
-  en: {
-    gentle: [
-      'Hey! Weren\'t you doing "{task}"?',
-      '{site}? That\'s not on the plan. Back to "{task}"?',
-      'Psst… autopilot detected. "{task}" is waiting.',
-      'Quick check: is {site} helping with "{task}"?',
-    ],
-    firm: [
-      'Still on {site}. The timer is frozen until you go back.',
-      'Come on, "{task}" won\'t do itself. Close {site}?',
-      'This is the moment to pop out. Back to "{task}".',
-    ],
-    repeat: [
-      'That\'s {visits} times on {site} this session. Notice the pattern?',
-      '{site} again ({visits}×). Your hand opens it on autopilot.',
-    ],
-    tired: [
-      'You\'ve focused {focusedMin} min. Need a real break? Take 5, then back.',
-    ],
-    back: [
-      'Welcome back! Timer running again.',
-      'There you are. {leftMin} min to go.',
-      'Nice, back on "{task}".',
-    ],
-    milestone: [
-      '{percent}% done! {leftMin} min left.',
-      'Look at you: {percent}% of "{task}".',
-    ],
-    done: [
-      'You did it! {goalMin} min of real focus on "{task}". 🎉',
-      'Goal reached! "{task}": {goalMin} min of focus.',
-    ],
-  },
-  zh: {
-    gentle: [
-      '嘿！你刚才不是在做“{task}”吗？',
-      '{site}？这不在计划里哦。回到“{task}”吧？',
-      '嘘……检测到自动驾驶模式。“{task}”正在等你。',
-      '灵魂一问：{site} 能帮你推进“{task}”吗？',
-    ],
-    firm: [
-      '还在 {site} 呢。在你回去之前，计时器会一直暂停。',
-      '加油，“{task}”不会自己完成。把 {site} 关掉吧？',
-      '就是现在，跳出自动驾驶！回到“{task}”。',
-    ],
-    repeat: [
-      '这次专注你已经打开 {site} {visits} 次了。发现规律了吗？',
-      '又是 {site}（第 {visits} 次）。手又不自觉点开了对吧。',
-    ],
-    tired: [
-      '你已经专注了 {focusedMin} 分钟。要不要正经休息 5 分钟再继续？',
-    ],
-    back: [
-      '欢迎回来！计时器继续走了。',
-      '你回来啦。还剩 {leftMin} 分钟。',
-      '很好，回到“{task}”了。',
-    ],
-    milestone: [
-      '已完成 {percent}%！还剩 {leftMin} 分钟。',
-      '势头超棒：“{task}”已经完成 {percent}%！',
-    ],
-    done: [
-      '你做到了！在“{task}”上真正专注了 {goalMin} 分钟。🎉',
-      '目标达成！“{task}”：{goalMin} 分钟深度专注。',
-    ],
-  },
-  es: {
-    gentle: [
-      '¡Ey! ¿No estabas con "{task}"?',
-      '¿{site}? Eso no estaba en el plan. ¿Volvemos a "{task}"?',
-      'Psst… piloto automático detectado. "{task}" te espera.',
-      'Pregunta rápida: ¿{site} te ayuda con "{task}"?',
-    ],
-    firm: [
-      'Sigues en {site}. El temporizador está congelado hasta que vuelvas.',
-      'Venga, "{task}" no se hace sola. ¿Cierras {site}?',
-      'Este es el momento de salir del piloto automático. A "{task}".',
-    ],
-    repeat: [
-      'Llevas {visits} veces en {site} en esta sesión. ¿Ves el patrón?',
-      '{site} otra vez ({visits}×). Tu mano lo abre en automático.',
-    ],
-    tired: [
-      'Llevas {focusedMin} min de foco. ¿Necesitas un descanso de verdad? 5 min y vuelves.',
-    ],
-    back: [
-      '¡Bienvenido de vuelta! El temporizador sigue.',
-      'Ahí estás. Quedan {leftMin} min.',
-      'Bien, de vuelta a "{task}".',
-    ],
-    milestone: [
-      '¡{percent}% hecho! Quedan {leftMin} min.',
-      'Mírate: {percent}% de "{task}".',
-    ],
-    done: [
-      '¡Lo lograste! {goalMin} min de foco real en "{task}". 🎉',
-      '¡Objetivo cumplido! "{task}": {goalMin} min en foco.',
-    ],
-  },
-  ar: {
-    gentle: [
-      'مهلاً! ألم تكن تعمل على "{task}"؟',
-      '{site}؟ هذا ليس ضمن الخطة. نعود إلى "{task}"؟',
-      'تنبيه لطيف… تم رصد الطيار الآلي. "{task}" بانتظارك.',
-      'سؤال سريع: هل يساعدك {site} في إنجاز "{task}"؟',
-    ],
-    firm: [
-      'ما زلت في {site}. المؤقّت متجمّد حتى تعود.',
-      'هيا، "{task}" لن تُنجَز وحدها. هل نغلق {site}؟',
-      'هذه هي اللحظة للخروج من الطيار الآلي. لنعد إلى "{task}".',
-    ],
-    repeat: [
-      'هذه المرة رقم {visits} في {site} خلال هذه الجلسة. هل تلاحظ النمط؟',
-      '{site} مجدداً ({visits}×). يدك تفتحه تلقائياً.',
-    ],
-    tired: [
-      'ركّزت {focusedMin} دقيقة. هل تحتاج استراحة حقيقية؟ خذ 5 دقائق ثم عُد.',
-    ],
-    back: [
-      'أهلاً بعودتك! المؤقّت يعمل من جديد.',
-      'ها أنت ذا. بقي {leftMin} دقيقة.',
-      'رائع، عدت إلى "{task}".',
-    ],
-    milestone: [
-      'أنجزت {percent}%! بقي {leftMin} دقيقة.',
-      'انظر إلى نفسك: {percent}% من "{task}".',
-    ],
-    done: [
-      'أحسنت! {goalMin} دقيقة من التركيز الحقيقي على "{task}". 🎉',
-      'تحقق الهدف! "{task}": {goalMin} دقيقة من التركيز.',
-    ],
-  },
-  fr: frenchPools({
-    gentle: [
-      'Hé ! Tu n’étais pas sur « {task} » ?',
-      '{site} ? Ce n’était pas au programme. On retourne sur « {task} » ?',
-      'Psst… pilote automatique détecté. « {task} » t’attend.',
-      'Petite question : {site} t’aide vraiment pour « {task} » ?',
-    ],
-    firm: [
-      'Toujours sur {site}. Le chrono reste gelé tant que tu ne reviens pas.',
-      'Allez, « {task} » ne va pas se faire tout seul. On ferme {site} ?',
-      'C’est le moment de sortir du pilote automatique. Cap sur « {task} ».',
-    ],
-    repeat: [
-      'C’est déjà la {visits}e fois sur {site} cette session. Tu vois le réflexe ?',
-      'Encore {site} ({visits}×). Ta main l’ouvre en automatique.',
-    ],
-    tired: [
-      'Tu es concentré depuis {focusedMin} min. Besoin d’une vraie pause ? Prends 5 min, puis reviens.',
-    ],
-    back: [
-      'Bon retour ! Le chrono repart.',
-      'Te voilà. Plus que {leftMin} min.',
-      'Bien, de retour sur « {task} ».',
-    ],
-    milestone: [
-      '{percent} % fait ! Plus que {leftMin} min.',
-      'Regarde-toi : {percent} % de « {task} ».',
-    ],
-    done: [
-      'Bravo ! {goalMin} min de vraie concentration sur « {task} ». 🎉',
-      'Objectif atteint ! « {task} » : {goalMin} min de concentration.',
-    ],
-  }),
-};
+let last = '';
 
-let lastPicked = '';
-
-function pick(pool: string[], rand: () => number): string {
-  if (pool.length === 1) return pool[0];
-  let choice = pool[Math.floor(rand() * pool.length)];
-  if (choice === lastPicked) choice = pool[(pool.indexOf(choice) + 1) % pool.length];
-  lastPicked = choice;
-  return choice;
+/** One line of a pool, never the same twice in a row. */
+export function pickLine(
+  lines: Lines,
+  lang: Lang,
+  voice: string | undefined,
+  pool: Pool,
+  vars: object = {},
+  rand: () => number = Math.random,
+): string {
+  const all = lines.all?.[pool] ?? lines[voice ?? 'sunny']?.[pool] ?? lines.sunny?.[pool] ?? [];
+  // Before the first minute there is nothing to count: "those 0 min are yours" would sound like mockery.
+  const list = (vars as { focusedMin?: number }).focusedMin ? all : all.filter((line) => !line.includes('{focusedMin}'));
+  if (!list.length) return '';
+  const at = Math.min(list.length - 1, Math.floor(rand() * list.length));
+  const line = list[at] === last ? list[(at + 1) % list.length] : list[at];
+  last = line;
+  // In Arabic a site or a number keeps its own direction inside the sentence.
+  return line.replace(/\{(\w+)\}/g, (_, key: string) => isolate(lang, String((vars as Record<string, unknown>)[key] ?? '')));
 }
 
-/** Used when a page has no site name, so the pet never says "? That's not on the plan". */
-const unnamedSite: Record<Lang, string> = {
-  en: 'this page',
-  zh: '这个页面',
-  es: 'esta página',
-  ar: 'هذه الصفحة',
-  fr: 'cette page',
-};
+/**
+ * Nudges normally close when the user answers or leaves the page. This long auto-hide is only a last
+ * resort, so a bubble nobody answers can't stay on a page for ever.
+ */
+export const NUDGE_AUTO_HIDE_SEC = 90;
 
-/** Put the session's values into a phrase. In Arabic each one is isolated (see isolate in i18n.ts). */
-function fill(template: string, vars: Record<string, string | number>, lang: Lang): string {
-  return template.replace(/\{(\w+)\}/g, (_, k) => isolate(lang, vars[k] ?? ''));
-}
+/** Decide what the pet does and says. `rand` lets tests make it deterministic. */
+export function react(
+  event: Event,
+  lang: Lang,
+  lines: Lines,
+  { voice, tone = 'normal' }: { voice?: string; tone?: Tone } = {},
+  rand: () => number = Math.random,
+): Reaction {
+  // The voices call the site {target}, as in the apps for the computer, where it can be a program.
+  const vars = 'site' in event ? { ...event, target: event.site } : event;
+  const say = (pool: Pool) => pickLine(lines, lang, voice, pool, vars, rand);
+  const news = (pool: Pool, clip: string, autoHide: number): Reaction => ({ text: say(pool), kind: 'news', clip, autoHide });
 
-/** Capitalize the first letter, after a leading "¿" in Spanish. */
-function capitalize(text: string): string {
-  return text.replace(/^(¿?)(\p{Ll})/u, (_, mark: string, letter: string) => mark + letter.toUpperCase());
-}
-
-export function react(event: Event, lang: Lang, rand: () => number = Math.random): Reaction {
-  const p = phrases[lang];
   switch (event.kind) {
     case 'distracted': {
-      const named = event.site !== '';
-      const vars = { ...event, site: named ? event.site : unnamedSite[lang] };
-      const say = (pool: string[]) => {
-        const text = fill(pick(pool, rand), vars, lang);
-        return named ? text : capitalize(text); // "this page? …" starts a sentence: "This page? …"
-      };
-      // Long focus run: suggest a proper break instead of nagging.
-      if (event.streakNudges === 0 && event.focusedMin >= 50 && event.visits === 1) {
-        return { text: say(p.tired), mood: 'alert', offerBreak: true, autoHide: 0 };
-      }
-      if (event.visits >= 3 && event.streakNudges === 0) {
-        return { text: say(p.repeat), mood: 'annoyed', offerBreak: true, autoHide: 0 };
-      }
-      if (event.streakNudges === 0) {
-        return { text: say(p.gentle), mood: 'alert', offerBreak: true, autoHide: 0 };
-      }
-      return { text: say(p.firm), mood: 'annoyed', offerBreak: true, autoHide: 0 };
+      const nudge = { kind: 'nudge', autoHide: NUDGE_AUTO_HIDE_SEC } as const;
+      const again = event.streakNudges > 0;
+      if (event.ask) return { ...nudge, kind: 'ask', text: say(again ? 'firm' : 'unsure'), clip: 'curious' };
+      if (again) return { ...nudge, text: say('firm'), clip: event.streakNudges > 1 && tone !== 'soft' ? 'upset' : 'point' };
+      if (event.focusedMin >= 50 && event.visits === 1) return { ...nudge, text: say('tired'), clip: 'stretch' };
+      if (event.visits >= 3 && tone !== 'soft') return { ...nudge, text: say('repeat'), clip: 'point' };
+      return { ...nudge, text: say('distracted'), clip: 'tap' };
     }
     case 'back':
-      return { text: fill(pick(p.back, rand), event, lang), mood: 'happy', offerBreak: false, autoHide: 4 };
+      return news('back', 'cheer', 4);
+    case 'breakOver':
+      return news('breakOver', 'stretch', 8);
+    case 'pause':
+      return { ...news('pause', 'peek', 0), kind: 'pause' };
     case 'milestone':
-      return { text: fill(pick(p.milestone, rand), event, lang), mood: 'happy', offerBreak: false, autoHide: 5 };
+      return news('milestone', 'cheer', 5);
     case 'done':
-      // Stays until dismissed, so it's still there if you were in another app when it happened.
-      return { text: fill(pick(p.done, rand), event, lang), mood: 'celebrate', offerBreak: false, autoHide: 0 };
+      // Stays until it's closed: the end of a session is worth finding when you look up.
+      return news('done', 'celebrate', 0);
+    case 'test':
+      return { ...news('test', 'tap', 0), kind: 'nudge' };
   }
 }

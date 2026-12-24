@@ -26,3 +26,29 @@ export function isLang(value: unknown): value is Lang {
 export function isRtl(lang: Lang): boolean {
   return LANGUAGES.some((l) => l.code === lang && l.rtl);
 }
+
+/**
+ * A value put into right-to-left text (a site name, a task, a number) is wrapped in
+ * Unicode "isolate" marks. Without them the browser can pull the punctuation around it to the
+ * wrong side, e.g. the "؟" after "youtube.com". They are invisible.
+ */
+export function isolate(lang: Lang, value: string | number): string {
+  return isRtl(lang) ? `\u2068${value}\u2069` : String(value);
+}
+
+function browserLocales(): readonly string[] {
+  if (typeof navigator === 'undefined') return [];
+  return navigator.languages?.length ? navigator.languages : [navigator.language ?? ''];
+}
+
+/**
+ * The first of the browser's preferred languages that pop_OUT speaks ("fr-CA" → French,
+ * any Chinese → Simplified Chinese), else English.
+ */
+export function detectLang(locales: readonly string[] = browserLocales()): Lang {
+  for (const locale of locales) {
+    const code = locale.toLowerCase().split(/[-_]/)[0];
+    if (isLang(code)) return code;
+  }
+  return 'en';
+}

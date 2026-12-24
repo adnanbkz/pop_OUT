@@ -5,7 +5,6 @@ import io.github.adnanbkz.popout.model.Settings
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 import java.time.format.TextStyle
 import java.util.Locale
 
@@ -69,18 +68,19 @@ object LanguageResolver {
 
     fun locale(lang: Lang): Locale = Locale.forLanguageTag(lang.localeTag)
 
-    /** A short weekday name for chart labels ("Mon", "lun.", "周一"), at most 4 characters. */
-    fun shortDay(day: DayOfWeek, lang: Lang): String {
-        val loc = locale(lang)
-        val short = day.getDisplayName(TextStyle.SHORT, loc)
-        // Some languages (Arabic) have no short form; fall back to the one-letter form.
-        return if (short.length <= 4) short else day.getDisplayName(TextStyle.NARROW, loc)
-    }
-
     /** The full weekday name, for screen readers ("Monday", "lundi", "星期一"). */
     fun fullDay(day: DayOfWeek, lang: Lang): String = day.getDisplayName(TextStyle.FULL, locale(lang))
 
-    /** A date the way the language writes it ("Jun 3, 2026", "3 jun 2026", "2026年6月3日"). */
-    fun mediumDate(date: LocalDate, lang: Lang): String =
-        DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale(lang)).format(date)
+    /** One letter for a weekday, where seven of them share a line ("M", "L", "一"). */
+    fun narrowDay(day: DayOfWeek, lang: Lang): String = day.getDisplayName(TextStyle.NARROW, locale(lang))
+
+    /** A day of this year, without the year ("Dec 14", "14 dic", "12月14日"). */
+    fun dayAndMonth(date: LocalDate, lang: Lang): String {
+        val pattern = when (lang) {
+            Lang.EN -> "MMM d"
+            Lang.ZH -> "M月d日"
+            else -> "d MMM"
+        }
+        return DateTimeFormatter.ofPattern(pattern, locale(lang)).format(date)
+    }
 }

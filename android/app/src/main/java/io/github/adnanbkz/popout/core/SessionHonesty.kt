@@ -28,4 +28,12 @@ object SessionHonesty {
         onBreak: Boolean = false
     ): Boolean = !onBreak &&
         (vpnActive || (session.tracking && FocusEngine.blocksAnyApp(preset) && canDrawOverlays))
+
+    /**
+     * The clock waits while the person is somewhere that isn't work: every place that shows the time
+     * says so, or a number that doesn't move looks broken. A break says it in its own words.
+     */
+    fun clockStopped(session: FocusSession, preset: Preset, nowElapsedMs: Long): Boolean =
+        session.active && session.tracking && !session.isOnBreak(nowElapsedMs) &&
+            !FocusEngine.earnsCredit(session.currentCategory, preset)
 }

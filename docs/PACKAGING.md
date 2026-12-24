@@ -10,4 +10,4 @@ Safari has no idle or notifications API. The timer and nudges work there, but "A
 
 ## For Firefox Add-ons reviewers
 
-The Add-ons package is bundled with esbuild but not minified. From `extension/`, `npm run source:zip` writes `dist/pop_OUT-extension-source.zip` (the committed extension folder); upload it as the source code. CI rebuilds the package from that archive on every pull request and checks it is identical. The reviewer's build steps (Node.js 24, `npm ci`, `node build.mjs --firefox-amo`) and the reasons for each permission are in [extension/BUILDING.md](../extension/BUILDING.md).
+The Add-ons package is bundled with esbuild but not minified. From `extension/`, `npm run source:zip` writes `dist/pop_OUT-extension-source.zip` (the committed extension folder and the files it shares with the other apps, listed in `extension/shared-files.mjs`); upload it as the source code. CI rebuilds the package from that archive on every pull request and checks it is identical. The reviewer's build steps (Node.js 24, `npm ci`, `node build.mjs --firefox-amo`) and the reasons for each permission are in [extension/BUILDING.md](../extension/BUILDING.md).

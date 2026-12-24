@@ -1,19 +1,18 @@
 package io.github.adnanbkz.popout
 
 import io.github.adnanbkz.popout.core.AppCatalog
-import io.github.adnanbkz.popout.core.CompanionBrain
 import io.github.adnanbkz.popout.core.FocusEngine
 import io.github.adnanbkz.popout.core.ForegroundChange
 import io.github.adnanbkz.popout.core.ShieldValidator
 import io.github.adnanbkz.popout.core.TickEffect
 import io.github.adnanbkz.popout.core.TickResult
 import io.github.adnanbkz.popout.core.TimePoint
+import io.github.adnanbkz.popout.core.voice.PetEvent
 import io.github.adnanbkz.popout.model.BlockMode
 import io.github.adnanbkz.popout.model.FocusSession
-import io.github.adnanbkz.popout.model.Lang
-import io.github.adnanbkz.popout.model.Mood
 import io.github.adnanbkz.popout.model.Preset
 import io.github.adnanbkz.popout.model.Settings
+import io.github.adnanbkz.popout.model.Tone
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -50,13 +49,11 @@ class DetourTest {
 
     private class Played(val session: FocusSession, val said: List<Pair<Int, String>>, val effects: List<TickEffect>)
 
-    private fun titleOf(kind: CompanionBrain.EventKind) = CompanionBrain.react(Lang.EN, kind).title
-
     /** Names what the pet says, so a test reads like the conversation. */
     private fun nameOf(effect: TickEffect): String? = when (effect) {
-        is TickEffect.ShowOverlay -> when {
-            effect.message.title == titleOf(CompanionBrain.EventKind.BACK) -> "back"
-            effect.message.showActions -> "nudge"
+        is TickEffect.Say -> when (effect.event) {
+            is PetEvent.Back -> "back"
+            is PetEvent.Astray -> "nudge"
             else -> null
         }
         is TickEffect.EnforceAppShield -> "shield"
@@ -88,7 +85,7 @@ class DetourTest {
         changes: List<ForegroundChange> = emptyList(),
         screenOn: Boolean = true
     ): TickResult = FocusEngine.evaluateTick(
-        s, preset, settings, "Pip", null, null, screenOn, at(sec), changes = changes, tracking = true
+        s, preset, settings, null, null, screenOn, at(sec), changes = changes, tracking = true
     )
 
     // --- Hopping doesn't dodge the nudge ---
@@ -149,10 +146,28 @@ class DetourTest {
     fun aSecondDistractionInTheSameDetourIsCountedAsItsOwnVisit() {
         val r = play(start(), settings(grace = 10, repeat = 60), 0 to chat, 10 to chat, 20 to video, 25 to video, 40 to video)
         assertEquals(2, r.session.distractCount)
-        val recorded = r.effects.filterIsInstance<TickEffect.RecordDistraction>().map { it.appLabel }
-        assertEquals(listOf(AppCatalog.labelFor(chat), AppCatalog.labelFor(video)), recorded)
         // It doesn't bring a nudge of its own before the next one is due.
         assertEquals(listOf(10 to "nudge"), r.said)
+    }
+
+    private fun named(r: Played) = r.effects.filterIsInstance<TickEffect.RecordDistraction>().map { it.appLabel }
+
+    @Test
+    fun theDiaryNamesAnAppOnlyWhenThePetAskedAboutIt() {
+        // Review P2: every app opened after the first question was written down, asked about or not.
+        val s = settings(grace = 10, repeat = 60)
+        val quiet = play(start(), s, 0 to chat, 10 to chat, 20 to video, 25 to video, 40 to video)
+        assertEquals(listOf(AppCatalog.labelFor(chat)), named(quiet))
+
+        val asked = play(quiet.session, s, 70 to video, 130 to video)
+        assertEquals(listOf(70 to "nudge", 130 to "nudge"), asked.said)
+        assertEquals("once a visit", listOf(AppCatalog.labelFor(video)), named(asked))
+
+        // It has asked three times: it is quiet now, and what comes next is nobody's business.
+        val after = play(asked.session, s, 140 to unlisted, 260 to unlisted, 270 to chat, 380 to chat)
+        assertEquals(emptyList<Pair<Int, String>>(), after.said)
+        assertEquals(emptyList<String>(), named(after))
+        assertEquals("still counted", 4, after.session.distractCount)
     }
 
     @Test
@@ -301,7 +316,7 @@ class DetourTest {
 
             val end = tick(during.session, settings(grace = 8), preset, 300)
             assertEquals(app, 1, breakOvers(end).size)
-            assertEquals(titleOf(CompanionBrain.EventKind.BREAK_OVER), breakOvers(end).single().message.title)
+            assertEquals(end.session.leftMin, breakOvers(end).single().event.leftMin)
             assertEquals(0L, end.session.breakUntilElapsedMs)
             assertTrue(app, breakOvers(tick(end.session, settings(grace = 8), preset, 303)).isEmpty())
         }
@@ -320,7 +335,7 @@ class DetourTest {
 
     @Test
     fun aBreakEndedByHandOrLongAgoIsNotAnnounced() {
-        val byHand = FocusEngine.endBreak(onBreakFrom(0), at(60))
+        val byHand = FocusEngine.endBreak(onBreakFrom(0), preset, settings(grace = 8), at(60)).session
         assertTrue(breakOvers(tick(byHand, settings(grace = 8), preset, 65)).isEmpty())
 
         // The phone was asleep or the app was killed: saying it ten minutes late helps nobody.
@@ -333,7 +348,7 @@ class DetourTest {
     fun bankingTimeRightAfterABreakDoesNotSwallowTheAnnouncement() {
         // The screen goes off (which banks the time quietly) just as the break runs out.
         val banked = FocusEngine.evaluateTick(
-            onBreakFrom(0), preset, settings(grace = 8), "Pip", null, null, true, at(300), tracking = true, quiet = true
+            onBreakFrom(0), preset, settings(grace = 8), null, null, true, at(300), tracking = true, quiet = true
         )
         assertTrue(breakOvers(banked).isEmpty())
         assertEquals(1, breakOvers(tick(banked.session, settings(grace = 8), preset, 301, screenOn = false)).size)
@@ -341,11 +356,11 @@ class DetourTest {
 
     @Test
     fun aBlockedAppAtTheEndOfABreakSaysWhyInTheShieldsMessage() {
-        // One bubble, not two that replace each other: "Break's over", then what the shield did.
+        // One bubble, not two that replace each other: the break is over, and what the shield did.
         val end = tick(onBreakFrom(0), settings(grace = 8), preset, 300, listOf(ForegroundChange(blocked, 50_000L)))
         val shield = end.effects.filterIsInstance<TickEffect.EnforceAppShield>().single()
-        assertEquals(titleOf(CompanionBrain.EventKind.BREAK_OVER), shield.message.title)
-        assertTrue(shield.message.body.contains(AppCatalog.labelFor(blocked)))
+        assertTrue(shield.event.breakJustEnded)
+        assertEquals(AppCatalog.labelFor(blocked), shield.event.target)
         assertTrue(breakOvers(end).isEmpty())
     }
 
@@ -353,22 +368,41 @@ class DetourTest {
     fun aTimerOnlySessionHearsAboutTheEndOfTheBreakToo() {
         val session = FocusEngine.startSession("Read", preset.id, durationMin = 25, now = at(0), tracking = false)
         val end = FocusEngine.evaluateTick(
-            FocusEngine.startBreak(session, at(0)), preset, settings(grace = 8), "Pip", null, null, true, at(300), tracking = false
+            FocusEngine.startBreak(session, at(0)), preset, settings(grace = 8), null, null, true, at(300), tracking = false
         )
         assertEquals(1, breakOvers(end).size)
     }
 
+    // --- How the pet reminds ---
+
     @Test
-    fun everyLanguageHasItsOwnBreakOverText() {
-        val titles = Lang.entries.map { lang ->
-            val pool = (0..1).map { CompanionBrain.react(lang, CompanionBrain.EventKind.BREAK_OVER, task = "Essay", variantSeed = it) }
-            for (line in pool) {
-                assertTrue(line.title.isNotBlank() && line.body.isNotBlank())
-                assertFalse("$lang: ${line.body}", line.body.contains("{"))
-                assertEquals(Mood.HAPPY, line.mood)
-            }
-            pool.first().title
+    fun theSoftToneAsksTwiceAtMostAndTheOthersThreeTimes() {
+        for ((tone, times) in mapOf(Tone.SOFT to 2, Tone.NORMAL to 3, Tone.FIRM to 3)) {
+            val s = settings(grace = 10, repeat = 60).copy(tone = tone)
+            val r = play(start(), s, *(0..600 step 10).map { it to chat }.toTypedArray())
+            assertEquals("$tone", times, r.said.size)
         }
-        assertEquals(Lang.entries.size, titles.distinct().size)
+    }
+
+    @Test
+    fun anAppOnNeitherListGetsTwiceTheTimeUnlessTheDetourWentThroughADistraction() {
+        val s = settings(grace = 10)
+        val asked = play(start(), s, 0 to unlisted, 10 to unlisted, 19 to unlisted, 20 to unlisted)
+        assertEquals(listOf(20 to "nudge"), asked.said)
+        // Hopping from a distraction to an unlisted app doesn't buy more time.
+        val hopped = play(start(), s, 0 to chat, 5 to unlisted, 10 to unlisted)
+        assertEquals(listOf(10 to "nudge"), hopped.said)
+    }
+
+    @Test
+    fun screensWithoutAnIconOfTheirOwnAreNotAPlaceToGetLostIn() {
+        // The share sheet or the file picker, opened from a work app.
+        val picker = "com.android.intentresolver"
+        val r = FocusEngine.evaluateTick(
+            start(), preset, settings(grace = 8), null, null, true, at(60),
+            changes = listOf(ForegroundChange(picker, 1_000L)), tracking = true, helpers = setOf(picker)
+        )
+        assertTrue(r.effects.isEmpty())
+        assertEquals(1, r.session.focusedSec)
     }
 }

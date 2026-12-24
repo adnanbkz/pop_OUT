@@ -6,6 +6,7 @@ import android.net.VpnService
 import android.os.ParcelFileDescriptor
 import android.system.ErrnoException
 import android.system.OsConstants
+import androidx.annotation.VisibleForTesting
 import io.github.adnanbkz.popout.R
 import io.github.adnanbkz.popout.core.ShieldMode
 import io.github.adnanbkz.popout.core.ShieldPlanner
@@ -43,13 +44,12 @@ class FocusShieldVpnService : VpnService() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
-            ACTION_STOP -> {
-                teardown()
-                // With the id, so a shield that was asked for again meanwhile isn't stopped with it.
-                stopSelf(startId)
-                return START_NOT_STICKY
-            }
             ACTION_START -> {
+                // Taken back while Android was still starting this service: nothing may be cut now.
+                if (!wanted) {
+                    stopSelf(startId)
+                    return START_NOT_STICKY
+                }
                 val rawApps = intent.getStringArrayListExtra(EXTRA_BLOCKED_APPS).orEmpty()
                 val rawIps = intent.getStringArrayListExtra(EXTRA_IPS).orEmpty()
                 startShield(rawApps, rawIps, startId)
@@ -59,6 +59,11 @@ class FocusShieldVpnService : VpnService() {
         return START_NOT_STICKY
     }
 
+    override fun onCreate() {
+        super.onCreate()
+        alive = this
+    }
+
     override fun onRevoke() {
         teardown()
         stopSelf()
@@ -66,6 +71,7 @@ class FocusShieldVpnService : VpnService() {
     }
 
     override fun onDestroy() {
+        if (alive === this) alive = null
         teardown()
         super.onDestroy()
     }
@@ -88,21 +94,31 @@ class FocusShieldVpnService : VpnService() {
             return
         }
 
+        hold(
+            pfd,
+            ShieldRuntimeStatus(
+                vpnActive = true,
+                mode = plan.mode,
+                blockedAppsCount = plan.apps.size,
+                blockedIpsCount = plan.ips.size,
+                ignoredIpsCount = plan.ignoredIps.size
+            )
+        )
+    }
+
+    private fun hold(pfd: ParcelFileDescriptor, status: ShieldRuntimeStatus) {
         tunInterface = pfd
         running.set(true)
-        _status.value = ShieldRuntimeStatus(
-            vpnActive = true,
-            mode = plan.mode,
-            blockedAppsCount = plan.apps.size,
-            blockedIpsCount = plan.ips.size,
-            ignoredIpsCount = plan.ignoredIps.size
-        )
-
+        _status.value = status
         readerThread = Thread({ runBlackholeLoop(pfd) }, "popout-shield-tun").apply {
             isDaemon = true
             start()
         }
     }
+
+    /** Tests only: [pfd] plays the tunnel that Android gives on a real phone. */
+    @VisibleForTesting
+    internal fun holdForTest(pfd: ParcelFileDescriptor) = hold(pfd, ShieldRuntimeStatus(vpnActive = true))
 
     /**
      * Routes ONLY validated public IP/CIDR ranges into the local blackhole TUN.
@@ -230,7 +246,6 @@ class FocusShieldVpnService : VpnService() {
 
     companion object {
         const val ACTION_START = "io.github.adnanbkz.popout.vpn.START"
-        const val ACTION_STOP = "io.github.adnanbkz.popout.vpn.STOP"
         const val EXTRA_BLOCKED_APPS = "extra_blocked_apps"
         const val EXTRA_IPS = "extra_ips"
 
@@ -240,7 +255,16 @@ class FocusShieldVpnService : VpnService() {
         private val _status = MutableStateFlow(ShieldRuntimeStatus())
         val status: StateFlow<ShieldRuntimeStatus> = _status.asStateFlow()
 
+        /** The service while Android has it running, in this same process. */
+        @Volatile
+        private var alive: FocusShieldVpnService? = null
+
+        /** Whether the last order was to cut. */
+        @Volatile
+        private var wanted = false
+
         fun start(context: Context, blockedApps: List<String>, ips: List<String>) {
+            wanted = true
             val intent = Intent(context, FocusShieldVpnService::class.java).apply {
                 action = ACTION_START
                 putStringArrayListExtra(EXTRA_BLOCKED_APPS, ArrayList(blockedApps))
@@ -253,14 +277,16 @@ class FocusShieldVpnService : VpnService() {
             }
         }
 
-        fun stop(context: Context) {
-            val intent = Intent(context, FocusShieldVpnService::class.java).apply {
-                action = ACTION_STOP
-            }
-            try {
-                context.startService(intent)
-            } catch (_: Exception) {
-                // Already stopped
+        /**
+         * Closes the tunnel here and now. It used to send the service an order, which Android refuses
+         * from an app in the background, and then the app said "off" while the network was still cut.
+         * Stopping the service isn't enough either: Android stays bound to it while the tunnel is up.
+         */
+        fun stop() {
+            wanted = false
+            alive?.let {
+                it.teardown()
+                it.stopSelf()
             }
             _status.value = ShieldRuntimeStatus(vpnActive = false)
         }

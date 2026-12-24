@@ -59,12 +59,17 @@ test('the structured data is valid JSON and describes the app honestly', () => {
 
 test('the 404 page needs no other file and links home in all 5 languages', async ({ page }) => {
   const html = read('site/404.html');
-  expect(html).not.toMatch(/\s(?:src|href)="(?!https:\/\/adnanbkz\.github\.io\/pop_OUT\/)/);
+  // The picture is written inside the page (data:), so nothing is asked for.
+  expect(html).not.toMatch(/\s(?:src|href)="(?!https:\/\/adnanbkz\.github\.io\/pop_OUT\/|data:image\/png;base64,)/);
   const homes = [...html.matchAll(/href="([^"]+)"/g)].map((m) => m[1]);
   expect(homes.map((h) => new URL(h).searchParams.get('lang')).sort()).toEqual(['ar', 'en', 'es', 'fr', 'zh']);
   for (const h of homes) expect(h.startsWith(BASE)).toBe(true);
   const seen = watch(page);
+  const asked = [];
+  page.on('request', (r) => !r.url().startsWith('data:') && asked.push(new URL(r.url()).pathname));
   await page.goto('/site/404.html');
+  expect(await page.$eval('img', (img) => img.decode().then(() => img.naturalWidth))).toBe(64);
+  expect(asked.filter((path) => path !== '/favicon.ico')).toEqual(['/site/404.html']);
   await expect(page.locator('li[lang="ar"]')).toHaveAttribute('dir', 'rtl');
   expect(seen.errors).toEqual([]);
   expect(seen.external).toEqual([]);

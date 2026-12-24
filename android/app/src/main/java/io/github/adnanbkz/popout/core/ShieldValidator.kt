@@ -1,8 +1,6 @@
 package io.github.adnanbkz.popout.core
 
 import io.github.adnanbkz.popout.model.ValidatedIpRoute
-import java.net.Inet6Address
-import java.net.InetAddress
 
 object ShieldValidator {
 
@@ -69,9 +67,8 @@ object ShieldValidator {
             prefixPart = null
         }
 
-        // Parse IPv4 purely without DNS resolution
         if ('.' in addrPart && ':' !in addrPart) {
-            val ipv4Int = parseIpv4Strict(addrPart) ?: return null
+            val ipv4Int = IpAddress.parseV4(addrPart) ?: return null
             val prefix = if (prefixPart == null) 32 else prefixPart.toIntOrNull() ?: return null
             // Never allow ultra-broad IPv4 masks (< /8)
             if (prefix < 8 || prefix > 32) return null
@@ -79,7 +76,7 @@ object ShieldValidator {
             val network = ipv4Int and mask
             val broadcast = network or mask.inv()
             if (!isIpv4RangeStrictlyPublic(network, broadcast)) return null
-            val canonicalIp = formatIpv4(network)
+            val canonicalIp = IpAddress.formatV4(network)
             val canonical = if (prefix == 32) canonicalIp else "$canonicalIp/$prefix"
             return ValidatedIpRoute(
                 address = canonicalIp,
@@ -89,24 +86,13 @@ object ShieldValidator {
             )
         }
 
-        // Parse IPv6 without DNS lookup (only allow valid hex/colon/dot literal)
-        if (':' in addrPart && addrPart.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' || it == ':' || it == '.' }) {
+        if (':' in addrPart) {
             val prefix = if (prefixPart == null) 128 else prefixPart.toIntOrNull() ?: return null
             if (prefix < 32 || prefix > 128) return null
-            val bytes = try {
-                val parsed = InetAddress.getByName(addrPart)
-                if (parsed is Inet6Address) parsed.address else return null
-            } catch (_: Exception) {
-                return null
-            }
-            if (bytes.size != 16) return null
+            val bytes = IpAddress.parseV6(addrPart) ?: return null
             val masked = maskIpv6Bytes(bytes, prefix)
             if (!isIpv6StrictlyPublic(masked)) return null
-            val canonicalIp = try {
-                InetAddress.getByAddress(masked).hostAddress ?: return null
-            } catch (_: Exception) {
-                return null
-            }
+            val canonicalIp = IpAddress.formatV6(masked)
             val canonical = if (prefix == 128) canonicalIp else "$canonicalIp/$prefix"
             return ValidatedIpRoute(
                 address = canonicalIp,
@@ -118,23 +104,6 @@ object ShieldValidator {
 
         return null
     }
-
-    private fun parseIpv4Strict(s: String): Int? {
-        val parts = s.split('.')
-        if (parts.size != 4) return null
-        var acc = 0
-        for (p in parts) {
-            if (p.isEmpty() || p.length > 3 || !p.all(Char::isDigit)) return null
-            if (p.length > 1 && p.startsWith('0')) return null
-            val octet = p.toIntOrNull() ?: return null
-            if (octet !in 0..255) return null
-            acc = (acc shl 8) or octet
-        }
-        return acc
-    }
-
-    private fun formatIpv4(ip: Int): String =
-        "${(ip ushr 24) and 0xFF}.${(ip ushr 16) and 0xFF}.${(ip ushr 8) and 0xFF}.${ip and 0xFF}"
 
     private val reservedIpv4Ranges: List<Pair<Long, Long>> = listOf(
         ipRange("0.0.0.0", 8),          // Unspecified
@@ -151,7 +120,7 @@ object ShieldValidator {
     )
 
     private fun ipRange(cidrIp: String, prefix: Int): Pair<Long, Long> {
-        val ip = parseIpv4Strict(cidrIp)!!
+        val ip = IpAddress.parseV4(cidrIp)!!
         val mask = (-1 shl (32 - prefix))
         val start = (ip and mask).toLong() and 0xFFFFFFFFL
         val end = (start or (mask.inv().toLong() and 0xFFFFFFFFL))
@@ -188,28 +157,6 @@ object ShieldValidator {
         return out
     }
 
-    private fun isIpv6StrictlyPublic(bytes: ByteArray): Boolean {
-        val b0 = bytes[0].toInt() and 0xFF
-        val b1 = bytes[1].toInt() and 0xFF
-        // ::/128 or ::1/128 (all zeros or loopback)
-        val first15Zero = (0 until 15).all { bytes[it].toInt() == 0 }
-        if (first15Zero && (bytes[15].toInt() == 0 || bytes[15].toInt() == 1)) return false
-        // IPv4-mapped ::ffff:0:0/96
-        val first10Zero = (0 until 10).all { bytes[it].toInt() == 0 }
-        if (first10Zero && (bytes[10].toInt() and 0xFF) == 0xFF && (bytes[11].toInt() and 0xFF) == 0xFF) {
-            val v4 = ((bytes[12].toInt() and 0xFF) shl 24) or
-                ((bytes[13].toInt() and 0xFF) shl 16) or
-                ((bytes[14].toInt() and 0xFF) shl 8) or
-                (bytes[15].toInt() and 0xFF)
-            return isIpv4RangeStrictlyPublic(v4, v4)
-        }
-        // Unique Local fc00::/7
-        if ((b0 and 0xFE) == 0xFC) return false
-        // Link-local fe80::/10
-        if (b0 == 0xFE && (b1 and 0xC0) == 0x80) return false
-        // Multicast ff00::/8
-        if (b0 == 0xFF) return false
-        // Require Global Unicast 2000::/3
-        return (b0 and 0xE0) == 0x20
-    }
+    /** Only 2000::/3 is public. That leaves out loopback, local, multicast and IPv4 in disguise (::ffff:...). */
+    private fun isIpv6StrictlyPublic(bytes: ByteArray): Boolean = (bytes[0].toInt() and 0xE0) == 0x20
 }

@@ -6,12 +6,14 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
+import io.github.adnanbkz.popout.core.I18n
 import io.github.adnanbkz.popout.core.SpriteKind
+import io.github.adnanbkz.popout.data.SpriteImporter
 import io.github.adnanbkz.popout.model.AppThemeMode
 import io.github.adnanbkz.popout.model.Lang
 import io.github.adnanbkz.popout.service.SpriteImportState
-import io.github.adnanbkz.popout.ui.components.SpriteImportDialog
-import io.github.adnanbkz.popout.ui.theme.PopOutTheme
+import io.github.adnanbkz.popout.ui.kit.RetroTheme
+import io.github.adnanbkz.popout.ui.pets.ImportDialog
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -30,8 +32,8 @@ class SpriteImportDialogTest {
 
     private fun show(state: SpriteImportState, lang: Lang = Lang.EN, onSave: (String) -> Unit = {}, onCancel: () -> Unit = {}) {
         rule.setContent {
-            PopOutTheme(themeMode = AppThemeMode.OBSIDIAN, lang = lang) {
-                SpriteImportDialog(state = state, defaultName = "Pet 2", onSave = onSave, onCancel = onCancel)
+            RetroTheme(AppThemeMode.OBSIDIAN, lang) {
+                ImportDialog(state = state, defaultName = "Pet 2", onSave = onSave, onCancel = onCancel)
             }
         }
     }
@@ -42,26 +44,26 @@ class SpriteImportDialogTest {
     fun aSheetIsPreviewedAndSavedWithTheChosenName() {
         var saved: String? = null
         show(SpriteImportState.Preview(sheet, SpriteKind.SHEET), onSave = { saved = it })
-        rule.onNodeWithContentDescription("Preview of the new pet").assertExists()
-        rule.onNodeWithText("Looks like a 4 × 5 sprite sheet", substring = true).assertExists()
+        rule.onNodeWithContentDescription("Your new pet").assertExists()
+        rule.onNodeWithText("so it will move", substring = true).assertExists()
         rule.onNodeWithText("Pet 2").performTextReplacement("Mochi")
-        rule.onNodeWithText("Save pet").performClick()
+        rule.onNodeWithText("Bring it").performClick()
         assertEquals("Mochi", saved)
     }
 
     @Test
     fun aSinglePictureIsOfferedAsAStillPetInTheAppLanguage() {
         show(SpriteImportState.Preview(sheet, SpriteKind.STILL), lang = Lang.ES)
-        rule.onNodeWithText("Usar como mascota quieta").assertExists()
-        rule.onNodeWithText("no es una hoja de sprites", substring = true).assertExists()
+        rule.onNodeWithText(I18n.t(Lang.ES, "importStill")).assertExists()
+        rule.onNodeWithText(I18n.t(Lang.ES, "bringIt")).assertExists()
     }
 
     @Test
     fun aProblemIsExplainedAndNothingIsSaved() {
         var cancelled = false
-        show(SpriteImportState.Failed("sprite_err_memory"), onCancel = { cancelled = true })
+        show(SpriteImportState.Failed(SpriteImporter.ERR_MEMORY), onCancel = { cancelled = true })
         rule.onNodeWithText("too big", substring = true).assertExists()
-        rule.onNodeWithText("OK").performClick()
+        rule.onNodeWithText("Close").performClick()
         assertTrue(cancelled)
     }
 
@@ -69,7 +71,7 @@ class SpriteImportDialogTest {
     fun readingThePictureCanBeCancelledButSavingCannot() {
         var cancelled = false
         show(SpriteImportState.Working, onCancel = { cancelled = true })
-        rule.onNodeWithText("Cancel").performClick()
+        rule.onNodeWithText("Close").performClick()
         assertTrue(cancelled)
     }
 
@@ -78,6 +80,6 @@ class SpriteImportDialogTest {
         // A cancel halfway through the save used to leave the picture on disk with no pet.
         show(SpriteImportState.Saving)
         rule.onNodeWithText("One moment…").assertExists()
-        rule.onNodeWithText("Cancel").assertDoesNotExist()
+        rule.onNodeWithText("Close").assertDoesNotExist()
     }
 }
