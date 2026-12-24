@@ -216,6 +216,21 @@ class DoubleTapTest {
     }
 
     @Test
+    fun theOneBesideItCountsIfItWasAlreadyThere() {
+        // Found in the review: two that are touched one after the other, quick and on purpose.
+        rule.setContent {
+            RetroTheme(AppThemeMode.PAPER, Lang.EN) {
+                Column { for (name in listOf("One", "Two")) IconButton(PixelIcon.CHECK, name, { did += name }) }
+            }
+        }
+        val one = rule.onNodeWithContentDescription("One").place()
+        val two = rule.onNodeWithContentDescription("Two").place()
+        touch(Offset(one.center.x, one.bottom - 4))
+        touch(Offset(two.center.x, two.top + 4), after = 120)
+        assertEquals(listOf("One", "Two"), did)
+    }
+
+    @Test
     fun aQuestionThatComesUpIsNotAnsweredEither() {
         var asking by mutableStateOf(false)
         rule.setContent {

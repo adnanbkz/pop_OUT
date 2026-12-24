@@ -75,8 +75,10 @@ export function swap(box: HTMLElement, ...children: Child[]): void {
 function nameOf(target: EventTarget | null): string {
   const el = (target as Element | null)?.closest?.('label, button, a, select, input, textarea') as HTMLElement | null;
   if (!el) return '';
-  const own = (el as HTMLInputElement).labels?.[0] ?? el;
-  return [own.dataset.k, own.getAttribute('aria-label'), own.textContent].join(' ');
+  const control = (el as HTMLLabelElement).control ?? el;
+  // A box is the same one also when the words beside it change with it.
+  if (control.dataset.k && control.matches('input, select, textarea')) return control.dataset.k;
+  return [el.dataset.k, el.getAttribute('aria-label'), el.textContent].join(' ');
 }
 
 /**

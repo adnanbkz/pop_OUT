@@ -52,8 +52,8 @@ class OverlayDirectionTest {
     }
 
     /** Shows the real overlay asking about an app, and lays it out. */
-    private fun nudge(lang: Lang): ViewGroup {
-        showPet(lang, question)
+    private fun nudge(lang: Lang, inTheMiddle: Boolean = false): ViewGroup {
+        showPet(lang, question, inTheMiddle)
         // Runs the window's first layout pass too.
         shadowOf(Looper.getMainLooper()).idle()
         val wm = context.getSystemService(WindowManager::class.java)
@@ -69,14 +69,14 @@ class OverlayDirectionTest {
         answers = setOf(PetAnswer.TAKE_ME_BACK, PetAnswer.FIVE_MINUTES), pkg = "com.google.android.youtube"
     )
 
-    private fun showPet(lang: Lang, words: PetMessage? = null) {
+    private fun showPet(lang: Lang, words: PetMessage? = null, inTheMiddle: Boolean = false) {
         // An answer ends the question, as in the app.
         val o = overlay ?: FloatingPetOverlay(context, { showPet(lang) }, {}, { _, _ -> }).also { overlay = it }
         o.show(
             FloatingPetOverlay.Look(
                 pet = PetLibrary(context).book.first, size = PetSize.M, x = 0, y = 300, lang = lang,
                 palette = Palette.of(AppThemeMode.PAPER, systemDark = false), pose = "work", time = "12 min",
-                stillPet = true, haptics = false, inTheMiddle = false, profile = "Code"
+                stillPet = true, haptics = false, inTheMiddle = inTheMiddle, profile = "Code"
             ),
             words
         )
@@ -140,6 +140,23 @@ class OverlayDirectionTest {
         assertEquals("but its place is still the pet's", asking, size())
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(200))
         assertTrue("then only the pet is left", size().second < asking.second)
+    }
+
+    @Test
+    fun norWhenThePetHadComeToTheMiddle() {
+        // Found in the review: it went home with the answer, and took the place that stops the tap with it.
+        val root = nudge(Lang.EN)
+        val window = root.layoutParams as WindowManager.LayoutParams
+        fun place() = window.x to window.y
+        showPet(Lang.EN)
+        val home = place()
+        nudge(Lang.EN, inTheMiddle = true)
+        val asking = place()
+        root.texts().first { it.isClickable }.performClick()
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(200))
+        assertEquals(asking, place())
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(200))
+        assertEquals("then it goes home", home, place())
     }
 
     @Test
