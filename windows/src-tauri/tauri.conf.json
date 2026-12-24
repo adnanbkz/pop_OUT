@@ -22,7 +22,7 @@
         "center": true,
         "visible": false,
         "backgroundThrottling": "disabled",
-        "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required --disable-component-update --disable-background-networking --no-proxy-server --host-resolver-rules=\"MAP * ~NOTFOUND\""
+        "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required --disable-component-update --disable-background-networking --no-proxy-server --host-resolver-rules=\"MAP * ~NOTFOUND\" --edge-webview-disable-crash-reporting=1"
       },
       {
         "label": "overlay",
@@ -40,7 +40,7 @@
         "visible": false,
         "acceptFirstMouse": true,
         "backgroundThrottling": "disabled",
-        "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required --disable-component-update --disable-background-networking --no-proxy-server --host-resolver-rules=\"MAP * ~NOTFOUND\""
+        "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required --disable-component-update --disable-background-networking --no-proxy-server --host-resolver-rules=\"MAP * ~NOTFOUND\" --edge-webview-disable-crash-reporting=1"
       }
     ],
     "security": {

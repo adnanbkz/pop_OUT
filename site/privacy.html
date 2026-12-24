@@ -40,14 +40,14 @@
 <!-- policy: from docs/PRIVACY.md, by site/tests/sync.mjs -->
 <article id="en" lang="en">
 <h2 id="privacy-policy">Privacy policy</h2>
-<p><em>Last updated: 23 December 2026</em> · <a href="#política-de-privacidad">Español</a></p>
+<p><em>Last updated: 24 December 2026</em> · <a href="#política-de-privacidad">Español</a></p>
 <p>pop_OUT is a free, open-source focus companion. <strong>It does not collect, send, sell or share any data.</strong> There is no account, server, analytics, advertising or tracking, and none of the apps makes network requests. Everything pop_OUT knows stays on your device, and you can delete it at any time.</p>
 <p>This policy covers every pop_OUT app: the browser extension, the Windows, Linux and macOS apps, the Android and iOS apps, and the website with its demo. The source code is public, so you can check every statement here: <a href="https://github.com/adnanbkz/pop_OUT">github.com/adnanbkz/pop_OUT</a>.</p>
 <h3 id="the-short-version">The short version</h3>
 <ul>
 <li>pop_OUT reads only what it needs to tell whether you're on your task: the active tab or app, and whether you're away. It reads this on your device and never sends it anywhere.
 </li>
-<li>It doesn't keep a browsing history, window titles or your keystrokes in other apps. Where an app counts distractions, it keeps only the name of the app or site and how many times, as described below.
+<li>It doesn't keep a browsing history, window titles or your keystrokes in other apps (on Windows, a crash report that stays on your PC can hold a window title: see its section). Where an app counts distractions, it keeps only the name of the app or site and how many times, as described below.
 </li>
 <li>Each app keeps your settings and a few focus numbers on your device. The session in progress is deleted when it ends (the browser extension keeps a finished one, without the sites you visited, until you start a new one or restart the browser).
 </li>
@@ -94,13 +94,13 @@
 <ul>
 <li><strong>Reads:</strong>
 <ul>
-<li>the app in front (its program name and file path) and its window title, kept only in memory. The title tells it which site is open in a browser tab;
+<li>the app in front (its program name and file path) and its window title, kept only in memory (a crash report of WebView2 can hold a copy, see below). The title tells it which site is open in a browser tab;
 </li>
 <li>whether you're idle; when your PC sleeps, wakes or is unlocked; and, only while a session is idle, whether the mouse has moved (yes or no: no position, no keystrokes);
 </li>
 <li>whether the PC is locked, a presentation is on, or a full-screen app or game is in front (Windows' own &quot;busy&quot; signal), so good news can wait;
 </li>
-<li>when you open Profiles, the apps that are open right now (program names, file paths and window titles), to show them in the app picker. That list isn't saved.
+<li>when you open Profiles, the apps that are open right now (program names, file paths and window titles), to show them in the app picker. That list isn't saved (a crash report of WebView2 can hold a part of it, see below).
 </li></ul>
 </li>
 <li><strong>Keeps,</strong> in your user folder (<code>%APPDATA%\io.github.adnanbkz.popout</code>):
@@ -109,7 +109,7 @@
 </li>
 <li>your list of the day: each task as you typed it, its day, whether it is done, the focus minutes and sessions it took, and the profile and length last used with it. A finished task is deleted by itself after 7 days; one still to do stays until you finish it or take it off the list;
 </li>
-<li>daily focus statistics: minutes, finished sessions, nudges, and how many times something pulled you away. A detour is counted under the app's program name (for example Discord), a well-known site (for example YouTube) or an entry from your own lists. Any other web page counts as &quot;Other websites&quot;, and other Store apps as &quot;Other apps&quot;. Window and tab titles are never saved;
+<li>daily focus statistics: minutes, finished sessions, nudges, and how many times something pulled you away. A detour is counted under the app's program name (for example Discord), a well-known site (for example YouTube) or an entry from your own lists. Any other web page counts as &quot;Other websites&quot;, and other Store apps as &quot;Other apps&quot;. pop_OUT never saves window and tab titles (a crash report of WebView2 can hold one, see below);
 </li>
 <li>the session in progress, in its own file (<code>session.json</code>): task, profile, goal, time, the detour counts above, the apps and well-known sites you allowed for that session, and a timeline of statuses and their lengths. This lets a crash, a restart or an update resume it;
 </li>
@@ -117,7 +117,7 @@
 </li>
 <li>only while Network Block is on, a note of what is blocked (<code>shield_receipt.json</code>); and, while Windows shows the administrator prompt to turn it on, the list being applied (<code>shield_pending_plan.json</code>), deleted right after (if pop_OUT is closed during that prompt, it is deleted the next time pop_OUT opens).
 </li></ul>
-<p>Microsoft Edge WebView2, which draws the app's window, keeps its own working files in <code>%LOCALAPPDATA%\io.github.adnanbkz.popout</code>.</p>
+<p>Microsoft Edge WebView2, which draws the app's window, keeps its own working files in <code>%LOCALAPPDATA%\io.github.adnanbkz.popout</code>. If a part of it crashes, it writes a crash report there with a copy of some of its memory. That copy can hold your task, and things that pop_OUT itself never saves, like a window title or why you stopped a session. The report is not sent to anybody, and <strong>Delete my diary</strong> doesn't delete it: deleting that folder does.</p>
 </li>
 <li><strong>For how long:</strong> statistics cover the last 60 days on which you focused; older days are dropped. <code>session.json</code> is deleted when the session ends. If pop_OUT next opens more than an hour after the session was last saved, the session is added to your statistics and the file is deleted. A leftover <code>session.json</code> with nothing to resume (a session already added, or a finished one) is deleted when pop_OUT opens. The note of the block is deleted when the block is removed. <code>state.json.bak</code> is replaced at every save that finds a readable <code>state.json</code>. A damaged file kept aside stays until you use <strong>Delete my diary</strong> or delete it yourself. If saving <code>state.json</code>, <code>session.json</code> or the note of the block (<code>shield_receipt.json</code>) fails or is cut short, its temporary file (<code>….tmp</code>) is deleted right away, or the next time pop_OUT opens.
 </li>
@@ -295,9 +295,9 @@
 <ul>
 <li><strong>Stores.</strong> The Chrome Web Store, Firefox Add-ons, Google Play and the App Store have their own privacy policies.
 </li>
-<li><strong>Windows installer.</strong> If your PC doesn't have Microsoft Edge WebView2, the installer downloads it from Microsoft. The app itself never goes online, and it starts WebView2 with its network closed: left alone, WebView2 asks Microsoft for its settings and its updates.
+<li><strong>Windows installer.</strong> If your PC doesn't have Microsoft Edge WebView2, the installer downloads it from Microsoft. The app itself never goes online, and it starts WebView2 with its network closed and its crash reports kept on your PC: left alone, WebView2 asks Microsoft for its settings and its updates, and sends it a report when it crashes.
 </li>
-<li><strong>Your system.</strong> Notifications are shown by your operating system, which may keep them in its notification list. Backups you make of your device (for example an iCloud backup of your iPhone, or a backup tool on your computer) can include pop_OUT's files, like any app's data.
+<li><strong>Your system.</strong> Notifications are shown by your operating system, which may keep them in its notification list. Backups you make of your device (for example an iCloud backup of your iPhone, or a backup tool on your computer) can include pop_OUT's files, like any app's data. If pop_OUT itself crashes or stops responding, Windows can send Microsoft its own error report, as it does for any app: the program's name and version and, if Windows is set to send optional diagnostic data, also some of the program's memory, where your task or a window title can be.
 </li></ul>
 <h3 id="deleting-your-data">Deleting your data</h3>
 <p>In the browser, on Android and on iOS, uninstalling pop_OUT deletes everything it saved. On Windows, Linux and macOS the data folder can stay after uninstalling. On Windows, the setup <code>.exe</code>'s uninstaller deletes it if you tick <em>Delete the application data</em>; the <code>.msi</code> has no such option. To remove it yourself, delete the <code>io.github.adnanbkz.popout</code> folders: on Windows, in <code>%APPDATA%</code> and <code>%LOCALAPPDATA%</code>; on Linux, in <code>~/.local/share</code> (or <code>$XDG_DATA_HOME</code>, if you set it); on macOS, in <code>Application Support</code>, <code>WebKit</code> and <code>Caches</code> inside <code>~/Library</code>, and the file <code>io.github.adnanbkz.popout.plist</code> in <code>~/Library/Preferences</code>. If you used the <code>.msi</code> or the portable <code>.exe</code> and turned on <em>Start with Windows</em>, turn it off before you uninstall or delete the app, or delete the <code>pop_OUT</code> value under <code>HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run</code> afterwards. On Linux and macOS, if you turned on <em>Start with the computer</em>, turn it off before you uninstall, or delete afterwards the file that its section above names. Each app's section above also says what you can delete from inside the app.</p>
@@ -308,14 +308,14 @@
 </article>
 <article id="es" lang="es">
 <h2 id="política-de-privacidad">Política de privacidad</h2>
-<p><em>Última actualización: 23 de diciembre de 2026</em> · <a href="#privacy-policy">English</a></p>
+<p><em>Última actualización: 24 de diciembre de 2026</em> · <a href="#privacy-policy">English</a></p>
 <p>pop_OUT es un compañero de concentración gratuito y de código abierto. <strong>No recoge, envía, vende ni comparte ningún dato.</strong> No hay cuenta, servidor, analíticas, publicidad ni seguimiento, y ninguna de las apps hace peticiones de red. Todo lo que pop_OUT sabe se queda en tu dispositivo, y puedes borrarlo cuando quieras.</p>
 <p>Esta política cubre todas las apps de pop_OUT: la extensión del navegador, las apps de Windows, Linux y macOS, las de Android e iOS, y la web con su demo. El código es público, así que puedes comprobar cada afirmación: <a href="https://github.com/adnanbkz/pop_OUT">github.com/adnanbkz/pop_OUT</a>.</p>
 <h3 id="en-resumen">En resumen</h3>
 <ul>
 <li>pop_OUT solo lee lo que necesita para saber si estás en tu tarea: la pestaña o la app activa, y si estás ausente. Lo lee en tu dispositivo y nunca lo envía a ningún sitio.
 </li>
-<li>No guarda historial de navegación, títulos de ventana ni las teclas que pulsas en otras apps. Cuando una app cuenta distracciones, solo guarda el nombre de la app o la web y cuántas veces, como se explica abajo.
+<li>No guarda historial de navegación, títulos de ventana ni las teclas que pulsas en otras apps (en Windows, un informe de fallos que se queda en tu PC puede contener el título de una ventana: ver su sección). Cuando una app cuenta distracciones, solo guarda el nombre de la app o la web y cuántas veces, como se explica abajo.
 </li>
 <li>Cada app guarda tus ajustes y algunas cifras de foco en tu dispositivo. La sesión en curso se borra al terminar (la extensión del navegador guarda una terminada, sin las webs que visitaste, hasta que empiezas otra o reinicias el navegador).
 </li>
@@ -362,13 +362,13 @@
 <ul>
 <li><strong>Lee:</strong>
 <ul>
-<li>la app que está delante (el nombre y la ruta de su programa) y el título de su ventana, solo en memoria. El título le dice qué web está abierta en una pestaña;
+<li>la app que está delante (el nombre y la ruta de su programa) y el título de su ventana, solo en memoria (un informe de fallos de WebView2 puede contener una copia, ver abajo). El título le dice qué web está abierta en una pestaña;
 </li>
 <li>si estás inactivo; cuándo tu PC entra en suspensión, se reactiva o se desbloquea; y, solo mientras una sesión está inactiva, si el ratón se ha movido (sí o no: sin posición ni teclas);
 </li>
 <li>si el PC está bloqueado, si hay una presentación o si tienes delante una app o un juego a pantalla completa (la señal de «ocupado» de Windows), para que las buenas noticias esperen;
 </li>
-<li>cuando abres Perfiles, las apps que están abiertas en ese momento (nombre y ruta del programa, y título de la ventana), para mostrarlas en el selector de apps. Esa lista no se guarda.
+<li>cuando abres Perfiles, las apps que están abiertas en ese momento (nombre y ruta del programa, y título de la ventana), para mostrarlas en el selector de apps. Esa lista no se guarda (un informe de fallos de WebView2 puede contener una parte, ver abajo).
 </li></ul>
 </li>
 <li><strong>Guarda,</strong> en tu carpeta de usuario (<code>%APPDATA%\io.github.adnanbkz.popout</code>):
@@ -377,7 +377,7 @@
 </li>
 <li>tu lista del día: cada tarea como la escribiste, su día, si está hecha, los minutos de foco y las sesiones que llevó, y el perfil y la duración que usaste con ella la última vez. Una tarea hecha se borra sola a los 7 días; una pendiente se queda hasta que la acabas o la quitas de la lista;
 </li>
-<li>estadísticas diarias de foco: minutos, sesiones terminadas, avisos y cuántas veces algo te distrajo. Cada distracción se cuenta con el nombre del programa (por ejemplo Discord), una web conocida (por ejemplo YouTube) o una entrada de tus propias listas. Cualquier otra página cuenta como «Otros sitios web», y las demás apps de la Store como «Otras apps». Los títulos de ventanas y pestañas nunca se guardan;
+<li>estadísticas diarias de foco: minutos, sesiones terminadas, avisos y cuántas veces algo te distrajo. Cada distracción se cuenta con el nombre del programa (por ejemplo Discord), una web conocida (por ejemplo YouTube) o una entrada de tus propias listas. Cualquier otra página cuenta como «Otros sitios web», y las demás apps de la Store como «Otras apps». pop_OUT nunca guarda los títulos de ventanas y pestañas (un informe de fallos de WebView2 puede contener uno, ver abajo);
 </li>
 <li>la sesión en curso, en su propio archivo (<code>session.json</code>): tarea, perfil, objetivo, tiempo, los recuentos de distracciones de arriba, las apps y webs conocidas que permitiste en esa sesión, y una línea de tiempo de estados y su duración. Así se puede retomar tras un cierre inesperado, un reinicio o una actualización;
 </li>
@@ -385,7 +385,7 @@
 </li>
 <li>solo mientras el Bloqueo de red está activo, una nota de lo que está bloqueado (<code>shield_receipt.json</code>); y, mientras Windows muestra la petición de administrador para activarlo, la lista que se aplica (<code>shield_pending_plan.json</code>), que se borra justo después (si pop_OUT se cierra durante esa petición, se borra la próxima vez que se abre pop_OUT).
 </li></ul>
-<p>Microsoft Edge WebView2, que dibuja la ventana de la app, guarda sus propios archivos de trabajo en <code>%LOCALAPPDATA%\io.github.adnanbkz.popout</code>.</p>
+<p>Microsoft Edge WebView2, que dibuja la ventana de la app, guarda sus propios archivos de trabajo en <code>%LOCALAPPDATA%\io.github.adnanbkz.popout</code>. Si una parte falla y se cierra, escribe ahí un informe de fallos con una copia de parte de su memoria. En esa copia pueden estar tu tarea y cosas que pop_OUT nunca guarda, como el título de una ventana o por qué dejaste una sesión. Ese informe no se envía a nadie, y <strong>Borrar mi diario</strong> no lo borra: se borra al borrar esa carpeta.</p>
 </li>
 <li><strong>Durante cuánto tiempo:</strong> las estadísticas cubren los últimos 60 días en los que te concentraste; los días más antiguos se borran. <code>session.json</code> se borra al terminar la sesión. Si pop_OUT se vuelve a abrir más de una hora después de guardar la sesión por última vez, la sesión se suma a tus estadísticas y el archivo se borra. Un <code>session.json</code> sobrante sin nada que retomar (una sesión ya sumada o una terminada) se borra al abrir pop_OUT. La nota del bloqueo se borra al quitar el bloqueo. <code>state.json.bak</code> se reemplaza en cada guardado que encuentra un <code>state.json</code> legible. Un archivo dañado apartado se queda hasta que uses <strong>Borrar mi diario</strong> o lo borres tú. Si guardar <code>state.json</code>, <code>session.json</code> o la nota del bloqueo (<code>shield_receipt.json</code>) falla o se interrumpe, su archivo temporal (<code>….tmp</code>) se borra al momento, o la próxima vez que se abre pop_OUT.
 </li>
@@ -563,9 +563,9 @@
 <ul>
 <li><strong>Tiendas.</strong> Chrome Web Store, Firefox Add-ons, Google Play y App Store tienen sus propias políticas de privacidad.
 </li>
-<li><strong>Instalador de Windows.</strong> Si tu PC no tiene Microsoft Edge WebView2, el instalador lo descarga de Microsoft. La app nunca se conecta a internet, y arranca WebView2 con la red cerrada: por su cuenta, WebView2 pide a Microsoft su configuración y sus actualizaciones.
+<li><strong>Instalador de Windows.</strong> Si tu PC no tiene Microsoft Edge WebView2, el instalador lo descarga de Microsoft. La app nunca se conecta a internet, y arranca WebView2 con la red cerrada y sin enviar informes de fallos, que se quedan en tu PC: por su cuenta, WebView2 pide a Microsoft su configuración y sus actualizaciones, y le envía un informe cuando falla.
 </li>
-<li><strong>Tu sistema.</strong> Las notificaciones las muestra tu sistema operativo, que puede guardarlas en su lista de notificaciones. Las copias de seguridad que hagas de tu dispositivo (por ejemplo, la copia de tu iPhone en iCloud o una herramienta de copias en tu ordenador) pueden incluir los archivos de pop_OUT, como los de cualquier app.
+<li><strong>Tu sistema.</strong> Las notificaciones las muestra tu sistema operativo, que puede guardarlas en su lista de notificaciones. Las copias de seguridad que hagas de tu dispositivo (por ejemplo, la copia de tu iPhone en iCloud o una herramienta de copias en tu ordenador) pueden incluir los archivos de pop_OUT, como los de cualquier app. Si el propio pop_OUT falla o deja de responder, Windows puede enviar a Microsoft su propio informe de errores, como con cualquier app: el nombre y la versión del programa y, si Windows está configurado para enviar datos de diagnóstico opcionales, también parte de la memoria del programa, donde pueden estar tu tarea o el título de una ventana.
 </li></ul>
 <h3 id="borrar-tus-datos">Borrar tus datos</h3>
 <p>En el navegador, en Android y en iOS, al desinstalar pop_OUT se borra todo lo que guardó. En Windows, Linux y macOS la carpeta de datos puede quedarse tras desinstalar. En Windows, el desinstalador del <code>.exe</code> de instalación la borra si marcas <em>Eliminar los datos de aplicación</em>; el <code>.msi</code> no tiene esa opción. Para quitarla tú, borra las carpetas <code>io.github.adnanbkz.popout</code>: en Windows, de <code>%APPDATA%</code> y <code>%LOCALAPPDATA%</code>; en Linux, de <code>~/.local/share</code> (o de <code>$XDG_DATA_HOME</code>, si lo has definido); en macOS, de <code>Application Support</code>, <code>WebKit</code> y <code>Caches</code> dentro de <code>~/Library</code>, y el archivo <code>io.github.adnanbkz.popout.plist</code> de <code>~/Library/Preferences</code>. Si usaste el <code>.msi</code> o el <code>.exe</code> portable y activaste <em>Arrancar con Windows</em>, desactívalo antes de desinstalar o borrar la app, o borra después el valor <code>pop_OUT</code> en <code>HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run</code>. En Linux y macOS, si activaste <em>Arrancar con el ordenador</em>, desactívalo antes de desinstalar, o borra después el archivo que nombra su sección de arriba. La sección de cada app explica además qué puedes borrar desde dentro de la app.</p>

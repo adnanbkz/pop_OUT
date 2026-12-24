@@ -642,8 +642,12 @@ Please check with `swaymsg -t get_tree` and also filter `app.config().identifier
 - **The idea of the app:** up to three tasks for today, the pet asks how it went, a diary and the days in a row. A page or app of neither list gets twice the time, and a question instead of a telling-off.
 - **Windows used for real** (`windows/tests/smoke/windows.mjs`, new job in `windows-desktop.yml`). It found three things nobody had seen, all fixed here:
   - WebView2 goes online by itself: on its first start it asks `config.edge.skype.com` for its settings, with a client number; a minute after each start it downloads parts of itself from Microsoft; and it looks for a proxy in the local network. All against our own policy. **v0.3.0, already published, starts it with the same options** (measured with a build that has them, not with v0.3.0 itself). `tauri.conf.json` now closes its network, and the privacy test demands exactly those options. Any Tauri app on Windows has this.
+  - When a part of WebView2 crashed, its crash reporter sent Microsoft a report with a copy of some of its memory, where a task or a window title can be. It is a separate program, so the closed network did not reach it. One more option keeps the reports on the PC (`--edge-webview-disable-crash-reporting=1`, what Microsoft's `IsCustomCrashReportingEnabled` sets): without it 15 of 15 crashes connected, with it none. The real test now crashes WebView2 and watches the sockets. **v0.3.0 has this too.**
   - The pet took the keyboard when it came out, so after opening the app nobody could type a task before clicking (`keep_keyboard`).
   - When windows changed quickly the app could stay on the wrong one until the next change (`window_in_front`, and one more look after a second).
+- **What GitHub's Windows found with a real mouse**, where the test could not reach before: a click on the pet could be lost or leave your window without the keyboard (`give_back_keyboard`), a blocked window came back up, and "Start with Windows" failed for somebody who had never used it. All 15 steps pass now.
+- **Your findings and Antigravity's are all fixed.** The three apps answer the same 30 whole sessions in `rules/cases/histories.json`.
+- **The bubble on a page** goes inside a player in full screen (a bare video can hold nothing: there it only says its words), and a page cannot empty it, shrink it or change its letters to steal a press. `docs/HOW_IT_WORKS.md` says how.
 **Checks:** PR #29 and its GitHub checks have the numbers for each app.
 **Not done:** iOS keeps its old look. No real phone, no Firefox, Edge or Safari by hand, no screen reader; zh, ar and fr were not read by a native speaker.
 **For review (Codex):** PR #29 onto #28. Linux and macOS come in the next one.
@@ -679,5 +683,6 @@ The second run (5ca24c3) found more:
 - **Wayland, not solved:** in sway pop_OUT's window stayed empty for the whole test while its clock worked. The test looks at it now, so **it will be red if it happens again**, and then it opens pop_OUT in six ways to say which one draws.
 - **Left as it is:** on a screen of 1024 x 768 the pet covers the end of "I'm done". The window takes almost all of it, so any corner covers something; from about 1190 wide it does not happen, and the pet can be dragged.
 **Checks** (on a Windows PC, nothing here can run Linux or macOS): windows typecheck and build ✅ · tests 292/292 ✅ · Rust tests ✅ (app 72, Linux crate 71, macOS crate 29) · clippy for the three systems ✅ · the smoke scripts pass the type check ✅ · the workflow parses ✅.
-**Not done:** nothing of the second part has run on a Linux or a Mac yet, nor has the new GTK test: the next run says.
+**The third run (1049096) passed whole:** Linux on X11, on Wayland, as an AppImage and over version 0.3.0, and macOS. The Mac's answer is there too: asked to hide a Calculator that was still opening it says no, and a second later it is hidden. In sway the window was drawn this time; why it once was not is still unknown.
+**Not done:** nobody has used it by hand on a Linux or a Mac.
 **Asks / next:** raise the version before a release: a package of the same version is not offered as an update.

@@ -1,5 +1,6 @@
 // Who talked to the network? Two witnesses, read here and judged in windows.mjs:
-//   - the browser inside the app (WebView2), which writes down everything it does with --log-net-log;
+//   - the browser inside the app (WebView2), which writes down everything it does with --log-net-log, but not
+//     what its crash reporter does: that is another program, with a network of its own;
 //   - Windows, which on GitHub's machine writes down every program that starts and every connection.
 // A witness that cannot be understood is an error, never "nothing happened".
 
@@ -121,4 +122,22 @@ export function readWindowsLog(xml, exe, ports) {
     found.set(line, { line, program, by, to: to.includes(':') ? `[${to}]:${field('DestPort')}` : `${to}:${field('DestPort')}` });
   }
   return { events, starts, processes: ours.size, heard, found: [...found.values()] };
+}
+
+/**
+ * Whose an open socket is, in words, or null if it is somebody else's. Windows gives the number of a program that
+ * ended to another one, so its owner is asked again. `is`: the file and the options of the program with that number
+ * now, or nothing if there is none. `was`: 'the app' or 'WebView2'. `folder`: where the app's WebView2 keeps its
+ * things: every part of it has it among its options, and this computer can have the WebView2 of other apps.
+ */
+export function socketOwner(is, was, exe, folder) {
+  if (!is) return `${was} (it has ended)`;
+  const file = is.file?.toLowerCase() ?? '';
+  if (was === 'the app') return file === exe.toLowerCase() ? was : null;
+  const options = is.options ?? '';
+  // Only the end of the folder: Windows can write the beginning in another way (C:\Users\SOMEBO~1).
+  const own = `${folder.split('\\').slice(-2).join('\\')}\\EBWebView`.toLowerCase();
+  if (!file.endsWith('\\msedgewebview2.exe') || !options.toLowerCase().includes(own)) return null;
+  const [type = 'browser', part] = ['type', 'utility-sub-type'].map((name) => new RegExp(`--${name}=(\\S+)`).exec(options)?.[1]);
+  return `${was} (${part ? `${type} ${part}` : type})`;
 }
