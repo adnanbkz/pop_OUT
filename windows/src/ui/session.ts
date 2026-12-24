@@ -324,6 +324,8 @@ export function allowForSession(target: string): void {
   const session = running();
   if (!session) return;
   app.session = allowTargetInSession(session, target);
+  // With its window already put away nothing else changes, so the look that follows would save nothing.
+  saveCheckpoint(true);
   void check(true);
 }
 
