@@ -89,8 +89,9 @@ function nameOf(target: EventTarget | null): string {
 export function ignoreSecondClicks(): void {
   let last = '';
   document.addEventListener('click', (e) => {
+    // The first, second... click of a quick row in the same place. 0: the keyboard, which is in nobody's way.
+    if (!e.detail) return;
     const name = nameOf(e.target);
-    // `detail`: the first, second... click of a quick row in the same place. 0 with the keyboard.
     if (e.detail > 1 && name !== last) {
       e.preventDefault();
       e.stopImmediatePropagation();

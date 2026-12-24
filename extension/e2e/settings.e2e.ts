@@ -84,6 +84,9 @@ test('a switch clicked twice by its words goes on and off, also when the words c
   await press(1);
   await waitFor('on', theme, (t) => t === 'auto');
   await words.evaluate((el) => (el.textContent = 'Other words'));
+  // The keyboard on something else in between is not a click of the mouse.
+  await page.focus(k('tab:settings'));
+  await page.keyboard.press('Enter');
   await press(2);
   await waitFor('off again', theme, (t) => t !== 'auto');
   await page.close();
