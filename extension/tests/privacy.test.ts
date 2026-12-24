@@ -6,7 +6,7 @@
 // needs any more fails too.
 //
 // The guards look for mistakes, not for someone hiding code on purpose ('htt' + 'ps://').
-// windows/ and desktop/ have a privacy test of their own: each app is built and tested by itself.
+// windows/ has a privacy test of its own: each app is built and tested by itself.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';

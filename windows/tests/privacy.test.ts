@@ -7,7 +7,7 @@
 // needs any more fails too.
 //
 // The guards look for mistakes, not for someone hiding code on purpose ('htt' + 'ps://').
-// extension/ and desktop/ have a privacy test of their own: each app is built and tested by itself.
+// extension/ has a privacy test of its own: each app is built and tested by itself.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readdirSync, readFileSync } from 'node:fs';

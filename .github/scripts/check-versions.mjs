@@ -1,6 +1,6 @@
 // Checks that every pop_OUT app carries the same version number.
 // Usage: node .github/scripts/check-versions.mjs [tag]
-// With a tag such as v0.3.0, the apps must also match the tag.
+// With a tag such as v0.4.0, the apps must also match the tag.
 // Run it from the repository root. It exits with an error and lists the mismatches.
 import { readFileSync } from 'node:fs';
 
@@ -13,21 +13,17 @@ const found = [
   ['extension/package.json', json('extension/package.json').version],
   ['extension/package-lock.json', json('extension/package-lock.json').version],
   ['extension/src/manifest.base.json', json('extension/src/manifest.base.json').version],
-  ['desktop/package.json', json('desktop/package.json').version],
-  ['desktop/package-lock.json', json('desktop/package-lock.json').version],
-  ['desktop/src-tauri/tauri.conf.json', json('desktop/src-tauri/tauri.conf.json').version],
-  ['desktop/src-tauri/Cargo.toml', match('desktop/src-tauri/Cargo.toml', /^version = "([^"]+)"/m)],
-  ['desktop/src-tauri/Cargo.lock', match('desktop/src-tauri/Cargo.lock', /name = "pop-out-desktop"\nversion = "([^"]+)"/)],
   ['windows/package.json', json('windows/package.json').version],
   ['windows/package-lock.json', json('windows/package-lock.json').version],
   ['windows/src-tauri/tauri.conf.json', json('windows/src-tauri/tauri.conf.json').version],
   ['windows/src-tauri/Cargo.toml', match('windows/src-tauri/Cargo.toml', /^version = "([^"]+)"/m)],
+  ['windows/src-tauri/Cargo.lock', match('windows/src-tauri/Cargo.lock', /name = "pop-out-windows"\nversion = "([^"]+)"/)],
   ['android/app/build.gradle.kts', match('android/app/build.gradle.kts', /versionName = "([^"]+)"/)],
   // The iOS Info.plists read their version from this MARKETING_VERSION;
   // ios/scripts/check-store-readiness.sh checks that they keep doing so.
   ...all('ios/PopOut.xcodeproj/project.pbxproj', /MARKETING_VERSION = ([^;]+);/g).map((v) => ['ios project.pbxproj', v]),
 ];
-// The site's header pill shows only major.minor, e.g. "v0.3".
+// The site's header pill shows only major.minor, e.g. "v0.4".
 const sitePill = match('site/index.html', /class="version-pill">v([^<]+)</);
 
 const tag = process.argv[2];

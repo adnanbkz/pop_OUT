@@ -1,5 +1,5 @@
-// The packages for Linux and macOS: what they are called, what they carry, and the workflow that makes
-// them. Building one needs that system, so this looks at what the bundler is told.
+// The packages for Linux and macOS: what they are called, what they carry, and the workflows that make
+// them and give them out. Building one needs that system, so this looks at what the bundler is told.
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -138,11 +138,11 @@ test('macOS gets an app and a disk image, signed only by themselves', () => {
   assert.equal(macos.mainBinaryName, 'pop_OUT');
 });
 
-// ---------- The workflow ----------
+// ---------- The workflow that makes them ----------
 
 const workflow = read('../../.github/workflows/desktop-apps.yml');
 
-test('the workflow can only read, uses nothing secret and releases nothing', () => {
+test('the workflow can only read, and uses nothing secret', () => {
   assert.match(workflow, /^permissions:\n  contents: read\n/m);
   assert.equal(workflow.match(/permissions:/g)?.length, 1, 'no job asks for more');
   assert.doesNotMatch(workflow, /secrets\.|github\.token|GITHUB_TOKEN|gh release|pull_request_target/);
@@ -172,4 +172,71 @@ test('it runs every smoke test there is, and keeps every kind of package', () =>
   // The AppImage's LGPL libraries need their source offer: the list must be made after the build.
   const build = workflow.indexOf('npx tauri build');
   assert.ok(build > 0 && workflow.indexOf('npm run appimage-sources') > build);
+});
+
+// ---------- The release ----------
+
+const release = read('../../.github/workflows/release.yml');
+const { version } = JSON.parse(read('tauri.conf.json')) as { version: string };
+/** The files a release must have, by name, as the workflow lists them. */
+const files = (release.match(/<<'?FILES'?\n([\s\S]*?)\n\s*FILES\n/)?.[1] ?? '')
+  .split('\n').map((line) => line.trim().replaceAll('${version}', version)).filter(Boolean);
+
+test('a release is built by the same workflows that check the apps, on a pull request too', () => {
+  for (const name of ['desktop-apps', 'windows-desktop']) {
+    assert.match(read(`../../.github/workflows/${name}.yml`), /^  workflow_call:/m, name);
+    assert.ok(release.includes(`uses: ./.github/workflows/${name}.yml`), name);
+    assert.ok(release.includes(`- '.github/workflows/${name}.yml'`), `a pull request that changes ${name}.yml tries the release`);
+  }
+  // Only the job that makes the draft may write, and only when a tag is pushed: a run by hand can also be
+  // told to use a tag, and it must release nothing.
+  assert.equal(release.match(/contents: write/g)?.length, 1);
+  assert.match(
+    release.split('\n  publish:\n')[1],
+    /^ {4}if: github\.event_name == 'push' && startsWith\(github\.ref, 'refs\/tags\/v'\)$[\s\S]*contents: write[\s\S]*--draft/m,
+  );
+});
+
+test('release builds compile from scratch, never from a cache that another run wrote', () => {
+  for (const name of ['desktop-apps', 'windows-desktop']) {
+    const text = read(`../../.github/workflows/${name}.yml`);
+    const caches = text.match(/uses: Swatinem\/rust-cache@/g)?.length;
+    assert.ok(caches, name);
+    assert.equal(text.match(/if: \$\{\{ !startsWith\(github\.ref, 'refs\/tags\/'\) \}\}\n\s+uses: Swatinem\/rust-cache@/g)?.length, caches, name);
+  }
+});
+
+test('version 0.3.0 had Linux packages for two kinds of processor, so an update has them too', () => {
+  for (const runner of ['ubuntu-22.04', 'ubuntu-22.04-arm']) assert.match(workflow, new RegExp(`runner: ${runner}$`, 'm'));
+  for (const [arch, deb, rpm] of [['amd64', 'amd64', 'x86_64'], ['aarch64', 'arm64', 'aarch64']]) {
+    for (const name of [
+      `pop_OUT_${version}_${deb}.deb`, `pop_OUT-${version}-1.${rpm}.rpm`,
+      `pop_OUT_${version}_${arch}.AppImage`, `pop_OUT_${version}_${arch}.AppImage.sources.txt`,
+    ]) assert.ok(files.includes(name), name);
+  }
+});
+
+test('a release has the files of the other systems, and the notes offer only files it has', () => {
+  for (const name of [
+    `pop_OUT_${version}_x64-setup.exe`, `pop_OUT_${version}_x64_en-US.msi`, `pop_OUT_${version}_x64_portable.exe`,
+    `pop_OUT_${version}_aarch64.dmg`,
+    ...['chrome', 'firefox', 'firefox-amo'].map((browser) => `pop_OUT_${version}_extension-${browser}.zip`),
+  ]) assert.ok(files.includes(name), name);
+  const notes = read('../../.github/release-notes.md').replaceAll('{{VERSION}}', version);
+  const offered = [...notes.matchAll(/`(pop_OUT[_-][^`]+)`/g)].map((match) => match[1]);
+  assert.ok(offered.length >= 8, 'the scan finds them');
+  for (const name of offered) assert.ok(files.includes(name), name);
+  // GitHub gives the headings of a release no address: a link to one of them leads nowhere.
+  assert.doesNotMatch(notes, /\]\(#/);
+});
+
+test('whoever opens the Mac app is told every click of Apple\'s guide, and what Apple advises', () => {
+  // support.apple.com/guide/mac-help/mh40616. A click that is not there leaves the person alone with a
+  // question about security that nobody told them about.
+  for (const path of ['../../.github/release-notes.md', '../README.md']) {
+    const text = read(path);
+    assert.ok(text.includes('mh40616'), path);
+    assert.match(text, /\*\*Security\*\*[^\n]*\*\*Open\*\*[^\n]*\*\*Open Anyway\*\*[\s\S]{0,160}password[^\n]*\*\*OK\*\*/, path);
+    assert.match(text, /Apple advises against it/, path);
+  }
 });

@@ -12,7 +12,7 @@ pops out and asks: go back, five minutes more, or was it for the task after all?
 - 🪶 **Light.** Nothing checks what you do in a loop: the system tells pop_OUT when something changes. There are two exceptions. Android has no such notice, so the app looks every few seconds, only during a session. And a Mac does not say when you touch the keyboard again without a permission to read all you type, which pop_OUT never asks for: while you are away it looks every half minute.
 - 🌍 English, Chinese, Spanish, Arabic (right to left) and French in every app, the website and the demo.
 
-Status: the last release is **v0.3.0, public beta**, for the browser extension, Windows and Linux. This branch is the redesign that comes after it.
+Status: **version 0.4.0, public beta**, for the browser, Windows and Linux, and the first one for the Mac. [What is new](.github/release-notes.md).
 
 ## Download
 
@@ -21,9 +21,10 @@ Get the files from the [latest release](https://github.com/adnanbkz/pop_OUT/rele
 | Platform | File | Notes |
 |---|---|---|
 | **Windows 10/11** | `pop_OUT_…_x64-setup.exe` or `.msi` | Not code-signed yet: if SmartScreen warns you, choose **More info → Run anyway**. See [windows/README.md](windows/README.md). |
-| **Linux** (Debian, Ubuntu…) | `pop_OUT_…_amd64.deb` or `…_arm64.deb` | `sudo apt install ./pop_OUT_…_amd64.deb`. See [desktop/README.md](desktop/README.md). |
+| **Linux** (Debian, Ubuntu…) | `pop_OUT_…_amd64.deb` or `…_arm64.deb` | `sudo apt install ./pop_OUT_…_amd64.deb`. What it can do depends on your desktop: see [the table](windows/README.md#what-works-on-each-system). |
 | **Linux** (Fedora, openSUSE…) | `pop_OUT-…-1.x86_64.rpm` or `…-1.aarch64.rpm` | `sudo dnf install ./pop_OUT-…-1.x86_64.rpm` (openSUSE: `sudo zypper install …`). |
 | **Linux** (any distribution) | `pop_OUT_…_amd64.AppImage` or `…_aarch64.AppImage` | Runs without installing: `chmod +x` it, then open it. It doesn't update itself. |
+| **Mac** (Apple silicon, macOS 14 or later) | `pop_OUT_…_aarch64.dmg` | Apple has not checked it, so macOS stops it the first time: [how to open it](windows/README.md#on-a-mac). |
 | **Chrome, Edge, Brave, Arc** | `pop_OUT_…_extension-chrome.zip` | Unzip it, then follow the Chrome steps below with the unzipped folder. |
 | **Firefox** | `pop_OUT_…_extension-firefox.zip` | Unzip it, then follow the Firefox steps below. This is a developer install: Firefox removes it when it closes, until the signed version is on Firefox Add-ons. |
 | **Android, iOS** | — | Coming later through Google Play and the App Store. To try them now, build from [android/](android/README.md) or [ios/](ios/README.md). |
@@ -33,7 +34,7 @@ Get the files from the [latest release](https://github.com/adnanbkz/pop_OUT/rele
 | Folder | What it is | Status |
 |---|---|---|
 | [`extension/`](extension) | Browser extension (Manifest V3, TypeScript) | Beta |
-| [`windows/`](windows/README.md) | Desktop app for Windows, Linux and macOS (Tauri 2, Rust). The folder keeps its old name for now | Windows and Linux: beta. macOS: it builds, not released |
+| [`windows/`](windows/README.md) | Desktop app for Windows, Linux and macOS (Tauri 2, Rust). The folder keeps its old name for now | Beta. The Mac one is the first |
 | [`android/`](android/README.md) | Android app (Kotlin, Jetpack Compose) | In development |
 | [`ios/`](ios/README.md) | iOS app (SwiftUI, Live Activities, Screen Time) | In development, not redesigned yet |
 | [`crates/`](crates) | The rules of a session and the pet drawings, in Rust | Used by the desktop app |
@@ -116,17 +117,18 @@ Checks for every change, by folder:
 ## Releasing
 
 1. Set the same version in every app, then check it from the repository root: `node .github/scripts/check-versions.mjs`.
-2. Merge to `main`, then tag it: `git tag v0.3.0 && git push origin v0.3.0`.
-3. The **Release** workflow builds the extension, the Linux `.deb`, `.rpm` and AppImage files and the Windows installers, and creates a **draft** release with checksums. Read it on GitHub and press **Publish release**.
-4. The website (`site/` with `demo/` inside) is on Vercel, which deploys `main` by itself using `vercel.json`: it runs `node site/tests/build-pages.mjs _site`, the same build the site tests check. One-time setup: import the repository in Vercel and keep the settings from `vercel.json` (framework: Other). The pages get the project's domain at build time; set `SITE_URL` in Vercel if you use your own domain.
+2. Write what is new in [.github/release-notes.md](.github/release-notes.md). It becomes the text of the release.
+3. Merge to `main`, then tag it: `git tag v0.4.0 && git push origin v0.4.0`.
+4. The **Release** workflow builds and tries everything (the extension, the Windows installers, the Linux `.deb`, `.rpm` and AppImage for two kinds of processor, and the Mac `.dmg`), checks that no file is missing, and creates a **draft** release with checksums. Read it on GitHub and press **Publish release**. A pull request that changes one of these workflows does the same without the draft.
+5. The website (`site/` with `demo/` inside) is on Vercel, which deploys `main` by itself using `vercel.json`. So, from the merge until you publish, it talks about a version nobody can download yet: do steps 3 and 4 right after each other. Vercel runs `node site/tests/build-pages.mjs _site`, the same build the site tests check. One-time setup: import the repository in Vercel and keep the settings from `vercel.json` (framework: Other). The pages get the project's domain at build time; set `SITE_URL` in Vercel if you use your own domain.
 
 ## Roadmap
 
 1. ✅ Browser extension, Windows and Linux apps (public beta)
 2. ✅ The redesign: a home for the pet, 120 pets, tasks of the day and a diary
-3. Store releases: Chrome Web Store, Firefox Add-ons, code-signed Windows installers
-4. Android (Google Play) and iOS (App Store)
-5. macOS app
+3. ✅ One desktop app for Windows, Linux and the Mac
+4. Store releases: Chrome Web Store, Firefox Add-ons, a signed Windows installer and a Mac app checked by Apple
+5. Android (Google Play) and iOS (App Store)
 
 ## Privacy
 

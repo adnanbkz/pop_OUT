@@ -58,7 +58,7 @@ const BLOCKED: &str =
     "youtube|tiktok|instagram|reddit|netflix|twitch|discord.exe|steam.exe|epicgameslauncher.exe";
 
 /// The files of 0.3, as they are; None for one that is not there. Their shapes are in
-/// `desktop/ui/settings.mjs`, `presets.mjs` and `stats.mjs`.
+/// `settings.mjs`, `presets.mjs` and `stats.mjs` of its last release (`desktop/ui` at the tag v0.3.0).
 #[derive(Clone, Copy, Debug, Default)]
 pub struct OldFiles<'a> {
     pub settings: Option<&'a str>,

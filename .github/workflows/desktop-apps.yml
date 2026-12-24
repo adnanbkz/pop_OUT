@@ -1,9 +1,9 @@
 name: Desktop apps (Linux and macOS)
 
 # The app in windows/, on the other two systems: it is checked, packaged, and then the package is
-# installed and used as a person would, with pictures of each step. Nothing is released from here and
-# nothing secret is needed. What it makes can be downloaded from the run for a week. The Windows app has
-# its own workflow, windows-desktop.yml.
+# installed and used as a person would, with pictures of each step. It can only read, and nothing secret
+# is needed: what it makes can be downloaded from the run for a week, and the Release workflow takes it
+# from there. The Windows app has its own workflow, windows-desktop.yml.
 
 on:
   pull_request:
@@ -18,12 +18,15 @@ on:
       - 'LICENSE'
       - '.github/workflows/desktop-apps.yml'
   workflow_dispatch:
+  # The Release workflow calls this one to build the packages it attaches to a release.
+  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
-  group: desktop-apps-${{ github.ref }}
+  # github.workflow is the caller's name when Release calls this, so the two never cancel each other.
+  group: desktop-apps-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 # Everything is pinned: actions by commit (a tag like @v4 can be moved), the Rust version, and the
@@ -34,9 +37,20 @@ concurrency:
 
 jobs:
   linux:
-    name: Linux x64, checks and packages
-    # Ubuntu 22.04 keeps the packages installable on older distributions (older glibc).
-    runs-on: ubuntu-22.04
+    name: Linux ${{ matrix.arch }}, checks and packages
+    strategy:
+      # One that fails does not stop the other from telling what it finds.
+      fail-fast: false
+      matrix:
+        include:
+          # Ubuntu 22.04 keeps the packages installable on older distributions (older glibc).
+          - arch: x64
+            runner: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+          - arch: arm64
+            runner: ubuntu-22.04-arm
+            target: aarch64-unknown-linux-gnu
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     defaults:
       run:
@@ -54,7 +68,10 @@ jobs:
         with:
           toolchain: 1.100.1
           components: clippy
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      # Not for release (tag) builds: they compile from scratch, never from a cache that another run
+      # wrote.
+      - if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: |
             windows/src-tauri -> target
@@ -105,7 +122,7 @@ jobs:
         working-directory: windows/src-tauri
         run: |
           for crate in reqwest hyper; do
-            found=$(cargo tree --locked --target x86_64-unknown-linux-gnu --invert "$crate")
+            found=$(cargo tree --locked --target ${{ matrix.target }} --invert "$crate")
             if [ -n "$found" ]; then echo "$found"; exit 1; fi
           done
       # The packages carry every crate's license and copyright notice. This fails if a Cargo.lock
@@ -125,7 +142,7 @@ jobs:
         run: npm run appimage-sources
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: desktop-linux-x64
+          name: desktop-linux-${{ matrix.arch }}
           path: |
             windows/src-tauri/target/release/bundle/deb/*.deb
             windows/src-tauri/target/release/bundle/rpm/*.rpm
@@ -245,7 +262,9 @@ jobs:
         with:
           toolchain: 1.100.1
           components: clippy
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      # As on Linux: not for release builds.
+      - if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: |
             windows/src-tauri -> target
@@ -279,7 +298,8 @@ jobs:
             found=$(cargo tree --locked --target aarch64-apple-darwin --invert "$crate")
             if [ -n "$found" ]; then echo "$found"; exit 1; fi
           done
-      # Signed only by itself (ad hoc): enough for Apple silicon to run it, not for giving it away.
+      # Signed only by itself (ad hoc): enough for Apple silicon to run it. Apple has not checked it, so
+      # macOS asks whoever downloads it to allow it by hand (.github/release-notes.md says how).
       - name: Build the .app and the .dmg
         run: npx tauri build -- --locked
       - name: Use it as a person would

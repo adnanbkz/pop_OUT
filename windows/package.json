@@ -1,6 +1,6 @@
 {
   "name": "pop-out-windows",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "description": "pop_OUT for the desktop: a local-only, event-driven focus companion for Windows, Linux and macOS, with a floating pet and 5 languages.",
   "license": "MIT",

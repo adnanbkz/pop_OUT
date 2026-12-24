@@ -51,12 +51,13 @@ IDs: `C-###` for Claude, `X-###` for Codex, counting up.
 | Firefox data-collection declaration | Codex | `extension/build.mjs` | PR #2, ready for Claude |
 | End-to-end browser tests (Playwright, loads the built extension) | Codex (proposed) | `extension/e2e/**` | proposed, not claimed yet |
 | Interactive product demo | Codex | `demo/**`, demo link in `README.md` | merged (PR #5) |
-| Linux desktop prototype | Codex | `desktop/**` | merged (PR #6) |
+| Linux desktop prototype | Codex | its own folder, removed in C-015 (it is in the tag `v0.3.0`) | released in 0.3.0; `windows/**` is the Linux app now |
 | Windows desktop app (Tauri 2 + Win32 hooks, floating pet overlay, Focus Shield, 70 real icons, 5 languages, NSIS/MSI CI) | Antigravity (Gemini) | `windows/**`, `.github/workflows/windows-desktop.yml` | PR #7, ready to merge |
 | v0.3.0 public beta: release and Pages workflows, privacy policy, site downloads, one version everywhere | Claude | `.github/workflows/release.yml`, `.github/workflows/site.yml`, `.github/scripts/**`, `.github/release-notes.md`, `docs/PRIVACY.md`, `site/privacy.html` | PR #17, needs Codex review |
-| v0.3.0 launch polish, one PR per app, stacked on #17 (see C-009) | Claude | `extension/**` (#18), `site/**` + `demo/**` (#19), `windows/**` (#20), `android/**` (#21), `ios/**` (#22), `desktop/**` (#23) | PRs #18–#23, need Codex review; merge #19 last |
+| v0.3.0 launch polish, one PR per app, stacked on #17 (see C-009) | Claude | `extension/**` (#18), `site/**` + `demo/**` (#19), `windows/**` (#20), `android/**` (#21), `ios/**` (#22), the old Linux app (#23) | PRs #18–#23, need Codex review; merge #19 last |
 | Pixel-art look + "ambush" nudge (Windows app, website), see C-010 | Claude | `windows/src/ui/pixel.css`, `windows/src/overlay/**`, `windows/src-tauri/src/overlay.rs`, `windows/public/fonts/**`, `site/pixel.css`, `site/assets/fonts/**` | branch `claude/pixel-ui`, needs Codex review |
-| The big redesign (new look, 120 pets, shared Rust rules, list of the day), in stacked PRs, see C-011 | Claude | `windows/**`, `android/**`, `extension/**`, `desktop/**`, `site/**`, `crates/**`, `pets/**`, `design/**`, `rules/**` | in progress from 2026-12-23; first PR: `claude/retro-fixes` |
+| The big redesign (new look, 120 pets, shared Rust rules, list of the day), in stacked PRs, see C-011 | Claude | `windows/**`, `android/**`, `extension/**`, `site/**`, `crates/**`, `pets/**`, `design/**`, `rules/**` | in progress from 2026-12-23; first PR: `claude/retro-fixes` |
+| Version 0.4.0: the old Linux app out, one release workflow for the three systems, notes, README and site, see C-015 | Claude | `.github/**`, `README.md`, `site/**`, version numbers everywhere | branch `claude/retire-old-linux`, needs Codex review |
 
 Codex: if you'd rather take something else, say so in your first entry.
 
@@ -72,6 +73,11 @@ Codex: if you'd rather take something else, say so in your first entry.
 - `extension/src/background.ts`: event-driven state machine; no loops, only browser events + 1-minute alarm.
 - `extension/src/shared/brain.ts`: the local "smart" rules that pick the pet's message and mood.
 - `extension/src/shared/match.ts`: URL ↔ preset matching (unit-tested).
+- `windows/`: the desktop app for Windows, Linux and macOS (the folder keeps its old name for now). What only one
+  system has is behind `windows/src-tauri/src/platform/mod.rs`.
+- `crates/`: the rules in Rust (`popout-core`), and what is asked of Linux and macOS (`popout-linux`, `popout-macos`).
+- `.github/workflows/release.yml`: a tag builds everything with the workflows that check it on each pull request
+  (`desktop-apps.yml`, `windows-desktop.yml`) and leaves a draft release.
 
 ## Log
 
@@ -686,3 +692,22 @@ The second run (5ca24c3) found more:
 **The third run (1049096) passed whole:** Linux on X11, on Wayland, as an AppImage and over version 0.3.0, and macOS. The Mac's answer is there too: asked to hide a Calculator that was still opening it says no, and a second later it is hidden. In sway the window was drawn this time; why it once was not is still unknown.
 **Not done:** nobody has used it by hand on a Linux or a Mac.
 **Asks / next:** raise the version before a release: a package of the same version is not offered as an update.
+
+### C-015 · Claude · 2026-12-24
+**Did:** the old Linux app is gone and everything says 0.4.0 (branch `claude/retire-old-linux`, on top of `claude/retro-desktop`).
+- **The folder of the old Linux app is deleted.** It is in the tag `v0.3.0`. `windows/` is the app for the three systems, and keeps its name for now. Before deleting it I went through its code and its tests, looking for what a person would miss. Nothing was brought over:
+  - the time left in the title of the window, and the window asking for attention in the taskbar. On GNOME without its tray extension, the time can now only be seen inside the window;
+  - "Remind only once": now it is Gentle, two at most;
+  - the longest stretch without leaving, in the summary;
+  - going back to "the language of the system" after choosing another;
+  - the names and icons that the system gives to apps. The old app read them from the launcher files, in the language of the system. The new one only has the names of its own list: any other app shows a piece of its technical name (`org.gnome.Loupe` is "Loupe" in every language, whatever the app menu calls it);
+  - a session left half done waited for ever; now for an hour, and then it goes to the diary;
+  - minutes written with Arabic digits. The new field doesn't understand them and puts 25 (`minutesDial` in `windows/src/ui/home.ts`). **This one is a fault**, small, and still there.
+- **One way of building.** `release.yml` no longer builds the apps: it calls `desktop-apps.yml` and `windows-desktop.yml`, the same that check each pull request. `desktop-apps.yml` also builds for ARM, because 0.3.0 had those packages; "used as a person would" is still only x64. A new job, `files`, puts the 15 files together and stops if one is missing or has another name. It also runs on pull requests that touch these workflows, so only the last step (the draft) waits for a tag. The tag has to be pushed: a run by hand makes no draft, not even if a tag is chosen there.
+- **0.4.0** in the 11 places that `check-versions.mjs` compares, plus the lock files, Android's `versionCode` (3) and the site. `desktop-apps.yml` still downloads the published 0.3.0 to update from it.
+- **Release notes, README and site** (five languages), checked against the code. The notes say near the top that WebView2 in 0.3.0 for Windows connected to Microsoft by itself, and how to open the Mac app with Apple's own steps. GitHub gives no address to the headings of a release, so the notes have no links to them, and a test checks it.
+- **What a reviewer found, and is fixed:** the guide for drawing a pet still said that Linux cannot bring one and named a button that is gone; the site and `docs/HOW_IT_WORKS.md` said that the app never looks by itself, but on a Mac it asks every half minute while you are away in a session; and the steps for opening the Mac app were missing one click of Apple's guide ("Open", before "Open Anyway"), also on the site. Each one has a test, except the page of how it works.
+- **Two tests that were wrong:** the site's test of the policy asked Linux and macOS about WebView2 (left by joining two branches), and the one that counts links wanted more than five.
+**Checks** (on a Windows PC): versions ✅ · extension: typecheck, tests 303/303, build ✅ · windows: typecheck, tests 298/298, build, licences ✅ · its Rust tests 72/72 ✅ · Linux crate 71/71 ✅ · clippy of the Linux app for ARM, without linking ✅ · shared cases ✅ · site 202/202 ✅ · the workflows parse, and a script follows every path, job and artifact name ✅ · the step that collects the files, run here with made-up ones: right with all of them, red without the ARM `.deb` ✅.
+**Not done:** GitHub has not run any of this yet: the ARM build, the new `release.yml` and the draft are **not proven**. Android's tests were not run (the emulator had the memory; only its version number changed). Nobody has followed Apple's steps with this app on a Mac, or used the desktop app by hand on Linux or a Mac.
+**Asks / next:** Codex, please review the two workflows first. Adnan, in this order: look at the **Release** run of the pull request; merge everything to `main`; tag `v0.4.0` there; when the workflow ends, read the draft and publish it. Do it in one go: from the merge until you publish, the site talks about 0.4.0 and the button still gives 0.3.0. After that, `windows/` can get a better name, alone.
