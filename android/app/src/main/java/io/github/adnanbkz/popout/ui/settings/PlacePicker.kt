@@ -30,6 +30,7 @@ import io.github.adnanbkz.popout.ui.kit.Retro
 import io.github.adnanbkz.popout.ui.kit.SwitchRow
 import io.github.adnanbkz.popout.ui.kit.Words
 import io.github.adnanbkz.popout.ui.kit.focusRing
+import io.github.adnanbkz.popout.ui.kit.ignoresDoubleTaps
 import io.github.adnanbkz.popout.ui.kit.pixelBox
 import io.github.adnanbkz.popout.ui.kit.tr
 
@@ -71,6 +72,7 @@ private fun PlaceChoice(place: AppThemeMode, name: String, chosen: Boolean, modi
     Column(
         modifier
             .focusRing(touch)
+            .ignoresDoubleTaps()
             .clickable(touch, indication = null, role = Role.RadioButton, onClick = onClick)
             .semantics(mergeDescendants = true) { selected = chosen },
         horizontalAlignment = Alignment.CenterHorizontally

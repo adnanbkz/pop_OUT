@@ -1,13 +1,21 @@
 package io.github.adnanbkz.popout.service
 
+import android.Manifest
 import android.app.AppOpsManager
+import android.app.Application
+import android.app.Notification
+import android.app.NotificationManager
 import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
+import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.os.Looper
 import android.os.Process
 import androidx.test.core.app.ApplicationProvider
 import io.github.adnanbkz.popout.core.FocusEngine
+import io.github.adnanbkz.popout.core.PresetRules
 import io.github.adnanbkz.popout.core.ShieldValidator
 import io.github.adnanbkz.popout.core.TickEffect
 import io.github.adnanbkz.popout.core.TickResult
@@ -16,6 +24,7 @@ import io.github.adnanbkz.popout.data.LocalStore
 import io.github.adnanbkz.popout.data.StateCodec
 import io.github.adnanbkz.popout.model.AppCategory
 import io.github.adnanbkz.popout.model.FocusSession
+import io.github.adnanbkz.popout.model.PetAnswer
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -24,6 +33,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
@@ -44,8 +54,13 @@ class AppSwitchTrackingTest {
     // In the default "Code" profile YouTube is a distraction and TikTok is blocked (App Shield).
     private val youtube = "com.google.android.youtube"
     private val tiktok = "com.zhiliaoapp.musically"
+    // And nothing is said about this one: the clock stops there and the pet asks.
+    private val notes = "com.example.notes"
 
     private var clock = TimePoint(wallMs = 1_800_000_000_000L, elapsedMs = 50_000_000L)
+
+    /** How far from the phone's clock Android writes down the app switches. */
+    private var recordsOffMs = 0L
 
     @Before
     fun setUp() {
@@ -67,7 +82,7 @@ class AppSwitchTrackingTest {
     /** The user brings [pkg] to the front now. */
     private fun open(pkg: String) {
         @Suppress("DEPRECATION")
-        usage.addEvent(pkg, clock.wallMs, UsageEvents.Event.MOVE_TO_FOREGROUND)
+        usage.addEvent(pkg, clock.wallMs + recordsOffMs, UsageEvents.Event.MOVE_TO_FOREGROUND)
     }
 
     /** pop_OUT starts (or is brought back after being killed) with [session] running. */
@@ -248,7 +263,8 @@ class AppSwitchTrackingTest {
     @Test
     fun goingToWorkFromTheLockScreenCountsFromTheUnlock() {
         // The other way round: the phone was left in the locked app.
-        launchWith(startedOnPopOut().copy(currentPkg = tiktok, currentCategory = AppCategory.BLOCKED))
+        launchWith(startedOnPopOut())
+        open(tiktok)
         advance(10_000)
         screenOff()
         advance(30_000)
@@ -294,6 +310,160 @@ class AppSwitchTrackingTest {
         assertEquals(AppCategory.DISTRACT, session().currentCategory)
         checksFor(60_000)
         assertEquals(300, session().focusedSec)
+    }
+
+    // --- Found on Android 9: the clock of the app switches can be almost two seconds off, on any version ---
+
+    @Test
+    fun aSwitchWrittenDownBeforeTheLastCheckIsSeen() {
+        recordsOffMs = -1_800
+        launchWith(startedOnPopOut())
+        advance(10_000)
+        tick()
+        advance(1_000)
+        open(youtube)
+        advance(5_000)
+        tick()
+        assertEquals(AppCategory.DISTRACT, session().currentCategory)
+        advance(5_000)
+        tick()
+        assertEquals("only the time before YouTube", 10, session().focusedSec)
+
+        // And the way back, or the clock would stay stopped with the person at work.
+        advance(1_000)
+        open(self)
+        advance(100)
+        tick()
+        assertEquals(AppCategory.SELF, session().currentCategory)
+        advance(10_000)
+        tick()
+        assertEquals(21, session().focusedSec)
+    }
+
+    @Test
+    fun aSwitchWrittenDownWithATimeStillToComeIsSeenAtOnce() {
+        recordsOffMs = 1_800
+        launchWith(startedOnPopOut())
+        advance(10_000)
+        open(youtube)
+        advance(5_000)
+        tick()
+        assertEquals(AppCategory.DISTRACT, session().currentCategory)
+        advance(5_000)
+        open(self)
+        advance(100)
+        tick()
+        assertEquals(AppCategory.SELF, session().currentCategory)
+    }
+
+    @Test
+    fun aSwitchIsCountedOnce() {
+        // Read again, the switch before it would look like leaving the app that was allowed once.
+        launchWith(startedOnPopOut())
+        allowOnce(tiktok)
+        advance(5_000)
+        tick()
+        open(self)
+        advance(1_000)
+        open(tiktok)
+        advance(100)
+        tick()
+        assertEquals(AppCategory.ALLOW, session().currentCategory)
+        advance(1_000)
+        assertFalse(tick().effects.any { it is TickEffect.EnforceAppShield })
+        assertEquals(AppCategory.ALLOW, session().currentCategory)
+    }
+
+    @Test
+    fun theClockOfThePhonePutBackHidesNoSwitch() {
+        launchWith(startedOnPopOut())
+        advance(5_000)
+        open("com.github.android")
+        advance(5_000)
+        tick()
+        clock = clock.copy(wallMs = clock.wallMs - 3_600_000)
+        advance(5_000)
+        open(youtube)
+        advance(5_000)
+        tick()
+        assertEquals(AppCategory.DISTRACT, session().currentCategory)
+    }
+
+    // --- Found on Android 16: after "Always goes with…" the diary still had the visit as a distraction ---
+
+    /** An app with an icon of its own: one that nobody can open is only a helper of the others. */
+    private fun install(pkg: String) {
+        val door = ComponentName(pkg, "$pkg.Main")
+        shadowOf(context.packageManager).apply {
+            addActivityIfNotPresent(door)
+            addIntentFilterForActivity(door, IntentFilter(Intent.ACTION_MAIN).apply { addCategory(Intent.CATEGORY_LAUNCHER) })
+        }
+    }
+
+    /** The visit that made the pet ask, and the person's answer a moment later. */
+    private fun askedAbout(pkg: String, answer: PetAnswer) {
+        install(pkg)
+        launchWith(startedOnPopOut())
+        advance(1_000)
+        open(pkg)
+        assertTrue(checksFor(60_000).any { r -> r.effects.any { it is TickEffect.Say } })
+        assertEquals(1, session().distractCount)
+        assertEquals(1, visitsInDiary())
+        advance(2_000)
+        AppRuntime.answerNotice(answer, pkg)
+        await { pkg in session().sessionAllowed }
+    }
+
+    private fun visitsInDiary() = AppRuntime.state.value.stats.values.sumOf { it.distractions.values.sum() }
+
+    private fun await(done: () -> Boolean) {
+        val deadline = System.currentTimeMillis() + 5_000
+        while (!done() && System.currentTimeMillis() < deadline) {
+            shadowOf(Looper.getMainLooper()).idle()
+            Thread.sleep(5)
+        }
+        assertTrue(done())
+        shadowOf(Looper.getMainLooper()).idle()
+    }
+
+    @Test
+    fun whatIsForTheTaskWasNoDistraction() {
+        askedAbout(notes, PetAnswer.FOR_THE_TASK)
+        assertEquals(0, session().distractCount)
+        assertEquals(0, visitsInDiary())
+        assertFalse("only this time", PresetRules.isGood(AppRuntime.sessionPreset(), notes))
+    }
+
+    @Test
+    fun whatAlwaysGoesWithTheTaskWasNoneEither() {
+        askedAbout(notes, PetAnswer.ALWAYS_ALLOW)
+        assertEquals(0, session().distractCount)
+        assertEquals(0, visitsInDiary())
+        assertTrue("from now on", PresetRules.isGood(AppRuntime.sessionPreset(), notes))
+    }
+
+    @Test
+    fun theNotificationSaysAtOnceThatTheClockGoesOn() {
+        // It said "The clock is stopped" up to five seconds more, until the next check.
+        val nm = context.getSystemService(NotificationManager::class.java)
+        fun said() = shadowOf(nm).allNotifications.first { it.channelId == FocusSessionService.CHANNEL_SESSION }
+            .extras.getString(Notification.EXTRA_SUB_TEXT)
+        shadowOf(context as Application).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        install(notes)
+        launchWith(startedOnPopOut())
+        val start = Intent(context, FocusSessionService::class.java).setAction(FocusSessionService.ACTION_START)
+        val service = Robolectric.buildService(FocusSessionService::class.java, start).create().startCommand(0, 1)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals("25 min left", said())
+        advance(1_000)
+        open(notes)
+        advance(5_000)
+        tick()
+        await { said() == "The clock is stopped" }
+        AppRuntime.allowForSession(notes)
+        await { notes in session().sessionAllowed }
+        assertEquals("25 min left", said())
+        service.destroy()
     }
 
     // --- Codex P2 on PR #21: "Allow once" tapped over pop_OUT was dropped before the user went back ---

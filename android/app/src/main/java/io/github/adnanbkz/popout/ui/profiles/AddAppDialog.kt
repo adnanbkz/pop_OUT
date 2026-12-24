@@ -34,6 +34,7 @@ import io.github.adnanbkz.popout.ui.kit.PixelIcon
 import io.github.adnanbkz.popout.ui.kit.Retro
 import io.github.adnanbkz.popout.ui.kit.Title
 import io.github.adnanbkz.popout.ui.kit.Words
+import io.github.adnanbkz.popout.ui.kit.ignoresDoubleTaps
 import io.github.adnanbkz.popout.ui.kit.tr
 
 /** The apps of the phone first, then well-known ones that aren't on it. Several can be added in a row. */
@@ -87,6 +88,7 @@ private fun AppChoice(app: InstalledAppInfo, added: Boolean, onAdd: () -> Unit) 
         Modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = 52.dp)
+            .ignoresDoubleTaps(app.packageName)
             .clickable(touch, indication = null, enabled = !added, role = Role.Button, onClick = onAdd)
             .semantics { if (!added) contentDescription = name },
         horizontalArrangement = Arrangement.spacedBy(12.dp),

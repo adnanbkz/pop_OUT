@@ -257,6 +257,11 @@ data class FocusSession(
      * the next check still has to. Only in memory, never saved.
      */
     val unreadSinceElapsedMs: Long? = null,
+    /**
+     * When Android says that the last app switch this session knows was made (0 for none), so that none
+     * is counted twice. Only in memory, never saved.
+     */
+    val lastSwitchWallMs: Long = 0L,
     /** Android's boot counter when the session was saved; tells an app restart from a phone reboot. */
     val bootCount: Int = -1,
     /** False when pop_OUT can't see which app is open (no Usage Access): the session is a plain timer. */

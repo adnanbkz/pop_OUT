@@ -4,6 +4,7 @@ import android.app.Notification
 import android.content.Context
 import android.content.Intent
 import android.icu.text.Bidi
+import android.os.Build
 import android.text.TextDirectionHeuristics
 import androidx.core.app.NotificationCompat
 import androidx.test.core.app.ApplicationProvider
@@ -29,6 +30,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.util.ReflectionHelpers
 
 /** The ongoing notification as Android receives it. */
 @RunWith(RobolectricTestRunner::class)
@@ -144,6 +146,24 @@ class SessionNotificationTest {
         // It says what it was about: by the time it is tapped, that may be over.
         assertEquals("com.google.android.youtube", five.savedIntent.getStringExtra(FocusSessionService.EXTRA_PKG))
         assertEquals(77L, five.savedIntent.getLongExtra(FocusSessionService.EXTRA_SESSION, 0L))
+    }
+
+    @Test
+    fun onOldPhonesTheThreeAnswersFitInTheirLine() {
+        // Android 8 and 9 write the buttons in capitals, all in one line: "IT’S FOR THE TA…".
+        val event = PetEvent.Astray("YouTube", "com.google.android.youtube", asks = false, reminders = 0, visits = 1, focusedMin = 5, awaySec = 9)
+        val question = PetMessage(
+            text = "Shall we go back?", clip = "tap", pkg = event.pkg,
+            answers = setOf(PetAnswer.TAKE_ME_BACK, PetAnswer.FIVE_MINUTES, PetAnswer.FOR_THE_TASK)
+        )
+        val now = Build.VERSION.SDK_INT
+        ReflectionHelpers.setStaticField(Build.VERSION::class.java, "SDK_INT", 28)
+        val titles = try {
+            actionTitles(reminder(question, TickEffect.Say(event)))
+        } finally {
+            ReflectionHelpers.setStaticField(Build.VERSION::class.java, "SDK_INT", now)
+        }
+        assertEquals(listOf("Take me back", "5 min", "It’s for the task"), titles)
     }
 
     @Test

@@ -669,19 +669,24 @@ object AppRuntime {
     }
 
     /** "It's for the task": the app counts as work until this session ends. */
-    fun allowForSession(packageName: String) {
-        val ctx = appContext ?: return
+    fun allowForSession(packageName: String): Job? {
+        val ctx = appContext ?: return null
         stage.hush()
-        bankAnd(ctx) { session ->
+        return bankAnd(ctx) { session ->
             if (FocusEngine.visitInDiary(session, packageName)) forgetVisit(ctx, packageName)
             FocusEngine.allowForSession(session, packageName)
         }
     }
 
-    /** "Always goes with…": also from now on, in the profile of this session. */
+    /**
+     * "Always goes with…": also from now on, in the profile of this session. The profile changes last: with
+     * the app already on its list, this visit would be over before it could be taken out of the diary.
+     */
     private fun alwaysAllow(packageName: String) {
-        updatePreset(_session.value.presetId) { PresetRules.withGoodApp(it, packageName) }
-        allowForSession(packageName)
+        val profile = _session.value.presetId
+        allowForSession(packageName)?.invokeOnCompletion {
+            mainScope.launch { updatePreset(profile) { PresetRules.withGoodApp(it, packageName) } }
+        }
     }
 
     private fun forgetVisit(context: Context, packageName: String) {

@@ -21,6 +21,7 @@ import io.github.adnanbkz.popout.data.LocalStore
 import io.github.adnanbkz.popout.data.StateCodec
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -161,6 +162,24 @@ class OldNoticeTest {
         await("on a break") { AppRuntime.session.value.breakUntilElapsedMs > 0L }
         settle()
         assertNull(notice())
+    }
+
+    @Test
+    fun aQuestionDoesNotTakeTheNumberOfNewsThatGoesByItself() {
+        // Found on Android 9: it keeps the time of a notice that was replaced, and "The break is over"
+        // took the question about YouTube away with its buttons, seconds after it was asked.
+        goTo(github, 5_000)
+        AppRuntime.takeBreak(5)
+        await("on a break") { AppRuntime.session.value.breakUntilElapsedMs > 0L }
+        advance(300_000)
+        send(order(FocusSessionService.ACTION_WAKE))
+        await("told") { nm.activeNotifications.any { it.notification.timeoutAfter > 0L } }
+        val news = nm.activeNotifications.single { it.notification.timeoutAfter > 0L }.id
+
+        goTo(youtube, 9_000)
+        val asked = nm.activeNotifications.single { it.notification.channelId == FocusSessionService.CHANNEL_NUDGE }
+        assertTrue("it asks", NotificationCompat.getActionCount(asked.notification) > 0)
+        assertNotEquals(news, asked.id)
     }
 
     @Test

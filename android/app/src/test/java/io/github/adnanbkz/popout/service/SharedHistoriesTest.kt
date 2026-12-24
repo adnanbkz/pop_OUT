@@ -135,8 +135,9 @@ class SharedHistoriesTest(private val name: String) {
         nextLook = second + (sleepMs / 1_000).toInt()
     }
 
+    /** A look of the same second goes before what happens then. */
     private fun until(at: Int) {
-        while (session().active && nextLook < at) {
+        while (session().active && nextLook <= at) {
             second = nextLook
             look()
         }

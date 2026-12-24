@@ -85,6 +85,7 @@ fun RetroTheme(theme: AppThemeMode, lang: Lang, still: Boolean = false, content:
     CompositionLocalProvider(
         LocalLook provides Look(palette, letters, lang, still),
         LocalInk provides palette.text,
+        LocalLastTap provides remember { LastTap() },
         // The app reads in its own language, whatever the phone's is.
         LocalLayoutDirection provides if (lang.isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr,
         content = content

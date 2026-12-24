@@ -85,9 +85,30 @@ class SessionServiceTest {
         service.destroy()
     }
 
+    /** Long enough to read what the button says now. */
+    private fun readTheButton() =
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(Confirmations.NOTIFICATION_END_LEAST_MS))
+
+    @Test
+    fun aDoubleTapOnTheNotificationsEndDoesNotEndTheSession() {
+        // Found on Android 16: the second tap of a quick double one was already the "again".
+        val service = send(null, FocusSessionService.ACTION_END_TAP)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(300))
+        send(service, FocusSessionService.ACTION_STOP)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(100))
+        Thread.sleep(200)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue(AppRuntime.session.value.active)
+        assertEquals("it still asks", listOf("5 min break", "Tap again to stop"), sessionButtons())
+        readTheButton()
+        send(service, FocusSessionService.ACTION_STOP)
+        awaitSessionEnd()
+    }
+
     @Test
     fun tapAgainEndsTheSession() {
         val service = send(null, FocusSessionService.ACTION_END_TAP)
+        readTheButton()
         send(service, FocusSessionService.ACTION_STOP)
         awaitSessionEnd()
         assertTrue(shadowOf(service.get()).isStoppedBySelf)
@@ -100,6 +121,7 @@ class SessionServiceTest {
         val service = send(null, FocusSessionService.ACTION_END_TAP)
         postNotice(FocusSessionService.NOTIF_ID_NUDGE)
         postNotice(FocusSessionService.NOTIF_ID_DONE)
+        readTheButton()
         send(service, FocusSessionService.ACTION_STOP)
         awaitSessionEnd()
         val ids = nm.activeNotifications.map { it.id }
@@ -121,7 +143,7 @@ class SessionServiceTest {
 
         clock = TimePoint(clock.wallMs + 300_000L, alarm.triggerAtMs)
         alarm.onAlarmListener!!.onAlarm()
-        val notice = shadowOf(nm).getNotification(FocusSessionService.NOTIF_ID_NUDGE)
+        val notice = shadowOf(nm).getNotification(FocusSessionService.NOTIF_ID_NEWS)
         assertEquals("The break is over", notice.extras.getString(Notification.EXTRA_TITLE))
         assertEquals(0L, AppRuntime.session.value.breakUntilElapsedMs)
         assertEquals(listOf("5 min break", "I’m stopping"), sessionButtons())
@@ -228,9 +250,12 @@ class SessionServiceTest {
     @Test
     fun theEndOfASessionHasItsOwnNoticeSoClearingNudgesKeepsIt() {
         val summary = SessionSummary("Essay", "code", 1500, 1500, 0, 0, 0L, reachedGoal = true)
-        assertEquals(FocusSessionService.NOTIF_ID_DONE, FocusSessionService.noticeIdFor(TickEffect.SessionCompleted(summary)))
-        assertEquals(FocusSessionService.NOTIF_ID_NUDGE, FocusSessionService.noticeIdFor(TickEffect.EnforceAppShield("com.google.android.youtube", "YouTube", PetEvent.Blocked("YouTube", "com.google.android.youtube"))))
-        assertEquals(FocusSessionService.NOTIF_ID_NUDGE, FocusSessionService.noticeIdFor(TickEffect.Say(PetEvent.Back(leftMin = 10))))
+        val done = TickEffect.SessionCompleted(summary)
+        val blocked = TickEffect.EnforceAppShield("com.google.android.youtube", "YouTube", PetEvent.Blocked("YouTube", "com.google.android.youtube"))
+        val back = TickEffect.Say(PetEvent.Back(leftMin = 10))
+        assertEquals(FocusSessionService.NOTIF_ID_DONE, FocusSessionService.noticeIdFor(done, AppRuntime.messageFor(done)!!))
+        assertEquals(FocusSessionService.NOTIF_ID_NUDGE, FocusSessionService.noticeIdFor(blocked, AppRuntime.messageFor(blocked)!!))
+        assertEquals(FocusSessionService.NOTIF_ID_NEWS, FocusSessionService.noticeIdFor(back, AppRuntime.messageFor(back)!!))
     }
 
     private fun postNotice(id: Int) {

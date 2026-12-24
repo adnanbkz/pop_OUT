@@ -53,13 +53,14 @@ class MainActivity : ComponentActivity(), PhoneScreens {
         AppRuntime.resumeRestoredSession(this, startService = true)
         refreshPermissions()
         readAsked(intent)
-        setContent { PopOutApp(permissions, screens = this, todayAsked, onDark = ::colourBars) }
+        setContent { PopOutApp(permissions, screens = this, todayAsked, onBars = ::colourBars) }
     }
 
-    /** The clock and the battery have to be readable over the place of the pet; the tab bar is always dark. */
-    private fun colourBars(dark: Boolean) {
-        val top = if (dark) SystemBarStyle.dark(Color.TRANSPARENT) else SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
-        enableEdgeToEdge(statusBarStyle = top, navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT))
+    /** Android's clock and battery, and its buttons below, have to be readable over what pop_OUT has there. */
+    private fun colourBars(darkTop: Boolean, darkBottom: Boolean) {
+        fun over(dark: Boolean) =
+            if (dark) SystemBarStyle.dark(Color.TRANSPARENT) else SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+        enableEdgeToEdge(statusBarStyle = over(darkTop), navigationBarStyle = over(darkBottom))
     }
 
     // There is only one of this activity, so a notification's tap arrives here when it is already open.

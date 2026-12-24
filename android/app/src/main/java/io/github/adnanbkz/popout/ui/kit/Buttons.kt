@@ -86,6 +86,7 @@ fun PixelButton(
             .defaultMinSize(minWidth = 48.dp, minHeight = if (big) 60.dp else 48.dp)
             .focusRing(touch)
             .pixelBox(colours, corners, inset)
+            .ignoresDoubleTaps(text)
             .clickable(touch, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
             .then(if (description != null) Modifier.semantics { contentDescription = description } else Modifier)
             .padding(horizontal = if (big) 20.dp else if (tiny) 12.dp else 16.dp, vertical = 6.dp + inset)
@@ -126,6 +127,7 @@ fun IconButton(
             .defaultMinSize(48.dp, 48.dp)
             .focusRing(touch)
             .pixelBox(colours, Corners.MEDIUM)
+            .ignoresDoubleTaps(name)
             .clickable(touch, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = name }
             .padding(bottom = if (kind == ButtonKind.PLAIN) 0.dp else lip)

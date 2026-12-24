@@ -52,6 +52,7 @@ import io.github.adnanbkz.popout.ui.kit.AskFirst
 import io.github.adnanbkz.popout.ui.kit.BoxColours
 import io.github.adnanbkz.popout.ui.kit.ButtonKind
 import io.github.adnanbkz.popout.ui.kit.Chip
+import io.github.adnanbkz.popout.ui.kit.Corners
 import io.github.adnanbkz.popout.ui.kit.Field
 import io.github.adnanbkz.popout.ui.kit.GROUND
 import io.github.adnanbkz.popout.ui.kit.Hint
@@ -67,6 +68,7 @@ import io.github.adnanbkz.popout.ui.kit.Retro
 import io.github.adnanbkz.popout.ui.kit.Title
 import io.github.adnanbkz.popout.ui.kit.Words
 import io.github.adnanbkz.popout.ui.kit.focusRing
+import io.github.adnanbkz.popout.ui.kit.ignoresDoubleTaps
 import io.github.adnanbkz.popout.ui.kit.pixelBox
 import io.github.adnanbkz.popout.ui.kit.rememberPetActor
 import io.github.adnanbkz.popout.ui.kit.squares
@@ -165,12 +167,14 @@ private fun FaceCell(pet: Pet, facesPerRow: Int, square: Float, chosen: Boolean,
     val touch = remember { MutableInteractionSource() }
     Column(
         Modifier
-            .padding(horizontal = GAP / 2)
+            .padding(horizontal = GAP / 4)
             .focusRing(touch)
-            .pixelBox(if (chosen) BoxColours(fill = palette.well, line = palette.ink) else BoxColours(fill = palette.card))
+            // The longest names are nearly as wide as the box: its corners are small, and below the letters.
+            .pixelBox(if (chosen) BoxColours(fill = palette.well, line = palette.ink) else BoxColours(fill = palette.card), Corners.MEDIUM)
+            .ignoresDoubleTaps(pet.id)
             .clickable(touch, indication = null, role = Role.Button, onClick = onClick)
             .semantics(mergeDescendants = true) { selected = chosen }
-            .padding(vertical = 6.dp),
+            .padding(top = 6.dp, bottom = 9.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         PetFace(pet, facesPerRow, square)

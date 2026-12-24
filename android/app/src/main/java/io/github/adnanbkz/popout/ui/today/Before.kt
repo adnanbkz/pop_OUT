@@ -59,6 +59,7 @@ import io.github.adnanbkz.popout.ui.kit.Retro
 import io.github.adnanbkz.popout.ui.kit.Tick
 import io.github.adnanbkz.popout.ui.kit.Title
 import io.github.adnanbkz.popout.ui.kit.Words
+import io.github.adnanbkz.popout.ui.kit.ignoresDoubleTaps
 import io.github.adnanbkz.popout.ui.kit.tr
 import java.time.LocalDate
 
@@ -185,6 +186,7 @@ private fun TaskRow(task: DayTask, today: LocalDate, actions: AppActions, onChoo
             Modifier
                 .weight(1f)
                 .defaultMinSize(minHeight = 48.dp)
+                .ignoresDoubleTaps(task.id)
                 .clickable(touch, indication = null, enabled = !task.done, role = Role.Button, onClick = onChoose)
                 .padding(horizontal = 6.dp, vertical = 4.dp),
             verticalArrangement = Arrangement.Center

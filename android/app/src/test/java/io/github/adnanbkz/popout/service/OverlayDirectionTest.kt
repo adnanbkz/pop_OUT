@@ -18,6 +18,7 @@ import io.github.adnanbkz.popout.model.PetSize
 import io.github.adnanbkz.popout.ui.kit.Palette
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -28,6 +29,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.shadow.api.Shadow
 import org.robolectric.shadows.ShadowSettings
 import org.robolectric.shadows.ShadowWindowManagerImpl
+import java.time.Duration
 
 /**
  * The floating pet's bubble reads in pop_OUT's own language, not the phone's. Before Android 13 a
@@ -68,7 +70,8 @@ class OverlayDirectionTest {
     )
 
     private fun showPet(lang: Lang, words: PetMessage? = null) {
-        val o = overlay ?: FloatingPetOverlay(context, {}, {}, { _, _ -> }).also { overlay = it }
+        // An answer ends the question, as in the app.
+        val o = overlay ?: FloatingPetOverlay(context, { showPet(lang) }, {}, { _, _ -> }).also { overlay = it }
         o.show(
             FloatingPetOverlay.Look(
                 pet = PetLibrary(context).book.first, size = PetSize.M, x = 0, y = 300, lang = lang,
@@ -120,6 +123,31 @@ class OverlayDirectionTest {
     fun englishChosenInTheAppGivesALeftToRightBubbleOnAnArabicPhone() {
         assertEquals(View.LAYOUT_DIRECTION_RTL, context.resources.configuration.layoutDirection)
         assertReads(nudge(Lang.EN), Lang.EN, View.LAYOUT_DIRECTION_LTR)
+    }
+
+    @Test
+    fun theSecondTapOfADoubleOneOnAnAnswerDoesNotReachTheAppBelow() {
+        // Found on Android 16: the bubble was gone at once, and the second tap pressed what was under it.
+        val root = nudge(Lang.EN)
+        val answer = root.texts().first { it.isClickable }
+        val bubble = answer.parent.parent as View
+        fun size() = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED).let { root.measure(it, it) }
+            .let { root.measuredWidth to root.measuredHeight }
+        val asking = size()
+        answer.performClick()
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(200))
+        assertFalse("it isn't seen any more, and can't be answered again", bubble.isShown)
+        assertEquals("but its place is still the pet's", asking, size())
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(200))
+        assertTrue("then only the pet is left", size().second < asking.second)
+    }
+
+    @Test
+    fun aBubbleThatLeavesByItselfLeavesAtOnce() {
+        val root = nudge(Lang.EN)
+        val bubble = root.texts().first { it.isClickable }.parent.parent as View
+        showPet(Lang.EN)
+        assertEquals(View.GONE, bubble.visibility)
     }
 
     @Test

@@ -482,6 +482,7 @@ object FocusEngine {
             null
         }
         val breakUntil = if (breakEnded) 0L else session.breakUntilElapsedMs
+        val lastSwitch = changes.lastOrNull()?.atWallMs ?: session.lastSwitchWallMs
 
         // Screen off, a clock that ran backwards, or an unwatched gap longer than the idle pause
         // (deep sleep, the app was killed): we can't know what happened, so none of it counts.
@@ -502,6 +503,7 @@ object FocusEngine {
             return TickResult(
                 session = paused.copy(
                     unreadSinceElapsedMs = null,
+                    lastSwitchWallMs = lastSwitch,
                     tracking = tracking,
                     allowOncePkg = paused.allowOncePkg.takeIf { tracking }
                 ),
@@ -593,6 +595,7 @@ object FocusEngine {
             lastTickElapsedMs = windowEnd,
             lastTickWallMs = now.wallMs,
             unreadSinceElapsedMs = null,
+            lastSwitchWallMs = lastSwitch,
             tracking = tracking,
             allowOncePkg = allowOnce,
             currentPkg = pkg,

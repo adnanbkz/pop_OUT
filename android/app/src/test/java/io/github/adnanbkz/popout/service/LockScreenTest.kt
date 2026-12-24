@@ -185,7 +185,7 @@ class LockScreenTest {
         pass(10_000)
         alarm.onAlarmListener!!.onAlarm()
         await { AppRuntime.session.value.breakUntilElapsedMs == 0L }
-        val notice = shadowOf(context.getSystemService(NotificationManager::class.java)).getNotification(FocusSessionService.NOTIF_ID_NUDGE)
+        val notice = shadowOf(context.getSystemService(NotificationManager::class.java)).getNotification(FocusSessionService.NOTIF_ID_NEWS)
         assertEquals("The break is over", notice.extras.getString(Notification.EXTRA_TITLE))
     }
 }

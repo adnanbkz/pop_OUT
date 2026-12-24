@@ -32,6 +32,7 @@ import io.github.adnanbkz.popout.ui.kit.PixelButton
 import io.github.adnanbkz.popout.ui.kit.PixelIcon
 import io.github.adnanbkz.popout.ui.kit.Retro
 import io.github.adnanbkz.popout.ui.kit.Words
+import io.github.adnanbkz.popout.ui.kit.ignoresDoubleTaps
 import io.github.adnanbkz.popout.ui.kit.tr
 import io.github.adnanbkz.popout.ui.today.Answers
 import io.github.adnanbkz.popout.ui.today.answersInApp
@@ -58,6 +59,7 @@ fun SessionStrip(session: FocusSession, preset: Preset, message: PetMessage?, id
             Modifier
                 .fillMaxWidth()
                 .defaultMinSize(minHeight = 52.dp)
+                .ignoresDoubleTaps()
                 .clickable(touch, indication = null, role = Role.Button, onClick = onOpen)
                 .padding(vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -89,6 +91,7 @@ fun FinishedStrip(task: String, onOpen: () -> Unit) {
             .fillMaxWidth()
             .background(Retro.palette.well)
             .defaultMinSize(minHeight = 52.dp)
+            .ignoresDoubleTaps()
             .clickable(touch, indication = null, role = Role.Button, onClick = onOpen)
             .semantics { liveRegion = LiveRegionMode.Polite }
             .padding(horizontal = 16.dp, vertical = 6.dp),
