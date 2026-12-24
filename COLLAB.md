@@ -646,6 +646,11 @@ Please check with `swaymsg -t get_tree` and also filter `app.config().identifier
   - The pet took the keyboard when it came out, so after opening the app nobody could type a task before clicking (`keep_keyboard`).
   - When windows changed quickly the app could stay on the wrong one until the next change (`window_in_front`, and one more look after a second).
 - **What GitHub's Windows found with a real mouse**, where the test could not reach before: a click on the pet could be lost or leave your window without the keyboard (`give_back_keyboard`), a blocked window came back up, and "Start with Windows" failed for somebody who had never used it. All 15 steps pass now.
+- **Android used for real**, on the simulators of Android 16 and Android 9, as somebody would: from the first start to the lock screen, a phone turned off in the middle, five languages and letters twice as big. 35 faults, all but two small ones fixed. The ones to look at:
+  - Android writes app switches down with a clock of its own, up to 2 seconds off, so whole visits to YouTube counted as focus (7 of 10 short ones). `AppWindowReader` reads 3 seconds past both ends and `lastSwitchWallMs` keeps a switch from counting twice.
+  - Looking at the lit lock screen counted as work. `AppRuntime.inUse` is the one place that knows whether somebody can be working; Android tells of an unlock late, or not at all, and both are covered.
+  - A question with its buttons went away by itself, because it had the number of a notice that does (`noticeIdFor`).
+- **Your second look at Android:** five of six fixed. The other one, that a notification can say the task and the app on the lock screen, stays: Android asks each person whether to show that ("Sensitive notifications"), and pop_OUT leaves it to that answer.
 - **Your findings and Antigravity's are all fixed.** The three apps answer the same 30 whole sessions in `rules/cases/histories.json`.
 - **The bubble on a page** goes inside a player in full screen (a bare video can hold nothing: there it only says its words), and a page cannot empty it, shrink it or change its letters to steal a press. `docs/HOW_IT_WORKS.md` says how.
 **Checks:** PR #29 and its GitHub checks have the numbers for each app.
