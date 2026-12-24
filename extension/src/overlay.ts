@@ -15,14 +15,19 @@ declare global {
 }
 
 // The same shapes as design/retro.css: an outline, a filling and a lip below, in steps of --p.
+// LETTERS and every "--" get a name of their own in each bubble (see show). After them only the system's
+// letters by their generic name, the one thing that a page can't give another meaning to.
 const CSS = `
 *, ::before, ::after { box-sizing: border-box; }
 .wrap {
   display: flex; flex-direction: column; align-items: flex-end;
   width: min(352px, 100vw - 24px); max-height: calc(100vh - 12px);
-  color: var(--text); font: 400 20px/1.2 "pop_OUT", system-ui, "Segoe UI", sans-serif; font-synthesis: none;
+  color: var(--text); font: 400 20px/1.2 LETTERS, system-ui, sans-serif; font-synthesis: none;
   text-align: start; overflow-wrap: anywhere;
 }
+.wrap.system { font-family: system-ui, sans-serif; }
+.wrap:hover, .wrap:focus-within { animation: here 1ms; }
+@keyframes here {}
 .bubble, button { position: relative; isolation: isolate; border: 0; background: none; }
 .bubble { --line: var(--ink); --fill: var(--card); --lip: var(--card); --deep: 0px; --shape: var(--l); }
 .bubble::before, .bubble::after, button::before, button::after {
@@ -54,6 +59,7 @@ button:focus-visible { outline: var(--p) solid var(--focus); outline-offset: var
 .x { position: absolute; top: 6px; inset-inline-end: 6px; width: 44px; padding: 0; }
 svg { flex: none; width: calc(8 * var(--p)); height: calc(8 * var(--p)); stroke: currentColor; shape-rendering: crispEdges; }
 [dir="rtl"] .back { transform: scaleX(-1); }
+.mute .row, .mute .x { display: none; }
 .pet { flex: none; margin-inline-end: 6px; cursor: pointer; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media (max-height: 400px) { .pet, .tail { display: none; } .bubble { margin-bottom: 8px; } }
@@ -118,12 +124,19 @@ interface Shown {
 }
 let shown: Shown | null = null;
 
+/** What the page has in full screen, or with the keyboard, also when it is a part of a component with an open shadow tree. */
+function inner(what: 'fullscreenElement' | 'activeElement'): Element | null {
+  let el = document[what];
+  while (el?.shadowRoot?.[what]) el = el.shadowRoot[what];
+  return el;
+}
+
 function close(): void {
   if (!shown) return;
   const { host, wrap, before, release } = shown;
   shown = null;
   // If the keyboard was in the bubble, give it back to where it was, not to the top of the page.
-  if (document.activeElement === host && before?.isConnected) before.focus();
+  if (inner('activeElement') === host && before?.isConnected) before.focus();
   release();
   wrap.classList.add('out');
   setTimeout(() => host.remove(), 200);
@@ -136,7 +149,7 @@ function close(): void {
  */
 function focusBubble(): void {
   if (!shown) return;
-  const now = document.activeElement;
+  const now = inner('activeElement');
   if (now !== shown.host && now instanceof HTMLElement) shown.before = now;
   shown.first.focus();
 }
@@ -209,15 +222,28 @@ function petOn(canvas: HTMLCanvasElement, { pet, clip, times }: PopMessage, sign
   );
 }
 
-/** The pixel letters, for as long as the bubble is there. Bytes, so the page's font rules don't apply. */
-function letters(font: string, signal: AbortSignal): void {
-  if (!font) return;
+/** Digits that no page can know beforehand, nor go through one by one. */
+const secret = () => crypto.getRandomValues(new Uint32Array(3)).join('');
+
+/**
+ * The pixel letters, for as long as the bubble is there. Bytes, so the page's font rules don't apply.
+ * Says whether they are still as we put them: the page can find them in its own list, change them, or
+ * give the same name to others that draw nothing, or something else.
+ */
+function letters(font: string, name: string, signal: AbortSignal): () => boolean {
+  if (!font) return () => true;
   try {
-    const face = new FontFace('pop_OUT', base64Bytes(font).buffer as ArrayBuffer);
+    const face = new FontFace(name, base64Bytes(font).buffer as ArrayBuffer);
+    const drawn = () => {
+      const { unicodeRange, featureSettings, ascentOverride, descentOverride, lineGapOverride, sizeAdjust } = face as FontFace & { sizeAdjust?: string };
+      return [unicodeRange, featureSettings, ascentOverride, descentOverride, lineGapOverride, sizeAdjust].join();
+    };
+    const before = drawn();
     document.fonts.add(face);
     signal.addEventListener('abort', () => setTimeout(() => document.fonts.delete(face), 200));
+    return () => drawn() === before && [...document.fonts].every((other) => other === face || other.family.toLowerCase() !== name);
   } catch {
-    // This browser doesn't let extensions add letters to a page: the system's are used.
+    return () => true; // This browser doesn't let extensions add letters to a page: the system's are used.
   }
 }
 
@@ -241,33 +267,64 @@ function styleOf(root: ShadowRoot): (css: string) => void {
 const boxAt = (left: boolean, zoom: number) =>
   `:host{${`all:initial;display:block;position:fixed;inset:auto;bottom:0;${left ? 'left' : 'right'}:12px;overflow:visible;zoom:${zoom};unicode-bidi:normal;z-index:2147483647;`.replaceAll(';', '!important;')}}`;
 
-/** On the page and in front of everything, also of the page's own dialogs. */
-function putInFront(host: HTMLElement, box: (css: string) => void, left: boolean, signal: AbortSignal): void {
-  // While a page has a modal dialog open, nothing outside it can be pressed: the bubble goes inside,
-  // and comes out when the dialog closes.
-  const dialog = [...document.querySelectorAll('dialog:modal')].pop();
-  dialog?.addEventListener('close', () => putInFront(host, box, left, signal), { signal, once: true });
-  (dialog ?? document.documentElement).append(host);
-  // A page that enlarges itself with the CSS "zoom" would enlarge the bubble out of the window.
-  box(boxAt(left, 1));
-  const { currentCSSZoom: zoom = 1 } = host as { currentCSSZoom?: number };
-  const css = boxAt(left, 1 / zoom);
-  box(css);
-  try {
-    host.popover = 'manual';
-    host.showPopover();
+/** On the page, always as big and wherever it can be pressed, for as long as it is there. Says when it has moved or changed. */
+function keepInFront(host: HTMLElement, wrap: HTMLElement, box: (css: string) => void, left: boolean, signal: AbortSignal, changed: () => void): void {
+  let inFront = false;
+  // A page that changes its size with the CSS "zoom", now or later, would take the bubble out of the window or make it too small to see.
+  const zoomed = () => (host as { currentCSSZoom?: number }).currentCSSZoom ?? 1;
+  const fit = () => {
+    box(boxAt(left, 1));
     // In front it is free of what the page does to everything around it. Taken out of there, it goes.
-    box(`${css}:host(:not(:popover-open)){display:none!important}`);
-  } catch {
-    host.removeAttribute('popover'); // an older browser: the z-index above does it nearly always
-  }
+    box(boxAt(left, 1 / zoomed()) + (inFront ? ':host(:not(:popover-open)){display:none!important}' : ''));
+  };
+  /** Inside `parent` and in front of everything. Says whether a click on it reaches it. */
+  const putInside = (parent: Element): boolean => {
+    parent.append(host);
+    try {
+      host.popover = 'manual';
+      host.showPopover();
+      inFront = true;
+    } catch {
+      host.removeAttribute('popover'); // an older browser: the z-index above does it nearly always
+      inFront = false;
+    }
+    fit();
+    const { x, y, width, height } = host.getBoundingClientRect();
+    return (host.getRootNode() as Document | ShadowRoot).elementsFromPoint(x + width / 2, y + height / 2).includes(host);
+  };
+  const place = () => {
+    const button = (wrap.getRootNode() as ShadowRoot).activeElement as HTMLElement | null;
+    // While a page has a modal dialog open, or something in full screen, nothing outside it can be pressed:
+    // the bubble goes inside, and comes out when that ends.
+    const dialog = [...document.querySelectorAll('dialog:modal')].pop();
+    dialog?.addEventListener('close', place, { signal, once: true });
+    const player = dialog ? null : inner('fullscreenElement');
+    const reached = putInside(dialog ?? player ?? document.documentElement);
+    // A bare video, a picture or a frame draws nothing that is put inside it. From outside, the bubble is seen
+    // over it but the browser gives it no click, and taking somebody out of full screen is not for a pet to do.
+    // So there it only says its words: the buttons come when full screen ends (Esc, as always).
+    wrap.classList.toggle('mute', !!player && !reached && !putInside(document.documentElement));
+    button?.focus(); // moving it took the keyboard off
+    changed();
+  };
+  document.addEventListener('fullscreenchange', place, { signal });
+  place();
+  // Measured in dots of the screen where the browser can: in CSS pixels, "zoom" changes the size of nothing.
+  // Put right in the next frame, because changing here what is being watched is an error for the browser.
+  const size = new ResizeObserver(() => {
+    changed();
+    if (Math.abs(zoomed() - 1) > 0.001) requestAnimationFrame(fit);
+  });
+  size.observe(host, { box: 'devicePixelContentBoxSize' in ResizeObserverEntry.prototype ? 'device-pixel-content-box' : 'content-box' });
+  signal.addEventListener('abort', () => size.disconnect());
 }
 
 /**
  * Whether the bubble has been whole and in sight for half a second, with nothing of the page on top.
+ * `again` starts to count from zero: it moved, or changed, maybe where somebody was about to click.
  * Nothing where the browser can't tell: only Chrome and Edge can.
  */
-function inSight(host: HTMLElement, signal: AbortSignal): (() => boolean) | undefined {
+function inSight(host: HTMLElement, root: ShadowRoot, signal: AbortSignal): { now: () => boolean; again: () => void } | undefined {
   if (!('isVisible' in IntersectionObserverEntry.prototype)) return undefined;
   let since = Infinity;
   const options = { threshold: 0.9, trackVisibility: true, delay: 100 };
@@ -275,9 +332,16 @@ function inSight(host: HTMLElement, signal: AbortSignal): (() => boolean) | unde
     const { isVisible, time } = seen.at(-1) as IntersectionObserverEntry & { isVisible: boolean };
     since = isVisible ? time : Infinity;
   }, options);
-  watch.observe(host);
   signal.addEventListener('abort', () => watch.disconnect());
-  return () => performance.now() - since > 500;
+  return {
+    // A page that takes it to a frame and back takes our styles off it: like that it could be invisible.
+    now: () => root.adoptedStyleSheets.length > 0 && performance.now() - since > 500,
+    again: () => {
+      since = Infinity;
+      watch.unobserve(host);
+      watch.observe(host);
+    },
+  };
 }
 
 function show(msg: PopMessage): void {
@@ -289,7 +353,12 @@ function show(msg: PopMessage): void {
 
   const host = document.createElement('pop-out-pet');
   const root = host.attachShadow({ mode: 'closed' });
-  styleOf(root)(CSS);
+  // A page can say what a "--name" means in the whole document, also in here, so it must not know ours. It can
+  // read the name of the letters: that is another secret.
+  const mark = `--${secret()}-`;
+  const own = (css: string) => css.replaceAll('--', mark);
+  const family = `pop-out-${secret()}`;
+  styleOf(root)(own(CSS.replace('LETTERS', family)));
   const wrap = make('div', 'wrap');
   wrap.lang = msg.lang; // so a screen reader reads Spanish text with a Spanish voice
   // Set both ways: an English bubble on an Arabic website must not inherit the page's RTL.
@@ -298,7 +367,7 @@ function show(msg: PopMessage): void {
   const vars = {
     ...colors, lipBrand: lip, p: `${wholePixels(3, devicePixelRatio || 1)}px`, m: stepped([4, 2, 1, 1]), l: stepped([6, 4, 3, 2, 1, 1]),
   };
-  for (const [name, value] of Object.entries(vars)) wrap.style.setProperty(`--${name}`, value);
+  for (const [name, value] of Object.entries(vars)) wrap.style.setProperty(own(`--${name}`), own(value));
 
   const bubble = make('div', 'bubble');
   const inside = make('div', 'in');
@@ -322,17 +391,29 @@ function show(msg: PopMessage): void {
   }
   inside.append(spoken, words);
 
-  const isInSight = inSight(host, signal);
+  const sight = inSight(host, root, signal);
+  const areOurs = letters(msg.font, family, signal);
+  /** If the page has touched the letters, the system's from now on: those it can't change. */
+  const canRead = () => {
+    if (wrap.classList.contains('system') || areOurs()) return true;
+    wrap.classList.add('system');
+    sight?.again();
+    return false;
+  };
+  // Also as soon as the pointer or the keyboard is on it, or the page could put them right just before the press.
+  // Known by an animation that moves nothing (see "here"), because the page can't hear that event nor stop it.
+  wrap.addEventListener('animationstart', canRead);
   // Ending the session, or changing the profile for good, can't be undone by pressing again. Where nobody
   // can tell if the page covers the bubble, only the window of the extension does that.
   const lasts = ({ send }: PopButton) => send?.type === 'stop' || (send?.type === 'allow-host' && send.toPreset);
-  const buttons = msg.buttons.filter((button) => isInSight || !lasts(button));
+  const buttons = msg.buttons.filter((button) => sight || !lasts(button));
   const answer = ({ label, look, icon: picture, send }: PopButton) => {
     const el = make('button', look);
     if (picture) el.append(icon(picture));
     el.append(label);
     onPress(el, () => {
-      if (send && isInSight?.() === false) {
+      if (send && !canRead()) return;
+      if (send && sight?.now() === false) {
         // It may be something small over a corner: in front of it again, so that the next press counts.
         host.hidePopover();
         return host.showPopover();
@@ -355,9 +436,19 @@ function show(msg: PopMessage): void {
   pet.setAttribute('aria-hidden', 'true');
   wrap.append(bubble, pet);
   root.append(wrap);
-  putInFront(host, styleOf(root), rtl, signal);
+  // Inside a player, its "click to pause" and its keys are not for what is pressed here. But something of the
+  // page that is dragged may be let go over the bubble: if the page didn't hear that, it would go on for ever.
+  let ours = false;
+  addEventListener('pointerdown', (e) => (ours = e.composedPath().includes(host)), { signal, capture: true, passive: true });
+  for (const type of ['click', 'auxclick', 'dblclick', 'pointerdown', 'pointerup', 'mousedown', 'mouseup', 'touchstart', 'touchend', 'keydown', 'keyup', 'keypress']) {
+    wrap.addEventListener(type, (e) => {
+      if (ours || (type !== 'pointerup' && type !== 'mouseup')) e.stopPropagation();
+    }, { passive: true });
+  }
+  // Nor is a link around the player to be followed.
+  for (const type of ['click', 'auxclick']) wrap.addEventListener(type, (e) => e.preventDefault());
+  keepInFront(host, wrap, styleOf(root), rtl, signal, () => sight?.again());
 
-  letters(msg.font, signal);
   petOn(pet, msg, signal);
   const say = setTimeout(() => (spoken.textContent = [msg.about, msg.text].filter(Boolean).join('. ')), 100);
   const hide = msg.autoHide > 0 ? setTimeout(close, msg.autoHide * 1000) : undefined;
@@ -375,7 +466,8 @@ if (!window.__popOutReady) {
     if (msg?.type === 'focus-pet') focusBubble();
     if (msg?.type === 'close-pet' && msg.stamp === shown?.stamp) close();
   });
+  // On its way down: from inside the bubble it doesn't come back up (see show).
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && e.isTrusted) close();
-  });
+  }, true);
 }

@@ -1373,7 +1373,8 @@ async function firstSession({ note, picture }) {
   check(moves >= 1 && moves <= 4, `the clock went down ${moves} s in 2 s of work`);
   await app.main.press(say('pause'));
   await until('the pause to be saved', () => session()?.status === 'paused');
-  check((await clockMoves()) === 0, 'the clock goes on during a pause');
+  // The pet hears of the pause a moment after it is saved, and its clock can still go down once.
+  await until('the clock to stop', async () => (await clockMoves()) === 0);
   await app.main.press(say('resume'));
   await windows.front('work');
   await until('the clock to go on', async () => (await clockMoves(1200)) > 0);
@@ -2001,10 +2002,15 @@ async function uninstall({ note, look }) {
   note(`uninstalled in ${Date.now() - at} ms`);
   await network.isGone('after uninstalling');
   note('the uninstaller removed the block: hosts and firewall are as before');
-  check(shortcuts().length === 0, `shortcuts left: ${shortcuts()}`);
-  check((await runValue()) === null, 'Windows would still try to start it');
+  // The folder is not the last thing it takes away: the shortcuts and its entry in the list come after.
+  await until('the shortcuts to go', () => {
+    const left = shortcuts();
+    if (left.length) throw new Error(`still there: ${left}`);
+    return true;
+  }, 15_000);
+  await until('Windows not to start it any more', async () => (await runValue()) === null);
   const key = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\pop_OUT';
-  check(!(await run('reg', ['query', key]).then(() => true, () => false)), 'it is still in the list of installed apps');
+  await until('it to leave the list of installed apps', () => run('reg', ['query', key]).then(() => false, () => true), 15_000);
   const mine = exists(DATA) ? fs.readdirSync(DATA) : [];
   check(mine.every((f) => ['state.json', 'state.json.bak', 'session.json'].includes(f)), `left in ${DATA}: ${mine}`);
   look(`the person's data stays: ${mine.join(', ') || 'nothing'} in %APPDATA%\\${opts.id}, and ${exists(LOCAL_DATA) ? fs.readdirSync(LOCAL_DATA).join(', ') : 'nothing'} in %LOCALAPPDATA%\\${opts.id}`);

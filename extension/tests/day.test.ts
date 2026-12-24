@@ -172,6 +172,27 @@ test('cleaning what is old never takes away a session that ends at the same time
   assert.equal(fake.log.writes, writes, 'with nothing to clean, nothing is written');
 });
 
+// Its id holds its name, and the policy says that deleting it takes it from the tasks.
+test('a profile deleted during a session does not come back on the task when the session ends', async () => {
+  const { defaultSettings } = await loadSource<typeof import('../src/shared/clean.ts')>('src/shared/clean.ts');
+  for (const end of ['stop', 'finish', 'goal']) {
+    const fake = await bootBackground({ url: GITHUB });
+    const settings = defaultSettings();
+    const secret = { ...settings.presets.find((p) => p.id === 'project')!, id: 'secret-client-x1', name: 'Secret client' };
+    await fake.saveSettings({ ...settings, presets: [...settings.presets, secret] });
+    await fake.send({ type: 'start', presetId: secret.id, task: 'Essay', goalMin: 10 });
+    await fake.advance(5 * MIN);
+    await fake.saveSettings(settings);
+    await fake.send({ type: 'forget-profile', id: secret.id });
+    await fake.advance(MIN);
+    if (end === 'goal') await fake.advance(5 * MIN);
+    else await fake.send({ type: end });
+    const [task] = tasksOf(fake);
+    assert.equal(task.focusedMs, (end === 'goal' ? 10 : 6) * MIN, `${end}: the minutes are there`);
+    assert.doesNotMatch(JSON.stringify(fake.store.tasks), /secret/, end);
+  }
+});
+
 test('only the background writes the tasks and the diary', () => {
   const src = fileURLToPath(new URL('../src/', import.meta.url));
   const pages = readdirSync(src, { recursive: true, encoding: 'utf8' }).filter((f) => /^(popup|options|ui).*\.ts$/.test(f));

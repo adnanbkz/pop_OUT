@@ -40,8 +40,16 @@ test('the script drawn into web pages carries no UI text, in any language', asyn
   // A budget, so a big import into this script is noticed. Raise it on purpose if needed.
   // It was 8,000 until the bubble got its pixel shapes, three icons and the player of the new pets. All that a
   // pop-up brings to a page still went down: from 84 KB (script and Pip's picture) to about 60.
-  // 500 more when a page that tries to disguise the bubble had to be kept out.
-  assert.ok(js.length < 13_000, `overlay.js is ${js.length} bytes`);
+  // 500 more when a page that tries to disguise the bubble had to be kept out, 600 to go in and out of full
+  // screen with the page, and 1,100 so that a page can't change its colours, its letters or its size either.
+  assert.ok(js.length < 14_700, `overlay.js is ${js.length} bytes`);
+});
+
+// Chinese and Arabic are not in our letters: with "Segoe UI" in the list, a page could draw them as it liked.
+test('after its own letters it only asks for the system ones, which no page can replace', async () => {
+  const js = await overlayBundle();
+  const fonts = [...js.matchAll(/font(?:-family)?: ([^;]+);/g)].map((m) => m[1]);
+  assert.deepEqual(fonts, ['400 20px/1.2 LETTERS, system-ui, sans-serif', 'system-ui, sans-serif', 'inherit']);
 });
 
 test('the script reads no file, page or stored data: all it shows comes in the message', async () => {

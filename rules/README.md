@@ -86,7 +86,7 @@ say which window or which site was in front, only what it was for the task:
 
 - Every time is in seconds from `start`, which is a date in milliseconds.
 - `settings` are only the ones that change; the others are in `shared.settings`: 30 seconds before the first
-  reminder, 2 minutes between reminders, away after 5 minutes, normal tone.
+  reminder, 2 minutes between reminders, away after 5 minutes (or half the session, if that is less), normal tone.
 - `moments` say from when something is in front, until the next one: `work`; `distracts` (it is on the list
   of what distracts); `neither` (on neither list, in a profile that asks about it); `neutral` (it is not work
   and nobody is told off: a new tab, the desktop, the home screen); `nobody` (the same thing in front and
@@ -97,6 +97,9 @@ say which window or which site was in front, only what it was for the task:
 - `browser` is there when a browser can't do exactly that, with the reason in `why`: how many seconds
   `early` or `late` it may be, and how many seconds of `focus` may differ. Another app that can't either
   gets a field of its own, with its reason. Without one, the answer is that and no other.
+- Android can't tell that nobody is there: it only says when the screen goes off, and that depends on a setting of the
+  phone. So it doesn't have the rule of half the session, and a session shorter than that setting can reach its goal
+  with nobody there. What a phone with a screen of five minutes lives instead is in `SharedHistoriesTest.kt`.
 
 To answer them, an app puts something of its own for each word, moves its clock from one moment to the next,
 ringing its alarms on the way, and compares. `play` in `run-cases.mjs` does it with the library, and `live` in

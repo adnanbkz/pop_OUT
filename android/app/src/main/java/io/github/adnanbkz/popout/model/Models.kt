@@ -252,6 +252,11 @@ data class FocusSession(
     val focusCarryMs: Int = 0,
     val lastTickElapsedMs: Long = 0L,
     val lastTickWallMs: Long = 0L,
+    /**
+     * The clock moved on without looking at the app switches since this moment (the screen came on), so
+     * the next check still has to. Only in memory, never saved.
+     */
+    val unreadSinceElapsedMs: Long? = null,
     /** Android's boot counter when the session was saved; tells an app restart from a phone reboot. */
     val bootCount: Int = -1,
     /** False when pop_OUT can't see which app is open (no Usage Access): the session is a plain timer. */
@@ -291,6 +296,9 @@ data class FocusSession(
 
     /** Paused until the person says otherwise. */
     val isPaused: Boolean get() = breakUntilElapsedMs == OPEN_PAUSE
+
+    /** The app switches from here on are still to be read. */
+    val readFromElapsedMs: Long get() = unreadSinceElapsedMs ?: lastTickElapsedMs
 
     val leftSec: Int get() = (durationSec - focusedSec).coerceAtLeast(0)
 

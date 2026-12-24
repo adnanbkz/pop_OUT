@@ -28,7 +28,7 @@ import org.robolectric.annotation.Config
 import java.io.File
 import java.time.LocalDate
 
-/** Diary → "Delete my diary", checked on the real files in the app's storage. */
+/** Diary → "Delete my diary", and a deleted profile, checked on the real files in the app's storage. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class HistoryDeletionTest {
@@ -137,5 +137,40 @@ class HistoryDeletionTest {
         val onDisk = LocalStore(context).load()
         assertTrue(onDisk.stats.isEmpty())
         assertEquals("Essay", onDisk.runningSession?.task)
+    }
+
+    private fun await(what: String, done: () -> Boolean) {
+        val deadline = System.currentTimeMillis() + 5_000
+        while (!done() && System.currentTimeMillis() < deadline) {
+            shadowOf(Looper.getMainLooper()).idle()
+            Thread.sleep(5)
+        }
+        assertTrue(what, done())
+    }
+
+    @Test
+    fun theProfileOfASessionStaysUntilItEndsAndThenLeavesNoName() {
+        AppRuntime.ensureInit(context)
+        val secret = AppRuntime.createPreset("Secret client")
+        fun isThere() = secret in AppRuntime.state.value.presets
+        AppRuntime.startFocusSession(context, "Essay", 25)
+        AppRuntime.deletePreset(secret.id)
+        assertTrue("the session is using it", isThere())
+        AppRuntime.stopFocusSession(context)
+        // Its end is on its way, and is written with the profile still there.
+        AppRuntime.deletePreset(secret.id)
+        assertTrue(isThere())
+        await("ended") { !AppRuntime.session.value.active }
+
+        AppRuntime.deletePreset(secret.id)
+        assertFalse(isThere())
+        await("saved") { LocalStore(context).load().presets.none { it.id == secret.id } }
+        val onDisk = LocalStore(context).load()
+        assertEquals("the task and the summary are still there", listOf("Essay", "Essay"), listOf(onDisk.tasks.single().text, onDisk.lastSessionSummary?.task))
+        assertFalse("Secret" in File(context.filesDir, "popout_state_v1.json").readText())
+
+        // "A bit more" of that session goes on with a profile there is.
+        AppRuntime.carryOnFor(context, 10)
+        assertTrue(AppRuntime.session.value.presetId in AppRuntime.state.value.presets.map { it.id })
     }
 }

@@ -19,9 +19,9 @@ internal class AppWindow(
     /** The ones without an icon of their own (see FocusEngine.classifyPackage). */
     val helpers: Set<String>
 ) {
-    /** Only switches after [session]'s last check; earlier ones were already counted. */
+    /** Only the switches [session] hasn't read yet; earlier ones were already counted. */
     fun changesSince(session: FocusSession): List<ForegroundChange> {
-        val fromWall = now.wallMs - (now.elapsedMs - session.lastTickElapsedMs).coerceAtLeast(0L)
+        val fromWall = now.wallMs - (now.elapsedMs - session.readFromElapsedMs).coerceAtLeast(0L)
         return changes.filter { it.atWallMs >= fromWall }
     }
 }
@@ -46,9 +46,9 @@ internal class AppWindowReader {
     suspend fun read(context: Context, session: FocusSession, settings: Settings, clock: () -> TimePoint): AppWindow =
         withContext(Dispatchers.IO) {
             val now = clock()
-            // Map the last check onto the wall clock through the monotonic clock, so a changed
+            // Map the last reading onto the wall clock through the monotonic clock, so a changed
             // phone clock can't make us read the wrong stretch of events.
-            val sinceMs = (now.elapsedMs - session.lastTickElapsedMs).coerceAtLeast(0L)
+            val sinceMs = (now.elapsedMs - session.readFromElapsedMs).coerceAtLeast(0L)
             // Longer than this is a break or a gap: only the app in front matters before it.
             val recentMs = (settings.idlePauseSec + 60) * 1_000L
             val changes = if (allowed) {

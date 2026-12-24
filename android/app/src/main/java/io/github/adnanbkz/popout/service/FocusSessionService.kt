@@ -34,6 +34,9 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
+private fun Context.isScreenInteractive(): Boolean =
+    (getSystemService(Context.POWER_SERVICE) as? PowerManager)?.isInteractive ?: true
+
 /**
  * Event & deadline-driven foreground focus service:
  * - Listens to ACTION_SCREEN_OFF / ACTION_SCREEN_ON / ACTION_USER_PRESENT. On screen off it banks
@@ -263,11 +266,6 @@ class FocusSessionService : LifecycleService() {
         receiverRegistered = false
     }
 
-    private fun isScreenInteractive(): Boolean {
-        val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
-        return pm?.isInteractive ?: true
-    }
-
     private fun startForegroundCompat(notification: Notification) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             startForeground(
@@ -318,20 +316,10 @@ class FocusSessionService : LifecycleService() {
 
     /** The parts of a tick that need a Service: notifications and bringing pop_OUT to the front. */
     private fun handleServiceEffects(effects: List<TickEffect>) {
-        if (effects.isEmpty()) return
-        val petEnabled = AppRuntime.petMayComeOut
-        val canDrawOverlays = PermissionsHelper.hasOverlayPermission(this)
-        // The pet is hidden behind the lock screen.
-        val screenOn = isScreenInteractive() &&
-            (getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager)?.isKeyguardLocked != true
         for (effect in effects) {
-            val actions = NudgeRouting.actionsFor(
-                effect, petEnabled, canDrawOverlays, screenOn, appInFront = AppRuntime.appInFront
-            )
+            val actions = actionsFor(this, effect)
             if (ServiceAction.BRING_TO_FRONT in actions) bringPopOutToFront()
-            if (ServiceAction.NOTIFY in actions) {
-                AppRuntime.messageFor(effect)?.let { postNotice(effect, it) }
-            }
+            if (ServiceAction.NOTIFY in actions) asked = postNotice(this, effect) ?: asked
         }
     }
 
@@ -409,22 +397,6 @@ class FocusSessionService : LifecycleService() {
         clearNudgeNotice(this)
     }
 
-    private fun postNotice(effect: TickEffect, message: PetMessage) {
-        if (!PermissionsHelper.hasNotificationPermission(this)) return
-        asked = message
-        val notice = SessionNotification.reminder(
-            context = this,
-            effect = effect,
-            message = message,
-            session = AppRuntime.session.value,
-            lang = AppRuntime.state.value.settings.lang,
-            profile = AppRuntime.profileName(),
-            wayBack = AppRuntime.wayBack(this)
-        )
-        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        nm.notify(noticeIdFor(effect), notice)
-    }
-
     companion object {
         const val ACTION_START = "io.github.adnanbkz.popout.session.START"
         const val ACTION_STOP = "io.github.adnanbkz.popout.session.STOP"
@@ -450,6 +422,46 @@ class FocusSessionService : LifecycleService() {
         /** The end of a session keeps its own notice; every other notice is a nudge. */
         internal fun noticeIdFor(effect: TickEffect): Int =
             if (effect is TickEffect.SessionCompleted) NOTIF_ID_DONE else NOTIF_ID_NUDGE
+
+        /** What [effect] needs besides the pet, with the phone as it is now. */
+        private fun actionsFor(context: Context, effect: TickEffect): Set<ServiceAction> {
+            val keyguard = context.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
+            return NudgeRouting.actionsFor(
+                effect,
+                petEnabled = AppRuntime.petMayComeOut,
+                canDrawOverlays = PermissionsHelper.hasOverlayPermission(context),
+                // The pet is hidden behind the lock screen.
+                screenOn = context.isScreenInteractive() && keyguard?.isKeyguardLocked != true,
+                appInFront = AppRuntime.appInFront
+            )
+        }
+
+        /** Says [effect] in a notification, and gives back what it says; null if nothing was posted. */
+        private fun postNotice(context: Context, effect: TickEffect): PetMessage? {
+            if (!PermissionsHelper.hasNotificationPermission(context)) return null
+            val message = AppRuntime.messageFor(effect) ?: return null
+            val notice = SessionNotification.reminder(
+                context = context,
+                effect = effect,
+                message = message,
+                session = AppRuntime.session.value,
+                lang = AppRuntime.state.value.settings.lang,
+                profile = AppRuntime.profileName(),
+                wayBack = AppRuntime.wayBack(context)
+            )
+            val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            nm.notify(noticeIdFor(effect), notice)
+            return message
+        }
+
+        /**
+         * The goal can also be reached by a step that isn't one of the checks here, because each one counts
+         * the last seconds first: the screen going off, a break, "I'm stopping". The end is told then too.
+         */
+        internal fun announceEnd(context: Context, effects: List<TickEffect>) {
+            val end = effects.firstOrNull { it is TickEffect.SessionCompleted } ?: return
+            if (ServiceAction.NOTIFY in actionsFor(context, end)) postNotice(context, end)
+        }
 
         /**
          * Removes the nudge or App Shield notice ("YouTube, 40 s off task"). It only makes sense while the

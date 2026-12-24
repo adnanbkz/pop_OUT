@@ -211,6 +211,18 @@
   {"fn":"evaluateTick","args":[{"$":"s"},{"$":"normal"},{"$":"code","with":{"idleSeconds":60}},1798020900000],"has":{"events":[]},"keep":{"s":"session"}},
   {"fn":"evaluateTick","args":[{"$":"s"},{"$":"normal"},{"$":"code","with":{"idleSeconds":59}},1798020900000],"has":{"events":[{"kind":"pauseReminder","task":"a task","minutes":15}],"session":{"status":"paused","pauseReminded":true}},"keep":{"s":"session"}}
  ]},
+ {"name":"away after the minutes chosen, or half the session if that is less, and never before one minute","zone":"Europe/Madrid","calls":[
+  {"fn":"idleThresholdMs","args":[{"goalMin":25},{"idleMinutes":5}],"want":300000},
+  {"fn":"idleThresholdMs","args":[{"goalMin":10},{"idleMinutes":5}],"want":300000},
+  {"fn":"idleThresholdMs","args":[{"goalMin":9},{"idleMinutes":5}],"want":270000},
+  {"fn":"idleThresholdMs","args":[{"goalMin":5},{"idleMinutes":5}],"want":150000},
+  {"fn":"idleThresholdMs","args":[{"goalMin":5},{"idleMinutes":2}],"want":120000},
+  {"fn":"idleThresholdMs","args":[{"goalMin":2},{"idleMinutes":5}],"want":60000},
+  {"fn":"idleThresholdMs","args":[{"goalMin":1},{"idleMinutes":5}],"want":60000},
+  {"fn":"idleThresholdMs","args":[{"goalMin":60},{"idleMinutes":60}],"want":1800000},
+  {"fn":"idleThresholdMs","args":[{"goalMin":600},{"idleMinutes":60}],"want":3600000},
+  {"fn":"idleThresholdMs","args":[{"goalMin":25},{"idleMinutes":0}],"want":60000}
+ ]},
  {"name":"soft: twice at most, and it always asks","zone":"Europe/Madrid","calls":[
   {"fn":"createSession","args":["p","a task",50,1798020000000,{"$":"preset"}],"keep":{"s":""}},
   {"fn":"evaluateTick","args":[{"$":"s"},{"$":"soft"},{"$":"youtube"},1798020000000],"has":{"events":[]},"keep":{"s":"session"}},

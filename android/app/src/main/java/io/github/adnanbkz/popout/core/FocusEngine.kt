@@ -253,12 +253,14 @@ object FocusEngine {
     /**
      * The screen was off (or we otherwise couldn't watch): start counting again from [now] without
      * crediting the time in between. A real absence also ends the detour; switching the screen off
-     * and on doesn't, or it would be a way to dodge the nudges.
+     * and on doesn't, or it would be a way to dodge the nudges. The app switches in between are left for
+     * the next check: an app opened from the lock screen comes to the front before Android says "unlocked".
      */
     fun pauseForGap(session: FocusSession, now: TimePoint): FocusSession =
         if (!session.active) session else session.copy(
             lastTickElapsedMs = now.elapsedMs,
             lastTickWallMs = now.wallMs,
+            unreadSinceElapsedMs = session.readFromElapsedMs,
             focusCarryMs = 0,
             offTaskSinceElapsedMs = null,
             detour = if (now.elapsedMs - session.lastTickElapsedMs in 0L until AWAY_MS) session.detour else Detour(),
@@ -435,7 +437,8 @@ object FocusEngine {
      *
      * The time since the last tick is split at every app switch in [changes] (from Android's usage
      * events), and only the parts that [earnsCredit] are credited. So checking less
-     * often doesn't make the timer less accurate. Without [changes], [foregroundPkg] is taken as the
+     * often doesn't make the timer less accurate. A switch from before the last tick (see [pauseForGap])
+     * only says which app was in front when the window began. Without [changes], [foregroundPkg] is taken as the
      * app in front for the whole window.
      *
      * [tracking] false means pop_OUT can't see apps (no Usage Access): every screen-on second counts
@@ -495,6 +498,7 @@ object FocusEngine {
             }
             return TickResult(
                 session = paused.copy(
+                    unreadSinceElapsedMs = null,
                     tracking = tracking,
                     allowOncePkg = paused.allowOncePkg.takeIf { tracking }
                 ),
@@ -585,6 +589,7 @@ object FocusEngine {
             untrackedSec = session.untrackedSec + if (tracking) 0 else creditSec,
             lastTickElapsedMs = windowEnd,
             lastTickWallMs = now.wallMs,
+            unreadSinceElapsedMs = null,
             tracking = tracking,
             allowOncePkg = allowOnce,
             currentPkg = pkg,
