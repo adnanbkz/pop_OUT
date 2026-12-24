@@ -499,7 +499,9 @@ export function syncTray(force = false): void {
     const left = live.goalMin * 60_000 - liveFocusedMs(live, now, state.settings.idleMinutes);
     tip = `pop_OUT · ${tr('trayLeft', { min: Math.max(0, Math.ceil(left / 60_000)) })} · ${tr(statusWords(live))}`;
   }
-  void updateTrayState(tip, lang(), paused, live !== null, nudgeInWindow() !== null, recent, state.settings.hotkeys);
+  // The system draws the tray's menu, and an old one could show the marks of Arabic (isolate) as boxes.
+  const plain = (text: string) => text.replace(/[\u2068\u2069]/g, '');
+  void updateTrayState(plain(tip), lang(), paused, live !== null, nudgeInWindow() !== null, recent.map(plain), state.settings.hotkeys);
 }
 
 /** Combinations the system refused the last time (another app has them). */

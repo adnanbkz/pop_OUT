@@ -158,3 +158,21 @@ test('the person\'s own kind words are said as they wrote them', () => {
   assert.equal(own(['  Ship it today!  ']), 'Ship it today!');
   assert.equal(own(['']).length > 1, true, 'an empty one is not one');
 });
+
+test('who stops before the first minute is not told about 0 minutes, nor about minutes nobody counted', () => {
+  for (const lang of LANGS) {
+    for (const voice of VOICE_NAMES) {
+      for (const vars of [{ focusedMin: 0 }, {}]) {
+        for (const at of [0, 0.4, 0.9]) assert.doesNotMatch(pickLine(lang, voice, 'stopped', vars, () => at), /\d|\{|^$/, `${lang}.${voice}`);
+      }
+    }
+    const said = [0, 0.4, 0.9].map((at) => pickLine(lang, 'sunny', 'stopped', { focusedMin: 12 }, () => at));
+    assert.ok(said.some((line) => line.includes('12')), `${lang}: with minutes, they count`);
+  }
+});
+
+test('in Arabic a name keeps its own direction inside the sentence', () => {
+  const { text } = react(nudge({ target: 'YouTube' }), 'ar', {}, () => 0);
+  assert.ok(text.includes('\u2068YouTube\u2069'), JSON.stringify(text));
+  assert.ok(!react(nudge(), 'en', {}, () => 0).text.includes('\u2068'));
+});

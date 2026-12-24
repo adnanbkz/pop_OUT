@@ -94,7 +94,7 @@ export const fr: Record<Key, string> = {
   endDone: '« {task} », c’est fait',
   endStopped: 'C’est tout pour l’instant',
   endSaved: '{min} dans ton journal.',
-  endTooShort: 'C’était moins d’une minute, il n’y a rien à enregistrer.',
+  endTooShort: 'Moins d’une minute, cette fois.',
   endOk: 'D’accord',
   endShort: 'Essayer juste 10 min',
 

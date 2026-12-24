@@ -1,5 +1,5 @@
 // Before a session: the list of the day, and the one thing to do now.
-import { h, icon, iconButton } from '../../../windows/src/ui/dom.ts';
+import { h, icon, iconButton, typedNumber } from '../../../windows/src/ui/dom.ts';
 import { presetLabel } from '../shared/i18n';
 import { dayKey } from '../shared/stats';
 import { setNote } from '../shared/storage';
@@ -87,7 +87,7 @@ function minutesDial(): HTMLElement {
     maxLength: 3,
     'aria-label': tr('minutesLabel'),
     'data-k': 'minutes',
-    onchange: () => set(Number(input.value)),
+    onchange: () => set(typedNumber(input.value)),
     onfocus: () => input.select(),
     onkeydown: (e: KeyboardEvent) => {
       if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;

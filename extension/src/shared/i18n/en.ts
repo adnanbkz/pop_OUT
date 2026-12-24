@@ -75,7 +75,7 @@ export const en = {
   endDone: '“{task}” is done',
   endStopped: 'That’s it for now',
   endSaved: '{min} saved in your diary.',
-  endTooShort: 'It was less than a minute, so there is nothing to save.',
+  endTooShort: 'Less than a minute this time.',
   endOk: 'OK',
   endShort: 'Try just 10 min',
 

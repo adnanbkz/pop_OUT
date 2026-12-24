@@ -72,7 +72,9 @@ export function pickLine(
   vars: object = {},
   rand: () => number = Math.random,
 ): string {
-  const list = lines.all?.[pool] ?? lines[voice ?? 'sunny']?.[pool] ?? lines.sunny?.[pool] ?? [];
+  const all = lines.all?.[pool] ?? lines[voice ?? 'sunny']?.[pool] ?? lines.sunny?.[pool] ?? [];
+  // Before the first minute there is nothing to count: "those 0 min are yours" would sound like mockery.
+  const list = (vars as { focusedMin?: number }).focusedMin ? all : all.filter((line) => !line.includes('{focusedMin}'));
   if (!list.length) return '';
   const at = Math.min(list.length - 1, Math.floor(rand() * list.length));
   const line = list[at] === last ? list[(at + 1) % list.length] : list[at];

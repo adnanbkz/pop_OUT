@@ -48,3 +48,16 @@ test('with nothing new to offer, the minutes wait: ten changes of window are not
   }
   assert.equal(asked('update_tray').length, before);
 });
+
+test('in Arabic the page marks where a name begins and ends; the tray gets it without marks', async (t) => {
+  const state = {
+    ...defaultState({ lang: 'ar', blockMode: 'nudge', motivationIntervalMin: 0 }), historyFormat: 2 as const, metMofle: true,
+    recentTasks: [{ task: 'Report', presetId: 'project', goalMin: 25 }],
+  };
+  const page = await openPage(t, { now: NOW, state });
+  await page.startSession({ task: 'Report', presetId: 'project', goalMin: 25 });
+  assert.match(page.text('#view'), /\u2068/);
+  const sent = JSON.stringify(asked('update_tray'));
+  assert.ok(sent.includes('Report'), sent);
+  assert.doesNotMatch(sent, /[\u2066-\u2069]/);
+});

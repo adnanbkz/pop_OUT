@@ -82,7 +82,7 @@ function doneToday(): HTMLElement {
               'li',
               {},
               icon(t.status === 'done' ? 'check' : 'clock'),
-              h('span.grow.cut', { title: t.text }, t.text),
+              h('span.grow.cut', { title: t.text, dir: 'auto' }, t.text),
               spent(t) > 0 && h('span.muted', {}, minutes(spent(t))),
             ),
           ),

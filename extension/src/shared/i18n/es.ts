@@ -76,7 +76,7 @@ export const es: Record<Key, string> = {
   endDone: '«{task}», hecha',
   endStopped: 'Hasta aquí por ahora',
   endSaved: '{min} guardados en tu diario.',
-  endTooShort: 'Ha sido menos de un minuto, así que no hay nada que guardar.',
+  endTooShort: 'Esta vez ha sido menos de un minuto.',
   endOk: 'Vale',
   endShort: 'Probar solo 10 min',
 

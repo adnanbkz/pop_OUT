@@ -21,10 +21,16 @@ export const DICT: Record<Lang, Record<Key, string>> = { en, zh, es, ar, fr };
 /** Arabic is written from right to left. */
 export const isRtl = (lang: Lang) => lang === 'ar';
 
+/**
+ * A name or a number inside a sentence. In Arabic it goes between invisible marks: without them "YouTube" drags the
+ * number next to it along, and turns a line that begins with it around.
+ */
+export const isolate = (lang: Lang, value: string | number): string => (isRtl(lang) ? `\u2068${value}\u2069` : String(value));
+
 export function t(lang: Lang, key: Key, vars?: Record<string, string | number>): string {
   const base = DICT[lang]?.[key] ?? en[key];
   if (!vars) return base;
-  return base.replace(/\{(\w+)\}/g, (_, k: string) => String(vars[k] ?? ''));
+  return base.replace(/\{(\w+)\}/g, (_, k: string) => isolate(lang, vars[k] ?? ''));
 }
 
 /** Minutes on screen: "45 min", "1 h 5 min", "2 h". */

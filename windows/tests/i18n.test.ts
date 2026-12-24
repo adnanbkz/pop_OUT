@@ -112,7 +112,8 @@ test('a problem with a picture is told in the language of the app', () => {
   const size = new PetImportError('badSize', { w: 100, h: 50, ew: 1024, eh: 1280, cols: 4, rows: 5 });
   assert.equal(importErrorText('en', size), 'The picture is 100×50. It has to be 1024×1280, with 4 columns and 5 rows.');
   for (const lang of LANGS) {
-    assert.match(importErrorText(lang, size), /100×50[\s\S]*1024×1280/);
+    // In Arabic, marks that are not seen keep the width before the height.
+    assert.match(importErrorText(lang, size).replace(/[\u2068\u2069]/g, ''), lang === 'ar' ? /\u2066100×50[\s\S]*\u20661024×1280/ : /100×50[\s\S]*1024×1280/);
     assert.equal(importErrorText(lang, new PetImportError('unreadable')), t(lang, 'importUnreadable'));
     assert.equal(importErrorText(lang, new SyntaxError('Unexpected token')), t(lang, 'importBadManifest'), 'a pet.json that is not JSON');
   }

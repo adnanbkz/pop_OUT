@@ -62,7 +62,7 @@ function list(preset: Preset, side: Side): HTMLElement {
               'li',
               {},
               icon(KIND_ICON[item.kind]),
-              h('span.grow.cut', { title: fullName(item.entry, item.label) }, item.label),
+              h('span.grow.cut', { title: fullName(item.entry, item.label), dir: 'auto' }, item.label),
               h(
                 'button',
                 {
@@ -266,7 +266,7 @@ function drawProfiles(): void {
               drawProfiles();
             },
           },
-          h('b.cut', {}, p.name),
+          h('b.cut', { dir: 'auto' }, p.name),
           h('span.small.muted', {}, count(p)),
         ),
       ),
@@ -283,7 +283,7 @@ function drawProfiles(): void {
         : h(
             'div.row',
             {},
-            h('h1.grow', {}, preset.name),
+            h('h1.grow', { dir: 'auto' }, preset.name),
             iconButton('pencil', tr('profileRename'), () => {
               renaming = true;
               drawProfiles();

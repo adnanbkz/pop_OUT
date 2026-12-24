@@ -99,7 +99,7 @@ function info(pet: Pet): HTMLElement {
   return h(
     'section.pet-info',
     {},
-    h('div', {}, h('h1', {}, pet.name), h('p.muted', {}, pet.species?.[lang()] ?? tr('petMine'))),
+    h('div', {}, h('h1', { dir: 'auto' }, pet.name), h('p.muted', {}, pet.species?.[lang()] ?? tr('petMine'))),
     pet.bio && h('p', {}, pet.bio[lang()]),
     h(
       'div.row.wrap',
@@ -145,7 +145,7 @@ function shelf(): HTMLElement {
               },
             },
             face(pet),
-            h('span.cut', {}, pet.name),
+            h('span.cut', { dir: 'auto' }, pet.name),
           ),
         ),
       ),
