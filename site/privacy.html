@@ -105,13 +105,13 @@
 </li>
 <li><strong>Keeps,</strong> in your user folder (<code>%APPDATA%\io.github.adnanbkz.popout</code>):
 <ul>
-<li>settings, presets, pets (imported pictures included) and your last five tasks (the name you typed, the preset and the length), so the task box can suggest them and the tray can start the last three again;
+<li>settings, profiles, pets (imported pictures included) and your last five tasks (the name you typed, the profile and the length), so the task box can suggest them and the tray can start the last three again;
 </li>
 <li>your list of the day: each task as you typed it, its day, whether it is done, the focus minutes and sessions it took, and the profile and length last used with it. A finished task is deleted by itself after 7 days; one still to do stays until you finish it or take it off the list;
 </li>
 <li>daily focus statistics: minutes, finished sessions, nudges, and how many times something pulled you away. A detour is counted under the app's program name (for example Discord), a well-known site (for example YouTube) or an entry from your own lists. Any other web page counts as &quot;Other websites&quot;, and other Store apps as &quot;Other apps&quot;. pop_OUT never saves window and tab titles (a crash report of WebView2 can hold one, see below);
 </li>
-<li>the session in progress, in its own file (<code>session.json</code>): task, preset, goal, time, the detour counts above, the apps and well-known sites you allowed for that session, and a timeline of statuses and their lengths. This lets a crash, a restart or an update resume it;
+<li>the session in progress, in its own file (<code>session.json</code>): task, profile, goal, time, the detour counts above, the apps and well-known sites you allowed for that session, and a timeline of statuses and their lengths. This lets a crash, a restart or an update resume it;
 </li>
 <li>a copy of the main file (<code>state.json</code>, everything above except the session) as it was before the last save (<code>state.json.bak</code>; right after one of the deletions below, a copy of the new file instead) and, if the main file is ever damaged, that file kept aside (<code>state.corrupt-….json</code>) instead of overwritten;
 </li>
