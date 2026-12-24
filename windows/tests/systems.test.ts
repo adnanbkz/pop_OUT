@@ -164,6 +164,17 @@ test('Linux that sees everything: like Windows, without the network block', asyn
   assert.equal(asked('apply_os_shield').length, 0, 'and nobody is asked for administrator rights');
 });
 
+test('the menu of the browser never opens, except to cut and paste', async () => {
+  await on(LINUX);
+  const pressed = (inside: string) => {
+    let stopped = false;
+    happens('contextmenu', { target: { closest: (what: string) => (what === inside ? {} : null) }, preventDefault: () => (stopped = true) });
+    return stopped;
+  };
+  assert.ok(pressed('button'), '"Reload" and "Print" are not for an app');
+  assert.ok(!pressed('input'), 'here one can paste');
+});
+
 test('macOS: the buttons on its side, its key names, and a browser is one app', async () => {
   await on(MACOS);
   assert.equal(body.querySelector('#bar')!.children[0], el('winx')!.parent, 'first in the bar');

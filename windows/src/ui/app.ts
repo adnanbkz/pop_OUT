@@ -257,6 +257,10 @@ function listen(): void {
       void setCompact(!app.compact);
     }
   });
+  document.addEventListener('contextmenu', (e) => {
+    // The browser's menu ("Back", "Reload", "Print"...) has no place in an app. It stays where one can paste.
+    if (!(e.target as Element).closest('input')) e.preventDefault();
+  });
   window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => {
     if (app.state.settings.theme !== 'auto') return;
     draw();

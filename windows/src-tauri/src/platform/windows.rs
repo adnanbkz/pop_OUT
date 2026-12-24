@@ -80,9 +80,20 @@ pub fn forget_crashes(app_id: &str) {
     let Some(data) = own_browser_data(folder("WEBVIEW2_USER_DATA_FOLDER"), folder("LOCALAPPDATA"), app_id) else {
         return;
     };
-    let crashes = data.join("EBWebView").join("Crashpad");
-    for folder in ["reports", "attachments"] {
-        crate::storage::empty_folder(&crashes.join(folder));
+    empty_crashes(&data.join("EBWebView"));
+}
+
+/// What `browser` really is may be anywhere: somebody can have moved it to another disk. But a folder
+/// inside that only points to another one has somebody else's files.
+fn empty_crashes(browser: &Path) {
+    let Ok(browser) = browser.canonicalize() else {
+        return;
+    };
+    for name in ["reports", "attachments"] {
+        let folder = browser.join("Crashpad").join(name);
+        if folder.canonicalize().is_ok_and(|real| real == folder) {
+            crate::storage::empty_folder(&folder);
+        }
     }
 }
 
@@ -213,6 +224,28 @@ mod tests {
         for not_ours in [&dir, &other, &ours.join("..").join(format!("{id}.other")), &dir.join("not there").join(id)] {
             assert_eq!(of(Some(not_ours.clone())), None, "{not_ours:?}");
         }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_folder_that_points_to_another_one_is_not_emptied() {
+        let dir = std::env::temp_dir().join(format!("pop_out_crashes_{}", std::process::id()));
+        let (kept, crashpad) = (dir.join("photos"), dir.join("EBWebView").join("Crashpad"));
+        for folder in [&kept, &crashpad.join("attachments")] {
+            std::fs::create_dir_all(folder).unwrap();
+            std::fs::write(folder.join("one"), "a task").unwrap();
+        }
+        let points_to = |link: &Path, folder: &Path| {
+            let made = std::process::Command::new("cmd").args(["/C", "mklink", "/J"]).args([link, folder]).output().unwrap();
+            assert!(made.status.success(), "{made:?}");
+        };
+        points_to(&crashpad.join("reports"), &kept);
+        // The whole folder of the browser can live somewhere else: what is inside is still its own.
+        let moved = dir.join("moved");
+        points_to(&moved, &dir.join("EBWebView"));
+        empty_crashes(&moved);
+        assert!(kept.join("one").exists(), "somebody else's");
+        assert!(!crashpad.join("attachments").join("one").exists(), "its own");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

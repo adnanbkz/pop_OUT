@@ -322,7 +322,7 @@ Add-Type -Namespace Real -Name Mouse -MemberDefinition @'
 [DllImport("user32.dll")] public static extern void mouse_event(uint flags, int x, int y, uint data, IntPtr extra);
 '@
 $do.mouse = { param($q)
-  $down, $up = if ($q.right) { 8, 16 } else { 2, 4 }
+  $down, $up = switch ($q.button) { right { 8, 16 } middle { 32, 64 } default { 2, 4 } }
   [void][Real.Mouse]::SetCursorPos($q.x, $q.y); Start-Sleep -Milliseconds 120
   [Real.Mouse]::mouse_event(1, 1, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 60
   $under = [Desk]::Under($q.x, $q.y); $before = [Desk]::Front()
@@ -887,19 +887,18 @@ async function onScreen(page, { x, y }) {
  * Windows knows nothing of a click made through DevTools, so there the window is put in front first, as a
  * press with the mouse does. Returns a function that tells what is known about it, for when nothing comes of it.
  */
-async function click(page, at, { right = false, twice = false } = {}) {
+async function click(page, at, { button = 'left', twice = false } = {}) {
   const { x, y, hwnd } = await onScreen(page, at);
   await page.run(() => void (window.touched = []));
   let where = 'it was made through DevTools';
   if (CI) {
-    const { under, before, held } = await desk.one('mouse', { x, y, right, twice });
+    const { under, before, held } = await desk.one('mouse', { x, y, button, twice });
     where = `at ${x},${y} was ${whose(under)}, in front was ${whose(before)}, and with the button down ${whose(held)}`;
   } else {
-    const button = right ? 'right' : 'left';
     for (const clickCount of twice ? [1, 2] : [1]) {
       check(await desk.one('pressed', { hwnd }), 'inconclusive: Windows did not let this test put the window in front, as a press does');
       for (const kind of ['mouseMoved', 'mousePressed', 'mouseReleased']) {
-        await page.send('Input.dispatchMouseEvent', { type: kind, ...at, button, buttons: right ? 2 : 1, clickCount });
+        await page.send('Input.dispatchMouseEvent', { type: kind, ...at, button, buttons: { left: 1, right: 2, middle: 4 }[button], clickCount });
       }
     }
   }
@@ -1201,7 +1200,7 @@ const bubble = () =>
 
 /** Right click on the pet: the words of its menu. */
 async function openMenu() {
-  const story = await click(app.pet, await petMiddle(), { right: true });
+  const story = await click(app.pet, await petMiddle(), { button: 'right' });
   return proves(story, "the pet's menu", () =>
     app.pet.run(() => {
       const menu = document.getElementById('menu');
@@ -1595,6 +1594,8 @@ async function putAway({ note, picture }) {
   await begin('Smoke test: put away');
   await windows.front('work');
   await counting();
+  const place = ({ x, y, width, height }) => `${x},${y}, ${width} x ${height}`;
+  const was = place(await windows.state('youTube'));
   // More than once, because it does not go wrong every time.
   for (let i = 0; i < 3; i++) await windows.putAway();
   const said = await until('the pet to say so', bubble);
@@ -1606,6 +1607,9 @@ async function putAway({ note, picture }) {
   await counting();
   await sleep(1500);
   check(await windows.isFront('youTube'), 'YouTube was minimized again although it is for the task');
+  // Put away while it was still coming up, it could keep "off the screen" as its place: open, and nowhere to be seen.
+  const now = place(await windows.state('youTube'));
+  check(now === was, `YouTube was at ${was}, and came back at ${now}`);
 }
 
 async function petMenu({ note, picture }) {
@@ -1632,21 +1636,27 @@ async function petMenu({ note, picture }) {
   // Only a real drag puts the pet in front, and that is only tried on GitHub.
   if (CI) await keyboardBack(() => 'The pet was dragged with the mouse', before);
   await keyboardBack(await click(app.pet, await petMiddle()), before);
+  await keyboardBack(await click(app.pet, await petMiddle(), { button: 'middle' }), before);
   await openMenu();
   const escape = { key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 };
   for (const type of ['keyDown', 'keyUp']) await app.pet.send('Input.dispatchKeyEvent', { type, ...escape });
   await until('Escape to close the menu', () => app.pet.run(() => document.getElementById('menu').hidden));
   await keyboardBack(() => 'Escape closed the menu of the pet', before);
-  note('the keyboard goes back after a click on the pet, and after closing its menu with Escape');
+  note('the keyboard goes back after a click on the pet, also with the middle button, and after closing its menu with Escape');
 
-  const words = await openMenu();
+  const choices = await openMenu();
   const expected = ['petMenuOpen', 'petMenuMotivate', 'petMenuReset', 'petMenuHide'].map((k) => say(k));
-  check(words.join() === expected.join(), `its menu has: ${words.join(' | ')}`);
+  check(choices.join() === expected.join(), `its menu has: ${choices.join(' | ')}`);
   await picture('menu');
   await answerPet(say('petMenuMotivate'), { before });
   const said = await until('something nice', bubble);
   note(`something nice: "${said.words}"`);
   check(said.whole, 'the bubble does not fit in its window');
+  const words = await app.pet.run(() => {
+    const r = document.querySelector('#bubble .words').getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  });
+  await keyboardBack(await click(app.pet, words, { button: 'right' }), before);
   await until('the pet to be quiet again', async () => (await bubble()) === null, 20_000);
 
   await chooseInMenu('petMenuHide');
@@ -1967,6 +1977,8 @@ async function notifications({ note, look, picture }) {
   await counting();
   const setting = CI ? await desk.one('toastSetting', { app: opts.id }).catch((e) => e.message) : 'unknown';
   if (CI) note(`Windows says notifications for pop_OUT are: ${setting}`);
+  // pop_OUT looks again a second after each change of window. Past that, only the news itself can tell it.
+  await sleep(1500);
   const since = Date.now();
   await windows.front('youTube');
   const asked = (tag) => app.calls.filter((c) => c.command === 'show_toast' && c.at >= since && c.args.tag === tag && c.answer !== undefined);

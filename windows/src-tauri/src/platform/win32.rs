@@ -56,8 +56,8 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DispatchMessageW, EnumWindows, GetForegroundWindow, GetSystemMetrics,
     GetMessageW, GetWindowPlacement, GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId, IsIconic,
     IsWindow, IsWindowVisible, KillTimer, PostMessageW, PostThreadMessageW, RegisterClassW,
-    SetForegroundWindow, SetTimer, SetWindowPlacement, ShowWindow, TranslateMessage, EVENT_OBJECT_LOCATIONCHANGE,
-    EVENT_OBJECT_NAMECHANGE, EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_MOVESIZEEND, MSG, OBJID_CURSOR,
+    SetForegroundWindow, SetTimer, SetWindowPlacement, ShowWindow, ShowWindowAsync, TranslateMessage,
+    EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_NAMECHANGE, EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_MOVESIZEEND, MSG, OBJID_CURSOR,
     OBJID_WINDOW, PBT_APMRESUMEAUTOMATIC, PBT_APMSUSPEND, SM_SHUTTINGDOWN, SW_HIDE, SW_MINIMIZE, SW_RESTORE,
     WINDOWPLACEMENT, WINEVENT_OUTOFCONTEXT, WINEVENT_SKIPOWNPROCESS, WM_APP, WM_CLOSE, WM_DISPLAYCHANGE, WM_HOTKEY,
     WM_POWERBROADCAST, WM_QUERYENDSESSION, WM_TIMER, WM_WTSSESSION_CHANGE, WNDCLASSW,
@@ -370,11 +370,13 @@ pub fn return_to_work() -> &'static str {
     went
 }
 
-/// Makes sure that a window which was told to go down did. One that was still on its way up (somebody
-/// had just pressed its button in the taskbar) can end open but far off the screen, where nobody finds
-/// it. Told again when it has finished, it goes down well. Only three looks, in half a second: too
-/// soon for anybody to have opened it again.
-fn stay_minimized(hwnd: HWND) {
+/// Puts a window away. It is asked in the window's own queue, and not done over its head: one that is on
+/// its way up (somebody has just pressed its button in the taskbar) finishes that first. Minimized in the
+/// middle, a browser stayed open but far off the screen, and Windows kept that as its place for good.
+/// Then it is looked at three times, in half a second, too soon for anybody to have opened it again: what
+/// is still up is asked once more.
+fn put_away(hwnd: HWND) {
+    unsafe { ShowWindowAsync(hwnd, SW_MINIMIZE) };
     let (window, pid) = (hwnd as isize, window_pid(hwnd));
     thread::Builder::new()
         .name("pop-out-put-away".into())
@@ -387,7 +389,7 @@ fn stay_minimized(hwnd: HWND) {
                 }
                 unsafe {
                     if IsIconic(hwnd) == 0 {
-                        ShowWindow(hwnd, SW_MINIMIZE);
+                        ShowWindowAsync(hwnd, SW_MINIMIZE);
                     }
                 }
             }
@@ -415,10 +417,8 @@ pub fn enforce_window_shield(expected_process: &str, close_app: bool) -> bool {
         if close_app {
             PostMessageW(fg, WM_CLOSE, 0, 0);
         } else {
-            ShowWindow(fg, SW_MINIMIZE);
-            stay_minimized(fg);
+            put_away(fg);
         }
-
     }
     if let Some(work) = last_work_window().filter(|work| *work != fg) {
         bring_to_front(work);
