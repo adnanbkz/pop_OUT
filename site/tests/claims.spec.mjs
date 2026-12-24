@@ -121,3 +121,28 @@ test('the first screen explains the idea, in every language (SIT-08)', async ({ 
     await expect(page.locator('#privacy a[data-i18n="proofCode"]')).toHaveAttribute('href', 'https://github.com/adnanbkz/pop_OUT');
   }
 });
+
+// The policy tells everything twice, in English and in Spanish. These are the words of each one.
+const POLICY = readFileSync(join(REPO_ROOT, 'docs/PRIVACY.md'), 'utf8').split(/^---$/m).map((text) => text.split('\n'));
+const [EN, ES] = POLICY;
+
+test('wherever the policy says window titles are not kept, it names the one exception, in both languages', () => {
+  // Windows only: when WebView2 crashes, it leaves a copy of some of its memory on the disk.
+  const said = [
+    { lines: EN, titles: /window (and tab )?titles?/i, notKept: /doesn't keep|only in memory|isn't saved|never save[ds]?/i, exception: /crash report/ },
+    { lines: ES, titles: /títulos? de (la |su |una )?ventanas?|títulos de ventanas/i, notKept: /no guarda|solo en memoria|no se guarda|nunca (se )?guardan?/i, exception: /informe de fallos/ },
+  ];
+  for (const { lines, titles, notKept, exception } of said) {
+    const promises = lines.filter((line) => titles.test(line) && notKept.test(line));
+    // The short version, the app in front, the list of open apps and the statistics.
+    expect(promises.length).toBeGreaterThanOrEqual(4);
+    expect(promises.filter((line) => !exception.test(line))).toEqual([]);
+  }
+});
+
+test('the policy tells what Windows itself sends when the app stops working, in both languages', () => {
+  // That report is Windows' own, not WebView2's, and the app does nothing about it. The memory goes only with that setting.
+  const system = (lines, title) => lines.find((line) => line.startsWith(`- **${title}.**`));
+  expect(system(EN, 'Your system')).toMatch(/Windows can send Microsoft its own error report.*optional diagnostic data/);
+  expect(system(ES, 'Tu sistema')).toMatch(/Windows puede enviar a Microsoft su propio informe de errores.*datos de diagnóstico opcionales/);
+});

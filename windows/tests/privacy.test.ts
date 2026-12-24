@@ -138,7 +138,8 @@ const parseCsp = (csp: string): Record<string, string[]> =>
 /**
  * How WebView2, which draws the windows, is started. It is a whole Edge, and left alone it goes online
  * by itself: on its first start it asks Microsoft for its settings, with a number that identifies it, a
- * minute after each start it looks for new parts of itself, and it looks for a proxy in the local network.
+ * minute after each start it looks for new parts of itself, it looks for a proxy in the local network, and
+ * when a part of it crashes it sends Microsoft a report, with a copy of some of that part's memory.
  */
 const WEBVIEW_ARGS = [
   // Tauri's own two, repeated because custom options replace them. This one turns off SmartScreen's online checks.
@@ -149,6 +150,9 @@ const WEBVIEW_ARGS = [
   '--no-proxy-server',
   // And whatever is left finds nobody: no name leads to an address. The app's own pages do not need one.
   '--host-resolver-rules="MAP * ~NOTFOUND"',
+  // Its crash reporter is another program, that none of the above reaches. This is what Microsoft's own option
+  // for it (IsCustomCrashReportingEnabled, which Tauri has no setting for) puts here: a report stays on this computer.
+  '--edge-webview-disable-crash-reporting=1',
 ].join(' ');
 
 /** What tauri.conf.json opens up beyond today's settings. */

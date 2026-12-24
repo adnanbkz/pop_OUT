@@ -26,7 +26,7 @@ import { createInterface } from 'node:readline';
 import { parseArgs, promisify } from 'node:util';
 import { inflateSync } from 'node:zlib';
 import { t } from '../../src/shared/i18n.ts';
-import { readNetLog, readWindowsLog } from './witnesses.mjs';
+import { readNetLog, readWindowsLog, socketOwner } from './witnesses.mjs';
 
 const REAL_ID = 'io.github.adnanbkz.popout';
 const RUN_KEY = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run';
@@ -262,6 +262,8 @@ $do = @{
   moveTo = { param($q) [Desk]::MoveTo([long]$q.hwnd, $q.x, $q.y) }
   stir = { [Desk]::Stir() }
   path = { param($q) (Get-Process -Id $q.pid -ErrorAction SilentlyContinue).Path }
+  who = { param($q) Get-CimInstance Win32_Process -Filter "ProcessId=$($q.pid)" | ForEach-Object {
+      @{ file = $_.ExecutablePath; options = $_.CommandLine } } }
   browserOptions = { param($q) (Get-CimInstance Win32_Process -Filter "ParentProcessId=$($q.pid) and Name='$($q.child)'").CommandLine }
   usage = { param($q) Get-Process -Id @($q.pids) -ErrorAction SilentlyContinue | ForEach-Object {
       @{ pid = $_.Id; cpuMs = $_.TotalProcessorTime.TotalMilliseconds; bytes = $_.PrivateMemorySize64 } } }
@@ -1139,20 +1141,21 @@ const sockets = {
   owners: new Map(),
   seen: new Map(),
   looks: 0,
-  /** Looks at every open socket about once a second while the app runs. */
+  /** Looks at every open socket about once a second, also while the app is closed: its WebView2 ends after it. */
   watch() {
     let busy = false;
     this.timer = setInterval(async () => {
-      if (busy || !app.running()) return;
+      if (busy || !app.starts.length) return;
       busy = true;
       await this.look().catch(() => {});
       busy = false;
     }, 800);
   },
   async look() {
-    const root = app.pid;
-    for (const pid of await desk.all('family', { pid: root, child: WEBVIEW })) {
-      this.owners.set(pid, pid === root ? 'the app' : 'WebView2');
+    for (const root of app.running() ? [app.pid] : app.family) {
+      for (const pid of await desk.all('family', { pid: root, child: WEBVIEW })) {
+        this.owners.set(pid, pid === app.pid ? 'the app' : 'WebView2');
+      }
     }
     const { stdout } = await run('netstat', ['-ano']);
     this.looks++;
@@ -1161,13 +1164,27 @@ const sockets = {
       const owner = this.owners.get(Number(rest.at(-1)));
       // This test's own way in is a local port that WebView2 opens because we asked it to.
       if (!owner || !/^(TCP|UDP)$/.test(kind) || here === `127.0.0.1:${app.port}`) continue;
-      const what = `${owner} ${kind} ${here.replace(/:\d+$/, ':*')} -> ${there}`;
+      const way = `${kind} ${here.replace(/:\d+$/, ':*')} -> ${there}`;
+      const what = `${owner} ${way}`;
       if (this.seen.has(what)) continue;
-      const after = Math.round((Date.now() - app.since) / 1000);
-      this.seen.set(what, { owner, here, there, after });
-      log(`    socket: ${what}, ${after} s after the app started`);
+      const [at, pid] = [Date.now(), Number(rest.at(-1))];
+      const after = Math.round((at - app.since) / 1000);
+      this.seen.set(what, { owner, line: what, here, there, at, after });
+      if (isLocal(here) && isLocal(there)) continue;
+      // Which part of WebView2 it is says what it was for. And the number can be somebody else's by now.
+      const [is] = await desk.all('who', { pid });
+      const whom = socketOwner(is, owner, EXE, BROWSER_DATA);
+      if (!whom) {
+        this.owners.delete(pid);
+        this.seen.delete(what);
+        continue;
+      }
+      this.seen.get(what).line = `${whom} ${way}`;
+      log(`    socket: ${whom} ${way}, ${after} s after the app started`);
     }
   },
+  /** What went outside since a moment. Without UDP, where Windows cannot tell whether anything was sent. */
+  outside: (since) => [...sockets.seen.values()].filter((s) => s.at >= since && s.line.includes(' TCP ') && !isLocal(s.there)).map((s) => s.line),
 };
 
 /**
@@ -1659,6 +1676,46 @@ async function killed({ note }) {
   await stop();
 }
 
+/** How long to look after a crash. Without the option for it, the crash reporter called Microsoft 0.2 s after one. */
+const AFTER_CRASH_MS = 10_000;
+
+/**
+ * A page crashes, and then the whole browser. Left alone, WebView2 sends Microsoft a report of each, with a copy
+ * of some of its memory: what the person typed and the title of their window can be there. The options that close
+ * the browser's network do not reach its crash reporter, so there is one more, and here it has to work.
+ */
+async function webViewCrash({ note }) {
+  await firstStartLongEnough();
+  const [options = ''] = await desk.all('browserOptions', { pid: app.pid, child: WEBVIEW });
+  const quiet = options.includes('--edge-webview-disable-crash-reporting=1');
+  // On a person's computer, a report that got out would be about them. On GitHub's, better to see it go.
+  check(CI || quiet, 'WebView2 was started without the option that keeps its crash reports here, so it was not made to crash');
+  const folder = path.join(BROWSER_DATA, 'EBWebView', 'Crashpad', 'reports');
+  const reports = () => (exists(folder) ? fs.readdirSync(folder).length : 0);
+  const before = reports();
+  const { webSocketDebuggerUrl } = await (await fetch(`http://127.0.0.1:${app.port}/json/version`)).json();
+
+  const at = Date.now();
+  try {
+    // Neither is ever answered: whoever had to do it is gone.
+    app.main.send('Page.crash').catch(() => {});
+    await until('the report of the page that crashed', () => reports() > before);
+    const browser = new WebSocket(webSocketDebuggerUrl);
+    browser.onopen = () => browser.send(JSON.stringify({ id: 1, method: 'Browser.crash' }));
+    await until('the report of the browser that crashed', () => reports() > before + 1);
+    // Counted from here: on a slow computer, the two reports can take most of that time to appear.
+    const both = Date.now();
+    while (Date.now() - both < AFTER_CRASH_MS) await sockets.look();
+  } finally {
+    // Closed whatever happens: there is no page left to ask anything, and the next steps need a new one.
+    app.main = app.pet = null;
+    await app.kill();
+  }
+  const told = sockets.outside(at);
+  check(told.length === 0, `after the crash: ${told.join(' / ')}`);
+  note(`${reports() - before} crash reports, kept in the folder of WebView2, and nobody was told in ${AFTER_CRASH_MS / 1000} s`);
+}
+
 async function notifications({ note, look, picture }) {
   await shortestGrace();
   await toggle('deskPet', false);
@@ -1962,9 +2019,10 @@ async function internet({ note }) {
     await tidy();
     await quit();
   }
-  await app.browserGone();
-
   const wrong = [];
+  // One that stays open is one more thing to tell, not a reason to keep quiet about the rest.
+  await app.browserGone().catch((e) => wrong.push(e.message));
+
   const silent = new Set();
   let [own, whole] = [0, 0];
   if (!first.newFolder) wrong.push('the first start did not have a new WebView2 folder, and that is when it asks for most');
@@ -1988,7 +2046,7 @@ async function internet({ note }) {
   // A UDP "connection" is only a note that Windows takes; the browser's log says whether anything was sent.
   const isSilent = (udp, address) => udp && silent.has(address);
   check(sockets.looks > 0, 'nobody looked at the open sockets');
-  for (const [line, { owner, here, there, after }] of sockets.seen) {
+  for (const { owner, line, here, there, after } of sockets.seen.values()) {
     if (owner === 'WebView2' && ((isLocal(here) && isLocal(there)) || isSilent(line.includes(' UDP '), there))) continue;
     wrong.push(`a socket of ${line} (${after} s after it started)`);
   }
@@ -2119,6 +2177,7 @@ try {
   await step('small', 'The small window', smallWindow);
   await step('tray', 'Next to the clock, and a second copy', secondCopy);
   await step('crash', 'Killed in the middle of a session', killed, { limit: 150 });
+  await step('report', 'WebView2 crashes, and nobody is told', webViewCrash, { limit: 120 });
   await step('toast', 'Windows notifications while the pet is hidden', notifications, { limit: 180 });
   await step('quit', 'Quitting, and starting as at sign-in', quitAndSignIn, { limit: 150 });
   if (real) {

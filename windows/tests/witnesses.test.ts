@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readNetLog, readWindowsLog } from './smoke/witnesses.mjs';
+import { readNetLog, readWindowsLog, socketOwner } from './smoke/witnesses.mjs';
 
 // The real log of a browser has thousands of lines like these. The numbers of the kinds change with each version.
 const KINDS = ['URL_REQUEST_START_JOB', 'CORS_REQUEST', 'HOST_RESOLVER_MANAGER_REQUEST', 'HOST_RESOLVER_MANAGER_JOB', 'HOST_RESOLVER_SYSTEM_TASK', 'DNS_TRANSACTION', 'TCP_CONNECT_ATTEMPT', 'UDP_CONNECT', 'UDP_BYTES_SENT'];
@@ -99,4 +99,21 @@ test("in the log of Windows, the app is followed through everything it starts, a
 test('a log of Windows about other programs says nothing about the app', () => {
   const seen = readWindowsLog(connected(100, 'other.exe', '5.6.7.8', 443), EXE, [9222]);
   assert.deepEqual([seen.events, seen.starts, seen.heard.size, seen.found.length], [1, 0, 0, 0]);
+});
+
+test('an open socket is only blamed on the app if its owner is still the app, or its own WebView2', () => {
+  const folder = 'C:\\Users\\somebody\\AppData\\Local\\Temp\\pop-out-smoke-work-1\\webview';
+  const part = (options: string) => ({ file: `C:\\Edge\\${WEBVIEW}`, options: `"C:\\Edge\\${WEBVIEW}" ${options}` });
+  const owner = (is: object | undefined, was = 'WebView2') => socketOwner(is, was, EXE, folder);
+  assert.equal(owner({ file: EXE.toUpperCase(), options: EXE }, 'the app'), 'the app');
+  assert.equal(owner(part(`--embedded-browser-webview=1 --user-data-dir="${folder}\\EBWebView" --lang=es`)), 'WebView2 (browser)');
+  // The one that nobody expected: its folder comes without quotes.
+  assert.equal(owner(part(`--type=crashpad-handler --user-data-dir=${folder}\\EBWebView /prefetch:4`)), 'WebView2 (crashpad-handler)');
+  assert.equal(owner(part(`--type=utility --utility-sub-type=network.mojom.NetworkService --user-data-dir="${folder}\\EBWebView"`)), 'WebView2 (utility network.mojom.NetworkService)');
+  // Windows gave the number to somebody else: another app's WebView2, or any other program.
+  assert.equal(owner(part('--type=utility --user-data-dir="C:\\Users\\somebody\\AppData\\Local\\Other\\EBWebView"')), null);
+  assert.equal(owner({ file: 'C:\\Other\\other.exe', options: `other.exe ${folder}\\EBWebView` }), null);
+  assert.equal(owner({ file: 'C:\\Other\\other.exe', options: null }, 'the app'), null);
+  // Nobody to ask is no proof that it was somebody else.
+  assert.equal(owner(undefined), 'WebView2 (it has ended)');
 });
