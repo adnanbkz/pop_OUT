@@ -6,10 +6,11 @@ use crate::lifecycle::request_graceful_exit;
 use crate::notify::{known_buttons, Notice};
 use crate::overlay::OverlayState;
 use popout_macos::{Event, Front, Shortcut, WentBack};
+use std::ffi::c_void;
 use std::path::Path;
 use std::sync::Mutex;
 use tauri::menu::{MenuBuilder, MenuItemBuilder, SubmenuBuilder};
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Config, Manager, WebviewWindowBuilder};
 
 /// The rules know Windows' lock screen: neither work nor a detour, so the clock stops.
 const LOCK_SCREEN: &str = "lockapp.exe";
@@ -49,6 +50,11 @@ fn sees(apps: bool) -> Sees {
 /// hides it, as on Windows: the pet and the icon in the menu bar stay.
 pub fn set_up(app: &AppHandle, dir: Option<&Path>) {
     popout_macos::keep_the_clock_on_time();
+    if let Err(e) = open_the_pet(app) {
+        eprintln!("pop_OUT: could not open the window of the pet: {e}");
+        // It stays in the main window, or it would speak where nobody can hear it.
+        super::pet_failed();
+    }
     float_the_pet(app);
     let quitting = app.clone();
     popout_macos::watch_quit(move || request_graceful_exit(&quitting));
@@ -56,6 +62,35 @@ pub fn set_up(app: &AppHandle, dir: Option<&Path>) {
         // Tauri's own menu stays, in English.
         eprintln!("pop_OUT: could not set the menu: {e}");
     }
+}
+
+/// Tauri would open the window of the pet with a process of its own, and at the start the two could wait
+/// for each other for ever (see `page_beside`). Opened here, it shares the one of the main window.
+pub fn leave_the_pet_to_us(config: &mut Config) {
+    for window in &mut config.app.windows {
+        window.create = window.label != "overlay";
+    }
+}
+
+fn open_the_pet(app: &AppHandle) -> tauri::Result<()> {
+    let Some(config) = app.config().app.windows.iter().find(|window| window.label == "overlay") else {
+        return Ok(());
+    };
+    let mut pet = WebviewWindowBuilder::from_config(app, config)?;
+    let (tell, told) = std::sync::mpsc::channel();
+    if let Some(main) = app.get_webview_window("main") {
+        // On the main thread, where this runs, the answer comes at once.
+        let _ = main.with_webview(move |page| {
+            let _ = tell.send(page.inner() as usize);
+        });
+    }
+    if let Ok(page) = told.try_recv() {
+        // SAFETY: Tauri has just given it as the page of the main window, which is not closed before the app.
+        if let Some(beside) = unsafe { popout_macos::page_beside(page as *mut c_void) } {
+            pet = pet.with_webview_configuration(beside);
+        }
+    }
+    pet.build().map(drop)
 }
 
 fn float_the_pet(app: &AppHandle) {

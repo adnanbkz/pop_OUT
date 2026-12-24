@@ -70,6 +70,15 @@ objc2-user-notifications = { version = "0.3", default-features = false, features
   "UNUserNotificationCenter",
 ] }
 
+objc2-web-kit = { version = "0.3", default-features = false, features = [
+  "std",
+  "objc2-app-kit",
+  "WKProcessPool",
+  "WKWebView",
+  "WKWebViewConfiguration",
+  "WKWebsiteDataStore",
+] }
+
 # The names are tested against the rules that will read them, on any system.
 [dev-dependencies]
 popout-core = { path = "../popout-core" }

@@ -2605,6 +2605,7 @@ dependencies = [
  "objc2-core-graphics",
  "objc2-foundation",
  "objc2-user-notifications",
+ "objc2-web-kit",
 ]
 
 [[package]]

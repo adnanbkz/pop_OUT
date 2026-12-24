@@ -207,6 +207,15 @@ pub fn prepare() {
     system::prepare();
 }
 
+/// Which windows of tauri.conf.json Tauri opens by itself: all of them, except the pet's on a Mac (see
+/// macos.rs).
+pub fn choose_windows(config: &mut tauri::Config) {
+    #[cfg(target_os = "macos")]
+    system::leave_the_pet_to_us(config);
+    #[cfg(not(target_os = "macos"))]
+    let _ = config;
+}
+
 /// What can be done here, now. Cheap: it is asked each time a window is closed.
 pub fn info() -> PlatformInfo {
     let pet_failed = PET_FAILED.load(Ordering::Relaxed);

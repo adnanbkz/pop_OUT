@@ -408,7 +408,8 @@ fn main() {
         std::process::exit(code);
     }
     platform::prepare();
-    let context = tauri::generate_context!();
+    let mut context = tauri::generate_context!();
+    platform::choose_windows(context.config_mut());
     // Before WebView2 opens, which may be writing there later.
     platform::forget_crashes(&context.config().identifier);
     let comeback = revive::Comeback::read();

@@ -156,6 +156,8 @@ export function bytes(command: string, args: string[], { env = process.env as En
 
 /** Sends a signal (0 only asks) to a program, or to a whole group (-pid). False if it is not there. */
 export function signal(pid: number, name: NodeJS.Signals | 0): boolean {
+  // To 0 it would go to this very program and to whoever started it.
+  if (!pid) return false;
   try {
     return process.kill(pid, name);
   } catch {
