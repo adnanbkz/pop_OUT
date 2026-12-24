@@ -280,6 +280,7 @@ const savePosition = debounce(() => persist(), 500);
 /** What can be done here, as the system says it now. */
 function canDo(info: PlatformInfo | null): void {
   const late = info?.hotkeys && !can().hotkeys;
+  if (info?.petFailed && !can().petFailed) app.notice = { key: 'petFailed' };
   setPlatform(info);
   // Until now this desktop could have none.
   if (late && app.state.settings.hotkeys !== 'off') void applyHotkeys();
@@ -287,7 +288,6 @@ function canDo(info: PlatformInfo | null): void {
 
 async function listenToSystem(): Promise<void> {
   await onPlatformChanged((info) => {
-    if (info.petFailed && !can().petFailed) app.notice = { key: 'petFailed' };
     canDo(info);
     draw();
     syncPet(true);
@@ -393,6 +393,8 @@ async function init(): Promise<void> {
   app.state = withCurrentPets(loaded.state, book.pets.map((p) => p.id));
   await loadLines(lang()).catch(() => {});
   if (loaded.recovery) app.notice = { key: loaded.recovery === 'reset' ? 'stateReset' : 'stateRestored' };
+  // It was given up while this page was not here to hear it (src-tauri/src/revive.rs).
+  else if (can().petFailed) app.notice = { key: 'petFailed' };
   app.shield = await getShieldStatus();
   app.compact = await isCompactWindow();
 

@@ -5,7 +5,7 @@ import test from 'node:test';
 import { cpuSeconds, lastWordsStay, memoryMb, parseWindow } from './smoke/linux.ts';
 import { processorSeconds } from './smoke/mac-times.ts';
 import { windowsIn } from './smoke/sway.ts';
-import { colourOf, connections, family, findBar, isAtHome, isDrawn, pagesIn, readPpm, savedSession, savedState } from './smoke/tools.ts';
+import { colourOf, coloursIn, connections, family, findBar, isAtHome, isDrawn, pagesIn, readPpm, savedSession, savedState } from './smoke/tools.ts';
 import { cleanState } from '../src/shared/clean.ts';
 import { defaultPersistedState } from '../src/shared/storage.ts';
 import { evaluateTick, restoreSession } from './core.ts';
@@ -112,6 +112,21 @@ test('it tells a page from a window that is still empty', () => {
   assert.equal(isDrawn(picture, page), true);
   assert.equal(isDrawn(picture, { ...page, x: 30 }), false, 'only looks where it is told');
   assert.equal(isDrawn(picture, { ...page, x: 35, y: 28 }), false, 'nor outside the picture');
+});
+
+test('it counts the colours of a picture of a Mac, also the transparent one', () => {
+  const picture = (pixels: number[], bits = 32) => {
+    const file = Buffer.alloc(54 + pixels.length * 4);
+    file.write('BM');
+    file.writeUInt32LE(54, 10);
+    file.writeUInt16LE(bits, 28);
+    pixels.forEach((pixel, i) => file.writeUInt32LE(pixel, 54 + i * 4));
+    return file;
+  };
+  assert.equal(coloursIn(picture([0, 0, 0, 0])), 1, 'an empty window');
+  assert.equal(coloursIn(picture([0, 0xff102030, 0xff102030, 0x80102030])), 3);
+  assert.throws(() => coloursIn(picture([0], 24)), /not a BMP/);
+  assert.throws(() => coloursIn(Buffer.from('PNG and so on, but long enough to have a head')), /not a BMP/);
 });
 
 test('the calculator is a nudge or is put away, as the settings say', () => {

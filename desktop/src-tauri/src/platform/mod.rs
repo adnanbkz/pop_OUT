@@ -229,6 +229,27 @@ pub fn set_up(app: &tauri::AppHandle, dir: Option<&Path>) {
     system::set_up(app, dir);
 }
 
+/// Whether one process draws both windows, as on a Mac (see macos.rs). Then they end together. Not once the
+/// pet has been given up.
+pub fn pet_shares_process() -> bool {
+    #[cfg(target_os = "macos")]
+    return system::pet_shares_process() && !PET_FAILED.load(Ordering::Relaxed);
+    #[cfg(not(target_os = "macos"))]
+    false
+}
+
+/// Changes the pet's window for another one, in the process that draws the main window now. False if it
+/// could not. Only for when `pet_shares_process`, and not on the main thread.
+pub fn open_pet_again(app: &tauri::AppHandle) -> bool {
+    #[cfg(target_os = "macos")]
+    return system::open_pet_again(app);
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = app;
+        false
+    }
+}
+
 /// Tells revive.rs when the process that draws a window ends. A Mac tells it through Tauri: see main.rs.
 #[cfg(not(target_os = "macos"))]
 pub fn watch_pages(app: &tauri::AppHandle) {

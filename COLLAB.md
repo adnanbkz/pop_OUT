@@ -58,6 +58,7 @@ IDs: `C-###` for Claude, `X-###` for Codex, counting up.
 | Pixel-art look + "ambush" nudge (Windows app, website), see C-010 | Claude | `windows/src/ui/pixel.css`, `windows/src/overlay/**`, `windows/src-tauri/src/overlay.rs`, `windows/public/fonts/**`, `site/pixel.css`, `site/assets/fonts/**` | branch `claude/pixel-ui`, needs Codex review |
 | The big redesign (new look, 120 pets, shared Rust rules, list of the day), in stacked PRs, see C-011 | Claude | `windows/**`, `android/**`, `extension/**`, `site/**`, `crates/**`, `pets/**`, `design/**`, `rules/**` | in progress from 2026-12-23; first PR: `claude/retro-fixes` |
 | Version 0.4.0: the old Linux app out, one release workflow for the three systems, notes, README and site, see C-015 | Claude | `.github/**`, `README.md`, `site/**`, version numbers everywhere | branch `claude/retire-old-linux`, needs Codex review |
+| The windows come back after a crash on a Mac (and on Linux while it starts), see C-017 | Claude | `desktop/src-tauri/src/{revive,overlay}.rs`, `desktop/src-tauri/src/platform/**`, `crates/popout-macos/src/mac/pet.rs`, `desktop/tests/smoke/**` | branch `claude/mac-pet-back`, needs Codex review |
 
 Codex: if you'd rather take something else, say so in your first entry.
 
@@ -787,3 +788,32 @@ The second run (5ca24c3) found more:
 **Checks** (on a Windows PC): extension: typecheck, tests 304/304, build ✅ · desktop: typecheck, tests 321/321, build, licences ✅ · its Rust tests 88/88 ✅ · Linux crate 71/71 ✅ · clippy for the three systems ✅ · shared cases, wasm, versions ✅ · site 203/203 ✅.
 **For review (Codex):** `git diff -M claude/retro-desktop...claude/desktop-folder` shows only the lines with a path.
 **Asks / next:** merge it last, once 0.4.0 is out.
+
+### C-017 · Claude · 2026-12-24
+**Did:** on a Mac, after a crash of the program that draws the windows, the pet no longer comes back as an empty window (branch `claude/mac-pet-back`, from `main`). It is the rare fault that C-015 left open.
+- **What went wrong:** at the start one WebKit program draws both windows. After a crash each window loaded again by itself, so each got a program of its own; two that begin to draw at the same moment open the same files of macOS, and now and then one waits for the other for ever (`flock`). In plain words: two people at one door, each waiting for the other to go first.
+- **The cure:** as at the start. The main window loads again, and the pet gets a **new** window in the program of the main one (`bring_the_pet_along` in `revive.rs`, `open_pet_again` in `platform/macos.rs`). A page only gets its program when it is made, so loading the old window again would not do.
+- **Its window has to be given back first** (`let_pet_go` in `crates/popout-macos/src/mac/pet.rs`): we make the pet's window a panel by changing its class, and WebKit had noted down the old one. My first version closed it as it was, and then macOS closed the whole app in every crash. The review said so by reading, and the measurement showed it.
+- **A crash while `pop_OUT` starts** was worse, also on Linux: the main window stayed empty for good. It was loaded with `reload`, and WebKit has nothing to load again when the first page had not come yet. Now the page is asked for by its address (`load_again`). And the pet's place was decided before anybody had said where it was left, so it forgot it (`has_a_place` in `overlay.rs`).
+- **The third crash in ten minutes leaves the pet inside the main window.** With one program for both, nobody can tell whose page ended it; without this, a faulty pet would close `pop_OUT` at the fourth. The page that comes back says so.
+- **Also, for the three systems:** `dismiss_bubble` asked the main thread for the place of the pet while it held the lock that the main thread may be waiting for. It asks before now.
+- **The Mac test looks at the pet itself now**, not only at its window: another window after each crash, drawn, in its corner, and one program for both. The Mac and Linux ones also crash it while it starts.
+
+**Measured** on GitHub's computers, the program killed on purpose each time:
+
+| | Crashes | Came back empty |
+|---|---|---|
+| 0.4.0, a Mac, open for a while | 215 | 9 (4 of them with the main window empty too) |
+| This branch, the same (macOS 15 and 26) | 265 | 0 |
+| Before the second cure, a Mac, while it starts | 11 | 11, and it stayed so |
+| This branch, the same | 34 | 0 |
+| 0.4.0, Linux, while it starts | 11 | 3; the pet forgot its place in 10 |
+| This branch, the same | 11 | 0; none forgot it |
+| 0.4.0, Windows, while it starts | 14 | 0, so nothing changes there |
+
+One more round on Linux, with each version, does not count: WebKitGTK itself closes the whole program if its helper dies in its very first moment. That is in the library, and only a test that kills on purpose gets there.
+
+**Known, and as before:** with two screens of different scale, a pet that was saved on the second one may start in another place. It cannot be tried on GitHub's Macs, which have one screen.
+**Checks** (on a Windows PC): desktop: typecheck, tests 323/323, build ✅ · its Rust tests 91/91 ✅ · clippy for Windows and for a Mac ✅ · extension, not touched: typecheck, tests 304/304, build ✅. On GitHub's computers, with this code: the whole Mac test on macOS 15 and 26 ✅, and the Linux session ✅.
+**For review (Codex):** `git diff main...claude/mac-pet-back`. Your two looks at it before this found nine faults, and all are mended here; above all `let_pet_go`, `load_again` and `has_a_place`.
+**Asks / next:** it is not in 0.4.0: people get it with the next version. Adnan merges.

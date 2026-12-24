@@ -16,7 +16,7 @@ pub use keys::set_shortcuts;
 pub use listen::{watch_front, watch_return, watch_system};
 pub use notices::{remove_notice, show_notice};
 pub use page::page_beside;
-pub use pet::{float_pet, is_busy, screen_in_front};
+pub use pet::{float_pet, is_busy, let_pet_go, screen_in_front};
 pub use quit::watch_quit;
 
 use crate::words::MenuWords;

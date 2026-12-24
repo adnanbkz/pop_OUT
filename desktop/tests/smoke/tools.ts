@@ -201,6 +201,21 @@ export const familyOf = (root: number) => family(root, run('ps', ['-A', '-o', 'p
 
 // ---------- A page that dies ----------
 
+/** Where the pet was left the day before, for the tests that look whether it goes back there. */
+export const LEFT_AT = { x: 300, y: 200 };
+
+/**
+ * Ends the programs that draw its windows as soon as there is one, before the first page has come: such a page
+ * cannot be loaded "again", and the window stayed empty. For right after it is started. Returns when it was.
+ */
+export async function pagesDieAtBirth(mine: () => number[]): Promise<number> {
+  await until('a program is about to draw its windows', () => mine().length > 0);
+  // Not in its very first moment: on Linux, WebKit itself then closes the program that started it.
+  await sleep(0.06);
+  for (const one of mine()) signal(one, 'SIGKILL');
+  return Date.now();
+}
+
 /** The programs that draw pages, from what `ps -A -o pid= -o comm=` says. Linux keeps 15 letters of a name. */
 export const pagesIn = (ps: string): number[] =>
   ps.split('\n').filter((line) => /WebKitWebProces|com\.apple\.WebKit\.WebContent$/.test(line)).map((line) => Number.parseInt(line, 10));
@@ -210,20 +225,25 @@ export const allPages = () => pagesIn(run('ps', ['-A', '-o', 'pid=', '-o', 'comm
 /**
  * Ends the programs that draw its two windows, one after the other, as a crash would. pop_OUT has to notice,
  * and have another one draw what is missing, and the session has to go on. On a Mac one program draws both (see
- * page_beside in crates/popout-macos), and after a crash each window has its own. `mine`: the ones of this
- * pop_OUT that are running. `back`: what has to be on the screen again after each.
+ * page_beside in crates/popout-macos), also after a crash: so there it is ended twice. `mine`: the ones of
+ * this pop_OUT that are running. `back`: what has to be on the screen again after each.
  */
 export async function pagesDie(mine: () => number[], home: Home, back: () => Promise<void>): Promise<void> {
   const saved = () => readJson(join(home.data, 'session.json'));
   const { startedAt } = saved();
+  let at = 0;
   const atFirst = mine();
   const expected = process.platform === 'darwin' ? 1 : 2;
   check(`${expected} program(s) draw its two windows (${atFirst.join(', ')})`, atFirst.length === expected);
-  const at = Date.now();
-  for (const one of atFirst) {
+  for (const which of [0, 1]) {
+    // The pet's page does not save: where it has a program of its own, only the end of the first one counts.
+    if (expected === 1 || which === 0) at = Date.now();
+    const one = expected === 1 ? mine()[0] : atFirst[which];
     signal(one, 'SIGKILL');
-    await until('each window is drawn by a program again', () => mine().length === 2 && !mine().includes(one), 15);
+    await until(`${expected} program(s) draw them again`, () => mine().length === expected && !mine().includes(one), 15);
     await back();
+    // The pet comes a moment after the main window, so before this it was too soon to count them.
+    check(`and still ${expected}`, mine().length === expected);
   }
   // Only the page of the main window counts and saves, and the one that did it before is dead.
   await until('the session goes on', () => saved()?.lastTick > at, 15);
@@ -449,6 +469,15 @@ export function colourOf(theme: string, name: string): Colour {
 export function isAtHome(pet: Area, free: Area, slack = 0): boolean {
   const [x, y] = [free.x + free.width - 20 - 104, free.y + free.height - 20 - 126];
   return pet.width === 104 && pet.height === 126 && Math.abs(pet.x - x) <= slack && Math.abs(pet.y - y) <= slack;
+}
+
+/** How many colours a picture in BMP has, counting how transparent they are. `sips` of a Mac writes them. */
+export function coloursIn(bmp: Uint8Array): number {
+  const file = Buffer.from(bmp.buffer, bmp.byteOffset, bmp.byteLength);
+  if (file.toString('latin1', 0, 2) !== 'BM' || file.readUInt16LE(28) !== 32) throw new Error('This is not a BMP picture of 32 bits');
+  const colours = new Set<number>();
+  for (let i = file.readUInt32LE(10); i + 4 <= file.length; i += 4) colours.add(file.readUInt32LE(i));
+  return colours.size;
 }
 
 let pictures = 0;

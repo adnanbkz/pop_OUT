@@ -12,7 +12,7 @@ use crate::overlay::{self, OverlayState};
 use crate::{lifecycle, platform, storage, AppPrefs};
 use serde::{Deserialize, Serialize};
 use std::sync::{atomic::Ordering, Mutex};
-use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize};
+use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, Url, WebviewUrl};
 
 /// What ended.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -48,6 +48,12 @@ fn cure_for(death: Death, lately: usize, closing: bool) -> Cure {
     }
 }
 
+/// When one process draws both windows, nobody can tell which of the two pages ended it. So the last time the
+/// main window tries without the pet, before pop_OUT gives up and closes.
+fn pet_comes_too(lately: usize) -> bool {
+    lately + 1 < TRIES
+}
+
 /// Notes one more death at `now` and forgets the old ones. Returns how many there were lately.
 fn note_death(deaths: &mut Vec<u64>, now: u64) -> usize {
     deaths.retain(|at| now.abs_diff(*at) < A_WHILE);
@@ -67,6 +73,10 @@ pub struct Deaths {
 pub fn window_died(app: &AppHandle, window: &str, death: Death) {
     let app = app.clone();
     let is_pet = window == "overlay" && death == Death::Page;
+    // One process drew both windows: the main one is told of the same end, and brings the pet with it.
+    if is_pet && platform::pet_shares_process() {
+        return;
+    }
     std::thread::spawn(move || if is_pet { mend_pet(&app) } else { mend_main(&app, death) });
 }
 
@@ -82,15 +92,28 @@ fn mend_main(app: &AppHandle, death: Death) {
     if cure == Cure::Nothing {
         return;
     }
+    let takes_the_pet = platform::pet_shares_process();
     // What the pet or a notification asked, the page that asked it is not there to hear the answer.
-    let _ = overlay::dismiss_bubble(app, &app.state::<Mutex<OverlayState>>(), None);
+    let pet = app.state::<Mutex<OverlayState>>();
+    if takes_the_pet {
+        // Its page ended too: it is at home at once, with nobody to draw the walk.
+        overlay::page_died(app, &pet, false);
+    } else {
+        let _ = overlay::dismiss_bubble(app, &pet, None);
+    }
     let app_id = &app.config().identifier;
     for tag in ["nudge", "news"] {
         platform::remove_notice(app_id, tag);
     }
     match cure {
         Cure::Nothing => {}
-        Cure::LoadAgain => load_again(app, "main"),
+        Cure::LoadAgain => {
+            load_again(app, "main");
+            // In this order: the new window of the pet goes to the process that this has just started.
+            if takes_the_pet {
+                bring_the_pet_along(app, pet_comes_too(lately));
+            }
+        }
         Cure::StartAgain => {
             lifecycle::close_at_once(app);
             let note = Comeback { deaths: deaths.main.clone(), window: MainWindow::now(app) };
@@ -125,23 +148,62 @@ fn mend_pet(app: &AppHandle) {
     if cure == Cure::Nothing {
         return;
     }
-    let gives_up = cure == Cure::GiveUp;
-    if gives_up {
-        platform::pet_failed();
-    }
-    overlay::page_died(app, &app.state::<Mutex<OverlayState>>(), gives_up);
-    if gives_up {
-        // As on a desktop where it cannot float: it stays in the main window, which says why.
-        let _ = app.emit_to("main", "platform-changed", platform::info());
+    if cure == Cure::GiveUp {
+        give_up_the_pet(app);
     } else {
+        overlay::page_died(app, &app.state::<Mutex<OverlayState>>(), false);
         load_again(app, "overlay");
     }
 }
 
+/// The pet goes on in the process that draws the main window. Loaded again like that one, it would have a
+/// process of its own; and two that begin to draw at once wait for each other now and then, and the pet's
+/// window came back empty (see `page_beside` in crates/popout-macos). A page only gets its process when it
+/// is made: so the window is another one, in the same place.
+fn bring_the_pet_along(app: &AppHandle, it_comes: bool) {
+    let opened = it_comes && platform::open_pet_again(app);
+    // Somebody may have chosen Quit meanwhile, and that hides the pet.
+    if lifecycle::is_closing(app) {
+        return;
+    }
+    if opened {
+        overlay::window_opened(app, &app.state::<Mutex<OverlayState>>());
+    } else {
+        give_up_the_pet(app);
+    }
+}
+
+/// As on a desktop where it cannot float: it stays in the main window, which says why.
+fn give_up_the_pet(app: &AppHandle) {
+    platform::pet_failed();
+    overlay::page_died(app, &app.state::<Mutex<OverlayState>>(), true);
+    let _ = app.emit_to("main", "platform-changed", platform::info());
+}
+
 /// The window itself has not changed: it stays where it is, on screen or hidden.
 fn load_again(app: &AppHandle, window: &str) {
-    if let Some(window) = app.get_webview_window(window) {
-        let _ = window.reload();
+    let Some(page) = app.get_webview_window(window) else {
+        return;
+    };
+    // `tauri dev` gives the pages out from somewhere else.
+    let address = if cfg!(windows) || tauri::is_dev() { None } else { address_of(app.config(), window) };
+    let _ = match address {
+        Some(address) => page.navigate(address),
+        None => page.reload(),
+    };
+}
+
+/// Where Tauri put the page of a window, on a Mac and on Linux. There the page is asked for as the first time: if
+/// its process ended before it had come, as while pop_OUT starts, WebKit has none to `reload`, and the window
+/// stayed empty for good.
+fn address_of(config: &tauri::Config, window: &str) -> Option<Url> {
+    let WebviewUrl::App(page) = &config.app.windows.iter().find(|one| one.label == window)?.url else {
+        return None;
+    };
+    let home = Url::parse("tauri://localhost/").ok()?;
+    match page.to_str()? {
+        "index.html" => Some(home),
+        page => home.join(page).ok(),
     }
 }
 
@@ -279,6 +341,24 @@ mod tests {
             assert_eq!(cure_for(death, TRIES, false), Cure::GiveUp);
             assert_eq!(cure_for(death, TRIES + 5, false), Cure::GiveUp);
         }
+    }
+
+    #[test]
+    fn a_pet_that_shares_the_process_is_left_out_the_last_time() {
+        let comes: Vec<bool> = (0..=TRIES)
+            .filter(|lately| cure_for(Death::Page, *lately, false) == Cure::LoadAgain)
+            .map(pet_comes_too)
+            .collect();
+        assert_eq!(comes, [true, true, false], "if it was the pet, the main window goes on");
+    }
+
+    #[test]
+    fn a_page_is_asked_for_where_tauri_put_it() {
+        let config: tauri::Config = serde_json::from_str(include_str!("../tauri.conf.json")).expect("the settings of Tauri");
+        let address = |window| address_of(&config, window).map(String::from);
+        assert_eq!(address("main").as_deref(), Some("tauri://localhost/"));
+        assert_eq!(address("overlay").as_deref(), Some("tauri://localhost/overlay.html"));
+        assert_eq!(address("another"), None);
     }
 
     #[test]
