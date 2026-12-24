@@ -457,8 +457,9 @@ async function forgetDiary(): Promise<void> {
       s.focusByDay = {};
     },
   });
-  await saveTotals(null);
+  // The words somebody wrote go first: once the minutes are gone, all of it is.
   await saveTasks(forgetPast(await getTasks()));
+  await saveTotals(null);
 }
 
 async function handleNow(cmd: Answer, sender: chrome.runtime.MessageSender = {}): Promise<void> {
