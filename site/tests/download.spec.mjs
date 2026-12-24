@@ -46,6 +46,9 @@ for (const [name, ua, tile] of [
     await expect(page.locator('.platform-tile.recommended .plat-pick')).toHaveText(t.en.dlForYou);
     await expect(page.locator('.platform-tile:not(.recommended) .plat-pick').first()).toBeHidden();
     await expect(page.locator('#platformHint')).toBeHidden();
+    // The first button of the page says the same, and the marked tile is the first of the list.
+    await expect(page.locator('#heroDownload')).toHaveText({ windows: t.en.heroDownload.replace('{system}', 'Windows'), linux: t.en.heroDownload.replace('{system}', 'Linux'), browser: t.en.heroBrowser }[tile]);
+    expect(await page.$eval('.platform-tile', (el) => el.dataset.platform)).toBe(tile);
   });
 }
 

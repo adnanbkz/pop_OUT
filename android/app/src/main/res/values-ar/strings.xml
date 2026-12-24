@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="vpn_service_name">درع التركيز من pop_OUT</string>
-    <string name="notif_channel_session">جلسة التركيز الجارية</string>
-    <string name="notif_channel_session_desc">يعرض مؤقّت التركيز المباشر أثناء الجلسة.</string>
-    <string name="notif_channel_nudge">تنبيهات الرفيق</string>
-    <string name="notif_channel_nudge_desc">تنبيهات لطيفة عندما تنتقل إلى تطبيق مُلهٍ.</string>
-    <string name="qs_tile_label">تركيز pop_OUT</string>
+    <string name="vpn_service_name">pop_OUT: حجب الشبكة</string>
+    <string name="notif_channel_session">جلسة جارية</string>
+    <string name="notif_channel_session_desc">الوقت المتبقي أثناء الجلسة.</string>
+    <string name="notif_channel_nudge">عندما يناديك رفيقك</string>
+    <string name="notif_channel_nudge_desc">لمّا تسرح ولا يستطيع رفيقك الخروج إليك.</string>
+    <string name="qs_tile_label">جلسة تركيز</string>
 </resources>

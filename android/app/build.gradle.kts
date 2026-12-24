@@ -28,8 +28,8 @@ android {
         applicationId = "io.github.adnanbkz.popout"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.3.0"
+        versionCode = 3
+        versionName = "0.4.0"
 
         vectorDrawables {
             useSupportLibrary = true
@@ -121,6 +121,51 @@ kotlin {
     }
 }
 
+// The pets, the places, the icons, what the pets say and the font's licence are shared with the
+// Windows app and live once in the repository. This copies them into the app while it is built.
+abstract class SharedAssets : DefaultTask() {
+    @get:InputDirectory
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val atlas: DirectoryProperty
+
+    @get:InputDirectory
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val voices: DirectoryProperty
+
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val fontLicence: RegularFileProperty
+
+    @get:OutputDirectory
+    abstract val into: DirectoryProperty
+
+    @get:Inject
+    abstract val files: FileSystemOperations
+
+    @TaskAction
+    fun copy() {
+        files.sync {
+            into(this@SharedAssets.into)
+            from(atlas) { into("pets") }
+            from(voices) { into("voices"); include("*.json") }
+            from(fontLicence) { into("licences"); rename { "jersey.txt" } }
+        }
+    }
+}
+
+val repository = rootProject.layout.projectDirectory.dir("..")
+val sharedAssets = tasks.register<SharedAssets>("sharedAssets") {
+    atlas.set(repository.dir("pets/atlas"))
+    voices.set(repository.dir("pets/voices"))
+    fontLicence.set(repository.file("design/fonts/OFL.txt"))
+}
+
+androidComponents {
+    onVariants { variant ->
+        variant.sources.assets?.addGeneratedSourceDirectory(sharedAssets, SharedAssets::into)
+    }
+}
+
 dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
@@ -132,8 +177,6 @@ dependencies {
     implementation(libs.androidx.ui.graphics)
     implementation(libs.androidx.ui.tooling.preview)
     implementation(libs.androidx.foundation)
-    implementation(libs.androidx.material3)
-    implementation(libs.androidx.material.icons.extended)
     implementation(libs.kotlinx.coroutines.android)
 
     debugImplementation(libs.androidx.ui.tooling)

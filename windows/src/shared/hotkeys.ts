@@ -1,5 +1,6 @@
 // Global keyboard shortcuts (opt-in, off by default): what they are and how they're shown.
-// Windows does the listening (RegisterHotKey, see src-tauri/src/hotkeys.rs); this only names them.
+// The system does the listening (see src-tauri/src/hotkeys.rs); this only names them.
+import { onMac, onWindows } from './platform.ts';
 import type { HotkeyMode } from './types.ts';
 
 export const HOTKEY_MODES: readonly HotkeyMode[] = ['off', 'ctrl-alt-shift', 'ctrl-alt'];
@@ -8,7 +9,7 @@ export const HOTKEY_MODES: readonly HotkeyMode[] = ['off', 'ctrl-alt-shift', 'ct
 export const HOTKEY_KEYS = { pause: 'P', bubble: 'B', start: 'F' } as const;
 export type HotkeyCommand = keyof typeof HOTKEY_KEYS;
 
-/** Command names as Rust reports them when Windows refuses a combination. */
+/** Command names as Rust reports them when the system refuses a combination. */
 const RUST_ACTIONS: Record<string, HotkeyCommand> = {
   'toggle-pause': 'pause',
   'dismiss-bubble': 'bubble',
@@ -20,11 +21,14 @@ export function cleanHotkeyMode(mode: unknown): HotkeyMode {
   return HOTKEY_MODES.includes(mode as HotkeyMode) ? (mode as HotkeyMode) : 'off';
 }
 
-/** The modifier part, e.g. "Ctrl+Alt+Shift" (key names are the same on Windows in every language). */
+/**
+ * The modifier part, e.g. "Ctrl+Alt+Shift" (key names are the same in every language). They are the
+ * same keys on a Mac, by the names written on them there.
+ */
 export function hotkeyModifiers(mode: HotkeyMode): string | null {
-  if (mode === 'ctrl-alt-shift') return 'Ctrl+Alt+Shift';
-  if (mode === 'ctrl-alt') return 'Ctrl+Alt';
-  return null;
+  const keys = onMac() ? 'Control+Option' : 'Ctrl+Alt';
+  if (mode === 'ctrl-alt-shift') return `${keys}+Shift`;
+  return mode === 'ctrl-alt' ? keys : null;
 }
 
 /** The full combination for a command, e.g. "Ctrl+Alt+Shift+P", or null when shortcuts are off. */
@@ -33,12 +37,13 @@ export function hotkeyCombo(mode: HotkeyMode, command: HotkeyCommand): string | 
   return mods ? `${mods}+${HOTKEY_KEYS[command]}` : null;
 }
 
-/** A tray menu label with its shortcut on the right ("\t" is the Windows menu convention). */
+/** A tray menu label with its shortcut: on the right on Windows ("\t" is its menu convention). */
 export function withHotkey(label: string, combo: string | null): string {
-  return combo ? `${label}\t${combo}` : label;
+  if (!combo) return label;
+  return onWindows() ? `${label}\t${combo}` : `${label} (${combo})`;
 }
 
-/** The combinations Windows refused, as the user would type them. */
+/** The combinations the system refused, as the user would type them. */
 export function refusedCombos(mode: HotkeyMode, failedActions: string[]): string[] {
   return failedActions
     .map((action) => RUST_ACTIONS[action])

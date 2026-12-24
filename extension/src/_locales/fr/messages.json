@@ -1,10 +1,10 @@
 {
   "extDescription": {
-    "message": "Un petit minuteur de concentration 100\u00a0% local. Ton compagnon surgit quand tu passes en pilote automatique.",
+    "message": "Un compagnon en pixels qui vous suit dans votre tâche et surgit quand vous vous égarez. 100\u00a0% local, sans compte.",
     "description": "Description de l’extension dans la liste des extensions du navigateur et dans les boutiques."
   },
   "focusPetCommand": {
-    "message": "Aller aux boutons de ton compagnon quand il apparaît",
+    "message": "Aller aux boutons de votre compagnon quand il apparaît",
     "description": "Description du raccourci clavier, sur la page des raccourcis d’extensions du navigateur."
   },
   "togglePauseCommand": {

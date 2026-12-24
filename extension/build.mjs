@@ -1,8 +1,10 @@
-// Builds dist/chrome and dist/firefox from the same source.
+// Builds dist/chrome and dist/firefox from the same source. Run it from this folder (npm does).
+// The look, the letters, the pets and the icon come from the rest of the repository: shared-files.mjs.
 // --firefox-amo builds the Firefox Add-ons submission package separately.
 // Each target declares its background script and browser-specific manifest settings.
 import * as esbuild from 'esbuild';
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { COPIED } from './shared-files.mjs';
 
 const watch = process.argv.includes('--watch');
 const firefoxAmo = process.argv.includes('--firefox-amo');
@@ -35,8 +37,7 @@ function copyStatic(dir, manifest) {
   cpSync('src/options/options.css', `${dir}/options/options.css`);
   // The browser and the stores read the description and shortcut names from here (en, zh_CN, es, ar, fr).
   cpSync('src/_locales', `${dir}/_locales`, { recursive: true });
-  cpSync('icons', `${dir}/icons`, { recursive: true });
-  cpSync('pets', `${dir}/pets`, { recursive: true });
+  for (const [from, to] of Object.entries(COPIED)) cpSync(`../${from}`, `${dir}/${to}`, { recursive: true });
   writeFileSync(`${dir}/manifest.json`, JSON.stringify(manifest, null, 2));
 }
 

@@ -1,9 +1,10 @@
 // Safe, reversible Windows Focus Shield (hosts domain blocker + Windows Defender Firewall IP/CIDR blocker).
 //
 // Core safety guarantees:
-// 1. Defense-in-depth validation in Rust: unconditionally refuses localhost, private LAN subnets
-//    (10/8, 172.16/12, 192.168/16, fc00::/7), link-local, multicast, overly broad masks (< /8 IPv4,
-//    < /32 IPv6), and critical Windows core processes (explorer.exe, taskmgr.exe, svchost.exe, etc.).
+// 1. Defense-in-depth validation in Rust: unconditionally refuses every range that holds even one
+//    localhost, private LAN (10/8, 172.16/12, 192.168/16, fc00::/7), link-local, multicast or other
+//    reserved address, overly broad masks (< /8 IPv4, < /32 IPv6), and critical Windows core
+//    processes (explorer.exe, taskmgr.exe, svchost.exe, etc.).
 // 2. Marker-fenced hosts edits on raw bytes: only lines between exact pop_OUT START/END markers are
 //    added or removed, every other byte is kept as is (any encoding). A hosts file that can't be
 //    read, or is UTF-16, is never written. The new file is written next to the old one and swapped
@@ -11,6 +12,8 @@
 //    When a change fails, that copy is deleted only if the hosts file is back as it was.
 // 3. Exact Firewall rule isolation: creates only named outbound rules prefixed `pop_OUT_Shield_IPs_`
 //    using discrete `netsh` argv arrays (zero shell interpolation, zero `name=all` deletion).
+//    Programs are started by their full path in the real System32, never by name: Windows would
+//    look next to our own .exe first, where any program can put a fake netsh.exe.
 // 4. Self-elevation: runs its own `.exe --apply-shield` / `--clear-shield` via native Win32
 //    `ShellExecuteExW("runas")` (no temp .bat/.ps1 scripts) and waits for exit status. The app
 //    calls this from a worker thread, so the windows keep responding during the UAC prompt.
@@ -27,6 +30,10 @@ use std::io::{self, Write};
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
+
+/// The block needs the hosts file, netsh and administrator rights, which pop_OUT asks for on Windows
+/// and nowhere else. On the other systems nothing offers it.
+pub const IS_HERE: bool = cfg!(windows);
 
 pub const HOSTS_START_MARKER: &str = "# >>> pop_OUT Focus Shield START (auto-cleaned)";
 pub const HOSTS_END_MARKER: &str = "# <<< pop_OUT Focus Shield END";
@@ -189,26 +196,56 @@ pub fn validate_domain(raw: &str) -> Option<String> {
     Some(d)
 }
 
-fn is_protected_ipv4(ip: Ipv4Addr) -> bool {
-    let [a, b, _, _] = ip.octets();
-    ip.is_loopback()
-        || ip.is_private()
-        || ip.is_link_local()
-        || ip.is_broadcast()
-        || ip.is_multicast()
-        || ip.is_unspecified()
-        || a == 0
-        || (a == 100 && (64..=127).contains(&b))
-        || a >= 224
+/// IPv4 ranges the block must never touch: first address and prefix. Same list as in shield.ts.
+const RESERVED_IPV4: [(Ipv4Addr, u8); 13] = [
+    (Ipv4Addr::new(0, 0, 0, 0), 8),       // unspecified
+    (Ipv4Addr::new(10, 0, 0, 0), 8),      // private LAN
+    (Ipv4Addr::new(100, 64, 0, 0), 10),   // carrier-grade NAT
+    (Ipv4Addr::new(127, 0, 0, 0), 8),     // loopback
+    (Ipv4Addr::new(169, 254, 0, 0), 16),  // link-local
+    (Ipv4Addr::new(172, 16, 0, 0), 12),   // private LAN
+    (Ipv4Addr::new(192, 0, 0, 0), 24),    // IETF protocols
+    (Ipv4Addr::new(192, 0, 2, 0), 24),    // documentation
+    (Ipv4Addr::new(192, 168, 0, 0), 16),  // private LAN
+    (Ipv4Addr::new(198, 18, 0, 0), 15),   // benchmarking
+    (Ipv4Addr::new(198, 51, 100, 0), 24), // documentation
+    (Ipv4Addr::new(203, 0, 113, 0), 24),  // documentation
+    (Ipv4Addr::new(224, 0, 0, 0), 3),     // multicast, reserved, broadcast
+];
+
+/// First and last address of a range, whichever address inside it was typed.
+fn ipv4_range(ip: Ipv4Addr, prefix: u8) -> (u32, u32) {
+    let host_bits = u32::MAX.checked_shr(prefix.into()).unwrap_or(0);
+    let first = u32::from(ip) & !host_bits;
+    (first, first | host_bits)
 }
 
-fn is_protected_ipv6(ip: Ipv6Addr) -> bool {
-    let seg0 = ip.segments()[0];
-    ip.is_loopback()
-        || ip.is_unspecified()
-        || ip.is_multicast()
-        || (seg0 & 0xfe00) == 0xfc00
-        || (seg0 & 0xffc0) == 0xfe80
+/// Looks at the whole range, not only the typed address: 192.0.0.0/8 starts on a public address
+/// but holds every 192.168.x.x home router.
+fn touches_reserved_ipv4(ip: Ipv4Addr, prefix: u8) -> bool {
+    let (first, last) = ipv4_range(ip, prefix);
+    RESERVED_IPV4.iter().any(|&(base, base_prefix)| {
+        let (reserved_first, reserved_last) = ipv4_range(base, base_prefix);
+        first <= reserved_last && reserved_first <= last
+    })
+}
+
+/// The public IPv6 internet is 2000::/3. Loopback, private (fc00::/7), link-local, multicast and
+/// IPv4-mapped addresses are all outside it; only the documentation ranges are inside. Ranges
+/// wider than /32 are refused before this, so the first 32 bits decide for the whole range.
+fn touches_reserved_ipv6(ip: Ipv6Addr) -> bool {
+    let [a, b, ..] = ip.segments();
+    let public = a & 0xe000 == 0x2000;
+    let documentation = (a == 0x2001 && b == 0x0db8) || (a == 0x3fff && b < 0x1000);
+    !public || documentation
+}
+
+/// One to three digits, as in the app (Rust's own parser would also take "+24").
+fn parse_prefix(raw: &str) -> Option<u8> {
+    if raw.len() > 3 || !raw.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    raw.parse().ok()
 }
 
 /// Strictly validate a public IPv4/IPv6 address or safe CIDR range for Windows Firewall.
@@ -222,36 +259,24 @@ pub fn validate_ip_or_cidr(raw: &str) -> Option<String> {
         None => (trimmed, None),
     };
     let ip: IpAddr = addr_str.parse().ok()?;
-    match ip {
+    let safe = match ip {
         IpAddr::V4(v4) => {
-            if is_protected_ipv4(v4) {
-                return None;
-            }
-            if let Some(m_str) = mask_opt {
-                let mask: u8 = m_str.parse().ok()?;
-                if !(8..=32).contains(&mask) {
-                    return None;
-                }
-                Some(format!("{v4}/{mask}"))
-            } else {
-                Some(v4.to_string())
-            }
+            let prefix = mask_opt.map_or(Some(32), parse_prefix)?;
+            (8..=32).contains(&prefix) && !touches_reserved_ipv4(v4, prefix)
         }
         IpAddr::V6(v6) => {
-            if is_protected_ipv6(v6) {
-                return None;
-            }
-            if let Some(m_str) = mask_opt {
-                let mask: u8 = m_str.parse().ok()?;
-                if !(32..=128).contains(&mask) {
-                    return None;
-                }
-                Some(format!("{v6}/{mask}"))
-            } else {
-                Some(v6.to_string())
-            }
+            let prefix = mask_opt.map_or(Some(128), parse_prefix)?;
+            // The app can't read the mixed form ("::ffff:1.2.3.4"), so it is refused here too.
+            (32..=128).contains(&prefix) && !addr_str.contains('.') && !touches_reserved_ipv6(v6)
         }
+    };
+    if !safe {
+        return None;
     }
+    Some(match mask_opt.and_then(parse_prefix) {
+        Some(prefix) => format!("{ip}/{prefix}"),
+        None => ip.to_string(),
+    })
 }
 
 /// Sanitize and deduplicate a ShieldPlan into guaranteed-safe domains & IPs.
@@ -617,20 +642,56 @@ fn live_status(
     }
 }
 
+/// The real System32, asked from Windows itself: variables like SystemRoot and PATH can be
+/// changed by any program running as the user, and the helper trusts this folder as admin.
 #[cfg(windows)]
-fn hosts_file_path() -> PathBuf {
-    let root = std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".to_string());
-    PathBuf::from(root)
-        .join("System32")
+fn system_directory() -> Result<PathBuf, String> {
+    use std::os::windows::ffi::OsStringExt;
+    use windows_sys::Win32::System::SystemInformation::GetSystemDirectoryW;
+    let mut buf = [0u16; 260];
+    let len = unsafe { GetSystemDirectoryW(buf.as_mut_ptr(), buf.len() as u32) } as usize;
+    // 0 is a failure; anything past the buffer is the size it would have needed.
+    if len == 0 || len >= buf.len() {
+        return Err("Windows did not say where its system folder is".to_string());
+    }
+    Ok(PathBuf::from(std::ffi::OsString::from_wide(&buf[..len])))
+}
+
+/// Full path of a program that must be in `dir`; an error (so nothing runs) when it is not.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn program_in(dir: &Path, name: &str) -> Result<PathBuf, String> {
+    let path = dir.join(name);
+    if path.is_absolute() && path.is_file() {
+        Ok(path)
+    } else {
+        Err(format!("{name} is not in the Windows system folder"))
+    }
+}
+
+#[cfg(windows)]
+fn system_program(name: &str) -> Result<PathBuf, String> {
+    program_in(&system_directory()?, name)
+}
+
+/// The file explorer is not in System32 but in the folder above it.
+#[cfg(windows)]
+pub(super) fn explorer_program() -> Result<PathBuf, String> {
+    let system = system_directory()?;
+    program_in(system.parent().unwrap_or(&system), "explorer.exe")
+}
+
+#[cfg(windows)]
+fn hosts_file_path() -> Result<PathBuf, String> {
+    Ok(system_directory()?
         .join("drivers")
         .join("etc")
-        .join("hosts")
+        .join("hosts"))
 }
 
 fn read_hosts_now() -> Option<Vec<u8>> {
     #[cfg(windows)]
     {
-        fs::read(hosts_file_path()).ok()
+        fs::read(hosts_file_path().ok()?).ok()
     }
     #[cfg(not(windows))]
     {
@@ -741,8 +802,8 @@ mod win_impl {
         format!("\"{}\"", s.replace('"', "\\\""))
     }
 
-    fn run_netsh(args: &[&str]) -> bool {
-        Command::new("netsh")
+    fn run_netsh(netsh: &Path, args: &[&str]) -> bool {
+        Command::new(netsh)
             .args(args)
             .creation_flags(CREATE_NO_WINDOW)
             .status()
@@ -750,30 +811,38 @@ mod win_impl {
             .unwrap_or(false)
     }
 
+    /// Only a nicety: without it, blocked sites stay reachable until the DNS cache expires.
     fn flush_dns() {
-        let _ = Command::new("ipconfig")
-            .arg("/flushdns")
-            .creation_flags(CREATE_NO_WINDOW)
-            .status();
+        if let Ok(ipconfig) = system_program("ipconfig.exe") {
+            let _ = Command::new(ipconfig)
+                .arg("/flushdns")
+                .creation_flags(CREATE_NO_WINDOW)
+                .status();
+        }
     }
 
-    fn delete_firewall_rules(names: &[String]) {
+    fn delete_firewall_rules(netsh: &Path, names: &[String]) {
         for name in names {
             let name_arg = format!("name={name}");
-            let _ = run_netsh(&["advfirewall", "firewall", "delete", "rule", &name_arg]);
+            let _ = run_netsh(
+                netsh,
+                &["advfirewall", "firewall", "delete", "rule", &name_arg],
+            );
         }
     }
 
     /// The elevated part of "turn the network block on". Order matters for safety:
+    /// 0. find netsh: without it the block can't be finished or undone, so nothing is changed;
     /// 1. hosts first (refuses, changing nothing, if the file can't be read or is UTF-16);
     /// 2. the receipt, listing every rule that may exist from here on;
     /// 3. the firewall; 4. the final receipt with exactly what was created.
     pub fn apply_in_process(data_dir: &Path, plan: &ShieldPlan) -> Result<(), String> {
         let (domains, ips) = sanitize_plan(plan);
+        let netsh = system_program("netsh.exe")?;
         let _ = fs::remove_file(data_dir.join(OLD_APPDATA_BACKUP));
         let previous = read_receipt(data_dir);
 
-        update_hosts_file(&hosts_file_path(), &domains)?;
+        update_hosts_file(&hosts_file_path()?, &domains)?;
 
         let chunks = chunk_firewall_rules(&ips);
         let planned: Vec<String> = chunks.iter().map(|(name, _)| name.clone()).collect();
@@ -788,22 +857,25 @@ mod win_impl {
             },
         )?;
 
-        delete_firewall_rules(&replaced);
+        delete_firewall_rules(&netsh, &replaced);
         let mut created_rules: Vec<String> = Vec::with_capacity(chunks.len());
         for (rule_name, remote_ips) in chunks {
             let name_arg = format!("name={rule_name}");
             let ip_arg = format!("remoteip={remote_ips}");
-            let ok = run_netsh(&[
-                "advfirewall",
-                "firewall",
-                "add",
-                "rule",
-                &name_arg,
-                "dir=out",
-                "action=block",
-                &ip_arg,
-                "enable=yes",
-            ]);
+            let ok = run_netsh(
+                &netsh,
+                &[
+                    "advfirewall",
+                    "firewall",
+                    "add",
+                    "rule",
+                    &name_arg,
+                    "dir=out",
+                    "action=block",
+                    &ip_arg,
+                    "enable=yes",
+                ],
+            );
             if !ok {
                 return Err(format!(
                     "Windows Defender Firewall rejected rule {rule_name}"
@@ -832,15 +904,22 @@ mod win_impl {
 
     /// The elevated part of "turn the network block off". The firewall is cleaned even if the
     /// hosts file can't be; the receipt is kept in that case, so the app still shows the block
-    /// as active and the user can try again.
+    /// as active and the user can try again. The same goes for rules left because netsh is missing.
     pub fn clear_in_process(data_dir: &Path) -> Result<(), String> {
         let _ = fs::remove_file(data_dir.join(OLD_APPDATA_BACKUP));
         // A receipt save cut short; the receipt itself is what lists the block.
         let _ = fs::remove_file(data_dir.join(RECEIPT_TEMP_FILE));
         let receipt = read_receipt(data_dir);
-        let hosts = clean_hosts_file(&hosts_file_path());
-        delete_firewall_rules(&rules_to_remove(receipt.as_ref()));
+        let hosts = hosts_file_path().and_then(|path| clean_hosts_file(&path));
+        let rules = rules_to_remove(receipt.as_ref());
+        let firewall = if rules.is_empty() {
+            Ok(())
+        } else {
+            system_program("netsh.exe").map(|netsh| delete_firewall_rules(&netsh, &rules))
+        };
         flush_dns();
+        // The rules are still there, and only the receipt knows their names: keep it whole.
+        firewall?;
         match hosts {
             Ok(()) => {
                 let _ = fs::remove_file(receipt_path(data_dir));
@@ -1019,6 +1098,11 @@ pub fn clear_os_shield(data_dir: &Path) -> ShieldApplyResult {
     }
 }
 
+/// Returns when no change is under way: Windows may be waiting for the person's permission.
+pub fn wait_for_change() {
+    drop(SHIELD_OP.lock());
+}
+
 /// What the command line asked for, before the GUI starts.
 #[derive(Debug, PartialEq, Eq)]
 #[cfg_attr(not(windows), allow(dead_code))]
@@ -1104,21 +1188,18 @@ mod tests {
 
     #[test]
     fn validates_public_ips_and_rejects_local_or_broad_ranges() {
+        assert_eq!(validate_ip_or_cidr(" 9.9.9.9 ").as_deref(), Some("9.9.9.9"));
         assert_eq!(
-            validate_ip_or_cidr("198.51.100.14").as_deref(),
-            Some("198.51.100.14")
+            validate_ip_or_cidr("1.1.1.0/24").as_deref(),
+            Some("1.1.1.0/24")
         );
         assert_eq!(
-            validate_ip_or_cidr("203.0.113.0/24").as_deref(),
-            Some("203.0.113.0/24")
+            validate_ip_or_cidr("2606:4700:0::0001").as_deref(),
+            Some("2606:4700::1")
         );
         assert_eq!(
-            validate_ip_or_cidr("2001:db8::1").as_deref(),
-            Some("2001:db8::1")
-        );
-        assert_eq!(
-            validate_ip_or_cidr("2001:db8::/32").as_deref(),
-            Some("2001:db8::/32")
+            validate_ip_or_cidr("2606:4700::/32").as_deref(),
+            Some("2606:4700::/32")
         );
 
         for unsafe_ip in [
@@ -1143,6 +1224,266 @@ mod tests {
                 "Expected {unsafe_ip} to be rejected"
             );
         }
+    }
+
+    // The same table as in windows/tests/shield.test.ts, which checks that the two copies match:
+    // what the app accepts and what the admin helper accepts must never drift apart.
+    const IP_CASES: &str = r#"
+8.8.8.8 -> ok
+8.8.8.8/32 -> ok
+1.1.1.0/24 -> ok
+8.8.8.8/24 -> ok
+8.0.0.0/8 -> ok
+11.0.0.0/8 -> ok
+100.0.0.0/10 -> ok
+100.128.0.0/9 -> ok
+169.255.0.0/16 -> ok
+172.0.0.0/12 -> ok
+172.15.255.255 -> ok
+172.32.0.0/11 -> ok
+192.0.3.0/24 -> ok
+192.160.0.0/13 -> ok
+192.169.0.0/16 -> ok
+198.20.0.0/16 -> ok
+203.0.114.0/24 -> ok
+223.0.0.0/8 -> ok
+2606:4700:4700::1111 -> ok
+2606:4700:4700::1111/128 -> ok
+2606:4700::/32 -> ok
+2001:4860:4860::8888/48 -> ok
+2001:DB7::/32 -> ok
+2001:db9::/32 -> ok
+3fff:1000::/32 -> ok
+0.0.0.0 -> protected_local
+0.0.0.0/8 -> protected_local
+10.0.0.1 -> protected_local
+10.0.0.0/8 -> protected_local
+10.255.255.255/9 -> protected_local
+100.64.0.1 -> protected_local
+100.0.0.0/8 -> protected_local
+100.0.0.0/9 -> protected_local
+127.0.0.1 -> protected_local
+127.0.0.0/8 -> protected_local
+169.254.1.1 -> protected_local
+169.0.0.0/8 -> protected_local
+169.255.0.0/15 -> protected_local
+172.16.0.1 -> protected_local
+172.31.255.255 -> protected_local
+172.0.0.0/8 -> protected_local
+172.200.1.1/8 -> protected_local
+172.0.0.0/11 -> protected_local
+192.168.1.1 -> protected_local
+192.168.0.0/16 -> protected_local
+192.0.0.0/8 -> protected_local
+192.160.0.0/11 -> protected_local
+192.160.0.0/12 -> protected_local
+192.169.0.0/15 -> protected_local
+192.0.0.8 -> protected_local
+192.0.2.1 -> protected_local
+192.0.0.0/22 -> protected_local
+198.18.0.0/15 -> protected_local
+198.16.0.0/14 -> protected_local
+198.51.100.14 -> protected_local
+198.0.0.0/8 -> protected_local
+203.0.113.0/24 -> protected_local
+203.0.112.0/22 -> protected_local
+224.0.0.1 -> protected_local
+239.0.0.0/8 -> protected_local
+240.0.0.0/8 -> protected_local
+255.255.255.255 -> protected_local
+:: -> protected_local
+::1 -> protected_local
+::/32 -> protected_local
+::/96 -> protected_local
+::ffff:808:808 -> protected_local
+::ffff:c0a8:101 -> protected_local
+::ffff:0:0/96 -> protected_local
+64:ff9b::a00:1 -> protected_local
+fc00::1 -> protected_local
+fc00::/32 -> protected_local
+fd12:3456::/48 -> protected_local
+fe80::1 -> protected_local
+fe80::/64 -> protected_local
+febf::1 -> protected_local
+ff02::1 -> protected_local
+ff00::/32 -> protected_local
+2001:db8::1 -> protected_local
+2001:0DB8::/32 -> protected_local
+3fff::1 -> protected_local
+3fff:fff::/32 -> protected_local
+0.0.0.0/0 -> too_broad
+0.0.0.0/1 -> too_broad
+128.0.0.0/1 -> too_broad
+160.0.0.0/3 -> too_broad
+8.0.0.0/7 -> too_broad
+198.51.100.0/4 -> too_broad
+::/0 -> too_broad
+::/1 -> too_broad
+2000::/3 -> too_broad
+2001:db8::/16 -> too_broad
+2606:4700::/31 -> too_broad
+8.8.8.8/33 -> invalid
+8.8.8.8/256 -> invalid
+8.8.8.8/-1 -> invalid
+8.8.8.0/+24 -> invalid
+8.8.8.0/0024 -> invalid
+8.8.8.0/ -> invalid
+8.8.8.0/24/24 -> invalid
+08.8.8.8 -> invalid
+8.8.8 -> invalid
+256.1.1.1 -> invalid
+1.1.1.1,9.9.9.9 -> invalid
+1.1.1.1-9.9.9.9 -> invalid
+2606:4700::/129 -> invalid
+2606:4700::1::1 -> invalid
+::ffff:192.168.1.1 -> invalid
+2001:4860::8.8.8.8 -> invalid
+fe80::1%eth0 -> invalid
+any -> invalid
+LocalSubnet -> invalid
+example.com -> invalid
+1.2.3.4; whoami -> invalid
+"#;
+
+    #[test]
+    fn ip_rules_match_the_table_shared_with_the_app() {
+        let wrong: Vec<&str> = IP_CASES
+            .trim()
+            .lines()
+            .filter(|line| {
+                let (input, verdict) = line.rsplit_once(" -> ").expect("input -> verdict");
+                validate_ip_or_cidr(input).is_some() != (verdict == "ok")
+            })
+            .collect();
+        assert!(wrong.is_empty(), "wrong verdict for: {wrong:#?}");
+    }
+
+    #[test]
+    fn no_range_around_a_reserved_address_is_accepted() {
+        for (base, base_prefix) in RESERVED_IPV4 {
+            let (first, last) = ipv4_range(base, base_prefix);
+            for ip in [first, last].map(Ipv4Addr::from) {
+                assert_eq!(validate_ip_or_cidr(&ip.to_string()), None, "{ip}");
+                for prefix in 0..=32 {
+                    let range = format!("{ip}/{prefix}");
+                    assert_eq!(validate_ip_or_cidr(&range), None, "{range}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_saved_plan_with_unsafe_ranges_keeps_only_the_safe_ones() {
+        let plan = ShieldPlan {
+            ips: [
+                "192.0.0.0/8",
+                "",
+                "garbage",
+                "::/1",
+                "8.8.8.0/24",
+                "10.0.0.1",
+            ]
+            .map(String::from)
+            .to_vec(),
+            ..ShieldPlan::default()
+        };
+        assert_eq!(sanitize_plan(&plan).1, vec!["8.8.8.0/24"]);
+    }
+
+    #[test]
+    fn a_program_missing_from_the_system_folder_is_refused() {
+        let dir = temp_dir("programs");
+        let system = dir.join("System32");
+        fs::create_dir_all(&system).unwrap();
+        // A planted copy outside the system folder is never a substitute.
+        fs::write(dir.join("netsh.exe"), b"planted").unwrap();
+        assert!(program_in(&system, "netsh.exe").is_err());
+
+        // Neither is a folder with that name.
+        fs::create_dir_all(system.join("netsh.exe")).unwrap();
+        assert!(program_in(&system, "netsh.exe").is_err());
+        fs::remove_dir_all(system.join("netsh.exe")).unwrap();
+
+        fs::write(system.join("netsh.exe"), b"real").unwrap();
+        assert_eq!(
+            program_in(&system, "netsh.exe"),
+            Ok(system.join("netsh.exe"))
+        );
+
+        // A relative folder would depend on where the app was started from.
+        assert!(program_in(Path::new("src"), "main.rs").is_err());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn helper_programs_and_the_hosts_file_are_in_the_real_system_folder() {
+        let system = system_directory().unwrap();
+        assert!(system.is_absolute());
+        for name in ["netsh.exe", "ipconfig.exe"] {
+            assert_eq!(system_program(name), Ok(system.join(name)));
+        }
+        assert!(hosts_file_path().unwrap().starts_with(&system));
+    }
+
+    // Any program running as the user can change these variables, so the test above runs again in
+    // a copy of this process where they point to a folder of the user's: nothing may move.
+    #[cfg(windows)]
+    #[test]
+    fn the_system_folder_does_not_follow_environment_variables() {
+        let elsewhere = temp_dir("fake-windows");
+        let output = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "platform::shield::tests::helper_programs_and_the_hosts_file_are_in_the_real_system_folder",
+            ])
+            .env("SystemRoot", &elsewhere)
+            .env("windir", &elsewhere)
+            .env("PATH", &elsewhere)
+            .output()
+            .unwrap();
+        let _ = fs::remove_dir_all(&elsewhere);
+        let report = String::from_utf8_lossy(&output.stdout);
+        assert!(
+            output.status.success() && report.contains("1 passed"),
+            "{report}"
+        );
+    }
+
+    /// Every .rs file under `dir`.
+    fn rust_sources(dir: &Path) -> Vec<PathBuf> {
+        let mut found = Vec::new();
+        for entry in fs::read_dir(dir).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                found.extend(rust_sources(&path));
+            } else if path.extension().is_some_and(|ext| ext == "rs") {
+                found.push(path);
+            }
+        }
+        found
+    }
+
+    // Windows looks for a bare "netsh" next to our own .exe first, a folder any program can write
+    // to, and the helper runs as administrator. Every start outside the tests is listed here, so
+    // a new one (a name in a constant too) fails until someone checks that it is a full path.
+    #[test]
+    fn no_program_is_started_by_a_bare_name() {
+        // From system_program() and explorer_program().
+        let full_paths = ["netsh)", "ipconfig)", "explorer)"];
+        let mut unknown = Vec::new();
+        for path in rust_sources(&Path::new(env!("CARGO_MANIFEST_DIR")).join("src")) {
+            let source = fs::read_to_string(&path).unwrap();
+            let app_code = source.split("#[cfg(test)]").next().unwrap();
+            for start in app_code.split("Command::new(").skip(1) {
+                let start = start.trim_start();
+                if !full_paths.iter().any(|known| start.starts_with(known)) {
+                    let line = start.lines().next().unwrap_or("").to_string();
+                    unknown.push((path.clone(), line));
+                }
+            }
+        }
+        assert!(unknown.is_empty(), "not a known full path: {unknown:?}");
     }
 
     #[test]

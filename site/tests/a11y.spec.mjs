@@ -1,71 +1,85 @@
-// Accessibility checks: readable contrast, correct Arabic reading order, headings not hidden by the header.
+// Accessibility checks: readable contrast in the six places, correct Arabic reading order, headings
+// not hidden by the header, and everything usable with a keyboard or a screen reader.
 import { test, expect } from '@playwright/test';
-import { LANGS, SITE, contrastRatio, readI18n, setLang } from './helpers.mjs';
+import { BOOK, DEMO, LANGS, PLACES, PRIVACY, SITE, contrastRatio, readI18n, setLang } from './helpers.mjs';
 
-// Reads the theme's backgrounds and the colour of every kind of small text.
-async function themeColours(page) {
-  await page.goto(SITE);
-  await page.locator('#pets').scrollIntoViewIfNeeded();
-  const colours = await page.evaluate(() => {
-    const css = getComputedStyle(document.documentElement);
-    const v = (name) => css.getPropertyValue(name).trim();
-    const colour = (sel) => getComputedStyle(document.querySelector(sel)).color;
-    return {
-      backgrounds: [v('--bg'), v('--surface'), v('--surface-elevated')],
-      text: {
-        '.pet-sub': colour('.pet-sub'),
-        '.interactive-hint': colour('.interactive-hint'),
-        '.footer-bar': colour('.footer-bar'),
-        '.hero-sub': colour('.hero-sub'),
-        '.hero-trust': colour('.hero-trust'),
-        '.where chip': colour('.where[data-where="win"] > span'),
-        body: colour('body'),
-      },
-    };
+// ---------- Contrast ----------
+
+/** Each kind of text, and the colours it is written on (names from design/retro.css and styles.css). */
+const TEXTS = {
+  [SITE]: {
+    '#heroTitle': ['--sky', '--wall'],
+    '.hero-sub': ['--sky', '--wall'],
+    '.hero-trust': ['--sky'],
+    '.nav-link': ['--bar'],
+    '.beta-pill': ['--bar'],
+    '.lang-btn[aria-pressed="false"]': ['--bar'],
+    '#simClock .small': ['--bar'],
+    '#heroSays': ['--raise'],
+    '#try .lead p': ['--card'],
+    '#try .aside': ['--card'],
+    '#day .day-text > p:last-of-type': ['--well'],
+    '#day figcaption': ['--well'],
+    '#meetKind': ['--card'],
+    '.face[aria-pressed="false"] .tag-name': ['--card', '--well'],
+    '.spot:not(:has(:checked)) .spot-name': ['--well'],
+    '#privacy p': ['--bar'],
+    '.knows h3': ['--bar'],
+    '.plat-meta': ['--card', '--well'],
+    '.plat-note': ['--card', '--well'],
+    '.asked p': ['--well'],
+    '.foot-bar p': ['--bar'],
+    '#heroDownload': ['--brand'],
+    '.hero-actions .btn:not(.main)': ['--raise'],
+    '[data-answer="yes"]': ['--ok'],
+    '.platform-hint': ['--warn'],
+    '.chip:not(:has(:checked))': ['--raise'],
+  },
+  [PRIVACY]: { '.policy article p': ['--card'], '.policy .knows h2': ['--card'], '.policy code': ['--well'] },
+  [DEMO]: { '#headline': ['--card'], '.demo-copy .muted': ['--card'], '.time-goal': ['--bar'], '.speed-tag': ['--bar'], '.steps p': ['--well'], '.takeaway p': ['--bar'], '#caption': ['--card'] },
+};
+
+for (const [url, texts] of Object.entries(TEXTS)) {
+  test(`${url}: every text meets WCAG AA contrast (4.5:1) in the six places (SIT-10)`, async ({ page }) => {
+    await page.goto(url);
+    if (url === SITE) {
+      await page.locator('#pets').scrollIntoViewIfNeeded();
+      await expect(page.locator('.face')).toHaveCount(BOOK.pets.length);
+    }
+    for (const place of PLACES) {
+      const found = await page.evaluate(({ place, texts }) => {
+        document.documentElement.dataset.theme = place;
+        const paper = getComputedStyle(document.documentElement);
+        return Object.entries(texts).map(([sel, on]) => {
+          const el = document.querySelector(sel);
+          if (!el) return { sel, missing: true };
+          return { sel, colour: getComputedStyle(el).color, on: on.map((name) => [name, paper.getPropertyValue(name).trim()]) };
+        });
+      }, { place, texts });
+      for (const { sel, missing, colour, on } of found) {
+        expect(missing, `${sel} is on the page`).toBeFalsy();
+        for (const [name, back] of on) expect.soft(contrastRatio(colour, back), `${place}: ${sel} ${colour} on ${name} ${back}`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
   });
-  return colours;
 }
-
-test('small grey text meets WCAG AA contrast (4.5:1) on every light background (SIT-10)', async ({ page }) => {
-  const colours = await themeColours(page);
-  expect(colours.backgrounds[0]).toBe('#fff4e8');
-  for (const [sel, fg] of Object.entries(colours.text)) {
-    for (const bg of colours.backgrounds) expect(contrastRatio(fg, bg), `${sel} ${fg} on ${bg}`).toBeGreaterThanOrEqual(4.5);
-  }
-});
 
 test.describe('dark system setting (SIT-U8)', () => {
   test.use({ colorScheme: 'dark' });
 
-  test('the site turns dark and every text keeps 4.5:1 contrast', async ({ page }) => {
-    const colours = await themeColours(page);
-    expect(colours.backgrounds[0]).toBe('#17130f');
-    for (const [sel, fg] of Object.entries(colours.text)) {
-      for (const bg of colours.backgrounds) expect(contrastRatio(fg, bg), `${sel} ${fg} on ${bg}`).toBeGreaterThanOrEqual(4.5);
+  test('the site, the policy and the demo start in the attic, the dark place', async ({ page }) => {
+    for (const url of [SITE, PRIVACY, DEMO]) {
+      await page.goto(url);
+      await expect(page.locator('html')).toHaveAttribute('data-theme', 'obsidian');
+      expect(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme)).toBe('dark');
+      expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(47, 35, 85)');
     }
-  });
-
-  test('the light pieces (speech bubble, download capsule) keep readable text', async ({ page }) => {
     await page.goto(SITE);
-    await page.click('[data-dock-app="youtube"]');
-    await expect(page.locator('#bubbleBackBtn')).toBeVisible();
-    const c = await page.evaluate(() => {
-      const css = (sel, prop) => getComputedStyle(document.querySelector(sel))[prop];
-      return {
-        bubble: [css('#petBubbleText', 'color'), css('#petBubble', 'backgroundColor')],
-        back: [css('#bubbleBackBtn', 'color'), css('#bubbleBackBtn', 'backgroundColor')],
-        shield: [css('#bubbleShieldBtn', 'color'), css('#bubbleShieldBtn', 'backgroundColor')],
-        capsule: [css('.capsule-head h2', 'color'), css('.download-capsule', 'backgroundColor')],
-        page: css('body', 'backgroundColor'),
-      };
-    });
-    for (const [name, [fg, bg]] of Object.entries({ bubble: c.bubble, back: c.back, shield: c.shield, capsule: c.capsule })) {
-      expect(contrastRatio(fg, bg), name).toBeGreaterThanOrEqual(4.5);
-    }
-    // The capsule stays a distinct panel on the dark page.
-    expect(c.capsule[1]).not.toBe(c.page);
+    await expect(page.locator('input[name="place"][value="obsidian"]')).toBeChecked();
   });
 });
+
+// ---------- Arabic ----------
 
 test.describe('Arabic', () => {
   test.use({ locale: 'ar' });
@@ -81,54 +95,32 @@ test.describe('Arabic', () => {
       r.setStart(node, m.index);
       r.setEnd(node, m.index + m[0].length);
       const rects = [...r.getClientRects()].filter((x) => x.width > 0);
-      out.push({ word: m[0], x: Math.round(rects[0].left), boxes: rects.length });
+      out.push({ word: m[0], x: Math.round(rects[0].left), y: Math.round(rects[0].top), boxes: rects.length });
     }
     return out;
   }, id);
 
-  test('simulator texts keep Arabic reading order inside the left-to-right desktop (SIT-11)', async ({ page }) => {
+  test('the example screen keeps its layout, and its texts read from right to left (SIT-11)', async ({ page }) => {
     await page.goto(SITE);
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-    await page.click('#dockCelebrateBtn');
-    await expect(page.locator('#petBubble')).toBeVisible();
-    // Bubble: "25 دقيقة من التركيز الحقيقي!" -> 25 must sit to the right of the words, "!" must stay with the last word.
-    const bubble = await words(page, 'petBubbleText');
-    expect(bubble[0].word).toBe('25');
-    expect(bubble[0].x).toBeGreaterThan(bubble[1].x);
-    expect(bubble.at(-1).word.endsWith('!')).toBe(true);
-    expect(bubble.at(-1).boxes).toBe(1);
-    // Island: "25:00 · تحقق هدف التركيز!" -> the time is read first, so it sits rightmost.
-    const island = await words(page, 'islandText');
-    expect(island[0].word).toBe('25:00');
-    expect(island[0].x).toBeGreaterThan(island[2].x);
-    // The desktop itself keeps its left-to-right layout (dock, window, menu bar).
     await expect(page.locator('#desktopStage')).toHaveAttribute('dir', 'ltr');
-  });
-
-  test('window titles keep Arabic reading order, and app names stay whole (SIT-11)', async ({ page }) => {
-    await page.goto(SITE);
-    const titleLeft = () => page.$eval('#simWinTitle', (el) => el.getBoundingClientRect().left);
-    await page.click('[data-dock-app="youtube"]');
+    await page.click('[data-open="videos"]');
     await expect(page.locator('#bubbleBackBtn')).toBeVisible();
-    // "YouTube — المتصفح" (YouTube — Browser): YouTube is read first, so it sits rightmost.
-    const yt = await words(page, 'simWinTitle');
-    expect(yt[0].word).toBe('YouTube');
-    expect(yt[0].x).toBeGreaterThan(yt.at(-1).x);
-    // It still starts next to the traffic lights, like every other title.
-    expect(Math.min(...yt.map((w) => w.x)) - (await titleLeft())).toBeLessThan(4);
-    // "#general — Discord" has no Arabic: it reads left to right, with the "#" kept on "general".
-    await page.click('#bubbleBackBtn');
-    await page.click('[data-dock-app="discord"]');
-    await expect(page.locator('#bubbleBackBtn')).toBeVisible();
-    const dc = await words(page, 'simWinTitle');
-    expect(dc[0].word).toBe('#general');
-    expect(dc[0].boxes).toBe(1);
-    expect(dc[0].x).toBeLessThan(dc.at(-1).x);
+    const line = (await words(page, 'petBubbleText')).filter((w, i, all) => w.y === all[0].y);
+    expect(line.length).toBeGreaterThan(1);
+    for (let i = 1; i < line.length; i += 1) expect(line[i].x, line.map((w) => w.word).join(' ')).toBeLessThan(line[i - 1].x);
+    // A "؟" or "!" stays with its word.
+    for (const word of line) expect(word.boxes, word.word).toBe(1);
+    // The tabs stay where they are: work first, videos after it.
+    const left = (sel) => page.$eval(sel, (el) => el.getBoundingClientRect().left);
+    expect(await left('[data-open="work"]')).toBeLessThan(await left('[data-open="videos"]'));
   });
 });
 
+// ---------- Names and headings ----------
+
 // WCAG 2.5.3 (label in name): the header link's name is what it shows, so screen-reader users also
-// hear the version and "beta". A hidden "pop_OUT home" label used to replace all of it.
+// hear the version and "beta".
 test('the header link is named by its visible text, "beta" included, in every language (SIT-02)', async ({ page }) => {
   await page.goto(SITE);
   const i18n = await readI18n(page);
@@ -136,6 +128,44 @@ test('the header link is named by its visible text, "beta" included, in every la
   for (const lang of LANGS) {
     await setLang(page, lang);
     await expect(page.locator('.nav-brand'), lang).toHaveAccessibleName(`pop_OUT ${version} ${i18n[lang].betaWord}`);
+  }
+});
+
+test('one h1 a page, and no heading level is skipped', async ({ page }) => {
+  for (const url of [SITE, PRIVACY, DEMO]) {
+    await page.goto(url);
+    const levels = await page.$$eval('h1, h2, h3, h4, h5, h6', (all) => all.map((h) => Number(h.tagName[1])));
+    expect(levels.filter((l) => l === 1), url).toHaveLength(1);
+    expect(levels[0], url).toBe(1);
+    for (let i = 1; i < levels.length; i += 1) expect(levels[i] - levels[i - 1], `${url}: heading ${i + 1}`).toBeLessThanOrEqual(1);
+  }
+});
+
+test('every button, link and box has a name, in every language', async ({ page }) => {
+  for (const url of [SITE, PRIVACY, DEMO]) {
+    await page.goto(url);
+    for (const lang of LANGS) {
+      await setLang(page, lang);
+      for (const role of ['button', 'link', 'radio', 'textbox', 'searchbox', 'group', 'radiogroup', 'navigation']) {
+        // A <details> counts as a group, and its name is the question it opens with.
+        for (const el of await page.getByRole(role).and(page.locator(':not(details)')).all()) await expect(el, `${url} ${lang} ${role}`).toHaveAccessibleName(/\S/);
+      }
+    }
+  }
+});
+
+test('language buttons are named in their own language, and tell which one is on', async ({ page }) => {
+  const names = { en: 'English', es: 'Español', zh: '中文', ar: 'العربية', fr: 'Français' };
+  for (const url of [SITE, PRIVACY, DEMO]) {
+    await page.goto(url);
+    for (const [lang, name] of Object.entries(names)) {
+      const btn = page.locator(`.lang-btn[data-lang="${lang}"]`);
+      await expect(btn).toHaveAccessibleName(name);
+      await expect(btn).toHaveAttribute('lang', lang);
+    }
+    await page.click('.lang-btn[data-lang="fr"]');
+    await expect(page.locator('.lang-btn[aria-pressed="true"]')).toHaveCount(1);
+    await expect(page.locator('.lang-btn[aria-pressed="true"]')).toHaveAttribute('data-lang', 'fr');
   }
 });
 
@@ -151,110 +181,157 @@ test.describe('in-page jumps', () => {
     expect(await gap(page, '#pets .section-title')).toBeGreaterThanOrEqual(8);
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.click('.nav-cta');
-    expect(await gap(page, '.download-capsule')).toBeGreaterThanOrEqual(8);
+    expect(await gap(page, '#download .section-title')).toBeGreaterThanOrEqual(8);
+    await page.goto(DEMO);
+    await page.click('.nav-links a[href="#how"]');
+    expect(await gap(page, '#how .section-title')).toBeGreaterThanOrEqual(8);
+    // The links inside the policy, and the one that takes Spanish readers to their part.
+    await page.goto(`${PRIVACY}#es`);
+    expect(await gap(page, '#es h2')).toBeGreaterThanOrEqual(8);
   });
 
   test('also on a phone (SIT-19)', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(SITE);
-    await page.click('.hero-actions a[href="#download"]');
-    expect(await gap(page, '.download-capsule')).toBeGreaterThanOrEqual(8);
+    await page.click('#heroDownload');
+    expect(await gap(page, '#download .section-title')).toBeGreaterThanOrEqual(8);
     await page.evaluate(() => { location.hash = '#pets'; });
     expect(await gap(page, '#pets .section-title')).toBeGreaterThanOrEqual(8);
   });
 });
 
-test.describe('simulator by keyboard and screen reader (SIT-06)', () => {
-  const hearts = (page) => page.locator('.heart-pop').count();
+// ---------- With a keyboard or a screen reader ----------
 
-  test('Enter and Space on the pet pat it, like a click', async ({ page }) => {
+const focused = (page) => page.evaluate(() => document.activeElement.id || document.activeElement.dataset.open || document.activeElement.dataset.pet || document.activeElement.tagName);
+
+test.describe('the example screen by keyboard and screen reader (SIT-06)', () => {
+  test('Enter and Space on the pet pet it, like a click', async ({ page }) => {
+    const hearts = () => page.locator('#desktopPetBtn .heart').count();
     await page.goto(SITE);
     await page.focus('#desktopPetBtn');
     await page.keyboard.press('Enter');
-    await expect.poll(() => hearts(page)).toBeGreaterThan(0);
-    await expect(page.locator('#petBubbleText')).toHaveText('Purrr! ♥');
-    await expect.poll(() => hearts(page), { timeout: 3000 }).toBe(0);
+    await expect.poll(hearts).toBe(3);
+    await expect(page.locator('#petBubbleText')).not.toBeEmpty();
+    await expect.poll(hearts, { timeout: 4000 }).toBe(0);
     await page.keyboard.press('Space');
-    await expect.poll(() => hearts(page)).toBeGreaterThan(0);
+    await expect.poll(hearts).toBe(3);
   });
 
-  test('a mouse click pats once, not twice', async ({ page }) => {
+  test('a question opened from the keyboard takes the focus, and gives it back to the tab', async ({ page }) => {
     await page.goto(SITE);
-    await page.click('#desktopPetBtn');
-    await page.waitForTimeout(150);
-    expect(await hearts(page)).toBe(4);
-  });
-
-  test('dock buttons are named after their app, with the unread count in words', async ({ page }) => {
-    await page.goto(SITE);
-    await expect(page.locator('[data-dock-app="youtube"]')).toHaveAccessibleName('YouTube, 1 unread');
-    await expect(page.locator('[data-dock-app="discord"]')).toHaveAccessibleName('Discord, 3 unread');
-    await expect(page.locator('[data-dock-app="code"]')).toHaveAccessibleName('VS Code');
-    await page.click('[data-dock-app="youtube"]');
-    await expect(page.locator('[data-dock-app="youtube"]')).toHaveAccessibleName('YouTube');
-    await expect(page.locator('[data-dock-app="youtube"]')).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.locator('[data-dock-app="code"]')).toHaveAttribute('aria-pressed', 'false');
-  });
-
-  test('a nudge opened from the keyboard takes focus, and focus comes back to the dock', async ({ page }) => {
-    await page.goto(SITE);
-    await page.focus('[data-dock-app="youtube"]');
+    await page.focus('[data-open="videos"]');
     await page.keyboard.press('Enter');
-    await expect.poll(() => page.evaluate(() => document.activeElement.id), { timeout: 3000 }).toBe('bubbleBackBtn');
+    await expect.poll(() => focused(page), { timeout: 3000 }).toBe('bubbleBackBtn');
     await page.keyboard.press('Enter');
     await expect(page.locator('#petBubble')).toBeHidden();
-    expect(await page.evaluate(() => document.activeElement.dataset.dockApp)).toBe('code');
-    // Shield it: the buttons disappear, focus must not fall back to the top of the page.
-    await page.focus('[data-dock-app="discord"]');
-    await page.keyboard.press('Enter');
-    await expect.poll(() => page.evaluate(() => document.activeElement.id), { timeout: 3000 }).toBe('bubbleBackBtn');
-    await page.keyboard.press('Tab');
-    expect(await page.evaluate(() => document.activeElement.id)).toBe('bubbleShieldBtn');
-    await page.keyboard.press('Enter');
-    await expect(page.locator('#petBubbleActions')).toBeHidden();
-    expect(await page.evaluate(() => document.activeElement.dataset.dockApp)).toBe('code');
-  });
-
-  test('a mouse click on a distraction does not steal focus', async ({ page }) => {
-    await page.goto(SITE);
-    await page.click('[data-dock-app="youtube"]');
-    await expect(page.locator('#bubbleBackBtn')).toBeVisible();
-    expect(await page.evaluate(() => document.activeElement.id)).not.toBe('bubbleBackBtn');
-  });
-
-  test('nudges are read out on phones too, and the island no longer announces "pop_OUT"', async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto(SITE);
-    await expect(page.locator('#dynamicIsland')).not.toHaveAttribute('role', 'status');
-    await expect(page.locator('#dynamicIsland')).not.toHaveAttribute('aria-live', /./);
-    const live = page.locator('#simAnnouncer');
-    await expect(live).toHaveAttribute('role', 'status');
-    await page.click('[data-dock-app="youtube"]');
-    await expect(live).toContainText('Hey! YouTube?');
-    expect(await live.evaluate((el) => el.checkVisibility())).toBe(true);
-  });
-
-  test('language, filter, pet and dock buttons expose which one is selected', async ({ page }) => {
-    await page.goto(SITE);
-    await expect(page.locator('.lang-btn[aria-pressed="true"]')).toHaveCount(1);
-    await page.click('.lang-btn[data-lang="fr"]');
-    await expect(page.locator('.lang-btn[aria-pressed="true"]')).toHaveAttribute('data-lang', 'fr');
-    await page.click('[data-showcase-mood="happy"]');
-    await expect(page.locator('[data-showcase-mood][aria-pressed="true"]')).toHaveAttribute('data-showcase-mood', 'happy');
-    await page.click('[data-showcase-style="pixel"]');
-    await expect(page.locator('[data-showcase-style][aria-pressed="true"]')).toHaveAttribute('data-showcase-style', 'pixel');
-    await page.click('[data-pick-pet="byte"]');
-    await expect(page.locator('[data-pick-pet][aria-pressed="true"]')).toHaveAttribute('data-pick-pet', 'byte');
-    await expect(page.locator('[data-dock-app][aria-pressed="true"]')).toHaveCount(1);
-  });
-
-  test('language buttons are named in their own language', async ({ page }) => {
-    await page.goto(SITE);
-    const names = { en: 'English', es: 'Español', zh: '中文', ar: 'العربية', fr: 'Français' };
-    for (const [lang, name] of Object.entries(names)) {
-      const btn = page.locator(`.lang-btn[data-lang="${lang}"]`);
-      await expect(btn).toHaveAccessibleName(name);
-      await expect(btn).toHaveAttribute('lang', lang);
+    expect(await focused(page)).toBe('work');
+    // The other answers hide their buttons: the focus must not fall back to the top of the page.
+    for (const [presses, answer] of [[1, 'bubbleBreakBtn'], [2, 'bubbleWorkBtn']]) {
+      await page.focus('[data-open="videos"]');
+      await page.keyboard.press('Enter');
+      await expect.poll(() => focused(page), { timeout: 3000 }).toBe('bubbleBackBtn');
+      for (let i = 0; i < presses; i += 1) await page.keyboard.press('Tab');
+      expect(await focused(page)).toBe(answer);
+      await page.keyboard.press('Enter');
+      await expect(page.locator('#petBubbleActions')).toBeHidden();
+      expect(await focused(page)).toBe('videos');
+      await page.focus('[data-open="work"]');
+      await page.keyboard.press('Enter');
+      await page.click('#simSkip');
+      await page.click('#simSkip');
     }
   });
+
+  test('a mouse click on a distraction does not take the focus away', async ({ page }) => {
+    await page.goto(SITE);
+    await page.click('[data-open="videos"]');
+    await expect(page.locator('#bubbleBackBtn')).toBeVisible();
+    expect(await focused(page)).not.toBe('bubbleBackBtn');
+  });
+
+  test('the tabs say which one is open', async ({ page }) => {
+    await page.goto(SITE);
+    await expect(page.locator('[data-open="work"]')).toHaveAttribute('aria-pressed', 'true');
+    await page.click('[data-open="videos"]');
+    await expect(page.locator('[data-open="videos"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('[data-open="work"]')).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  test('what the pet says is read out, on phones too', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(SITE);
+    const live = page.locator('#simAnnouncer');
+    await expect(live).toHaveAttribute('role', 'status');
+    await page.click('[data-open="videos"]');
+    await expect(page.locator('#petBubble')).toBeVisible();
+    await expect(live).toHaveText(await page.textContent('#petBubbleText'));
+    expect(await live.evaluate((el) => el.checkVisibility())).toBe(true);
+    // The clock changes every second: reading it out would never stop.
+    expect(await page.$eval('#simClock', (el) => Boolean(el.closest('[aria-live], [role="status"]')))).toBe(false);
+  });
+});
+
+test('the whole page can be walked with the Tab key, and the focus is always in sight', async ({ page }) => {
+  // Without smooth scrolling, so that each stop can be measured at once.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto(SITE);
+  await page.locator('#pets').scrollIntoViewIfNeeded();
+  await expect(page.locator('.face')).toHaveCount(BOOK.pets.length);
+  await page.evaluate(() => { window.scrollTo(0, 0); document.body.focus(); });
+  const seen = [];
+  for (let i = 0; i < 120; i += 1) {
+    await page.keyboard.press('Tab');
+    const at = await page.evaluate(() => {
+      const el = document.activeElement;
+      if (el === document.body) return null;
+      // A hidden radio button shows its focus on the label around it.
+      const shown = el.matches('input[type="radio"]') ? el.closest('label') : el;
+      const outlined = [shown, ...shown.querySelectorAll('*'), shown.closest('.field') ?? shown].some((x) => ['::before', '::after', null].some((p) => getComputedStyle(x, p).outlineStyle !== 'none')) || Boolean(shown.closest('.field:focus-within'));
+      const box = shown.getBoundingClientRect();
+      return { what: `${el.tagName} ${el.id || el.textContent.trim().slice(0, 30)}`, outlined, box: box.width > 0 && box.bottom > 0 && box.top < innerHeight };
+    });
+    if (!at) break;
+    seen.push(at);
+  }
+  // The shelf is one stop, not 120.
+  expect(seen.length).toBeGreaterThan(40);
+  expect(seen.length).toBeLessThan(90);
+  expect(seen.filter((s) => !s.outlined).map((s) => s.what), 'no ring').toEqual([]);
+  expect(seen.filter((s) => !s.box).map((s) => s.what), 'out of the screen').toEqual([]);
+  expect(seen.at(-1).what).toMatch(/^A /);
+});
+
+test('the shelf moves with the arrows, the way the language reads', async ({ page }) => {
+  await page.goto(SITE);
+  await page.locator('#shelf').scrollIntoViewIfNeeded();
+  await expect(page.locator('.face')).toHaveCount(BOOK.pets.length);
+  const id = (i) => BOOK.pets[i].id;
+  await page.focus(`[data-pet="${id(0)}"]`);
+  for (const [key, at] of [['ArrowDown', 1], ['ArrowDown', 2], ['ArrowRight', 5], ['ArrowUp', 4], ['ArrowLeft', 1], ['End', 119], ['Home', 0]]) {
+    await page.keyboard.press(key);
+    expect(await focused(page), key).toBe(id(at));
+  }
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#meetName')).toHaveText(BOOK.pets[3].name);
+  await setLang(page, 'ar');
+  await page.focus(`[data-pet="${id(3)}"]`);
+  await page.keyboard.press('ArrowLeft');
+  expect(await focused(page)).toBe(id(6));
+});
+
+test('the day can be done with the keyboard alone', async ({ page }) => {
+  await page.clock.install();
+  await page.goto(SITE);
+  await page.focus('#dayInput');
+  await page.keyboard.press('Control+A');
+  await page.keyboard.type('Water the plants');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#dayTask')).toHaveText('Water the plants');
+  await page.clock.runFor(5000);
+  await expect(page.locator('#dayAsk')).toBeVisible();
+  expect(await page.evaluate(() => document.activeElement.dataset.answer)).toBe('yes');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#dayForm')).toBeVisible();
+  expect(await focused(page)).toBe('dayInput');
 });

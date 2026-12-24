@@ -2,7 +2,7 @@
 import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { LANGS, REPO_ROOT, SITE, readI18n, setLang } from './helpers.mjs';
+import { DEMO, LANGS, PRIVACY, REPO_ROOT, SITE, readI18n, setLang } from './helpers.mjs';
 
 test('all 5 languages have the same keys, none empty', async ({ page }) => {
   await page.goto(SITE);
@@ -14,19 +14,22 @@ test('all 5 languages have the same keys, none empty', async ({ page }) => {
   }
 });
 
-test('every data-i18n key in the page exists in the dictionary', async ({ page }) => {
-  await page.goto(SITE);
-  const i18n = await readI18n(page);
-  const keys = await page.$$eval('[data-i18n]', (els) => [...new Set(els.map((el) => el.getAttribute('data-i18n')))]);
-  for (const key of keys) expect(Object.keys(i18n.en), key).toContain(key);
-});
-
-test('every data-i18n-label key in the page exists in the dictionary', async ({ page }) => {
-  await page.goto(SITE);
-  const i18n = await readI18n(page);
-  const keys = await page.$$eval('[data-i18n-label]', (els) => [...new Set(els.map((el) => el.getAttribute('data-i18n-label')))]);
-  expect(keys.length).toBeGreaterThan(5);
-  for (const key of keys) expect(Object.keys(i18n.en), key).toContain(key);
+test('every text the pages ask for exists, and none is left over', async ({ page }) => {
+  const asked = new Set();
+  let i18n;
+  for (const url of [SITE, PRIVACY]) {
+    await page.goto(url);
+    i18n = await readI18n(page);
+    const keys = await page.$$eval('[data-i18n], [data-i18n-label], [data-i18n-hint]', (els) => els.flatMap((el) => [el.dataset.i18n, el.dataset.i18nLabel, el.dataset.i18nHint]).filter(Boolean));
+    expect(keys.length).toBeGreaterThan(5);
+    for (const key of keys) {
+      expect(Object.keys(i18n.en), key).toContain(key);
+      asked.add(key);
+    }
+  }
+  // The others are asked for by name in the scripts.
+  const scripts = ['app', 'scene', 'day', 'shelf'].map((name) => readFileSync(join(REPO_ROOT, `site/${name}.js`), 'utf8')).join();
+  expect(Object.keys(i18n.en).filter((key) => !asked.has(key) && !scripts.includes(`'${key}'`))).toEqual([]);
 });
 
 test('the page as served (what crawlers and no-JS visitors see) matches the English dictionary (SIT-12)', async ({ page }) => {
@@ -35,6 +38,13 @@ test('the page as served (what crawlers and no-JS visitors see) matches the Engl
   const html = readFileSync(join(REPO_ROOT, 'site/index.html'), 'utf8');
   expect(html).toContain(`<title>${i18n.en.metaTitle}</title>`);
   expect(html).toContain(`<meta name="description" content="${i18n.en.metaDesc}" />`);
+  for (const url of [SITE, PRIVACY]) {
+    const served = await page.evaluate(async (address) => {
+      const doc = new DOMParser().parseFromString(await (await fetch(address)).text(), 'text/html');
+      return [...doc.querySelectorAll('[data-i18n]')].map((el) => [el.dataset.i18n, el.textContent.replace(/\s+/g, ' ').trim()]);
+    }, url);
+    for (const [key, text] of served) expect(text, `${url} ${key}`).toBe(i18n.en[key].replace(/\{\w+\}/g, '').trim());
+  }
 });
 
 test.describe('language memory (SIT-12)', () => {
@@ -69,25 +79,50 @@ test.describe('browser languages in order (SIT-12)', () => {
   });
 });
 
-test('nothing English is left in titles, names and labels after switching (SIT-12)', async ({ page }) => {
-  await page.goto(SITE);
-  const i18n = await readI18n(page);
-  const english = ['Primary navigation', 'Language', 'Switch wallpaper', 'Pat or drag', 'Desktop apps', 'Complete focus goal', 'Art style', 'Mood', 'Highlights', 'views', 'Autoplay', 'Browser', 'unread', 'home'];
-  for (const lang of ['es', 'zh', 'ar', 'fr']) {
-    await setLang(page, lang);
-    await page.click('[data-dock-app="youtube"]');
-    const seen = await page.evaluate(() => ({
-      title: document.title,
-      desc: document.querySelector('meta[name="description"]').content,
-      labels: [...document.querySelectorAll('[aria-label], [title]')].flatMap((el) => [el.getAttribute('aria-label'), el.getAttribute('title')]).filter(Boolean),
-      texts: [...document.querySelectorAll('.yt-meta span, #simWinTitle, .footer-links a')].map((el) => el.textContent),
-    }));
-    expect(seen.title, lang).toBe(i18n[lang].metaTitle);
-    expect(seen.desc, lang).toBe(i18n[lang].metaDesc);
-    for (const text of [...seen.labels, ...seen.texts]) {
-      for (const word of english) expect(text, `${lang}: "${text}"`).not.toContain(word);
+test.describe('browsers that say little about their language', () => {
+  const pretend = (page, languages, language) => page.addInitScript(([all, one]) => {
+    Object.defineProperty(navigator, 'languages', { get: () => all });
+    Object.defineProperty(navigator, 'language', { get: () => one });
+  }, [languages, language]);
+
+  for (const [languages, language, lang] of [
+    [[], 'fr-CA', 'fr'], // An empty list: navigator.language still knows.
+    [undefined, 'es', 'es'],
+    [[], '', 'en'],
+    [['arn-CL', 'es-CL'], 'arn-CL', 'es'], // Mapudungun is not Arabic…
+    [['est'], 'est', 'en'], // …and Estonian is not Spanish.
+    [['ZH-Hant-TW'], 'ZH-Hant-TW', 'zh'],
+  ]) {
+    test(`${JSON.stringify(languages)} and "${language}" open the page in ${lang}`, async ({ page }) => {
+      await pretend(page, languages, language);
+      await page.goto(SITE);
+      await expect(page.locator('html')).toHaveAttribute('lang', lang);
+    });
+  }
+});
+
+test('nothing English is left in the titles, texts and labels after switching (SIT-12)', async ({ page }) => {
+  // Names that are the same in every language.
+  const same = /^(?:pop_OUT|English|GitHub|Windows|Linux|Android|iOS|EN|beta|v\d.*|[\d:.% ]*|[A-Z][a-z]+(?:, .*)?)$/;
+  const read = () => page.evaluate(() => ({
+    title: document.title,
+    desc: document.querySelector('meta[name="description"]')?.content,
+    labels: [...document.querySelectorAll('[aria-label]:not(.lang-btn), [title], [placeholder]')].flatMap((el) => [el.getAttribute('aria-label'), el.getAttribute('title'), el.getAttribute('placeholder')]).filter(Boolean),
+    texts: [...document.querySelectorAll('[data-i18n], [data-copy], #simStatus, #simSkip, #dayList li, #petBubbleText, #heroSays, #heroDownload')].map((el) => el.textContent.trim()).filter(Boolean),
+  }));
+  for (const url of [SITE, PRIVACY, DEMO]) {
+    await page.goto(url);
+    await setLang(page, 'en');
+    if (url === SITE) await page.click('[data-open="videos"]');
+    const english = await read();
+    const known = new Set([...english.labels, ...english.texts].filter((t) => !same.test(t)));
+    for (const lang of ['es', 'zh', 'ar', 'fr']) {
+      await setLang(page, lang);
+      const now = await read();
+      if (url !== PRIVACY) expect(now.title, lang).not.toBe(english.title);
+      if (url !== PRIVACY) expect(now.desc, lang).not.toBe(english.desc);
+      expect([...now.labels, ...now.texts].filter((t) => known.has(t)), `${url} ${lang}`).toEqual([]);
     }
-    await page.click('[data-dock-app="code"]');
   }
 });
 
@@ -154,14 +189,30 @@ test('French punctuation stays on the line of the word before it at 320 px', asy
   await context.close();
 });
 
-test('an open nudge switches language with the page (SIT-12)', async ({ page }) => {
+test('an open question switches language with the page (SIT-12)', async ({ page }) => {
   await page.goto(SITE);
+  await page.click('[data-open="videos"]');
+  await expect(page.locator('#bubbleBackBtn')).toBeVisible();
+  const before = await page.textContent('#petBubbleText');
   const i18n = await readI18n(page);
-  await page.click('[data-dock-app="discord"]');
-  await expect(page.locator('#petBubbleText')).toHaveText(i18n.en.nudgeDiscord);
   await setLang(page, 'es');
-  await expect(page.locator('#petBubbleText')).toHaveText(i18n.es.nudgeDiscord);
-  await expect(page.locator('#bubbleBackBtn')).toHaveText(i18n.es.btnBack);
+  await expect(page.locator('#petBubbleText')).not.toHaveText(before);
+  await expect(page.locator('#bubbleBackBtn')).toHaveText(i18n.es.takeBack);
+  // Coming back to the first language, it says what it had said.
+  await setLang(page, 'en');
+  await expect(page.locator('#petBubbleText')).toHaveText(before);
+});
+
+test('what the pet says has every value filled in, in every language', async ({ page }) => {
+  await page.goto(SITE);
+  const voice = await page.evaluate(() => FIRST_VOICE); // eslint-disable-line no-undef
+  const known = { distracted: ['task', 'target', 'leftMin'], breakOver: ['task', 'target', 'leftMin'], done: ['task', 'goalMin'], start: ['task', 'minutes'], blocked: ['target', 'task'] };
+  for (const lang of LANGS) {
+    for (const [moment, lines] of Object.entries(voice[lang])) {
+      expect(lines.length, `${lang} ${moment}`).toBeGreaterThan(0);
+      for (const line of lines) for (const [, value] of line.matchAll(/\{(\w+)\}/g)) expect(known[moment] ?? [], `${lang} ${moment}: ${line}`).toContain(value);
+    }
+  }
 });
 
 test('privacy links open the Spanish section for Spanish readers, demo links carry the language (SIT-12)', async ({ page }) => {

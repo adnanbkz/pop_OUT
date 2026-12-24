@@ -1,72 +1,18 @@
 <!doctype html>
-<html>
+<html lang="en">
 <head>
   <meta charset="utf-8" />
+  <meta name="viewport" content="width=380" />
+  <title>pop_OUT</title>
+  <link rel="stylesheet" href="../retro.css" />
   <link rel="stylesheet" href="popup.css" />
 </head>
 <body>
-  <header>
-    <div id="pet"></div>
-    <div>
-      <h1>pop_OUT</h1>
-      <p id="status" class="status"></p>
-      <p id="reason" class="reason" hidden></p>
-    </div>
-  </header>
-
-  <!-- No session: set one up -->
-  <form id="setup" hidden>
-    <label><span data-i18n="task"></span>
-      <input id="task" required maxlength="80" dir="auto" data-i18n-placeholder="taskPlaceholder" />
-    </label>
-    <label><span data-i18n="preset"></span>
-      <select id="preset"></select>
-    </label>
-    <label><span data-i18n="goal"></span>
-      <input id="goal" type="number" min="1" max="600" value="25" />
-    </label>
-    <p id="perm" class="warn" hidden data-i18n="needPermission"></p>
-    <p id="noPresets" class="warn" hidden data-i18n="noPresets"></p>
-    <p id="startError" class="warn" hidden data-i18n="startFailed"></p>
-    <button id="startBtn" type="submit" class="primary" data-i18n="start"></button>
-    <p id="incognitoTip" class="tip" hidden>
-      <span id="incognitoText"></span>
-      <button id="incognitoHide" type="button" class="link" data-i18n="hideTip"></button>
-    </p>
-  </form>
-
-  <!-- Session running -->
-  <section id="running" hidden>
-    <p class="task" id="runTask" dir="auto"></p>
-    <div class="ring"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" class="bg"/><circle cx="50" cy="50" r="44" class="fg" id="arc"/></svg>
-      <div class="ringText"><strong id="time">00:00</strong><small id="left"></small></div>
-    </div>
-    <button id="addSite" class="ghost wide" hidden></button>
-    <div class="buttons">
-      <button id="pauseBtn"></button>
-      <button id="stopBtn" class="ghost" data-i18n="stop"></button>
-    </div>
-  </section>
-
-  <!-- Goal reached -->
-  <section id="done" hidden>
-    <h2 data-i18n="doneTitle"></h2>
-    <p class="task" id="doneTask" dir="auto"></p>
-    <dl class="summary">
-      <div><dt data-i18n="statFocused"></dt><dd id="sumFocused"></dd></div>
-      <div><dt data-i18n="statNudges"></dt><dd id="sumNudges"></dd></div>
-      <div><dt data-i18n="statComebacks"></dt><dd id="sumComebacks"></dd></div>
-    </dl>
-    <button id="newBtn" class="primary" data-i18n="newSession"></button>
-  </section>
-
-  <!-- The last 7 days, from the daily totals. Shown between sessions, not while one runs. -->
-  <figure id="week" class="week" hidden>
-    <figcaption id="weekTitle"></figcaption>
-    <div id="weekBars" class="bars" role="img"></div>
-  </figure>
-
-  <footer><a href="#" id="settings" data-i18n="settings"></a></footer>
+  <div class="popup">
+    <div id="strips" class="strips"></div>
+    <main id="view"></main>
+    <nav id="tabs" class="phone-tabs"></nav>
+  </div>
   <script src="popup.js"></script>
 </body>
 </html>

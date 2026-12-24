@@ -4,8 +4,9 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { buildPages, checkOutDir, defaultOutDir, leavesFolder, siteUrlFromEnv } from './build-pages.mjs';
-import { REPO_ROOT } from './helpers.mjs';
+import { BOOK, REPO_ROOT, watch } from './helpers.mjs';
 import { checkLinks } from './links.mjs';
 
 // The build copies site/ into its output, and Node refuses to copy a folder into itself. Playwright's
@@ -46,11 +47,14 @@ test('the build refuses links that would leave the published folder (SIT-14)', (
   expect(leavesFolder('<a href="../index.html#download">', true)).toBe(false);
   expect(leavesFolder('<a href="../site/index.html">', true)).toBe(true);
   expect(leavesFolder('<a href="../../x.html">', true)).toBe(true);
+  expect(leavesFolder('url("../pets/atlas/icons.png")', false)).toBe(true);
+  expect(leavesFolder('<link href="../design/retro.css">', true)).toBe(true);
+  expect(leavesFolder('<link href="../look/retro.css">', true)).toBe(false);
 });
 
 test('the build only writes into a folder named _site, away from the sources (SIT-14)', () => {
   // checkOutDir only looks at the path; nothing is deleted here.
-  for (const bad of ['.', 'site', 'demo', 'site/assets', 'site/_site', 'demo/_site', 'site/tests/test-results/_site', '..']) {
+  for (const bad of ['.', 'site', 'demo', 'design/_site', 'pets/_site', 'site/assets', 'site/_site', 'demo/_site', 'site/tests/test-results/_site', '..']) {
     expect(() => checkOutDir(join(REPO_ROOT, bad)), bad).toThrow(/Refusing/);
   }
   // A folder named _site that holds the repository.
@@ -69,7 +73,8 @@ test('a local build with no folder given leaves nothing in the repository to com
   built.push(tmp);
   const run = spawnSync(process.execPath, [join(REPO_ROOT, 'site/tests/build-pages.mjs')], {
     cwd: REPO_ROOT,
-    env: { ...process.env, TMPDIR: tmp, CI: '' },
+    // Each system looks at a different one.
+    env: { ...process.env, TMPDIR: tmp, TEMP: tmp, TMP: tmp, CI: '' },
     encoding: 'utf8',
   });
   expect(run.status, run.stderr).toBe(0);
@@ -92,14 +97,38 @@ test('a refused folder is left untouched (SIT-14)', () => {
 
 test('published: the demo leads to the site downloads and back (SIT-14)', async ({ page }) => {
   const out = buildPages(tempSite());
-  await page.goto(`file://${out}/demo/index.html`);
+  const at = (url) => fileURLToPath(url.split(/[?#]/)[0]);
+  await page.goto(pathToFileURL(join(out, 'demo/index.html')).href);
   await page.locator('.takeaway .primary').click();
   await page.waitForURL(/\/index\.html(\?[^#]*)?#download$/);
-  expect(new URL(page.url()).pathname).toBe(`${out}/index.html`);
+  expect(at(page.url())).toBe(join(out, 'index.html'));
   await expect(page.locator('#download')).toBeVisible();
   await page.locator('a[data-demo-link]').first().click();
   await page.waitForURL(/\/demo\/index\.html/);
-  expect(new URL(page.url()).pathname).toBe(`${out}/demo/index.html`);
+  expect(at(page.url())).toBe(join(out, 'demo', 'index.html'));
+});
+
+test('published: every page finds its pictures, letters and scripts, with nothing from the repository', async ({ page }) => {
+  const out = buildPages(tempSite());
+  const seen = watch(page);
+  const missing = [];
+  page.on('requestfailed', (r) => missing.push(r.url()));
+  for (const file of ['index.html', 'privacy.html', 'demo/index.html', '404.html']) {
+    await page.goto(pathToFileURL(join(out, file)).href);
+    await page.evaluate(async () => {
+      // Section by section, so that everything that waits to be near has its turn.
+      for (const part of document.querySelectorAll('section, footer')) {
+        part.scrollIntoView({ behavior: 'instant' });
+        await new Promise((go) => setTimeout(go, 120));
+      }
+    });
+    if (file === 'index.html') await expect(page.locator('.face')).toHaveCount(BOOK.pets.length);
+    // Every pet shows its picture, wherever the page is.
+    for (const picture of await page.$$eval('.pet', (pets) => pets.map((el) => el.style.backgroundImage))) expect(picture, file).toContain('/look/art/');
+  }
+  expect(missing).toEqual([]);
+  expect(seen.errors).toEqual([]);
+  expect(seen.external).toEqual([]);
 });
 
 test('repository layout: the demo wordmark and Download button lead to the site (SIT-14)', async ({ page }) => {

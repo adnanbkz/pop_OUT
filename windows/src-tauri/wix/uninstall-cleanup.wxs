@@ -10,7 +10,7 @@
   the old one) keep the app, so they skip this. If it fails, the uninstall goes on anyway
   (Return="ignore"), and the README explains how to remove a block by hand.
 
-  tauri.conf.json lists the component below in `componentRefs`: referencing it is what makes
+  tauri.windows.conf.json lists the component below in `componentRefs`: referencing it is what makes
   WiX include this whole fragment, custom action included. "Path" is Tauri's id for the app's .exe.
 -->
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">

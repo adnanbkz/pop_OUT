@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { REPO_ROOT } from './helpers.mjs';
 
 const read = (path) => readFileSync(join(REPO_ROOT, path), 'utf8');
-// The site shows only major.minor: 0.3.0 -> "v0.3".
+// The site shows only major.minor: 0.4.0 -> "v0.4".
 const appVersion = JSON.parse(read('extension/package.json')).version;
 const shown = `v${appVersion.split('.').slice(0, 2).join('.')}`;
 
@@ -29,7 +29,7 @@ test('the page shows the apps\' version everywhere it shows one', () => {
 });
 
 test('translations carry only the word "beta", never a version number', () => {
-  // app.js replaces translated text when the page loads. A version in there would hide a bump made
-  // in index.html from every visitor with JavaScript.
-  expect(read('site/app.js')).not.toMatch(/\bv\d+\.\d+/);
+  // The scripts replace translated text when the page loads. A version in there would hide a bump
+  // made in index.html from every visitor with JavaScript.
+  for (const file of ['site/texts.js', 'site/app.js', 'demo/texts.js']) expect(read(file), file).not.toMatch(/\bv\d+\.\d+/);
 });

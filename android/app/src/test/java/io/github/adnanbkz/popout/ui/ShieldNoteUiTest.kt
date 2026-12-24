@@ -12,8 +12,9 @@ import io.github.adnanbkz.popout.data.StateCodec
 import io.github.adnanbkz.popout.model.AppThemeMode
 import io.github.adnanbkz.popout.model.BlockMode
 import io.github.adnanbkz.popout.model.Lang
-import io.github.adnanbkz.popout.ui.screens.PresetsScreen
-import io.github.adnanbkz.popout.ui.theme.PopOutTheme
+import io.github.adnanbkz.popout.service.PermissionSnapshot
+import io.github.adnanbkz.popout.ui.kit.RetroTheme
+import io.github.adnanbkz.popout.ui.profiles.ProfilesScreen
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -32,26 +33,15 @@ class ShieldNoteUiTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val tiktok = "com.zhiliaoapp.musically"
     private val ip = "203.0.113.10"
-    private val ignoredNote = I18n.t(Lang.EN, "shield_ips_ignored")
+    private val ignoredNote = I18n.t(Lang.EN, "addressesUnused")
 
     private fun show() {
         val state = StateCodec.defaultState()
         val preset = state.presets.first { it.id == "code" }
             .copy(blockApps = listOf(tiktok), blockIps = listOf(ip), blockMode = BlockMode.STRICT_SHIELD)
         rule.setContent {
-            PopOutTheme(themeMode = AppThemeMode.OBSIDIAN, lang = Lang.EN) {
-                PresetsScreen(
-                    state = state,
-                    activePreset = preset,
-                    canDeleteActive = false,
-                    canDrawOverlays = true,
-                    onRequestOverlay = {},
-                    onSelectPreset = {},
-                    onUpdatePreset = { _, _ -> },
-                    onCreatePreset = { _, _, _ -> },
-                    onDeletePreset = {},
-                    onRequestVpnConsent = {}
-                )
+            RetroTheme(AppThemeMode.OBSIDIAN, Lang.EN) {
+                ProfilesScreen(state, preset, canDelete = false, PermissionSnapshot(true, true, true, true), object : AppActions {})
             }
         }
     }

@@ -1,0 +1,9 @@
+[bindings.kotlin]
+package_name = "io.github.adnanbkz.popout.rules"
+cdylib_name = "popout_ffi"
+# A session is never changed in place: every rule gives a new one.
+generate_immutable_records = true
+
+[bindings.swift]
+module_name = "PopoutRules"
+generate_immutable_records = true

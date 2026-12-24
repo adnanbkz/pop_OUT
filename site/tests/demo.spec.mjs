@@ -2,10 +2,9 @@
 import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { LANGS, REPO_ROOT, SITE, setLang, watch } from './helpers.mjs';
+import { DEMO, LANGS, REPO_ROOT, SITE, setLang, watch } from './helpers.mjs';
 
-const DEMO = '/demo/index.html';
-// demo.js is a classic script, so its top-level `text` table is reachable by name.
+// demo/texts.js is a classic script, so its top-level `text` table is reachable by name.
 const readText = (page) => page.evaluate(() => text); // eslint-disable-line no-undef
 const pickDemoLang = async (page, lang) => {
   await page.click(`.lang-btn[data-lang="${lang}"]`);
@@ -29,7 +28,7 @@ test('the demo as served is English, matching the English table (SIT-07)', async
   await page.goto(DEMO);
   const text = await readText(page);
   const html = readFileSync(join(REPO_ROOT, 'demo/index.html'), 'utf8');
-  expect(html).toContain('<html lang="en">');
+  expect(html).toContain('<html lang="en" dir="ltr"');
   expect(html).toContain(`<title>${text.en.title}</title>`);
   expect(html).toContain(`<meta name="description" content="${text.en.metaDesc}">`);
 });
@@ -66,7 +65,7 @@ test.describe('English browser (SIT-07)', () => {
 test.describe('Arabic browser (SIT-07)', () => {
   test.use({ locale: 'ar-MA' });
 
-  test('reads right to left, while the 3D scene keeps its layout', async ({ page }) => {
+  test('reads right to left, while the scene keeps its layout', async ({ page }) => {
     await page.goto(DEMO);
     await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');

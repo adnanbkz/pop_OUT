@@ -1,0 +1,532 @@
+{"about":"The rules of 0.4, written by hand.",
+"zones":{
+ "Europe/Madrid":[[1792890000000,60],[1806195600000,120]]
+},
+"shared":{
+ "preset":{"id":"p","name":"P","emoji":"","apps":["code.exe"],"browserKeywords":["github"],"blockedKeywords":["youtube","discord.exe"],"blockedIps":[],"allowUnknownBrowsers":false},
+ "old":{"presets":[{"id":"p","name":"P","emoji":"","apps":["code.exe"],"browserKeywords":["github"],"blockedKeywords":["youtube","discord.exe"],"blockedIps":[],"allowUnknownBrowsers":false}],"graceSeconds":30,"nudgeRepeatSeconds":120,"idleMinutes":5,"blockMode":"nudge"},
+ "soft":{"presets":[{"id":"p","name":"P","emoji":"","apps":["code.exe"],"browserKeywords":["github"],"blockedKeywords":["youtube","discord.exe"],"blockedIps":[],"allowUnknownBrowsers":false}],"graceSeconds":30,"nudgeRepeatSeconds":120,"idleMinutes":5,"blockMode":"nudge","tone":"soft"},
+ "normal":{"presets":[{"id":"p","name":"P","emoji":"","apps":["code.exe"],"browserKeywords":["github"],"blockedKeywords":["youtube","discord.exe"],"blockedIps":[],"allowUnknownBrowsers":false}],"graceSeconds":30,"nudgeRepeatSeconds":120,"idleMinutes":5,"blockMode":"nudge","tone":"normal"},
+ "firm":{"presets":[{"id":"p","name":"P","emoji":"","apps":["code.exe"],"browserKeywords":["github"],"blockedKeywords":["youtube","discord.exe"],"blockedIps":[],"allowUnknownBrowsers":false}],"graceSeconds":30,"nudgeRepeatSeconds":120,"idleMinutes":5,"blockMode":"nudge","tone":"firm"},
+ "zero":{"presets":[{"id":"p","name":"P","emoji":"","apps":["code.exe"],"browserKeywords":["github"],"blockedKeywords":["youtube","discord.exe"],"blockedIps":[],"allowUnknownBrowsers":false}],"graceSeconds":0,"nudgeRepeatSeconds":0,"idleMinutes":0,"blockMode":"nudge","tone":"normal"},
+ "huge":{"presets":[{"id":"p","name":"P","emoji":"","apps":["code.exe"],"browserKeywords":["github"],"blockedKeywords":["youtube","discord.exe"],"blockedIps":[],"allowUnknownBrowsers":false}],"graceSeconds":600,"nudgeRepeatSeconds":120,"idleMinutes":60,"blockMode":"nudge","tone":"normal"},
+ "shield":{"presets":[{"id":"p","name":"P","emoji":"","apps":["code.exe"],"browserKeywords":["github"],"blockedKeywords":["youtube","discord.exe"],"blockedIps":[],"allowUnknownBrowsers":false}],"graceSeconds":30,"nudgeRepeatSeconds":120,"idleMinutes":5,"blockMode":"shield","tone":"normal"},
+ "code":{"processName":"Code.exe","windowTitle":"a.ts - Visual Studio Code","exePath":"","isSelf":false,"idleSeconds":0,"timestamp":0},
+ "github":{"processName":"chrome.exe","windowTitle":"owner/repo - GitHub - Google Chrome","exePath":"","isSelf":false,"idleSeconds":0,"timestamp":0},
+ "youtube":{"processName":"chrome.exe","windowTitle":"lofi - YouTube - Google Chrome","exePath":"","isSelf":false,"idleSeconds":0,"timestamp":0},
+ "discord":{"processName":"Discord.exe","windowTitle":"#general - Discord","exePath":"","isSelf":false,"idleSeconds":0,"timestamp":0},
+ "vlc":{"processName":"vlc.exe","windowTitle":"holiday.mp4 - VLC media player","exePath":"","isSelf":false,"idleSeconds":0,"timestamp":0},
+ "blog":{"processName":"chrome.exe","windowTitle":"Ten ideas for dinner | Tasty blog - Google Chrome","exePath":"","isSelf":false,"idleSeconds":0,"timestamp":0},
+ "desktop":{"processName":"explorer.exe","windowTitle":"","exePath":"","isSelf":false,"idleSeconds":0,"timestamp":0},
+ "long":"very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long very long ",
+ "dashes":"a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - a - ",
+ "noBrowsers":{"presets":[{"id":"p","name":"P","emoji":"","apps":["code.exe"],"browserKeywords":["github"],"blockedKeywords":["chrome.exe","safari.exe","steam.exe"],"blockedIps":[],"allowUnknownBrowsers":false}],"graceSeconds":30,"nudgeRepeatSeconds":120,"idleMinutes":5,"blockMode":"shield","tone":"normal"}
+},
+"groups":[
+ {"name":"why a window got its verdict","zone":"Europe/Madrid","calls":[
+  {"fn":"evaluateActiveWindow","args":[{"$":"code"},{"$":"preset","with":{}},[]],"has":{"verdict":"focus","reason":"allowed"}},
+  {"fn":"evaluateActiveWindow","args":[{"$":"github"},{"$":"preset","with":{}},[]],"has":{"verdict":"focus","reason":"allowed"}},
+  {"fn":"evaluateActiveWindow","args":[{"$":"youtube"},{"$":"preset","with":{}},[]],"has":{"verdict":"distracted","reason":"blocked","explicitlyBlocked":true}},
+  {"fn":"evaluateActiveWindow","args":[{"$":"discord"},{"$":"preset","with":{}},[]],"has":{"verdict":"distracted","reason":"blocked","explicitlyBlocked":true}},
+  {"fn":"evaluateActiveWindow","args":[{"$":"vlc"},{"$":"preset","with":{}},[]],"has":{"verdict":"distracted","reason":"unlisted","explicitlyBlocked":false}},
+  {"fn":"evaluateActiveWindow","args":[{"$":"blog"},{"$":"preset","with":{}},[]],"has":{"verdict":"distracted","reason":"unlisted","explicitlyBlocked":false}},
+  {"fn":"evaluateActiveWindow","args":[{"$":"desktop"},{"$":"preset","with":{}},[]],"has":{"verdict":"neutral","reason":"neutral"}},
+  {"fn":"evaluateActiveWindow","args":[{"$":"vlc"},{"$":"preset","with":{"tempAllowed":["Vlc"]}},["Vlc"]],"has":{"verdict":"focus","reason":"allowed"}},
+  {"fn":"evaluateActiveWindow","args":[{"$":"vlc"},{"$":"preset","with":{"allowUnknownApps":true}},[]],"has":{"verdict":"focus","reason":"unlisted"}},
+  {"fn":"evaluateActiveWindow","args":[{"$":"blog"},{"$":"preset","with":{"allowUnknownApps":true}},[]],"has":{"verdict":"distracted","reason":"unlisted"}},
+  {"fn":"evaluateActiveWindow","args":[{"$":"blog"},{"$":"preset","with":{"allowUnknownBrowsers":true}},[]],"has":{"verdict":"focus","reason":"unlisted"}},
+  {"fn":"evaluateActiveWindow","args":[{"$":"vlc"},{"$":"preset","with":{"allowUnknownBrowsers":true}},[]],"has":{"verdict":"distracted","reason":"unlisted"}},
+  {"fn":"evaluateActiveWindow","args":[{"$":"discord"},{"$":"preset","with":{"allowUnknownApps":true}},[]],"has":{"verdict":"distracted","reason":"blocked"}},
+  {"fn":"evaluateActiveWindow","args":[{"$":"youtube"},{"$":"preset","with":{"allowUnknownBrowsers":true,"allowUnknownApps":true}},[]],"has":{"verdict":"distracted","reason":"blocked"}},
+  {"fn":"evaluateActiveWindow","args":[{"$":"vlc"},{"$":"preset","with":{"allowUnknownApps":"yes"}},[]],"has":{"verdict":"distracted","reason":"unlisted"}}
+ ]},
+ {"name":"on no list: twice the grace time, then it asks","zone":"Europe/Madrid","calls":[
+  {"fn":"createSession","args":["p","a task",50,1798020000000,{"$":"preset"}],"keep":{"s":""}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"normal"},{"$":"vlc"},1798020000000],"has":{"events":[]},"keep":{"s":"session"}},
+  {"fn":"secondsUntilNudge","args":[{"$":"s"},{"$":"normal"},1798020000000],"want":60},
+  {"fn":"nextDeadlineMs","args":[{"$":"s"},{"$":"normal"},{"$":"vlc"},1798020000000],"want":{"delayMs":60000,"checkIdle":true}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"normal"},{"$":"vlc"},1798020030000],"has":{"events":[]},"keep":{"s":"session"}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"normal"},{"$":"vlc"},1798020059999],"has":{"events":[]},"keep":{"s":"session"}},
+  {"fn":"secondsUntilNudge","args":[{"$":"s"},{"$":"normal"},1798020059999],"want":1},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"normal"},{"$":"vlc"},1798020060000],"has":{"events":[{"kind":"distracted","target":"Vlc","streakNudges":0,"soft":true}]},"keep":{"s":"session"}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"normal"},{"$":"vlc"},1798020179999],"has":{"events":[]},"keep":{"s":"session"}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"normal"},{"$":"vlc"},1798020180000],"has":{"events":[{"kind":"distracted","target":"Vlc","streakNudges":1,"soft":null}]},"keep":{"s":"session"}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"normal"},{"$":"vlc"},1798020300000],"has":{"events":[{"kind":"distracted","target":"Vlc","streakNudges":2,"soft":null}]},"keep":{"s":"session"}},
+  {"fn":"secondsUntilNudge","args":[{"$":"s"},{"$":"normal"},1798020300000],"want":null},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"normal"},{"$":"vlc"},1798020540000],"has":{"events":[]},"keep":{"s":"session"}}
+ ]},
+ {"name":"without a tone nothing changes","zone":"Europe/Madrid","calls":[
+  {"fn":"createSession","args":["p","a task",50,1798020000000,{"$":"preset"}],"keep":{"s":""}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"old"},{"$":"vlc"},1798020000000],"has":{"events":[]},"keep":{"s":"session"}},
+  {"fn":"secondsUntilNudge","args":[{"$":"s"},{"$":"old"},1798020000000],"want":30},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"old"},{"$":"vlc"},1798020030000],"has":{"events":[{"kind":"distracted","target":"Vlc","streakNudges":0,"soft":null}]},"keep":{"s":"session"}}
+ ]},
+ {"name":"blocked: the normal grace time, and it tells","zone":"Europe/Madrid","calls":[
+  {"fn":"createSession","args":["p","a task",50,1798020000000,{"$":"preset"}],"keep":{"s":""}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"normal"},{"$":"youtube"},1798020000000],"has":{"events":[],"session":{"detourBlocked":true}},"keep":{"s":"session"}},
+  {"fn":"secondsUntilNudge","args":[{"$":"s"},{"$":"normal"},1798020000000],"want":30},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"normal"},{"$":"youtube"},1798020030000],"has":{"events":[{"kind":"distracted","target":"YouTube","streakNudges":0,"soft":null}]},"keep":{"s":"session"}}
+ ]},
+ {"name":"from no list to something blocked: the normal time from then on","zone":"Europe/Madrid","calls":[
+  {"fn":"createSession","args":["p","a task",50,1798020000000,{"$":"preset"}],"keep":{"s":""}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"normal"},{"$":"vlc"},1798020000000],"has":{"events":[]},"keep":{"s":"session"}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"normal"},{"$":"vlc"},1798020020000],"has":{"events":[]},"keep":{"s":"session"}},
+  {"fn":"secondsUntilNudge","args":[{"$":"s"},{"$":"normal"},1798020020000],"want":40},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"normal"},{"$":"youtube"},1798020020000],"has":{"events":[]},"keep":{"s":"session"}},
+  {"fn":"secondsUntilNudge","args":[{"$":"s"},{"$":"normal"},1798020020000],"want":10},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"normal"},{"$":"youtube"},1798020030000],"has":{"events":[{"kind":"distracted","target":"YouTube","streakNudges":0,"soft":null}]},"keep":{"s":"session"}}
+ ]},
+ {"name":"forty seconds on no list and then something blocked: it is already late","zone":"Europe/Madrid","calls":[
+  {"fn":"createSession","args":["p","a task",50,1798020000000,{"$":"preset"}],"keep":{"s":""}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"normal"},{"$":"vlc"},1798020000000],"has":{"events":[]},"keep":{"s":"session"}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"normal"},{"$":"youtube"},1798020040000],"has":{"events":[{"kind":"distracted","target":"YouTube","streakNudges":0,"soft":null}]},"keep":{"s":"session"}}
+ ]},
+ {"name":"from something blocked to no list: still the normal time","zone":"Europe/Madrid","calls":[
+  {"fn":"createSession","args":["p","a task",50,1798020000000,{"$":"preset"}],"keep":{"s":""}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"normal"},{"$":"discord"},1798020000000],"has":{"events":[]},"keep":{"s":"session"}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"normal"},{"$":"vlc"},1798020010000],"has":{"events":[],"session":{"detourBlocked":true}},"keep":{"s":"session"}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"normal"},{"$":"vlc"},1798020030000],"has":{"events":[{"kind":"distracted","target":"Vlc","streakNudges":0,"soft":null}]},"keep":{"s":"session"}}
+ ]},
+ {"name":"two hops in the same second","zone":"Europe/Madrid","calls":[
+  {"fn":"createSession","args":["p","a task",50,1798020000000,{"$":"preset"}],"keep":{"s":""}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"normal"},{"$":"vlc"},1798020000000],"has":{"events":[]},"keep":{"s":"session"}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"normal"},{"$":"youtube"},1798020000000],"has":{"events":[]},"keep":{"s":"session"}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"normal"},{"$":"blog"},1798020000000],"has":{"events":[]},"keep":{"s":"session"}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"normal"},{"$":"vlc"},1798020000000],"has":{"events":[]},"keep":{"s":"session"}},
+  {"fn":"secondsUntilNudge","args":[{"$":"s"},{"$":"normal"},1798020000000],"want":30}
+ ]},
+ {"name":"twenty seconds of work end the detour, and what was blocked in it is forgotten","zone":"Europe/Madrid","calls":[
+  {"fn":"createSession","args":["p","a task",50,1798020000000,{"$":"preset"}],"keep":{"s":""}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"normal"},{"$":"youtube"},1798020000000],"has":{"events":[]},"keep":{"s":"session"}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"normal"},{"$":"code"},1798020010000],"has":{"events":[]},"keep":{"s":"session"}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"normal"},{"$":"code"},1798020030000],"has":{"events":[]},"keep":{"s":"session"}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"normal"},{"$":"vlc"},1798020031000],"has":{"events":[],"session":{"detourBlocked":null}},"keep":{"s":"session"}},
+  {"fn":"secondsUntilNudge","args":[{"$":"s"},{"$":"normal"},1798020031000],"want":60}
+ ]},
+ {"name":"a peek at the work window does not","zone":"Europe/Madrid","calls":[
+  {"fn":"createSession","args":["p","a task",50,1798020000000,{"$":"preset"}],"keep":{"s":""}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"normal"},{"$":"youtube"},1798020000000],"has":{"events":[]},"keep":{"s":"session"}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"normal"},{"$":"code"},1798020010000],"has":{"events":[]},"keep":{"s":"session"}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"normal"},{"$":"vlc"},1798020015000],"has":{"events":[]},"keep":{"s":"session"}},
+  {"fn":"secondsUntilNudge","args":[{"$":"s"},{"$":"normal"},1798020015000],"want":20}
+ ]},
+ {"name":"time away ends it too","zone":"Europe/Madrid","calls":[
+  {"fn":"createSession","args":["p","a task",50,1798020000000,{"$":"preset"}],"keep":{"s":""}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"normal"},{"$":"youtube"},1798020000000],"has":{"events":[]},"keep":{"s":"session"}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"normal"},{"$":"youtube","with":{"idleSeconds":300}},1798020300000],"has":{"session":{"status":"idle","detourBlocked":null}},"keep":{"s":"session"}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"normal"},{"$":"vlc"},1798020360000],"has":{"events":[]},"keep":{"s":"session"}},
+  {"fn":"secondsUntilNudge","args":[{"$":"s"},{"$":"normal"},1798020360000],"want":60}
+ ]},
+ {"name":"apps on no list allowed","zone":"Europe/Madrid","calls":[
+  {"fn":"createSession","args":["p","a",25,1798020000000,{"$":"preset","with":{"allowUnknownApps":true}}],"keep":{"s":""},"has":{"presetSnapshot":{"allowUnknownApps":true}}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"normal","with":{"presets":[]}},{"$":"vlc"},1798020000000],"has":{"session":{"status":"focus"},"recordAllowed":true}}
+ ]},
+ {"name":"grace time out of range","zone":"Europe/Madrid","calls":[
+  {"fn":"createSession","args":["p","a task",50,1798020000000,{"$":"preset"}],"keep":{"s":""}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"zero"},{"$":"vlc"},1798020000000],"has":{"events":[]},"keep":{"s":"session"}},
+  {"fn":"secondsUntilNudge","args":[{"$":"s"},{"$":"zero"},1798020000000],"want":10},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"zero"},{"$":"vlc"},1798020010000],"has":{"events":[{"kind":"distracted","target":"Vlc","streakNudges":0,"soft":true}]},"keep":{"s":"session"}},
+  {"fn":"createSession","args":["p","a task",600,1798020000000,{"$":"preset"}],"keep":{"s":""}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"huge"},{"$":"vlc"},1798020000000],"has":{"events":[]},"keep":{"s":"session"}},
+  {"fn":"secondsUntilNudge","args":[{"$":"s"},{"$":"huge"},1798020000000],"want":1200}
+ ]},
+ {"name":"asleep on something of no list: that time does not count","zone":"Europe/Madrid","calls":[
+  {"fn":"createSession","args":["p","a task",50,1798020000000,{"$":"preset"}],"keep":{"s":""}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"normal"},{"$":"vlc"},1798020000000],"has":{"events":[]},"keep":{"s":"session"}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"normal"},{"$":"vlc"},1798030800000],"has":{"events":[],"session":{"driftMs":0}},"keep":{"s":"session"}},
+  {"fn":"secondsUntilNudge","args":[{"$":"s"},{"$":"normal"},1798030800000],"want":60}
+ ]},
+ {"name":"the clock goes back during the wait","zone":"Europe/Madrid","calls":[
+  {"fn":"createSession","args":["p","a task",50,1798020000000,{"$":"preset"}],"keep":{"s":""}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"normal"},{"$":"vlc"},1798020000000],"has":{"events":[]},"keep":{"s":"session"}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"normal"},{"$":"vlc"},1798020040000],"has":{"events":[]},"keep":{"s":"session"}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"normal"},{"$":"vlc"},1798016400000],"has":{"events":[]},"keep":{"s":"session"}},
+  {"fn":"secondsUntilNudge","args":[{"$":"s"},{"$":"normal"},1798016400000],"want":20}
+ ]},
+ {"name":"a pause without an end: one question at 15 minutes","zone":"Europe/Madrid","calls":[
+  {"fn":"createSession","args":["p","a task",50,1798020000000,{"$":"preset"}],"keep":{"s":""}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"normal"},{"$":"code"},1798020000000],"has":{"events":[]},"keep":{"s":"session"}},
+  {"fn":"pauseSession","args":[{"$":"s"},null,1798020060000,5],"keep":{"s":""},"has":{"status":"paused","pauseReminded":null}},
+  {"fn":"nextDeadlineMs","args":[{"$":"s"},{"$":"normal"},{"$":"code"},1798020060000],"want":{"delayMs":900000,"checkIdle":true}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"normal"},{"$":"youtube"},1798020959999],"has":{"events":[]},"keep":{"s":"session"}},
+  {"fn":"nextDeadlineMs","args":[{"$":"s"},{"$":"normal"},{"$":"code"},1798020959999],"want":{"delayMs":250,"checkIdle":true}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"normal"},{"$":"youtube"},1798020960000],"has":{"events":[{"kind":"pauseReminder","task":"a task","minutes":15}],"session":{"status":"paused","pauseReminded":true}},"keep":{"s":"session"}},
+  {"fn":"nextDeadlineMs","args":[{"$":"s"},{"$":"normal"},{"$":"youtube"},1798020960000],"want":null},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"normal"},{"$":"youtube"},1798020960001],"has":{"events":[]},"keep":{"s":"session"}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"normal"},{"$":"youtube"},1798052400000],"has":{"events":[]},"keep":{"s":"session"}},
+  {"fn":"resumeSession","args":[{"$":"s"},1798056000000],"keep":{"s":""},"has":{"status":"neutral"}},
+  {"fn":"pauseSession","args":[{"$":"s"},null,1798056060000,5],"keep":{"s":""},"has":{"status":"paused","pauseReminded":null}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"normal"},{"$":"code"},1798056960000],"has":{"events":[{"kind":"pauseReminder","task":"a task","minutes":15}],"session":{"status":"paused","pauseReminded":true}},"keep":{"s":"session"}}
+ ]},
+ {"name":"pausing again starts to count again","zone":"Europe/Madrid","calls":[
+  {"fn":"createSession","args":["p","a task",50,1798020000000,{"$":"preset"}],"keep":{"s":""}},
+  {"fn":"pauseSession","args":[{"$":"s"},null,1798020000000,5],"keep":{"s":""},"has":{"status":"paused","pauseReminded":null}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"normal"},{"$":"code"},1798020840000],"has":{"events":[]},"keep":{"s":"session"}},
+  {"fn":"pauseSession","args":[{"$":"s"},null,1798020840000,5],"keep":{"s":""},"has":{"status":"paused","pauseReminded":null}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"normal"},{"$":"code"},1798021200000],"has":{"events":[]},"keep":{"s":"session"}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"normal"},{"$":"code"},1798021740000],"has":{"events":[{"kind":"pauseReminder","task":"a task","minutes":15}],"session":{"status":"paused","pauseReminded":true}},"keep":{"s":"session"}}
+ ]},
+ {"name":"nobody there: it waits until they are back, without looking again meanwhile","zone":"Europe/Madrid","calls":[
+  {"fn":"createSession","args":["p","a task",50,1798020000000,{"$":"preset"}],"keep":{"s":""}},
+  {"fn":"pauseSession","args":[{"$":"s"},null,1798020000000,5],"keep":{"s":""},"has":{"status":"paused","pauseReminded":null}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"normal"},{"$":"code","with":{"idleSeconds":300}},1798020900000],"has":{"events":[]},"keep":{"s":"session"}},
+  {"fn":"nextDeadlineMs","args":[{"$":"s"},{"$":"normal"},null,1798020900000],"want":null},
+  {"fn":"nextDeadlineMs","args":[{"$":"s"},{"$":"normal"},{"$":"code","with":{"idleSeconds":300}},1798020900000],"want":null},
+  {"fn":"nextDeadlineMs","args":[{"$":"s"},{"$":"normal"},{"$":"code","with":{"idleSeconds":299}},1798020900000],"want":{"delayMs":250,"checkIdle":true}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"normal"},null,1798021200000],"has":{"events":[]},"keep":{"s":"session"}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"normal"},{"$":"code","with":{"idleSeconds":1}},1798022400000],"has":{"events":[{"kind":"pauseReminder","task":"a task","minutes":15}],"session":{"status":"paused","pauseReminded":true}},"keep":{"s":"session"}}
+ ]},
+ {"name":"the PC slept during the pause","zone":"Europe/Madrid","calls":[
+  {"fn":"createSession","args":["p","a task",50,1798020000000,{"$":"preset"}],"keep":{"s":""}},
+  {"fn":"pauseSession","args":[{"$":"s"},null,1798020000000,5],"keep":{"s":""},"has":{"status":"paused","pauseReminded":null}},
+  {"fn":"skipUnobservedTime","args":[{"$":"s"},1798048800000],"keep":{"s":""},"has":{"status":"paused"}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"normal"},{"$":"code"},1798048800000],"has":{"events":[{"kind":"pauseReminder","task":"a task","minutes":15}],"session":{"status":"paused","pauseReminded":true}},"keep":{"s":"session"}}
+ ]},
+ {"name":"a pause with an end needs no question","zone":"Europe/Madrid","calls":[
+  {"fn":"createSession","args":["p","a task",50,1798020000000,{"$":"preset"}],"keep":{"s":""}},
+  {"fn":"pauseSession","args":[{"$":"s"},30,1798020000000,5],"keep":{"s":""},"has":{"status":"paused","pauseReminded":null}},
+  {"fn":"nextDeadlineMs","args":[{"$":"s"},{"$":"normal"},{"$":"code"},1798020000000],"want":{"delayMs":1800000,"checkIdle":false}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"normal"},{"$":"code"},1798021200000],"has":{"events":[]},"keep":{"s":"session"}}
+ ]},
+ {"name":"without a tone there is no question","zone":"Europe/Madrid","calls":[
+  {"fn":"createSession","args":["p","a task",50,1798020000000,{"$":"preset"}],"keep":{"s":""}},
+  {"fn":"pauseSession","args":[{"$":"s"},null,1798020000000,5],"keep":{"s":""},"has":{"status":"paused","pauseReminded":null}},
+  {"fn":"nextDeadlineMs","args":[{"$":"s"},{"$":"old"},{"$":"code"},1798020000000],"want":null},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"old"},{"$":"code"},1798021200000],"has":{"events":[],"session":{"pauseReminded":null}},"keep":{"s":"session"}},
+  {"fn":"nextDeadlineMs","args":[{"$":"s"},{"$":"old"},{"$":"code"},1798021200000],"want":null}
+ ]},
+ {"name":"closed and opened during the pause","zone":"Europe/Madrid","calls":[
+  {"fn":"createSession","args":["p","a task",50,1798020000000,{"$":"preset"}],"keep":{"s":""}},
+  {"fn":"pauseSession","args":[{"$":"s"},null,1798020000000,5],"keep":{"s":""},"has":{"status":"paused","pauseReminded":null}},
+  {"fn":"sessionForDisk","args":[{"$":"s"},false],"keep":{"saved":""}},
+  {"fn":"restoreSession","args":[{"$":"saved"},1798021800000,null],"keep":{"s":"session"},"has":{"session":{"status":"paused"}}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"normal"},{"$":"code"},1798021860000],"has":{"events":[]},"keep":{"s":"session"}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"normal"},{"$":"code"},1798022700000],"has":{"events":[{"kind":"pauseReminder","task":"a task","minutes":15}],"session":{"status":"paused","pauseReminded":true}},"keep":{"s":"session"}},
+  {"fn":"sessionForDisk","args":[{"$":"s"},false],"keep":{"saved":""},"has":{"pauseReminded":true}},
+  {"fn":"restoreSession","args":[{"$":"saved"},1798022760000,null],"keep":{"s":"session"}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"normal"},{"$":"code"},1798025400000],"has":{"events":[]},"keep":{"s":"session"}}
+ ]},
+ {"name":"in a short session people count as away sooner","zone":"Europe/Madrid","calls":[
+  {"fn":"createSession","args":["p","a task",1,1798020000000,{"$":"preset"}],"keep":{"s":""}},
+  {"fn":"pauseSession","args":[{"$":"s"},null,1798020000000,5],"keep":{"s":""},"has":{"status":"paused","pauseReminded":null}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"normal"},{"$":"code","with":{"idleSeconds":60}},1798020900000],"has":{"events":[]},"keep":{"s":"session"}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"normal"},{"$":"code","with":{"idleSeconds":59}},1798020900000],"has":{"events":[{"kind":"pauseReminder","task":"a task","minutes":15}],"session":{"status":"paused","pauseReminded":true}},"keep":{"s":"session"}}
+ ]},
+ {"name":"away after the minutes chosen, or half the session if that is less, and never before one minute","zone":"Europe/Madrid","calls":[
+  {"fn":"idleThresholdMs","args":[{"goalMin":25},{"idleMinutes":5}],"want":300000},
+  {"fn":"idleThresholdMs","args":[{"goalMin":10},{"idleMinutes":5}],"want":300000},
+  {"fn":"idleThresholdMs","args":[{"goalMin":9},{"idleMinutes":5}],"want":270000},
+  {"fn":"idleThresholdMs","args":[{"goalMin":5},{"idleMinutes":5}],"want":150000},
+  {"fn":"idleThresholdMs","args":[{"goalMin":5},{"idleMinutes":2}],"want":120000},
+  {"fn":"idleThresholdMs","args":[{"goalMin":2},{"idleMinutes":5}],"want":60000},
+  {"fn":"idleThresholdMs","args":[{"goalMin":1},{"idleMinutes":5}],"want":60000},
+  {"fn":"idleThresholdMs","args":[{"goalMin":60},{"idleMinutes":60}],"want":1800000},
+  {"fn":"idleThresholdMs","args":[{"goalMin":600},{"idleMinutes":60}],"want":3600000},
+  {"fn":"idleThresholdMs","args":[{"goalMin":25},{"idleMinutes":0}],"want":60000}
+ ]},
+ {"name":"soft: twice at most, and it always asks","zone":"Europe/Madrid","calls":[
+  {"fn":"createSession","args":["p","a task",50,1798020000000,{"$":"preset"}],"keep":{"s":""}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"soft"},{"$":"youtube"},1798020000000],"has":{"events":[]},"keep":{"s":"session"}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"soft"},{"$":"youtube"},1798020030000],"has":{"events":[{"kind":"distracted","target":"YouTube","streakNudges":0,"soft":true}]},"keep":{"s":"session"}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"soft"},{"$":"youtube"},1798020150000],"has":{"events":[{"kind":"distracted","target":"YouTube","streakNudges":1,"soft":true}]},"keep":{"s":"session"}},
+  {"fn":"secondsUntilNudge","args":[{"$":"s"},{"$":"soft"},1798020150000],"want":null},
+  {"fn":"nextDeadlineMs","args":[{"$":"s"},{"$":"soft"},{"$":"youtube"},1798020150000],"want":{"delayMs":300000,"checkIdle":true}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"soft"},{"$":"youtube"},1798020360000],"has":{"events":[]},"keep":{"s":"session"}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"firm"},{"$":"youtube"},1798020360000],"has":{"events":[{"kind":"distracted","target":"YouTube","streakNudges":2,"soft":null}]},"keep":{"s":"session"}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"firm"},{"$":"youtube"},1798020540000],"has":{"events":[]},"keep":{"s":"session"}}
+ ]},
+ {"name":"soft, on no list","zone":"Europe/Madrid","calls":[
+  {"fn":"createSession","args":["p","a task",50,1798020000000,{"$":"preset"}],"keep":{"s":""}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"soft"},{"$":"vlc"},1798020000000],"has":{"events":[]},"keep":{"s":"session"}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"soft"},{"$":"vlc"},1798020030000],"has":{"events":[]},"keep":{"s":"session"}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"soft"},{"$":"vlc"},1798020060000],"has":{"events":[{"kind":"distracted","target":"Vlc","streakNudges":0,"soft":true}]},"keep":{"s":"session"}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"soft"},{"$":"vlc"},1798020180000],"has":{"events":[{"kind":"distracted","target":"Vlc","streakNudges":1,"soft":true}]},"keep":{"s":"session"}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"soft"},{"$":"vlc"},1798020360000],"has":{"events":[]},"keep":{"s":"session"}}
+ ]},
+ {"name":"firm: three times, as always","zone":"Europe/Madrid","calls":[
+  {"fn":"createSession","args":["p","a task",50,1798020000000,{"$":"preset"}],"keep":{"s":""}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"firm"},{"$":"youtube"},1798020000000],"has":{"events":[]},"keep":{"s":"session"}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"firm"},{"$":"youtube"},1798020030000],"has":{"events":[{"kind":"distracted","target":"YouTube","streakNudges":0,"soft":null}]},"keep":{"s":"session"}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"firm"},{"$":"youtube"},1798020150000],"has":{"events":[{"kind":"distracted","target":"YouTube","streakNudges":1,"soft":null}]},"keep":{"s":"session"}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"firm"},{"$":"youtube"},1798020270000],"has":{"events":[{"kind":"distracted","target":"YouTube","streakNudges":2,"soft":null}]},"keep":{"s":"session"}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"firm"},{"$":"youtube"},1798020500000],"has":{"events":[]},"keep":{"s":"session"}}
+ ]},
+ {"name":"coming back is said once","zone":"Europe/Madrid","calls":[
+  {"fn":"createSession","args":["p","a task",50,1798020000000,{"$":"preset"}],"keep":{"s":""}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"soft"},{"$":"vlc"},1798020000000],"has":{"events":[]},"keep":{"s":"session"}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"soft"},{"$":"vlc"},1798020060000],"has":{"events":[{"kind":"distracted","target":"Vlc","streakNudges":0,"soft":true}]},"keep":{"s":"session"}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"soft"},{"$":"code"},1798020070000],"has":{"events":[{"kind":"back","task":"a task","leftMin":50}]},"keep":{"s":"session"}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"soft"},{"$":"code"},1798020080000],"has":{"events":[]},"keep":{"s":"session"}}
+ ]},
+ {"name":"the tone of older settings","zone":"Europe/Madrid","calls":[
+  {"fn":"toneOfSaved","args":[null],"want":"normal"},
+  {"fn":"toneOfSaved","args":[{}],"want":"normal"},
+  {"fn":"toneOfSaved","args":[5],"want":"normal"},
+  {"fn":"toneOfSaved","args":[{"walkOnDistraction":true}],"want":"firm"},
+  {"fn":"toneOfSaved","args":[{"walkOnDistraction":false}],"want":"normal"},
+  {"fn":"toneOfSaved","args":[{"walkOnDistraction":"x"}],"want":"firm"},
+  {"fn":"toneOfSaved","args":[{"walkOnDistraction":null}],"want":"firm"},
+  {"fn":"toneOfSaved","args":[{"tone":"soft","walkOnDistraction":true}],"want":"soft"},
+  {"fn":"toneOfSaved","args":[{"tone":"loud","walkOnDistraction":true}],"want":"firm"},
+  {"fn":"toneOfSaved","args":[{"tone":"loud"}],"want":"normal"},
+  {"fn":"toneOfSaved","args":[{"tone":3}],"want":"normal"}
+ ]},
+ {"name":"did you finish it?","zone":"Europe/Madrid","calls":[
+  {"fn":"answerFinish","args":[[{"id":"a","text":"Write","day":"2026-12-23","status":"open","focusedMs":0,"sessions":0},{"id":"b","text":"Read","day":"2026-12-23","status":"open","focusedMs":0,"sessions":0}],"a","yes",1798020000000],"want":{"tasks":[{"id":"a","text":"Write","day":"2026-12-23","status":"done","focusedMs":0,"sessions":0,"doneAt":1798020000000},{"id":"b","text":"Read","day":"2026-12-23","status":"open","focusedMs":0,"sessions":0}]}},
+  {"fn":"answerFinish","args":[[{"id":"a","text":"Write","day":"2026-12-23","status":"open","focusedMs":0,"sessions":0},{"id":"b","text":"Read","day":"2026-12-23","status":"open","focusedMs":0,"sessions":0}],"a","almost",1798020000000],"want":{"tasks":[{"id":"a","text":"Write","day":"2026-12-23","status":"open","focusedMs":0,"sessions":0},{"id":"b","text":"Read","day":"2026-12-23","status":"open","focusedMs":0,"sessions":0}],"again":10}},
+  {"fn":"answerFinish","args":[[{"id":"a","text":"Write","day":"2026-12-23","status":"open","focusedMs":0,"sessions":0},{"id":"b","text":"Read","day":"2026-12-23","status":"open","focusedMs":0,"sessions":0}],"a","later",1798020000000],"want":{"tasks":[{"id":"a","text":"Write","day":"2026-12-23","status":"open","focusedMs":0,"sessions":0},{"id":"b","text":"Read","day":"2026-12-23","status":"open","focusedMs":0,"sessions":0}]}},
+  {"fn":"answerFinish","args":[[{"id":"a","text":"Write","day":"2026-12-23","status":"open","focusedMs":0,"sessions":0},{"id":"b","text":"Read","day":"2026-12-23","status":"open","focusedMs":0,"sessions":0}],"gone","yes",1798020000000],"want":{"tasks":[{"id":"a","text":"Write","day":"2026-12-23","status":"open","focusedMs":0,"sessions":0},{"id":"b","text":"Read","day":"2026-12-23","status":"open","focusedMs":0,"sessions":0}]}},
+  {"fn":"answerFinish","args":[null,"gone","almost",1798020000000],"want":{"tasks":[],"again":10}}
+ ]},
+ {"name":"how long a task has waited","zone":"Europe/Madrid","calls":[
+  {"fn":"carriedDays","args":[{"id":"a","text":"x","day":"2026-12-23","status":"open","focusedMs":0,"sessions":0},"2026-12-23"],"want":0},
+  {"fn":"carriedDays","args":[{"id":"a","text":"x","day":"2026-12-20","status":"open","focusedMs":0,"sessions":0},"2026-12-23"],"want":3},
+  {"fn":"carriedDays","args":[{"id":"a","text":"x","day":"2026-12-24","status":"open","focusedMs":0,"sessions":0},"2026-12-23"],"want":0},
+  {"fn":"carriedDays","args":[{"id":"a","text":"x","day":"2026-10-24","status":"open","focusedMs":0,"sessions":0},"2026-10-26"],"want":2},
+  {"fn":"carriedDays","args":[{"id":"a","text":"x","day":"2027-12-31","status":"open","focusedMs":0,"sessions":0},"2028-01-01"],"want":1},
+  {"fn":"carriedDays","args":[{"id":"a","text":"x","day":"2028-02-28","status":"open","focusedMs":0,"sessions":0},"2028-03-01"],"want":2},
+  {"fn":"carriedDays","args":[{"id":"a","text":"x","day":"soon","status":"open","focusedMs":0,"sessions":0},"2026-12-23"],"want":0},
+  {"fn":"carriedDays","args":[{"id":"a","text":"x","day":"2026-02-31","status":"open","focusedMs":0,"sessions":0},"2026-12-23"],"want":0},
+  {"fn":"carriedDays","args":[{"id":"a","text":"x","day":"2026-12-20","status":"open","focusedMs":0,"sessions":0},""],"want":0}
+ ]},
+ {"name":"a session of a task","zone":"Europe/Madrid","calls":[
+  {"fn":"createSession","args":["p","a task",25,1798020000000,{"$":"preset"},"a"],"keep":{"s":""}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"normal"},{"$":"code"},1798020000000],"has":{"session":{"taskId":"a"}},"keep":{"s":"session"}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"normal"},{"$":"code"},1798020240000],"has":{"events":[]},"keep":{"s":"session"}},
+  {"fn":"sessionForDisk","args":[{"$":"s"},false],"has":{"taskId":"a"},"keep":{"saved":""}},
+  {"fn":"restoreSession","args":[{"$":"saved"},1798020300000,null],"has":{"session":{"taskId":"a"}}},
+  {"fn":"stopSession","args":[{"$":"s"},{"$":"normal"},1798020300000],"has":{"focusedMs":300000,"taskId":"a","session":{"focusedMs":300000,"done":false}},"keep":{"focused":"focusedMs","s":"session"}},
+  {"fn":"creditTask","args":[[{"id":"a","text":"Write","day":"2026-12-23","status":"open","focusedMs":0,"sessions":0},{"id":"b","text":"Read","day":"2026-12-23","status":"open","focusedMs":0,"sessions":0}],"a",{"$":"focused"},"p",25,"2026-12-23"],"want":[{"id":"a","text":"Write","day":"2026-12-23","status":"open","focusedMs":300000,"sessions":1,"workedOn":"2026-12-23","workedMs":300000,"presetId":"p","goalMin":25},{"id":"b","text":"Read","day":"2026-12-23","status":"open","focusedMs":0,"sessions":0}]},
+  {"fn":"mergeSessionIntoHistory","args":[[],{"$":"s"},false,1798020300000],"want":[{"date":"2026-12-23","focusedMs":300000,"sessionsCompleted":0,"nudges":0,"distractions":{}}]}
+ ]},
+ {"name":"stopped at once: nothing to add","zone":"Europe/Madrid","calls":[
+  {"fn":"createSession","args":["p","a task",25,1798020000000,{"$":"preset"}],"keep":{"s":""}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"normal"},{"$":"code"},1798020000000],"has":{"events":[]},"keep":{"s":"session"}},
+  {"fn":"stopSession","args":[{"$":"s"},{"$":"normal"},1798020014000],"has":{"focusedMs":0,"taskId":null,"session":{"focusedMs":14000}}},
+  {"fn":"stopSession","args":[{"$":"s"},{"$":"normal"},1798020015000],"has":{"focusedMs":15000}},
+  {"fn":"stopSession","args":[{"$":"s"},{"$":"normal"},1798038000000],"has":{"focusedMs":0}},
+  {"fn":"stopSession","args":[{"$":"s"},{"$":"normal"},1798016400000],"has":{"focusedMs":0}}
+ ]},
+ {"name":"stopped while on something else","zone":"Europe/Madrid","calls":[
+  {"fn":"createSession","args":["p","a task",25,1798020000000,{"$":"preset"}],"keep":{"s":""}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"normal"},{"$":"youtube"},1798020000000],"has":{"events":[]},"keep":{"s":"session"}},
+  {"fn":"stopSession","args":[{"$":"s"},{"$":"normal"},1798020020000],"has":{"focusedMs":0,"session":{"distractedMs":20000}}}
+ ]},
+ {"name":"days in a row","zone":"Europe/Madrid","calls":[
+  {"fn":"daysInARow","args":[[],1798020000000],"want":0},
+  {"fn":"computeDiary","args":[[],1798020000000],"has":{"chain":0,"days":[{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}]}},
+  {"fn":"daysInARow","args":[[{"date":"2026-12-23","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}}],1798020000000],"want":1},
+  {"fn":"computeDiary","args":[[{"date":"2026-12-23","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}}],1798020000000],"has":{"chain":1,"days":[{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{"date":"2026-12-23","good":true,"repaired":null}]}},
+  {"fn":"daysInARow","args":[[],1798020000000],"want":0},
+  {"fn":"computeDiary","args":[[],1798020000000],"has":{"chain":0,"days":[{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{"date":"2026-12-23","good":false,"repaired":null}]}},
+  {"fn":"daysInARow","args":[[{"date":"2026-12-21","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-12-22","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-12-23","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}}],1798020000000],"want":3},
+  {"fn":"computeDiary","args":[[{"date":"2026-12-21","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-12-22","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-12-23","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}}],1798020000000],"has":{"chain":3,"days":[{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{"date":"2026-12-21","good":true,"repaired":null},{"date":"2026-12-22","good":true,"repaired":null},{"date":"2026-12-23","good":true,"repaired":null}]}},
+  {"fn":"daysInARow","args":[[{"date":"2026-12-21","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-12-22","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}}],1798020000000],"want":2},
+  {"fn":"computeDiary","args":[[{"date":"2026-12-21","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-12-22","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}}],1798020000000],"has":{"chain":2,"days":[{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{"date":"2026-12-21","good":true,"repaired":null},{"date":"2026-12-22","good":true,"repaired":null},{"date":"2026-12-23","good":false,"repaired":null}]}},
+  {"fn":"daysInARow","args":[[{"date":"2026-12-20","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-12-21","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-12-23","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}}],1798020000000],"want":3},
+  {"fn":"computeDiary","args":[[{"date":"2026-12-20","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-12-21","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-12-23","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}}],1798020000000],"has":{"chain":3,"days":[{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{"date":"2026-12-20","good":true,"repaired":null},{"date":"2026-12-21","good":true,"repaired":null},{"date":"2026-12-22","good":false,"repaired":true},{"date":"2026-12-23","good":true,"repaired":null}]}},
+  {"fn":"daysInARow","args":[[{"date":"2026-12-22","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}}],1798020000000],"want":1},
+  {"fn":"computeDiary","args":[[{"date":"2026-12-22","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}}],1798020000000],"has":{"chain":1,"days":[{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{"date":"2026-12-22","good":true,"repaired":null},{"date":"2026-12-23","good":false,"repaired":null}]}},
+  {"fn":"daysInARow","args":[[{"date":"2026-12-20","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-12-21","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}}],1798020000000],"want":2},
+  {"fn":"computeDiary","args":[[{"date":"2026-12-20","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-12-21","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}}],1798020000000],"has":{"chain":2,"days":[{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{"date":"2026-12-20","good":true,"repaired":null},{"date":"2026-12-21","good":true,"repaired":null},{"date":"2026-12-22","good":false,"repaired":true},{"date":"2026-12-23","good":false,"repaired":null}]}},
+  {"fn":"daysInARow","args":[[{"date":"2026-12-19","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-12-20","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-12-23","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}}],1798020000000],"want":1},
+  {"fn":"computeDiary","args":[[{"date":"2026-12-19","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-12-20","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-12-23","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}}],1798020000000],"has":{"chain":1,"days":[{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{"date":"2026-12-19","good":true,"repaired":null},{"date":"2026-12-20","good":true,"repaired":null},{"date":"2026-12-21","good":false,"repaired":null},{"date":"2026-12-22","good":false,"repaired":null},{"date":"2026-12-23","good":true,"repaired":null}]}},
+  {"fn":"daysInARow","args":[[{"date":"2026-12-19","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-12-20","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}}],1798020000000],"want":0},
+  {"fn":"computeDiary","args":[[{"date":"2026-12-19","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-12-20","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}}],1798020000000],"has":{"chain":0,"days":[{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{"date":"2026-12-19","good":true,"repaired":null},{"date":"2026-12-20","good":true,"repaired":null},{"date":"2026-12-21","good":false,"repaired":null},{"date":"2026-12-22","good":false,"repaired":null},{"date":"2026-12-23","good":false,"repaired":null}]}},
+  {"fn":"daysInARow","args":[[{"date":"2026-12-16","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-12-17","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-12-19","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-12-20","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-12-22","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-12-23","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}}],1798020000000],"want":4},
+  {"fn":"computeDiary","args":[[{"date":"2026-12-16","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-12-17","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-12-19","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-12-20","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-12-22","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-12-23","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}}],1798020000000],"has":{"chain":4,"days":[{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{"date":"2026-12-16","good":true,"repaired":null},{"date":"2026-12-17","good":true,"repaired":null},{"date":"2026-12-18","good":false,"repaired":null},{"date":"2026-12-19","good":true,"repaired":null},{"date":"2026-12-20","good":true,"repaired":null},{"date":"2026-12-21","good":false,"repaired":true},{"date":"2026-12-22","good":true,"repaired":null},{"date":"2026-12-23","good":true,"repaired":null}]}},
+  {"fn":"daysInARow","args":[[{"date":"2026-12-13","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-12-14","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-12-16","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-12-17","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-12-18","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-12-19","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-12-20","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-12-21","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-12-23","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}}],1798020000000],"want":9},
+  {"fn":"computeDiary","args":[[{"date":"2026-12-13","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-12-14","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-12-16","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-12-17","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-12-18","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-12-19","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-12-20","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-12-21","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-12-23","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}}],1798020000000],"has":{"chain":9,"days":[{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{"date":"2026-12-13","good":true,"repaired":null},{"date":"2026-12-14","good":true,"repaired":null},{"date":"2026-12-15","good":false,"repaired":true},{"date":"2026-12-16","good":true,"repaired":null},{"date":"2026-12-17","good":true,"repaired":null},{"date":"2026-12-18","good":true,"repaired":null},{"date":"2026-12-19","good":true,"repaired":null},{"date":"2026-12-20","good":true,"repaired":null},{"date":"2026-12-21","good":true,"repaired":null},{"date":"2026-12-22","good":false,"repaired":true},{"date":"2026-12-23","good":true,"repaired":null}]}},
+  {"fn":"daysInARow","args":[[{"date":"2026-12-14","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-12-15","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-12-17","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-12-18","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-12-19","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-12-20","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-12-21","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-12-23","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}}],1798020000000],"want":6},
+  {"fn":"computeDiary","args":[[{"date":"2026-12-14","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-12-15","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-12-17","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-12-18","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-12-19","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-12-20","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-12-21","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-12-23","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}}],1798020000000],"has":{"chain":6,"days":[{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{"date":"2026-12-14","good":true,"repaired":null},{"date":"2026-12-15","good":true,"repaired":null},{"date":"2026-12-16","good":false,"repaired":null},{"date":"2026-12-17","good":true,"repaired":null},{"date":"2026-12-18","good":true,"repaired":null},{"date":"2026-12-19","good":true,"repaired":null},{"date":"2026-12-20","good":true,"repaired":null},{"date":"2026-12-21","good":true,"repaired":null},{"date":"2026-12-22","good":false,"repaired":true},{"date":"2026-12-23","good":true,"repaired":null}]}},
+  {"fn":"daysInARow","args":[[{"date":"2026-12-23","focusedMs":599999,"sessionsCompleted":0,"nudges":0,"distractions":{}}],1798020000000],"want":0},
+  {"fn":"daysInARow","args":[[{"date":"2026-12-23","focusedMs":0,"sessionsCompleted":1,"nudges":0,"distractions":{}}],1798020000000],"want":1},
+  {"fn":"daysInARow","args":[[{"date":"2026-10-25","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-10-26","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-10-27","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-10-28","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-10-29","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-10-30","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-10-31","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-11-01","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-11-02","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-11-03","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-11-04","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-11-05","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-11-06","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-11-07","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-11-08","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-11-09","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-11-10","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-11-11","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-11-12","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-11-13","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-11-14","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-11-15","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-11-16","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-11-17","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-11-18","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-11-19","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-11-20","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-11-21","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-11-22","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-11-23","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-11-24","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-11-25","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-11-26","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-11-27","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-11-28","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-11-29","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-11-30","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-12-01","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-12-02","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-12-03","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-12-04","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-12-05","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-12-06","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-12-07","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-12-08","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-12-09","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-12-10","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-12-11","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-12-12","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-12-13","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-12-14","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-12-15","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-12-16","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-12-17","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-12-18","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-12-19","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-12-20","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-12-21","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-12-22","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-12-23","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}}],1798020000000],"want":60},
+  {"fn":"computeDiary","args":[null,1798020000000],"has":{"chain":0}},
+  {"fn":"computeDiary","args":[[5,null,{"date":5},{"date":"2026-12-23"},{"date":"x","focusedMs":1000000000}],1798020000000],"has":{"chain":0}}
+ ]},
+ {"name":"the same window is put away once","zone":"Europe/Madrid","calls":[
+  {"fn":"createSession","args":["p","a task",50,1798020000000,{"$":"preset"}],"keep":{"s":""}},
+  {"fn":"checkWindow","args":[{"$":"s"},{"$":"shield"},{"$":"youtube"},1798020000000],"has":{"enforce":true,"out":{"shieldIntercept":{"processName":"chrome.exe","target":"YouTube","isBrowser":true}}},"keep":{"check":""}},
+  {"fn":"checkWindow","args":[{"$":"s"},{"$":"shield"},{"$":"youtube"},1798020002500],"has":{"enforce":false},"keep":{"check":""}},
+  {"fn":"checkWindow","args":[{"$":"s"},{"$":"shield"},{"$":"youtube"},1798020002501],"has":{"enforce":true},"keep":{"check":""}},
+  {"fn":"checkWindow","args":[{"$":"s"},{"$":"shield"},{"$":"discord"},1798020002600],"has":{"enforce":true},"keep":{"check":""}},
+  {"fn":"checkWindow","args":[{"$":"s"},{"$":"shield"},{"$":"youtube"},1798020002700],"has":{"enforce":true},"keep":{"check":""}},
+  {"fn":"checkWindow","args":[{"$":"s"},{"$":"shield"},{"$":"code"},1798020002800],"has":{"enforce":false,"out":{"recordAllowed":true,"shieldIntercept":null}},"keep":{"check":""}},
+  {"fn":"checkWindow","args":[{"$":"s"},{"$":"shield"},{"$":"youtube"},1798020002900],"has":{"enforce":true},"keep":{"check":""}},
+  {"fn":"resetForNewSession","args":[]},
+  {"fn":"checkWindow","args":[{"$":"s"},{"$":"shield"},{"$":"youtube"},1798020002950],"has":{"enforce":true},"keep":{"check":""}},
+  {"fn":"checkWindow","args":[{"$":"s"},{"$":"shield"},{"$":"vlc"},1798020003000],"has":{"enforce":false},"keep":{"check":""}},
+  {"fn":"countShieldBlock","args":[{"$":"s"},{"processName":"chrome.exe","target":"YouTube","isBrowser":true}],"has":[{"shieldBlocks":1},{"kind":"blocked","target":"YouTube","task":"a task"}]}
+ ]},
+ {"name":"after a sleep the time asleep does not count","zone":"Europe/Madrid","calls":[
+  {"fn":"createSession","args":["p","a task",50,1798020000000,{"$":"preset"}],"keep":{"s":""}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"shield"},{"$":"code"},1798020000000],"has":{"events":[]},"keep":{"s":"session"}},
+  {"fn":"markAsleep","args":[]},
+  {"fn":"checkWindow","args":[{"$":"s"},{"$":"shield"},{"$":"code"},1798020300000],"has":{"before":{"focusedMs":0,"lastTick":1798020300000},"out":{"session":{"focusedMs":0}}},"keep":{"check":""}},
+  {"fn":"checkWindow","args":[{"$":"s"},{"$":"shield"},{"$":"code"},1798020300000],"has":{"out":{"session":{"focusedMs":300000}}},"keep":{"check":""}},
+  {"fn":"markAsleep","args":[]},
+  {"fn":"resetForNewSession","args":[]},
+  {"fn":"checkWindow","args":[{"$":"s"},{"$":"shield"},{"$":"code"},1798020060000],"has":{"out":{"session":{"focusedMs":60000}}},"keep":{"check":""}}
+ ]},
+ {"name":"once the goal is reached, the window is left alone","zone":"Europe/Madrid","calls":[
+  {"fn":"createSession","args":["p","a task",2,1798020000000,{"$":"preset"}],"keep":{"s":""}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"shield"},{"$":"code"},1798020000000],"has":{"events":[]},"keep":{"s":"session"}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"shield"},{"$":"code"},1798020060000],"has":{"justCompleted":false},"keep":{"s":"session"}},
+  {"fn":"checkWindow","args":[{"$":"s"},{"$":"shield"},{"$":"discord"},1798020120000],"has":{"enforce":false,"out":{"justCompleted":true,"shieldIntercept":null}},"keep":{"check":""}}
+ ]},
+ {"name":"what is saved never has a title, even one that ends in .exe","zone":"Europe/Madrid","calls":[
+  {"fn":"createSession","args":["p","a task",50,1798020000000,{"$":"preset"}],"keep":{"s":""}},
+  {"fn":"allowTargetInSession","args":[{"$":"s"},"Private Payroll.exe"],"keep":{"s":""}},
+  {"fn":"allowTargetInSession","args":[{"$":"s"},"YouTube"],"keep":{"s":""}},
+  {"fn":"sessionForDisk","args":[{"$":"s"},false],"has":{"tempAllowed":["YouTube"]}}
+ ]},
+ {"name":"a finished session is not checked","zone":"Europe/Madrid","calls":[
+  {"fn":"createSession","args":["p","a",1,1798020000000,null],"keep":{"s":""}},
+  {"fn":"checkWindow","args":[{"$":"s","with":{"done":true}},{"$":"shield"},{"$":"code"},1798020000000],"want":null}
+ ]},
+ {"name":"the phone says what it is, the rest is the same","zone":"Europe/Madrid","calls":[
+  {"fn":"createSession","args":["p","a task",50,1798020000000,{"$":"preset"}],"keep":{"s":""}},
+  {"fn":"evaluateTickWithVerdict","args":[{"$":"s"},{"$":"normal"},{"processName":"com.video","windowTitle":"Video","exePath":"","isSelf":false,"idleSeconds":0,"timestamp":0},{"verdict":"distracted","target":"com.video","statsKey":"Video","explicitlyBlocked":false,"reason":"unlisted"},1798020000000],"has":{"events":[],"session":{"status":"distracted","distractions":{"Video":1},"currentTarget":"com.video"}},"keep":{"s":"session"}},
+  {"fn":"evaluateTickWithVerdict","args":[{"$":"s"},{"$":"normal"},{"processName":"com.video","windowTitle":"Video","exePath":"","isSelf":false,"idleSeconds":0,"timestamp":0},{"verdict":"distracted","target":"com.video","statsKey":"Video","explicitlyBlocked":false,"reason":"unlisted"},1798020030000],"has":{"events":[]},"keep":{"s":"session"}},
+  {"fn":"evaluateTickWithVerdict","args":[{"$":"s"},{"$":"normal"},{"processName":"com.video","windowTitle":"Video","exePath":"","isSelf":false,"idleSeconds":0,"timestamp":0},{"verdict":"distracted","target":"com.video","statsKey":"Video","explicitlyBlocked":false,"reason":"unlisted"},1798020060000],"has":{"events":[{"kind":"distracted","target":"com.video","streakNudges":0,"soft":true}]},"keep":{"s":"session"}},
+  {"fn":"evaluateTickWithVerdict","args":[{"$":"s"},{"$":"normal"},{"processName":"com.video","windowTitle":"Video","exePath":"","isSelf":false,"idleSeconds":0,"timestamp":0},{"verdict":"focus","target":"com.video","statsKey":"Video","explicitlyBlocked":false,"reason":"unlisted"},1798020070000],"has":{"events":[{"kind":"back"}],"session":{"status":"focus"}},"keep":{"s":"session"}}
+ ]},
+ {"name":"blocked on the phone","zone":"Europe/Madrid","calls":[
+  {"fn":"createSession","args":["p","a task",50,1798020000000,{"$":"preset"}],"keep":{"s":""}},
+  {"fn":"evaluateTickWithVerdict","args":[{"$":"s"},{"$":"shield"},{"processName":"com.video","windowTitle":"Video","exePath":"","isSelf":false,"idleSeconds":0,"timestamp":0},{"verdict":"distracted","target":"com.video","statsKey":"Video","explicitlyBlocked":true,"reason":"unlisted"},1798020000000],"has":{"shieldIntercept":{"processName":"com.video","target":"com.video","isBrowser":false}},"keep":{"s":"session"}},
+  {"fn":"evaluateTickWithVerdict","args":[{"$":"s"},{"$":"normal"},{"processName":"com.video","windowTitle":"Video","exePath":"","isSelf":false,"idleSeconds":0,"timestamp":0},{"verdict":"distracted","target":"com.video","statsKey":"Video","explicitlyBlocked":true,"reason":"unlisted"},1798020030000],"has":{"events":[{"kind":"distracted","target":"com.video","streakNudges":0,"soft":null}]},"keep":{"s":"session"}}
+ ]},
+ {"name":"no titles: a browser is one app","zone":"Europe/Madrid","calls":[
+  {"fn":"evaluateActiveWindow","args":[{"processName":"chrome.exe","windowTitle":"","exePath":"","isSelf":false,"idleSeconds":0,"timestamp":0,"sees":"apps"},{"$":"preset","with":{}},[]],"has":{"verdict":"distracted","reason":"unlisted","target":"Chrome","statsKey":"Chrome"}},
+  {"fn":"evaluateActiveWindow","args":[{"processName":"chrome.exe","windowTitle":"","exePath":"","isSelf":false,"idleSeconds":0,"timestamp":0,"sees":"apps"},{"$":"preset","with":{"apps":["chrome.exe"]}},[]],"has":{"reason":"allowed","target":"Chrome","verdict":"focus"}},
+  {"fn":"evaluateActiveWindow","args":[{"processName":"Safari.exe","windowTitle":"","exePath":"","isSelf":false,"idleSeconds":0,"timestamp":0,"sees":"apps"},{"$":"preset","with":{"apps":["safari.exe"]}},[]],"has":{"reason":"allowed","verdict":"focus","target":"Safari"}},
+  {"fn":"evaluateActiveWindow","args":[{"processName":"chrome.exe","windowTitle":"","exePath":"","isSelf":false,"idleSeconds":0,"timestamp":0,"sees":"apps"},{"$":"preset","with":{"tempAllowed":["Chrome"]}},["Chrome"]],"has":{"verdict":"focus","reason":"allowed"}},
+  {"fn":"evaluateActiveWindow","args":[{"processName":"chrome.exe","windowTitle":"","exePath":"","isSelf":false,"idleSeconds":0,"timestamp":0,"sees":"apps"},{"$":"preset","with":{"blockedKeywords":["chrome.exe"]}},[]],"has":{"verdict":"distracted","reason":"blocked","explicitlyBlocked":true,"statsKey":"Chrome"}},
+  {"fn":"evaluateActiveWindow","args":[{"processName":"chrome.exe","windowTitle":"","exePath":"","isSelf":false,"idleSeconds":0,"timestamp":0,"sees":"apps"},{"$":"preset","with":{"allowUnknownApps":true}},[]],"has":{"verdict":"focus","reason":"unlisted"}},
+  {"fn":"evaluateActiveWindow","args":[{"processName":"chrome.exe","windowTitle":"","exePath":"","isSelf":false,"idleSeconds":0,"timestamp":0,"sees":"apps"},{"$":"preset","with":{"allowUnknownBrowsers":true}},[]],"has":{"verdict":"distracted","reason":"unlisted"}},
+  {"fn":"evaluateActiveWindow","args":[{"processName":"code.exe","windowTitle":"","exePath":"","isSelf":false,"idleSeconds":0,"timestamp":0,"sees":"apps"},{"$":"preset","with":{}},[]],"has":{"verdict":"focus","reason":"allowed","target":"VS Code"}},
+  {"fn":"evaluateActiveWindow","args":[{"processName":"","windowTitle":"","exePath":"","isSelf":false,"idleSeconds":0,"timestamp":0,"sees":"apps"},{"$":"preset","with":{}},[]],"has":{"verdict":"neutral"}},
+  {"fn":"evaluateActiveWindow","args":[{"processName":"system-terminal.exe","windowTitle":"","exePath":"","isSelf":false,"idleSeconds":0,"timestamp":0,"sees":"apps"},{"$":"preset","with":{"apps":["windowsterminal.exe"]}},[]],"has":{"verdict":"focus","reason":"allowed","target":"Terminal"}},
+  {"fn":"evaluateActiveWindow","args":[{"processName":"system-terminal.exe","windowTitle":"vim","exePath":"","isSelf":false,"idleSeconds":0,"timestamp":0},{"$":"preset","with":{"apps":[],"blockedKeywords":["windowsterminal.exe"]}},[]],"has":{"verdict":"distracted","reason":"blocked","statsKey":"Terminal"}},
+  {"fn":"evaluateActiveWindow","args":[{"processName":"windowsterminal.exe","windowTitle":"","exePath":"","isSelf":false,"idleSeconds":0,"timestamp":0},{"$":"preset","with":{"apps":["system-terminal.exe"]}},[]],"has":{"verdict":"distracted","reason":"unlisted","target":"Windows Terminal"}},
+  {"fn":"teachPreset","args":[{"$":"preset","with":{"apps":["code.exe","windowsterminal.exe"]}},{"apps":["system-terminal.exe"],"sites":[]},"block"],"has":{"apps":["code.exe"]}},
+  {"fn":"evaluateActiveWindow","args":[{"processName":"pop-out-windows.exe","windowTitle":"","exePath":"","isSelf":true,"idleSeconds":0,"timestamp":0,"sees":"apps"},{"$":"preset","with":{}},[]],"has":{"verdict":"neutral"}},
+  {"fn":"evaluateActiveWindow","args":[{"processName":"chrome.exe","windowTitle":"","exePath":"","isSelf":false,"idleSeconds":0,"timestamp":0},{"$":"preset","with":{"apps":["chrome.exe"]}},[]],"has":{"verdict":"neutral"}},
+  {"fn":"evaluateActiveWindow","args":[{"processName":"chrome.exe","windowTitle":"","exePath":"","isSelf":false,"idleSeconds":0,"timestamp":0,"sees":"titles"},{"$":"preset","with":{"apps":["chrome.exe"]}},[]],"has":{"verdict":"neutral"}},
+  {"fn":"evaluateActiveWindow","args":[{"processName":"chrome.exe","windowTitle":"","exePath":"","isSelf":false,"idleSeconds":0,"timestamp":0,"sees":"everything"},{"$":"preset","with":{"apps":["chrome.exe"]}},[]],"has":{"verdict":"neutral"}},
+  {"fn":"isNeutralWindow","args":[{"processName":"chrome.exe","windowTitle":"","exePath":"","isSelf":false,"idleSeconds":0,"timestamp":0,"sees":"apps"},{"$":"preset"}],"want":false},
+  {"fn":"friendlyTarget","args":[{"processName":"chrome.exe","windowTitle":"","exePath":"","isSelf":false,"idleSeconds":0,"timestamp":0,"sees":"apps"},{"$":"preset"}],"want":"Chrome"},
+  {"fn":"entriesForWindow","args":["chrome.exe","",{"$":"preset"},"apps"],"want":{"apps":["chrome.exe"],"sites":[]}},
+  {"fn":"entriesForWindow","args":["chrome.exe","",{"$":"preset"}],"want":null},
+  {"fn":"entriesForWindow","args":["","",{"$":"preset"},"apps"],"want":null}
+ ]},
+ {"name":"no titles: a blocked browser is still known as one","zone":"Europe/Madrid","calls":[
+  {"fn":"createSession","args":["p","a task",50,1798020000000,{"$":"preset"}],"keep":{"s":""}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"noBrowsers"},{"processName":"chrome.exe","windowTitle":"","idleSeconds":0,"exePath":"","isSelf":false,"timestamp":0,"sees":"apps"},1798020000000],"has":{"shieldIntercept":{"processName":"chrome.exe","target":"Chrome","isBrowser":true}},"keep":{"s":"session"}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"noBrowsers"},{"processName":"safari.exe","windowTitle":"","exePath":"","isSelf":false,"idleSeconds":0,"timestamp":0,"sees":"apps"},1798020001000],"has":{"shieldIntercept":{"processName":"safari.exe","target":"Safari","isBrowser":true}},"keep":{"s":"session"}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"noBrowsers"},{"processName":"steam.exe","windowTitle":"","exePath":"","isSelf":false,"idleSeconds":0,"timestamp":0,"sees":"apps"},1798020002000],"has":{"shieldIntercept":{"processName":"steam.exe","target":"Steam","isBrowser":false}},"keep":{"s":"session"}}
+ ]},
+ {"name":"no apps: a timer the user runs, and only being away stops it","zone":"Europe/Madrid","calls":[
+  {"fn":"createSession","args":["p","a task",2,1798020000000,{"$":"preset"}],"keep":{"s":""}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"normal"},{"processName":"","windowTitle":"","exePath":"","isSelf":false,"idleSeconds":0,"timestamp":0,"sees":"nothing"},1798020000000],"has":{"events":[],"recordAllowed":false,"session":{"status":"focus","currentTarget":"","distractions":{}}},"keep":{"s":"session"}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"normal"},{"processName":"","windowTitle":"","exePath":"","isSelf":false,"idleSeconds":0,"timestamp":0,"sees":"nothing"},1798020060000],"has":{"events":[{"kind":"milestone","percent":50}],"session":{"status":"focus","focusedMs":60000}},"keep":{"s":"session"}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"normal"},{"processName":"","windowTitle":"","exePath":"","isSelf":false,"idleSeconds":61,"timestamp":0,"sees":"nothing"},1798020090000],"has":{"session":{"status":"idle"},"events":[]},"keep":{"s":"session"}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"normal"},{"processName":"","windowTitle":"","exePath":"","isSelf":false,"idleSeconds":1,"timestamp":0,"sees":"nothing"},1798020100000],"has":{"events":[],"session":{"status":"focus","distractions":{}}},"keep":{"s":"session"}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"normal"},{"processName":"","windowTitle":"","exePath":"","isSelf":false,"idleSeconds":0,"timestamp":0,"sees":"nothing"},1798020180000],"has":{"justCompleted":true},"keep":{"s":"session"}}
+ ]},
+ {"name":"no apps: a break still stops the clock","zone":"Europe/Madrid","calls":[
+  {"fn":"createSession","args":["p","a task",50,1798020000000,{"$":"preset"}],"keep":{"s":""}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"normal"},{"processName":"","windowTitle":"","exePath":"","isSelf":false,"idleSeconds":0,"timestamp":0,"sees":"nothing"},1798020000000],"has":{"events":[]},"keep":{"s":"session"}},
+  {"fn":"pauseSession","args":[{"$":"s"},5,1798020060000,5],"keep":{"s":""},"has":{"status":"paused","pauseReminded":null}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"normal"},{"processName":"","windowTitle":"","exePath":"","isSelf":false,"idleSeconds":0,"timestamp":0,"sees":"nothing"},1798020120000],"has":{"session":{"status":"paused"}},"keep":{"s":"session"}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"normal"},{"processName":"","windowTitle":"","exePath":"","isSelf":false,"idleSeconds":0,"timestamp":0,"sees":"nothing"},1798020360000],"has":{"events":[{"kind":"breakOver"}],"session":{"status":"focus","focusedMs":60000}},"keep":{"s":"session"}}
+ ]},
+ {"name":"no apps: nothing to put away either","zone":"Europe/Madrid","calls":[
+  {"fn":"evaluateActiveWindow","args":[{"processName":"","windowTitle":"","exePath":"","isSelf":false,"idleSeconds":0,"timestamp":0,"sees":"nothing"},{"$":"preset"}],"want":{"verdict":"focus","target":"","statsKey":"","explicitlyBlocked":false,"reason":"allowed"}},
+  {"fn":"entriesForWindow","args":["","",{"$":"preset"},"nothing"],"want":null},
+  {"fn":"createSession","args":["p","a task",50,1798020000000,{"$":"preset"}],"keep":{"s":""}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"normal"},{"$":"vlc"},1798020000000],"has":{"events":[]},"keep":{"s":"session"}},
+  {"fn":"evaluateTick","args":[{"$":"s"},{"$":"normal"},{"processName":"","windowTitle":"","exePath":"","isSelf":false,"idleSeconds":0,"timestamp":0,"sees":"nothing"},1798020060000],"has":{"events":[],"session":{"status":"focus"}},"keep":{"s":"session"}}
+ ]},
+ {"name":"very long texts","zone":"Europe/Madrid","calls":[
+  {"fn":"createSession","args":["p",{"$":"long"},25,1798020000000,null],"has":{"goalMin":25}},
+  {"fn":"evaluateActiveWindow","args":[{"processName":"chrome.exe","windowTitle":{"$":"long"}},{"$":"preset"}],"has":{"reason":"unlisted","target":"very long very long very long v…","statsKey":"@other-site"}},
+  {"fn":"evaluateActiveWindow","args":[{"processName":"msedge.exe","windowTitle":{"$":"dashes"}},{"$":"preset"}],"has":{"reason":"unlisted"}},
+  {"fn":"shortTask","args":[{"$":"long"}],"want":"very long very long very long v…"},
+  {"fn":"addTask","args":[[],{"id":"a","text":{"$":"long"}},"2026-12-23"],"has":{"task":{"text":"very long very long very long very long very long very long very long very long very long"}}}
+ ]},
+ {"name":"a session with nonsense in it","zone":"Europe/Madrid","calls":[
+  {"fn":"evaluateTick","args":[{},{},{},0],"has":{"session":{"status":"neutral","task":""},"justCompleted":true}},
+  {"fn":"evaluateTick","args":[{"goalMin":25,"status":"dancing","focusedMs":"many","distractions":[1,2],"timeline":[["focus",null]],"tempAllowed":[5,null],"lastTick":1798020000000},{"presets":"none","tone":5,"blockMode":[]},{"processName":5,"windowTitle":null,"idleSeconds":"x"},1798020001000],"has":{"events":[],"session":{"status":"neutral","focusedMs":0}}},
+  {"fn":"evaluateTick","args":[{"presetId":"p","goalMin":25,"status":"distracted","streakNudges":1e+300,"focusedMs":-1e+300,"lastTick":-1e+300},{"$":"normal"},{"$":"vlc"},1e+300],"has":{"session":{"status":"distracted"}}},
+  {"fn":"nextDeadlineMs","args":[{"goalMin":25,"status":"idle","idleChecks":-7},{},null,5],"want":{"delayMs":30000,"checkIdle":true}},
+  {"fn":"nextDeadlineMs","args":[{"goalMin":25,"status":"idle","idleChecks":1e+99},{},null,5],"want":{"delayMs":120000,"checkIdle":true}},
+  {"fn":"nextDeadlineMs","args":[{"goalMin":25,"status":"paused"},{},null,5],"want":null},
+  {"fn":"mergeSessionIntoHistory","args":[[null,5,{"date":7}],{"goalMin":25,"focusedMs":60000,"startedAt":1798020000000},false,1798020000000],"want":[{"date":"2026-12-23","focusedMs":60000,"sessionsCompleted":0,"nudges":0,"distractions":{}}]}
+ ]},
+ {"name":"goals out of range","zone":"Europe/Madrid","calls":[
+  {"fn":"createSession","args":["p","a",0,1798020000000,null],"has":{"goalMin":1}},
+  {"fn":"createSession","args":["p","a",-5,1798020000000,null],"has":{"goalMin":1}},
+  {"fn":"createSession","args":["p","a",601,1798020000000,null],"has":{"goalMin":600}},
+  {"fn":"createSession","args":["p","a",1000000000,1798020000000,null],"has":{"goalMin":600}}
+ ]},
+ {"name":"an address with its path is that editor and no other","zone":"Europe/Madrid","calls":[
+  {"fn":"sameEntry","args":["https://docs.google.com/spreadsheets","google docs"],"want":false},
+  {"fn":"sameEntry","args":["google docs","docs.google.com/spreadsheets"],"want":false},
+  {"fn":"sameEntry","args":["https://docs.google.com/spreadsheets","google sheets"],"want":true},
+  {"fn":"sameEntry","args":["google sheets","docs.google.com/spreadsheets"],"want":true},
+  {"fn":"sameEntry","args":["https://docs.google.com/spreadsheets","google slides"],"want":false},
+  {"fn":"sameEntry","args":["google slides","docs.google.com/spreadsheets"],"want":false},
+  {"fn":"sameEntry","args":["https://docs.google.com/spreadsheets","google forms"],"want":false},
+  {"fn":"sameEntry","args":["google forms","docs.google.com/spreadsheets"],"want":false},
+  {"fn":"sameEntry","args":["https://docs.google.com/presentation/d/1","google docs"],"want":false},
+  {"fn":"sameEntry","args":["google docs","docs.google.com/presentation/d/1"],"want":false},
+  {"fn":"sameEntry","args":["https://docs.google.com/presentation/d/1","google sheets"],"want":false},
+  {"fn":"sameEntry","args":["google sheets","docs.google.com/presentation/d/1"],"want":false},
+  {"fn":"sameEntry","args":["https://docs.google.com/presentation/d/1","google slides"],"want":true},
+  {"fn":"sameEntry","args":["google slides","docs.google.com/presentation/d/1"],"want":true},
+  {"fn":"sameEntry","args":["https://docs.google.com/presentation/d/1","google forms"],"want":false},
+  {"fn":"sameEntry","args":["google forms","docs.google.com/presentation/d/1"],"want":false},
+  {"fn":"sameEntry","args":["https://docs.google.com/forms/u/0","google docs"],"want":false},
+  {"fn":"sameEntry","args":["google docs","docs.google.com/forms/u/0"],"want":false},
+  {"fn":"sameEntry","args":["https://docs.google.com/forms/u/0","google sheets"],"want":false},
+  {"fn":"sameEntry","args":["google sheets","docs.google.com/forms/u/0"],"want":false},
+  {"fn":"sameEntry","args":["https://docs.google.com/forms/u/0","google slides"],"want":false},
+  {"fn":"sameEntry","args":["google slides","docs.google.com/forms/u/0"],"want":false},
+  {"fn":"sameEntry","args":["https://docs.google.com/forms/u/0","google forms"],"want":true},
+  {"fn":"sameEntry","args":["google forms","docs.google.com/forms/u/0"],"want":true},
+  {"fn":"sameEntry","args":["https://docs.google.com/document?usp=1","google docs"],"want":true},
+  {"fn":"sameEntry","args":["google docs","docs.google.com/document?usp=1"],"want":true},
+  {"fn":"sameEntry","args":["https://docs.google.com/document?usp=1","google sheets"],"want":false},
+  {"fn":"sameEntry","args":["google sheets","docs.google.com/document?usp=1"],"want":false},
+  {"fn":"sameEntry","args":["https://docs.google.com/document?usp=1","google slides"],"want":false},
+  {"fn":"sameEntry","args":["google slides","docs.google.com/document?usp=1"],"want":false},
+  {"fn":"sameEntry","args":["https://docs.google.com/document?usp=1","google forms"],"want":false},
+  {"fn":"sameEntry","args":["google forms","docs.google.com/document?usp=1"],"want":false},
+  {"fn":"sameEntry","args":["docs.google.com","google docs"],"want":true},
+  {"fn":"sameEntry","args":["docs.google","google docs"],"want":true},
+  {"fn":"sameEntry","args":["docs.google.com/drawings","google docs"],"want":true},
+  {"fn":"sameEntry","args":["docs.google.com/formsite","google docs"],"want":true},
+  {"fn":"sameEntry","args":["docs.google.com/forms","docs.google.com"],"want":false}
+ ]},
+ {"name":"one of them on a list leaves the others where they are","zone":"Europe/Madrid","calls":[
+  {"fn":"teachPreset","args":[{"$":"preset","with":{"browserKeywords":["google docs","google sheets","google slides","google forms"],"blockedKeywords":[]}},{"apps":[],"sites":["docs.google.com/spreadsheets"]},"block"],"has":{"browserKeywords":["google docs","google slides","google forms"],"blockedKeywords":["docs.google.com/spreadsheets"]}},
+  {"fn":"teachPreset","args":[{"$":"preset","with":{"browserKeywords":["google docs","google sheets","google slides","google forms"],"blockedKeywords":[]}},{"apps":[],"sites":["docs.google.com/document"]},"block"],"has":{"browserKeywords":["google sheets","google slides","google forms"]}},
+  {"fn":"teachPreset","args":[{"$":"preset","with":{"browserKeywords":["docs.google.com/document","docs.google.com/forms"]}},{"apps":[],"sites":["google forms"]},"block"],"has":{"browserKeywords":["docs.google.com/document"]}},
+  {"fn":"teachPreset","args":[{"$":"preset","with":{"blockedKeywords":["docs.google.com/spreadsheets","docs.google.com/document"]}},{"apps":[],"sites":["docs.google.com/document"]},"allow"],"has":{"blockedKeywords":["docs.google.com/spreadsheets"]}},
+  {"fn":"teachPreset","args":[{"$":"preset","with":{"blockedKeywords":["docs.google.com/spreadsheets","google docs"]}},{"apps":[],"sites":["docs.google.com"]},"allow"],"has":{"blockedKeywords":["docs.google.com/spreadsheets"]}}
+ ]},
+ {"name":"and the windows are told apart","zone":"Europe/Madrid","calls":[
+  {"fn":"evaluateActiveWindow","args":[{"processName":"chrome.exe","windowTitle":"Budget - Google Sheets - Google Chrome","exePath":"","isSelf":false,"idleSeconds":0,"timestamp":0},{"$":"preset","with":{"browserKeywords":["google docs"],"blockedKeywords":["docs.google.com/spreadsheets"]}},[]],"has":{"reason":"blocked"}},
+  {"fn":"evaluateActiveWindow","args":[{"processName":"chrome.exe","windowTitle":"docs.google.com/spreadsheets/d/1 - Google Chrome","exePath":"","isSelf":false,"idleSeconds":0,"timestamp":0},{"$":"preset","with":{"browserKeywords":["google docs"],"blockedKeywords":["docs.google.com/spreadsheets"]}},[]],"has":{"reason":"blocked"}},
+  {"fn":"evaluateActiveWindow","args":[{"processName":"chrome.exe","windowTitle":"Notes - Google Docs - Google Chrome","exePath":"","isSelf":false,"idleSeconds":0,"timestamp":0},{"$":"preset","with":{"browserKeywords":["google docs"],"blockedKeywords":["docs.google.com/spreadsheets"]}},[]],"has":{"reason":"allowed"}},
+  {"fn":"evaluateActiveWindow","args":[{"processName":"chrome.exe","windowTitle":"docs.google.com/document/d/1 - Google Chrome","exePath":"","isSelf":false,"idleSeconds":0,"timestamp":0},{"$":"preset","with":{"browserKeywords":["google docs"],"blockedKeywords":["docs.google.com/spreadsheets"]}},[]],"has":{"reason":"allowed"}},
+  {"fn":"evaluateActiveWindow","args":[{"processName":"chrome.exe","windowTitle":"Poll - Google Forms - Google Chrome","exePath":"","isSelf":false,"idleSeconds":0,"timestamp":0},{"$":"preset","with":{"browserKeywords":["google docs"],"blockedKeywords":["docs.google.com/spreadsheets"]}},[]],"has":{"reason":"unlisted"}},
+  {"fn":"evaluateActiveWindow","args":[{"processName":"chrome.exe","windowTitle":"Budget - Google Sheets - Google Chrome","exePath":"","isSelf":false,"idleSeconds":0,"timestamp":0},{"$":"preset","with":{"browserKeywords":["docs.google.com/spreadsheets"]}},[]],"has":{"reason":"allowed"}}
+ ]},
+ {"name":"the network block knows no paths, so it leaves an address that others share","zone":"Europe/Madrid","calls":[
+  {"fn":"extractBlockDomains","args":[["docs.google.com/spreadsheets","https://docs.google.com/forms/u/0/","google slides"]],"want":[]},
+  {"fn":"extractBlockDomains","args":[["docs.google.com","example.com/games"]],"want":["docs.google.com","example.com","www.example.com"]}
+ ]}
+]}

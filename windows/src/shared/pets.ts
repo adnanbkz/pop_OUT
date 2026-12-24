@@ -1,36 +1,33 @@
-// Pet format v1 helpers shared with pop_OUT browser extension.
-// Includes MAX_FPS = 12 cap and built-in ID collision protection (pip, pop_miso, pop_ollie).
+// The pets people import: one picture with a row for each of five moods, and an optional pet.json.
+// The app's own pets are in pets/atlas and need none of this (see pets/player.ts).
+import type { Clip, Pet } from '../../../pets/player.ts';
 import { t } from './i18n.ts';
-import type { Lang, Mood, PetArtStyle, PetManifest, StoredPet } from './types';
+import type { Lang, Mood, PersistedState, PetManifest, StoredPet } from './types';
 
 export const MOODS: Mood[] = ['idle', 'happy', 'alert', 'annoyed', 'celebrate'];
 export const FRAME = 256;
 export const FRAMES = 4;
 export const MAX_FPS = 12;
 
-export const BUILTIN_PET_DEFS: Array<{
-  id: string;
-  folder: string;
-  name: string;
-  style: Exclude<PetArtStyle, 'custom'>;
-  pixelated?: boolean;
-}> = [
-  // Cozy Vector
-  { id: 'pip', folder: 'pip', name: 'Pip', style: 'cozy' },
-  { id: 'pop_miso', folder: 'miso', name: 'Miso', style: 'cozy' },
-  { id: 'pop_ollie', folder: 'ollie', name: 'Ollie', style: 'cozy' },
-  { id: 'pop_boba', folder: 'boba', name: 'Boba', style: 'cozy' },
-  { id: 'pop_kero', folder: 'kero', name: 'Kero', style: 'cozy' },
-  // Pixel 16-bit
-  { id: 'pop_bitty', folder: 'bitty', name: 'Bitty', style: 'pixel', pixelated: true },
-  { id: 'pop_byte', folder: 'byte', name: 'Byte', style: 'pixel', pixelated: true },
-  { id: 'pop_nori', folder: 'nori', name: 'Nori', style: 'pixel', pixelated: true },
-  // Studio 2D Illustration
-  { id: 'pop_kuma', folder: 'kuma', name: 'Kuma', style: 'studio' },
-  { id: 'pop_axo', folder: 'axo', name: 'Axo', style: 'studio' },
-];
+/** Our first ten pets had these ids; people who chose one keep it, in its new drawing. */
+const OLD_IDS: Record<string, string> = {
+  pop_miso: 'miso',
+  pop_ollie: 'ollie',
+  pop_boba: 'boba',
+  pop_kero: 'kero',
+  pop_bitty: 'bitty',
+  pop_byte: 'byte',
+  pop_nori: 'nori',
+  pop_kuma: 'kuma',
+  pop_axo: 'axo',
+};
 
-export const BUILTIN_PET_IDS = BUILTIN_PET_DEFS.map((d) => d.id);
+/** Ids an imported pet may not have: ours, old and new (reservePetIds adds those of pets.json). */
+const ours = new Set(['pip', ...Object.keys(OLD_IDS), ...Object.values(OLD_IDS)]);
+
+export function reservePetIds(ids: string[]): void {
+  for (const id of ids) ours.add(id);
+}
 
 export function safeFps(fps: unknown): number {
   const n = Number(fps);
@@ -38,22 +35,114 @@ export function safeFps(fps: unknown): number {
   return Math.min(MAX_FPS, Math.max(1, n));
 }
 
-export function slug(name: string): string {
-  return (
-    name
-      .toLowerCase()
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-|-$/g, '') || 'pet'
-  );
+/** The same name typed on another system can store its accents differently; compare it in one form. */
+function plainName(name: string): string {
+  return name.trim().normalize('NFC');
 }
 
-/** Ensure custom pet IDs never collide with built-in IDs ("pip", "pop_miso", "pop_ollie"). */
+/** A short code that is always the same for the same name (FNV-1a). It tells names apart; it hides nothing. */
+function nameCode(name: string): string {
+  const text = plainName(name);
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 0x01000193);
+  return (hash >>> 0).toString(36);
+}
+
+/** The a-z and 0-9 of a name, joined with "-". Empty when it has none. */
+function asciiSlug(name: string): string {
+  return name
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+}
+
+/**
+ * An id made from a name: "Café Mochi" → "cafe-mochi". A name with no a-z or 0-9 ("小狐", "قطة",
+ * "🦊") gets a code instead: when they all became "pet", each import replaced the one before.
+ */
+export function slug(name: string): string {
+  return asciiSlug(name) || `pet-${nameCode(name)}`;
+}
+
+const MAX_ID_LENGTH = 64;
+/** Windows keeps these names for devices, so no file can ever be called after such an id. */
+const DEVICE_NAME = /^(con|prn|aux|nul|com\d|lpt\d)$/;
+
+/** `id` plus the code of `name`, cut to fit MAX_ID_LENGTH (a code has at most 7 characters). */
+function withNameCode(id: string, name: string): string {
+  return `${id.slice(0, MAX_ID_LENGTH - 8).replace(/-$/, '')}-${nameCode(name)}`;
+}
+
+/** A tidy id for an imported pet that is never a built-in pet's ("pip") or a Windows device name. */
 export function safeCustomPetId(rawId: string): string {
-  const base = slug(rawId);
-  if (BUILTIN_PET_IDS.includes(base)) return `${base}-custom`;
-  return base;
+  const full = slug(rawId);
+  const base = full.length > MAX_ID_LENGTH ? withNameCode(full, full) : full;
+  return ours.has(base) || DEVICE_NAME.test(base) ? `${base}-custom` : base;
+}
+
+/**
+ * Older versions gave the id "pet" to every name without a-z or 0-9; there, only the name tells pets
+ * apart. Any other name had its own id, so then "pet" is the pet's real id and stays.
+ */
+function idFromManifest(id: string, name: string): string {
+  const safe = safeCustomPetId(id);
+  return safe === 'pet' && !asciiSlug(name) ? slug(name) : safe;
+}
+
+/** `id` if it is free. If not, with a code made from the name, and then with a number too. */
+function freeId(id: string, name: string, taken: Set<string>): string {
+  if (!taken.has(id)) return id;
+  const ownId = withNameCode(id, name);
+  let free = ownId;
+  for (let n = 2; taken.has(free); n++) free = `${ownId}-${n}`;
+  return free;
+}
+
+/**
+ * The id to save an imported pet under, given the pets already saved. The same pet again (same id
+ * and name) keeps the id it has, even one from an older version, so it is updated in place. When
+ * a different pet has the id ("Café" after "Cafe"), a code is added, so nobody's pet is replaced.
+ * Call it right before saving: another import may have finished in the meantime.
+ */
+export function importedPetId(manifest: PetManifest, saved: StoredPet[]): string {
+  const { id } = manifest;
+  const name = plainName(manifest.name);
+  const ownId = withNameCode(id, name);
+  const again = saved.find(
+    ({ manifest: m }) =>
+      plainName(m.name) === name && (idFromManifest(m.id, m.name) === id || m.id.startsWith(ownId)),
+  );
+  return again ? again.manifest.id : freeId(id, name, new Set(saved.map((p) => p.manifest.id)));
+}
+
+/**
+ * A name that nobody chose, taken from the file of the picture. The image AIs call every file the same, and
+ * a pet with the name of another takes its place: here it gets a number, "sprites 2", and both stay.
+ */
+export function unusedName(name: string, saved: { name: string }[]): string {
+  const taken = new Set(saved.map((pet) => plainName(pet.name)));
+  let free = name;
+  for (let n = 2; taken.has(plainName(free)); n++) free = `${name} ${n}`;
+  return free;
+}
+
+/**
+ * Saved pets, each with an id of its own. The first pet with an id keeps it (it is the one shown
+ * under it), and a different one gets another. Only a copy, the same in everything, is left out.
+ */
+export function withOwnIds(pets: StoredPet[]): StoredPet[] {
+  const taken = new Set(pets.map((p) => p.manifest.id));
+  return pets.flatMap((p, i) => {
+    const { id, name } = p.manifest;
+    const before = pets.slice(0, i).filter((q) => q.manifest.id === id);
+    if (!before.length) return p;
+    if (before.some((q) => JSON.stringify(q) === JSON.stringify(p))) return [];
+    const free = freeId(id, name, taken);
+    taken.add(free);
+    return { ...p, manifest: { ...p.manifest, id: free } };
+  });
 }
 
 /** A pet import problem; the app shows it in the user's language (see importErrorText). */
@@ -95,7 +184,10 @@ export function manifestFor(name: string): PetManifest {
   };
 }
 
-export function validateManifest(raw: unknown): PetManifest {
+/** Drawings per row a new pet may have. */
+const MAX_FRAMES = 24;
+
+export function validateManifest(raw: unknown, maxFrames = MAX_FRAMES): PetManifest {
   const m = raw as PetManifest;
   const ok =
     m &&
@@ -103,7 +195,9 @@ export function validateManifest(raw: unknown): PetManifest {
     typeof m.name === 'string' &&
     m.frameWidth > 0 &&
     m.frameHeight > 0 &&
+    Number.isInteger(m.frames) &&
     m.frames > 0 &&
+    m.frames <= maxFrames &&
     m.fps > 0 &&
     m.rows &&
     MOODS.every((mood) => Number.isInteger(m.rows[mood]) && m.rows[mood] >= 0);
@@ -113,7 +207,7 @@ export function validateManifest(raw: unknown): PetManifest {
   return {
     ...m,
     format: 1,
-    id: safeCustomPetId(m.id),
+    id: idFromManifest(m.id, m.name),
     fps: safeFps(m.fps),
   };
 }
@@ -172,71 +266,46 @@ export async function normalizeSheet(file: Blob, manifest: PetManifest): Promise
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new PetImportError('unreadable');
     ctx.drawImage(bitmap, 0, 0, wantW, wantH);
-    return canvas.toDataURL('image/png');
+    const sheetUrl = canvas.toDataURL('image/png');
+    // A canvas beyond the web view's size limit gives "data:," and no error: a blank pet.
+    if (!sheetUrl.startsWith('data:image/')) throw new PetImportError('unreadable');
+    return sheetUrl;
   } finally {
     bitmap.close();
   }
 }
 
-/** Pure CSS sprite animation style (capped at MAX_FPS = 12). Zero JS per frame. */
-export function spriteStyle(m: PetManifest, sheetUrl: string, mood: Mood, size: number): string {
-  const row = m.rows[mood] ?? 0;
+/** An imported pet in the shape the player knows. Its five moods stand in for our clips. */
+export function petFromStored({ manifest: m, sheetUrl }: StoredPet): Pet {
+  const ms = new Array<number>(m.frames).fill(Math.round(1000 / safeFps(m.fps)));
+  const clips = Object.fromEntries(MOODS.map((mood) => [mood, { row: m.rows[mood], ms, loop: true } satisfies Clip]));
   const rows = Math.max(...Object.values(m.rows)) + 1;
-  const fps = safeFps(m.fps);
-  const dur = Number((m.frames / fps).toFixed(3));
-  const rules = [
-    `width:${size}px`,
-    `height:${size}px`,
-    `background-image:url("${sheetUrl}")`,
-    `background-size:${size * m.frames}px ${size * rows}px`,
-    `background-repeat:no-repeat`,
-    `background-position:0 ${-row * size}px`,
-    `--pop-w:${-size * m.frames}px`,
-    `animation:pop-sprite ${dur}s steps(${m.frames}) infinite`,
-  ];
-  if (m.pixelated) rules.push('image-rendering:pixelated');
-  return rules.join(';');
+  return {
+    id: m.id,
+    name: m.name,
+    builtin: false,
+    sheet: { url: sheetUrl, columns: m.frames, rows, pixelated: m.pixelated === true },
+    clips,
+  };
 }
 
-export const spriteKeyframes = `@keyframes pop-sprite{from{background-position-x:0}to{background-position-x:var(--pop-w)}}
-@media (prefers-reduced-motion: reduce){.pet-sprite{animation:none!important}}`;
-
-export async function loadBuiltinPets(): Promise<StoredPet[]> {
-  return Promise.all(
-    BUILTIN_PET_DEFS.map(async (def) => {
-      try {
-        const res = await fetch(`pets/${def.folder}/pet.json`);
-        const manifest = (await res.json()) as PetManifest;
-        return {
-          manifest: {
-            ...manifest,
-            id: def.id,
-            fps: safeFps(manifest.fps),
-            pixelated: def.pixelated ?? manifest.pixelated,
-          },
-          sheetUrl: `pets/${def.folder}/${manifest.sheet}`,
-          builtin: true,
-          style: def.style,
-        };
-      } catch {
-        return {
-          manifest: {
-            format: 1,
-            id: def.id,
-            name: def.name,
-            sheet: 'sprites.png',
-            frameWidth: FRAME,
-            frameHeight: FRAME,
-            frames: FRAMES,
-            fps: 6,
-            pixelated: def.pixelated,
-            rows: { idle: 0, happy: 1, alert: 2, annoyed: 3, celebrate: 4 },
-          },
-          sheetUrl: `pets/${def.folder}/sprites.png`,
-          builtin: true,
-          style: def.style,
-        };
-      }
-    }),
-  );
+/**
+ * Brings the pets of an older version up to date: the old ids of ours, and an imported pet whose
+ * id one of our new pets has now ("luna") gets another one, so it is still there and still chosen.
+ * Not with importedPetId: these are all different pets, even two with the same name.
+ */
+export function withCurrentPets(state: PersistedState, ourIds: string[]): PersistedState {
+  reservePetIds(ourIds);
+  let { petId } = state.settings;
+  const taken = new Set(state.customPets.map((p) => p.manifest.id));
+  const customPets = state.customPets.map((p) => {
+    if (!ourIds.includes(p.manifest.id)) return p;
+    const id = freeId(safeCustomPetId(p.manifest.id), p.manifest.name, taken);
+    taken.add(id);
+    if (petId === p.manifest.id) petId = id;
+    return { ...p, manifest: { ...p.manifest, id } };
+  });
+  petId = OLD_IDS[petId] ?? petId;
+  if (!ourIds.includes(petId) && !customPets.some((p) => p.manifest.id === petId)) petId = ourIds[0] ?? petId;
+  return { ...state, customPets, settings: { ...state.settings, petId } };
 }

@@ -3,7 +3,8 @@ package io.github.adnanbkz.popout
 import android.Manifest
 import android.content.Intent
 import android.content.res.Configuration
-import android.net.VpnService
+import android.graphics.Color
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -11,51 +12,36 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import io.github.adnanbkz.popout.service.AppRuntime
 import io.github.adnanbkz.popout.service.FocusSessionService
 import io.github.adnanbkz.popout.service.PermissionSnapshot
 import io.github.adnanbkz.popout.service.PermissionsHelper
+import io.github.adnanbkz.popout.ui.PhoneScreens
 import io.github.adnanbkz.popout.ui.PopOutApp
 
-class MainActivity : ComponentActivity() {
+class MainActivity : ComponentActivity(), PhoneScreens {
 
-    private var permissionSnapshot by mutableStateOf(
-        PermissionSnapshot(
-            overlay = false,
-            usageStats = false,
-            notifications = false,
-            vpnPrepared = false
-        )
+    private var permissions by mutableStateOf(
+        PermissionSnapshot(overlay = false, usageStats = false, notifications = false, vpnAllowed = false)
     )
 
-    // The blocked app App Shield just sent the user back from, for the "back to focus" card.
-    private var shieldReturnApp by mutableStateOf<String?>(null)
+    /** One more each time a notification asks for the first tab. */
+    private var todayAsked by mutableIntStateOf(0)
 
-    private val notifPermissionLauncher = registerForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) {
+    private val notificationQuestion = registerForActivityResult(ActivityResultContracts.RequestPermission()) { refreshPermissions() }
+
+    private val vpnQuestion = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         refreshPermissions()
+        // They just agreed, so a session that is waiting for the block gets it now.
+        AppRuntime.restoreNetworkBlock(this)
     }
 
-    private val vpnConsentLauncher = registerForActivityResult(
-        ActivityResultContracts.StartActivityForResult()
-    ) {
-        refreshPermissions()
-        val session = AppRuntime.session.value
-        if (session.active && PermissionsHelper.isVpnPrepared(this)) {
-            AppRuntime.syncVpnForPreset(this, AppRuntime.sessionPreset())
-        }
-    }
-
-    private val spritePickerLauncher = registerForActivityResult(
-        ActivityResultContracts.GetContent()
-    ) { uri ->
-        // Read in the background; the preview dialog then asks before saving.
+    private val picturePicker = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        // Read in the background; a preview then asks before saving anything.
         if (uri != null) AppRuntime.beginSpriteImport(this, uri)
     }
 
@@ -63,118 +49,108 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         AppRuntime.ensureInit(this)
-        // If the app was killed mid-session, pick the session back up.
+        // If the app was killed in the middle of a session, pick it up again.
         AppRuntime.resumeRestoredSession(this, startService = true)
         refreshPermissions()
-        readShieldReturn(intent)
-
-        setContent {
-            var lastDark by remember { mutableStateOf<Boolean?>(null) }
-
-            PopOutApp(
-                permissions = permissionSnapshot,
-                onRequestOverlayPermission = { PermissionsHelper.openOverlaySettings(this) },
-                onRequestUsagePermission = { PermissionsHelper.openUsageStatsSettings(this) },
-                onRequestNotificationPermission = { requestNotifications() },
-                onRequestVpnPermission = { requestVpnConsent() },
-                onPickCustomSprite = { spritePickerLauncher.launch("image/*") },
-                shieldReturnApp = shieldReturnApp,
-                onShieldReturnSeen = { shieldReturnApp = null },
-                onThemeDarkChanged = { isDark ->
-                    if (lastDark != isDark) {
-                        lastDark = isDark
-                    }
-                }
-            )
-
-            LaunchedEffect(lastDark) {
-                val dark = lastDark ?: return@LaunchedEffect
-                if (dark) {
-                    enableEdgeToEdge(
-                        statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
-                        navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
-                    )
-                } else {
-                    enableEdgeToEdge(
-                        statusBarStyle = SystemBarStyle.light(
-                            android.graphics.Color.TRANSPARENT,
-                            android.graphics.Color.TRANSPARENT
-                        ),
-                        navigationBarStyle = SystemBarStyle.light(
-                            android.graphics.Color.TRANSPARENT,
-                            android.graphics.Color.TRANSPARENT
-                        )
-                    )
-                }
-            }
-        }
+        readAsked(intent)
+        setContent { PopOutApp(permissions, screens = this, todayAsked, onBars = ::colourBars) }
     }
 
-    // pop_OUT is single-task, so App Shield's launch arrives here when the app is already open.
+    /** Android's clock and battery, and its buttons below, have to be readable over what pop_OUT has there. */
+    private fun colourBars(darkTop: Boolean, darkBottom: Boolean) {
+        fun over(dark: Boolean) =
+            if (dark) SystemBarStyle.dark(Color.TRANSPARENT) else SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+        enableEdgeToEdge(statusBarStyle = over(darkTop), navigationBarStyle = over(darkBottom))
+    }
+
+    // There is only one of this activity, so a notification's tap arrives here when it is already open.
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        readShieldReturn(intent)
+        readAsked(intent)
     }
 
-    private fun readShieldReturn(intent: Intent?) {
-        if (intent?.getBooleanExtra(FocusSessionService.EXTRA_FROM_SHIELD, false) != true) return
-        shieldReturnApp = intent.getStringExtra(FocusSessionService.EXTRA_SHIELD_APP).orEmpty()
-        // Read once: a later rotation or recreation must not show the card again.
-        intent.removeExtra(FocusSessionService.EXTRA_FROM_SHIELD)
+    private fun readAsked(intent: Intent?) {
+        if (intent?.getBooleanExtra(EXTRA_SHOW_TODAY, false) != true) return
+        todayAsked++
+        // Once: turning the phone around must not jump to the first tab again.
+        intent.removeExtra(EXTRA_SHOW_TODAY)
     }
 
     override fun onStart() {
         super.onStart()
-        // Coming back to pop_OUT (for example after granting Usage Access): check right away
-        // instead of waiting for the next scheduled check, so the screen is current.
+        AppRuntime.onAppVisible(true)
+        // Coming back (for example after giving Usage Access): check right away instead of waiting
+        // for the next check, so the screen is right.
         if (AppRuntime.session.value.active) FocusSessionService.nudgeWake(this)
-        // Back in pop_OUT: a "go back to focus" notice has done its job.
+        // Here again: a notice that called the person has done its job.
         FocusSessionService.clearNudgeNotice(this)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // Turning the phone rebuilds this screen; the pet doesn't have to jump out in between.
+        if (!isChangingConfigurations) AppRuntime.onAppVisible(false)
     }
 
     override fun onResume() {
         super.onResume()
         refreshPermissions()
-        // The phone's language, or pop_OUT's language in Android's settings, may have changed meanwhile.
+        // The phone's language, or pop_OUT's in Android's settings, may have changed meanwhile.
         AppRuntime.syncLanguage(this)
-        // Days older than the kept history go when pop_OUT opens, even if its process stayed alive.
+        // Days older than the diary keeps go when pop_OUT opens, even if its process stayed alive.
         AppRuntime.pruneHistory()
     }
 
-    // Language changes are handled here instead of rebuilding the screen (the UI's text comes from
-    // the app's own tables), so the open tab and anything being typed are kept.
+    // Language changes are handled here instead of rebuilding the screen (the words come from the
+    // app's own tables), so the open tab and anything being typed are kept.
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         AppRuntime.syncLanguage(this)
     }
 
     private fun refreshPermissions() {
-        permissionSnapshot = PermissionsHelper.snapshot(this)
+        val before = permissions
+        permissions = PermissionsHelper.snapshot(this)
+        if (permissions.overlay != before.overlay) AppRuntime.showPetIfMissing()
     }
 
-    private fun requestNotifications() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            if (!PermissionsHelper.hasNotificationPermission(this)) {
-                notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-            } else {
-                refreshPermissions()
-            }
+    // --- Android's own screens ---
+
+    override fun usageAccess() = PermissionsHelper.openUsageStatsSettings(this)
+
+    override fun overlay() = PermissionsHelper.openOverlaySettings(this)
+
+    override fun notifications() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !PermissionsHelper.hasNotificationPermission(this)) {
+            notificationQuestion.launch(Manifest.permission.POST_NOTIFICATIONS)
         } else {
             PermissionsHelper.openAppNotificationSettings(this)
         }
     }
 
-    private fun requestVpnConsent() {
-        val prepareIntent = try {
-            VpnService.prepare(this)
-        } catch (_: Exception) {
-            null
-        }
-        if (prepareIntent != null) {
-            vpnConsentLauncher.launch(prepareIntent)
+    override fun vpnConsent() {
+        val question = PermissionsHelper.takeOverVpn(this)
+        if (question != null) {
+            vpnQuestion.launch(question)
         } else {
             refreshPermissions()
+            AppRuntime.restoreNetworkBlock(this)
         }
+    }
+
+    override fun picturePicker() = picturePicker.launch("image/*")
+
+    override fun policy() {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(POLICY)))
+        } catch (_: Exception) {
+            // No browser on this phone: the short version is on the same screen.
+        }
+    }
+
+    companion object {
+        const val EXTRA_SHOW_TODAY = "show_today"
+        private const val POLICY = "https://github.com/adnanbkz/pop_OUT/blob/main/docs/PRIVACY.md"
     }
 }

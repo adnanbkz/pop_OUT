@@ -1,0 +1,11 @@
+# Same line ends on every system: some tests compare whole files.
+* text=auto eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+*.png binary
+*.ico binary
+*.icns binary
+*.jar binary
+*.woff2 binary
+*.ttf binary

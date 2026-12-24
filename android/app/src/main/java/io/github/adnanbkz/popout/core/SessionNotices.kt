@@ -1,5 +1,6 @@
 package io.github.adnanbkz.popout.core
 
+import io.github.adnanbkz.popout.core.voice.Durations
 import io.github.adnanbkz.popout.model.FocusSession
 import io.github.adnanbkz.popout.model.Lang
 
@@ -8,10 +9,10 @@ enum class NoticeAction {
     BREAK,
     RESUME,
 
-    /** "End Session": the first tap only arms it (see [CONFIRM_END]). */
+    /** "I'm stopping": the first tap only arms it (see [CONFIRM_END]). */
     END,
 
-    /** "Tap again to end", shown for a few seconds after the first tap; this one ends it. */
+    /** "Tap again to stop", shown for a few seconds after the first tap; this one ends it. */
     CONFIRM_END
 }
 
@@ -21,46 +22,61 @@ data class SessionNotice(
     val progress: Int,
     val progressMax: Int,
     val onBreak: Boolean,
-    /** When the break ends (wall clock), for Android's own countdown; null when not on a break. */
+    /** When the break ends (wall clock), for Android's own countdown; null without a break that ends. */
     val breakEndsAtWallMs: Long?,
     val actions: List<NoticeAction>,
     /** The End button was tapped once and now waits for a second tap. */
-    val endArmed: Boolean = false
+    val endArmed: Boolean = false,
+    /** Key of the text that says why the time isn't moving, or null while it is. */
+    val waitingKey: String? = null
 ) {
     /** Changes only when something visible changes, so the notification is re-posted that rarely. */
-    val key: String get() = "$remainingMin|$onBreak|$endArmed"
+    val key: String get() = "$remainingMin|$waitingKey|$endArmed"
 }
 
 object SessionNotices {
 
-    /** [endArmed]: the End button was tapped once, so it now asks for a second tap. */
-    fun of(session: FocusSession, nowElapsedMs: Long, nowWallMs: Long, endArmed: Boolean = false): SessionNotice {
+    /**
+     * [endArmed]: the End button was tapped once, so it now asks for a second tap. [clockStopped]:
+     * see [SessionHonesty.clockStopped].
+     */
+    fun of(
+        session: FocusSession,
+        nowElapsedMs: Long,
+        nowWallMs: Long,
+        endArmed: Boolean = false,
+        clockStopped: Boolean = false
+    ): SessionNotice {
         val duration = session.durationSec.coerceAtLeast(1)
-        val remainingSec = (session.durationSec - session.focusedSec).coerceAtLeast(0)
         val onBreak = session.isOnBreak(nowElapsedMs)
         return SessionNotice(
-            remainingMin = (remainingSec + 59) / 60,
+            remainingMin = session.leftMin,
             progress = session.focusedSec.coerceIn(0, duration),
             progressMax = duration,
             onBreak = onBreak,
             // Break time is plain clock time, so Android can count it down by itself without the
             // app waking up. Focus time isn't (it pauses off task), so it is never shown that way.
-            breakEndsAtWallMs = if (onBreak) nowWallMs + (session.breakUntilElapsedMs - nowElapsedMs) else null,
+            breakEndsAtWallMs = if (onBreak && !session.isPaused) nowWallMs + (session.breakUntilElapsedMs - nowElapsedMs) else null,
             actions = listOf(
                 if (onBreak) NoticeAction.RESUME else NoticeAction.BREAK,
                 if (endArmed) NoticeAction.CONFIRM_END else NoticeAction.END
             ),
-            endArmed = endArmed
+            endArmed = endArmed,
+            waitingKey = waitingKey(session, onBreak, clockStopped)
         )
     }
 
-    /** The Quick Settings tile's second line: time left, "Break", or how to start. */
-    fun tileSubtitle(session: FocusSession, nowElapsedMs: Long, lang: Lang): String = when {
-        !session.active -> I18n.t(lang, "qs_tile_start")
-        session.isOnBreak(nowElapsedMs) -> I18n.t(lang, "focus_on_break")
-        else -> {
-            val remainingSec = (session.durationSec - session.focusedSec).coerceAtLeast(0)
-            "${(remainingSec + 59) / 60} ${I18n.t(lang, "focus_minutes")}"
-        }
+    private fun waitingKey(session: FocusSession, onBreak: Boolean, clockStopped: Boolean): String? = when {
+        onBreak && session.isPaused -> "status_paused"
+        onBreak -> "onBreak"
+        clockStopped -> "clockStopped"
+        else -> null
+    }
+
+    /** The Quick Settings tile's second line: time left, what it is waiting for, or how to start. */
+    fun tileSubtitle(session: FocusSession, nowElapsedMs: Long, lang: Lang): String {
+        if (!session.active) return I18n.t(lang, "tileStart")
+        waitingKey(session, session.isOnBreak(nowElapsedMs), clockStopped = false)?.let { return I18n.t(lang, it) }
+        return Durations.minutes(lang, session.leftMin)
     }
 }
