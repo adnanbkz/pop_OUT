@@ -347,6 +347,11 @@ export async function returnToWork(): Promise<WentBack> {
   return invoke<WentBack>('return_to_work').catch(() => 'gone' as const);
 }
 
+/** The press on the pet is over: the window they were using gets the keyboard back (only Windows takes it). */
+export async function giveBackKeyboard(): Promise<void> {
+  if (isTauriEnv()) await invoke('give_back_keyboard').catch(() => {});
+}
+
 /** Open the folder with everything pop_OUT has saved, so anyone can look at it. */
 export async function openDataFolder(): Promise<void> {
   if (isTauriEnv()) await invoke('open_data_folder').catch(() => {});

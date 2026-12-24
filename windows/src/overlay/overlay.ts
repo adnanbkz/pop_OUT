@@ -6,6 +6,7 @@ import { PetPlayer, type Pet } from '../../../pets/player.ts';
 import {
   dismissPetBubble,
   fitOverlayBubble,
+  giveBackKeyboard,
   isTauriEnv,
   onBubble,
   onBubbleClosed,
@@ -132,11 +133,29 @@ function closeHere(): void {
   rest();
 }
 
+/** These put another window in front. Windows only lets the program that is in front do that, so the pet waits. */
+const GOES_ELSEWHERE: OverlayAction[] = ['take-back', 'open-main'];
+let goesElsewhere = false;
+
+function tell(action: OverlayAction, target: string | null = null): void {
+  goesElsewhere = GOES_ELSEWHERE.includes(action);
+  void sendOverlayAction(action, target);
+}
+
+/**
+ * On Windows a press puts the pet's window in front, and what the user types would go to it: when the
+ * press is over, their own window gets the keyboard back. An open menu keeps it, so that Escape closes it.
+ */
+function handBack(): void {
+  if (!goesElsewhere && menu.hidden) void giveBackKeyboard();
+  goesElsewhere = false;
+}
+
 function answer(action: OverlayAction, target: string | null = null): void {
   if (!open) return;
   const { showId } = open;
   // The main window has the same nudge, for people who use the keyboard: it goes there too.
-  void sendOverlayAction(action, target);
+  tell(action, target);
   closeHere();
   void dismissPetBubble(showId ?? null);
 }
@@ -166,7 +185,10 @@ function buttonsFor(b: BubbleShown): HTMLElement[] {
  */
 async function showBubble(b: BubbleShown): Promise<void> {
   closeHere();
-  void closeMenu();
+  if (!menu.hidden) {
+    void closeMenu();
+    handBack();
+  }
   open = b;
   settle();
   dress(b);
@@ -238,7 +260,7 @@ async function openMenu(): Promise<void> {
         {
           onclick: () => {
             void closeMenu();
-            void sendOverlayAction(m.action);
+            tell(m.action);
           },
         },
         say(m.label()),
@@ -290,7 +312,7 @@ window.addEventListener('pointerup', () => {
   if (menu.hidden) pat();
   else void closeMenu();
 });
-stage.addEventListener('dblclick', () => void sendOverlayAction('open-main'));
+stage.addEventListener('dblclick', () => tell('open-main'));
 stage.addEventListener('contextmenu', (e) => {
   e.preventDefault();
   if (menu.hidden) void openMenu();
@@ -300,6 +322,15 @@ document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
   void closeMenu();
   answer('dismiss');
+  handBack();
+});
+// These come after what each button does. The second click of two is followed by its "dblclick".
+window.addEventListener('click', (e) => {
+  if (e.detail !== 2) handBack();
+});
+window.addEventListener('dblclick', handBack);
+window.addEventListener('contextmenu', (e) => {
+  if (e.defaultPrevented) handBack();
 });
 
 async function start(): Promise<void> {

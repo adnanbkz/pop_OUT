@@ -57,6 +57,23 @@ pub(crate) fn window_in_front(reported: isize, now: isize) -> isize {
     }
 }
 
+/// True when the main window does not know yet that `info` is in front. `heard` is the last (program,
+/// title) it was told or got when it asked: both count, because it keeps the last answer either way.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub(crate) fn is_news(heard: &mut (String, String), info: &ActiveWindowInfo) -> bool {
+    let key = (info.process_name.clone(), info.window_title.clone());
+    let news = *heard != key;
+    *heard = key;
+    news
+}
+
+/// The window somebody is using, to remember it when Windows reports a change: the one in front `now`,
+/// or the `reported` one if they pressed the pet right after. Never the pet; None if there is no other.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub(crate) fn window_to_remember(reported: isize, now: isize, pet: isize) -> Option<isize> {
+    [now, reported].into_iter().find(|&window| window != 0 && window != pet)
+}
+
 /// Extract the executable file name (e.g. "Code.exe") from a full Windows or Unix path.
 pub fn basename_from_path(path: &str) -> String {
     path.rsplit(['\\', '/'])
@@ -306,6 +323,21 @@ pub fn keep_keyboard(work: impl FnOnce()) {
     }
 }
 
+/// Tells the pet's window apart from every other one (see give_back_keyboard).
+#[cfg(windows)]
+pub fn set_pet_window(hwnd: isize) {
+    win32::set_pet_window(hwnd);
+}
+
+/// The press on the pet is over: the window somebody was using gets the keyboard back. Only Windows gives
+/// it to the pet; on the other systems its window is made in a way that never takes it.
+pub fn give_back_keyboard() {
+    #[cfg(windows)]
+    {
+        win32::give_back_keyboard();
+    }
+}
+
 /// Brings the last work window to the front. "same": it already is; "gone": it was closed;
 /// "refused": Windows did not allow it.
 pub fn return_to_work() -> &'static str {
@@ -370,6 +402,42 @@ pub fn enforce_window_shield(expected_process: &str, close_app: bool) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn going_back_to_a_window_is_news_after_asking_about_another() {
+        let window = |program: &str, title: &str| ActiveWindowInfo {
+            process_name: program.into(),
+            window_title: title.into(),
+            exe_path: String::new(),
+            is_self: false,
+            idle_seconds: 0,
+            timestamp: 0,
+        };
+        let (work, ours) = (window("Code.exe", "main.rs"), window("pop-out.exe", "pop_OUT"));
+        let mut heard = Default::default();
+        assert!(is_news(&mut heard, &work));
+        assert!(!is_news(&mut heard, &work), "the same window twice");
+        // Windows did not say that pop_OUT came to the front, but a session that starts asks.
+        is_news(&mut heard, &ours);
+        assert!(is_news(&mut heard, &work), "or the session would go on \"between windows\"");
+        assert!(is_news(&mut heard, &window("Code.exe", "other.rs")), "another title");
+    }
+
+    #[test]
+    fn the_pet_is_never_the_window_somebody_is_using() {
+        const PET: isize = 7;
+        // They change to another window: that one.
+        assert_eq!(window_to_remember(20, 20, PET), Some(20));
+        // They press the pet: nothing new, so the one from before stays.
+        assert_eq!(window_to_remember(PET, PET, PET), None);
+        // They change windows and press the pet at once, before this hears of the change.
+        assert_eq!(window_to_remember(20, PET, PET), Some(20));
+        // The pet comes out by itself, and the app they use stays in front.
+        assert_eq!(window_to_remember(PET, 20, PET), Some(20));
+        // Between two windows there is a moment with none.
+        assert_eq!(window_to_remember(PET, 0, PET), None);
+        assert_eq!(window_to_remember(20, 0, PET), Some(20));
+    }
 
     #[test]
     fn a_launch_at_sign_in_is_recognised_and_starts_quietly() {

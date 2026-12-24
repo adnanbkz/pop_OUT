@@ -287,6 +287,12 @@ fn open_data_folder(app: AppHandle) -> Result<(), String> {
     platform::open_folder(&dir)
 }
 
+/// The press on the pet's window is over (its page says so).
+#[tauri::command]
+fn give_back_keyboard() {
+    platform::give_back_keyboard();
+}
+
 #[tauri::command]
 fn enforce_window_shield(expected_process: String, close_app: bool) -> bool {
     platform::enforce_window_shield(&expected_process, close_app)
@@ -392,6 +398,11 @@ fn main() {
                 tray::show_main_window(app.handle());
             }
 
+            #[cfg(windows)]
+            if let Some(pet) = app.get_webview_window("overlay").and_then(|win| win.hwnd().ok()) {
+                platform::set_pet_window(pet.0 as isize);
+            }
+
             // Start zero-polling Win32 foreground & browser-tab event monitor
             let handle = app.handle().clone();
             platform::start_window_monitor(move |info| {
@@ -482,6 +493,7 @@ fn main() {
             record_allowed_window,
             enforce_window_shield,
             return_to_work,
+            give_back_keyboard,
             open_data_folder,
             get_shield_status,
             apply_os_shield,
