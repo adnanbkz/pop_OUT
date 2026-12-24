@@ -134,7 +134,7 @@ define_class!(
     #[unsafe(super(NSObject))]
     #[name = "PopOutListener"]
     #[ivars = Signal]
-    struct Listener;
+    pub(super) struct Listener;
 
     impl Listener {
         #[unsafe(method(heard:))]
@@ -165,19 +165,20 @@ impl Listener {
 
 /// Until the app quits: the listener is never let go.
 fn listen(center: &NSNotificationCenter, name: &NSNotificationName, signal: Signal) {
-    listen_to(center, name, None, signal);
+    std::mem::forget(listen_to(center, name, None, signal));
 }
 
+/// Until the listener is let go: macOS forgets by itself one that is not there any more.
 pub(super) fn listen_to(
     center: &NSNotificationCenter,
     name: &NSNotificationName,
     of: Option<&AnyObject>,
     signal: Signal,
-) {
+) -> Retained<Listener> {
     let listener = Listener::new(signal);
     // SAFETY: the listener has this method, and it takes a notification.
     unsafe { center.addObserver_selector_name_object(&listener, sel!(heard:), Some(name), of) };
-    std::mem::forget(listener);
+    listener
 }
 
 /// What one program tells all the others. Normally macOS keeps these for an app that is not in

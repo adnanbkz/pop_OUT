@@ -277,9 +277,15 @@ function listen(): void {
 /** The pet was dragged: its new place is saved once, when it has stopped moving. */
 const savePosition = debounce(() => persist(), 500);
 
+/** Settings says it too, so it does not take the place of what the person has to know about their own data. */
+function sayPetFailed(): void {
+  if (!['stateReset', 'stateRestored', 'forgetSaveFailed'].includes(app.notice?.key ?? '')) app.notice = { key: 'petFailed' };
+}
+
 /** What can be done here, as the system says it now. */
 function canDo(info: PlatformInfo | null): void {
   const late = info?.hotkeys && !can().hotkeys;
+  if (info?.petFailed && !can().petFailed) sayPetFailed();
   setPlatform(info);
   // Until now this desktop could have none.
   if (late && app.state.settings.hotkeys !== 'off') void applyHotkeys();
@@ -287,7 +293,6 @@ function canDo(info: PlatformInfo | null): void {
 
 async function listenToSystem(): Promise<void> {
   await onPlatformChanged((info) => {
-    if (info.petFailed && !can().petFailed) app.notice = { key: 'petFailed' };
     canDo(info);
     draw();
     syncPet(true);
@@ -393,6 +398,8 @@ async function init(): Promise<void> {
   app.state = withCurrentPets(loaded.state, book.pets.map((p) => p.id));
   await loadLines(lang()).catch(() => {});
   if (loaded.recovery) app.notice = { key: loaded.recovery === 'reset' ? 'stateReset' : 'stateRestored' };
+  // It was given up while this page was not here to hear it (src-tauri/src/revive.rs).
+  if (can().petFailed) sayPetFailed();
   app.shield = await getShieldStatus();
   app.compact = await isCompactWindow();
 

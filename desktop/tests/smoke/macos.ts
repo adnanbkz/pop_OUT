@@ -8,13 +8,13 @@
 // one with Instant Shield, which is how pop_OUT comes, and one where the pet only speaks.
 //
 //   POP_OUT_DMG=/path/to/pop_OUT.dmg node tests/smoke/macos.ts
-import { existsSync, mkdirSync, mkdtempSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { processorSeconds } from './mac-times.ts';
 import {
-  allPages, atTheEnd, check, checkPrivate, connections, familyOf, isAtHome, newHome, nextPicture, onlyOnATestComputer, OUT, pagesDie, putJson, readJson, result,
-  run, savedSession, say, savedState, signal, sleep, smoke, step, until, writeFacts, type Area,
+  allPages, atTheEnd, check, checkPrivate, coloursIn, connections, familyOf, isAtHome, LEFT_AT, newHome, nextPicture, onlyOnATestComputer, OUT, pagesDie, pagesDieAtBirth,
+  putJson, readJson, result, run, savedSession, say, savedState, signal, sleep, smoke, step, until, writeFacts, type Area,
 } from './tools.ts';
 
 onlyOnATestComputer();
@@ -40,11 +40,30 @@ function takePicture(name: string): void {
 const ask = (script: string) => run('osascript', ['-l', 'JavaScript', '-e', script]);
 
 /** Where the windows of a program are. Their names would need a permission; their place does not. */
-const windowsOf = (pid: number): Area[] => JSON.parse(ask(`
+const windowsOf = (pid: number): Array<Area & { id: number }> => JSON.parse(ask(`
   ObjC.import('CoreGraphics');
   const all = ObjC.deepUnwrap(ObjC.castRefToObject($.CGWindowListCopyWindowInfo($.kCGWindowListOptionOnScreenOnly, $.kCGNullWindowID)));
-  JSON.stringify(all.filter((w) => w.kCGWindowOwnerPID === ${pid}).map((w) => w.kCGWindowBounds)
-    .map((b) => ({ x: b.X, y: b.Y, width: b.Width, height: b.Height })));`));
+  JSON.stringify(all.filter((w) => w.kCGWindowOwnerPID === ${pid}).map((w) => [w.kCGWindowNumber, w.kCGWindowBounds])
+    .map(([id, b]) => ({ id, x: b.X, y: b.Y, width: b.Width, height: b.Height })));`));
+
+/** The pet alone. The icon of the menu bar is a window of pop_OUT too. */
+const petWindow = () => windowsOf(pid).find(({ width, height }) => width === 104 && height === 126);
+
+/**
+ * Whether there is a pet in the pet's window, and not an empty window where it should be. Undefined if this
+ * Mac does not let a program look at the screen.
+ */
+function petIsDrawn(): boolean | undefined {
+  const pet = petWindow();
+  if (!pet) return false;
+  const [png, bmp] = [join(folder, 'pet.png'), join(folder, 'pet.bmp')];
+  run('rm', ['-f', png, bmp]);
+  // Only this window: what is behind an empty one does not count.
+  run('screencapture', ['-x', '-o', `-l${pet.id}`, png], { mayFail: true });
+  if (!existsSync(png)) return undefined;
+  run('sips', ['-s', 'format', 'bmp', png, '--out', bmp]);
+  return coloursIn(readFileSync(bmp)) > 8;
+}
 /** What the pet says needs a window this wide; the pet alone is narrower, and the main window wider. */
 const petSpeaks = () => windowsOf(pid).some(({ width }) => width >= 300 && width < 620);
 
@@ -122,10 +141,25 @@ const webPages = () => run('ps', ['-A', '-o', 'pid=', '-o', 'comm=']).split('\n'
 
 let pid = 0;
 let others: number[] = [];
+/**
+ * The programs that draw its windows. macOS starts them, not pop_OUT, but it knows for whom: it is what the
+ * Activity Monitor shows. Another program of this Mac may open a page of its own at any moment.
+ */
+const itsPages = (): number[] => {
+  const all = allPages().filter((one) => !others.includes(one));
+  if (!all.length) return all;
+  const owners: number[] = JSON.parse(ask(`
+    ObjC.bindFunction('responsibility_get_pid_responsible_for_pid', ['int', ['int']]);
+    JSON.stringify(${JSON.stringify(all)}.map((one) => $.responsibility_get_pid_responsible_for_pid(one)));`));
+  return all.filter((_, i) => owners[i] === pid);
+};
 const program = () => [...familyOf(pid), ...webPages().filter((one) => !others.includes(one))];
 
-/** Opens it with these settings and a session that was going on. */
-async function openWith(settings: object): Promise<void> {
+/** Whether this Mac lets a test look at the screen: known once there is a pet to look at. */
+let canLook = false;
+
+/** Opens it with these settings and a session that was going on. `meanwhile`: before its window comes out. */
+async function openWith(settings: object, meanwhile = async () => {}): Promise<void> {
   putJson(home, 'state.json', savedState('calculator', settings));
   putJson(home, 'session.json', savedSession(TASK, 'calculator'));
   others = webPages();
@@ -134,6 +168,7 @@ async function openWith(settings: object): Promise<void> {
   pid = await until('it is running', () => Number(run('pgrep', ['-f', join(app, 'Contents/MacOS/pop_OUT')], { mayFail: true }).split('\n')[0]), 20);
   const mine = pid;
   atTheEnd(() => signal(mine, 'SIGKILL'));
+  await meanwhile();
   await until('its window is on screen', () => windowsOf(pid).some(({ width }) => width >= 620), 25);
 }
 
@@ -214,9 +249,15 @@ await smoke('macos', 360, async () => {
   });
   // Before the rest, which then says whether everything works as it did.
   await step('Its pages crash, and come back by themselves', async () => {
-    await pagesDie(() => allPages().filter((one) => !others.includes(one)), home, async () => {
+    canLook = petIsDrawn() !== undefined;
+    if (!canLook) result('NOT TESTED, that the pet is drawn: this Mac does not let a test look at the screen');
+    let last = petWindow()?.id;
+    await pagesDie(itsPages, home, async () => {
       await until('its window is on screen', () => windowsOf(pid).some(({ width }) => width >= 620));
+      // Not the picture that the one before left behind.
+      last = await until('the pet has another window', () => [petWindow()?.id].find((id) => id !== last));
       await petAtHome();
+      if (canLook) await until('the pet is drawn, and not only its window', petIsDrawn);
     });
     await sleep(2); // The room and the clock are drawn a moment later.
     takePicture('crashed');
@@ -271,6 +312,18 @@ await smoke('macos', 360, async () => {
     const answer = openAndHide();
     await sleep(1);
     result(`Asked to hide it at once: ${answer || 'no answer'}. A second later, hidden is "${calculatorIsHidden()}"`);
+  });
+
+  await step('Its pages crash while it opens, and come back by themselves', async () => {
+    let died = 0;
+    await openWith({ petPosition: LEFT_AT }, async () => void (died = await pagesDieAtBirth(itsPages)));
+    await until('the session goes on', () => session()?.lastTick > died, 20);
+    // pop_OUT saves it in the dots of the screen, and macOS tells it in points.
+    const dots = Number(ask("ObjC.import('AppKit'); $.NSScreen.screens.objectAtIndex(0).backingScaleFactor;"));
+    await until('the pet is where it was left', () => [petWindow()].some((pet) => pet && pet.x * dots === LEFT_AT.x && pet.y * dots === LEFT_AT.y));
+    if (canLook) await until('the pet is drawn, and not only its window', petIsDrawn);
+    takePicture('crashed-early');
+    await quit();
   });
 
   const nudges = await step('It opens again, for somebody who only wants to be told', () => openWith({ blockMode: 'nudge' }));

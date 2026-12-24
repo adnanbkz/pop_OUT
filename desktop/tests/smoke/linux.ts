@@ -185,9 +185,11 @@ export interface Running {
   pid: number;
 }
 
-export async function openPopOut(home: Home, seconds = 25): Promise<Running> {
+/** `meanwhile`: before its window comes out. */
+export async function openPopOut(home: Home, seconds = 25, meanwhile = async (_pid: number) => {}): Promise<Running> {
   const child = start('pop_OUT', POP_OUT, [], home.env);
   try {
+    await meanwhile(child.pid as number);
     const win = await until('its window is on screen', () => {
       if (hasEnded(child)) throw new Error(`pop_OUT ended by itself (${child.exitCode ?? child.signalCode}); see its log`);
       return mainWindow();

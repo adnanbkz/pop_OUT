@@ -3,18 +3,18 @@ use super::{after, ask_main, check_abilities, listen, on_main, soon};
 use crate::rules::{self, Screen};
 use objc2::ffi::object_setClass;
 use objc2::rc::Retained;
-use objc2::runtime::{AnyObject, NSObjectProtocol};
+use objc2::runtime::{AnyClass, AnyObject, NSObjectProtocol};
 use objc2::{define_class, msg_send, sel, ClassType, MainThreadMarker};
 use objc2_app_kit::{
     NSApplication, NSApplicationPresentationOptions, NSPanel, NSResponder, NSScreen, NSWindow,
     NSWindowCollectionBehavior, NSWindowDidResizeNotification, NSWindowStyleMask,
 };
 use objc2_foundation::{
-    ns_string, NSDictionary, NSNotificationCenter, NSNumber, NSObject, NSString,
+    ns_string, NSDictionary, NSNotificationCenter, NSNumber, NSObject, NSRect, NSString,
 };
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::ffi::c_void;
-use std::ptr::null_mut;
+use std::ptr::{self, null_mut};
 use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -50,18 +50,25 @@ define_class!(
 
 struct Pet {
     window: Retained<NSWindow>,
+    /// What it was before it was made a panel, if it was.
+    was: Option<*const AnyClass>,
     /// A bubble is open, or the pet is on its way to open one.
     is_speaking: Rc<dyn Fn() -> bool>,
+    /// Told when the window changes size, for as long as the pet has this one.
+    _resized: Retained<listen::Listener>,
 }
 
 thread_local! {
     /// Only on the main thread.
     static PET: RefCell<Option<Pet>> = const { RefCell::new(None) };
+    /// Where the window that went was, for the next one.
+    static LAST_PLACE: Cell<Option<NSRect>> = const { Cell::new(None) };
 }
 
 /// Makes the window of the pet one that floats: over the other apps, in every space and over full
-/// screen, except over a presentation. There it is only seen while it `is_speaking`. On the main
-/// thread; anywhere else it does nothing.
+/// screen, except over a presentation. There it is only seen while it `is_speaking`. After
+/// `let_pet_go` it takes the exact place of the one that went. On the main thread; anywhere else it
+/// does nothing.
 ///
 /// # Safety
 ///
@@ -74,7 +81,11 @@ pub unsafe fn float_pet(window: *mut c_void, is_speaking: impl Fn() -> bool + 's
     let Some(window) = (unsafe { Retained::retain(window.cast::<NSWindow>()) }) else {
         return;
     };
-    if become_a_panel(&window) {
+    if let Some(place) = LAST_PLACE.take() {
+        window.setFrame_display(place, false);
+    }
+    let was = become_a_panel(&window);
+    if was.is_some() {
         window.setStyleMask(window.styleMask() | NSWindowStyleMask::NonactivatingPanel);
         // AppKit only tells the part of macOS that draws the windows about the line above when the
         // window is made. This tells it now. It is not in Apple's documentation, so if it is not
@@ -95,7 +106,7 @@ pub unsafe fn float_pet(window: *mut c_void, is_speaking: impl Fn() -> bool + 's
     window.setHidesOnDeactivate(false);
     window.setCanHide(false);
     window.setExcludedFromWindowsMenu(true);
-    listen::listen_to(
+    let resized = listen::listen_to(
         &NSNotificationCenter::defaultCenter(),
         // SAFETY: a name AppKit gives; it never changes.
         unsafe { NSWindowDidResizeNotification },
@@ -103,28 +114,49 @@ pub unsafe fn float_pet(window: *mut c_void, is_speaking: impl Fn() -> bool + 's
         listen::Signal::PetResized,
     );
     let is_speaking = Rc::new(is_speaking);
-    PET.with_borrow_mut(|pet| {
-        *pet = Some(Pet {
-            window,
-            is_speaking,
-        });
-    });
+    PET.set(Some(Pet {
+        window,
+        was,
+        is_speaking,
+        _resized: resized,
+    }));
     refresh_soon();
 }
 
-/// Tauri can only make plain windows, so the pet's becomes a panel once it is made. False if there
-/// is no room in it for one: then it stays a window, which floats but not over full screen.
-fn become_a_panel(window: &Retained<NSWindow>) -> bool {
+/// Before the window of the pet is closed to open another one (see `page_beside`): it stops being ours,
+/// and is again what Tauri made. On the main thread; anywhere else it does nothing.
+///
+/// It has to be. WebKit watches the window its page is in, and macOS writes that down by the class the
+/// window had then. When the page goes it stops watching, and for a window of another class macOS says
+/// that nobody was: that closes the app.
+pub fn let_pet_go() {
+    let Some(pet) = PET.take() else {
+        return;
+    };
+    LAST_PLACE.set(Some(pet.window.frame()));
+    let object: &AnyObject = &pet.window;
+    // If something began to watch it later, its class is one that macOS made out of ours: then it stays.
+    let is_ours = ptr::eq(object.class(), PetPanel::class());
+    if let Some(was) = pet.was.filter(|_| is_ours) {
+        // SAFETY: it is the class the object had when `become_a_panel` changed it, and a panel has
+        // written nothing in the object that this one would not understand (see there).
+        unsafe { object_setClass(Retained::as_ptr(&pet.window).cast_mut().cast(), was) };
+    }
+}
+
+/// Tauri can only make plain windows, so the pet's becomes a panel once it is made. What it was, or
+/// None if there is no room in it for one: then it stays a window, which floats but not over full
+/// screen.
+fn become_a_panel(window: &Retained<NSWindow>) -> Option<*const AnyClass> {
     let panel = PetPanel::class();
     let object: &AnyObject = window;
     if panel.instance_size() > object.class().instance_size() {
-        return false;
+        return None;
     }
     // SAFETY: a panel is a window with other manners and keeps nothing of its own in the object, so
     // everything AppKit wrote in it still means the same, and it was just seen to fit. What Tao
     // keeps after it (one yes or no that only its own class reads) needs no cleaning up.
-    unsafe { object_setClass(Retained::as_ptr(window).cast_mut().cast(), panel) };
-    true
+    Some(unsafe { object_setClass(Retained::as_ptr(window).cast_mut().cast(), panel) })
 }
 
 /// Not in the middle of what the app is doing: it may be holding what `is_speaking` looks at.

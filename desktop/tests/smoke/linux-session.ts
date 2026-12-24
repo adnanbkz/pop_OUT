@@ -3,17 +3,19 @@
 // comes: there the calculator is put away as soon as it opens. On X11, with the installed package.
 import { randomUUID } from 'node:crypto';
 import {
-  barIn, bringToFront, bubble, bubbleAtRest, calculator, click, inFront, lookAround, mainWindow, measure, openApp, openPopOut, petAtHome,
+  barIn, bringToFront, bubble, bubbleAtRest, calculator, click, inFront, lookAround, mainWindow, measure, openApp, openPopOut, petAtHome, petWindow,
   quitPopOut, sessionOf, startDesktop, stateOf, takePicture, untilDrawn, untilStatus, windowNamed, type Running, type Win,
 } from './linux.ts';
 import {
-  allPages, check, checkForgotten, checkOffline, checkPrivate, familyOf, newHome, onlyOnATestComputer, pagesDie, putJson, run, savedSession,
-  savedState, sleep, smoke, start, step, until,
+  allPages, check, checkForgotten, checkOffline, checkPrivate, familyOf, LEFT_AT, newHome, onlyOnATestComputer, pagesDie, pagesDieAtBirth, putJson, run,
+  savedSession, savedState, sleep, smoke, start, step, until,
 } from './tools.ts';
 
 onlyOnATestComputer();
 
 const TASK = 'Write the report';
+/** The programs that draw the windows of this pop_OUT. */
+const pagesOf = (pid: number) => () => allPages().filter((one) => familyOf(pid).includes(one));
 const home = newHome();
 
 await smoke('linux-session', 330, async () => {
@@ -59,7 +61,7 @@ await smoke('linux-session', 330, async () => {
   const { pid } = popOut as Running;
   // Before the rest, which then says whether everything works as it did.
   await step('Its pages crash, and come back by themselves', async () => {
-    await pagesDie(() => allPages().filter((one) => familyOf(pid).includes(one)), home, async () => {
+    await pagesDie(pagesOf(pid), home, async () => {
       await petAtHome();
       await untilDrawn();
     });
@@ -97,6 +99,18 @@ await smoke('linux-session', 330, async () => {
     const most = lastTick - startedAt + 2000;
     check(`the time worked was counted, and no more (${Math.round(focusedMs / 1000)} of ${Math.round(most / 1000)} s)`,
       focusedMs > 18_000 && focusedMs <= most);
+  });
+
+  await step('Its pages crash while it opens, and come back by themselves', async () => {
+    putJson(home, 'state.json', savedState('xcalc', { blockMode: 'nudge', petPosition: LEFT_AT }));
+    putJson(home, 'session.json', savedSession(TASK, 'xcalc'));
+    let died = 0;
+    popOut = await openPopOut(home, 25, async (one) => void (died = await pagesDieAtBirth(pagesOf(one))));
+    await until('the session goes on', () => sessionOf(home)?.lastTick > died, 20);
+    await until('the pet is where it was left', () => [petWindow()].some((pet) => pet?.x === LEFT_AT.x && pet.y === LEFT_AT.y));
+    await untilDrawn();
+    takePicture('crashed-early');
+    await quitPopOut(popOut);
   });
 
   const shield = await step('Another day, with Instant Shield', async () => {

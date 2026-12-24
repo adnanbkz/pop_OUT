@@ -8,9 +8,11 @@ use crate::overlay::OverlayState;
 use popout_macos::{Event, Front, Shortcut, WentBack};
 use std::ffi::c_void;
 use std::path::Path;
-use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{mpsc, Mutex};
+use std::time::Duration;
 use tauri::menu::{MenuBuilder, MenuItemBuilder, SubmenuBuilder};
-use tauri::{AppHandle, Config, Manager, WebviewWindowBuilder};
+use tauri::{AppHandle, Config, Manager, WebviewWindowBuilder, WindowEvent};
 
 /// The rules know Windows' lock screen: neither work nor a detour, so the clock stops.
 const LOCK_SCREEN: &str = "lockapp.exe";
@@ -72,25 +74,73 @@ pub fn leave_the_pet_to_us(config: &mut Config) {
     }
 }
 
+/// The pet's window was opened with the process of the main one.
+static SHARES_PROCESS: AtomicBool = AtomicBool::new(false);
+
+pub fn pet_shares_process() -> bool {
+    SHARES_PROCESS.load(Ordering::Relaxed)
+}
+
+/// After a crash, when the main window has already been told to load again.
+pub fn open_pet_again(app: &AppHandle) -> bool {
+    if let Some(old) = app.get_webview_window("overlay") {
+        // Tauri gives its name to another one only when it has gone, and that takes a turn of the main thread.
+        let (tell, told) = mpsc::channel();
+        old.on_window_event(move |event| {
+            if matches!(event, WindowEvent::Destroyed) {
+                let _ = tell.send(());
+            }
+        });
+        let _ = app.run_on_main_thread(move || {
+            popout_macos::let_pet_go();
+            let _ = old.destroy();
+        });
+        if told.recv_timeout(Duration::from_secs(10)).is_err() {
+            eprintln!("pop_OUT: the old window of the pet does not go");
+            return false;
+        }
+    }
+    let (tell, told) = mpsc::channel();
+    let handle = app.clone();
+    let _ = app.run_on_main_thread(move || {
+        let opened = open_the_pet(&handle);
+        float_the_pet(&handle);
+        let _ = tell.send(opened);
+    });
+    match told.recv() {
+        Ok(Ok(())) => true,
+        Ok(Err(e)) => {
+            eprintln!("pop_OUT: could not open the window of the pet again: {e}");
+            false
+        }
+        // The app is closing.
+        Err(_) => false,
+    }
+}
+
 fn open_the_pet(app: &AppHandle) -> tauri::Result<()> {
     let Some(config) = app.config().app.windows.iter().find(|window| window.label == "overlay") else {
         return Ok(());
     };
     let mut pet = WebviewWindowBuilder::from_config(app, config)?;
-    let (tell, told) = std::sync::mpsc::channel();
+    let (tell, told) = mpsc::channel();
     if let Some(main) = app.get_webview_window("main") {
         // On the main thread, where this runs, the answer comes at once.
         let _ = main.with_webview(move |page| {
             let _ = tell.send(page.inner() as usize);
         });
     }
+    let mut shares = false;
     if let Ok(page) = told.try_recv() {
         // SAFETY: Tauri has just given it as the page of the main window, which is not closed before the app.
         if let Some(beside) = unsafe { popout_macos::page_beside(page as *mut c_void) } {
             pet = pet.with_webview_configuration(beside);
+            shares = true;
         }
     }
-    pet.build().map(drop)
+    pet.build()?;
+    SHARES_PROCESS.store(shares, Ordering::Relaxed);
+    Ok(())
 }
 
 fn float_the_pet(app: &AppHandle) {

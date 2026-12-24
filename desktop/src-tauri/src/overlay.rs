@@ -177,6 +177,12 @@ impl OverlayState {
         Some(payload)
     }
 
+    /// The main page has said where the pet goes, or that it may be anywhere. Until then nobody lays it out
+    /// again: a place chosen now would stay, and the one that was saved is only used while there is none.
+    pub fn has_a_place(&self) -> bool {
+        self.anchor.is_some()
+    }
+
     /// The process of the pet's page ended. What it was saying is lost, and nobody hears until its next
     /// page says so. The pet goes home without a walk: there is nobody to draw it.
     pub fn page_died(&mut self) {
@@ -1004,11 +1010,30 @@ pub fn page_ready(app: &AppHandle, state_lock: &Mutex<OverlayState>) -> Result<(
 
 /// The process of the pet's page ended. `for_good`: it is not loaded again (see revive.rs).
 pub fn page_died(app: &AppHandle, state_lock: &Mutex<OverlayState>, for_good: bool) {
-    if let Ok(mut st) = state_lock.lock() {
+    let has_a_place = state_lock.lock().is_ok_and(|mut st| {
         st.page_died();
         if for_good {
             st.always_visible = false;
         }
+        st.has_a_place()
+    });
+    if has_a_place {
+        let _ = apply_layout(app, state_lock, false, false);
+    }
+}
+
+/// The pet has another window, hidden and in the place of the last one. It is shown before it is laid out:
+/// the numbers of a screen are only sure for a window that is on it.
+pub fn window_opened(app: &AppHandle, state_lock: &Mutex<OverlayState>) {
+    let is_shown = match state_lock.lock() {
+        Ok(mut st) if st.has_a_place() => {
+            st.applied = None;
+            should_show_overlay(st.always_visible, st.bubble, false)
+        }
+        _ => return,
+    };
+    if let Some(win) = app.get_webview_window("overlay").filter(|_| is_shown) {
+        show_pet(&win);
     }
     let _ = apply_layout(app, state_lock, false, false);
 }
@@ -1045,6 +1070,9 @@ pub fn dismiss_bubble(
     show_id: Option<u64>,
 ) -> Result<(), String> {
     let win = app.get_webview_window("overlay");
+    // Asked before the lock is taken. Outside the main thread the answer comes from that one, and it may be
+    // waiting for this same lock (handle_overlay_moved).
+    let here = win.as_ref().and_then(live_compact_pos);
     let (closed_id, should_walk_back) = {
         let mut st = state_lock
             .lock()
@@ -1059,7 +1087,7 @@ pub fn dismiss_bubble(
             // Dismissed while still walking in: stop that walk where the pet is now.
             st.walk_gen.fetch_add(1, Ordering::SeqCst);
             st.bubble.walking = false;
-            if let Some(pos) = win.as_ref().and_then(live_compact_pos) {
+            if let Some(pos) = here {
                 st.anchor = Some(pos);
             }
         }
@@ -1177,7 +1205,7 @@ pub fn dismiss_bubble(
 /// one. A walk in progress is left alone (it ends by re-laying out anyway).
 pub fn relayout_after_display_change(app: &AppHandle, state_lock: &Mutex<OverlayState>) {
     let expanded = match state_lock.lock() {
-        Ok(mut st) if !st.bubble.walking => {
+        Ok(mut st) if !st.bubble.walking && st.has_a_place() => {
             // Windows may have moved or rescaled the window itself.
             st.applied = None;
             st.expanded
@@ -1229,6 +1257,10 @@ pub fn handle_overlay_moved(
         let Ok(mut st) = state_lock.lock() else {
             return;
         };
+        if !st.has_a_place() {
+            // It has not come out yet, so nobody has dragged it: this is only where the system made it.
+            return;
+        }
         if let Some(until) = st.suppress_until {
             if Instant::now() < until {
                 return;
@@ -1544,6 +1576,16 @@ mod tests {
             assert_ne!(next, old);
             assert_eq!(st.page_can_hear(), Some(Value::from("nudge")));
         }
+    }
+
+    #[test]
+    fn a_crash_while_pop_out_starts_does_not_choose_a_place_for_the_pet() {
+        let mut st = OverlayState::default();
+        st.page_died();
+        assert!(!st.has_a_place(), "the saved one is still to come");
+        st.anchor = Some(PetPosition { x: 40, y: 60 });
+        st.page_died();
+        assert!(st.has_a_place());
     }
 
     #[test]
