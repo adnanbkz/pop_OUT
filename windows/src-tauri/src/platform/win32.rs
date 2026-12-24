@@ -2,6 +2,8 @@
 //
 // Zero polling loops:
 // - SetWinEventHook(EVENT_SYSTEM_FOREGROUND) notifies us the instant the user switches apps.
+// - SetWinEventHook(EVENT_OBJECT_REORDER) tells the same when Windows forgets to: when one window goes on
+//   top of the others, which is a few times a minute at most.
 // - SetWinEventHook(EVENT_OBJECT_NAMECHANGE) notifies us the instant the foreground window
 //   title changes (e.g. switching browser tabs in Edge, Chrome, Firefox, or Brave). This hook
 //   only listens to the app in front: it is moved to the new app on every switch, so title
@@ -53,14 +55,15 @@ use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
 };
 use windows_sys::Win32::UI::Shell::{SHQueryUserNotificationState, QUERY_USER_NOTIFICATION_STATE};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, DispatchMessageW, EnumWindows, GetForegroundWindow, GetSystemMetrics,
-    GetMessageW, GetWindowPlacement, GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId, IsIconic,
-    IsWindow, IsWindowVisible, KillTimer, PostMessageW, PostThreadMessageW, RegisterClassW,
-    SetForegroundWindow, SetTimer, SetWindowPlacement, ShowWindow, ShowWindowAsync, TranslateMessage,
-    EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_NAMECHANGE, EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_MOVESIZEEND, MSG, OBJID_CURSOR,
+    CreateWindowExW, DefWindowProcW, DispatchMessageW, EnumWindows, GetDesktopWindow, GetForegroundWindow,
+    GetSystemMetrics, GetMessageW, GetWindowPlacement, GetWindowTextLengthW, GetWindowTextW,
+    GetWindowThreadProcessId, IsIconic, IsWindow, IsWindowVisible, KillTimer, PostMessageW,
+    PostThreadMessageW, RegisterClassW, SetForegroundWindow, SetTimer, SetWindowPlacement, ShowWindow,
+    ShowWindowAsync, TranslateMessage, EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_NAMECHANGE,
+    EVENT_OBJECT_REORDER, EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_MOVESIZEEND, MSG, OBJID_CLIENT, OBJID_CURSOR,
     OBJID_WINDOW, PBT_APMRESUMEAUTOMATIC, PBT_APMSUSPEND, SM_SHUTTINGDOWN, SW_HIDE, SW_MINIMIZE, SW_RESTORE,
-    WINDOWPLACEMENT, WINEVENT_OUTOFCONTEXT, WINEVENT_SKIPOWNPROCESS, WM_APP, WM_CLOSE, WM_DISPLAYCHANGE, WM_HOTKEY,
-    WM_POWERBROADCAST, WM_QUERYENDSESSION, WM_TIMER, WM_WTSSESSION_CHANGE, WNDCLASSW,
+    WINDOWPLACEMENT, WINEVENT_OUTOFCONTEXT, WINEVENT_SKIPOWNPROCESS, WM_APP, WM_CLOSE, WM_DISPLAYCHANGE,
+    WM_HOTKEY, WM_POWERBROADCAST, WM_QUERYENDSESSION, WM_TIMER, WM_WTSSESSION_CHANGE, WNDCLASSW,
     WS_OVERLAPPED, WTS_SESSION_UNLOCK,
 };
 
@@ -88,6 +91,8 @@ thread_local! {
     // Live on the window-hook thread, which installs and moves the title hook.
     static TITLE_HOOK: Cell<HWINEVENTHOOK> = const { Cell::new(null_mut()) };
     static TITLE_PID: Cell<u32> = const { Cell::new(0) };
+    /// The window in front the last time this thread looked.
+    static FRONT: Cell<isize> = const { Cell::new(0) };
 }
 
 fn to_wide_null(s: &str) -> Vec<u16> {
@@ -439,8 +444,19 @@ unsafe extern "system" fn win_event_proc(
         return;
     }
     let mut hwnd = hwnd;
-    if event == EVENT_SYSTEM_FOREGROUND {
+    // Windows does not always tell that a window came to the front. If it had to give the front back at once
+    // some time before (another window went down to the taskbar and up again), its program still thinks that
+    // it is in front, and the next time nothing is told. That it goes on top of the others always is.
+    if event == EVENT_OBJECT_REORDER {
         let now = GetForegroundWindow();
+        if id_object != OBJID_CLIENT || hwnd != GetDesktopWindow() || now.is_null() || FRONT.get() == now as isize {
+            return;
+        }
+        hwnd = now;
+    }
+    if event != EVENT_OBJECT_NAMECHANGE {
+        let now = GetForegroundWindow();
+        FRONT.set(now as isize);
         remember_window_in_use(hwnd, now);
         hwnd = window_in_use(window_in_front(hwnd as isize, now as isize) as HWND);
         // Move the title hook to the app now in front. Done from the message loop, not here,
@@ -549,6 +565,15 @@ where
                 0,
                 WINEVENT_OUTOFCONTEXT,
             );
+            let order_hook = SetWinEventHook(
+                EVENT_OBJECT_REORDER,
+                EVENT_OBJECT_REORDER,
+                null_mut(),
+                Some(win_event_proc),
+                0,
+                0,
+                WINEVENT_OUTOFCONTEXT,
+            );
             let drag_hook = SetWinEventHook(
                 EVENT_SYSTEM_MOVESIZEEND,
                 EVENT_SYSTEM_MOVESIZEEND,
@@ -559,6 +584,7 @@ where
                 WINEVENT_OUTOFCONTEXT,
             );
             let fg = GetForegroundWindow();
+            FRONT.set(fg as isize);
             remember_window_in_use(fg, fg);
             if !fg.is_null() {
                 let mut pid: u32 = 0;
@@ -583,6 +609,7 @@ where
                     KillTimer(null_mut(), look_again);
                     look_again = 0;
                     let now = GetForegroundWindow();
+                    FRONT.set(now as isize);
                     remember_window_in_use(now, now);
                     let fg = window_in_use(now);
                     if !fg.is_null() {
@@ -597,7 +624,7 @@ where
                 DispatchMessageW(&msg);
             }
 
-            for hook in [fg_hook, drag_hook] {
+            for hook in [fg_hook, order_hook, drag_hook] {
                 if !hook.is_null() {
                     UnhookWinEvent(hook);
                 }
