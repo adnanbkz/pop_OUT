@@ -143,7 +143,7 @@ Prerequisites:
 - [Rust (MSVC toolchain)](https://rustup.rs) + Visual Studio Build Tools (C++ workload)
 
 ```powershell
-cd windows
+cd desktop
 npm ci
 npm run typecheck
 npm test
