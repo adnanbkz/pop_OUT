@@ -139,7 +139,7 @@ only if you trust this app. If you would rather not, the browser extension works
 ## Build from source on Windows
 
 Prerequisites:
-- [Node.js 20+](https://nodejs.org)
+- [Node.js 24](https://nodejs.org)
 - [Rust (MSVC toolchain)](https://rustup.rs) + Visual Studio Build Tools (C++ workload)
 
 ```powershell

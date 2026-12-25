@@ -153,20 +153,22 @@ pub fn validate_domain(raw: &str) -> Option<String> {
     if d.len() < 3 || d.len() > 253 || !d.contains('.') {
         return None;
     }
-    if matches!(
-        d.as_str(),
-        "localhost"
-            | "localhost.localdomain"
-            | "local"
-            | "msftconnecttest.com"
-            | "www.msftconnecttest.com"
-            | "msftncsi.com"
-            | "www.msftncsi.com"
-            | "windowsupdate.com"
-            | "update.microsoft.com"
-    ) || d.ends_with(".local")
-        || d.ends_with(".localhost")
-    {
+    // Same list as in popout-core's shield.rs: each address and everything under it.
+    let is_protected = [
+        "localhost",
+        "localhost.localdomain",
+        "local",
+        "msftconnecttest.com",
+        "msftncsi.com",
+        "windowsupdate.com",
+        "update.microsoft.com",
+    ]
+    .iter()
+    .any(|protected| {
+        d.strip_suffix(protected)
+            .is_some_and(|rest| rest.is_empty() || rest.ends_with('.'))
+    });
+    if is_protected {
         return None;
     }
 
@@ -780,12 +782,29 @@ fn rules_to_replace(previous: Option<&ShieldReceipt>, planned: &[String]) -> Vec
     names.into_iter().collect()
 }
 
+/// Deletes the firewall rules called `names` and returns the ones that are still there. netsh fails
+/// just the same when there is no such rule, so a failed delete only counts if the rule exists.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn delete_rules(
+    names: &[String],
+    mut delete: impl FnMut(&str) -> bool,
+    mut exists: impl FnMut(&str) -> bool,
+) -> Vec<String> {
+    names
+        .iter()
+        .filter(|name| !delete(name) && exists(name))
+        .cloned()
+        .collect()
+}
+
 #[cfg(windows)]
 mod win_impl {
     use super::*;
     use std::os::windows::process::CommandExt;
     use std::process::Command;
-    use windows_sys::Win32::Foundation::{CloseHandle, GetLastError, ERROR_CANCELLED};
+    use windows_sys::Win32::Foundation::{
+        CloseHandle, GetLastError, ERROR_CANCELLED, WAIT_OBJECT_0,
+    };
     use windows_sys::Win32::System::Threading::{GetExitCodeProcess, WaitForSingleObject};
     use windows_sys::Win32::UI::Shell::{
         ShellExecuteExW, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW,
@@ -793,6 +812,8 @@ mod win_impl {
     use windows_sys::Win32::UI::WindowsAndMessaging::SW_HIDE;
 
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    /// More than the helper ever needs: a few runs of netsh, each well under a second.
+    const HELPER_WAIT_MS: u32 = 120_000;
 
     fn to_wide_null(s: &str) -> Vec<u16> {
         s.encode_utf16().chain(std::iter::once(0)).collect()
@@ -821,14 +842,20 @@ mod win_impl {
         }
     }
 
-    fn delete_firewall_rules(netsh: &Path, names: &[String]) {
-        for name in names {
+    /// Fails if a rule is still there, so nobody forgets its name or says the block is off.
+    fn delete_firewall_rules(netsh: &Path, names: &[String]) -> Result<(), String> {
+        let ask = |verb: &str, name: &str| {
             let name_arg = format!("name={name}");
-            let _ = run_netsh(
-                netsh,
-                &["advfirewall", "firewall", "delete", "rule", &name_arg],
-            );
+            run_netsh(netsh, &["advfirewall", "firewall", verb, "rule", &name_arg])
+        };
+        let left = delete_rules(names, |name| ask("delete", name), |name| ask("show", name));
+        if left.is_empty() {
+            return Ok(());
         }
+        Err(format!(
+            "Windows Defender Firewall kept rule {}",
+            left.join(", ")
+        ))
     }
 
     /// The elevated part of "turn the network block on". Order matters for safety:
@@ -857,7 +884,7 @@ mod win_impl {
             },
         )?;
 
-        delete_firewall_rules(&netsh, &replaced);
+        delete_firewall_rules(&netsh, &replaced)?;
         let mut created_rules: Vec<String> = Vec::with_capacity(chunks.len());
         for (rule_name, remote_ips) in chunks {
             let name_arg = format!("name={rule_name}");
@@ -904,7 +931,7 @@ mod win_impl {
 
     /// The elevated part of "turn the network block off". The firewall is cleaned even if the
     /// hosts file can't be; the receipt is kept in that case, so the app still shows the block
-    /// as active and the user can try again. The same goes for rules left because netsh is missing.
+    /// as active and the user can try again. The same goes for rules Windows did not delete.
     pub fn clear_in_process(data_dir: &Path) -> Result<(), String> {
         let _ = fs::remove_file(data_dir.join(OLD_APPDATA_BACKUP));
         // A receipt save cut short; the receipt itself is what lists the block.
@@ -915,7 +942,7 @@ mod win_impl {
         let firewall = if rules.is_empty() {
             Ok(())
         } else {
-            system_program("netsh.exe").map(|netsh| delete_firewall_rules(&netsh, &rules))
+            system_program("netsh.exe").and_then(|netsh| delete_firewall_rules(&netsh, &rules))
         };
         flush_dns();
         // The rules are still there, and only the receipt knows their names: keep it whole.
@@ -970,10 +997,16 @@ mod win_impl {
 
         if !sei.hProcess.is_null() {
             unsafe {
-                WaitForSingleObject(sei.hProcess, 60_000);
+                let waited = WaitForSingleObject(sei.hProcess, HELPER_WAIT_MS);
                 let mut exit_code: u32 = 1;
                 GetExitCodeProcess(sei.hProcess, &mut exit_code);
                 CloseHandle(sei.hProcess);
+                if waited != WAIT_OBJECT_0 {
+                    return Err((
+                        false,
+                        "the elevated shield helper has not finished yet".to_string(),
+                    ));
+                }
                 if exit_code != 0 {
                     return Err((
                         false,
@@ -1496,11 +1529,22 @@ example.com -> invalid
         assert_eq!(validate_domain("localhost"), None);
         assert_eq!(validate_domain("msftconnecttest.com"), None);
         assert_eq!(validate_domain("dev.local"), None);
+        assert_eq!(validate_domain("download.windowsupdate.com"), None);
+        assert_eq!(validate_domain("fe2.update.microsoft.com"), None);
+        assert!(validate_domain("notwindowsupdate.com").is_some());
+        assert!(validate_domain("microsoft.com").is_some());
         assert_eq!(validate_domain("bad host.com"), None);
         assert_eq!(
             validate_domain("YouTube.COM").as_deref(),
             Some("youtube.com")
         );
+    }
+
+    #[test]
+    fn a_firewall_rule_windows_did_not_delete_is_not_forgotten() {
+        let names = ["gone", "never_was", "stuck"].map(String::from);
+        let left = delete_rules(&names, |name| name == "gone", |name| name == "stuck");
+        assert_eq!(left, ["stuck"]);
     }
 
     #[test]

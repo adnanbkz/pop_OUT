@@ -99,6 +99,7 @@ public enum I18n {
 
         "add": "Add",
         "cancel": "Cancel",
+        "save_failed": "Couldn't save your changes. Your iPhone may be full: free up some space and keep pop_OUT open.",
         "done": "Done",
         "hours_short": "h",
         "pet_default_name": "Pet {n}",
@@ -253,6 +254,7 @@ public enum I18n {
 
         "add": "Añadir",
         "cancel": "Cancelar",
+        "save_failed": "No se pudieron guardar los cambios. Puede que tu iPhone esté lleno: libera espacio y deja pop_OUT abierto.",
         "done": "Listo",
         "hours_short": "h",
         "pet_default_name": "Mascota {n}",
@@ -407,6 +409,7 @@ public enum I18n {
 
         "add": "添加",
         "cancel": "取消",
+        "save_failed": "无法保存更改。你的 iPhone 可能已满：请腾出一些空间，并保持 pop_OUT 打开。",
         "done": "完成",
         "hours_short": "小时",
         "pet_default_name": "宠物 {n}",
@@ -561,6 +564,7 @@ public enum I18n {
 
         "add": "إضافة",
         "cancel": "إلغاء",
+        "save_failed": "تعذّر حفظ التغييرات. قد تكون مساحة الـ iPhone ممتلئة: أفرغ بعض المساحة وأبقِ pop_OUT مفتوحًا.",
         "done": "تم",
         "hours_short": "س",
         "pet_default_name": "رفيق {n}",
@@ -715,6 +719,7 @@ public enum I18n {
 
         "add": "Ajouter",
         "cancel": "Annuler",
+        "save_failed": "Impossible d'enregistrer vos changements. Votre iPhone est peut-être plein : libérez de l'espace et gardez pop_OUT ouvert.",
         "done": "Terminé",
         "hours_short": "h",
         "pet_default_name": "Compagnon {n}",

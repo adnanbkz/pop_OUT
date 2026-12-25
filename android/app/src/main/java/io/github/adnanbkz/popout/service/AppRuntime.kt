@@ -333,7 +333,10 @@ object AppRuntime {
         }
         stage.refresh()
         val localStore = store ?: return
-        diskExecutor.execute { localStore.deleteCustomSprite(pet.fileName) }
+        diskExecutor.execute {
+            localStore.deleteCustomSprite(pet.fileName)
+            localStore.removeDamagedCopies()
+        }
     }
 
     /** Reads a picked picture in the background and shows it; nothing is saved until the person agrees. */
@@ -465,7 +468,12 @@ object AppRuntime {
     }
 
     /** Deletes a profile, except the one the running session uses (see PresetRules). */
-    fun deletePreset(presetId: String) = updatePersisted { st -> PresetRules.delete(st, presetId, _session.value) }
+    fun deletePreset(presetId: String) {
+        val before = _state.value.presets
+        updatePersisted { st -> PresetRules.delete(st, presetId, _session.value) }
+        val localStore = store?.takeIf { _state.value.presets != before } ?: return
+        diskExecutor.execute { localStore.removeDamagedCopies() }
+    }
 
     // --- The diary ---
 
@@ -477,6 +485,7 @@ object AppRuntime {
     fun pruneHistory() {
         val date = today()
         val nowMs = now().wallMs
+        store?.let { localStore -> diskExecutor.execute { localStore.removeExpiredCopies(nowMs) } }
         val before = _state.value
         if (FocusHistory.withoutExpired(before, date, nowMs) === before) return
         updatePersisted { FocusHistory.withoutExpired(it, date, nowMs) }
@@ -506,7 +515,12 @@ object AppRuntime {
         updatePersisted { FocusHistory.withoutHistory(it) }
         forgetFinishedSession()
         val w = writer ?: return done(false)
-        w.afterWrites { ok -> mainScope.launch { done(ok) } }
+        val localStore = store ?: return done(false)
+        w.afterWrites { ok ->
+            // A damaged file set aside holds an old diary too.
+            val gone = localStore.removeDamagedCopies()
+            mainScope.launch { done(ok && gone) }
+        }
     }
 
     // --- The session ---

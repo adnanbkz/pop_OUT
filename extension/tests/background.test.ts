@@ -320,6 +320,33 @@ test('after a browser restart the status is checked again', async () => {
   assert.ok(fake.alarm('check'), 'the check alarm is back');
 });
 
+test('a session left halfway days ago ends at the next browser start, on the day it was worked on', async () => {
+  const { dayKey } = await loadSource<typeof import('../src/shared/stats.ts')>('src/shared/stats.ts');
+  const fake = await bootBackground();
+  await start(fake);
+  await fake.advance(5 * MIN);
+  const worked = dayKey(fake.now);
+  fake.now += 3 * 24 * 60 * MIN;
+  await fake.restart([GITHUB]);
+  assert.equal(fake.session, undefined);
+  assert.equal(fake.badge, '');
+  assert.equal(fake.alarm('check'), undefined);
+  assert.deepEqual(Object.keys(fake.store.totals), [worked]);
+  assert.equal(fake.store.totals[worked].focusedMs, 5 * MIN);
+  assert.equal(fake.store.totals[worked].goals, 0);
+});
+
+test('a long lunch with the session paused does not end it', async () => {
+  const fake = await bootBackground();
+  await start(fake);
+  await fake.advance(5 * MIN);
+  await fake.send({ type: 'pause', minutes: null });
+  fake.now += 3 * 60 * MIN;
+  await fake.restart([GITHUB]);
+  assert.equal(fake.session.status, 'paused');
+  assert.equal(fake.session.focusedMs, 5 * MIN);
+});
+
 test('a distracting tab restored at startup gets a fresh grace period', async () => {
   const fake = await bootBackground({ url: YOUTUBE });
   await start(fake);

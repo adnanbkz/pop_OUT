@@ -34,15 +34,13 @@ const PROTECTED_PROCESSES: [&str; 23] = [
     "pop_out.exe",
 ];
 
-/// Addresses Windows needs to know it is online and to update itself.
-const PROTECTED_DOMAINS: [&str; 9] = [
+/// Addresses Windows needs to know it is online and to update itself, with everything under them.
+const PROTECTED_DOMAINS: [&str; 7] = [
     "localhost",
     "localhost.localdomain",
     "local",
     "msftconnecttest.com",
-    "www.msftconnecttest.com",
     "msftncsi.com",
-    "www.msftncsi.com",
     "windowsupdate.com",
     "update.microsoft.com",
 ];
@@ -110,9 +108,11 @@ pub fn is_protected_process(process: &str) -> bool {
 pub fn is_protected_domain(domain: &str) -> bool {
     let clean = normalize_entry(domain);
     clean.is_empty()
-        || PROTECTED_DOMAINS.contains(&clean.as_str())
-        || clean.ends_with(".local")
-        || clean.ends_with(".localhost")
+        || PROTECTED_DOMAINS.iter().any(|protected| {
+            clean
+                .strip_suffix(protected)
+                .is_some_and(|rest| rest.is_empty() || rest.ends_with('.'))
+        })
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

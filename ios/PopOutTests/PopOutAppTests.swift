@@ -546,10 +546,27 @@ final class AppRuntimeTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: keptURL.path), "a listed pet keeps its picture")
         XCTAssertFalse(FileManager.default.fileExists(atPath: droppedURL.path))
 
-        // A file that can't be read at all is set aside: no pet is listed, so no picture stays.
+        // A file that can't be read at all is set aside, and the pictures of its pets stay with
+        // it, also at the next launch. They go when the copy is erased.
         try Data("{ not json".utf8).write(to: stateFile.fileURL)
         XCTAssertTrue(launch().customPets.isEmpty)
+        let later = launch()
+        XCTAssertTrue(FileManager.default.fileExists(atPath: keptURL.path))
+        later.resetStatistics()
         XCTAssertFalse(FileManager.default.fileExists(atPath: keptURL.path))
+    }
+
+    func testASaveThatFailsIsSaidUntilOneWorks() throws {
+        let runtime = launch()
+        XCTAssertFalse(runtime.saveFailed)
+        try? FileManager.default.removeItem(at: directory)
+        try Data("in the way".utf8).write(to: directory)  // a file where the folder should be
+        runtime.updateSettings { $0.hapticsEnabled.toggle() }
+        XCTAssertTrue(runtime.saveFailed)
+
+        try FileManager.default.removeItem(at: directory)
+        runtime.updateSettings { $0.hapticsEnabled.toggle() }
+        XCTAssertFalse(runtime.saveFailed)
     }
 
     // MARK: - IOS-20: pet pictures stay small in memory

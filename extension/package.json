@@ -5,6 +5,9 @@
   "description": "pop_OUT browser extension: a local-only pixel pet that keeps you company with your tasks.",
   "license": "MIT",
   "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
     "build": "node build.mjs",
     "watch": "node build.mjs --watch",
@@ -17,7 +20,7 @@
   "devDependencies": {
     "@types/chrome": "^0.0.287",
     "addons-linter": "10.18.0",
-    "esbuild": "^0.24.0",
+    "esbuild": "^0.25.12",
     "playwright": "1.65.2",
     "typescript": "^5.6.3"
   }

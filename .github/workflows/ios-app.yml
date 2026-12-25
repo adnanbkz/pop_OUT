@@ -19,7 +19,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Show Xcode & Swift versions
         run: |
@@ -87,7 +87,7 @@ jobs:
           ls -lh ios-dist
 
       - name: Upload iOS Simulator App artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: pop_OUT-ios-simulator-app
           path: ios-dist/pop_OUT-ios-simulator.app.zip

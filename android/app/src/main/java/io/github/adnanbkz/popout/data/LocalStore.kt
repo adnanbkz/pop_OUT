@@ -8,8 +8,12 @@ import io.github.adnanbkz.popout.model.CustomPet
 import io.github.adnanbkz.popout.model.PersistedState
 import java.io.File
 import java.io.FileOutputStream
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption.ATOMIC_MOVE
+import java.nio.file.StandardCopyOption.REPLACE_EXISTING
 import java.time.LocalDate
 import java.util.UUID
+import java.util.concurrent.TimeUnit
 
 /**
  * Reads and writes the app's single state file. [dir] is the app's private files folder; tests pass
@@ -24,23 +28,24 @@ class LocalStore internal constructor(private val dir: File) {
 
     /**
      * Reads the saved state, deleting what was kept long enough (see [FocusHistory.withoutExpired])
-     * and pet pictures that no pet points to.
+     * and pet pictures that no pet points to. A file that can't be read is set aside first, so the
+     * next save never overwrites the only copy of someone's data.
      */
     @Synchronized
     fun load(today: LocalDate = LocalDate.now(), nowMs: Long = System.currentTimeMillis()): PersistedState {
-        if (!stateFile.exists()) {
-            // Nothing was ever saved, so no pet can point to a picture.
-            removeUnusedPetPictures(emptyList())
-            return StateCodec.defaultState()
-        }
+        removeExpiredCopies(nowMs)
         val loaded = try {
-            StateCodec.decodeOrNull(stateFile.readText(Charsets.UTF_8))
+            if (stateFile.exists()) StateCodec.decodeOrNull(stateFile.readText(Charsets.UTF_8)) else null
         } catch (_: Exception) {
             null
         }
-        // Unreadable: start fresh, but don't guess which pictures are unused.
+        if (loaded == null && stateFile.exists()) {
+            setAside(nowMs)
+            return StateCodec.defaultState()
+        }
+        // The pets of a damaged copy may still need their pictures: they stay as long as it does.
+        if (damagedCopies().isEmpty()) removeUnusedPetPictures(loaded?.customPets.orEmpty())
         if (loaded == null) return StateCodec.defaultState()
-        removeUnusedPetPictures(loaded.customPets)
         val kept = FocusHistory.withoutExpired(loaded, today, nowMs)
         // Write it back right away so that what went is gone from the disk too.
         if (kept !== loaded) save(kept)
@@ -50,23 +55,58 @@ class LocalStore internal constructor(private val dir: File) {
     /**
      * Writes [state] through a temporary file. Returns false if the disk refused (for example when
      * it's full); the app keeps working, but a caller that promised a deletion can say it failed.
+     * The new file is all on the disk before it takes the place of the old one: a battery that dies
+     * in the middle leaves one of the two, never half of one.
      */
     @Synchronized
     fun save(state: PersistedState): Boolean {
         val tmp = File(dir, "popout_state_v1.json.tmp")
         return try {
-            val text = StateCodec.encode(state)
-            tmp.writeText(text, Charsets.UTF_8)
-            if (!tmp.renameTo(stateFile)) {
-                stateFile.writeText(text, Charsets.UTF_8)
-                tmp.delete()
+            FileOutputStream(tmp).use {
+                it.write(StateCodec.encode(state).toByteArray(Charsets.UTF_8))
+                it.fd.sync()
             }
+            Files.move(tmp.toPath(), stateFile.toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
             true
         } catch (_: Exception) {
             // Don't leave a half-written copy of the state behind.
             tmp.delete()
             false
         }
+    }
+
+    /** Damaged files set aside, oldest first. The number in the name is when (milliseconds). */
+    private fun damagedCopies(): List<File> =
+        dir.listFiles().orEmpty().filter { it.isFile && asideAtMs(it) != null }.sortedBy { asideAtMs(it) }
+
+    private fun asideAtMs(file: File): Long? = file.name.takeIf { it.startsWith(DAMAGED_PREFIX) && it.endsWith(DAMAGED_END) }
+        ?.removePrefix(DAMAGED_PREFIX)?.removeSuffix(DAMAGED_END)?.toLongOrNull()
+
+    private fun setAside(nowMs: Long) {
+        try {
+            Files.move(stateFile.toPath(), File(dir, "$DAMAGED_PREFIX$nowMs$DAMAGED_END").toPath(), REPLACE_EXISTING)
+        } catch (_: Exception) {
+            return
+        }
+        // Only the newest few, so a file that keeps breaking can't fill the phone.
+        damagedCopies().dropLast(DAMAGED_KEPT).forEach { it.delete() }
+    }
+
+    /** A copy holds a whole diary, so it isn't kept longer than the diary itself. */
+    @Synchronized
+    fun removeExpiredCopies(nowMs: Long) {
+        val oldest = nowMs - TimeUnit.DAYS.toMillis(FocusHistory.HISTORY_DAYS.toLong())
+        damagedCopies().filter { asideAtMs(it)!! < oldest }.forEach { it.delete() }
+    }
+
+    /**
+     * Deletes every damaged copy. They hold the old diary, tasks, profiles and pets where nobody can
+     * see them, so what the person deletes in the app must go from there too. False if one is left.
+     */
+    @Synchronized
+    fun removeDamagedCopies(): Boolean {
+        damagedCopies().forEach { it.delete() }
+        return damagedCopies().isEmpty()
     }
 
     fun customSpriteFile(fileName: String): File = File(customPetsDir, fileName)
@@ -108,5 +148,11 @@ class LocalStore internal constructor(private val dir: File) {
             outFile.delete()
             null
         }
+    }
+
+    private companion object {
+        const val DAMAGED_PREFIX = "popout_state_v1.corrupt-"
+        const val DAMAGED_END = ".json"
+        const val DAMAGED_KEPT = 3
     }
 }

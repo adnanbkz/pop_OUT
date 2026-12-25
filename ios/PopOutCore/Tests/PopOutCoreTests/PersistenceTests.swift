@@ -159,6 +159,18 @@ final class PersistenceTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: store.backupURLs()[0]), broken, "the backup survives the next save")
     }
 
+    // A full iPhone used to look like a save that worked.
+    func testASaveThatFailsSaysSo() throws {
+        let place = try makeTempDirectory().appendingPathComponent("data")
+        let store = StateFileStore(directory: place)
+        try Data("in the way".utf8).write(to: place)  // a file where the folder should be
+        XCTAssertFalse(store.save(sampleState()))
+
+        try FileManager.default.removeItem(at: place)
+        XCTAssertTrue(store.save(sampleState()))
+        XCTAssertEqual(store.load { PersistedState() }, sampleState())
+    }
+
     func testStoreKeepsOnlyTheNewestBackups() throws {
         let store = StateFileStore(directory: try makeTempDirectory())
         for i in 0..<5 {
