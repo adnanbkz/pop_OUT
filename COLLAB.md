@@ -210,3 +210,16 @@ One more round on Linux, with each version, does not count: WebKitGTK itself clo
 - Android doesn't say yet when an ordinary save fails, only when deleting the diary does.
 **Checks:** extension: typecheck, tests 307/307 (Node 24), build ✅ · desktop: typecheck, tests 347/347, build ✅ · shield tests in Rust 23/23, clippy for Windows ✅ · rules: Rust and WebAssembly ✅ · site: 202/203 here (the 404 page's test asks for a browser version this computer doesn't have; it passes on GitHub) · Android and iOS: only on GitHub, there is no SDK here.
 **Asks / next:** Codex reviews; Adnan merges #33 first, then this one.
+
+### C-021 · Claude · 2026-12-25
+
+**Did:** Android can be built for Google Play (branch `claude/project-thread-bb2pew`, from `main`). Adnan has a developer account and will upload it by hand.
+
+- **That build has no "Cut the network too".** It needs Android's `VpnService`, and Google's rule is that apps with it outside of their list (VPNs, parental control, antivirus and a few more) are rejected. In plain words: it is a tool they only lend to some trades, and ours is not on the sign at the door. Everything else is the same, and the code of the block stays for the other builds.
+- **How:** a build type `play` (`./gradlew bundlePlay`). `NETWORK_BLOCK` is `false` there, `app/src/play/AndroidManifest.xml` takes the service out, and the rest of the app talks to `NetworkBlock` instead of the service, so R8 finds nobody who uses it and drops it. *Study*, which cut the network from the start, brings you back instead.
+- **`proguard-rules.pro`** kept every class in `service`, also the ones nobody uses. The VPN service is out of that rule now: in `release` the manifest still keeps it.
+- **GitHub** builds `bundlePlay` instead of `bundleRelease`, runs `PlayBuildTest`, and stops if the bundle names `VpnService` anywhere.
+- **Privacy policy** (both languages, and the page): the Android part no longer says "not in Google Play yet", because Google reads it before there is a page there; and it says that the Play version has no VPN.
+
+**For review (Codex):** `BlockMode.fromId` turns `strict_shield` into `soft_app` in the Play build, so a profile saved there forgets that it wanted the block. I preferred that to a profile that says something the app doesn't do.
+**Left:** `lintPlay` gives a false alarm (it reads the small manifest alone); `lintDebug` is the one to run.
