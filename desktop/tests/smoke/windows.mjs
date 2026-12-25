@@ -276,6 +276,9 @@ public static class Desk {
   public static void MoveTo(long hwnd, int x, int y) { SetWindowPos(new IntPtr(hwnd), IntPtr.Zero, x, y, 0, 0, 0x15); }
   /// "Somebody is here": a movement of zero pixels.
   public static void Stir() { mouse_event(1, 0, 0, 0, IntPtr.Zero); }
+  [DllImport("shell32.dll")] static extern int SHQueryUserNotificationState(out int state);
+  /// What the app asks before it disturbs: 5 is "go on", 6 the quiet first hour of a new person.
+  public static int Mood() { int state; return SHQueryUserNotificationState(out state) < 0 ? -1 : state; }
 }
 '@
 $do = @{
@@ -291,6 +294,7 @@ $do = @{
   moveTo = { param($q) [Desk]::MoveTo([long]$q.hwnd, $q.x, $q.y) }
   taskbar = { param($q) [Desk]::Taskbar([long]$q.hwnd, $q.down) }
   stir = { [Desk]::Stir() }
+  mood = { [Desk]::Mood() }
   children = { param($q) Get-CimInstance Win32_Process -Filter "ParentProcessId=$($q.pid) and Name='$($q.child)'" | ForEach-Object {
       @{ pid = $_.ProcessId; file = $_.ExecutablePath } } }
   path = { param($q) (Get-Process -Id $q.pid -ErrorAction SilentlyContinue).Path }
@@ -432,10 +436,11 @@ const TOLD = {
   set_autostart: ({ enabled }) => `${enabled}`,
   enforce_window_shield: ({ expectedProcess }) => expectedProcess,
   return_to_work: () => '',
+  is_user_busy: () => '',
   apply_os_shield: () => '',
   clear_os_shield: () => '',
 };
-const ANSWERS = ['show_toast', 'set_autostart', 'enforce_window_shield', 'return_to_work', 'apply_os_shield', 'clear_os_shield'];
+const ANSWERS = ['show_toast', 'set_autostart', 'enforce_window_shield', 'return_to_work', 'is_user_busy', 'apply_os_shield', 'clear_os_shield'];
 
 class Page {
   constructor(name, socket) {
@@ -1612,7 +1617,7 @@ async function distraction({ note, look, picture }) {
 }
 
 /** With the firm tone it comes to the middle of the screen. Afterwards it goes back to where it lives. */
-async function firmTone({ note, picture }) {
+async function firmTone({ note, look, picture }) {
   const tone = async (key, value) => {
     await go('navSettings');
     await app.main.press(say(key), say('toneLabel'));
@@ -1623,27 +1628,57 @@ async function firmTone({ note, picture }) {
   // Without animations it does not walk, and some of GitHub's computers come without them.
   const motion = (features) => app.main.send('Emulation.setEmulatedMedia', { features });
   await motion([{ name: 'prefers-reduced-motion', value: 'no-preference' }]);
-  await begin('Smoke test: the firm tone');
   await windows.front('work');
-  await counting();
   const home = await app.petWindow();
   // The pet and not its window, which also grows for the bubble.
   const stands = async () => onScreen(app.pet, await petMiddle());
   const from = await stands();
+  const came = (to) => Math.hypot(to.x - from.x, to.y - from.y) > 100;
   const lives = () => JSON.stringify(settings().petPosition ?? null);
   const lived = lives();
+  const goesHome = async () => {
+    const back = await until('the pet to go home', async () => {
+      const now = await app.petWindow();
+      return Math.abs(now.x - home.x) < 3 && Math.abs(now.y - home.y) < 3 && now;
+    }, 20_000);
+    await sleep(1000);
+    check(lives() === lived, `another place was saved as its home: ${lives()}, and it was ${lived}`);
+    return `its window went back to ${back.x},${back.y}`;
+  };
+
+  // Asked for with the button of the settings, it always comes. A setting changes while it is on its way:
+  // that lays the pet out again, and it could take the edge of the screen for its home.
+  const sounds = () => app.main.run((title) => switchOf(title).querySelector('input').click(), say('soundLabel'));
+  const asked = Date.now();
+  await app.main.press(say('toneTry'), say('toneLabel'));
+  await sounds();
+  await until('the pet to speak because it was asked to', bubble, 16_000);
+  const shown = await stands();
+  check(came(shown), `asked to come, it spoke from its place: ${shown.x},${shown.y}`);
+  const [changed, arrived] = ['sync_desktop_pet', 'fit_overlay_bubble'].map((command) => app.called(command, asked)?.at);
+  if (!(changed < arrived)) look('the setting did not change while the pet was on its way');
+  await picture('asked');
+  await answerPet(say('close'));
+  note(`asked to come, it went from ${from.x},${from.y} to ${shown.x},${shown.y} in ${((arrived - asked) / 1000).toFixed(1)} s, and ${await goesHome()}`);
+  await sounds();
+
+  // By itself it only comes if Windows says that this is a good moment. In a presentation, a game or the first
+  // hour of somebody new, as at GitHub, it speaks from its place.
+  await begin('Smoke test: the firm tone');
+  await windows.front('work');
+  await counting();
+  const since = Date.now();
   const said = await drift();
   const out = await stands();
-  check(Math.hypot(out.x - from.x, out.y - from.y) > 100, `it said it from its place: ${out.x},${out.y}`);
+  const quiet = await until('what Windows told the app about disturbing', () => {
+    const { answer } = app.calls.findLast((c) => c.command === 'is_user_busy' && c.at >= since) ?? {};
+    return answer !== undefined && { please: answer };
+  });
+  const mood = `Windows ${quiet.please ? 'asked for quiet' : 'had nothing against it'} (state ${await desk.one('mood')})`;
+  check(came(out) !== quiet.please, `${mood}, and it spoke from ${out.x},${out.y}; its place is ${from.x},${from.y}`);
   await picture('bubble');
   await answerPet(say('itIsWork'));
-  const back = await until('the pet to go home', async () => {
-    const now = await app.petWindow();
-    return Math.abs(now.x - home.x) < 3 && Math.abs(now.y - home.y) < 3 && now;
-  }, 20_000);
-  await sleep(1000);
-  check(lives() === lived, `another place was saved as its home: ${lives()}, and it was ${lived}`);
-  note(`it came from ${from.x},${from.y} to ${out.x},${out.y} to say "${said.words}", and its window went back to ${back.x},${back.y}`);
+  note(`${mood}: it said "${said.words}" from ${came(out) ? `${out.x},${out.y}` : 'its place'}, and ${await goesHome()}`);
   await motion([]);
   await tone('toneNormal', 'normal');
 }
