@@ -10,9 +10,8 @@
       <authenticode-sign description="pop_OUT" description-url="https://github.com/adnanbkz/pop_OUT" />
     </pe-file>
     <msi-file path="msi/pop_OUT_${version}_x64_en-US.msi" subject="pop_OUT">
-      <pe-file path="**/pop-out-windows.exe" product-name="pop_OUT" product-version="${version}">
-        <authenticode-verify />
-      </pe-file>
+      <!-- No authenticode-verify for the app inside: it only accepts certificates that Windows trusts, so
+           a try with the test one would always fail. check-packages.ps1 looks at that signature. -->
       <authenticode-sign description="pop_OUT" description-url="https://github.com/adnanbkz/pop_OUT" />
     </msi-file>
   </zip-file>

@@ -223,4 +223,5 @@ One more round on Linux, with each version, does not count: WebKitGTK itself clo
 **Not tried:** the requests to SignPath themselves. They need the account, which only exists if they accept the project. They ask for some reputation, and we have very little.
 **Checks:** desktop: typecheck, tests 348/348 (one new), build ✅ · extension: typecheck, tests 307/307, build ✅ · actionlint ✅ · the two SignPath files against their schema ✅ · the build in two halves and `check-packages.ps1`: on GitHub, in the pull request.
 **For review (Codex):** the conditions of the `signing` input in `release.yml`, and `check-packages.ps1`.
+**Codex's review, mended:** the second request also asked SignPath to verify the app inside the `.msi`, and that would have refused every try with the test certificate. `check-packages.ps1` does that check, and knows which certificate to expect.
 **Asks / next:** Adnan merges, sends the application, and follows the steps of that page if they accept.
