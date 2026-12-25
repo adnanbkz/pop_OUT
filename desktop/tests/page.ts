@@ -26,6 +26,7 @@ export class El {
   attributes: Record<string, string> = {};
   className = '';
   scrollTop = 0;
+  value = '';
   style: Record<string, any> = { setProperty: () => {} };
   tag: string;
   dataset = new Proxy({} as Record<string, string | undefined>, {
@@ -53,6 +54,9 @@ export class El {
   }
   setAttribute(name: string, value: string) {
     this.attributes[name] = value;
+  }
+  getAttribute(name: string): string | null {
+    return this.attributes[name] ?? null;
   }
   appendChild(child: El | Text) {
     child.parent?.children.splice(child.parent.children.indexOf(child), 1);
@@ -92,7 +96,18 @@ export class El {
   focus() {
     page.active = this;
   }
+  click() {
+    this.onclick?.({});
+  }
   addEventListener() {}
+  /** What is in it, or it itself, up the tree: `selector` is a list with commas, like the browser's. */
+  closest(selector: string): El | null {
+    return selector.split(',').some((one) => this.matches(one.trim())) ? this : (this.parent?.closest(selector) ?? null);
+  }
+  showModal() {}
+  close() {
+    this.onclose?.();
+  }
 }
 
 const page = { root: new El('html'), active: null as El | null, listeners: new Map<string, Array<(e: object) => void>>() };
@@ -110,6 +125,9 @@ const doc = {
     return page.active;
   },
   get documentElement() {
+    return page.root;
+  },
+  get body() {
     return page.root;
   },
 };
@@ -146,6 +164,7 @@ const usual: Answers = {
   launched_at_login: () => false,
   stayed_hidden: () => false,
   get_autostart: () => false,
+  list_running_apps: () => [],
   set_hotkeys: () => [],
   get_shield_status: () => noShield,
   apply_os_shield: ({ plan }) => ({ ok: true, cancelled: false, message: '', status: { ...noShield, osActive: true, domains: plan.domains, ips: plan.ips } }),
@@ -233,6 +252,8 @@ export async function openPage(t: TestContext, { now, state, session, answers = 
   return {
     app,
     ...session_,
+    /** Another file of this same start. */
+    part: (name: string) => import(`../src/ui/${name}.ts${start}`),
     /** Everything the page says inside `selector`. */
     text: (selector: string) => page.root.querySelector(selector)?.textContent ?? '',
     find: (selector: string) => page.root.querySelector(selector),
@@ -244,6 +265,12 @@ export async function openPage(t: TestContext, { now, state, session, answers = 
       await settle();
     },
     tell,
+    /** Something happens to the page, in what has that key: a press, say. */
+    async happens(type: string, key: string | null, detail: object = {}) {
+      const target = key === null ? page.root : page.root.querySelector(`[data-k="${key}"]`);
+      page.listeners.get(type)?.forEach((then) => then({ target, preventDefault() {}, stopImmediatePropagation() {}, ...detail }));
+      await settle();
+    },
     async look(hidden: boolean) {
       doc.hidden = hidden;
       page.listeners.get('visibilitychange')?.forEach((then) => then({}));

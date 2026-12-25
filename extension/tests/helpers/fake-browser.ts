@@ -30,6 +30,8 @@ function fakeEvent(): FakeEvent {
 export type OptionalApi = 'idle' | 'notifications' | 'windows' | 'commands';
 
 export interface BootOptions {
+  /** Firefox and not Chrome, where they are not the same. */
+  firefox?: boolean;
   /** Remove these APIs, like Safari (idle, notifications) or Firefox for Android (windows). */
   missing?: OptionalApi[];
   /** Chrome won't ring an alarm sooner than 30 s after it was set. 0 = like an unpacked extension. */
@@ -52,7 +54,7 @@ const extensionDir = fileURLToPath(new URL('../../', import.meta.url));
  * letters are copied from the rest of the repository when it is built, so they are read from there.
  */
 export function ownFile(url: string): Buffer {
-  const path = url.replace(/^ext:\/\/\/?/, '');
+  const path = url.replace(/^(ext:\/\/|moz-extension:\/\/pop-out)\/?/, '');
   for (const [from, to] of Object.entries(COPIED as Record<string, string>)) {
     if (path === to || path.startsWith(`${to}/`)) return readFileSync(`${extensionDir}../${from}${path.slice(to.length)}`);
   }
@@ -114,6 +116,8 @@ export class FakeBrowser {
     /** Every pop-up drawn on a page, with the message it got and when. */
     injected: [] as (PopMessage & { tabId: number; at: number })[],
     notified: [] as string[],
+    /** The same ones, with everything they were asked with. */
+    notes: [] as object[],
     /** Messages sent to tabs that aren't a pop-up, e.g. the keyboard shortcut. */
     tabMessages: [] as { tabId: number; msg: unknown }[],
     idleIntervals: [] as number[],
@@ -237,7 +241,14 @@ export class FakeBrowser {
         onCommand: fakeEvent(),
       },
       notifications: {
-        create: (o: { message: string }) => void self.log.notified.push(o.message),
+        create: (o: { message: string }) => {
+          // What Firefox takes (toolkit/components/extensions/schemas/notifications.json). Anything else, and it
+          // refuses the whole call.
+          const odd = Object.keys(o).find((name) => !/^(type|iconUrl|appIconMaskUrl|title|message|contextMessage|priority|eventTime|buttons|imageUrl|items|progress|isClickable)$/.test(name));
+          if (opts.firefox && odd) throw new Error(`Type error for parameter options (Unexpected property "${odd}") for notifications.create.`);
+          self.log.notified.push(o.message);
+          self.log.notes.push(o);
+        },
       },
       action: {
         setBadgeText: async ({ text }: { text: string }) => {
@@ -249,7 +260,7 @@ export class FakeBrowser {
         onMessage: fakeEvent(),
         onStartup: fakeEvent(),
         onInstalled: fakeEvent(),
-        getURL: (p: string) => `ext://${p}`,
+        getURL: (p: string) => (opts.firefox ? `moz-extension://pop-out/${p}` : `ext://${p}`),
         openOptionsPage: async () => {
           self.log.optionsOpened += 1;
         },

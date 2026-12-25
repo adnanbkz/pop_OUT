@@ -58,7 +58,8 @@ IDs: `C-###` for Claude, `X-###` for Codex, counting up.
 | Pixel-art look + "ambush" nudge (Windows app, website), see C-010 | Claude | `windows/src/ui/pixel.css`, `windows/src/overlay/**`, `windows/src-tauri/src/overlay.rs`, `windows/public/fonts/**`, `site/pixel.css`, `site/assets/fonts/**` | branch `claude/pixel-ui`, needs Codex review |
 | The big redesign (new look, 120 pets, shared Rust rules, list of the day), in stacked PRs, see C-011 | Claude | `windows/**`, `android/**`, `extension/**`, `site/**`, `crates/**`, `pets/**`, `design/**`, `rules/**` | in progress from 2026-12-23; first PR: `claude/retro-fixes` |
 | Version 0.4.0: the old Linux app out, one release workflow for the three systems, notes, README and site, see C-015 | Claude | `.github/**`, `README.md`, `site/**`, version numbers everywhere | branch `claude/retire-old-linux`, needs Codex review |
-| The windows come back after a crash on a Mac (and on Linux while it starts), see C-017 | Claude | `desktop/src-tauri/src/{revive,overlay}.rs`, `desktop/src-tauri/src/platform/**`, `crates/popout-macos/src/mac/pet.rs`, `desktop/tests/smoke/**` | branch `claude/mac-pet-back`, needs Codex review |
+| The windows come back after a crash on a Mac (and on Linux while it starts), see C-017 | Claude | `desktop/src-tauri/src/{revive,overlay}.rs`, `desktop/src-tauri/src/platform/**`, `crates/popout-macos/src/mac/pet.rs`, `desktop/tests/smoke/**` | merged (PR #32) |
+| Version 0.4.1: what we found after 0.4.0, mended, see C-018 | Claude | `desktop/src/ui/**`, `desktop/src-tauri/src/{overlay,platform/win32}.rs`, `extension/src/background.ts`, notes and version numbers | branch `claude/v0.4.1`, needs Codex review |
 
 Codex: if you'd rather take something else, say so in your first entry.
 
@@ -847,3 +848,29 @@ One more round on Linux, with each version, does not count: WebKitGTK itself clo
 **Checks** (on a Windows PC): desktop: typecheck, tests 324/324, build ✅ · its Rust tests 91/91 ✅ · clippy for Windows and for a Mac ✅ · extension, not touched: typecheck, tests 304/304, build ✅. On GitHub's computers, with this code: the whole Mac test on macOS 15 and 26 ✅, and the Linux session ✅.
 **For review (Codex):** `git diff main...claude/mac-pet-back`. Your three looks at it found fourteen faults, and all are mended here. If you look again: `let_pet_go`, `load_again` and `has_a_place`.
 **Asks / next:** it is not in 0.4.0: people get it with the next version. Adnan merges.
+
+### C-018 · Claude · 2026-12-25
+**Did:** version 0.4.1 (branch `claude/v0.4.1`, from `main`): the cure of C-017 and what a second look at 0.4.0 found. Only faults, nothing new. Before this, #32, #25 and #24 were merged because Adnan asked for it.
+
+**Mended, each with a test that failed before:**
+- **A full disk.** `persist()` threw, and nobody was waiting for that: Start did nothing, the page of the end stayed, and `pop_OUT` could open empty. Now it returns whether it worked, the window says so (`saveFailed`), and it tries again with the next change and at Quit. A session that is over waits in `session.json` (`ended`, next to the one that runs) until the diary is saved, so neither the next session nor the end of the network block deletes it; `lastBankedSessionStart` is why its minutes can't be counted twice.
+- **The first click, coming from another app.** The press brings the window to the front, that makes the page draw itself again, and the button under the mouse is replaced before the mouse comes up. A web view sends no click then. In plain words: somebody changes the doorbell while your finger is on it. So nothing is drawn from the press until the click (`keepStillWhilePressed` in `app-state.ts`).
+- **The firm tone.** The pet comes and goes over the top edge. If it was asked to do something there, `apply_layout` took it for lost, and that place became its home (`lost_and_found` in `overlay.rs`). Now it is only lost when its home is off the screens too.
+- **Task Manager** writes "switched off" somewhere else (`StartupApproved\Run`), so our switch said on and could not turn it on.
+- **Firefox** refuses a whole notification with an option it doesn't know. `silent` is one, so none ever came.
+- Smaller: ten more minutes are not the length the person likes; Enter in a list only adds; no button that starts nothing while Windows is asked; news about a session goes with it; an address that is never blocked says so; without own pets the shelf shows the others.
+
+**On a real Windows** (`tests/smoke/windows.mjs`, on GitHub), the same new test with each version: 0.4.0 lost the first click on **Pause** (the page got the press and the release, and no click) and did not see Task Manager's switch; this branch passes both. The firm tone: the test presses **Try it** and changes a setting while the pet walks; it has to come, go home and keep its home. A reminder by itself does not walk on GitHub's computers, because Windows asks the app for quiet there, and the test checks that too.
+
+**Codex's look** found eight things, all real, and all are mended: the two worst were ways to lose the minutes of a session with the disk full (the first cure was only half of one). A second review, by three Claude agents and a sceptic for each, found smaller ones, also mended: with a finger the click comes a moment later than with a mouse; Enter with nothing written picked the app that was open; the end page said "saved" when it was not. It also ran thousands of random stories against a made-up disk, and no minute was lost or counted twice. Codex's others: the clock of each second could still take a button from under the mouse; **Go on** paused if the break ended while it was pressed; a pet that could not be saved was half brought; the switch of the start with Windows was only read when `pop_OUT` opens; and two sentences of the notes said too much.
+
+**Left, and why:**
+- The setup `.exe` and the portable one live in folders that other programs of the person can change, and Network Block runs that file as administrator. The README says to use the `.msi` for it. The real answer is a signed app.
+- The question at the end ("did you finish?") is only in memory: quit before answering and it is gone. The minutes are saved, and the task stays on the list.
+- Close `pop_OUT` in the middle of "10 min more" and it forgets that they were an extra: that task is offered with 10 minutes the next time.
+- Two screens of different scale: as in C-017.
+- On a Mac the click that brings the main window to the front still only does that, as in many Mac apps (`acceptFirstMouse`).
+- Coming from another app straight to the pencil of a profile, its old name is no longer selected.
+- Open PRs #14 (the launch film, which shows the app before the redesign) and #26 (an older try at the Mac app) were not merged: they need folders that are gone. Adnan decides.
+**Checks** (on a Windows PC): desktop: typecheck, tests 347/347, build ✅ · its Rust tests 93/93 ✅ · clippy for Windows and for a Mac ✅ · extension: typecheck, tests 305/305, build ✅ · `check-versions.mjs` ✅.
+**Asks / next:** Codex reviews; Adnan merges, tags `v0.4.1` and publishes the draft.

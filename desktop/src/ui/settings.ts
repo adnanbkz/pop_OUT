@@ -172,7 +172,7 @@ async function setIdle(minutes: number): Promise<void> {
 }
 
 /** What somebody wrote and then removed must not stay in the backup copy. */
-const forgetting = async () => void (await persistForgetting());
+const forgetting = () => persistForgetting();
 
 /** The person's own kind words; the pet says these instead of its own. */
 function ownWords(): void {

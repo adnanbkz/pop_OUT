@@ -41,9 +41,9 @@ import { isRtl, type Key } from '../shared/i18n.ts';
 import { withCurrentPets } from '../shared/pets.ts';
 import { fitPixels } from '../shared/pixel.ts';
 import { blockModeHere, can, onMac, setPlatform, type PlatformInfo } from '../shared/platform.ts';
-import { forgetSavePending, loadActiveSession, loadPersistedState } from '../shared/storage.ts';
+import { endedInFile, loadActiveSession, loadPersistedState } from '../shared/storage.ts';
 import type { Session } from '../shared/types.ts';
-import { app, draw, drawWith, lang, persist, persistForgetting, resolvedTheme, running, say, setPetBook, tr, type View } from './app-state.ts';
+import { app, draw, drawTop, drawWith, keepStillWhilePressed, lang, mustStay, persist, persistForgetting, resolvedTheme, running, saveOwed, say, setPetBook, tr, type View } from './app-state.ts';
 import { clearToasts, holdPets, nudgeInWindow, sendPetAgain, speak, syncPet, whenNudgeChanges } from './bubbles.ts';
 import { cannotStart } from './cannot-start.ts';
 import { $, button, h, icon, iconButton, ignoreSecondClicks, swap, type IconName } from './dom.ts';
@@ -57,6 +57,7 @@ import {
   bankSession,
   check,
   forgetOldTasks,
+  isAboutSession,
   playAmbient,
   saveCheckpoint,
   syncTray,
@@ -83,6 +84,16 @@ const TABS: Array<{ view: View; icon: IconName; key: Key }> = [
 function open(view: View): void {
   app.view = view;
   draw();
+  void readAutostart();
+}
+
+/** Task Manager can switch it too. Asked when somebody is about to look at our switch. */
+async function readAutostart(): Promise<void> {
+  if (app.view !== 'settings' || !isTauriEnv() || !can().autostart) return;
+  const on = await getAutostart();
+  if (on === app.state.settings.launchAtStartup) return;
+  app.state.settings.launchAtStartup = on;
+  draw('settings');
 }
 
 async function setCompact(on: boolean): Promise<void> {
@@ -166,7 +177,7 @@ function shieldStrip(): HTMLElement | null {
 function noticeStrip(): HTMLElement | null {
   const { notice } = app;
   // What it said about the session is old news once the session is over.
-  if (!notice || (!running() && notice.key.startsWith('sessionRestored'))) return null;
+  if (!notice || (!running() && isAboutSession(notice))) return null;
   const { action } = notice;
   return h(
     'section.strip',
@@ -238,6 +249,7 @@ function onAttention(): void {
 
 function listen(): void {
   ignoreSecondClicks();
+  keepStillWhilePressed();
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) {
       void forgetOldTasks();
@@ -246,7 +258,10 @@ function listen(): void {
     onAttention();
   });
   window.addEventListener('blur', onAttention);
-  window.addEventListener('focus', onAttention);
+  window.addEventListener('focus', () => {
+    onAttention();
+    void readAutostart();
+  });
   document.addEventListener('keydown', (e) => {
     if (!(e.ctrlKey || (onMac() && e.metaKey)) || e.altKey) return;
     if (e.key >= '1' && e.key <= '5') {
@@ -279,7 +294,7 @@ const savePosition = debounce(() => persist(), 500);
 
 /** Settings says it too, so it does not take the place of what the person has to know about their own data. */
 function sayPetFailed(): void {
-  if (!['stateReset', 'stateRestored', 'forgetSaveFailed'].includes(app.notice?.key ?? '')) app.notice = { key: 'petFailed' };
+  if (!mustStay(app.notice)) app.notice = { key: 'petFailed' };
 }
 
 /** What can be done here, as the system says it now. */
@@ -325,8 +340,8 @@ async function listenToSystem(): Promise<void> {
     // A failed save must not stop the rest: the app quits anyway if exitReady() is late.
     await savePosition.flush()?.catch(() => {});
     await bankMinutes();
-    // A deletion that could not be saved: one more try, or the next start would load it again.
-    if (forgetSavePending()) await persist().catch(() => {});
+    // One more try for what could not be saved: a deletion, for one, would be loaded again at the next start.
+    if (saveOwed()) await persist();
     // A nudge notification can name a page: none stays behind in the system's list.
     await clearToasts();
     await exitReady();
@@ -350,14 +365,17 @@ async function scrubOldHistory(): Promise<void> {
 
 /** The session the last run left behind (a crash, a restart, an update, Quit). */
 async function pickUpSession(): Promise<void> {
-  const left = restoreSession(await loadActiveSession(), Date.now(), app.state.lastBankedSessionStart);
+  const saved = await loadActiveSession();
+  const last = app.state.lastBankedSessionStart;
+  const left = restoreSession(saved, Date.now(), last);
+  if (left.session) app.session = left.session;
+  for (const { session, completed } of endedInFile(saved, last)) await bankSession(session, completed, session.lastTick);
   if (left.bank) {
     // Only what reaches the diary: minutes from before "Delete my diary" never do.
     const min = Math.floor(focusForHistoryMs(left.bank) / 60_000);
     await bankSession(left.bank, false, left.bank.lastTick);
     if (min >= 1) app.notice ??= { key: 'sessionBanked', vars: { min } };
   } else if (left.session) {
-    app.session = left.session;
     app.notice ??= { key: 'sessionRestored' };
   } else if (left.discard) {
     // Already counted, finished or not a session: the task and detours in it must not stay on disk.
@@ -414,7 +432,7 @@ async function init(): Promise<void> {
   form.goalMin = state.lastGoalMin || 25;
 
   whenNudgeChanges(() => {
-    drawFrame();
+    drawTop();
     onAttention();
     syncTray(true);
   });

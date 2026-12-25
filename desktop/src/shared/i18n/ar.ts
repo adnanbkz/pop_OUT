@@ -143,6 +143,7 @@ export const ar: Record<Key, string> = {
   bringCopy: 'نسخ الطلب',
   bringCopied: 'تم النسخ',
   bringNotCopied: 'لم يسمح Windows بالنسخ. حاول مرة أخرى.',
+  bringNotSaved: 'تعذر حفظ رفيقك. تأكد من وجود مساحة على القرص ثم حاول مجددًا.',
   bringNotCopiedAny: 'تعذّر النسخ. حاول مرة أخرى.',
   bringStep2: '2. اختر الصورة',
   bringPicture: 'اختيار الصورة',
@@ -311,6 +312,7 @@ export const ar: Record<Key, string> = {
 
   stateRestored: 'كانت بياناتك المحفوظة تالفة. فتحتُ آخر نسخة سليمة.',
   stateReset: 'تعذرت قراءة بياناتك المحفوظة، فنبدأ من جديد. الملف التالف ما زال في مجلد البيانات.',
+  saveFailed: 'تعذر حفظ التغييرات الأخيرة. تأكد من وجود مساحة على القرص. سأحاول مجددًا من تلقاء نفسي.',
   forgetSaveFailed: 'تعذر الحذف من القرص. سأحاول مجددًا من تلقاء نفسي.',
   sessionRestored: 'جلستك مستمرة من حيث كانت. لا يُحسب الوقت الذي كان فيه pop_OUT مغلقًا.',
   sessionRestoredBlock: 'جلستك مستمرة من حيث كانت. سيطلب Windows الإذن لحظر الشبكة من جديد.',

@@ -143,6 +143,7 @@ export const fr: Record<Key, string> = {
   bringCopy: 'Copier la demande',
   bringCopied: 'Copié',
   bringNotCopied: 'Windows a refusé la copie. Réessaie.',
+  bringNotSaved: 'Je n’ai pas pu enregistrer ton compagnon. Vérifie qu’il reste de la place sur le disque, puis réessaie.',
   bringNotCopiedAny: 'La copie n’a pas marché. Réessaie.',
   bringStep2: '2. Choisis le dessin',
   bringPicture: 'Choisir le dessin',
@@ -311,6 +312,7 @@ export const fr: Record<Key, string> = {
 
   stateRestored: 'Tes données étaient abîmées. J’ai ouvert la dernière bonne copie.',
   stateReset: 'Je n’ai pas pu lire tes données, alors on repart de zéro. Le fichier abîmé est toujours dans le dossier de données.',
+  saveFailed: 'Je n’ai pas pu enregistrer les derniers changements. Vérifie qu’il reste de la place sur le disque. Je réessaierai de moi-même.',
   forgetSaveFailed: 'Je n’ai pas pu l’effacer du disque. Je réessaierai de moi-même.',
   sessionRestored: 'Ta session reprend où elle en était. Le temps avec pop_OUT fermé ne compte pas.',
   sessionRestoredBlock: 'Ta session reprend où elle en était. Pour bloquer à nouveau le réseau, Windows va demander ton accord.',

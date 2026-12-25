@@ -143,6 +143,7 @@ export const es: Record<Key, string> = {
   bringCopy: 'Copiar el encargo',
   bringCopied: 'Copiado',
   bringNotCopied: 'Windows no me ha dejado copiarlo. Prueba otra vez.',
+  bringNotSaved: 'No he podido guardar tu mascota. Mira si queda sitio en el disco y vuelve a intentarlo.',
   bringNotCopiedAny: 'No se ha podido copiar. Prueba otra vez.',
   bringStep2: '2. Elige el dibujo',
   bringPicture: 'Elegir dibujo',
@@ -311,6 +312,7 @@ export const es: Record<Key, string> = {
 
   stateRestored: 'Tus datos guardados estaban dañados. He abierto la última copia buena.',
   stateReset: 'No he podido leer tus datos guardados, así que empezamos de cero. El archivo dañado sigue en la carpeta de datos.',
+  saveFailed: 'No he podido guardar los últimos cambios. Mira si queda sitio en el disco. Lo volveré a intentar por mi cuenta.',
   forgetSaveFailed: 'No he podido borrarlo del disco. Lo volveré a intentar por mi cuenta.',
   sessionRestored: 'Tu sesión sigue donde estaba. El tiempo con pop_OUT cerrado no cuenta.',
   sessionRestoredBlock: 'Tu sesión sigue donde estaba. Para volver a bloquear la red, Windows te va a pedir permiso.',

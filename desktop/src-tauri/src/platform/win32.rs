@@ -69,6 +69,10 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
 
 const RUN_SUBKEY: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\Run";
 const RUN_VALUE_NAME: &str = "pop_OUT";
+/// Where Task Manager and the settings of Windows write down that somebody switched an app off there. They
+/// leave the other value as it was.
+const RUN_APPROVED_SUBKEY: &str =
+    "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run";
 
 static EVENT_TX: OnceLock<mpsc::Sender<ActiveWindowInfo>> = OnceLock::new();
 /// The last window the user was working in, and its process: Windows gives the number of a closed
@@ -900,6 +904,51 @@ pub fn list_running_apps() -> Vec<RunningAppInfo> {
     list
 }
 
+/// Twelve bytes, and an odd first one means off.
+fn says_off(approved: &[u8]) -> bool {
+    approved.first().is_some_and(|first| first & 1 == 1)
+}
+
+fn switched_off_in_windows() -> bool {
+    let subkey = to_wide_null(RUN_APPROVED_SUBKEY);
+    let val_name = to_wide_null(RUN_VALUE_NAME);
+    let mut value = [0u8; 64];
+    let mut size = value.len() as u32;
+    unsafe {
+        let mut hkey: HKEY = null_mut();
+        if RegOpenKeyExW(HKEY_CURRENT_USER, subkey.as_ptr(), 0, KEY_QUERY_VALUE, &mut hkey)
+            != ERROR_SUCCESS
+        {
+            return false;
+        }
+        let read = RegQueryValueExW(
+            hkey,
+            val_name.as_ptr(),
+            null(),
+            null_mut(),
+            value.as_mut_ptr(),
+            &mut size,
+        );
+        RegCloseKey(hkey);
+        read == ERROR_SUCCESS && says_off(&value[..(size as usize).min(value.len())])
+    }
+}
+
+/// The person wants it on again, here: what they said there no longer counts.
+fn forget_switched_off() {
+    let subkey = to_wide_null(RUN_APPROVED_SUBKEY);
+    let val_name = to_wide_null(RUN_VALUE_NAME);
+    unsafe {
+        let mut hkey: HKEY = null_mut();
+        if RegOpenKeyExW(HKEY_CURRENT_USER, subkey.as_ptr(), 0, KEY_SET_VALUE, &mut hkey)
+            == ERROR_SUCCESS
+        {
+            let _ = RegDeleteValueW(hkey, val_name.as_ptr());
+            RegCloseKey(hkey);
+        }
+    }
+}
+
 pub fn get_autostart() -> bool {
     let subkey = to_wide_null(RUN_SUBKEY);
     let val_name = to_wide_null(RUN_VALUE_NAME);
@@ -926,7 +975,7 @@ pub fn get_autostart() -> bool {
             &mut size,
         );
         RegCloseKey(hkey);
-        q == ERROR_SUCCESS && size > 0
+        q == ERROR_SUCCESS && size > 0 && !switched_off_in_windows()
     }
 }
 
@@ -975,6 +1024,7 @@ pub fn set_autostart(enabled: bool) -> bool {
                     wide.as_ptr() as *const u8,
                     byte_len,
                 );
+                forget_switched_off();
             }
         } else {
             let _ = RegDeleteValueW(hkey, val_name.as_ptr());
@@ -982,5 +1032,18 @@ pub fn set_autostart(enabled: bool) -> bool {
 
         RegCloseKey(hkey);
         get_autostart()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn windows_says_that_an_app_is_switched_off_with_an_odd_first_byte() {
+        assert!(says_off(&[3, 0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8]));
+        assert!(!says_off(&[2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]));
+        assert!(!says_off(&[6, 0]));
+        assert!(!says_off(&[]), "nobody ever touched it there");
     }
 }

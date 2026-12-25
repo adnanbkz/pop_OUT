@@ -44,7 +44,7 @@ import { can, isManual } from '../shared/platform.ts';
 import { setAmbientSound, stopAmbient } from '../shared/sound.ts';
 import { saveActiveSession } from '../shared/storage.ts';
 import type { ActiveWindow, Session } from '../shared/types.ts';
-import { app, draw, lang, persist, persistForgetting, running, say, settingsHere, tr } from './app-state.ts';
+import { app, draw, lang, persist, persistForgetting, running, say, settingsHere, tr, type Notice } from './app-state.ts';
 import {
   answerNudge,
   closeAnyBubble,
@@ -80,7 +80,7 @@ let lastSaveAt = 0;
 /** Null clears it. Notes whether the network block is on: the next launch turns it on only if it was. */
 export function writeSession(session: Session | null): Promise<void> {
   lastSaveAt = Date.now();
-  return saveActiveSession(session, app.shield.osActive);
+  return saveActiveSession(session, app.shield.osActive, app.unsaved);
 }
 
 /** So a crash, a reboot or an update can resume the session. */
@@ -95,6 +95,9 @@ export async function bankMinutes(at = Date.now()): Promise<void> {
   await writeSession(app.session);
 }
 
+/** When the last "ten minutes more" began. Its length is not the one to offer the next time. */
+let extraStart = 0;
+
 /** Add an ended session to the diary and to its task, and clear its file. */
 export async function bankSession(s: Session, completed: boolean, at: number): Promise<void> {
   const { state } = app;
@@ -103,14 +106,16 @@ export async function bankSession(s: Session, completed: boolean, at: number): P
   if (s.taskId) {
     const day = localDateKey(at);
     const [all, today] = [focusForHistoryMs(s, completed), focusOnDayMs(s, completed, day)];
-    const tasks = creditTask(state.tasks ?? [], s.taskId, all, s.presetId, s.goalMin, day, today);
+    const usual = s.startedAt === extraStart ? state.tasks?.find((task) => task.id === s.taskId)?.goalMin : undefined;
+    const tasks = creditTask(state.tasks ?? [], s.taskId, all, s.presetId, usual ?? s.goalMin, day, today);
     // A profile deleted meanwhile must not come back on its task: its id holds its name.
     state.tasks = withoutMissingPresets({ ...state, tasks }, state.settings.presets).tasks;
   }
   // Saved together with the diary, so a crash before the file is cleared can't count it twice.
   state.lastBankedSessionStart = s.startedAt;
+  // Saving takes it out of the session's file. If that fails it stays there, as over, for the next start.
+  app.unsaved = [...app.unsaved, { session: s, completed }];
   await persist();
-  await writeSession(null);
   // The day that made room for this one must not stay in the backup copy.
   if (oldest && state.history[0]?.date !== oldest) await persistForgetting();
 }
@@ -267,7 +272,8 @@ export interface Start {
   goalMin: number;
 }
 
-export async function startSession({ task, presetId: wanted, goalMin }: Start): Promise<void> {
+/** `extra`: a few minutes more of what was being done, and not the length the person likes. */
+export async function startSession({ task, presetId: wanted, goalMin }: Start, extra = false): Promise<void> {
   // Not while a session runs or Windows is still being asked about the network block.
   if (shieldBusy() || running()) return;
   const now = Date.now();
@@ -279,9 +285,13 @@ export async function startSession({ task, presetId: wanted, goalMin }: Start): 
   const added = addTask(state.tasks ?? [], { id: newId(), text: task }, today());
   if (added) state.tasks = added.tasks;
   state.lastPresetId = presetId;
-  state.lastGoalMin = goalMin;
-  state.recentTasks = rememberTask(state.recentTasks, { task, presetId, goalMin });
+  if (extra) extraStart = now;
+  else {
+    state.lastGoalMin = goalMin;
+    state.recentTasks = rememberTask(state.recentTasks, { task, presetId, goalMin });
+  }
   app.ending = null;
+  if (app.notice && isAboutSession(app.notice)) app.notice = null;
   await (forgetting ? persistForgetting() : persist());
 
   const preset = state.settings.presets.find((p) => p.id === presetId);
@@ -301,7 +311,7 @@ export async function startSession({ task, presetId: wanted, goalMin }: Start): 
 async function startRecent(index: number): Promise<void> {
   const saved = app.state.recentTasks?.[index];
   const next = saved ? recentToStart(saved, app.state.settings.presets) : null;
-  if (!next || running()) return;
+  if (!next || running() || shieldBusy()) return;
   if (app.session) leave();
   await startSession(next);
 }
@@ -325,11 +335,13 @@ function afterPause(): void {
   syncTray(true);
 }
 
-export function togglePause(): void {
+/** `pause`: what the button said. The break may have ended on its own while it was pressed. */
+export function togglePause(pause?: boolean): void {
   const session = running();
   if (!session) return;
   const now = Date.now();
   const paused = session.status === 'paused';
+  if (pause === paused) return;
   app.session = paused ? resumeSession(session, now) : pauseSession(session, null, now, app.state.settings.idleMinutes);
   if (!paused) closeNudge();
   afterPause();
@@ -377,6 +389,9 @@ export async function profileChanged(): Promise<void> {
   void check(true);
   void narrowShield();
 }
+
+/** Said about a session: old news once it is over. */
+export const isAboutSession = (notice: Notice): boolean => /^(sessionRestored|back)/.test(notice.key);
 
 const BACK_TROUBLE = { same: 'backSameWindow', gone: 'backNoWindow', refused: 'backRefused' } as const;
 
@@ -432,7 +447,7 @@ export async function answerFinish(answer: 'yes' | 'almost' | 'later'): Promise<
     await persist();
   }
   leave();
-  if (answer === 'almost') await startSession({ task: session.task, presetId: session.presetId, goalMin: 10 });
+  if (answer === 'almost') await startSession({ task: session.task, presetId: session.presetId, goalMin: 10 }, true);
 }
 
 /** Back to the start: the page has nothing more to say about the last session. */
@@ -458,12 +473,10 @@ async function deleteDiary(): Promise<void> {
   state.history = [];
   state.recentTasks = [];
   state.tasks = forgetPast(state.tasks ?? []);
-  const session = running();
-  if (session) {
-    // It would add its minutes and detours from before when it ends.
-    app.session = forgetSessionHistory(session, state.settings, Date.now());
-    await writeSession(app.session);
-  }
+  app.unsaved = [];
+  // It would add its minutes and detours from before when it ends.
+  if (running()) app.session = forgetSessionHistory(running() as Session, state.settings, Date.now());
+  await writeSession(running());
   // No older copy (state.json.bak, a damaged file kept aside) may keep what was just deleted.
   await persistForgetting(true);
   refresh();

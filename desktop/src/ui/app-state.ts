@@ -4,7 +4,7 @@ import { petsFromBook, type PetBook } from '../../../pets/player.ts';
 import { fmtMinutes, t, type Key } from '../shared/i18n.ts';
 import { petFromStored } from '../shared/pets.ts';
 import { blockModeHere, can, wordsHere } from '../shared/platform.ts';
-import { forgetSavePending, savePersistedState, savePersistedStateForgetting } from '../shared/storage.ts';
+import { forgetSavePending, saveActiveSession, savePersistedState, savePersistedStateForgetting, type EndedSession } from '../shared/storage.ts';
 import type { ActiveWindow, PersistedState, Session, Settings, ShieldStatus, Theme } from '../shared/types.ts';
 
 export type View = 'home' | 'pets' | 'profiles' | 'diary' | 'settings';
@@ -37,6 +37,8 @@ export const app = {
   compact: false,
   /** Something to read above the views until it is closed. */
   notice: null as Notice | null,
+  /** Over, and not in the diary on the disk yet: they wait in the session's file for a save that works. */
+  unsaved: [] as EndedSession[],
   shield: {
     osActive: false,
     domainsCount: 0,
@@ -77,16 +79,66 @@ export function drawWith(view: Drawn, draw: () => void): void {
   drawers.set(view, draw);
 }
 
+/**
+ * Coming from another app, the press that brings the window to the front already changes what it says, and
+ * the web view sends no click to a button that is gone when the mouse comes up. So from the press until the
+ * click everything stays where it is, and what changed meanwhile is drawn right after.
+ */
+let pressed = false;
+let late: (() => void) | null = null;
+
+export const isPressed = (): boolean => pressed;
+
+/** Once per page. */
+export function keepStillWhilePressed(): void {
+  let lifted: number | undefined;
+  const release = () => {
+    clearTimeout(lifted);
+    if (!pressed) return;
+    pressed = false;
+    // With a mouse the click comes right after the button goes up, before this.
+    if (late) setTimeout(late, 0);
+    late = null;
+  };
+  document.addEventListener('pointerdown', (e) => {
+    release();
+    // Not a list of the system's own (`select`): it may keep the mouse for itself until it closes.
+    pressed = (e.target as Element | null)?.closest?.('button, label, input') != null;
+  }, true);
+  document.addEventListener('pointerup', (e) => {
+    // With a finger or a pen it comes a moment later, or never if they moved away.
+    if (e.pointerType === 'touch' || e.pointerType === 'pen') lifted = window.setTimeout(release, 100);
+    else release();
+  }, true);
+  document.addEventListener('click', release, true);
+  document.addEventListener('pointercancel', release, true);
+  // The button went up out of the window, and nobody said so.
+  window.addEventListener('blur', release);
+  document.addEventListener('pointermove', (e) => {
+    if (!e.buttons) release();
+  }, true);
+}
+
 export function draw(view: View = app.view): void {
+  if (pressed) {
+    late = draw;
+    return;
+  }
   drawers.get('frame')?.();
   // The small window has no views.
   if (view === app.view && !app.compact) drawers.get(view)?.();
   drawers.get('after')?.();
 }
 
+/** Only the bar and the strips. */
+export function drawTop(): void {
+  if (pressed) late ??= drawTop;
+  else drawers.get('frame')?.();
+}
+
 export function say(notice: Notice | null): void {
   app.notice = notice;
-  drawers.get('frame')?.();
+  drawTop();
 }
 
 // ---------- Look ----------
@@ -114,9 +166,39 @@ export function currentPet(): Pet {
 
 // ---------- Saving ----------
 
-export async function persist(): Promise<void> {
-  await savePersistedState(app.state);
-  hideForgetNoticeOnceSaved();
+/** What the person has to know about their own data. Nothing else takes its place. */
+const ABOUT_DATA: Key[] = ['stateReset', 'stateRestored', 'forgetSaveFailed'];
+export const mustStay = (notice: Notice | null): boolean => notice !== null && ABOUT_DATA.includes(notice.key);
+
+/** The last save did not work, and there is something to write down before quitting. */
+let owed = false;
+export const saveOwed = (): boolean => owed || forgetSavePending();
+
+/**
+ * Whether it worked. If not (disk full, the file held by another program), the window says so and goes on
+ * with what it has: the next save takes everything, and Quit tries again.
+ */
+export async function persist(): Promise<boolean> {
+  const ok = await saving(() => savePersistedState(app.state));
+  owed = !ok;
+  if (ok) hideNoticeOnceSaved();
+  else if (forgetSavePending()) say({ key: 'forgetSaveFailed' });
+  else if (!mustStay(app.notice)) say({ key: 'saveFailed' });
+  return ok;
+}
+
+/** Whether it worked. The sessions that waited for it leave their file, or go in it. */
+async function saving(save: () => Promise<void>): Promise<boolean> {
+  // One that ends while this is on its way is not in what is being saved.
+  const going = app.unsaved;
+  const ok = await save().then(
+    () => true,
+    () => false,
+  );
+  if (!going.length) return ok;
+  if (ok) app.unsaved = app.unsaved.filter((one) => !going.includes(one));
+  await saveActiveSession(running(), app.shield.osActive, app.unsaved);
+  return ok;
 }
 
 /**
@@ -128,17 +210,15 @@ export async function persist(): Promise<void> {
  * whether it worked.
  */
 export async function persistForgetting(dropDamagedCopies = false): Promise<boolean> {
-  try {
-    await savePersistedStateForgetting(app.state, dropDamagedCopies);
-  } catch {
-    say({ key: 'forgetSaveFailed' });
-    return false;
-  }
-  hideForgetNoticeOnceSaved();
-  return true;
+  const ok = await saving(() => savePersistedStateForgetting(app.state, dropDamagedCopies));
+  if (ok) {
+    owed = false;
+    hideNoticeOnceSaved();
+  } else say({ key: 'forgetSaveFailed' });
+  return ok;
 }
 
-function hideForgetNoticeOnceSaved(): void {
+function hideNoticeOnceSaved(): void {
   // While a deletion is not saved yet, every save is a forgetting one: this one may have done it.
-  if (app.notice?.key === 'forgetSaveFailed' && !forgetSavePending()) say(null);
+  if (app.notice?.key === 'saveFailed' || (app.notice?.key === 'forgetSaveFailed' && !forgetSavePending())) say(null);
 }

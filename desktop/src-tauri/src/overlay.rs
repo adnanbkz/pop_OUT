@@ -155,6 +155,25 @@ pub struct OverlayState {
 }
 
 impl OverlayState {
+    /// The pet was out of every screen and stands at `pos` now. Returns the place to save when that is its
+    /// new home.
+    fn lost_and_found(
+        &mut self,
+        pos: PetPosition,
+        compact: (u32, u32),
+        screens: &[(Rect, Rect)],
+    ) -> Option<PetPosition> {
+        // A nudge brings it in, and takes it out, over the top edge. It is not lost: it goes home afterwards.
+        let on_screen = |home| rescue_anchor(home, compact, screens).is_none();
+        if self.away_from_home && self.home_anchor.is_some_and(on_screen) {
+            return None;
+        }
+        self.home_anchor = Some(pos);
+        self.away_from_home = false;
+        self.door = None;
+        Some(pos)
+    }
+
     /// Keeps a bubble that nobody would hear yet, and returns its id. None when it can be shown now.
     pub fn keep_for_page(&mut self, payload: &Value) -> Option<u64> {
         if self.page_ready {
@@ -604,13 +623,9 @@ fn apply_layout(
             .unwrap_or_else(|| compute_default_anchor(work_area, compact_px, margin, &st.corner));
         let mut rescued = None;
         if let Some((pos, wa)) = rescue_anchor(anchor, compact_px, &screens) {
-            // Its old home is off-screen too, so the rescued spot becomes home.
             anchor = pos;
             work_area = wa;
-            st.home_anchor = Some(pos);
-            st.away_from_home = false;
-            st.door = None;
-            rescued = Some(pos);
+            rescued = st.lost_and_found(pos, compact_px, &screens);
         }
         st.anchor = Some(anchor);
         if st.home_anchor.is_none() {
@@ -707,7 +722,7 @@ pub fn sync_desktop_pet(
         })
     });
 
-    let expanded = {
+    let (expanded, on_its_way) = {
         let mut st = state_lock
             .lock()
             .map_err(|_| "overlay state poisoned".to_string())?;
@@ -718,10 +733,18 @@ pub fn sync_desktop_pet(
             st.anchor = saved_pos;
             st.home_anchor = saved_pos;
         }
-        st.expanded
+        let here = ExpandedLayout {
+            side: st.side,
+            vertical: st.vertical,
+        };
+        (st.expanded, st.bubble.walking.then_some(here))
     };
 
-    let layout = apply_layout(app, state_lock, expanded, false)?;
+    // On a walk only its face changes: the walk moves it, and lays it out at the end.
+    let layout = match on_its_way {
+        Some(here) => here,
+        None => apply_layout(app, state_lock, expanded, false)?,
+    };
     let mut payload = pet_state;
     if let Some(obj) = payload.as_object_mut() {
         obj.insert(
@@ -1424,6 +1447,36 @@ mod tests {
             rescue_anchor(PetPosition { x: 5000, y: 5000 }, compact, &[]),
             None
         );
+    }
+
+    #[test]
+    fn a_pet_that_is_out_for_a_nudge_keeps_its_home() {
+        let screen = Rect { x: 0, y: 0, width: 1920, height: 1080 };
+        let work = Rect { height: 1032, ..screen };
+        let (compact, screens) = ((104, 126), [(screen, work)]);
+        let home = PetPosition { x: 900, y: 700 };
+        // On its way back it goes up over the edge, as it came, and there it is asked to say something.
+        let over_the_edge = PetPosition { x: 1800, y: -120 };
+        let mut st = OverlayState {
+            home_anchor: Some(home),
+            away_from_home: true,
+            door: Some(over_the_edge),
+            ..OverlayState::default()
+        };
+        let (pos, _) = rescue_anchor(over_the_edge, compact, &screens).expect("out of the screen");
+        assert_eq!(st.lost_and_found(pos, compact, &screens), None, "nothing to save");
+        assert_eq!((st.home_anchor, st.away_from_home), (Some(home), true));
+        assert_eq!(st.door, Some(over_the_edge), "and it leaves the way it came");
+
+        // Its home was on a monitor that is gone: this is the new one.
+        st.home_anchor = Some(PetPosition { x: 5000, y: 5000 });
+        assert_eq!(st.lost_and_found(pos, compact, &screens), Some(pos));
+        assert_eq!((st.home_anchor, st.away_from_home, st.door), (Some(pos), false, None));
+
+        // At home when the monitor went: the same.
+        st.home_anchor = Some(home);
+        assert_eq!(st.lost_and_found(pos, compact, &screens), Some(pos));
+        assert_eq!(st.home_anchor, Some(pos));
     }
 
     #[test]
