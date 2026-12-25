@@ -54,6 +54,11 @@ jobs:
         working-directory: android
         run: ./gradlew testDebugUnitTest --stacktrace
 
+      # Google Play's build is without the network block (Android's VPN): see app/build.gradle.kts.
+      - name: Test what is different in the Google Play build
+        working-directory: android
+        run: ./gradlew testPlayUnitTest --tests '*PlayBuildTest' --stacktrace
+
       - name: Run Android Lint
         working-directory: android
         run: ./gradlew lintDebug --stacktrace
@@ -88,14 +93,24 @@ jobs:
           POPOUT_UPLOAD_STORE_PASSWORD: ${{ secrets.POPOUT_UPLOAD_STORE_PASSWORD }}
           POPOUT_UPLOAD_KEY_ALIAS: ${{ secrets.POPOUT_UPLOAD_KEY_ALIAS }}
           POPOUT_UPLOAD_KEY_PASSWORD: ${{ secrets.POPOUT_UPLOAD_KEY_PASSWORD }}
-        run: ./gradlew assembleRelease bundleRelease --stacktrace
+        run: ./gradlew assembleRelease bundlePlay --stacktrace
+
+      - name: Check that the Play bundle has no VPN service
+        run: |
+          mkdir -p "$RUNNER_TEMP/play"
+          unzip -q -o android/app/build/outputs/bundle/play/app-play.aab 'base/dex/*' 'base/manifest/*' -d "$RUNNER_TEMP/play"
+          test -s "$RUNNER_TEMP/play/base/dex/classes.dex"
+          if grep -r -a -q 'VpnService' "$RUNNER_TEMP/play"; then
+            echo "::error::The Google Play bundle still has the VPN service."
+            exit 1
+          fi
 
       - name: Verify release signatures
         if: env.POPOUT_SIGNED == 'true'
         run: |
           APKSIGNER="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner"
           "$APKSIGNER" verify --verbose android/app/build/outputs/apk/release/app-release.apk
-          jarsigner -verify android/app/build/outputs/bundle/release/app-release.aab | grep -q "jar verified."
+          jarsigner -verify android/app/build/outputs/bundle/play/app-play.aab | grep -q "jar verified."
 
       # Only signed builds are offered: a debug or unsigned APK can't be upgraded to the store
       # build later, and since backups are off, reinstalling would lose the user's data.
@@ -104,7 +119,7 @@ jobs:
         run: |
           mkdir -p android-dist
           cp android/app/build/outputs/apk/release/app-release.apk android-dist/pop_OUT-android.apk
-          cp android/app/build/outputs/bundle/release/app-release.aab android-dist/pop_OUT-android.aab
+          cp android/app/build/outputs/bundle/play/app-play.aab android-dist/pop_OUT-android.aab
           ls -lh android-dist
 
       - name: Upload signed release files

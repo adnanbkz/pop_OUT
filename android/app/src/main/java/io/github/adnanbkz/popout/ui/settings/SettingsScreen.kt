@@ -16,6 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import io.github.adnanbkz.popout.BuildConfig
 import io.github.adnanbkz.popout.core.LanguageResolver
 import io.github.adnanbkz.popout.core.SensitivePermission
 import io.github.adnanbkz.popout.core.Waits
@@ -68,7 +69,7 @@ fun SettingsScreen(settings: Settings, permissions: PermissionSnapshot, shield: 
             SwitchRow(tr("stillPet"), settings.calmPet, { on -> actions.change { it.copy(calmPet = on) } }, hint = tr("stillPetHint"))
             SwitchRow(tr("haptics"), settings.hapticsEnabled, { on -> actions.change { it.copy(hapticsEnabled = on) } }, hint = tr("hapticsHint"))
         }
-        Part(tr("permTitle")) { PermissionRows(permissions, actions) }
+        Part(tr("permTitle")) { PermissionRows(permissions, actions, network = BuildConfig.NETWORK_BLOCK) }
         Part(tr("privacyTitle"), hint = tr("privacyHint")) {
             Hint(tr("privacyKeeps"))
             PixelButton(tr("privacyRead"), actions::readPolicy, icon = PixelIcon.GLOBE, tiny = true)

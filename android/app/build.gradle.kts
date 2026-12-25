@@ -34,6 +34,9 @@ android {
         vectorDrawables {
             useSupportLibrary = true
         }
+
+        // "Cut the network too" needs Android's VPN; the Play build goes without it (see below).
+        buildConfigField("boolean", "NETWORK_BLOCK", "true")
     }
 
     signingConfigs {
@@ -61,6 +64,14 @@ android {
             )
             // Signed with the upload key when it is configured (see the top of this file).
             if (hasReleaseSigning) signingConfig = signingConfigs.getByName("release")
+        }
+        // The release for Google Play, without the network block: Play only accepts apps that use
+        // Android's VPN for the purposes of its list, and holding somebody to a task isn't there.
+        // src/play/AndroidManifest.xml takes the service out, and NETWORK_BLOCK the rest.
+        create("play") {
+            initWith(getByName("release"))
+            matchingFallbacks += "release"
+            buildConfigField("boolean", "NETWORK_BLOCK", "false")
         }
         debug {
             isMinifyEnabled = false

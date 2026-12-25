@@ -35,7 +35,7 @@ import io.github.adnanbkz.popout.core.PresetRules
 import io.github.adnanbkz.popout.core.SensitivePermission
 import io.github.adnanbkz.popout.model.FinishAnswer
 import io.github.adnanbkz.popout.service.AppRuntime
-import io.github.adnanbkz.popout.service.FocusShieldVpnService
+import io.github.adnanbkz.popout.service.NetworkBlock
 import io.github.adnanbkz.popout.service.PermissionSnapshot
 import io.github.adnanbkz.popout.service.PermissionsHelper
 import io.github.adnanbkz.popout.ui.diary.DiaryScreen
@@ -142,7 +142,7 @@ private fun Tabs(permissions: PermissionSnapshot, todayAsked: Int, actions: AppA
     val state by AppRuntime.state.collectAsStateWithLifecycle()
     val session by AppRuntime.session.collectAsStateWithLifecycle()
     val message by AppRuntime.message.collectAsStateWithLifecycle()
-    val shield by FocusShieldVpnService.status.collectAsStateWithLifecycle()
+    val shield by NetworkBlock.status.collectAsStateWithLifecycle()
     val today by rememberToday()
     val settings = state.settings
     val pets = remember(state.customPets) { AppRuntime.allPets(state) }

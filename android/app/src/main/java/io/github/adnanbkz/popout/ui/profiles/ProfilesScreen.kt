@@ -195,11 +195,15 @@ private fun Locks(preset: Preset, permissions: PermissionSnapshot, edit: ((Prese
     Part(tr("blockTitle")) {
         Chips(
             label = tr("blockTitle"),
-            options = listOf(
-                BlockMode.GENTLE to tr("blockNudge"),
-                BlockMode.SOFT_APP to tr("blockBack"),
-                BlockMode.STRICT_SHIELD to tr("blockCut")
-            ),
+            options = BlockMode.available.map { mode ->
+                mode to tr(
+                    when (mode) {
+                        BlockMode.GENTLE -> "blockNudge"
+                        BlockMode.SOFT_APP -> "blockBack"
+                        BlockMode.STRICT_SHIELD -> "blockCut"
+                    }
+                )
+            },
             chosen = preset.blockMode
         ) { mode ->
             edit { it.copy(blockMode = mode) }
