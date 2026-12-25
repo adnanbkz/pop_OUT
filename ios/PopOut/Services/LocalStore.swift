@@ -38,24 +38,29 @@ final class LocalStore {
     func load(systemLang: Lang) -> PersistedState {
         var state = stateFile.load { PersistedState(settings: .firstLaunch(systemLang: systemLang)) }
         state.settings = state.settings.adoptingSystemLanguage(systemLang)
-        removeUnusedPetPictures(keeping: state.customPets)
+        // The pets of a damaged copy may still need their pictures: they stay as long as it does.
+        if stateFile.backupURLs().isEmpty { removeUnusedPetPictures(keeping: state.customPets) }
         return state
     }
 
-    func save(_ state: PersistedState) {
+    /// Returns whether the state reached the disk (see StateFileStore).
+    func save(_ state: PersistedState) -> Bool {
         stateFile.save(state)
     }
 
     /// Deletes the copies kept aside when the data file was damaged (see StateFileStore).
     /// They hold the old stats, task names, profiles and pets, so every erase in the app
-    /// calls this: otherwise the erased data would stay on the phone until uninstall.
-    func removeDamagedCopies() {
+    /// calls this: otherwise the erased data would stay on the phone until uninstall. The
+    /// pictures that were only kept for them, and that none of `pets` uses, go too.
+    func removeDamagedCopies(keeping pets: [PetDescriptor]) {
+        guard !stateFile.backupURLs().isEmpty else { return }
         stateFile.removeBackups()
+        removeUnusedPetPictures(keeping: pets)
     }
 
     /// Deletes pet pictures that no saved pet uses. That happens when a pet's entry in the data
-    /// file was damaged and dropped, when the whole file was set aside, or when the app stopped
-    /// between saving a picture and saving the pet. Pets doesn't list such a picture, so the
+    /// file was damaged and dropped, when the copy of a damaged file is erased, or when the app
+    /// stopped between saving a picture and saving the pet. Pets doesn't list such a picture, so the
     /// user could never delete it.
     private func removeUnusedPetPictures(keeping pets: [PetDescriptor]) {
         let dir = baseDirectory.appendingPathComponent("custom_pets", isDirectory: true)

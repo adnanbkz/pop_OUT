@@ -286,4 +286,55 @@ class StorageTest {
             dir.deleteRecursively()
         }
     }
+
+    private fun damagedCopies(dir: File) =
+        dir.listFiles()!!.filter { it.name.startsWith("popout_state_v1.corrupt-") }.sortedBy { it.name }
+
+    @Test
+    fun aDamagedStateFileIsKeptAsideAndNotOverwritten() {
+        // It used to be the next save, right at that start on a phone that isn't in English, that
+        // wrote over the only copy of the tasks, the diary and the profiles.
+        val dir = Files.createTempDirectory("popout-damaged").toFile()
+        try {
+            val picture = petPicture(dir, "custom_eeee5555.png")
+            val damaged = StateCodec.encode(stateWithHistory()).dropLast(20)
+            File(dir, "popout_state_v1.json").writeText(damaged)
+
+            val store = LocalStore(dir)
+            assertTrue(store.load().stats.isEmpty())
+            assertTrue(store.save(StateCodec.defaultState()))
+            LocalStore(dir).load()
+
+            assertEquals(listOf(damaged), damagedCopies(dir).map { it.readText() })
+            assertTrue("its pets still have their pictures", picture.exists())
+
+            assertTrue(store.removeDamagedCopies())
+            assertTrue(damagedCopies(dir).isEmpty())
+            LocalStore(dir).load()
+            assertFalse("nothing points to it any more", picture.exists())
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun onlyAFewDamagedCopiesAreKeptAndNoLongerThanTheDiary() {
+        val dir = Files.createTempDirectory("popout-damaged-old").toFile()
+        try {
+            val now = System.currentTimeMillis()
+            for (i in 0 until 5) {
+                File(dir, "popout_state_v1.json").writeText("broken $i")
+                LocalStore(dir).load(nowMs = now + i)
+            }
+            assertEquals(listOf("broken 2", "broken 3", "broken 4"), damagedCopies(dir).map { it.readText() })
+
+            val day = 24 * 60 * 60_000L
+            LocalStore(dir).load(nowMs = now + (FocusHistory.HISTORY_DAYS - 1) * day)
+            assertEquals(3, damagedCopies(dir).size)
+            LocalStore(dir).load(nowMs = now + (FocusHistory.HISTORY_DAYS + 1) * day)
+            assertTrue(damagedCopies(dir).isEmpty())
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
 }

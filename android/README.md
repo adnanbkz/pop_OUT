@@ -35,7 +35,7 @@ A pixel pet that keeps you company with your tasks and comes to get you when you
 | Folder | What is in it |
 | --- | --- |
 | `core` | The rules, without Android: the session (`FocusEngine`), tasks of the day, days in a row, what may be locked, texts (`core/i18n`), pets (`core/pets`) and what they say (`core/voice`) |
-| `data` | What is saved (`LocalStore`, `StateCodec`: damaged data goes back to its default field by field) and pictures |
+| `data` | What is saved (`LocalStore`, `StateCodec`: damaged data goes back to its default field by field, and a file that can't be read at all is set aside) and pictures |
 | `service` | The session in the background, the floating pet, notifications, the network block |
 | `ui/kit` | The look: every box, button and letter is made of squares that are a whole number of screen pixels |
 | `ui/...` | One folder per screen |

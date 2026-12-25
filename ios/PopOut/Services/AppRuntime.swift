@@ -55,6 +55,8 @@ final class AppRuntime {
     private(set) var session = FocusSession()
     /// Everything else the screens need from the session.
     private(set) var sessionInfo = SessionInfo(FocusSession())
+    /// The last save didn't reach the disk (the iPhone is full). The next one tries again.
+    private(set) var saveFailed = false
     var notice: OverlayNotice?
     var selectedTab: AppTab = .focus
 
@@ -172,14 +174,15 @@ final class AppRuntime {
 
     func saveNow() {
         lastDiskFlushAt = now()
-        store.save(state)
+        let failed = !store.save(state)
+        if failed != saveFailed { saveFailed = failed }
     }
 
     /// Saves after the user erased something, and deletes the old copies of a damaged data
     /// file too, which still hold what was just erased.
     private func saveErasing() {
         saveNow()
-        store.removeDamagedCopies()
+        store.removeDamagedCopies(keeping: customPets)
     }
 
     func updateSettings(_ transform: (inout Settings) -> Void) {
@@ -333,7 +336,7 @@ final class AppRuntime {
     /// A running session keeps going and counts from now on (see SessionFlow).
     func resetStatistics() {
         send(.resetStatistics)
-        store.removeDamagedCopies()
+        store.removeDamagedCopies(keeping: customPets)
     }
 
     func startFocusSession(task: String, durationMin: Int) {

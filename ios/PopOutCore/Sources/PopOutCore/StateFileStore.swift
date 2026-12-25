@@ -30,10 +30,18 @@ public struct StateFileStore: Sendable {
         return fresh()
     }
 
-    public func save(_ state: PersistedState) {
-        guard let data = try? StateCodec.encode(state) else { return }
-        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        try? data.write(to: fileURL, options: [.atomic])
+    /// Returns whether the state reached the disk. It doesn't when the iPhone is full: the old file
+    /// is then still whole, and the app has to say that the new data isn't saved.
+    @discardableResult
+    public func save(_ state: PersistedState) -> Bool {
+        do {
+            let data = try StateCodec.encode(state)
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            try data.write(to: fileURL, options: [.atomic])
+            return true
+        } catch {
+            return false
+        }
     }
 
     /// Backups left by earlier failed loads, oldest first.

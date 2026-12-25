@@ -555,8 +555,28 @@ async function togglePause(): Promise<void> {
   await handleNow(paused ? { type: 'resume' } : { type: 'pause', minutes: null });
 }
 
+/**
+ * A session with no news for this long is from another day, not one to go on with. The desktop app
+ * says one hour, but it saves the session as it quits. Here nothing is written during a pause, so its
+ * last news can be hours old in a browser that was closed a minute ago.
+ */
+const OLD_SESSION_MS = 12 * 60 * 60_000;
+
+/** Ends a session left halfway days ago: its minutes go to the day they were worked on. */
+async function endOldSession(): Promise<void> {
+  const s = await getSession();
+  if (!s || s.done) return;
+  const lastNews = Math.max(s.startedAt, s.since, s.lastTick);
+  if (Date.now() - lastNews < OLD_SESSION_MS) return;
+  await record(s, lastNews);
+  await syncAlarms(null, null);
+  await saveSession(null);
+  await updateBadge(null);
+}
+
 /** Browser restarted: the time it was closed isn't focus, and old alarms may be gone. */
 async function startupNow(): Promise<void> {
+  await endOldSession();
   await dropOld(Date.now()); // "kept 14 days" must hold even if no session ended since
   // A finished session was only kept to ask "Did you finish it?". After a restart it has
   // served its purpose, so it's deleted instead of staying in storage indefinitely.

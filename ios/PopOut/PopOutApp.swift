@@ -136,6 +136,19 @@ private struct RootContainerView: View {
                     Label(I18n.t(lang, "nav_settings"), systemImage: "gearshape.fill")
                 }
         }
+        // Until a save works again: nothing on the screen may look saved when it isn't.
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if runtime.saveFailed {
+                Label(I18n.t(lang, "save_failed"), systemImage: "exclamationmark.triangle.fill")
+                    .scaledFont(13, weight: .semibold)
+                    .foregroundStyle(palette.danger)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 10)
+                    .background(palette.surfaceElevated)
+                    .accessibilityIdentifier("save-failed")
+            }
+        }
         .tint(palette.accent)
         .environment(\.palette, palette)
         .environment(\.appLang, lang)

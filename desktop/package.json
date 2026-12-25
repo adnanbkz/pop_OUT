@@ -5,6 +5,9 @@
   "description": "pop_OUT for the desktop: a local-only, event-driven focus companion for Windows, Linux and macOS, with a floating pet and 5 languages.",
   "license": "MIT",
   "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
     "build": "node build.mjs",
     "watch": "node build.mjs --watch",
