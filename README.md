@@ -134,6 +134,15 @@ Checks for every change, by folder:
 
 pop_OUT collects nothing. Read exactly what each app reads and saves on your device in [docs/PRIVACY.md](docs/PRIVACY.md).
 
+## Code signing policy
+
+The Windows packages aren't signed yet: we are asking [SignPath Foundation](https://signpath.org) to sign them. From the first signed version: free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+
+- Committers, reviewers and approvers: [adnanbkz](https://github.com/adnanbkz).
+- Privacy: this program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. See the [privacy policy](docs/PRIVACY.md).
+
+What gets signed, and how: [docs/CODE_SIGNING.md](docs/CODE_SIGNING.md).
+
 ## License
 
 [MIT](LICENSE)

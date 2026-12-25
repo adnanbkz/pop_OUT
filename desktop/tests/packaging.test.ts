@@ -206,6 +206,28 @@ test('release builds compile from scratch, never from a cache that another run w
   }
 });
 
+test('Windows packages are signed only for a release, and nothing unsigned slips into one', () => {
+  const windows = read('../../.github/workflows/windows-desktop.yml');
+  // The order is what keeps the signature whole: app, signature, installers, signature, check.
+  const steps = [
+    'npx tauri build --no-bundle -- --locked', 'artifact-configuration-slug: app', 'cp signed/app/',
+    'npx tauri bundle --no-binary-patching', 'artifact-configuration-slug: installers', 'cp signed/installers/nsis/',
+    'check-packages.ps1 -Signing', 'name: pop_OUT-windows-x64-installers',
+  ].map((step) => windows.indexOf(step));
+  assert.ok(steps[0] > 0);
+  assert.deepEqual(steps, [...steps].sort((a, b) => a - b));
+  // Whoever opens a pull request must not get anything signed: only a tag and a run by hand ask for it.
+  assert.match(windows, /signing:\n\s+type: string\n\s+default: ''/);
+  assert.match(release, /signing: \$\{\{ vars\.SIGNPATH_ORGANIZATION_ID != '' && \(github\.event_name == 'push' && 'release-signing' \|\| github\.event_name == 'workflow_dispatch' && 'test-signing'\) \|\| '' \}\}/);
+  // SignPath gets the token, so it is pinned like the others.
+  assert.equal(windows.match(/uses: signpath\/github-action-submit-signing-request@[0-9a-f]{40} /g)?.length, 2);
+  // The unsigned copies have the same names as the signed files.
+  const handed = [...windows.matchAll(/^ {10}name: (unsigned-\S+)$/gm)].map((match) => match[1]);
+  assert.deepEqual(handed, ['unsigned-app', 'unsigned-installers']);
+  const cleaned = release.indexOf('rm -rf artifacts/unsigned-*');
+  assert.ok(cleaned > 0 && cleaned < release.indexOf('find artifacts'));
+});
+
 test('version 0.3.0 had Linux packages for two kinds of processor, so an update has them too', () => {
   for (const runner of ['ubuntu-22.04', 'ubuntu-22.04-arm']) assert.match(workflow, new RegExp(`runner: ${runner}$`, 'm'));
   for (const [arch, deb, rpm] of [['amd64', 'amd64', 'x86_64'], ['aarch64', 'arm64', 'aarch64']]) {

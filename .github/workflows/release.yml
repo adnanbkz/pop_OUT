@@ -92,6 +92,13 @@ jobs:
     name: Windows
     needs: versions
     uses: ./.github/workflows/windows-desktop.yml
+    # Signed by SignPath once its settings are in the repository (docs/CODE_SIGNING.md); until then the
+    # packages come out unsigned, as always. A tag gets the real certificate and a run by hand the test
+    # one, which Windows doesn't trust. A pull request never signs.
+    with:
+      signing: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' && (github.event_name == 'push' && 'release-signing' || github.event_name == 'workflow_dispatch' && 'test-signing') || '' }}
+    secrets:
+      SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
 
   # Also on a pull request, so that a file that is missing or has another name is seen there and not on
   # the day of the release.
@@ -113,6 +120,8 @@ jobs:
           # The same as the tag: the first job compares them.
           version=$(node -p "require('./extension/package.json').version")
           mkdir release
+          # What was handed over to be signed. It has the same names as the signed files.
+          rm -rf artifacts/unsigned-*
           find artifacts -type f \( -name '*.zip' -o -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' -o -name '*.AppImage.sources.txt' -o -name '*.dmg' -o -name '*.msi' -o -name '*-setup.exe' \) -exec cp {} release/ \;
           cp artifacts/pop_OUT-windows-x64-installers/pop-out-windows.exe "release/pop_OUT_${version}_x64_portable.exe"
           # These and no others. The release notes, README.md and people's links count on the names.

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Second request: the two installers, with the signed app already inside. Paste it in SignPath as the
+     artifact configuration "installers". This copy is the one to review; SignPath doesn't read it from here. -->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <parameters>
+    <parameter name="version" required="true" />
+  </parameters>
+  <zip-file>
+    <pe-file path="nsis/pop_OUT_${version}_x64-setup.exe" product-name="pop_OUT" product-version="${version}">
+      <authenticode-sign description="pop_OUT" description-url="https://github.com/adnanbkz/pop_OUT" />
+    </pe-file>
+    <msi-file path="msi/pop_OUT_${version}_x64_en-US.msi" subject="pop_OUT">
+      <pe-file path="**/pop-out-windows.exe" product-name="pop_OUT" product-version="${version}">
+        <authenticode-verify />
+      </pe-file>
+      <authenticode-sign description="pop_OUT" description-url="https://github.com/adnanbkz/pop_OUT" />
+    </msi-file>
+  </zip-file>
+</artifact-configuration>
