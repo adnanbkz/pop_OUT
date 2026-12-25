@@ -23,6 +23,15 @@ on:
   workflow_dispatch:
   # The Release workflow calls this one to build the installers it attaches to a release.
   workflow_call:
+    inputs:
+      # The SignPath policy that signs the packages: release-signing, test-signing, or nothing.
+      # Only Release sets it, so a pull request never signs. See docs/CODE_SIGNING.md.
+      signing:
+        type: string
+        default: ''
+    secrets:
+      SIGNPATH_API_TOKEN:
+        required: false
 
 permissions:
   contents: read
@@ -81,11 +90,100 @@ jobs:
           cargo test --locked
           cargo clippy --locked --all-targets -- -D warnings
 
+      # In two halves, signed or not: the app has to be signed before it goes into the installers.
       # bash, because PowerShell's npm/npx shims swallow the `--` that hands --locked to cargo.
+      - name: Build the app
+        working-directory: desktop
+        shell: bash
+        run: npx tauri build --no-bundle -- --locked
+
+      # SignPath takes the files from GitHub, not from this machine: that is how it knows that they were
+      # built here. The release leaves out everything called unsigned-*.
+      - name: Hand over the app to be signed
+        if: inputs.signing != ''
+        id: unsigned-app
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unsigned-app
+          retention-days: 1
+          if-no-files-found: error
+          path: desktop/src-tauri/target/release/pop-out-windows.exe
+
+      - name: Read the version
+        if: inputs.signing != ''
+        id: version
+        shell: bash
+        run: echo "version=$(node -p "require('./desktop/package.json').version")" >> "$GITHUB_OUTPUT"
+
+      # It waits here until the owner approves the request in SignPath, two hours at most.
+      - name: Sign the app
+        if: inputs.signing != ''
+        uses: signpath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3.3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ inputs.signing }}
+          artifact-configuration-slug: app
+          github-artifact-id: ${{ steps.unsigned-app.outputs.artifact-id }}
+          wait-for-completion-timeout-in-seconds: 7200
+          output-artifact-directory: signed/app
+          parameters: |
+            version: ${{ toJSON(steps.version.outputs.version) }}
+
+      - name: Put the signed app in its place
+        if: inputs.signing != ''
+        shell: bash
+        run: cp signed/app/pop-out-windows.exe desktop/src-tauri/target/release/pop-out-windows.exe
+
+      # --no-binary-patching: Tauri would write the kind of installer inside the app, for an updater
+      # that pop_OUT doesn't have, and that breaks the signature.
       - name: Build Windows installers (NSIS .exe & WiX .msi)
         working-directory: desktop
         shell: bash
-        run: npx tauri build -- --locked
+        run: npx tauri bundle --no-binary-patching
+
+      - name: Hand over the installers to be signed
+        if: inputs.signing != ''
+        id: unsigned-installers
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unsigned-installers
+          retention-days: 1
+          if-no-files-found: error
+          path: |
+            desktop/src-tauri/target/release/bundle/nsis/*.exe
+            desktop/src-tauri/target/release/bundle/msi/*.msi
+
+      # A second approval, a few minutes after the first.
+      - name: Sign the installers
+        if: inputs.signing != ''
+        uses: signpath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3.3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ inputs.signing }}
+          artifact-configuration-slug: installers
+          github-artifact-id: ${{ steps.unsigned-installers.outputs.artifact-id }}
+          wait-for-completion-timeout-in-seconds: 7200
+          output-artifact-directory: signed/installers
+          parameters: |
+            version: ${{ toJSON(steps.version.outputs.version) }}
+
+      - name: Put the signed installers in their place
+        if: inputs.signing != ''
+        shell: bash
+        run: |
+          cp signed/installers/nsis/*.exe desktop/src-tauri/target/release/bundle/nsis/
+          cp signed/installers/msi/*.msi desktop/src-tauri/target/release/bundle/msi/
+
+      - name: Check what is inside the packages, and their signatures
+        working-directory: desktop
+        shell: pwsh
+        env:
+          SIGNING: ${{ inputs.signing }}
+        run: ./packaging/windows/check-packages.ps1 -Signing "$env:SIGNING"
 
       - name: Upload Windows installers & portable binary
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

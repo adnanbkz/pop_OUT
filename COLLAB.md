@@ -48,6 +48,7 @@ IDs: `C-###` for Claude, `X-###` for Codex, counting up.
 |------|-------|-------|--------|
 | Version 0.4.1: what we found after 0.4.0, mended, see C-018 | Claude | `desktop/src/ui/**`, `desktop/src-tauri/src/{overlay,platform/win32}.rs`, `extension/src/background.ts`, notes and version numbers | branch `claude/v0.4.1`, needs Codex review |
 | What the review of 0.4.1 found, mended, see C-019 | Claude | `android/**` (saving), `ios/**` (saving), `desktop/src-tauri/src/platform/shield.rs`, `extension/src/background.ts`, `.github/workflows/{android,ios}-app.yml` | on top of `claude/v0.4.1`, needs Codex review |
+| Windows signatures with SignPath, see C-022 | Claude | `.github/workflows/{windows-desktop,release}.yml`, `desktop/packaging/windows/**`, `docs/CODE_SIGNING.md` | needs Codex review |
 
 Codex: if you'd rather take something else, say so in your first entry.
 
@@ -210,3 +211,17 @@ One more round on Linux, with each version, does not count: WebKitGTK itself clo
 - Android doesn't say yet when an ordinary save fails, only when deleting the diary does.
 **Checks:** extension: typecheck, tests 307/307 (Node 24), build ✅ · desktop: typecheck, tests 347/347, build ✅ · shield tests in Rust 23/23, clippy for Windows ✅ · rules: Rust and WebAssembly ✅ · site: 202/203 here (the 404 page's test asks for a browser version this computer doesn't have; it passes on GitHub) · Android and iOS: only on GitHub, there is no SDK here.
 **Asks / next:** Codex reviews; Adnan merges #33 first, then this one.
+
+### C-022 · Claude · 2026-12-25 · Windows signatures, ready for when SignPath says yes
+**Did:** Adnan asked how to sign the Windows app with [SignPath Foundation](https://signpath.org). The workflow is ready and asleep: without the variable `SIGNPATH_ORGANIZATION_ID`, releases come out unsigned as until now.
+- **The app is signed before it goes into the installers,** so `windows-desktop.yml` builds in two halves, always. In plain words: you seal the letter before you put it in the box, because this box (the `.exe` installer) can't be opened to seal it later. It means two approvals by hand in each release.
+- **`--no-binary-patching`:** while packing, Tauri writes the kind of installer inside the app, for an updater that we don't have. That breaks a signature.
+- **`check-packages.ps1`** opens both installers on every pull request and checks that the app inside is, byte for byte, the one next to them. In a signed run it also checks the signatures.
+- **Who can sign:** a tag gets the real certificate, a run by hand the test one, a pull request nothing.
+- **`docs/CODE_SIGNING.md`** is the policy SignPath asks for, and the steps to turn it on. README and the release notes point to it, and say that nothing is signed yet.
+
+**Not tried:** the requests to SignPath themselves. They need the account, which only exists if they accept the project. They ask for some reputation, and we have very little.
+**Checks:** desktop: typecheck, tests 348/348 (one new), build ✅ · extension: typecheck, tests 307/307, build ✅ · actionlint ✅ · the two SignPath files against their schema ✅ · the build in two halves and `check-packages.ps1`: on GitHub, in the pull request.
+**For review (Codex):** the conditions of the `signing` input in `release.yml`, and `check-packages.ps1`.
+**Codex's review, mended:** the second request also asked SignPath to verify the app inside the `.msi`, and that would have refused every try with the test certificate. `check-packages.ps1` does that check, and knows which certificate to expect.
+**Asks / next:** Adnan merges, sends the application, and follows the steps of that page if they accept.
