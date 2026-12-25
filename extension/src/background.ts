@@ -9,8 +9,10 @@
 //   - "pause-reminder": 15 minutes into a pause without an end, once.
 // It updates the session and goes back to sleep. That is why it costs ~0% CPU.
 // The rules themselves live in shared/engine.ts.
+import { forgetHours, grow } from '../../pets/growth.ts';
 import type { Pet } from '../../pets/player.ts';
 import { linesOf, react, type Event } from './shared/brain';
+import { daysInARow } from './shared/diary';
 import {
   alarmPlan,
   bank,
@@ -32,16 +34,18 @@ import { ownBase64 } from './shared/files';
 import { presetLabel, t } from './shared/i18n';
 import { hostOf, isBrokenPattern, normalizePattern } from './shared/match';
 import { popMessage, type Offers } from './shared/message';
-import { getPet, renameClashingPets } from './shared/petstore';
+import { getPet, ourPets, renameClashingPets } from './shared/petstore';
 import { withSite } from './shared/presets';
 import { addSession, dayKey, minutesByDay, newInSession, worthCounting } from './shared/stats';
 import {
   dropOld,
+  getGrowth,
   getNote,
   getSession,
   getSettings,
   getTasks,
   getTotals,
+  saveGrowth,
   saveSession,
   saveSettings,
   saveTasks,
@@ -213,10 +217,20 @@ async function record(session: Session, now: number): Promise<void> {
       const isLeft = (await getSettings()).presets.some((p) => p.id === session.presetId);
       await saveTasks(isLeft ? tasks : forgetProfile(tasks, session.presetId));
     }
+    await growPet(focusedMs, now);
   } catch {
     // Storage full (imported pets can fill it): the diary misses a session, but the goal and Stop
     // must still work, so this never stops the session from being saved.
   }
+}
+
+/** The pet that was there grows with the session, and may evolve. The popup says so until it is read. */
+async function growPet(focusedMs: number, now: number): Promise<void> {
+  const { petId } = await getSettings();
+  if (focusedMs <= 0 || !(await ourPets()).some((p) => p.id === petId)) return;
+  const { growth, evolved } = grow(await getGrowth(), petId, focusedMs, daysInARow(await getTotals(), now));
+  await saveGrowth(growth);
+  if (evolved) await setNote('evolved', petId);
 }
 
 /** A session shorter than this isn't a finished one, whatever the task says. */
@@ -457,6 +471,7 @@ async function forgetDiary(): Promise<void> {
   // The words somebody wrote go first: once the minutes are gone, all of it is.
   await saveTasks(forgetPast(await getTasks()));
   await saveTotals(null);
+  await saveGrowth(forgetHours(await getGrowth()));
 }
 
 async function handleNow(cmd: Answer, sender: chrome.runtime.MessageSender = {}): Promise<void> {

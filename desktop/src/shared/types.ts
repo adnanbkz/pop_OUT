@@ -1,5 +1,6 @@
 // Shared data shapes of the desktop app. Everything is kept on this computer, in one folder of the
 // user (storage.rs says which on each system).
+import type { Growth } from '../../../pets/growth.ts';
 import type { Pet } from '../../../pets/player.ts';
 
 export type Lang = 'en' | 'zh' | 'es' | 'ar' | 'fr';
@@ -333,6 +334,8 @@ export interface PersistedState {
   recentTasks?: RecentTask[];
   /** The tasks of the day. */
   tasks?: Task[];
+  /** How far each pet has got: its hours with the person and its form (pets/growth.ts). */
+  growth?: Growth;
   /** The new pets were announced to someone who already had pop_OUT. */
   metMofle?: boolean;
   /** The one-time "I started with the computer, I'm in the tray" message was shown. */

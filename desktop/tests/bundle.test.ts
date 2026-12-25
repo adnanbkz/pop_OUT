@@ -47,6 +47,8 @@ test('the pictures the app needs are in the repository, and every pet has its ow
   assert.ok(book.pets.length >= 100, `${book.pets.length} pets`);
   assert.equal(book.pets[0].id, 'mofle', 'the first one is the one new people meet');
   for (const { id } of book.pets) assert.ok(art.has(`${id}.png`), id);
+  const evolved = new Set(readdirSync(new URL('../../pets/evolved/', import.meta.url)));
+  for (const { id } of book.pets) for (const form of [2, 3]) assert.ok(evolved.has(`${id}-${form}.png`), `${id} ${form}`);
   for (const theme of ['obsidian', 'paper', 'forest', 'sakura', 'butter', 'matcha']) {
     assert.match(read('../src/ui/home.ts') + read('../src/ui/dom.ts') + read('../src/ui/settings.ts') + read('../src/ui/pets.ts'), /art\//);
     assert.ok([...art].some((f) => f.includes(theme)), `no place for ${theme}`);

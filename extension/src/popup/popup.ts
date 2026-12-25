@@ -53,7 +53,7 @@ function strip([name, notice]: [string, Notice]): HTMLElement {
   return h(
     warn ? 'section.strip.warn' : 'section.strip',
     { role: warn ? 'alert' : 'status', 'data-notice': name },
-    h('p.grow', {}, tr(key, { n: petCount })),
+    h('p.grow', {}, tr(key, { n: petCount, name: popup.pet.name })),
     action && h('button.btn.tiny', { onclick: action.run }, tr(action.label)),
     close &&
       iconButton('close', tr('close'), () => {
@@ -64,7 +64,17 @@ function strip([name, notice]: [string, Notice]): HTMLElement {
   );
 }
 
+/** The pet changed at the end of a session, which can happen with the popup open. */
+async function readEvolved(): Promise<void> {
+  if ((await getNote('evolved')) !== app.settings.petId) popup.notices.delete('evolved');
+  else {
+    const close = () => void setNote('evolved', undefined);
+    popup.notices.set('evolved', { key: 'petEvolved', close, action: { label: 'petEvolvedSee', run: () => (close(), openTab(TABS[1])) } });
+  }
+}
+
 async function readNotices(): Promise<void> {
+  await readEvolved();
   const { notices } = popup;
   // Firefox (and sometimes Safari) ask for access to websites separately.
   if (!(await chrome.permissions.contains({ origins: ['<all_urls>'] }))) notices.set('access', { key: 'needPermission', warn: true });
@@ -81,7 +91,7 @@ async function readNotices(): Promise<void> {
 /** One at a time, the most important first: there isn't much room. */
 function strips(): HTMLElement[] {
   if (app.session && !app.session.done) return [];
-  const first = ['start', 'access', 'news', 'incognito'].map((name) => [name, popup.notices.get(name)] as const).find(([, n]) => n);
+  const first = ['start', 'access', 'evolved', 'news', 'incognito'].map((name) => [name, popup.notices.get(name)] as const).find(([, n]) => n);
   return first ? [strip(first as [string, Notice])] : [];
 }
 
@@ -130,6 +140,7 @@ async function init(): Promise<void> {
   void send({ type: 'drop-old' });
   await openPage(async () => {
     popup.pet = await getPet(app.settings.petId);
+    await readEvolved();
     await readTab(); // the status changed: the page may have too
     draw();
   });

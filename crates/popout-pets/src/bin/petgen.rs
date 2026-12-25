@@ -1,21 +1,26 @@
 //! Turns the pets' code into the images and data the apps ship, and into sheets to look at.
 //!
-//! petgen build <catalog.json> <out dir>    writes every pet, pets.json and faces.png
+//! petgen build <catalog.json> <out dir>    writes every pet, pets.json and faces.png,
+//!                                          and the grown pets in a folder next to it, "evolved"
 //! petgen check <catalog.json> <out dir>    fails if those files are not what the code draws today
 //! petgen sheet <file.png> <pet> [scale]    every clip of one pet
 //! petgen strip <file.png> <pet> <clip,clip> [scale]
 //! petgen lineup <file.png> [scale] [pet,pet]    pets standing side by side
+//! petgen forms <file.png> <catalog.json> [clip,frame] [pet,pet]    how pets grow, form by form
 //! petgen app-icon <dir>                    the icon files of the desktop apps
 //! petgen places <dir>                      where the pets live
 //! petgen atlas <file.png> <pet>            the transparent image the apps use, without a catalogue
 
 use popout_pets::canvas::{Canvas, CELL};
-use popout_pets::{app_icon, atlas, catalog, icon, pets, place, Palette, Pet};
+use popout_pets::{app_icon, atlas, catalog, evolve, icon, pets, place, Palette, Pet};
 use std::fs::{self, File};
 use std::io::BufWriter;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 type Res<T> = Result<T, Box<dyn std::error::Error>>;
+
+/// Files by name.
+type Files = Vec<(String, Vec<u8>)>;
 
 struct Picture {
     w: usize,
@@ -80,7 +85,7 @@ fn places() -> Res<Vec<(String, Vec<u8>)>> {
 }
 
 /// Every file the apps ship, by name.
-fn outputs(catalog_path: &str) -> Res<Vec<(String, Vec<u8>)>> {
+fn outputs(catalog_path: &str) -> Res<Files> {
     let entries = catalog::read(&fs::read_to_string(catalog_path)?)?;
     let all = pets::all();
     // Each pet is independent, so they are drawn on all cores.
@@ -106,51 +111,95 @@ fn outputs(catalog_path: &str) -> Res<Vec<(String, Vec<u8>)>> {
     Ok(files)
 }
 
-fn build(catalog_path: &str, dir: &Path) -> Res<()> {
-    let files = outputs(catalog_path)?;
-    fs::create_dir_all(dir)?;
-    let mut total = 0;
-    for (name, bytes) in &files {
-        total += bytes.len();
-        // Untouched files keep their date, so the apps do not rebuild for nothing.
-        if fs::read(dir.join(name)).ok().as_ref() != Some(bytes) {
-            fs::write(dir.join(name), bytes)?;
-        }
+/// The other forms of every pet, by name: "mofle-2.png" and "mofle-3.png".
+fn grown(catalog_path: &str) -> Res<Files> {
+    let entries = catalog::read(&fs::read_to_string(catalog_path)?)?;
+    let all = pets::all();
+    let mut jobs = Vec::new();
+    for pet in &all {
+        let growth = growth_of(&entries, pet)?;
+        jobs.extend((1..evolve::FORMS).map(|form| (pet, growth, form)));
     }
-    println!(
-        "{} files, {} KB in {}",
-        files.len(),
-        total / 1024,
-        dir.display()
-    );
+    let drawn: Vec<_> = std::thread::scope(|s| {
+        let threads: Vec<_> = jobs
+            .iter()
+            .map(|&(pet, growth, form)| s.spawn(move || atlas::Atlas::grown(pet, growth, form)))
+            .collect();
+        threads
+            .into_iter()
+            .map(|j| j.join().expect("a pet could not be drawn"))
+            .collect()
+    });
+    jobs.iter()
+        .zip(&drawn)
+        .map(|((pet, _, form), a)| Ok((format!("{}-{}.png", pet.id, form + 1), a.png()?)))
+        .collect()
+}
+
+fn growth_of(entries: &[catalog::Entry], pet: &Pet) -> Res<evolve::Growth> {
+    entries
+        .iter()
+        .find(|e| e.id == pet.id)
+        .and_then(|e| evolve::Growth::of(&e.kind))
+        .ok_or_else(|| format!("nobody says what {} grows", pet.id).into())
+}
+
+/// Each folder and what goes in it. The grown pets have their own, next to the first: an app that
+/// does not show them yet does not have to carry them.
+fn folders(catalog_path: &str, dir: &Path) -> Res<Vec<(PathBuf, Files)>> {
+    Ok(vec![
+        (dir.to_path_buf(), outputs(catalog_path)?),
+        (dir.with_file_name("evolved"), grown(catalog_path)?),
+    ])
+}
+
+fn build(catalog_path: &str, dir: &Path) -> Res<()> {
+    for (dir, files) in folders(catalog_path, dir)? {
+        fs::create_dir_all(&dir)?;
+        let mut total = 0;
+        for (name, bytes) in &files {
+            total += bytes.len();
+            // Untouched files keep their date, so the apps do not rebuild for nothing.
+            if fs::read(dir.join(name)).ok().as_ref() != Some(bytes) {
+                fs::write(dir.join(name), bytes)?;
+            }
+        }
+        println!(
+            "{} files, {} KB in {}",
+            files.len(),
+            total / 1024,
+            dir.display()
+        );
+    }
     Ok(())
 }
 
 fn check(catalog_path: &str, dir: &Path) -> Res<()> {
-    let files = outputs(catalog_path)?;
-    let mut wrong: Vec<String> = files
-        .iter()
-        .filter(|(name, bytes)| {
+    let mut wrong: Vec<String> = Vec::new();
+    let mut count = 0;
+    for (dir, files) in folders(catalog_path, dir)? {
+        count += files.len();
+        for (name, bytes) in &files {
             // Git may have changed the line ends of the text file.
             let disk = fs::read(dir.join(name)).unwrap_or_default();
-            let text = name.ends_with(".json");
-            let same = if text {
+            let same = if name.ends_with(".json") {
                 disk.iter().filter(|b| **b != b'\r').eq(bytes.iter())
             } else {
                 &disk == bytes
             };
-            !same
-        })
-        .map(|(name, _)| name.clone())
-        .collect();
-    for f in fs::read_dir(dir)? {
-        let name = f?.file_name().to_string_lossy().into_owned();
-        if !files.iter().any(|(n, _)| *n == name) {
-            wrong.push(format!("{name} (belongs to no pet)"));
+            if !same {
+                wrong.push(name.clone());
+            }
+        }
+        for f in fs::read_dir(&dir).into_iter().flatten() {
+            let name = f?.file_name().to_string_lossy().into_owned();
+            if !files.iter().any(|(n, _)| *n == name) {
+                wrong.push(format!("{name} (belongs to no pet)"));
+            }
         }
     }
     if wrong.is_empty() {
-        println!("{} files are up to date", files.len());
+        println!("{count} files are up to date");
         Ok(())
     } else {
         Err(format!(
@@ -199,6 +248,44 @@ fn main() -> Res<()> {
                 names(0..rows),
                 names(rows..clips.len())
             );
+            pic.save(first)
+        }
+        Some("forms") => {
+            // The three forms of each pet, side by side: petgen forms <file.png> <catalog.json> <clip,frame> [pet,pet]
+            let entries = catalog::read(&fs::read_to_string(arg(2).ok_or(usage)?)?)?;
+            let (clip, at) = arg(3).unwrap_or("idle,0").split_once(',').ok_or(usage)?;
+            let at: usize = at.parse()?;
+            let want = arg(4).unwrap_or("");
+            let list: Vec<Pet> = pets::all()
+                .into_iter()
+                .filter(|p| want.is_empty() || want.split(',').any(|w| w == p.id))
+                .collect();
+            let scale = 2;
+            let cell = CELL * scale;
+            let per_row = 6;
+            let wide = cell * evolve::FORMS + 12;
+            let mut pic = Picture::new(wide * per_row, list.len().div_ceil(per_row) * cell, MOSS);
+            for (i, pet) in list.iter().enumerate() {
+                let growth = growth_of(&entries, pet)?;
+                let clips = pet.clips();
+                let name = if clip == "signature" {
+                    pet.signature.id
+                } else {
+                    clip
+                };
+                let c = clips.iter().find(|c| c.id == name).ok_or(usage)?;
+                let pose = &c.frames[at.min(c.frames.len() - 1)].0;
+                for form in 0..evolve::FORMS {
+                    let x = (i % per_row) * wide + form * cell;
+                    pic.draw(
+                        &evolve::frame(pet, growth, form, pose),
+                        &pet.palette,
+                        x,
+                        (i / per_row) * cell,
+                        scale,
+                    );
+                }
+            }
             pic.save(first)
         }
         Some("app-icon") => {

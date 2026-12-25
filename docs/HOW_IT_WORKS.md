@@ -18,7 +18,7 @@ crates/popout-core   the rules, in Rust: what counts, when the pet speaks, tasks
 crates/popout-wasm   the same rules, packed so that a web page can call them
 crates/popout-pets   draws every pet, place and icon with code
 rules/               questions about the rules with their answers; every app has to pass them
-pets/                the recipe of each pet, the drawings that come out, and what the pets say
+pets/                the recipe of each pet, the drawings that come out, what the pets say, and when they evolve
 design/              the look they share: colours, pixel fonts, the app icon
 desktop/             the desktop app
 android/  ios/       the phone apps
@@ -130,6 +130,19 @@ Until then, time in such a window looks like time outside the browser. pop_OUT s
 - coming back gets a happy welcome, each quarter a small party, the goal a big one.
 
 The words are in `pets/voices`, one file per language, in six ways of talking. They take turns, so the pet does not repeat itself.
+
+### How a pet evolves
+
+In the extension and the desktop app each of our 120 pets has three forms. The next one asks for two things at once: days in a
+row (the diary's, which forgive one missed day a week) and focus time with that pet.
+
+| Form | Days in a row | Focus with that pet |
+| ---- | ------------- | ------------------- |
+| 2    | 3             | 2 h                 |
+| 3    | 10            | 10 h                |
+
+The numbers are in `STEPS`, in `pets/growth.ts`. It is only looked at when a session ends, so nothing runs in the background.
+A form is never lost: missing a day is no reason to punish anybody.
 
 ### Drawing the pet on a page
 

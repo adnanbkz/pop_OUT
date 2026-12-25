@@ -83,6 +83,7 @@ impl Model for Own {
             }
             x += 1;
         }
+        low.spot = c.spot.map(|s| s.moved(0.0, dy as f32));
         low
     }
 }

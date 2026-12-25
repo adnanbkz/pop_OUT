@@ -107,3 +107,25 @@ test('stopping says the minutes there were, and does not say that a short sessio
     });
   }
 });
+
+test('the pet evolves with the third day in a row and two hours together, and the window says it once', async (t) => {
+  const day = (date: string) => ({ date, focusedMs: 3_600_000, sessionsCompleted: 1, nudges: 0, distractions: {} });
+  const base = defaultState({ lang: 'en', blockMode: 'nudge', motivationIntervalMin: 0, petId: 'pip' });
+  const state = {
+    ...base,
+    historyFormat: 2 as const,
+    metMofle: true,
+    history: [day('2026-12-21'), day('2026-12-22')],
+    growth: { pip: { ms: 119 * 60_000, form: 1 as const } },
+  };
+  const page = await openPage(t, { now: NOW, state });
+  await page.startSession({ task: TASK, presetId: 'project', goalMin: 2 });
+  await page.pass(3 * 60_000);
+  assert.deepEqual(page.app.state.growth, { pip: { ms: 121 * 60_000, form: 2 } });
+  const said = say('en', 'petEvolved', { name: 'Pip' });
+  assert.ok(page.text('#strips').includes(said));
+  await page.click('notice');
+  assert.equal(page.app.view, 'pets');
+  assert.equal(page.text('#strips').includes(said), false);
+  assert.ok(page.text('#view').includes(say('en', 'petGrows', { days: 10, time: '10 h' })), 'and what the next form asks for');
+});

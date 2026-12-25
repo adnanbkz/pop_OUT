@@ -2,6 +2,7 @@
 // by hand or be half written: every value that makes no sense goes back to its default, and nothing
 // else is lost with it.
 import { cleanRecentTasks, cleanTasks, withoutMissingPresets } from '../../../crates/popout-wasm/core.ts';
+import { cleanGrowth } from '../../../pets/growth.ts';
 import { cleanHotkeyMode } from './hotkeys.ts';
 import { validateManifest, withOwnIds } from './pets.ts';
 import type { DailyStat, PersistedState, Preset, Settings, StoredPet } from './types.ts';
@@ -123,6 +124,7 @@ function cleanHistory(raw: unknown): DailyStat[] {
 export function cleanState(raw: unknown, base: PersistedState, now: number): PersistedState {
   const saved = isObject(raw) ? raw : {};
   const settings = cleanSettings(saved.settings, base.settings);
+  const growth = cleanGrowth(saved.growth);
   const state: PersistedState = {
     version: 1,
     settings,
@@ -132,6 +134,7 @@ export function cleanState(raw: unknown, base: PersistedState, now: number): Per
     lastGoalMin: Math.round(number(saved.lastGoalMin, 1, 600, base.lastGoalMin)),
     recentTasks: cleanRecentTasks(saved.recentTasks),
     tasks: cleanTasks(saved.tasks, now),
+    ...(Object.keys(growth).length ? { growth } : {}),
     ...(typeof saved.lastBankedSessionStart === 'number' ? { lastBankedSessionStart: saved.lastBankedSessionStart } : {}),
     ...(saved.historyFormat === 2 ? { historyFormat: 2 as const } : {}),
     ...(saved.trayHelloShown === true ? { trayHelloShown: true } : {}),
