@@ -201,8 +201,10 @@ One more round on Linux, with each version, does not count: WebKitGTK itself clo
 - **Workflows:** the seven actions of Android and iOS are pinned by commit, like the rest.
 - **Tools:** `engines` says Node 24 (two tests of the extension fail on 22). esbuild goes to 0.25, as in the desktop app.
 - **This file** was 120 KB. C-001 to C-014 and the finished rows are in `docs/COLLAB_ARCHIVE.md`, word for word.
+- **#14 and #26** are closed, as Adnan asked. Their branches are still there.
 
 **Left, and why:**
+- `main` is not protected yet: only Adnan can turn that on. From then on, notes to this file go by pull request too.
 - `npm audit` still lists the packages under `addons-linter`: its newest version asks for them. They only read our own files, on our own computers, and never ship.
 - netsh gives the same answer for "no such rule" and "the firewall service is off", so with that service off a rule can still be taken for deleted.
 - Android doesn't say yet when an ordinary save fails, only when deleting the diary does.
