@@ -325,6 +325,14 @@ dialog::backdrop { background: var(--shade); }
 .pet-shelf .row { gap: 8px; }
 .with-you { display: flex; align-items: center; gap: 8px; min-height: 48px; }
 .with-you > .i { color: var(--ok-ink); }
+.forms { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.forms > .all { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.forms > .all > * { display: grid; justify-content: center; border-bottom: var(--p) solid transparent; }
+.forms [aria-current] { border-color: var(--brand); }
+.forms .pet { --z: var(--p2, 2px); }
+/* What it will be is only a shadow. */
+.forms .later > .pet { filter: brightness(0); opacity: .3; }
+[data-theme="obsidian"] .forms .later > .pet { filter: brightness(0) invert(1); }
 .faces { display: grid; grid-template-columns: repeat(auto-fill, minmax(116px, 1fr)); gap: 10px; align-content: start; overflow: auto; padding: 6px 22px 22px 6px; }
 .face { --line: transparent; --fill: transparent; --up: transparent; display: grid; justify-items: center; width: 100%; padding: 4px 6px 10px; cursor: pointer; }
 .face > .pet { --z: var(--p2, 2px); }

@@ -66,14 +66,16 @@
 </li>
 <li>the session in progress: task name, goal and time, how much of it belongs to each day, which profile it uses and a copy of that profile's lists, so it keeps working if you delete the profile. While it runs, it also keeps the names of the distracting sites you open and how many times, so the pet can point out a site you keep going back to; how long you have been off the task and how many reminders you got; the sites you allowed for this session only; and two tabs (their numbers only, never what's in them): the one you last worked in, for &quot;Take me back&quot;, and the one where the pet is waiting for an answer, with the site it asks about, to take the question away when it no longer makes sense;
 </li>
-<li>daily totals for the diary: focus time, sessions, goals reached, reminders and comebacks. Numbers only, never site names or tasks.
+<li>daily totals for the diary: focus time, sessions, goals reached, reminders and comebacks. Numbers only, never site names or tasks;
+</li>
+<li>for each pet that has worked with you, how much focus time you have spent with it and which of its three forms it has reached. It has no dates and no tasks, and it isn't dropped after 14 days, because a pet needs it to evolve. If you change pet during a session, the part of each one is kept apart until the session ends.
 </li>
 <li>When you stop a task, the pet asks why. Your answer only chooses what it replies: it is not kept anywhere.
 </li></ul>
 </li>
 <li><strong>For how long:</strong> the names of the distracting sites, the sites allowed for the session and the two tabs are deleted when you reach the goal or stop. Stopping deletes the whole session; a finished one, with its copy of the profile's lists, is deleted when you answer &quot;Did you finish it?&quot;, when you start a new session or the next time the browser starts. One you left halfway more than 12 hours before the browser starts is deleted then too, and its minutes go to the totals of the day you worked. Daily totals are kept for 14 days; older days are dropped when the browser starts or the extension updates, when you open the popup, and when a session is added to the totals.
 </li>
-<li><strong>To delete it:</strong> Settings → Diary → <strong>Delete my diary</strong> deletes the daily totals, the finished tasks and the minutes the running session had so far. Deleting a profile also removes its name from your tasks. Removing the extension deletes everything it saved.
+<li><strong>To delete it:</strong> Settings → Diary → <strong>Delete my diary</strong> deletes the daily totals, the finished tasks, the focus time spent with each pet and the minutes the running session had so far. A pet that has evolved keeps its form. Deleting a profile also removes its name from your tasks. Removing the extension deletes everything it saved.
 </li>
 <li><strong>Permissions:</strong>
 <ul>
@@ -111,6 +113,8 @@
 </li>
 <li>daily focus statistics: minutes, finished sessions, nudges, and how many times something pulled you away. A detour is counted under the app's program name (for example Discord), a well-known site (for example YouTube) or an entry from your own lists. Any other web page counts as &quot;Other websites&quot;, and other Store apps as &quot;Other apps&quot;. pop_OUT never saves window and tab titles (a crash report of WebView2 can hold one, see below);
 </li>
+<li>for each pet that has worked with you, how much focus time you have spent with it and which of its three forms it has reached, with no dates and no tasks. It isn't dropped after 60 days, because a pet needs it to evolve. If you change pet during a session, the part of each one is kept apart until the session ends;
+</li>
 <li>the session in progress, in its own file (<code>session.json</code>): task, profile, goal, time, the detour counts above, the apps and well-known sites you allowed for that session, and a timeline of statuses and their lengths. This lets a crash, a restart or an update resume it;
 </li>
 <li>a copy of the main file (<code>state.json</code>, everything above except the session) as it was before the last save (<code>state.json.bak</code>; right after one of the deletions below, a copy of the new file instead) and, if the main file is ever damaged, that file kept aside (<code>state.corrupt-….json</code>) instead of overwritten;
@@ -123,7 +127,7 @@
 </li>
 <li><strong>Never saved:</strong> the reason you pick when you stop a session early. It only decides what the pet answers.
 </li>
-<li><strong>To delete it:</strong> Diary → <strong>Delete my diary</strong> deletes the statistics, the recent task names and the finished tasks right away, from both <code>state.json</code> and <code>state.json.bak</code>, and deletes any damaged file kept aside. Tasks still to do stay on your list, without their minutes. A session in progress keeps its task and its progress toward the goal, but its detour counts and timeline are deleted too, and it adds to your statistics only what comes after the reset. Removing an imported pet (Pets → <strong>Remove</strong>) or deleting a profile (Profiles → <strong>Delete profile</strong>) also removes it, its name included, from both <code>state.json</code> and <code>state.json.bak</code> right away. A damaged file kept aside stays then, because it may be your only copy of your data. If Windows can't save the change (for example when the disk is full or another program has the files open), pop_OUT tells you, tries again at its next save and once more when you quit; if none of them works, the deleted data can still be there when pop_OUT opens again. Uninstalling can leave the data behind: see <a href="#deleting-your-data">Deleting your data</a>.
+<li><strong>To delete it:</strong> Diary → <strong>Delete my diary</strong> deletes the statistics, the recent task names, the finished tasks and the focus time spent with each pet right away, from both <code>state.json</code> and <code>state.json.bak</code>, and deletes any damaged file kept aside. A pet that has evolved keeps its form. Tasks still to do stay on your list, without their minutes. A session in progress keeps its task and its progress toward the goal, but its detour counts and timeline are deleted too, and it adds to your statistics only what comes after the reset. Removing an imported pet (Pets → <strong>Remove</strong>) or deleting a profile (Profiles → <strong>Delete profile</strong>) also removes it, its name included, from both <code>state.json</code> and <code>state.json.bak</code> right away. A damaged file kept aside stays then, because it may be your only copy of your data. If Windows can't save the change (for example when the disk is full or another program has the files open), pop_OUT tells you, tries again at its next save and once more when you quit; if none of them works, the deleted data can still be there when pop_OUT opens again. Uninstalling can leave the data behind: see <a href="#deleting-your-data">Deleting your data</a>.
 </li>
 <li><strong>Permissions and changes to your PC, all optional:</strong>
 <ul>
@@ -335,14 +339,16 @@
 </li>
 <li>la sesión en curso: tarea, objetivo y tiempo, cuánto de ese tiempo es de cada día, qué perfil usa y una copia de las listas de ese perfil, para que siga funcionando si borras el perfil. Mientras dura, también guarda los nombres de las webs que te distraen y cuántas veces las abres, para que la mascota te avise de una a la que vuelves una y otra vez; cuánto llevas fuera de la tarea y cuántos avisos ha habido; las webs que permitiste solo para esta sesión; y dos pestañas (solo sus números, nunca lo que contienen): la última en la que trabajaste, para «Llévame de vuelta», y aquella en la que la mascota espera una respuesta, con la web por la que pregunta, para quitar la pregunta cuando ya no tiene sentido;
 </li>
-<li>totales diarios para el diario: tiempo de foco, sesiones, objetivos cumplidos, avisos y regresos. Solo números, nunca nombres de webs ni tareas.
+<li>totales diarios para el diario: tiempo de foco, sesiones, objetivos cumplidos, avisos y regresos. Solo números, nunca nombres de webs ni tareas;
+</li>
+<li>de cada mascota que ha trabajado contigo, cuánto tiempo de foco llevas a su lado y a cuál de sus tres formas ha llegado. No lleva fechas ni tareas, y no se borra a los 14 días, porque la mascota lo necesita para evolucionar. Si cambias de mascota durante una sesión, la parte de cada una se guarda aparte hasta que la sesión acaba.
 </li>
 <li>Cuando dejas una tarea, la mascota pregunta por qué. Tu respuesta solo elige lo que ella contesta: no se guarda en ningún sitio.
 </li></ul>
 </li>
 <li><strong>Durante cuánto tiempo:</strong> los nombres de las webs que te distraen, las webs permitidas en la sesión y las dos pestañas se borran al cumplir el objetivo o al parar. Al parar se borra toda la sesión; una terminada, con su copia de las listas del perfil, se borra cuando respondes a «¿Has acabado?», cuando empiezas otra sesión o la próxima vez que se abre el navegador. Una que dejaste a medias más de 12 horas antes de abrirse el navegador también se borra entonces, y sus minutos pasan a los totales del día en que trabajaste. Los totales diarios se guardan 14 días; los días más antiguos se borran al abrir el navegador o actualizarse la extensión, al abrir el popup y cuando una sesión se suma a los totales.
 </li>
-<li><strong>Para borrarlo:</strong> Ajustes → Diario → <strong>Borrar mi diario</strong> borra los totales diarios, las tareas hechas y los minutos que llevaba la sesión en curso. Al borrar un perfil, su nombre desaparece también de tus tareas. Al quitar la extensión se borra todo lo que guardó.
+<li><strong>Para borrarlo:</strong> Ajustes → Diario → <strong>Borrar mi diario</strong> borra los totales diarios, las tareas hechas, el tiempo de foco con cada mascota y los minutos que llevaba la sesión en curso. Una mascota que ya ha evolucionado conserva su forma. Al borrar un perfil, su nombre desaparece también de tus tareas. Al quitar la extensión se borra todo lo que guardó.
 </li>
 <li><strong>Permisos:</strong>
 <ul>
@@ -380,6 +386,8 @@
 </li>
 <li>estadísticas diarias de foco: minutos, sesiones terminadas, avisos y cuántas veces algo te distrajo. Cada distracción se cuenta con el nombre del programa (por ejemplo Discord), una web conocida (por ejemplo YouTube) o una entrada de tus propias listas. Cualquier otra página cuenta como «Otros sitios web», y las demás apps de la Store como «Otras apps». pop_OUT nunca guarda los títulos de ventanas y pestañas (un informe de fallos de WebView2 puede contener uno, ver abajo);
 </li>
+<li>de cada mascota que ha trabajado contigo, cuánto tiempo de foco llevas a su lado y a cuál de sus tres formas ha llegado, sin fechas ni tareas. No se borra a los 60 días, porque la mascota lo necesita para evolucionar. Si cambias de mascota durante una sesión, la parte de cada una se guarda aparte hasta que la sesión acaba;
+</li>
 <li>la sesión en curso, en su propio archivo (<code>session.json</code>): tarea, perfil, objetivo, tiempo, los recuentos de distracciones de arriba, las apps y webs conocidas que permitiste en esa sesión, y una línea de tiempo de estados y su duración. Así se puede retomar tras un cierre inesperado, un reinicio o una actualización;
 </li>
 <li>una copia del archivo principal (<code>state.json</code>, todo lo de arriba salvo la sesión) tal como estaba antes del último guardado (<code>state.json.bak</code>; justo después de uno de los borrados de abajo, una copia del archivo nuevo) y, si el archivo principal se daña, ese archivo apartado (<code>state.corrupt-….json</code>) en lugar de sobrescrito;
@@ -392,7 +400,7 @@
 </li>
 <li><strong>Nunca se guarda:</strong> el motivo que eliges al dejar una sesión antes de tiempo. Solo decide qué te contesta la mascota.
 </li>
-<li><strong>Para borrarlo:</strong> Diario → <strong>Borrar mi diario</strong> borra al momento las estadísticas, los nombres de tareas recientes y las tareas hechas, tanto de <code>state.json</code> como de <code>state.json.bak</code>, y borra cualquier archivo dañado apartado. Las tareas pendientes se quedan en tu lista, sin sus minutos. Una sesión en curso conserva su tarea y su avance hacia el objetivo, pero sus recuentos de distracciones y su línea de tiempo también se borran, y solo suma a tus estadísticas lo que venga después del reinicio. Quitar una mascota importada (Mascotas → <strong>Quitar</strong>) o un perfil (Perfiles → <strong>Borrar perfil</strong>) también lo borra al momento, nombre incluido, de <code>state.json</code> y de <code>state.json.bak</code>. Un archivo dañado apartado se queda entonces, porque puede ser tu única copia de tus datos. Si Windows no puede guardar el cambio (por ejemplo, con el disco lleno o si otro programa tiene los archivos abiertos), pop_OUT te avisa, lo vuelve a intentar en el siguiente guardado y una vez más al salir; si ninguno funciona, los datos borrados pueden seguir ahí cuando vuelvas a abrir pop_OUT. Al desinstalar pueden quedar datos: ver <a href="#borrar-tus-datos">Borrar tus datos</a>.
+<li><strong>Para borrarlo:</strong> Diario → <strong>Borrar mi diario</strong> borra al momento las estadísticas, los nombres de tareas recientes, las tareas hechas y el tiempo de foco con cada mascota, tanto de <code>state.json</code> como de <code>state.json.bak</code>, y borra cualquier archivo dañado apartado. Una mascota que ya ha evolucionado conserva su forma. Las tareas pendientes se quedan en tu lista, sin sus minutos. Una sesión en curso conserva su tarea y su avance hacia el objetivo, pero sus recuentos de distracciones y su línea de tiempo también se borran, y solo suma a tus estadísticas lo que venga después del reinicio. Quitar una mascota importada (Mascotas → <strong>Quitar</strong>) o un perfil (Perfiles → <strong>Borrar perfil</strong>) también lo borra al momento, nombre incluido, de <code>state.json</code> y de <code>state.json.bak</code>. Un archivo dañado apartado se queda entonces, porque puede ser tu única copia de tus datos. Si Windows no puede guardar el cambio (por ejemplo, con el disco lleno o si otro programa tiene los archivos abiertos), pop_OUT te avisa, lo vuelve a intentar en el siguiente guardado y una vez más al salir; si ninguno funciona, los datos borrados pueden seguir ahí cuando vuelvas a abrir pop_OUT. Al desinstalar pueden quedar datos: ver <a href="#borrar-tus-datos">Borrar tus datos</a>.
 </li>
 <li><strong>Permisos y cambios en tu PC, todos opcionales:</strong>
 <ul>

@@ -1,7 +1,7 @@
 name: Pets
 
 # Every pet, place and icon is drawn by code (crates/popout-pets). This draws them all again and
-# fails if a picture in pets/atlas is not exactly what the code draws, so nobody can slip in a
+# fails if a picture in pets/atlas or pets/evolved is not exactly what the code draws, so nobody can slip in a
 # drawing of unknown origin or forget to rebuild them. It only reads the repository.
 
 on:

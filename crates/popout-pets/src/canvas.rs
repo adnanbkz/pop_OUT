@@ -51,9 +51,31 @@ pub enum Edge {
     Line(u8),
 }
 
+/// Where the head of the pet in a drawing is, so that a grown pet can wear something on it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Spot {
+    /// The middle of the head, in pixels of the frame, and half its width and height.
+    pub x: f32,
+    pub y: f32,
+    pub rx: f32,
+    pub ry: f32,
+}
+
+impl Spot {
+    pub fn moved(self, dx: f32, dy: f32) -> Spot {
+        Spot {
+            x: self.x + dx,
+            y: self.y + dy,
+            ..self
+        }
+    }
+}
+
 #[derive(Clone)]
 pub struct Canvas {
     px: [u8; CELL * CELL],
+    /// Says the critter that drew it. A model that copies its drawing somewhere else moves this too.
+    pub spot: Option<Spot>,
 }
 
 impl Default for Canvas {
@@ -66,6 +88,7 @@ impl Canvas {
     pub const fn new() -> Self {
         Canvas {
             px: [0; CELL * CELL],
+            spot: None,
         }
     }
 
