@@ -47,6 +47,42 @@ export function grow(growth: Growth, id: string, ms: number, days: number): { gr
   return { growth: { ...growth, [id]: now }, evolved: now.form > had.form };
 }
 
+/** Who was there during the session that is running, when the person changes pet halfway. */
+export interface Together {
+  /** When that session started: what is left from another one does not count. */
+  session: number;
+  /** Pet id → its part of the focus, in ms. The pet that is there now is not in it: the rest is its own. */
+  ms: Record<string, number>;
+}
+
+/** The focus until now goes to the pet that leaves. `focused`: all of the session's, so far. */
+export function leavePet(together: Together | undefined, session: number, id: string, focused: number): Together {
+  const had = together?.session === session ? together.ms : {};
+  const given = Object.values(had).reduce((sum, ms) => sum + ms, 0);
+  const mine = Math.max(0, focused - given);
+  return { session, ms: { ...had, [id]: (Object.hasOwn(had, id) ? had[id] : 0) + mine } };
+}
+
+/**
+ * A session ended: each of `ours` that was there grows with its part. The ones people bring have only
+ * one form, so theirs is not written down. Returns the pets that evolved.
+ */
+export function growTogether(
+  growth: Growth,
+  together: Together | undefined,
+  end: { session: number; pet: string; focused: number; days: number; ours: string[] },
+): { growth: Growth; evolved: string[] } {
+  const { ms } = leavePet(together, end.session, end.pet, end.focused);
+  const evolved: string[] = [];
+  for (const [id, part] of Object.entries(ms)) {
+    if (part <= 0 || !end.ours.includes(id)) continue;
+    const next = grow(growth, id, part, end.days);
+    growth = next.growth;
+    if (next.evolved) evolved.push(id);
+  }
+  return { growth, evolved };
+}
+
 /** "Delete my diary": the hours go, since they say how much somebody worked. The forms stay. */
 export function forgetHours(growth: Growth): Growth {
   const left = Object.entries(growth).filter(([, grown]) => grown.form > 1);
@@ -62,6 +98,13 @@ export function cleanGrowth(raw: unknown): Growth {
     return ms > 0 || form > 1 ? [[id, { ms, form }]] : [];
   });
   return Object.fromEntries(pets);
+}
+
+export function cleanTogether(raw: unknown): Together | undefined {
+  const { session, ms } = (raw ?? {}) as Partial<Together>;
+  if (typeof session !== 'number' || typeof ms !== 'object' || ms === null) return undefined;
+  const parts = Object.entries(ms).filter(([, part]) => typeof part === 'number' && Number.isFinite(part) && part > 0);
+  return { session, ms: Object.fromEntries(parts) };
 }
 
 /** One of our pets in one of its forms: the same movements from another picture. Imported pets have one form. */

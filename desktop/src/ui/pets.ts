@@ -13,11 +13,12 @@ import {
   validateManifest,
 } from '../shared/pets.ts';
 import type { StoredPet } from '../shared/types.ts';
-import { allPets, app, asGrown, currentPet, draw, drawWith, lang, minutes, persist, persistForgetting, resolvedTheme, tr } from './app-state.ts';
+import { allPets, app, asGrown, chosenPet, draw, drawWith, lang, minutes, persist, persistForgetting, resolvedTheme, tr } from './app-state.ts';
 import { syncPet, watchPlayer } from './bubbles.ts';
 import { askFirst, button, chips, h, icon, openDialog, show, swap } from './dom.ts';
 import { formsOf } from './forms.ts';
 import { petReacts } from './home.ts';
+import { petLeaves } from './session.ts';
 
 const FACES_PER_ROW = 12;
 
@@ -75,6 +76,7 @@ function onShelf(): Pet[] {
 }
 
 async function choose(pet: Pet): Promise<void> {
+  petLeaves();
   app.state.settings.petId = pet.id;
   player.play(asGrown(pet), 'celebrate', { back: true });
   await persist();
@@ -88,7 +90,10 @@ function remove(pet: Pet): void {
     async () => {
       const { state } = app;
       state.customPets = state.customPets.filter((p) => p.manifest.id !== pet.id);
-      if (state.settings.petId === pet.id) state.settings.petId = app.pets[0].id;
+      if (state.settings.petId === pet.id) {
+        petLeaves();
+        state.settings.petId = app.pets[0].id;
+      }
       shown = '';
       // There is no "Mine" to press any more, and nothing in it.
       if (group === 'mine' && !state.customPets.length) group = 'all';
@@ -101,7 +106,7 @@ function remove(pet: Pet): void {
 }
 
 function info(pet: Pet): HTMLElement {
-  const mine = pet.id === currentPet().id;
+  const mine = pet.id === chosenPet().id;
   const act = (clip: string) => () => player.play(asGrown(pet), clip, { back: true });
   return h(
     'section.pet-info',
@@ -188,7 +193,7 @@ function shelf(): HTMLElement {
 }
 
 export function drawPets(): void {
-  const pet = allPets().find((p) => p.id === shown) ?? currentPet();
+  const pet = allPets().find((p) => p.id === shown) ?? chosenPet();
   shown = pet.id;
   petEl.setAttribute('aria-label', pet.name);
   player.live(asGrown(pet), 'idle');
@@ -221,6 +226,7 @@ export async function adopt(pet: StoredPet): Promise<boolean> {
   const { state } = app;
   const before = { pets: state.customPets, petId: state.settings.petId };
   state.customPets = [...state.customPets.filter((p) => p.manifest.id !== pet.manifest.id), pet];
+  petLeaves();
   state.settings.petId = pet.manifest.id;
   if (await persist()) return true;
   state.customPets = before.pets;

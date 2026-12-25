@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { cleanGrowth, forgetHours, grow, grownOf, inForm, nextStep, STEPS, type Growth } from '../../pets/growth.ts';
+import { cleanGrowth, cleanTogether, forgetHours, grow, grownOf, growTogether, inForm, leavePet, nextStep, STEPS, type Growth } from '../../pets/growth.ts';
 import { petsFromBook, type PetBook } from '../../pets/player.ts';
 
 const HOUR = 3_600_000;
@@ -74,4 +74,19 @@ test('every pet has the picture of its two other forms, as big as the first', ()
 test('a pet somebody brought has one form', () => {
   const mine = { ...petsFromBook(book, '.')[0], builtin: false };
   assert.equal(inForm(mine, 3), mine);
+});
+
+test('who changes pet halfway leaves each one its part of the session', () => {
+  const MIN = 60_000;
+  // Pip 20 min, Miso 10, one of their own 5, Pip again until the end.
+  let together = leavePet(undefined, 7, 'pip', 20 * MIN);
+  together = leavePet(together, 7, 'miso', 30 * MIN);
+  together = leavePet(together, 7, 'mine', 35 * MIN);
+  const end = { session: 7, pet: 'pip', focused: 50 * MIN, days: 1, ours: ['pip', 'miso'] };
+  const parts = { pip: { ms: 35 * MIN, form: 1 }, miso: { ms: 10 * MIN, form: 1 } };
+  assert.deepEqual(growTogether({}, together, end), { growth: parts, evolved: [] });
+  assert.deepEqual(growTogether({}, together, { ...end, session: 8 }).growth, { pip: { ms: 50 * MIN, form: 1 } }, 'left from another session');
+  assert.deepEqual(growTogether({ miso: { ms: 2 * HOUR, form: 1 } }, together, { ...end, days: 3 }).evolved, ['miso']);
+  assert.equal(cleanTogether('x'), undefined);
+  assert.deepEqual(cleanTogether({ session: 7, ms: { pip: 5, miso: 'a', boba: -1 } }), { session: 7, ms: { pip: 5 } });
 });

@@ -221,6 +221,7 @@ One more round on Linux, with each version, does not count: WebKitGTK itself clo
 - **The extension keeps 14 days** of diary and two can be forgiven ones, so no step may ask for more than 12 days in a row. A test checks it.
 - **The drawings** come out of code, not of 240 new recipes: `evolve.rs` adds a growth that fits the family (mane, fins, wings, petals...), then a star or a crown, in the pet's own colours and in every pose.
 - **In the apps:** the page of the pets shows the three forms, the ones to come as a shadow, and what is missing. When a pet evolves there is a notice with a button to go and see it.
+- **Codex's look** (3e50f84) found two things, both right and both mended, each with a test: who changed pet halfway gave the whole session to the last one (now each keeps its minutes, `leavePet` and `growTogether`), and the desktop's page of the pets, opened for the first time with an evolved pet, asked for a picture that doesn't exist (`chosenPet` is the pet in its first form, `currentPet` as it is now).
 - **It is not in `popout-core`** because it doesn't decide anything about a session. Android and iOS will need it in their own language; then its cases should go to `rules/`.
 
 **Left, and why:**
@@ -228,5 +229,5 @@ One more round on Linux, with each version, does not count: WebKitGTK itself clo
 - Pets that people bring don't evolve: we only have their picture.
 - The pictures add about 5.5 MB to each app.
 - The hours start at zero for everybody: the diary never wrote down which pet was there.
-**Checks:** extension and desktop: typecheck and build ✅; the full tests ran once with 2 of 315 and 3 of 347 red, and after mending those the affected files pass (the full run after that is GitHub's) · pets: clippy, quality rules, `petgen check` ✅ · looked at in Chromium: the real extension (Spanish and Arabic) and the preview of the desktop app (Spanish) · the desktop app itself was not opened.
-**Asks / next:** Codex reviews. Look hardest at `growPet` in both apps (does every way of ending a session count once?).
+**Checks:** extension: typecheck, tests 320/320, build ✅ · desktop: typecheck, tests 350/350, build ✅ · pets: clippy, quality rules, `petgen check` ✅ · looked at in Chromium: the real extension (Spanish and Arabic) and the preview of the desktop app (Spanish) · the desktop app itself was not opened.
+**Asks / next:** Codex reviews. Look hardest at `growPets` in both apps (does every way of ending a session count once?).

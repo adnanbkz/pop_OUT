@@ -28,7 +28,7 @@ import {
   teachPreset,
   withoutMissingPresets,
 } from '../../../crates/popout-wasm/core.ts';
-import { forgetHours, grow } from '../../../pets/growth.ts';
+import { forgetHours, growTogether, leavePet } from '../../../pets/growth.ts';
 import {
   enforceWindowShield,
   getActiveWindow,
@@ -46,7 +46,7 @@ import { can, isManual } from '../shared/platform.ts';
 import { setAmbientSound, stopAmbient } from '../shared/sound.ts';
 import { saveActiveSession } from '../shared/storage.ts';
 import type { ActiveWindow, Session } from '../shared/types.ts';
-import { app, currentPet, draw, lang, mustStay, persist, persistForgetting, running, say, settingsHere, tr, type Notice } from './app-state.ts';
+import { app, chosenPet, draw, lang, mustStay, persist, persistForgetting, running, say, settingsHere, tr, type Notice } from './app-state.ts';
 import {
   answerNudge,
   closeAnyBubble,
@@ -113,7 +113,7 @@ export async function bankSession(s: Session, completed: boolean, at: number): P
     // A profile deleted meanwhile must not come back on its task: its id holds its name.
     state.tasks = withoutMissingPresets({ ...state, tasks }, state.settings.presets).tasks;
   }
-  growPet(focusForHistoryMs(s, completed), at);
+  growPets(s, focusForHistoryMs(s, completed), at);
   // Saved together with the diary, so a crash before the file is cleared can't count it twice.
   state.lastBankedSessionStart = s.startedAt;
   // Saving takes it out of the session's file. If that fails it stays there, as over, for the next start.
@@ -128,14 +128,30 @@ function seePets(): void {
   draw();
 }
 
-/** The pet that was there grows with the session, and may evolve. */
-function growPet(ms: number, at: number): void {
+/** Before another pet comes: in the middle of a session, the minutes until now stay with this one. */
+export function petLeaves(): void {
+  const s = running();
+  if (!s) return;
   const { state } = app;
-  const pet = currentPet();
-  if (!pet.builtin || ms <= 0) return;
-  const { growth, evolved } = grow(state.growth ?? {}, pet.id, ms, daysInARow(state.history, at));
+  // Only to count: the session itself goes on as it was.
+  const focused = focusForHistoryMs(checkpointSession(s, state.settings, Date.now()));
+  state.together = leavePet(state.together, s.startedAt, chosenPet().id, focused);
+}
+
+/** Each pet that was there grows with its part of the session, and may evolve. The window says it of the one that is there. */
+function growPets(s: Session, focused: number, at: number): void {
+  const { state } = app;
+  const pet = chosenPet();
+  const { growth, evolved } = growTogether(state.growth ?? {}, state.together, {
+    session: s.startedAt,
+    pet: pet.id,
+    focused,
+    days: daysInARow(state.history, at),
+    ours: app.pets.map((p) => p.id),
+  });
   state.growth = growth;
-  if (evolved && !mustStay(app.notice)) {
+  delete state.together;
+  if (evolved.includes(pet.id) && !mustStay(app.notice)) {
     app.notice = { key: 'petEvolved', vars: { name: pet.name }, action: { label: 'petEvolvedSee', run: seePets } };
   }
 }
@@ -494,6 +510,7 @@ async function deleteDiary(): Promise<void> {
   state.recentTasks = [];
   state.tasks = forgetPast(state.tasks ?? []);
   state.growth = forgetHours(state.growth ?? {});
+  delete state.together;
   app.unsaved = [];
   // It would add its minutes and detours from before when it ends.
   if (running()) app.session = forgetSessionHistory(running() as Session, state.settings, Date.now());

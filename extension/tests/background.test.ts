@@ -1102,3 +1102,16 @@ test('a session stopped halfway counts for the pet, and deleting the diary takes
   await fake.send({ type: 'forget-diary' });
   assert.deepEqual(fake.store.growth, { pip: { ms: 0, form: 2 } });
 });
+
+test('changing pet in the middle of a session leaves each one the minutes it was there', async () => {
+  const fake = await bootBackground();
+  const settings = { ...defaultSettings(), petId: 'pip' };
+  await fake.chrome.storage.local.set({ settings });
+  await start(fake, 25);
+  await fake.advance(20 * MIN);
+  await fake.chrome.storage.local.set({ settings: { ...settings, petId: 'miso' } });
+  await fake.advance(5 * MIN);
+  assert.equal(fake.session.done, true);
+  assert.deepEqual(fake.store.growth, { pip: { ms: 20 * MIN, form: 1 }, miso: { ms: 5 * MIN, form: 1 } });
+  assert.equal(fake.store.together, undefined, 'nothing is left of it');
+});

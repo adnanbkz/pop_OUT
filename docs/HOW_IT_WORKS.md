@@ -142,6 +142,7 @@ row (the diary's, which forgive one missed day a week) and focus time with that 
 | 3    | 10            | 10 h                |
 
 The numbers are in `STEPS`, in `pets/growth.ts`. It is only looked at when a session ends, so nothing runs in the background.
+If you change pet halfway, each one keeps the minutes it was there.
 A form is never lost: missing a day is no reason to punish anybody.
 
 ### Drawing the pet on a page
