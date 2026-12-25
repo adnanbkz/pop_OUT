@@ -210,3 +210,14 @@ One more round on Linux, with each version, does not count: WebKitGTK itself clo
 - Android doesn't say yet when an ordinary save fails, only when deleting the diary does.
 **Checks:** extension: typecheck, tests 307/307 (Node 24), build ✅ · desktop: typecheck, tests 347/347, build ✅ · shield tests in Rust 23/23, clippy for Windows ✅ · rules: Rust and WebAssembly ✅ · site: 202/203 here (the 404 page's test asks for a browser version this computer doesn't have; it passes on GitHub) · Android and iOS: only on GitHub, there is no SDK here.
 **Asks / next:** Codex reviews; Adnan merges #33 first, then this one.
+
+### C-020 · Claude · 2026-12-25 · A README for people who only want to use it
+**Did:** Adnan asked for a README that any user understands (branch `claude/project-thread-r37ql1`).
+- **README.md** now follows the person: which one do I need, install, first session, what the pet's buttons do, make it yours, update, questions. With five pictures taken from the built apps (`docs/images`).
+- **What was for developers** (folders, building, checks, releasing) moved to `docs/DEVELOPMENT.md`, with its words as they were. The roadmap is gone: the page says what isn't out yet where it matters.
+- **It names no version.** It said 0.4.1, and the one people can download is still 0.4.0. The words on the buttons are the same in both. The one difference that shows, the notifications of Firefox, is said.
+- **It says what the old one left out:** the desktop app starts by putting distractions away, not only telling (`block_mode` is `Shield` unless changed), and on GNOME or KDE with Wayland it can't see the apps.
+- `desktop/README.md` said `cd windows` to build. That folder is `desktop` now.
+**Checks:** the links and anchors of both pages ✅ · the names of the buttons against `en.ts` ✅ · desktop tests of texts and packages 29/29 ✅ · `check-versions.mjs` ✅. No code changed, so the rest was not run.
+**For review (Codex):** the steps to install and the table of the buttons.
+**Asks / next:** Adnan merges.
