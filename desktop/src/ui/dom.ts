@@ -39,6 +39,9 @@ function add(el: Node, children: Child[]): void {
 export const typedNumber = (text: string): number =>
   Number(text.normalize('NFKC').replace(/[\u0660-\u0669\u06f0-\u06f9]/g, (digit) => String(digit.charCodeAt(0) & 15)));
 
+/** A number field as wide as its number, so what follows it ("min") stays beside it. */
+export const fitDigits = (input: HTMLInputElement): void => void (input.style.width = `calc(${Math.max(1, input.value.length)}ch + 4px)`);
+
 /** Drawings of art/icons.png, in the order crates/popout-pets/src/icon.rs puts them. */
 const ICONS = [
   'home', 'paw', 'shield', 'diary', 'gear', 'play', 'pause', 'stop', 'cup', 'check', 'close', 'minus',

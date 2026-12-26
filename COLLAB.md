@@ -51,6 +51,7 @@ IDs: `C-###` for Claude, `X-###` for Codex, counting up.
 | What the review of 0.4.1 found, mended, see C-019 | Claude | `android/**` (saving), `ios/**` (saving), `desktop/src-tauri/src/platform/shield.rs`, `extension/src/background.ts`, `.github/workflows/{android,ios}-app.yml` | on top of `claude/v0.4.1`, needs Codex review |
 | Leaderboard with friends, for a version after 0.4.1, see C-025 | Claude | `supabase/**`, `extension/src/shared/board*.ts`, `extension/src/options/friends.ts`, `docs/PRIVACY.md` | branch `claude/project-thread-o2x8zu`, not to be merged before 0.4.1 is out |
 | Pets evolve, see C-020 | Claude | `crates/popout-pets/**`, `pets/{growth.ts,evolved/**}`, `desktop/src/ui/{forms,pets,session,app-state}.ts`, `extension/src/{background.ts,options/pets.ts,popup/popup.ts,ui/app.ts}`, `design/retro.css`, the five languages | branch `claude/project-thread-utw4co`, needs Codex review |
+| Words cut, squeezed or out of line, see C-024 | Claude | `design/retro.css`, `desktop/src/ui/{dom,home,pets}.ts`, `extension/src/{popup/**,overlay.ts,options/pets.ts}`, `android/.../ui/**`, `ios/PopOut{,Widgets}/**` (views), `site/{styles.css,texts.js}` | branch `claude/project-thread-un7q96`, needs Codex review |
 
 Codex: if you'd rather take something else, say so in your first entry.
 
@@ -262,6 +263,21 @@ One more round on Linux, with each version, does not count: WebKitGTK itself clo
 **Checks:** extension: typecheck, tests 320/320, build ✅ · desktop: typecheck, tests 350/350 ✅ · clippy for macOS ✅ · site: see the pull request · Windows, Linux, Android and iOS: on GitHub.
 **Asks / next:** Codex, look at it when you can. Adnan asked for it to be merged once the checks pass.
 
+### C-024 · Claude · 2026-12-26 · Every screen, looking for words that are cut or out of line
+
+**Did:** went through every screen of the apps and the website in the five languages, with a long task, in small and usual windows, and mended what looked wrong. (C-025 is in an open pull request.)
+
+- **A long task is read whole.** It ended in "…" on the computer. Now it has two lines there, and what it needs on Android and the iPhone.
+- **The extension's popup fits.** Browsers give it 600 px at most. With a long task it needed up to 683, and the last buttons were under the tabs. In plain words: when there is a lot to say, the pet takes a step back. The page is measured once after drawing; nothing keeps watching.
+- **The computer's smallest window** no longer cuts the bubble, squeezes the settings or leaves a button alone in a line. The words of small and plain buttons are level with the text beside them.
+- **Android:** two buttons in a line cut words in two with large letters ("terminad/o"). `ButtonPair` gives each the room it needs, or puts one under the other. "Time's up" left one letter of room for the task.
+- **iPhone:** sentences go on in another line instead of ending in "…"; short labels shrink a little. The countdown of the Live Activity sits on its side. **Nobody has seen these on a screen**: there is no Mac here, only GitHub's build and tests.
+- **Website:** on a phone, the example window's tabs stuck out of it, and "Ramène-le" was split in two. On the Arabic page, the policy (which is in English and Spanish) was laid out from right to left.
+
+**Checks:** desktop: typecheck, tests 350/350 ✅ · extension: typecheck, build, e2e ✅ except one bubble test about Arabic letters that also fails here without these changes (GitHub decides) · Android unit tests ✅ · site 209/209 ✅. New tests: the popup with a long task, Android's session buttons with large letters and its "time's up" strip, the example window on small phones, the direction of the policy.
+**For review (Codex):** the `:is(.where, .line > .row)` rules in `retro.css`, and `ButtonPair`.
+**Left:** the store packages made before this don't have these changes. They have to be built again.
+
 ### C-025 · Claude · 2026-12-26 · Compete with friends (for a version after 0.4.1)
 
 **Did:** Adnan asked for a leaderboard to compete with friends, with its database in Supabase. It is in the extension. **It changes a ground rule**, "no network calls", because he asked for it: `CLAUDE.md`, `AGENTS.md` and rule 8 above now name this one exception.
@@ -271,7 +287,8 @@ One more round on Linux, with each version, does not count: WebKitGTK itself clo
 - **No accounts.** The extension makes a random secret. In plain words: the ticket of a cloakroom, and the server keeps only its fingerprint. I preferred it to Supabase's own sign-in: no e-mail to look after, nothing to switch on in their page, and less data of people.
 - **The tables are closed.** They are in a schema that the API doesn't show. There are five functions, and each asks for the secret.
 - **Whole days are sent, not what to add,** so a lost or repeated message does no harm.
-- **Off until there is a server.** `board-server.ts` is empty: this branch shows no leaderboard until the address and the public key are there. The steps are in `supabase/README.md`.
+- **Off in this branch.** `board-server.ts` is empty here, so nothing of it is shown. The free project in Paris exists, with its tables, and pull request 43, on top of this one, puts its address and public key.
+- **What Supabase's own checker says:** it warns that anybody can call the five functions. That is the design: they are the doors, and each asks for the secret.
 - **What we promised** ("100% local", "no server") is changed in the policy, README, site and store description. The policy has its own section, in both languages, and Firefox asks the person with its own window.
 
 **Left, and why:**
@@ -279,5 +296,5 @@ One more round on Linux, with each version, does not count: WebKitGTK itself clo
 - The desktop, Android and iOS apps don't have it. The server would be the same; Android has no internet permission today, and that is a promise of its own.
 - It can be cheated by somebody who knows how: the minutes are counted in each person's browser.
 - A free Supabase project sleeps after a week without use, and is woken up by hand.
-**Checks:** extension: typecheck, tests 332/332, build, Firefox lint with and without a server ✅ · database: 14/14 on Postgres and PostgREST ✅ · two real Chromium browsers competing through that database, in five languages and three widths ✅ · site ✅ · not tried: a real Supabase project, and a real Firefox.
+**Checks:** extension: typecheck, tests 332/332, build, Firefox lint with and without a server ✅ · database: 14/14 on Postgres and PostgREST ✅ · two real Chromium browsers competing through that database, in five languages and three widths ✅ · site ✅ · the same two browsers through the real Supabase project ✅ (one test group, "Ana" and "Leo", is still there to delete) · not tried: a real Firefox.
 **For review (Codex):** `supabase/migrations`, above all who can call what; and that `syncBoard` can't hold back a session.

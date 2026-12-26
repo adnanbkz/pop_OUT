@@ -116,6 +116,9 @@ function syncClock(): void {
   if (wanted) tick();
 }
 
+/** Browsers show no more of a popup than this. */
+const MAX_HEIGHT = 600;
+
 function draw(): void {
   if (!app.session || app.session.done) popup.stopping = false;
   const view = $('view');
@@ -125,6 +128,9 @@ function draw(): void {
   const nav = $('tabs');
   nav.setAttribute('aria-label', tr('navMain'));
   swap(nav, tabs());
+  // With long words it would not all fit in the window, and the tabs would cover the last buttons:
+  // the pet takes a step back.
+  if (popup.view !== 'diary') view.classList.toggle('tight', document.documentElement.scrollHeight > MAX_HEIGHT);
   settlePets();
   syncClock();
 }

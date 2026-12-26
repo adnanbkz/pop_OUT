@@ -1,5 +1,5 @@
 // Before a session: the list of the day, and the one thing to do now.
-import { h, icon, iconButton, typedNumber } from '../../../desktop/src/ui/dom.ts';
+import { fitDigits, h, icon, iconButton, typedNumber } from '../../../desktop/src/ui/dom.ts';
 import { presetLabel } from '../shared/i18n';
 import { dayKey } from '../shared/stats';
 import { setNote } from '../shared/storage';
@@ -79,6 +79,7 @@ function minutesDial(): HTMLElement {
   const set = (value: number) => {
     form.goalMin = Math.max(1, Math.min(600, Math.round(value) || 25));
     input.value = String(form.goalMin);
+    fitDigits(input);
   };
   const step = (by: number) => set(by > 0 ? Math.floor(form.goalMin / 5) * 5 + 5 : Math.ceil(form.goalMin / 5) * 5 - 5);
   const input = h('input.num.big', {
@@ -87,6 +88,7 @@ function minutesDial(): HTMLElement {
     maxLength: 3,
     'aria-label': tr('minutesLabel'),
     'data-k': 'minutes',
+    oninput: () => fitDigits(input),
     onchange: () => set(typedNumber(input.value)),
     onfocus: () => input.select(),
     onkeydown: (e: KeyboardEvent) => {
@@ -95,6 +97,7 @@ function minutesDial(): HTMLElement {
       step(e.key === 'ArrowUp' ? 1 : -1);
     },
   });
+  fitDigits(input);
   return h(
     'div.dial',
     { role: 'group', 'aria-label': tr('minutesLabel') },

@@ -55,7 +55,7 @@ struct PopOutLiveActivity: Widget {
                             Text(context.attributes.taskName)
                                 .font(.system(size: 15, weight: .semibold))
                                 .foregroundStyle(.white)
-                                .lineLimit(1)
+                                .lineLimit(2)
                             if context.state.shieldActive && phase == .focus {
                                 Image(systemName: "shield.lefthalf.filled")
                                     .font(.system(size: 12, weight: .bold))
@@ -66,6 +66,7 @@ struct PopOutLiveActivity: Widget {
                             .font(.system(size: 12, weight: .medium))
                             .foregroundStyle(.white.opacity(0.68))
                             .lineLimit(1)
+                            .minimumScaleFactor(0.8)
                     }
 
                     Spacer()
@@ -125,6 +126,7 @@ struct PopOutLiveActivity: Widget {
                                 .font(.system(size: 12, weight: .medium))
                                 .foregroundStyle(.white.opacity(0.8))
                                 .lineLimit(1)
+                                .minimumScaleFactor(0.8)
                             Spacer(minLength: 4)
                             ForEach(actions, id: \.self) { action in
                                 ActionButton(action: action, state: context.state, wide: false)
@@ -308,6 +310,11 @@ private struct Countdown: View {
             .font(.system(size: fontSize, weight: .bold))
             .monospacedDigit()
             .foregroundStyle(color)
+            // A timer text takes all the width it is given, so without this it sits at the wrong
+            // side of it; and an hour ("1:29:59") shrinks a little instead of being cut.
+            .multilineTextAlignment(.trailing)
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
     }
 }
 

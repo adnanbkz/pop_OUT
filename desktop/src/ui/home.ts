@@ -19,7 +19,7 @@ import { reasonToSpeak } from '../shared/speech.ts';
 import type { AmbientSound, Session, Task } from '../shared/types.ts';
 import { app, currentPet, drawWith, isPressed, lang, minutes, persist, persistForgetting, resolvedTheme, running, say, tr } from './app-state.ts';
 import { clipFor, watchPlayer } from './bubbles.ts';
-import { button, chips, h, icon, iconButton, openDialog, swap, typedNumber } from './dom.ts';
+import { button, chips, fitDigits, h, icon, iconButton, openDialog, swap, typedNumber } from './dom.ts';
 import {
   allowForSession,
   answerFinish,
@@ -165,6 +165,7 @@ function minutesDial(): HTMLElement {
   const set = (value: number) => {
     form.goalMin = Math.max(1, Math.min(600, Math.round(value) || 25));
     input.value = String(form.goalMin);
+    fitDigits(input);
   };
   const step = (by: number) => set(by > 0 ? Math.floor(form.goalMin / 5) * 5 + 5 : Math.ceil(form.goalMin / 5) * 5 - 5);
   const input = h('input.num.big', {
@@ -173,6 +174,7 @@ function minutesDial(): HTMLElement {
     maxLength: 3,
     'aria-label': tr('minutesLabel'),
     'data-k': 'minutes',
+    oninput: () => fitDigits(input),
     onchange: () => set(typedNumber(input.value)),
     onfocus: () => input.select(),
     onkeydown: (e: KeyboardEvent) => {
@@ -181,6 +183,7 @@ function minutesDial(): HTMLElement {
       step(e.key === 'ArrowUp' ? 1 : -1);
     },
   });
+  fitDigits(input);
   return h(
     'div.dial',
     { role: 'group', 'aria-label': tr('minutesLabel') },
@@ -275,7 +278,7 @@ function during(session: Session): HTMLElement[] {
     h(
       'section.panel',
       {},
-      h('div.row', {}, h('h1.grow.cut', { title: session.task, dir: 'auto' }, session.task), where),
+      h('div.row', {}, h('h1.grow', { title: session.task, dir: 'auto' }, h('span.cut2', {}, session.task)), where),
       meter,
       stopping ? askToStop() : controls(paused),
     ),
@@ -289,9 +292,12 @@ function controls(paused: boolean): HTMLElement {
     button(paused ? 'main' : '', [icon(paused ? 'play' : 'pause'), tr(paused ? 'resume' : 'pause')], () => togglePause(!paused), { 'data-k': 'pause' }),
     !paused && button('', [icon('cup'), tr('break5')], () => takeBreak(), { 'data-k': 'break' }),
     iconButton(app.state.settings.ambientSound === 'off' ? 'quiet' : 'sound', tr('ambient'), ambientDialog, '', { 'data-k': 'ambient' }),
-    h('span.grow'),
-    button('plain', tr('stop'), () => ask(true), { 'data-k': 'stop', disabled: shieldBusy() }),
-    button('good', [icon('check'), tr('finished')], () => void endSession('finished'), { 'data-k': 'finished', disabled: shieldBusy() }),
+    h(
+      'div.row.last',
+      {},
+      button('plain', tr('stop'), () => ask(true), { 'data-k': 'stop', disabled: shieldBusy() }),
+      button('good', [icon('check'), tr('finished')], () => void endSession('finished'), { 'data-k': 'finished', disabled: shieldBusy() }),
+    ),
   );
 }
 
