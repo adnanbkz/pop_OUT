@@ -28,6 +28,8 @@ let busy = false;
 let asked = false;
 /** What was typed, kept while the page is drawn again. */
 const typed = { name: '', code: '', agreed: false };
+/** The same for a new nickname, until it is saved. */
+let renaming: string | null = null;
 
 export const inGroup = () => mine !== null;
 
@@ -43,6 +45,7 @@ export async function readFriends(): Promise<void> {
 export function leaveFriends(): void {
   asked = false;
   trouble = null;
+  renaming = null;
 }
 
 /** One question to the server at a time. `draw` draws the page before and after. */
@@ -57,6 +60,12 @@ async function ask(draw: () => void, work: () => Promise<Trouble | null>): Promi
   // Being out has its own words, above the form.
   trouble = wrong === 'gone' ? null : wrong;
   draw();
+}
+
+/** A click that sends something: if the permission was taken back, the browser asks for it again. */
+function askAllowed(draw: () => void, work: () => Promise<Trouble | null>): void {
+  const allowed = askBrowser(); // before anything else: see board.ts
+  void ask(draw, async () => ((await allowed) ? work() : 'refused'));
 }
 
 async function refresh(rename?: string): Promise<Trouble | null> {
@@ -94,9 +103,7 @@ function nameField(value: string, changed: (name: string) => void, beside: HTMLE
 
 function joining(draw: () => void): HTMLElement[] {
   const go = (code: string | null) => {
-    const allowed = askBrowser(); // before anything else: see board.ts
-    void ask(draw, async () => {
-      if (!(await allowed)) return 'refused';
+    askAllowed(draw, async () => {
       const wrong = await enter(typed.name.trim(), code);
       if (wrong) return wrong;
       Object.assign(typed, { name: '', code: '', agreed: false });
@@ -195,16 +202,19 @@ function group(me: Membership, draw: () => void): Array<HTMLElement | false> {
   const said = h('span.small.muted', { role: 'status' });
   const copy = () => void navigator.clipboard.writeText(code).then(() => (said.textContent = tr('boardCopied')), () => (said.textContent = tr('copyRefused')));
   const leave = () => askFirst({ title: tr('boardLeaveTitle'), text: tr('boardLeaveText'), yes: tr('boardLeave'), no: tr('keepIt') }, () => void ask(draw, leaveBoard));
-  let name = me.name;
   const rename = h(
     'form.board-name',
     {
       onsubmit: (e: Event) => {
         e.preventDefault();
-        void ask(draw, () => refresh(name.trim()));
+        askAllowed(draw, async () => {
+          const wrong = await refresh((renaming ?? me.name).trim());
+          if (!wrong) renaming = null;
+          return wrong;
+        });
       },
     },
-    nameField(me.name, (now) => (name = now), button('tiny', tr('save'), () => undefined, { type: 'submit', disabled: busy, 'data-k': 'board-rename' })),
+    nameField(renaming ?? me.name, (now) => (renaming = now), button('tiny', tr('save'), () => undefined, { type: 'submit', disabled: busy, 'data-k': 'board-rename' })),
   );
   const places = board && placesOf(board.players);
   return [
@@ -235,7 +245,7 @@ export function drawFriends(draw: () => void): void {
     asked = true;
     void ask(draw, refresh);
   }
-  const news = () => void ask(draw, refresh);
+  const news = () => askAllowed(draw, refresh);
   if (gone && mine) void setNote(GONE, undefined);
   show(
     'page',

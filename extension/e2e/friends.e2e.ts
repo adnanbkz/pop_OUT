@@ -90,6 +90,9 @@ test('two friends, from the first group to leaving it', { skip }, async () => {
 
   // A new nickname.
   await hers.fill(k('board-name'), 'Ana B.');
+  await hers.click(k('board-update'));
+  await hers.waitForSelector(`${k('board-update')}:enabled`);
+  assert.equal(await hers.inputValue(k('board-name')), 'Ana B.', 'what was typed stays while the page is drawn again');
   await hers.click(k('board-rename'));
   await see(hers, [['1', 'Leo 🦊', '1 h 10 min'], ['2', 'Ana B.', '50 min']]);
 

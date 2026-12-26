@@ -79,7 +79,8 @@ type Door = 'board_create' | 'board_join' | 'board_sync' | 'board_leave' | 'boar
 const PATIENCE_MS = 10_000;
 
 async function call<T>(door: Door, asks: Record<string, unknown>): Promise<Reply<T>> {
-  if (!(await browserLets())) return { error: 'refused' };
+  // Leaving works without it: it is how to delete what is there, and only the ticket goes.
+  if (door !== 'board_leave' && !(await browserLets())) return { error: 'refused' };
   const address = `${SERVER.url}/rest/v1/rpc/${door}`;
   const request: RequestInit = {
     method: 'POST',

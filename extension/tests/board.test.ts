@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { bootBackground, fakeFetch, type BootOptions } from './helpers/fake-browser.ts';
 import { loadSource } from './helpers/load-source.ts';
 
-const { daysToSend, mondayOf, showCode } = await loadSource<typeof import('../src/shared/board.ts')>('src/shared/board.ts');
+const { daysToSend, leaveBoard, mondayOf, showCode } = await loadSource<typeof import('../src/shared/board.ts')>('src/shared/board.ts');
 
 const SERVER = { url: 'https://board.example', key: 'sb_publishable_test' };
 const MEMBER = { secret: 'f'.repeat(64), name: 'Ana', code: 'ABCDEFGHJK', since: '2023-11-13' };
@@ -137,6 +137,13 @@ test('Firefox: if the person takes the permission back, nothing is sent', async 
   allowed = true;
   await work(fake, 5);
   assert.equal(sent.length, 1);
+  // Leaving is how to delete what is there: it must not need the permission.
+  allowed = false;
+  const left: string[] = [];
+  globalThis.fetch = (async (url: string, request: RequestInit) => (left.push(`${url} ${request.body}`), { ok: true, json: async () => ({}) })) as typeof fetch;
+  assert.equal(await leaveBoard(), null);
+  assert.deepEqual(left, [`/rest/v1/rpc/board_leave {"p_secret":"${MEMBER.secret}"}`]);
+  assert.equal(fake.store.board, undefined);
 });
 
 test('the days sent: this week and the last, none from before joining', () => {
