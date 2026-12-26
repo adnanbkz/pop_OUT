@@ -43,16 +43,20 @@ export const AREAS = {
   ],
 };
 
+// These need machines with macOS or Windows, which are what costs most in a private repository. There they are left
+// out, unless somebody asks for everything by hand (docs/EDITIONS.md).
+const DEAR = ['ios', 'desktop', 'windows'];
+
 // These decide what runs, so a change to them tries everything.
 const EVERYTHING = ['.github/workflows/ci.yml', '.github/scripts/ci-areas.mjs'];
 
 const matches = (file, path) => (path.endsWith('/**') ? file.startsWith(path.slice(0, -2)) : file === path);
 const touches = (files, paths) => files.some((file) => paths.some((path) => matches(file, path)));
 
-/** Which parts to check. `files` is the list of files that changed, or null if nobody knows. */
-export function areasFor(files) {
+/** Which parts to check. `files` is the list of files that changed, or null if nobody knows. `saving` leaves out the dear ones. */
+export function areasFor(files, saving = false) {
   const all = files === null || touches(files, EVERYTHING);
-  return Object.fromEntries(Object.entries(AREAS).map(([area, paths]) => [area, all || touches(files, paths)]));
+  return Object.fromEntries(Object.entries(AREAS).map(([area, paths]) => [area, !(saving && DEAR.includes(area)) && (all || touches(files, paths))]));
 }
 
 /** The files that differ between two commits, or null if they can't be compared. */
@@ -70,5 +74,5 @@ export function changedFiles(before, after, cwd = process.cwd()) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const files = changedFiles(process.argv[2], process.argv[3]);
   console.error(files === null ? "Can't tell what changed: checking everything." : `${files.length} files changed.`);
-  for (const [area, needed] of Object.entries(areasFor(files))) console.log(`${area}=${needed}`);
+  for (const [area, needed] of Object.entries(areasFor(files, process.env.SAVING === 'true'))) console.log(`${area}=${needed}`);
 }

@@ -25,6 +25,11 @@ test('everything is checked when the pipeline itself changes, or when nobody kno
   assert.deepEqual(needed(null), all);
 });
 
+test('a private copy leaves out what needs macOS or Windows, and nothing else', () => {
+  const left = Object.entries(areasFor(null, true)).filter(([, yes]) => !yes).map(([area]) => area);
+  assert.deepEqual(left, ['ios', 'desktop', 'windows']);
+});
+
 test('every path of the list exists', () => {
   for (const [area, paths] of Object.entries(AREAS)) {
     for (const path of paths) assert.ok(existsSync(join(root, path.replace(/\*\*$/, ''))), `${area}: ${path}`);

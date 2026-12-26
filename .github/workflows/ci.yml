@@ -47,6 +47,8 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           BEFORE: ${{ github.event.before }}
+          # A private copy pays for its machines: see docs/EDITIONS.md. By hand, everything is tried.
+          SAVING: ${{ github.event.repository.private && github.event_name != 'workflow_dispatch' }}
         run: |
           case "$EVENT" in
             # GitHub tries a pull request already merged with main, so the commit before is main.

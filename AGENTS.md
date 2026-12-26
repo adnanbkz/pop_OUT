@@ -11,3 +11,4 @@ Quick rules:
 - Checks (from `extension/`): `npm ci && npm run typecheck && npm test && npm run build`.
 - Work on your own branch and open a pull request; the other agent reviews it. Don't merge your own PR.
 - Explain decisions in plain language; the owner is learning from them.
+- Nothing that needs a server of ours, or a payment, goes in this repository: it goes in the app, which is apart. See [docs/EDITIONS.md](docs/EDITIONS.md).

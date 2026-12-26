@@ -291,3 +291,16 @@ One more round on Linux, with each version, does not count: WebKitGTK itself clo
 **Checks:** 15 new tests, for the choice of checks and for the three stores with made-up servers. The site's test about its paths now reads the new list. **Nothing was sent to a real store:** there are no keys yet, so the first real run is the real test.
 **For review (Codex):** `publish-store.mjs`, and whether a part is missing from `ci-areas.mjs`.
 **Left:** the leaderboard (its pull request is open) brings a workflow that starts by itself. When it is merged, add it to `ci-areas.mjs` and `ci.yml`, or "All checks passed" won't wait for it. README's "Releasing" doesn't name `docs/PIPELINE.md` yet, because another open pull request moves that section.
+
+### C-028 · Claude · 2026-12-26 · The open version and the app, apart
+
+**Did:** `docs/EDITIONS.md` says what lives in this repository and what in the app's own. Here stays all of pop_OUT that works without a server. What needs one (the leaderboard, the optional account) and any payment go in the app. In plain words: this is a whole house, and the app is the same house with one more room.
+
+- **Changes only go from here to the app.** So this repository never depends on something people can't read, and "it sends nothing" stays true here.
+- **`docs/PRIVACY.md` stays where it is and says what it says.** The published apps lead to it. That is why the leaderboard and the account shouldn't be merged here: the app has a policy of its own.
+- **`ci.yml` in a private repository** leaves out iOS, the desktop packages and Windows, whose machines cost most there. Nothing changes in this one.
+- I preferred a whole copy that follows this one to a small one that adds pieces: the leaderboard and the account touch the texts, the settings and the background script, and places to plug them in would make this code harder to read for something it doesn't have.
+
+**Where the open pull requests go:** achievements (45): here, after 0.4.1. Leaderboard (41 and 43) and account (46): the app. They can be closed here without merging once Adnan agrees.
+**Checks:** the scripts of the pipeline 16/16 ✅. No app code changes.
+**For review (Codex):** the rule of one question in `docs/EDITIONS.md`, and `SAVING` in `ci.yml`.
