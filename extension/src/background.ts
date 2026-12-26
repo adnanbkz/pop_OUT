@@ -9,10 +9,11 @@
 //   - "pause-reminder": 15 minutes into a pause without an end, once.
 // It updates the session and goes back to sleep. That is why it costs ~0% CPU.
 // The rules themselves live in shared/engine.ts.
+import { addToFeats, forgetCounts, isAchievement, type Around } from '../../pets/achievements.ts';
 import { forgetHours, growTogether, leavePet } from '../../pets/growth.ts';
 import type { Pet } from '../../pets/player.ts';
 import { linesOf, react, type Event } from './shared/brain';
-import { daysInARow } from './shared/diary';
+import { daysInARow, daysOf } from './shared/diary';
 import {
   alarmPlan,
   bank,
@@ -37,9 +38,10 @@ import { popMessage, type Offers } from './shared/message';
 import { cleanSettings } from './shared/clean';
 import { getPet, ourPets, renameClashingPets } from './shared/petstore';
 import { withSite } from './shared/presets';
-import { addSession, dayKey, minutesByDay, newInSession, worthCounting } from './shared/stats';
+import { addSession, dayKey, minutesByDay, newInSession, worthCounting, type Totals } from './shared/stats';
 import {
   dropOld,
+  getFeats,
   getGrowth,
   getNote,
   getSession,
@@ -47,6 +49,7 @@ import {
   getTasks,
   getTogether,
   getTotals,
+  saveFeats,
   saveGrowth,
   saveSession,
   saveSettings,
@@ -210,7 +213,8 @@ async function workTabNow(session: Session, settings: Settings): Promise<chrome.
 async function record(session: Session, now: number): Promise<void> {
   if (!worthCounting(session)) return;
   try {
-    await saveTotals(addSession(await getTotals(), session, now));
+    const before = await getTotals();
+    await saveTotals(addSession(before, session, now));
     const { focusedMs } = newInSession(session);
     if (session.taskId && focusedMs > 0) {
       const today = dayKey(now);
@@ -221,6 +225,7 @@ async function record(session: Session, now: number): Promise<void> {
       await saveTasks(isLeft ? tasks : forgetProfile(tasks, session.presetId));
     }
     await growPets(session, focusedMs, now);
+    await countFeats(session, before, now);
   } catch {
     // Storage full (imported pets can fill it): the diary misses a session, but the goal and Stop
     // must still work, so this never stops the session from being saved.
@@ -240,6 +245,22 @@ async function growPets(session: Session, focusedMs: number, now: number): Promi
   await saveGrowth(growth);
   await saveTogether(null);
   if (evolved.includes(petId)) await setNote('evolved', petId);
+}
+
+const around = async (now: number): Promise<Around> => {
+  const totals = await getTotals();
+  return { days: daysOf(totals), row: daysInARow(totals, now), growth: await getGrowth() };
+};
+
+/** After the pets have grown, since some achievements are about them. The popup says the new ones until it is closed. */
+async function countFeats(session: Session, before: Totals, now: number): Promise<void> {
+  const { focusedMs, nudges } = newInSession(session);
+  const end = { ms: focusedMs, finished: session.done, nudges, before: daysOf(before) };
+  const { feats, won } = addToFeats(await getFeats(), end, await around(now));
+  await saveFeats(feats);
+  if (!won.length) return;
+  const unseen = await getNote('newFeats');
+  await setNote('newFeats', [...(Array.isArray(unseen) ? unseen.filter(isAchievement) : []), ...won]);
 }
 
 /** Another pet comes in the middle of a session: the minutes until now stay with the one that was there. */
@@ -487,6 +508,7 @@ async function forgetDiary(): Promise<void> {
   });
   // The words somebody wrote go first: once the minutes are gone, all of it is.
   await saveTasks(forgetPast(await getTasks()));
+  await saveFeats(forgetCounts(await getFeats(), await around(Date.now())));
   await saveTotals(null);
   await saveGrowth(forgetHours(await getGrowth()));
   await saveTogether(null);

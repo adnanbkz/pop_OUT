@@ -1,11 +1,13 @@
 // The toolbar popup: the pet, the task of now and the diary of the week. It redraws when something
 // saved changes, and once a second only while the clock is moving.
-import { h, icon, iconButton, ignoreSecondClicks, swap, type IconName } from '../../../desktop/src/ui/dom.ts';
+import { isAchievement } from '../../../pets/achievements.ts';
+import { countOf, newsOf } from '../../../desktop/src/ui/achievements.ts';
+import { button, h, icon, iconButton, ignoreSecondClicks, swap, type IconName } from '../../../desktop/src/ui/dom.ts';
 import type { Key } from '../shared/i18n';
 import { incognitoTipKey } from '../shared/incognito';
 import { getPet, ourPets } from '../shared/petstore';
 import { getNote, setNote } from '../shared/storage';
-import { app, openPage, openSettings, send, tr, type View } from '../ui/app';
+import { achievements, app, openPage, openSettings, send, tr, type View } from '../ui/app';
 import { settlePets } from '../ui/pet';
 import { week } from '../ui/week';
 import { counting, during, ended, finished, tick } from './session';
@@ -49,11 +51,11 @@ function tabs(): HTMLElement[] {
 let petCount = 0;
 
 function strip([name, notice]: [string, Notice]): HTMLElement {
-  const { key, warn, close, action } = notice;
+  const { key, vars, warn, close, action } = notice;
   return h(
     warn ? 'section.strip.warn' : 'section.strip',
     { role: warn ? 'alert' : 'status', 'data-notice': name },
-    h('p.grow', {}, tr(key, { n: petCount, name: popup.pet.name })),
+    h('p.grow', {}, tr(key, { n: petCount, name: popup.pet.name, ...vars })),
     action && h('button.btn.tiny', { onclick: action.run }, tr(action.label)),
     close &&
       iconButton('close', tr('close'), () => {
@@ -73,8 +75,21 @@ async function readEvolved(): Promise<void> {
   }
 }
 
+const seeFeats = () => openTab({ icon: 'diary', key: 'navDiary', page: 'diary' });
+
+async function readNewFeats(): Promise<void> {
+  const saved = await getNote('newFeats');
+  const won = Array.isArray(saved) ? saved.filter(isAchievement) : [];
+  if (!won.length) popup.notices.delete('feats');
+  else {
+    const close = () => void setNote('newFeats', undefined);
+    popup.notices.set('feats', { ...newsOf(won, { tr }), close, action: { label: 'featsSee', run: () => (close(), seeFeats()) } });
+  }
+}
+
 async function readNotices(): Promise<void> {
   await readEvolved();
+  await readNewFeats();
   const { notices } = popup;
   // Firefox (and sometimes Safari) ask for access to websites separately.
   if (!(await chrome.permissions.contains({ origins: ['<all_urls>'] }))) notices.set('access', { key: 'needPermission', warn: true });
@@ -91,15 +106,26 @@ async function readNotices(): Promise<void> {
 /** One at a time, the most important first: there isn't much room. */
 function strips(): HTMLElement[] {
   if (app.session && !app.session.done) return [];
-  const first = ['start', 'access', 'evolved', 'news', 'incognito'].map((name) => [name, popup.notices.get(name)] as const).find(([, n]) => n);
+  const first = ['start', 'access', 'evolved', 'feats', 'news', 'incognito'].map((name) => [name, popup.notices.get(name)] as const).find(([, n]) => n);
   return first ? [strip(first as [string, Notice])] : [];
 }
 
 // ---------- Drawing ----------
 
+/** They are all in Settings, where there is room. */
+function featsLine(): HTMLElement {
+  return h(
+    'div.line',
+    {},
+    icon('star', true),
+    h('span.grow', {}, h('b', {}, tr('feats')), h('span.small.muted', {}, countOf(achievements(), { tr }))),
+    button('tiny', tr('featsSee'), seeFeats, { 'data-k': 'feats' }),
+  );
+}
+
 function content(): Array<HTMLElement | false> {
   const { session } = app;
-  if (popup.view === 'diary') return week(draw);
+  if (popup.view === 'diary') return [...week(draw), featsLine()];
   if (popup.ending && (!session || session.done)) return ended(popup.ending);
   if (!session) return setup();
   return session.done ? finished(session) : during(session);
@@ -147,6 +173,7 @@ async function init(): Promise<void> {
   await openPage(async () => {
     popup.pet = await getPet(app.settings.petId);
     await readEvolved();
+    await readNewFeats();
     await readTab(); // the status changed: the page may have too
     draw();
   });

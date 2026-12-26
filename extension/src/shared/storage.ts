@@ -1,5 +1,6 @@
 // Thin wrapper around chrome.storage.local (on-device only, never synced). Everything that is read
 // goes through clean.ts, so an older version's data, or damaged data, never reaches the rest.
+import { cleanFeats, type Feats } from '../../../pets/achievements.ts';
 import { cleanGrowth, cleanTogether, type Growth, type Together } from '../../../pets/growth.ts';
 import { cleanSession, cleanSettings, cleanTotals } from './clean';
 import { recentTotals, type Totals } from './stats';
@@ -56,6 +57,17 @@ export async function getGrowth(): Promise<Growth> {
 export async function saveGrowth(growth: Growth): Promise<void> {
   if (Object.keys(growth).length) await chrome.storage.local.set({ growth });
   else await chrome.storage.local.remove('growth');
+}
+
+/** What the achievements add up, and the ones won (see pets/achievements.ts). Undefined before the first session. */
+export async function getFeats(): Promise<Feats | undefined> {
+  const { feats } = await chrome.storage.local.get('feats');
+  return cleanFeats(feats);
+}
+
+export async function saveFeats(feats: Feats | undefined): Promise<void> {
+  if (feats) await chrome.storage.local.set({ feats });
+  else await chrome.storage.local.remove('feats');
 }
 
 /** Which pets have been there in the running session, if the person changed pet. Gone when it ends. */

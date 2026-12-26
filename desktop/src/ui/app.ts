@@ -178,14 +178,14 @@ function noticeStrip(): HTMLElement | null {
   const { notice } = app;
   // What it said about the session is old news once the session is over.
   if (!notice || (!running() && isAboutSession(notice))) return null;
-  const { action } = notice;
+  const { action, next = null } = notice;
   return h(
     'section.strip',
     { role: 'status' },
     icon('info'),
     h('p.grow', {}, tr(notice.key, notice.vars)),
-    action && button('main tiny', tr(action.label), () => (say(null), action.run()), { 'data-k': 'notice' }),
-    iconButton('close', tr('close'), () => say(null), 'tiny plain', { 'data-k': 'notice-x' }),
+    action && button('main tiny', tr(action.label), () => (say(next), action.run()), { 'data-k': 'notice' }),
+    iconButton('close', tr('close'), () => say(next), 'tiny plain', { 'data-k': 'notice-x' }),
   );
 }
 

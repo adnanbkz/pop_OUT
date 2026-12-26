@@ -41,6 +41,7 @@ test('whatever page is open, the window says that the time is up', async (t) => 
   await page.click('done');
   assert.equal(page.app.view, 'home');
   assert.equal(page.times(page.question), 1, 'Today asks it already');
+  await page.click('notice-x'); // its first achievement
   assert.equal(page.text('#strips'), '');
   await page.click('yes');
   await page.click('tab:settings');
@@ -127,6 +128,14 @@ test('the pet evolves with the third day in a row and two hours together, and th
   await page.click('notice');
   assert.equal(page.app.view, 'pets');
   assert.equal(page.text('#strips').includes(said), false);
+  const { feats } = page.app.state;
+  assert.deepEqual(feats, { ms: 122 * 60_000, sessions: 3, days: 3, longest: 2 * 60_000, calm: 0, won: ['hour1', 'done1', 'row3', 'pet1'] });
+  assert.ok(page.text('#strips').includes(say('en', 'featsWon', { n: 4 })), 'and then the achievements that came with it');
+  await page.click('notice');
+  assert.equal(page.app.view, 'diary');
+  assert.equal(page.text('#strips').includes(say('en', 'featsWon', { n: 4 })), false);
+  assert.ok(page.text('#view').includes(say('en', 'featsCount', { n: 4, all: 18 })));
+  await page.click('tab:pets');
   assert.ok(page.text('#view').includes(say('en', 'petGrows', { days: 10, time: '10 h' })), 'and what the next form asks for');
 });
 
@@ -150,4 +159,13 @@ test('the page of the pets opens with the chosen pet in the form it has', async 
   const drawn = page.findAll('.pet').map((el) => el.style.backgroundImage || el.attributes.style || '').join(' ');
   assert.ok(drawn.includes('evolved/pip-2.png'), drawn.slice(0, 300));
   assert.equal(drawn.includes('evolved/evolved'), false);
+});
+
+test('deleting the diary takes what the achievements added up, but not the ones won', async (t) => {
+  const page = await working(t);
+  await page.pass(3 * 60_000);
+  assert.deepEqual(page.app.state.feats, { ms: 2 * 60_000, sessions: 1, days: 1, longest: 2 * 60_000, calm: 0, won: ['done1'] });
+  assert.ok(page.text('#strips').includes(say('en', 'featWon', { name: say('en', 'feat_done1') })));
+  await page.forgetDiary();
+  assert.deepEqual(page.app.state.feats, { ms: 0, sessions: 0, days: 0, longest: 0, calm: 0, won: ['done1'] });
 });

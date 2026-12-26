@@ -391,3 +391,24 @@ test('the diary can be deleted, and the settings stay', async () => {
   await page.close();
   assert.deepEqual(b.errors, []);
 });
+
+test('the achievements: the popup says the new ones once, and they are all in the diary', async () => {
+  const feats = { ms: 3 * 3_600_000, sessions: 4, days: 3, longest: 40 * 60_000, calm: 0, won: ['hour1', 'done1', 'row3'] };
+  await b.clean({ feats, newFeats: ['row3'] });
+  const popup = await b.popup();
+  await popup.waitForSelector('[data-notice="feats"]');
+  assert.match((await popup.textContent('[data-notice="feats"]')) ?? '', /Three in a row/);
+  await popup.locator('[data-notice="feats"]').getByRole('button', { name: 'Close' }).click();
+  await waitFor('it is not said again', () => b.state(), ({ store }) => !store.newFeats);
+  await popup.click(k('tab:navDiary'));
+  assert.match((await popup.textContent('#view')) ?? '', /3 of 18/);
+  await popup.close();
+
+  const page = await b.settings('diary');
+  await page.waitForSelector('.feat');
+  assert.equal(await page.locator('.feat').count(), 18);
+  assert.deepEqual(await page.$$eval('.feat.won', (all) => all.map((el) => (el as HTMLElement).dataset.feat)), feats.won);
+  assert.match((await page.textContent('[data-feat="hour10"]')) ?? '', /3 h of 10 h/);
+  await page.close();
+  assert.deepEqual(b.errors, []);
+});

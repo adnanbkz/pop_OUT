@@ -18,7 +18,7 @@ crates/popout-core   the rules, in Rust: what counts, when the pet speaks, tasks
 crates/popout-wasm   the same rules, packed so that a web page can call them
 crates/popout-pets   draws every pet, place and icon with code
 rules/               questions about the rules with their answers; every app has to pass them
-pets/                the recipe of each pet, the drawings that come out, what the pets say, and when they evolve
+pets/                the recipe of each pet, the drawings that come out, what the pets say, when they evolve and the achievements
 design/              the look they share: colours, pixel fonts, the app icon
 desktop/             the desktop app
 android/  ios/       the phone apps
@@ -144,6 +144,15 @@ row (the diary's, which forgive one missed day a week) and focus time with that 
 The numbers are in `STEPS`, in `pets/growth.ts`. It is only looked at when a session ends, so nothing runs in the background.
 If you change pet halfway, each one keeps the minutes it was there.
 A form is never lost: missing a day is no reason to punish anybody.
+
+### Achievements
+
+The extension and the desktop app have 18 achievements, in the diary. Some are about time and sessions, some about days (in a row or
+not) and three about pets that evolve. They are in `ACHIEVEMENTS`, in `pets/achievements.ts`, and the shelf that shows them in
+`desktop/src/ui/achievements.ts`. Like the forms of a pet, they are only looked at when a session ends, and one that is won is never lost.
+
+The diary forgets old days, so the sums they need are saved apart, with no dates. Somebody who used pop_OUT before starts with what
+the diary still remembers. No achievement asks for very long days or for work at night: those are not things to reward.
 
 ### Drawing the pet on a page
 

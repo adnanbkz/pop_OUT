@@ -28,6 +28,7 @@ import {
   teachPreset,
   withoutMissingPresets,
 } from '../../../crates/popout-wasm/core.ts';
+import { addToFeats, forgetCounts, type Days } from '../../../pets/achievements.ts';
 import { forgetHours, growTogether, leavePet } from '../../../pets/growth.ts';
 import {
   enforceWindowShield,
@@ -46,7 +47,8 @@ import { can, isManual } from '../shared/platform.ts';
 import { setAmbientSound, stopAmbient } from '../shared/sound.ts';
 import { saveActiveSession } from '../shared/storage.ts';
 import type { ActiveWindow, Session } from '../shared/types.ts';
-import { app, chosenPet, draw, lang, mustStay, persist, persistForgetting, running, say, settingsHere, tr, type Notice } from './app-state.ts';
+import { newsOf } from './achievements.ts';
+import { app, aroundFeats, chosenPet, diaryDays, draw, lang, mustStay, persist, persistForgetting, running, say, settingsHere, tr, type Notice } from './app-state.ts';
 import {
   answerNudge,
   closeAnyBubble,
@@ -104,6 +106,7 @@ let extraStart = 0;
 export async function bankSession(s: Session, completed: boolean, at: number): Promise<void> {
   const { state } = app;
   const oldest = state.history[0]?.date;
+  const before = diaryDays();
   state.history = mergeSessionIntoHistory(state.history, s, completed, at);
   if (s.taskId) {
     const day = localDateKey(at);
@@ -114,6 +117,7 @@ export async function bankSession(s: Session, completed: boolean, at: number): P
     state.tasks = withoutMissingPresets({ ...state, tasks }, state.settings.presets).tasks;
   }
   growPets(s, focusForHistoryMs(s, completed), at);
+  countFeats(s, completed, before, at);
   // Saved together with the diary, so a crash before the file is cleared can't count it twice.
   state.lastBankedSessionStart = s.startedAt;
   // Saving takes it out of the session's file. If that fails it stays there, as over, for the next start.
@@ -121,6 +125,12 @@ export async function bankSession(s: Session, completed: boolean, at: number): P
   await persist();
   // The day that made room for this one must not stay in the backup copy.
   if (oldest && state.history[0]?.date !== oldest) await persistForgetting();
+}
+
+function seeFeats(): void {
+  app.view = 'diary';
+  draw();
+  document.getElementById('feats')?.scrollIntoView?.();
 }
 
 function seePets(): void {
@@ -154,6 +164,18 @@ function growPets(s: Session, focused: number, at: number): void {
   if (evolved.includes(pet.id) && !mustStay(app.notice)) {
     app.notice = { key: 'petEvolved', vars: { name: pet.name }, action: { label: 'petEvolvedSee', run: seePets } };
   }
+}
+
+/** After the pets have grown, since some achievements are about them. A pet that has just evolved is told first. */
+function countFeats(s: Session, completed: boolean, before: Days, at: number): void {
+  const { state } = app;
+  // Those from before "Delete my diary" are gone, as in the history.
+  const nudges = s.totalNudges - (s.forgottenNudges ?? 0);
+  const { feats, won } = addToFeats(state.feats, { ms: focusForHistoryMs(s, completed), finished: completed, nudges, before }, aroundFeats(at));
+  state.feats = feats;
+  if (!won.length || mustStay(app.notice)) return;
+  const news: Notice = { ...newsOf(won, { tr }), action: { label: 'featsSee', run: seeFeats } };
+  app.notice = app.notice?.key === 'petEvolved' ? { ...app.notice, next: news } : news;
 }
 
 /** Takes out the tasks finished more than 7 days ago. True when there were some. */
@@ -506,6 +528,7 @@ export function forgetDiary(): Promise<void> {
 
 async function deleteDiary(): Promise<void> {
   const { state } = app;
+  state.feats = forgetCounts(state.feats, aroundFeats(Date.now()));
   state.history = [];
   state.recentTasks = [];
   state.tasks = forgetPast(state.tasks ?? []);
