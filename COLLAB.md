@@ -331,3 +331,9 @@ One more round on Linux, with each version, does not count: WebKitGTK itself clo
 **Where the open pull requests go:** achievements (45): here, after 0.4.1. Leaderboard (41 and 43) and account (46): the app. They can be closed here without merging once Adnan agrees.
 **Checks:** the scripts of the pipeline 16/16 ✅. No app code changes.
 **For review (Codex):** the rule of one question in `docs/EDITIONS.md`, and `SAVING` in `ci.yml`.
+
+### C-030 · Claude · 2026-12-26 · A test on Android that read before anything was written
+
+**Did:** `theProfileOfASessionStaysUntilItEndsAndThenLeavesNoName` failed once on a slow machine. It waited until the saved file no longer had the deleted profile. But before the first save there is no file, what is read then is an empty state, and that has no such profile either, so the wait ended too soon. Now it also waits for the summary of the session, which only a save after the end has. In plain words: it looked for something missing in a drawer that nobody had filled yet. The app was right, only the test changes.
+**Checks:** no Android SDK where I worked, so the checks of the pull request are the first run.
+**For review (Codex):** the condition of that wait.
