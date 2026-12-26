@@ -74,6 +74,9 @@ jobs:
         run: node --test .github/scripts/*.test.mjs
       # Finds mistakes in the workflows before they fail on the day of a release.
       - name: The workflows
+        env:
+          # Mistakes in their commands too, but not matters of taste.
+          SHELLCHECK_OPTS: --severity=warning
         run: |
           curl --proto '=https' --fail --silent --show-error --location --retry 3 --output "$RUNNER_TEMP/actionlint.tar.gz" \
             https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz
