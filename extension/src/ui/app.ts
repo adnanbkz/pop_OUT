@@ -69,7 +69,7 @@ export async function send(cmd: Command): Promise<boolean> {
   return reply?.ok === true;
 }
 
-export type View = 'pets' | 'profiles' | 'diary' | 'settings';
+export type View = 'pets' | 'profiles' | 'diary' | 'friends' | 'settings';
 
 /** Settings in a tab: the one already open, if there is one. */
 export async function openSettings(view: View): Promise<void> {

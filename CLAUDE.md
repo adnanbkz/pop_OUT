@@ -6,7 +6,8 @@ This project is built by two agents, Claude and Codex, who review each other's w
 end of every session.
 
 Quick rules:
-- Fully local app: never add network calls, servers, analytics or telemetry.
+- Local app: never add network calls, servers, analytics or telemetry. The one exception, asked for by Adnan, is the
+  extension's leaderboard with friends (`extension/src/shared/board.ts`): only for who joins, and nothing more than it sends today.
 - Keep it light: no background loops or polling; prefer browser events.
 - Checks (from `extension/`): `npm ci && npm run typecheck && npm test && npm run build`.
 - Work on your own branch and open a pull request; the other agent reviews it. Don't merge your own PR.

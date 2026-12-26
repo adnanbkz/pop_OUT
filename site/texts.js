@@ -5,7 +5,7 @@
 const I18N = {
   en: {
     metaTitle: 'pop_OUT: a pixel pet that keeps you on your task',
-    metaDesc: 'Write down your task and pick the apps and sites that go with it. If you wander off, your pet comes to get you. Free, open source and 100% offline. Public beta for Windows, Linux, macOS and Chrome/Firefox; Android and iOS coming soon.',
+    metaDesc: 'Write down your task and pick the apps and sites that go with it. If you wander off, your pet comes to get you. Free, open source and it works offline. Public beta for Windows, Linux, macOS and Chrome/Firefox; Android and iOS coming soon.',
     betaWord: 'beta',
 
     labelNav: 'Main menu',
@@ -26,7 +26,7 @@ const I18N = {
     heroBrowser: 'Get it for your browser',
     heroTry: 'Try it here',
     heroFree: 'Free and open source',
-    heroOffline: '100% offline',
+    heroOffline: 'Works offline',
 
     tryTitle: 'Wander off and see',
     trySub: 'Say this is your screen. Mofle keeps you company while you write. Now open the Videos tab.',
@@ -100,7 +100,7 @@ const I18N = {
     placeMatcha: 'Tea room',
 
     privacyTitle: 'What happens on your screen stays there',
-    privacySub: 'There is no account, no server and no tracking. The apps don’t go online at all.',
+    privacySub: 'There is no account and no tracking. The apps don’t go online, except for one thing in the browser extension, if you want it: a leaderboard with friends, which sends a nickname, your pet and your minutes per day.',
     seesTitle: 'It looks at',
     seesOne: 'The app or tab in front',
     seesTwo: 'Whether you’re there or away',
@@ -111,7 +111,7 @@ const I18N = {
     neverOne: 'What you type in other apps',
     neverTwo: 'The pages you visit',
     proofTitle: 'You don’t have to take our word for it',
-    proofTest: 'These tests fail if an app tries to go online:',
+    proofTest: 'These tests fail if an app tries to go online for anything else:',
     proofPolicy: 'The privacy policy',
     proofCode: 'All the code',
     policyTitle: 'Privacy',
@@ -156,7 +156,7 @@ const I18N = {
   },
   es: {
     metaTitle: 'pop_OUT: una mascota de píxeles para no perder el hilo',
-    metaDesc: 'Apunta tu tarea y elige las apps y webs que van con ella. Si te despistas, tu mascota viene a buscarte. Gratis, de código abierto y 100 % sin conexión. Beta pública para Windows, Linux, macOS y Chrome/Firefox; Android e iOS, próximamente.',
+    metaDesc: 'Apunta tu tarea y elige las apps y webs que van con ella. Si te despistas, tu mascota viene a buscarte. Gratis, de código abierto y funciona sin conexión. Beta pública para Windows, Linux, macOS y Chrome/Firefox; Android e iOS, próximamente.',
     betaWord: 'beta',
 
     labelNav: 'Menú principal',
@@ -177,7 +177,7 @@ const I18N = {
     heroBrowser: 'Añadir a tu navegador',
     heroTry: 'Pruébalo aquí',
     heroFree: 'Gratis y de código abierto',
-    heroOffline: '100 % sin conexión',
+    heroOffline: 'Funciona sin conexión',
 
     tryTitle: 'Despístate, a ver qué pasa',
     trySub: 'Imagina que esta es tu pantalla. Mofle te hace compañía mientras escribes. Ahora abre la pestaña de Vídeos.',
@@ -251,7 +251,7 @@ const I18N = {
     placeMatcha: 'Salón de té',
 
     privacyTitle: 'Lo que pasa en tu pantalla se queda ahí',
-    privacySub: 'No hay cuenta, ni servidor, ni seguimiento. Las apps no se conectan a internet para nada.',
+    privacySub: 'No hay cuenta ni seguimiento. Las apps no se conectan a internet, salvo para una cosa de la extensión del navegador, si tú quieres: una clasificación con amigos, que envía un apodo, tu mascota y tus minutos por día.',
     seesTitle: 'Mira',
     seesOne: 'La app o pestaña que tienes delante',
     seesTwo: 'Si estás o te has ido',
@@ -262,7 +262,7 @@ const I18N = {
     neverOne: 'Lo que escribes en otras apps',
     neverTwo: 'Las páginas que visitas',
     proofTitle: 'No hace falta que te lo creas',
-    proofTest: 'Estas pruebas fallan si una app intenta conectarse:',
+    proofTest: 'Estas pruebas fallan si una app intenta conectarse para otra cosa:',
     proofPolicy: 'La política de privacidad',
     proofCode: 'Todo el código',
     policyTitle: 'Privacidad',
@@ -307,7 +307,7 @@ const I18N = {
   },
   zh: {
     metaTitle: 'pop_OUT：陪你把事做完的像素宠物',
-    metaDesc: '写下你的任务，选好和它有关的应用和网站。你一走神，宠物就来找你。免费、开源、100% 离线。Windows、Linux、macOS 和 Chrome/Firefox 公开测试版；Android 和 iOS 即将推出。',
+    metaDesc: '写下你的任务，选好和它有关的应用和网站。你一走神，宠物就来找你。免费、开源，离线也能用。Windows、Linux、macOS 和 Chrome/Firefox 公开测试版；Android 和 iOS 即将推出。',
     betaWord: '测试版',
 
     labelNav: '主菜单',
@@ -328,7 +328,7 @@ const I18N = {
     heroBrowser: '装到浏览器里',
     heroTry: '在这里试试',
     heroFree: '免费开源',
-    heroOffline: '100% 离线',
+    heroOffline: '离线可用',
 
     tryTitle: '走个神，看看会怎样',
     trySub: '假设这是你的屏幕。你写东西的时候，Mofle 陪着你。现在打开“视频”标签页。',
@@ -402,7 +402,7 @@ const I18N = {
     placeMatcha: '茶室',
 
     privacyTitle: '你屏幕上的事，只留在你这里',
-    privacySub: '没有账号，没有服务器，也没有跟踪。这些应用完全不联网。',
+    privacySub: '没有账号，也没有跟踪。这些应用不联网，只有浏览器扩展里的一项功能例外，而且由你决定：好友排行榜，它会发送昵称、你的宠物和每天的分钟数。',
     seesTitle: '它会看',
     seesOne: '你面前的应用或标签页',
     seesTwo: '你在不在电脑前',
@@ -413,7 +413,7 @@ const I18N = {
     neverOne: '你在别的应用里打的字',
     neverTwo: '你访问过的网页',
     proofTitle: '不必只听我们说',
-    proofTest: '只要有应用想联网，这些测试就会失败：',
+    proofTest: '只要有应用想为别的事联网，这些测试就会失败：',
     proofPolicy: '隐私政策',
     proofCode: '全部代码',
     policyTitle: '隐私',
@@ -458,7 +458,7 @@ const I18N = {
   },
   ar: {
     metaTitle: 'pop_OUT: رفيق من البكسل يبقيك مع مهمتك',
-    metaDesc: 'اكتب مهمتك واختر التطبيقات والمواقع التي تخصّها. إذا شردت، يأتي رفيقك ليعيدك. مجاني ومفتوح المصدر ويعمل دون إنترنت 100%. نسخة تجريبية عامة لـ Windows وLinux وmacOS وChrome/Firefox؛ وAndroid وiOS قريبًا.',
+    metaDesc: 'اكتب مهمتك واختر التطبيقات والمواقع التي تخصّها. إذا شردت، يأتي رفيقك ليعيدك. مجاني ومفتوح المصدر ويعمل دون إنترنت. نسخة تجريبية عامة لـ Windows وLinux وmacOS وChrome/Firefox؛ وAndroid وiOS قريبًا.',
     betaWord: 'تجريبي',
 
     labelNav: 'القائمة الرئيسية',
@@ -479,7 +479,7 @@ const I18N = {
     heroBrowser: 'أضِفه إلى متصفحك',
     heroTry: 'جرّبه هنا',
     heroFree: 'مجاني ومفتوح المصدر',
-    heroOffline: 'دون إنترنت 100%',
+    heroOffline: 'يعمل دون إنترنت',
 
     tryTitle: 'اشرد قليلًا وانظر ما يحدث',
     trySub: 'لنفترض أن هذه شاشتك. يؤنسك Mofle وأنت تكتب. الآن افتح لسان الفيديوهات.',
@@ -553,7 +553,7 @@ const I18N = {
     placeMatcha: 'بيت الشاي',
 
     privacyTitle: 'ما يحدث على شاشتك يبقى عندك',
-    privacySub: 'لا حساب ولا خادم ولا تتبّع. التطبيقات لا تتصل بالإنترنت إطلاقًا.',
+    privacySub: 'لا حساب ولا تتبّع. لا تتصل التطبيقات بالإنترنت إلا لشيء واحد في إضافة المتصفح، إن أردت: لوحة ترتيب مع الأصدقاء، ترسل اسمًا مستعارًا ورفيقك ودقائقك في كل يوم.',
     seesTitle: 'ينظر إلى',
     seesOne: 'التطبيق أو اللسان الذي أمامك',
     seesTwo: 'هل أنت أمام الجهاز أم لا',
@@ -564,7 +564,7 @@ const I18N = {
     neverOne: 'ما تكتبه في التطبيقات الأخرى',
     neverTwo: 'الصفحات التي تزورها',
     proofTitle: 'لا داعي لأن تكتفي بكلامنا',
-    proofTest: 'تفشل هذه الاختبارات إذا حاول تطبيق الاتصال بالإنترنت:',
+    proofTest: 'تفشل هذه الاختبارات إذا حاول تطبيق الاتصال بالإنترنت لأي شيء آخر:',
     proofPolicy: 'سياسة الخصوصية',
     proofCode: 'الشيفرة كلها',
     policyTitle: 'الخصوصية',
@@ -609,7 +609,7 @@ const I18N = {
   },
   fr: {
     metaTitle: 'pop_OUT : un compagnon en pixels pour ne pas perdre le fil',
-    metaDesc: 'Note ta tâche et choisis les applis et les sites qui vont avec. Si tu décroches, ton compagnon vient te chercher. Gratuit, open source et 100 % hors ligne. Bêta publique pour Windows, Linux, macOS et Chrome/Firefox ; Android et iOS bientôt.',
+    metaDesc: 'Note ta tâche et choisis les applis et les sites qui vont avec. Si tu décroches, ton compagnon vient te chercher. Gratuit, open source et utilisable hors ligne. Bêta publique pour Windows, Linux, macOS et Chrome/Firefox ; Android et iOS bientôt.',
     betaWord: 'bêta',
 
     labelNav: 'Menu principal',
@@ -630,7 +630,7 @@ const I18N = {
     heroBrowser: 'L’ajouter à ton navigateur',
     heroTry: 'Essaie-le ici',
     heroFree: 'Gratuit et open source',
-    heroOffline: '100 % hors ligne',
+    heroOffline: 'Marche hors ligne',
 
     tryTitle: 'Décroche un peu, pour voir',
     trySub: 'Imagine que c’est ton écran. Mofle te tient compagnie pendant que tu écris. Maintenant, ouvre l’onglet Vidéos.',
@@ -704,7 +704,7 @@ const I18N = {
     placeMatcha: 'Salon de thé',
 
     privacyTitle: 'Ce qui se passe sur ton écran y reste',
-    privacySub: 'Il n’y a ni compte, ni serveur, ni pistage. Les applis ne vont pas du tout sur internet.',
+    privacySub: 'Il n’y a ni compte ni pistage. Les applis ne vont pas sur internet, sauf pour une chose de l’extension du navigateur, si tu le veux : un classement entre amis, qui envoie un pseudo, ton compagnon et tes minutes par jour.',
     seesTitle: 'Il regarde',
     seesOne: 'L’appli ou l’onglet devant toi',
     seesTwo: 'Si tu es là ou non',
@@ -715,7 +715,7 @@ const I18N = {
     neverOne: 'Ce que tu tapes dans d’autres applis',
     neverTwo: 'Les pages que tu visites',
     proofTitle: 'Tu peux vérifier par toi-même',
-    proofTest: 'Ces tests échouent si une appli essaie d’aller sur internet :',
+    proofTest: 'Ces tests échouent si une appli essaie d’aller sur internet pour autre chose :',
     proofPolicy: 'La politique de confidentialité',
     proofCode: 'Tout le code',
     policyTitle: 'Confidentialité',

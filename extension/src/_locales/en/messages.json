@@ -1,6 +1,6 @@
 {
   "extDescription": {
-    "message": "A pixel pet that keeps you company with your task and pops out when you drift away. Fully local, no accounts.",
+    "message": "A pixel pet that keeps you company with your task and pops out when you drift away. No accounts, no ads.",
     "description": "Extension description shown in the browser's extension list and in the stores."
   },
   "focusPetCommand": {

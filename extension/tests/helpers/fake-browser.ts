@@ -8,6 +8,7 @@ import { build } from 'esbuild';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { PopMessage, TabMessage } from '../../src/shared/types.ts';
+import { otherServer } from '../../board-server.mjs';
 import { COPIED } from '../../shared-files.mjs';
 
 type Listener = (...args: any[]) => unknown;
@@ -40,6 +41,8 @@ export interface BootOptions {
   url?: string;
   /** The browser's preferred languages. English unless a test asks for others. */
   languages?: string[];
+  /** The build has a leaderboard, at this server (see board-server.mjs). Without it, whatever src/ says. */
+  board?: { url: string; key: string };
 }
 
 interface Alarm {
@@ -71,19 +74,24 @@ export async function fakeFetch(url: string) {
   };
 }
 
-let bundle: string | undefined;
+const bundles = new Map<string, string>();
 
-async function backgroundBundle(): Promise<string> {
-  bundle ??= (
+async function backgroundBundle(board?: BootOptions['board']): Promise<string> {
+  const which = board ? JSON.stringify(board) : '';
+  const had = bundles.get(which);
+  if (had) return had;
+  const made = (
     await build({
       entryPoints: [`${extensionDir}src/background.ts`],
       bundle: true,
       format: 'iife',
       write: false,
       logLevel: 'silent',
+      plugins: otherServer(which),
     })
   ).outputFiles[0].text;
-  return bundle;
+  bundles.set(which, made);
+  return made;
 }
 
 /** Bytes one stored item takes, counted like Chrome: the key plus the value written as JSON. */
@@ -260,6 +268,7 @@ export class FakeBrowser {
         onMessage: fakeEvent(),
         onStartup: fakeEvent(),
         onInstalled: fakeEvent(),
+        getManifest: () => ({ manifest_version: 3 }),
         getURL: (p: string) => (opts.firefox ? `moz-extension://pop-out/${p}` : `ext://${p}`),
         openOptionsPage: async () => {
           self.log.optionsOpened += 1;
@@ -412,7 +421,7 @@ export function setBrowserLanguages(languages: string[] = ['en-US']): void {
 
 /** Load a fresh copy of the real background script against a new fake browser. */
 export async function bootBackground(opts: BootOptions = {}): Promise<FakeBrowser> {
-  const code = await backgroundBundle();
+  const code = await backgroundBundle(opts.board);
   const fake = new FakeBrowser(opts);
   const g = globalThis as any;
   g.chrome = fake.chrome;

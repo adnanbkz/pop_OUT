@@ -22,7 +22,18 @@ test('Firefox local and Add-ons packages declare compatible manifests', (context
   const amo = manifest('firefox-amo').browser_specific_settings;
   assert.equal(amo.gecko.id, local.id);
   assert.equal(amo.gecko.strict_min_version, '140.0');
-  assert.deepEqual(amo.gecko.data_collection_permissions, { required: ['none'] });
+  // Nothing is sent without asking. A build with a leaderboard says what Firefox has to ask about.
+  assert.deepEqual(amo.gecko.data_collection_permissions.required, ['none']);
+  process.env.POPOUT_BOARD = JSON.stringify({ url: 'https://board.example', key: 'k' });
+  try {
+    tree.build('--firefox-amo');
+  } finally {
+    delete process.env.POPOUT_BOARD;
+  }
+  assert.deepEqual(manifest('firefox-amo').browser_specific_settings.gecko.data_collection_permissions, {
+    required: ['none'],
+    optional: ['personallyIdentifyingInfo', 'technicalAndInteraction'],
+  });
   assert.equal(amo.gecko_android.strict_min_version, '142.0');
   assert.deepEqual(manifest('firefox').browser_specific_settings.gecko, local);
 });

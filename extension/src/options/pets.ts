@@ -54,6 +54,9 @@ function face(pet: Pet): HTMLElement {
   });
 }
 
+/** The same for a pet that is only an id. One that this version doesn't have is shown as the first one. */
+export const faceOf = (id: string): HTMLElement => face(ours.find((p) => p.id === id) ?? ours.find((p) => p.id === FIRST_PET) ?? ours[0]);
+
 const plain = (text: string) =>
   text
     .toLowerCase()

@@ -2,7 +2,7 @@
   "name": "pop-out-extension",
   "version": "0.4.1",
   "private": true,
-  "description": "pop_OUT browser extension: a local-only pixel pet that keeps you company with your tasks.",
+  "description": "pop_OUT browser extension: a local pixel pet that keeps you company with your tasks.",
   "license": "MIT",
   "type": "module",
   "engines": {

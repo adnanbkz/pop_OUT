@@ -4,6 +4,7 @@
 // Each target declares its background script and browser-specific manifest settings.
 import * as esbuild from 'esbuild';
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { boardServer, otherServer } from './board-server.mjs';
 import { COPIED } from './shared-files.mjs';
 
 const watch = process.argv.includes('--watch');
@@ -23,7 +24,13 @@ const manifests = {
       gecko: {
         id: 'pop-out@adnanbkz.github.io',
         strict_min_version: firefoxAmo ? '140.0' : '121.0',
-        ...(firefoxAmo && { data_collection_permissions: { required: ['none'] } }),
+        ...(firefoxAmo && {
+          data_collection_permissions: {
+            required: ['none'],
+            // The leaderboard: a nickname, and the minutes. Firefox asks the person when they join (board.ts).
+            ...(boardServer().url && { optional: ['personallyIdentifyingInfo', 'technicalAndInteraction'] }),
+          },
+        }),
       },
       ...(firefoxAmo && { gecko_android: { strict_min_version: '142.0' } }),
     },
@@ -61,6 +68,7 @@ for (const target of targets) {
     // not minified: names, layout and structure stay as in src/. See BUILDING.md.
     minify: !watch && target !== 'firefox-amo',
     legalComments: 'none',
+    plugins: otherServer(process.env.POPOUT_BOARD),
     logLevel: 'info',
   };
   if (watch) await (await esbuild.context(opts)).watch();

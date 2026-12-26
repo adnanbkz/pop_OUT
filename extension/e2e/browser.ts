@@ -22,6 +22,11 @@ export const YOUTUBE = 'https://www.youtube.com/watch?v=1';
 /** A page that forbids everything from outside, like some banking sites: the pet must still be drawn. */
 export const STRICT = 'https://strict.example/';
 export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** The local date n days ago, as the diary writes it. */
+export const dayBefore = (n: number) => {
+  const d = new Date(Date.now() - n * 86_400_000);
+  return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((part) => String(part).padStart(2, '0')).join('-');
+};
 /** What ui/dom.ts writes on every control, so the keyboard finds it again after a redraw. */
 export const k = (name: string) => `[data-k="${name}"]`;
 

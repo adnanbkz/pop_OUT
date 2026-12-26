@@ -30,6 +30,7 @@ import {
   type AlarmPlan,
   type Context,
 } from './shared/engine';
+import { syncBoard } from './shared/board';
 import { ownBase64 } from './shared/files';
 import { presetLabel, t } from './shared/i18n';
 import { hostOf, isBrokenPattern, normalizePattern } from './shared/match';
@@ -220,6 +221,7 @@ async function record(session: Session, now: number): Promise<void> {
       const isLeft = (await getSettings()).presets.some((p) => p.id === session.presetId);
       await saveTasks(isLeft ? tasks : forgetProfile(tasks, session.presetId));
     }
+    void syncBoard(); // nobody waits for the internet; without a group it does nothing
     await growPets(session, focusedMs, now);
   } catch {
     // Storage full (imported pets can fill it): the diary misses a session, but the goal and Stop
@@ -490,6 +492,7 @@ async function forgetDiary(): Promise<void> {
   await saveTotals(null);
   await saveGrowth(forgetHours(await getGrowth()));
   await saveTogether(null);
+  void syncBoard(); // the minutes go from the leaderboard too
 }
 
 async function handleNow(cmd: Answer, sender: chrome.runtime.MessageSender = {}): Promise<void> {

@@ -151,7 +151,7 @@ test('the first screen explains the idea, in every language (SIT-08)', async ({ 
     await setLang(page, lang);
     await expect(page.locator('.hero-sub'), lang).toBeVisible();
     await expect(page.locator('.hero-sub'), lang).toHaveText(i18n[lang].heroSub);
-    // "Free and open source · 100% offline" is plain text, not part of any link's name.
+    // "Free and open source · Works offline" is plain text, not part of any link's name.
     await expect(page.locator('.hero-trust a')).toHaveCount(0);
     await expect(page.locator('.hero-trust')).toContainText(i18n[lang].heroOffline);
     await expect(page.locator('#privacy a[data-i18n="proofCode"]')).toHaveAttribute('href', 'https://github.com/adnanbkz/pop_OUT');
