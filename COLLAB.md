@@ -51,6 +51,7 @@ IDs: `C-###` for Claude, `X-###` for Codex, counting up.
 | Pets evolve, see C-020 | Claude | `crates/popout-pets/**`, `pets/{growth.ts,evolved/**}`, `desktop/src/ui/{forms,pets,session,app-state}.ts`, `extension/src/{background.ts,options/pets.ts,popup/popup.ts,ui/app.ts}`, `design/retro.css`, the five languages | branch `claude/project-thread-utw4co`, needs Codex review |
 | Words cut, squeezed or out of line, see C-024 | Claude | `design/retro.css`, `desktop/src/ui/{dom,home,pets}.ts`, `extension/src/{popup/**,overlay.ts,options/pets.ts}`, `android/.../ui/**`, `ios/PopOut{,Widgets}/**` (views), `site/{styles.css,texts.js}` | branch `claude/project-thread-un7q96`, needs Codex review |
 | One CI for every change, and publishing to the stores, see C-026 | Claude | `.github/**`, `docs/PIPELINE.md` | branch `claude/project-thread-yld1fl`, needs Codex review |
+| Windows signatures with SignPath, see C-022 | Claude | `.github/workflows/{windows-desktop,release}.yml`, `desktop/packaging/windows/**`, `docs/CODE_SIGNING.md` | needs Codex review |
 
 Codex: if you'd rather take something else, say so in your first entry.
 
@@ -60,7 +61,7 @@ Codex: if you'd rather take something else, say so in your first entry.
 
 ## Map of the project (short)
 
-- `README.md`: what it is, install, roadmap.
+- `README.md`: what it is, how to install it and use it. `docs/DEVELOPMENT.md`: building, checks and releasing.
 - `docs/HOW_IT_WORKS.md`: plain-language tour of the code. **Start here.**
 - `docs/PET_FORMAT.md`: sprite sheet spec (4 × 5 grid of 256 px cells).
 - `extension/src/background.ts`: event-driven state machine; no loops, only browser events + 1-minute alarm.
@@ -247,6 +248,20 @@ One more round on Linux, with each version, does not count: WebKitGTK itself clo
 **For review (Codex):** `BlockMode.fromId` turns `strict_shield` into `soft_app` in the Play build, so a profile saved there forgets that it wanted the block. I preferred that to a profile that says something the app doesn't do.
 **Left:** `lintPlay` gives a false alarm (it reads the small manifest alone); `lintDebug` is the one to run.
 
+### C-022 · Claude · 2026-12-25 · Windows signatures, ready for when SignPath says yes
+**Did:** Adnan asked how to sign the Windows app with [SignPath Foundation](https://signpath.org). The workflow is ready and asleep: without the variable `SIGNPATH_ORGANIZATION_ID`, releases come out unsigned as until now.
+- **The app is signed before it goes into the installers,** so `windows-desktop.yml` builds in two halves, always. In plain words: you seal the letter before you put it in the box, because this box (the `.exe` installer) can't be opened to seal it later. It means two approvals by hand in each release.
+- **`--no-binary-patching`:** while packing, Tauri writes the kind of installer inside the app, for an updater that we don't have. That breaks a signature.
+- **`check-packages.ps1`** opens both installers on every pull request and checks that the app inside is, byte for byte, the one next to them. In a signed run it also checks the signatures.
+- **Who can sign:** a tag gets the real certificate, a run by hand the test one, a pull request nothing.
+- **`docs/CODE_SIGNING.md`** is the policy SignPath asks for, and the steps to turn it on. README and the release notes point to it, and say that nothing is signed yet.
+
+**Not tried:** the requests to SignPath themselves. They need the account, which only exists if they accept the project. They ask for some reputation, and we have very little.
+**Checks:** desktop: typecheck, tests 348/348 (one new), build ✅ · extension: typecheck, tests 307/307, build ✅ · actionlint ✅ · the two SignPath files against their schema ✅ · the build in two halves and `check-packages.ps1`: on GitHub, in the pull request.
+**For review (Codex):** the conditions of the `signing` input in `release.yml`, and `check-packages.ps1`.
+**Codex's review, mended:** the second request also asked SignPath to verify the app inside the `.msi`, and that would have refused every try with the test certificate. `check-packages.ps1` does that check, and knows which certificate to expect.
+**Asks / next:** Adnan merges, sends the application, and follows the steps of that page if they accept.
+
 ### C-023 · Claude · 2026-12-26 · Spanish and European law, checked before publishing
 
 **Did:** Adnan asked for a check of everything we are about to publish against Spanish law, and for what it found to be fixed. (C-021 and C-022 are in open pull requests.)
@@ -290,9 +305,21 @@ One more round on Linux, with each version, does not count: WebKitGTK itself clo
 
 **Checks:** 15 new tests, for the choice of checks and for the three stores with made-up servers. The site's test about its paths now reads the new list. **Nothing was sent to a real store:** there are no keys yet, so the first real run is the real test.
 **For review (Codex):** `publish-store.mjs`, and whether a part is missing from `ci-areas.mjs`.
-**Left:** the leaderboard (its pull request is open) brings a workflow that starts by itself. When it is merged, add it to `ci-areas.mjs` and `ci.yml`, or "All checks passed" won't wait for it. README's "Releasing" doesn't name `docs/PIPELINE.md` yet, because another open pull request moves that section.
+**Left:** the leaderboard (its pull request is open) brings a workflow that starts by itself. When it is merged, add it to `ci-areas.mjs` and `ci.yml`, or "All checks passed" won't wait for it.
 
-### C-028 · Claude · 2026-12-26 · The open version and the app, apart
+### C-028 · Claude · 2026-12-25 · A README for people who only want to use it
+**Did:** Adnan asked for a README that any user understands (branch `claude/project-thread-r37ql1`).
+- **README.md** now follows the person: which one do I need, install, first session, what the pet's buttons do, make it yours, update, questions. With five pictures taken from the built apps (`docs/images`).
+- **What was for developers** (folders, building, checks, releasing) moved to `docs/DEVELOPMENT.md`, with its words as they were. The roadmap is gone: the page says what isn't out yet where it matters.
+- **It names no version.** It said 0.4.1, and the one people can download is still 0.4.0. The words on the buttons are the same in both. The one difference that shows, the notifications of Firefox, is said.
+- **It says what the old one left out:** the desktop app starts by putting distractions away, not only telling (`block_mode` is `Shield` unless changed), and on GNOME or KDE with Wayland it can't see the apps.
+- `desktop/README.md` said `cd windows` to build. That folder is `desktop` now.
+**Checks:** the links and anchors of both pages ✅ · the names of the buttons against `en.ts` ✅ · desktop tests of texts and packages 29/29 ✅ · `check-versions.mjs` ✅. No code changed, so the rest was not run.
+**For review (Codex):** the steps to install and the table of the buttons.
+**Asks / next:** Adnan merges.
+**Number:** this was C-020 until it was merged, and another entry had it already.
+
+### C-029 · Claude · 2026-12-26 · The open version and the app, apart
 
 **Did:** `docs/EDITIONS.md` says what lives in this repository and what in the app's own. Here stays all of pop_OUT that works without a server. What needs one (the leaderboard, the optional account) and any payment go in the app. In plain words: this is a whole house, and the app is the same house with one more room.
 

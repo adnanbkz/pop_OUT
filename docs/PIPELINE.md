@@ -94,4 +94,4 @@ workflow, and choose its **tag**. With `main` it does nothing.
 ## What is still by hand
 
 - **App Store and a checked Mac app**: they need a paid Apple developer account.
-- **Windows signature**: in its own pull request (SignPath).
+- **Windows signature**: ready and off, until SignPath accepts the project. See [CODE_SIGNING.md](CODE_SIGNING.md).
