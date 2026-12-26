@@ -578,7 +578,7 @@ object AppRuntime {
         }.invokeOnCompletion {
             mainScope.launch {
                 if (_session.value.active) return@launch
-                FocusShieldVpnService.stop()
+                NetworkBlock.stop()
                 sayGoodbye(taskDone, reply)
             }
         }
@@ -878,7 +878,7 @@ object AppRuntime {
         ensureInit(context)
         if (_session.value.active) _session.update { it.copy(networkOff = true) }
         networkCut = null
-        FocusShieldVpnService.stop()
+        NetworkBlock.stop()
         persistNow()
     }
 
@@ -901,9 +901,9 @@ object AppRuntime {
         if (!force && cut == networkCut) return
         networkCut = cut
         if (cut != null && PermissionsHelper.hasVpnConsent(context)) {
-            FocusShieldVpnService.start(context, cut.apps, cut.ips)
+            NetworkBlock.start(context, cut.apps, cut.ips)
         } else {
-            FocusShieldVpnService.stop()
+            NetworkBlock.stop()
         }
     }
 

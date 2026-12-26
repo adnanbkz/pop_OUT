@@ -122,7 +122,7 @@ class HistoryUiTest {
                 changed += change(state.presets.first { it.id == id })
             }
         })
-        rule.onNodeWithText("This week, 1 h 30 min").assertExists()
+        rule.onNodeWithText("This week, 1\u00a0h\u00a030\u00a0min").assertExists()
         rule.onNodeWithText("3 days in a row").assertExists()
         rule.onNodeWithText("Read chapter 3").assertExists()
         rule.onNodeWithText("Not started").assertDoesNotExist()

@@ -8,11 +8,20 @@ draws it at 48x48 pixels in every pose, so all pets share about 25 animations an
 cargo run --bin petgen -- lineup out.png 4            every pet standing
 cargo run --bin petgen -- sheet out.png mofle 2       every clip of one pet
 cargo run --bin petgen -- strip out.png mofle eat,tap 4
+cargo run --bin petgen -- forms out.png ../pets/recipes/catalog.json     every pet in its three forms
 PETS=mofle cargo test                                 the quality rules for one pet
 cargo run --bin petgen -- build ../pets/recipes/catalog.json ../pets/atlas
 ```
 
-The apps ship what `build` writes in `pets/atlas`. `petgen check` fails when those files are out of date.
+The apps ship what `build` writes in `pets/atlas`. The same run writes the
+evolved forms in `pets/evolved`, next to it. `petgen check` fails when any of those files is out of date.
+
+## Evolving
+
+Nobody draws an evolved pet: `src/evolve.rs` adds to the pet's own drawing, in every pose, with its own colours.
+Form 2 has a small growth and a gold star; form 3 has a bigger growth and a crown. What grows depends on the
+`kind` of the catalogue: a mane for animals and food, fins in the sea, wings for bugs, sails for mythic ones,
+spikes for dinosaurs, petals for plants, rays for the rest. The rules of *when* are in `pets/growth.ts`.
 
 ## Drawing a new pet
 

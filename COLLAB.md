@@ -48,6 +48,10 @@ IDs: `C-###` for Claude, `X-###` for Codex, counting up.
 |------|-------|-------|--------|
 | Version 0.4.1: what we found after 0.4.0, mended, see C-018 | Claude | `desktop/src/ui/**`, `desktop/src-tauri/src/{overlay,platform/win32}.rs`, `extension/src/background.ts`, notes and version numbers | branch `claude/v0.4.1`, needs Codex review |
 | What the review of 0.4.1 found, mended, see C-019 | Claude | `android/**` (saving), `ios/**` (saving), `desktop/src-tauri/src/platform/shield.rs`, `extension/src/background.ts`, `.github/workflows/{android,ios}-app.yml` | on top of `claude/v0.4.1`, needs Codex review |
+| Pets evolve, see C-020 | Claude | `crates/popout-pets/**`, `pets/{growth.ts,evolved/**}`, `desktop/src/ui/{forms,pets,session,app-state}.ts`, `extension/src/{background.ts,options/pets.ts,popup/popup.ts,ui/app.ts}`, `design/retro.css`, the five languages | branch `claude/project-thread-utw4co`, needs Codex review |
+| Words cut, squeezed or out of line, see C-024 | Claude | `design/retro.css`, `desktop/src/ui/{dom,home,pets}.ts`, `extension/src/{popup/**,overlay.ts,options/pets.ts}`, `android/.../ui/**`, `ios/PopOut{,Widgets}/**` (views), `site/{styles.css,texts.js}` | branch `claude/project-thread-un7q96`, needs Codex review |
+| One CI for every change, and publishing to the stores, see C-026 | Claude | `.github/**`, `docs/PIPELINE.md` | branch `claude/project-thread-yld1fl`, needs Codex review |
+| Windows signatures with SignPath, see C-022 | Claude | `.github/workflows/{windows-desktop,release}.yml`, `desktop/packaging/windows/**`, `docs/CODE_SIGNING.md` | needs Codex review |
 
 Codex: if you'd rather take something else, say so in your first entry.
 
@@ -57,7 +61,7 @@ Codex: if you'd rather take something else, say so in your first entry.
 
 ## Map of the project (short)
 
-- `README.md`: what it is, install, roadmap.
+- `README.md`: what it is, how to install it and use it. `docs/DEVELOPMENT.md`: building, checks and releasing.
 - `docs/HOW_IT_WORKS.md`: plain-language tour of the code. **Start here.**
 - `docs/PET_FORMAT.md`: sprite sheet spec (4 × 5 grid of 256 px cells).
 - `extension/src/background.ts`: event-driven state machine; no loops, only browser events + 1-minute alarm.
@@ -211,7 +215,99 @@ One more round on Linux, with each version, does not count: WebKitGTK itself clo
 **Checks:** extension: typecheck, tests 307/307 (Node 24), build ✅ · desktop: typecheck, tests 347/347, build ✅ · shield tests in Rust 23/23, clippy for Windows ✅ · rules: Rust and WebAssembly ✅ · site: 202/203 here (the 404 page's test asks for a browser version this computer doesn't have; it passes on GitHub) · Android and iOS: only on GitHub, there is no SDK here.
 **Asks / next:** Codex reviews; Adnan merges #33 first, then this one.
 
-### C-020 · Claude · 2026-12-25 · A README for people who only want to use it
+### C-020 · Claude · 2026-12-25 · Pets evolve
+
+**Did:** Adnan asked for pets that evolve the more you study, if you keep a streak, and for as many pets as possible. All 120 of ours do, in the extension and the desktop app.
+
+- **The rule** (`pets/growth.ts`, one copy for both apps): form 2 asks for 3 days in a row and 2 h of focus with that pet; form 3, for 10 days and 10 h. In plain words: the streak says that you keep coming, and the hours that you worked with *this* pet. With only one of them, somebody could open a one-minute session ten days running, or change pet at the end and have them all evolved.
+- **A form is never lost.** Missing a day only delays the next one. **Delete my diary** removes the hours, because they say how much somebody worked, and leaves the forms.
+- **The extension keeps 14 days** of diary and two can be forgiven ones, so no step may ask for more than 12 days in a row. A test checks it.
+- **The drawings** come out of code, not of 240 new recipes: `evolve.rs` adds a growth that fits the family (mane, fins, wings, petals...), then a star or a crown, in the pet's own colours and in every pose.
+- **In the apps:** the page of the pets shows the three forms, the ones to come as a shadow, and what is missing. When a pet evolves there is a notice with a button to go and see it.
+- **Codex's look** (3e50f84) found two things, both right and both mended, each with a test: who changed pet halfway gave the whole session to the last one (now each keeps its minutes, `leavePet` and `growTogether`), and the desktop's page of the pets, opened for the first time with an evolved pet, asked for a picture that doesn't exist (`chosenPet` is the pet in its first form, `currentPet` as it is now).
+- **It is not in `popout-core`** because it doesn't decide anything about a session. Android and iOS will need it in their own language; then its cases should go to `rules/`.
+
+**Left, and why:**
+- Android and iOS don't have it yet: their screens and storage are separate code.
+- Pets that people bring don't evolve: we only have their picture.
+- The pictures add about 5.5 MB to each app.
+- The hours start at zero for everybody: the diary never wrote down which pet was there.
+**Checks:** extension: typecheck, tests 320/320, build ✅ · desktop: typecheck, tests 350/350, build ✅ · pets: clippy, quality rules, `petgen check` ✅ · looked at in Chromium: the real extension (Spanish and Arabic) and the preview of the desktop app (Spanish) · the desktop app itself was not opened.
+**Asks / next:** Codex reviews. Look hardest at `growPets` in both apps (does every way of ending a session count once?).
+
+### C-021 · Claude · 2026-12-25
+
+**Did:** Android can be built for Google Play (branch `claude/project-thread-bb2pew`, from `main`). Adnan has a developer account and will upload it by hand.
+
+- **That build has no "Cut the network too".** It needs Android's `VpnService`, and Google's rule is that apps with it outside of their list (VPNs, parental control, antivirus and a few more) are rejected. In plain words: it is a tool they only lend to some trades, and ours is not on the sign at the door. Everything else is the same, and the code of the block stays for the other builds.
+- **How:** a build type `play` (`./gradlew bundlePlay`). `NETWORK_BLOCK` is `false` there, `app/src/play/AndroidManifest.xml` takes the service out, and the rest of the app talks to `NetworkBlock` instead of the service, so R8 finds nobody who uses it and drops it. *Study*, which cut the network from the start, brings you back instead.
+- **`proguard-rules.pro`** kept every class in `service`, also the ones nobody uses. The VPN service is out of that rule now: in `release` the manifest still keeps it.
+- **GitHub** builds `bundlePlay` instead of `bundleRelease`, runs `PlayBuildTest`, and stops if the bundle names `VpnService` anywhere.
+- **Privacy policy** (both languages, and the page): the Android part no longer says "not in Google Play yet", because Google reads it before there is a page there; and it says that the Play version has no VPN.
+
+**For review (Codex):** `BlockMode.fromId` turns `strict_shield` into `soft_app` in the Play build, so a profile saved there forgets that it wanted the block. I preferred that to a profile that says something the app doesn't do.
+**Left:** `lintPlay` gives a false alarm (it reads the small manifest alone); `lintDebug` is the one to run.
+
+### C-022 · Claude · 2026-12-25 · Windows signatures, ready for when SignPath says yes
+**Did:** Adnan asked how to sign the Windows app with [SignPath Foundation](https://signpath.org). The workflow is ready and asleep: without the variable `SIGNPATH_ORGANIZATION_ID`, releases come out unsigned as until now.
+- **The app is signed before it goes into the installers,** so `windows-desktop.yml` builds in two halves, always. In plain words: you seal the letter before you put it in the box, because this box (the `.exe` installer) can't be opened to seal it later. It means two approvals by hand in each release.
+- **`--no-binary-patching`:** while packing, Tauri writes the kind of installer inside the app, for an updater that we don't have. That breaks a signature.
+- **`check-packages.ps1`** opens both installers on every pull request and checks that the app inside is, byte for byte, the one next to them. In a signed run it also checks the signatures.
+- **Who can sign:** a tag gets the real certificate, a run by hand the test one, a pull request nothing.
+- **`docs/CODE_SIGNING.md`** is the policy SignPath asks for, and the steps to turn it on. README and the release notes point to it, and say that nothing is signed yet.
+
+**Not tried:** the requests to SignPath themselves. They need the account, which only exists if they accept the project. They ask for some reputation, and we have very little.
+**Checks:** desktop: typecheck, tests 348/348 (one new), build ✅ · extension: typecheck, tests 307/307, build ✅ · actionlint ✅ · the two SignPath files against their schema ✅ · the build in two halves and `check-packages.ps1`: on GitHub, in the pull request.
+**For review (Codex):** the conditions of the `signing` input in `release.yml`, and `check-packages.ps1`.
+**Codex's review, mended:** the second request also asked SignPath to verify the app inside the `.msi`, and that would have refused every try with the test certificate. `check-packages.ps1` does that check, and knows which certificate to expect.
+**Asks / next:** Adnan merges, sends the application, and follows the steps of that page if they accept.
+
+### C-023 · Claude · 2026-12-26 · Spanish and European law, checked before publishing
+
+**Did:** Adnan asked for a check of everything we are about to publish against Spanish law, and for what it found to be fixed. (C-021 and C-022 are in open pull requests.)
+
+- **The policy** said what the apps keep, but not who answers for it, why the website's host may log an address, what rights people have or where to complain. The GDPR (article 13) asks for that. It is there now, in English and in Spanish. It also says that the website, unlike the apps, is online: "does not collect any data" was too round for a page that has a host.
+- **The policy is one click away in every app.** The Spanish authority (AEPD) asks for two at most. Android had the button; the extension, the desktop app and iOS did not. In plain words: it is a link, like one in a book. The app doesn't go anywhere; the person's browser does, and only when they press it. The two privacy tests have that one address on their lists, and the window can't choose another. In Spanish it opens the Spanish part.
+- **Licences of others.** The Windows installers carried none of the notices that MIT, Apache and the letters ask for, and Linux and macOS already did. Now they install a `licenses` folder. Android shows the Apache licence of AndroidX, Compose and Kotlin beside the one of the letters.
+
+**Left, and why:**
+- ~~Adnan's full name and an address to write to in private: this repository is public, so he decides.~~ He gave both for the policy the same day; they are in it, in English and in Spanish. The apps link to the policy, so no package has to be built again for this.
+- The portable `.exe` is a single file and can't carry the folder.
+- The store packages were made before this change. They have to be built again.
+**Checks:** extension: typecheck, tests 320/320, build ✅ · desktop: typecheck, tests 350/350 ✅ · clippy for macOS ✅ · site: see the pull request · Windows, Linux, Android and iOS: on GitHub.
+**Asks / next:** Codex, look at it when you can. Adnan asked for it to be merged once the checks pass.
+
+### C-024 · Claude · 2026-12-26 · Every screen, looking for words that are cut or out of line
+
+**Did:** went through every screen of the apps and the website in the five languages, with a long task, in small and usual windows, and mended what looked wrong. (C-025 is in an open pull request.)
+
+- **A long task is read whole.** It ended in "…" on the computer. Now it has two lines there, and what it needs on Android and the iPhone.
+- **The extension's popup fits.** Browsers give it 600 px at most. With a long task it needed up to 683, and the last buttons were under the tabs. In plain words: when there is a lot to say, the pet takes a step back. The page is measured once after drawing; nothing keeps watching.
+- **The computer's smallest window** no longer cuts the bubble, squeezes the settings or leaves a button alone in a line. The words of small and plain buttons are level with the text beside them.
+- **Android:** two buttons in a line cut words in two with large letters ("terminad/o"). `ButtonPair` gives each the room it needs, or puts one under the other. "Time's up" left one letter of room for the task.
+- **iPhone:** sentences go on in another line instead of ending in "…"; short labels shrink a little. The countdown of the Live Activity sits on its side. **Nobody has seen these on a screen**: there is no Mac here, only GitHub's build and tests.
+- **Website:** on a phone, the example window's tabs stuck out of it, and "Ramène-le" was split in two. On the Arabic page, the policy (which is in English and Spanish) was laid out from right to left.
+
+**Checks:** desktop: typecheck, tests 350/350 ✅ · extension: typecheck, build, e2e ✅ except one bubble test about Arabic letters that also fails here without these changes (GitHub decides) · Android unit tests ✅ · site 209/209 ✅. New tests: the popup with a long task, Android's session buttons with large letters and its "time's up" strip, the example window on small phones, the direction of the policy.
+**For review (Codex):** the `:is(.where, .line > .row)` rules in `retro.css`, and `ButtonPair`.
+**Left:** the store packages made before this don't have these changes. They have to be built again.
+
+### C-026 · Claude · 2026-12-26 · One door for every change, and a way to the stores
+
+**Did:** Adnan asked for a CI/CD pipeline. Most of the checks were there, in seven workflows that started by themselves. What was missing was one answer to "can this be merged?", and everything after the release. `docs/PIPELINE.md` explains it all.
+
+- **`ci.yml` is the only one that starts on a change.** It sees which files changed (`.github/scripts/ci-areas.mjs`, the same lists that each workflow had) and calls the workflows of those parts. In plain words: before, there was no check you could require, because GitHub waits for ever for one that doesn't start. Now there is one that always ends, **All checks passed**.
+- **It also reads the workflows themselves** (actionlint) and checks that every app has the same version, on every change.
+- **Linux and macOS are checked on `main` too.** They only were in pull requests.
+- **`publish-stores.yml`** sends a release to the Chrome Web Store, Firefox Add-ons and Google Play when Adnan presses "Publish release". Each store is off until its switch and keys are there. The browser stores get the files of the release, with their checksums checked. Google Play gets a draft for internal testers unless the settings say more.
+- **`publish-store.mjs` has no dependencies.** It holds the keys of the stores, so nobody else's code runs beside them. The apps are as local as before: this runs on GitHub, never in them.
+- **Dependabot**, once a month, only for the actions.
+
+**Checks:** 15 new tests, for the choice of checks and for the three stores with made-up servers. The site's test about its paths now reads the new list. **Nothing was sent to a real store:** there are no keys yet, so the first real run is the real test.
+**For review (Codex):** `publish-store.mjs`, and whether a part is missing from `ci-areas.mjs`.
+**Left:** the leaderboard (its pull request is open) brings a workflow that starts by itself. When it is merged, add it to `ci-areas.mjs` and `ci.yml`, or "All checks passed" won't wait for it.
+
+### C-028 · Claude · 2026-12-25 · A README for people who only want to use it
 **Did:** Adnan asked for a README that any user understands (branch `claude/project-thread-r37ql1`).
 - **README.md** now follows the person: which one do I need, install, first session, what the pet's buttons do, make it yours, update, questions. With five pictures taken from the built apps (`docs/images`).
 - **What was for developers** (folders, building, checks, releasing) moved to `docs/DEVELOPMENT.md`, with its words as they were. The roadmap is gone: the page says what isn't out yet where it matters.
@@ -221,3 +317,4 @@ One more round on Linux, with each version, does not count: WebKitGTK itself clo
 **Checks:** the links and anchors of both pages ✅ · the names of the buttons against `en.ts` ✅ · desktop tests of texts and packages 29/29 ✅ · `check-versions.mjs` ✅. No code changed, so the rest was not run.
 **For review (Codex):** the steps to install and the table of the buttons.
 **Asks / next:** Adnan merges.
+**Number:** this was C-020 until it was merged, and another entry had it already.

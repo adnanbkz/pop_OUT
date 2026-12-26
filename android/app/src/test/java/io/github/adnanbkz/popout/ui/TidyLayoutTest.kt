@@ -456,4 +456,42 @@ class TidyLayoutTest {
             assertFalse(pet.name, rule.onNodeWithText(pet.name, useUnmergedTree = true).laidOut().isLineEllipsized(0))
         }
     }
+
+    /** Every word of [text] on one line, or broken only between words. */
+    private fun assertWholeWords(text: String) {
+        val laid = rule.onNodeWithText(text, useUnmergedTree = true).laidOut()
+        val words = laid.layoutInput.text.text
+        for (line in 0 until laid.lineCount) {
+            assertFalse("$words ends in …", laid.isLineEllipsized(line))
+            val end = laid.getLineEnd(line)
+            if (line < laid.lineCount - 1) {
+                assertFalse("$words is cut inside a word", words[end - 1].isLetterOrDigit() && words[end].isLetterOrDigit())
+            }
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h740dp-420dpi")
+    fun `on a narrow phone with large letters no word of a session's buttons is cut in two`() {
+        RuntimeEnvironment.setFontScale(1.3f)
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            RetroTheme(AppThemeMode.PAPER, Lang.ES, true) {
+                TodayScreen(
+                    state, running, null, book.first, emptyList(), LocalDate.of(2026, 9, 14), allowed, ShieldRuntimeStatus(),
+                    object : AppActions { override fun line(event: PetEvent) = "Hola." }
+                )
+            }
+        }
+        rule.mainClock.advanceTimeBy(500)
+        listOf("pause", "break5", "stop", "finished").forEach { assertWholeWords(I18n.t(Lang.ES, it)) }
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h740dp-420dpi")
+    fun `when the time runs out on another tab the task has room for its words`() {
+        val task = "Preparar las diapositivas del lunes"
+        rule.setContent { RetroTheme(AppThemeMode.PAPER, Lang.ES, true) { FinishedStrip(task) {} } }
+        assertWholeWords(task)
+    }
 }

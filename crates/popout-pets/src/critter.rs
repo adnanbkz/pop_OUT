@@ -4,7 +4,7 @@
 //! Pets that are all one piece (a ghost, a kettle, a cloud) set `single`, and any part can be
 //! replaced with its own drawing: `head_shape`, `body_shape`, `arm_shape`, `behind`, `marks`, `front`.
 
-use crate::canvas::{ink::*, Canvas, Edge, Tones, CELL, GROUND, MID};
+use crate::canvas::{ink::*, Canvas, Edge, Spot, Tones, CELL, GROUND, MID};
 use crate::fx::{self, put, Job, Snack};
 use crate::math;
 use crate::pose::{Arm, Eyes, Mouth, Pose, Prop};
@@ -774,6 +774,12 @@ impl Model for Critter {
             (hy - head.ry).round() as i32,
             head.rx as i32,
         );
+        c.spot = Some(Spot {
+            x: hx,
+            y: hy,
+            rx: head.rx,
+            ry: head.ry,
+        });
         c
     }
 }

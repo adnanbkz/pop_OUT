@@ -56,6 +56,8 @@ const code = (readdirSync(new URL('../src/', import.meta.url), { recursive: true
   .map((f) => f.replaceAll('\\', '/'))
   .filter((f) => f.endsWith('.ts') && !f.startsWith('shared/i18n'))
   .map((f) => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8'))
+  // The forms of a pet are the desktop's, with our words.
+  .concat(readFileSync(new URL('../../desktop/src/ui/forms.ts', import.meta.url), 'utf8'))
   .join('\n');
 
 test('every text is used, and no text is written in the code instead of here', () => {

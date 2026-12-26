@@ -17,6 +17,10 @@ const PLACE_NAMES: Record<Place, Key> = {
   matcha: 'placeMatcha',
 };
 
+/** The whole privacy policy. Only a link: nothing is read from there unless the person opens it. */
+const POLICY = 'https://github.com/adnanbkz/pop_OUT/blob/main/docs/PRIVACY.md';
+const policy = (of: Lang) => (of === 'es' ? `${POLICY}#política-de-privacidad` : POLICY);
+
 const set = <K extends keyof Settings>(key: K, value: Settings[K]) => void change((s) => (s[key] = value));
 
 /** The pet pops out on the last website you were on, not on this tab. */
@@ -139,6 +143,7 @@ export function drawSettings(): void {
     keys,
     h('h2', {}, tr('privacyTitle')),
     h('div.line', {}, icon('lock', true), h('p.grow', {}, tr('privacyHow'))),
+    h('p', {}, h('a', { href: policy(lang()), target: '_blank', rel: 'noopener noreferrer' }, tr('privacyRead'))),
     tip,
   );
   void fillShortcuts(keys);

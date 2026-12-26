@@ -16,6 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import io.github.adnanbkz.popout.BuildConfig
 import io.github.adnanbkz.popout.core.LanguageResolver
 import io.github.adnanbkz.popout.core.SensitivePermission
 import io.github.adnanbkz.popout.core.Waits
@@ -68,7 +69,7 @@ fun SettingsScreen(settings: Settings, permissions: PermissionSnapshot, shield: 
             SwitchRow(tr("stillPet"), settings.calmPet, { on -> actions.change { it.copy(calmPet = on) } }, hint = tr("stillPetHint"))
             SwitchRow(tr("haptics"), settings.hapticsEnabled, { on -> actions.change { it.copy(hapticsEnabled = on) } }, hint = tr("hapticsHint"))
         }
-        Part(tr("permTitle")) { PermissionRows(permissions, actions) }
+        Part(tr("permTitle")) { PermissionRows(permissions, actions, network = BuildConfig.NETWORK_BLOCK) }
         Part(tr("privacyTitle"), hint = tr("privacyHint")) {
             Hint(tr("privacyKeeps"))
             PixelButton(tr("privacyRead"), actions::readPolicy, icon = PixelIcon.GLOBE, tiny = true)
@@ -172,11 +173,14 @@ private fun Wait(label: String, hint: String?, seconds: Int, steps: List<Int>, o
     }
 }
 
-/** The licence of the letters, as their authors wrote it. */
+/** The licences of what others made and the app carries, as their authors wrote them. */
 @Composable
 private fun Licences(onClose: () -> Unit) {
     val assets = LocalContext.current.assets
-    val text = remember { assets.open("licences/jersey.txt").bufferedReader().use { it.readText() } }
+    val text = remember {
+        fun read(name: String) = assets.open("licences/$name.txt").bufferedReader().use { it.readText() }
+        "Jersey 10, 15, 20\n\n${read("jersey")}\n\nAndroidX, Jetpack Compose, Kotlin, kotlinx.coroutines\n\n${read("apache")}"
+    }
     PixelDialog(
         title = tr("licences"),
         onClose = onClose,

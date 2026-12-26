@@ -78,6 +78,7 @@ struct SettingsView: View {
                                         .scaledFont(13, weight: .semibold)
                                         .foregroundStyle(palette.textPrimary)
                                         .lineLimit(1)
+                                        .minimumScaleFactor(0.7)
                                 }
                                 .padding(.horizontal, 12)
                                 .frame(maxWidth: .infinity)
@@ -189,6 +190,13 @@ struct SettingsView: View {
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.top, 4)
+
+                // The whole policy, in the browser. pop_OUT itself never goes online.
+                Link(I18n.t(lang, "settings_privacy_read"), destination: PrivacyPolicy.address(for: lang))
+                    .scaledFont(12, weight: .medium)
+                    .foregroundStyle(palette.textMuted)
+                    .underline()
+                    .frame(maxWidth: .infinity, minHeight: 44)
             }
             .padding(.horizontal, 20)
             .padding(.top, 8)

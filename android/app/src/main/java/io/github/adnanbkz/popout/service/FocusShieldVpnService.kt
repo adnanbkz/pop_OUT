@@ -7,6 +7,7 @@ import android.os.ParcelFileDescriptor
 import android.system.ErrnoException
 import android.system.OsConstants
 import androidx.annotation.VisibleForTesting
+import io.github.adnanbkz.popout.BuildConfig
 import io.github.adnanbkz.popout.R
 import io.github.adnanbkz.popout.core.ShieldMode
 import io.github.adnanbkz.popout.core.ShieldPlanner
@@ -19,6 +20,24 @@ import kotlinx.coroutines.flow.asStateFlow
 import java.io.FileInputStream
 import java.io.InterruptedIOException
 import java.util.concurrent.atomic.AtomicBoolean
+
+/**
+ * What the rest of the app talks to instead of the VPN service itself. The Google Play build leaves
+ * the network block out (see NETWORK_BLOCK in build.gradle.kts): there these do nothing, and since
+ * nothing else names the service, R8 drops it from the package.
+ */
+object NetworkBlock {
+    val status: StateFlow<ShieldRuntimeStatus> =
+        if (BuildConfig.NETWORK_BLOCK) FocusShieldVpnService.status else MutableStateFlow(ShieldRuntimeStatus())
+
+    fun start(context: Context, blockedApps: List<String>, ips: List<String>) {
+        if (BuildConfig.NETWORK_BLOCK) FocusShieldVpnService.start(context, blockedApps, ips)
+    }
+
+    fun stop() {
+        if (BuildConfig.NETWORK_BLOCK) FocusShieldVpnService.stop()
+    }
+}
 
 /**
  * 100% offline, zero-INTERNET-permission local-only VpnService for Focus Shield.

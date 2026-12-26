@@ -8,6 +8,7 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -21,11 +22,13 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 
 enum class ButtonKind {
@@ -104,6 +107,38 @@ fun PixelButton(
             ink = words,
             align = TextAlign.Center
         )
+    }
+}
+
+/**
+ * Two buttons in one line, as wide as each other. Where the words of one need more than half (a narrow
+ * phone, large letters) it takes the room the other leaves, and where they don't fit in a line at all
+ * they go one under the other: words are never cut in two to stay side by side.
+ */
+@Composable
+fun ButtonPair(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    Layout(content, modifier.fillMaxWidth()) { buttons, limits ->
+        val width = limits.maxWidth
+        val gap = 10.dp.roundToPx()
+        val needs = buttons.map { it.maxIntrinsicWidth(limits.maxHeight) + 1 }
+        val room = width - gap * (buttons.size - 1)
+        val stacked = needs.sum() > room
+        val widths = when {
+            stacked -> needs.map { width }
+            needs.max() <= room / buttons.size -> needs.map { room / buttons.size }
+            else -> needs.map { it + (room - needs.sum()) / buttons.size }
+        }
+        val placed = buttons.mapIndexed { i, button -> button.measure(Constraints(minWidth = widths[i], maxWidth = widths[i])) }
+        val below = 4.dp.roundToPx()
+        val height = if (stacked) placed.sumOf { it.height } + below * (placed.size - 1) else placed.maxOf { it.height }
+        layout(width, height) {
+            var x = 0
+            var y = 0
+            placed.forEach {
+                it.placeRelative(x, y)
+                if (stacked) y += it.height + below else x += it.width + gap
+            }
+        }
     }
 }
 

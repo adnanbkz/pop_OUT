@@ -42,6 +42,7 @@ import io.github.adnanbkz.popout.service.PermissionSnapshot
 import io.github.adnanbkz.popout.ui.AppActions
 import io.github.adnanbkz.popout.ui.kit.BoxColours
 import io.github.adnanbkz.popout.ui.kit.ButtonKind
+import io.github.adnanbkz.popout.ui.kit.ButtonPair
 import io.github.adnanbkz.popout.ui.kit.Corners
 import io.github.adnanbkz.popout.ui.kit.Hint
 import io.github.adnanbkz.popout.ui.kit.Meter
@@ -185,14 +186,14 @@ private fun Controls(onBreak: Boolean, actions: AppActions, onStop: () -> Unit) 
     if (onBreak) {
         PixelButton(tr("resume"), actions::carryOn, Modifier.fillMaxWidth(), kind = ButtonKind.MAIN, icon = PixelIcon.PLAY)
     } else {
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            PixelButton(tr("pause"), { actions.takeBreak(null) }, Modifier.weight(1f), icon = PixelIcon.PAUSE)
-            PixelButton(tr("break5"), { actions.takeBreak(5) }, Modifier.weight(1f), icon = PixelIcon.CUP)
+        ButtonPair {
+            PixelButton(tr("pause"), { actions.takeBreak(null) }, icon = PixelIcon.PAUSE)
+            PixelButton(tr("break5"), { actions.takeBreak(5) }, icon = PixelIcon.CUP)
         }
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        PixelButton(tr("stop"), onStop, Modifier.weight(1f), kind = ButtonKind.PLAIN)
-        PixelButton(tr("finished"), actions::finish, Modifier.weight(1f), kind = ButtonKind.GOOD, icon = PixelIcon.CHECK)
+    ButtonPair {
+        PixelButton(tr("stop"), onStop, kind = ButtonKind.PLAIN)
+        PixelButton(tr("finished"), actions::finish, kind = ButtonKind.GOOD, icon = PixelIcon.CHECK)
     }
 }
 

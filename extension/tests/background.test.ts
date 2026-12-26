@@ -1051,3 +1051,67 @@ test('what a session keeps about its bubble goes with it, and with a restart of 
   assert.equal(fake.session.done, true);
   assert.equal(fake.session.bubble, undefined);
 });
+
+// ---------- A pet that evolves ----------
+
+/** The last days in the diary, with an hour each. */
+const daysBefore = (now: number, n: number) => {
+  const day = (ago: number) => {
+    const d = new Date(now);
+    d.setHours(12, 0, 0, 0);
+    d.setDate(d.getDate() - ago);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  };
+  const totals = { focusedMs: 60 * MIN, sessions: 1, goals: 1, nudges: 0, comebacks: 0 };
+  return Object.fromEntries(Array.from({ length: n }, (_, i) => [day(i + 1), totals]));
+};
+
+test('with the third day in a row and two hours together the pet evolves, and comes in its new form', async () => {
+  const fake = await bootBackground();
+  fake.store.settings = { ...defaultSettings(), petId: 'pip' };
+  fake.store.totals = daysBefore(fake.now, 2);
+  fake.store.growth = { pip: { ms: 110 * MIN, form: 1 } };
+  await start(fake, 25);
+  await fake.advance(25 * MIN);
+  assert.equal(fake.session.done, true);
+  assert.deepEqual(fake.store.growth, { pip: { ms: 135 * MIN, form: 2 } });
+  assert.equal(fake.store.evolved, 'pip', 'the popup has something to say');
+  const drawn = Buffer.from(fake.bubble!.pet!.sheet.url.split(',')[1], 'base64');
+  assert.ok(drawn.equals(ownFile('ext://art/evolved/pip-2.png')), 'it celebrates in its new form');
+});
+
+test('hours without days, or days with another pet, change nothing yet', async () => {
+  const fake = await bootBackground();
+  fake.store.settings = { ...defaultSettings(), petId: 'miso' };
+  fake.store.totals = daysBefore(fake.now, 5);
+  fake.store.growth = { pip: { ms: 110 * MIN, form: 1 } };
+  await start(fake, 25);
+  await fake.advance(25 * MIN);
+  assert.deepEqual(fake.store.growth, { pip: { ms: 110 * MIN, form: 1 }, miso: { ms: 25 * MIN, form: 1 } });
+  assert.equal(fake.store.evolved, undefined);
+});
+
+test('a session stopped halfway counts for the pet, and deleting the diary takes the hours but not the form', async () => {
+  const fake = await bootBackground();
+  fake.store.settings = { ...defaultSettings(), petId: 'pip' };
+  fake.store.growth = { pip: { ms: 60 * MIN, form: 2 }, miso: { ms: MIN, form: 1 } };
+  await start(fake, 25);
+  await fake.advance(10 * MIN);
+  await fake.send({ type: 'stop' });
+  assert.equal((fake.store.growth as any).pip.ms, 70 * MIN);
+  await fake.send({ type: 'forget-diary' });
+  assert.deepEqual(fake.store.growth, { pip: { ms: 0, form: 2 } });
+});
+
+test('changing pet in the middle of a session leaves each one the minutes it was there', async () => {
+  const fake = await bootBackground();
+  const settings = { ...defaultSettings(), petId: 'pip' };
+  await fake.chrome.storage.local.set({ settings });
+  await start(fake, 25);
+  await fake.advance(20 * MIN);
+  await fake.chrome.storage.local.set({ settings: { ...settings, petId: 'miso' } });
+  await fake.advance(5 * MIN);
+  assert.equal(fake.session.done, true);
+  assert.deepEqual(fake.store.growth, { pip: { ms: 20 * MIN, form: 1 }, miso: { ms: 5 * MIN, form: 1 } });
+  assert.equal(fake.store.together, undefined, 'nothing is left of it');
+});

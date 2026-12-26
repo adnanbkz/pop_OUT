@@ -133,3 +133,7 @@ A program tried it on X11 and on Sway, on GitHub's computers. The rest of the ta
 On Linux and on a Mac your file should say `OK`. On Windows, the number must be the one of that file in `SHA256SUMS.txt` (capital letters don't matter). If it isn't, delete the file and download it again.
 
 Two kinds of file are not for installing: `pop_OUT_{{VERSION}}_extension-firefox-amo.zip` is for Firefox's store, and each `.AppImage.sources.txt` says where to find the source code of the libraries inside that AppImage.
+
+## Code signing policy
+
+The Windows files aren't signed yet. We are asking [SignPath Foundation](https://signpath.org) to do it: [who approves it, and what gets signed](https://github.com/adnanbkz/pop_OUT/blob/main/docs/CODE_SIGNING.md).

@@ -12,6 +12,7 @@ export const COPIED = {
   'design/fonts/Jersey15.woff2': 'fonts/Jersey15.woff2',
   'design/fonts/Jersey20.woff2': 'fonts/Jersey20.woff2',
   'design/fonts/OFL.txt': 'fonts/OFL.txt', // the letters' licence must travel with them
+  'pets/evolved': 'art/evolved',
   'pets/atlas': 'art',
   'pets/voices': 'voices',
   'design/icon/tray-16.png': 'icons/icon-16.png',
@@ -23,8 +24,10 @@ export const COPIED = {
 /** Imported by the scripts in src/. */
 export const IMPORTED = [
   'pets/player.ts',
+  'pets/growth.ts',
   'desktop/src/shared/pixel.ts',
   'desktop/src/ui/dom.ts',
+  'desktop/src/ui/forms.ts',
 ];
 
 export const SHARED = [...Object.keys(COPIED), ...IMPORTED];

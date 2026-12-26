@@ -140,6 +140,14 @@ export const en = {
   petTrick: 'Its trick',
   petChoose: 'Come with me',
   petWithYou: 'With you',
+  petForms: 'How it grows',
+  petForm: 'Form {n}',
+  petFormLater: 'Form {n}, still to come',
+  petGrows: 'It evolves with {days} days in a row and {time} of focus together.',
+  petSoFar: 'So far: days in a row, {days}; together, {time}.',
+  petGrown: 'It has reached its last form. All thanks to you.',
+  petEvolved: '{name} has evolved!',
+  petEvolvedSee: 'See it',
   petRemoveTitle: 'Remove {name}?',
   petRemoveText: 'Its picture is deleted from this computer. To have it back you would need to bring it again.',
   petRemoveYes: 'Remove',
@@ -308,6 +316,7 @@ export const en = {
   privacyTitle: 'Everything stays on this computer',
   privacyHint: 'pop_OUT has no account, no server and no internet connection.',
   privacyOpen: 'See my data',
+  privacyRead: 'Read the whole policy',
 
   // The network block
   shieldApplying: 'Turning the network block on. Windows is going to ask for permission.',

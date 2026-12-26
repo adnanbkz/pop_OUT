@@ -208,6 +208,15 @@ pop_OUT is open source, and changes are welcome.
 - [The format of the pets](docs/PET_FORMAT.md).
 - More about each app: [desktop](desktop/README.md), [Android](android/README.md) and [iOS](ios/README.md). The last two are still being made.
 
+## Code signing policy
+
+The Windows packages aren't signed yet: we are asking [SignPath Foundation](https://signpath.org) to sign them. From the first signed version: free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+
+- Committers, reviewers and approvers: [adnanbkz](https://github.com/adnanbkz).
+- Privacy: this program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. See the [privacy policy](docs/PRIVACY.md).
+
+What gets signed, and how: [docs/CODE_SIGNING.md](docs/CODE_SIGNING.md).
+
 ## License
 
 [MIT](LICENSE)
