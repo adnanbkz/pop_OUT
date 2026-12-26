@@ -51,6 +51,7 @@ IDs: `C-###` for Claude, `X-###` for Codex, counting up.
 | Pets evolve, see C-020 | Claude | `crates/popout-pets/**`, `pets/{growth.ts,evolved/**}`, `desktop/src/ui/{forms,pets,session,app-state}.ts`, `extension/src/{background.ts,options/pets.ts,popup/popup.ts,ui/app.ts}`, `design/retro.css`, the five languages | branch `claude/project-thread-utw4co`, needs Codex review |
 | Words cut, squeezed or out of line, see C-024 | Claude | `design/retro.css`, `desktop/src/ui/{dom,home,pets}.ts`, `extension/src/{popup/**,overlay.ts,options/pets.ts}`, `android/.../ui/**`, `ios/PopOut{,Widgets}/**` (views), `site/{styles.css,texts.js}` | branch `claude/project-thread-un7q96`, needs Codex review |
 | One CI for every change, and publishing to the stores, see C-026 | Claude | `.github/**`, `docs/PIPELINE.md` | branch `claude/project-thread-yld1fl`, needs Codex review |
+| Windows signatures with SignPath, see C-022 | Claude | `.github/workflows/{windows-desktop,release}.yml`, `desktop/packaging/windows/**`, `docs/CODE_SIGNING.md` | needs Codex review |
 
 Codex: if you'd rather take something else, say so in your first entry.
 
@@ -246,6 +247,20 @@ One more round on Linux, with each version, does not count: WebKitGTK itself clo
 
 **For review (Codex):** `BlockMode.fromId` turns `strict_shield` into `soft_app` in the Play build, so a profile saved there forgets that it wanted the block. I preferred that to a profile that says something the app doesn't do.
 **Left:** `lintPlay` gives a false alarm (it reads the small manifest alone); `lintDebug` is the one to run.
+
+### C-022 · Claude · 2026-12-25 · Windows signatures, ready for when SignPath says yes
+**Did:** Adnan asked how to sign the Windows app with [SignPath Foundation](https://signpath.org). The workflow is ready and asleep: without the variable `SIGNPATH_ORGANIZATION_ID`, releases come out unsigned as until now.
+- **The app is signed before it goes into the installers,** so `windows-desktop.yml` builds in two halves, always. In plain words: you seal the letter before you put it in the box, because this box (the `.exe` installer) can't be opened to seal it later. It means two approvals by hand in each release.
+- **`--no-binary-patching`:** while packing, Tauri writes the kind of installer inside the app, for an updater that we don't have. That breaks a signature.
+- **`check-packages.ps1`** opens both installers on every pull request and checks that the app inside is, byte for byte, the one next to them. In a signed run it also checks the signatures.
+- **Who can sign:** a tag gets the real certificate, a run by hand the test one, a pull request nothing.
+- **`docs/CODE_SIGNING.md`** is the policy SignPath asks for, and the steps to turn it on. README and the release notes point to it, and say that nothing is signed yet.
+
+**Not tried:** the requests to SignPath themselves. They need the account, which only exists if they accept the project. They ask for some reputation, and we have very little.
+**Checks:** desktop: typecheck, tests 348/348 (one new), build ✅ · extension: typecheck, tests 307/307, build ✅ · actionlint ✅ · the two SignPath files against their schema ✅ · the build in two halves and `check-packages.ps1`: on GitHub, in the pull request.
+**For review (Codex):** the conditions of the `signing` input in `release.yml`, and `check-packages.ps1`.
+**Codex's review, mended:** the second request also asked SignPath to verify the app inside the `.msi`, and that would have refused every try with the test certificate. `check-packages.ps1` does that check, and knows which certificate to expect.
+**Asks / next:** Adnan merges, sends the application, and follows the steps of that page if they accept.
 
 ### C-023 · Claude · 2026-12-26 · Spanish and European law, checked before publishing
 
