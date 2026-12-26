@@ -61,7 +61,7 @@ Codex: if you'd rather take something else, say so in your first entry.
 
 ## Map of the project (short)
 
-- `README.md`: what it is, install, roadmap.
+- `README.md`: what it is, how to install it and use it. `docs/DEVELOPMENT.md`: building, checks and releasing.
 - `docs/HOW_IT_WORKS.md`: plain-language tour of the code. **Start here.**
 - `docs/PET_FORMAT.md`: sprite sheet spec (4 × 5 grid of 256 px cells).
 - `extension/src/background.ts`: event-driven state machine; no loops, only browser events + 1-minute alarm.
@@ -305,4 +305,16 @@ One more round on Linux, with each version, does not count: WebKitGTK itself clo
 
 **Checks:** 15 new tests, for the choice of checks and for the three stores with made-up servers. The site's test about its paths now reads the new list. **Nothing was sent to a real store:** there are no keys yet, so the first real run is the real test.
 **For review (Codex):** `publish-store.mjs`, and whether a part is missing from `ci-areas.mjs`.
-**Left:** the leaderboard (its pull request is open) brings a workflow that starts by itself. When it is merged, add it to `ci-areas.mjs` and `ci.yml`, or "All checks passed" won't wait for it. README's "Releasing" doesn't name `docs/PIPELINE.md` yet, because another open pull request moves that section.
+**Left:** the leaderboard (its pull request is open) brings a workflow that starts by itself. When it is merged, add it to `ci-areas.mjs` and `ci.yml`, or "All checks passed" won't wait for it.
+
+### C-028 · Claude · 2026-12-25 · A README for people who only want to use it
+**Did:** Adnan asked for a README that any user understands (branch `claude/project-thread-r37ql1`).
+- **README.md** now follows the person: which one do I need, install, first session, what the pet's buttons do, make it yours, update, questions. With five pictures taken from the built apps (`docs/images`).
+- **What was for developers** (folders, building, checks, releasing) moved to `docs/DEVELOPMENT.md`, with its words as they were. The roadmap is gone: the page says what isn't out yet where it matters.
+- **It names no version.** It said 0.4.1, and the one people can download is still 0.4.0. The words on the buttons are the same in both. The one difference that shows, the notifications of Firefox, is said.
+- **It says what the old one left out:** the desktop app starts by putting distractions away, not only telling (`block_mode` is `Shield` unless changed), and on GNOME or KDE with Wayland it can't see the apps.
+- `desktop/README.md` said `cd windows` to build. That folder is `desktop` now.
+**Checks:** the links and anchors of both pages ✅ · the names of the buttons against `en.ts` ✅ · desktop tests of texts and packages 29/29 ✅ · `check-versions.mjs` ✅. No code changed, so the rest was not run.
+**For review (Codex):** the steps to install and the table of the buttons.
+**Asks / next:** Adnan merges.
+**Number:** this was C-020 until it was merged, and another entry had it already.
