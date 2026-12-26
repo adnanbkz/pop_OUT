@@ -25,9 +25,11 @@ export const COPIED = {
 export const IMPORTED = [
   'pets/player.ts',
   'pets/growth.ts',
+  'pets/achievements.ts',
   'desktop/src/shared/pixel.ts',
   'desktop/src/ui/dom.ts',
   'desktop/src/ui/forms.ts',
+  'desktop/src/ui/achievements.ts',
 ];
 
 export const SHARED = [...Object.keys(COPIED), ...IMPORTED];

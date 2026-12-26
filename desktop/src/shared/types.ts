@@ -1,5 +1,6 @@
 // Shared data shapes of the desktop app. Everything is kept on this computer, in one folder of the
 // user (storage.rs says which on each system).
+import type { Feats } from '../../../pets/achievements.ts';
 import type { Growth, Together } from '../../../pets/growth.ts';
 import type { Pet } from '../../../pets/player.ts';
 
@@ -336,6 +337,8 @@ export interface PersistedState {
   tasks?: Task[];
   /** How far each pet has got: its hours with the person and its form (pets/growth.ts). */
   growth?: Growth;
+  /** What the achievements add up, and the ones won (pets/achievements.ts). */
+  feats?: Feats;
   /** Which pets have been there in the running session, if the person changed pet. Gone when it ends. */
   together?: Together;
   /** The new pets were announced to someone who already had pop_OUT. */

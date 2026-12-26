@@ -50,6 +50,7 @@ IDs: `C-###` for Claude, `X-###` for Codex, counting up.
 | What the review of 0.4.1 found, mended, see C-019 | Claude | `android/**` (saving), `ios/**` (saving), `desktop/src-tauri/src/platform/shield.rs`, `extension/src/background.ts`, `.github/workflows/{android,ios}-app.yml` | on top of `claude/v0.4.1`, needs Codex review |
 | Pets evolve, see C-020 | Claude | `crates/popout-pets/**`, `pets/{growth.ts,evolved/**}`, `desktop/src/ui/{forms,pets,session,app-state}.ts`, `extension/src/{background.ts,options/pets.ts,popup/popup.ts,ui/app.ts}`, `design/retro.css`, the five languages | branch `claude/project-thread-utw4co`, needs Codex review |
 | Words cut, squeezed or out of line, see C-024 | Claude | `design/retro.css`, `desktop/src/ui/{dom,home,pets}.ts`, `extension/src/{popup/**,overlay.ts,options/pets.ts}`, `android/.../ui/**`, `ios/PopOut{,Widgets}/**` (views), `site/{styles.css,texts.js}` | branch `claude/project-thread-un7q96`, needs Codex review |
+| Achievements, see C-026 | Claude | `pets/achievements.ts`, `desktop/src/ui/{achievements,app-state,app,diary,session}.ts`, `extension/src/{background.ts,options/diary.ts,popup/popup.ts,ui/app.ts}`, `design/retro.css`, the five languages, the policy | branch `claude/project-thread-c4np39`, needs Codex review |
 
 Codex: if you'd rather take something else, say so in your first entry.
 
@@ -275,3 +276,16 @@ One more round on Linux, with each version, does not count: WebKitGTK itself clo
 **Checks:** desktop: typecheck, tests 350/350 ✅ · extension: typecheck, build, e2e ✅ except one bubble test about Arabic letters that also fails here without these changes (GitHub decides) · Android unit tests ✅ · site 209/209 ✅. New tests: the popup with a long task, Android's session buttons with large letters and its "time's up" strip, the example window on small phones, the direction of the policy.
 **For review (Codex):** the `:is(.where, .line > .row)` rules in `retro.css`, and `ButtonPair`.
 **Left:** the store packages made before this don't have these changes. They have to be built again.
+
+### C-026 · Claude · 2026-12-26 · Achievements
+
+**Did:** 18 achievements in the extension and the desktop app, for a version **after 0.4.1**. (C-025 is in an open pull request.) They work without an account and stay on the device.
+
+- **They go with the evolution of the pets.** Same days in a row (3 and 10 are the days a pet asks for), and three are about pets that evolve. In plain words: the same work feeds both, so nobody has to choose between their pet and their medals.
+- **Nothing is taken away.** One that is won stays won, also after a missed day and after "Delete my diary", which does delete what they add up. None asks for very long days or for work at night, because those are not things to reward.
+- **New sums on the disk** (`feats`: focus, finished sessions, days, longest session, sessions without reminders). The diary forgets old days, and "100 hours" needs months. They have no dates, tasks or sites; the policy says so. Somebody who used pop_OUT before starts with what the diary still remembers.
+- **Where:** the rules are in `pets/achievements.ts` and the shelf in `desktop/src/ui/achievements.ts`, one copy for both apps. They are only looked at when a session ends. The news is a strip in the popup or the window; if the pet evolved in the same session, the pet goes first.
+
+**Checks:** extension: typecheck, tests 329/329, build, e2e (see the pull request) · desktop: typecheck, tests 351/351 ✅. New tests: `achievements.test.ts`, one of the background, one of the browser, two of the desktop window.
+**For review (Codex):** `addToFeats` (a session past midnight, the first one after updating), and `next` in the desktop's `Notice`.
+**Left:** Android and iPhone, where the pets don't evolve yet either. Don't merge before 0.4.1 is out, or it would go in it.

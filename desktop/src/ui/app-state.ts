@@ -1,4 +1,6 @@
 // What the main window knows while it is open, in one place, and how it is saved.
+import { daysInARow } from '../../../crates/popout-wasm/core.ts';
+import type { Around, Days } from '../../../pets/achievements.ts';
 import { grownOf, inForm } from '../../../pets/growth.ts';
 import type { Pet } from '../../../pets/player.ts';
 import { petsFromBook, type PetBook } from '../../../pets/player.ts';
@@ -25,6 +27,8 @@ export interface Notice {
   key: Key;
   vars?: Record<string, string | number>;
   action?: { label: Key; run: () => void };
+  /** What comes after this one is closed. */
+  next?: Notice;
 }
 
 export const app = {
@@ -171,6 +175,18 @@ export const currentPet = (): Pet => asGrown(chosenPet());
 
 /** In the form it has reached. For a pet in its first form, never for `currentPet()`. */
 export const asGrown = (pet: Pet): Pet => inForm(pet, grownOf(app.state.growth ?? {}, pet.id).form);
+
+// ---------- Achievements ----------
+
+/** The diary as the achievements read it. */
+export const diaryDays = (): Days =>
+  Object.fromEntries(app.state.history.map((day) => [day.date, { ms: day.focusedMs, finished: day.sessionsCompleted }]));
+
+export const aroundFeats = (now: number): Around => ({
+  days: diaryDays(),
+  row: daysInARow(app.state.history, now),
+  growth: app.state.growth ?? {},
+});
 
 // ---------- Saving ----------
 

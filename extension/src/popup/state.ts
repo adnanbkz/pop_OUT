@@ -16,6 +16,7 @@ export interface Ending {
 
 export interface Notice {
   key: Key;
+  vars?: Record<string, string | number>;
   warn?: boolean;
   /** Closing it, when it can be closed. */
   close?: () => void;

@@ -1,6 +1,7 @@
 // The diary, with the way to delete it.
+import { achievementsOf } from '../../../desktop/src/ui/achievements.ts';
 import { askFirst, button, h, icon, show } from '../../../desktop/src/ui/dom.ts';
-import { send, tr } from '../ui/app';
+import { achievements, minutes, send, tr } from '../ui/app';
 import { backToThisWeek, week } from '../ui/week';
 
 export function drawDiary(draw: () => void): void {
@@ -15,6 +16,7 @@ export function drawDiary(draw: () => void): void {
   show(
     'page',
     week(draw),
+    achievementsOf(achievements(), { tr, minutes }),
     h(
       'div.line',
       {},

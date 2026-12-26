@@ -1115,3 +1115,24 @@ test('changing pet in the middle of a session leaves each one the minutes it was
   assert.deepEqual(fake.store.growth, { pip: { ms: 20 * MIN, form: 1 }, miso: { ms: 5 * MIN, form: 1 } });
   assert.equal(fake.store.together, undefined, 'nothing is left of it');
 });
+
+// ---------- Achievements ----------
+
+test('a finished session wins its achievements after the pet has grown, and the popup is told once of each', async () => {
+  const fake = await bootBackground();
+  fake.store.settings = { ...defaultSettings(), petId: 'pip' };
+  fake.store.totals = daysBefore(fake.now, 2);
+  fake.store.growth = { pip: { ms: 110 * MIN, form: 1 } };
+  await start(fake, 25);
+  await fake.advance(25 * MIN);
+  const won = ['hour1', 'done1', 'calm1', 'row3', 'pet1'];
+  assert.deepEqual(fake.store.feats, { ms: 145 * MIN, sessions: 3, days: 3, longest: 25 * MIN, calm: 1, won });
+  assert.deepEqual(fake.store.newFeats, won);
+  await fake.send({ type: 'answer-finish', answer: 'yes' });
+  await start(fake, 25);
+  await fake.advance(25 * MIN);
+  assert.equal((fake.store.feats as any).sessions, 4);
+  assert.deepEqual(fake.store.newFeats, won, 'nothing new');
+  await fake.send({ type: 'forget-diary' });
+  assert.deepEqual(fake.store.feats, { ms: 0, sessions: 0, days: 0, longest: 0, calm: 0, won });
+});

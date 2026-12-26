@@ -12,9 +12,11 @@ import {
   workedOnDay,
   type DiaryDay,
 } from '../../../crates/popout-wasm/core.ts';
+import { achievementsNow } from '../../../pets/achievements.ts';
 import { isManual } from '../shared/platform.ts';
 import type { Task } from '../shared/types.ts';
-import { app, drawWith, lang, minutes, running, tr } from './app-state.ts';
+import { achievementsOf } from './achievements.ts';
+import { app, aroundFeats, drawWith, lang, minutes, running, tr } from './app-state.ts';
 import { askFirst, button, h, icon, iconButton, show } from './dom.ts';
 import { form } from './home.ts';
 import { forgetDiary, profileChanged, today } from './session.ts';
@@ -169,6 +171,7 @@ function drawDiary(): void {
     weeksAgo === 0 && row >= 2 && h('p.in-a-row', {}, icon('flame'), tr('inARow', { n: row })),
     weekChart(week.days),
     h('div.two.wide', {}, weeksAgo === 0 && doneToday(), detours(week.detours)),
+    achievementsOf(achievementsNow(app.state.feats, aroundFeats(now)), { tr, minutes }),
     h(
       'div.line',
       {},

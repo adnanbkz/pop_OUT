@@ -1,11 +1,13 @@
 // What pop_OUT's own pages (the popup and Settings) know while they are open, and how they ask the
 // background for things. They only read and draw; the rules run in the background.
+import { achievementsNow, type Feats, type Shown } from '../../../pets/achievements.ts';
 import type { Growth } from '../../../pets/growth.ts';
 import { fitPixels } from '../../../desktop/src/shared/pixel.ts';
 import { linesOf, pickLine, type Lines, type Pool } from '../shared/brain';
 import { minutesText, setPageLanguage, t, tf, type Key } from '../shared/i18n';
+import { daysInARow, daysOf } from '../shared/diary';
 import type { Totals } from '../shared/stats';
-import { getGrowth, getSession, getSettings, getTasks, getTotals, saveSettings } from '../shared/storage';
+import { getFeats, getGrowth, getSession, getSettings, getTasks, getTotals, saveSettings } from '../shared/storage';
 import { placeOf } from '../shared/themes';
 import type { Task } from '../shared/today';
 import type { Command, Place, Session, Settings } from '../shared/types';
@@ -16,6 +18,7 @@ export const app = {
   tasks: [] as Task[],
   totals: {} as Totals,
   growth: {} as Growth,
+  feats: undefined as Feats | undefined,
   lines: {} as Lines,
 };
 
@@ -25,14 +28,24 @@ export const minutes = (min: number) => minutesText(lang(), min);
 /** What the pet says, in its own voice. */
 export const say = (pool: Pool, voice: string | undefined, vars: object = {}) => pickLine(app.lines, lang(), voice, pool, vars);
 
+export const achievements = (): Shown[] =>
+  achievementsNow(app.feats, { days: daysOf(app.totals), row: daysInARow(app.totals, Date.now()), growth: app.growth });
+
 const dark = window.matchMedia('(prefers-color-scheme: dark)');
 export const place = (): Place => placeOf(app.settings.theme, dark.matches);
 export const placeStyle = (which = place()) => `background-image:url(/art/place-${which}.png)`;
 
 async function read(): Promise<void> {
-  const [settings, session, tasks, totals, growth] = await Promise.all([getSettings(), getSession(), getTasks(), getTotals(), getGrowth()]);
+  const [settings, session, tasks, totals, growth, feats] = await Promise.all([
+    getSettings(),
+    getSession(),
+    getTasks(),
+    getTotals(),
+    getGrowth(),
+    getFeats(),
+  ]);
   const lines = await linesOf(settings.lang).catch(() => ({}));
-  Object.assign(app, { settings, session, tasks, totals, growth, lines });
+  Object.assign(app, { settings, session, tasks, totals, growth, feats, lines });
 }
 
 function dress(): void {

@@ -1,5 +1,6 @@
 // The diary: what the saved days say, a week at a time. The same rules as crates/popout-core/src/diary.rs,
 // over the totals the extension keeps (no detours by name: it saves none).
+import type { Days } from '../../../pets/achievements.ts';
 import { dayBefore, dayKey, type Totals } from './stats';
 
 export interface DiaryDay {
@@ -57,6 +58,10 @@ export function daysInARow(totals: Totals, now: number): number {
   }
   return count;
 }
+
+/** The same days, as the achievements read them. */
+export const daysOf = (totals: Totals): Days =>
+  Object.fromEntries(Object.entries(totals).map(([date, { focusedMs, goals }]) => [date, { ms: focusedMs, finished: goals }]));
 
 /** The day weeks start on where the person lives: 0 is Sunday. */
 export function firstDayOfWeek(locale = navigator.language): number {
