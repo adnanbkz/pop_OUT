@@ -365,7 +365,7 @@ class FocusSessionService : LifecycleService() {
         if (!s.active) return
         val now = AppRuntime.now()
         val notice = SessionNotices.of(s, now.elapsedMs, now.wallMs, endArmed, AppRuntime.clockStopped())
-        val key = "${notice.key}|${s.tracking}|${FocusShieldVpnService.status.value.vpnActive}|${AppRuntime.state.value.settings.lang}"
+        val key = "${notice.key}|${s.tracking}|${NetworkBlock.status.value.vpnActive}|${AppRuntime.state.value.settings.lang}"
         if (key == lastNotifKey) return
         lastNotifKey = key
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -399,7 +399,7 @@ class FocusSessionService : LifecycleService() {
         context = this,
         session = AppRuntime.session.value,
         lang = AppRuntime.state.value.settings.lang,
-        vpnActive = FocusShieldVpnService.status.value.vpnActive,
+        vpnActive = NetworkBlock.status.value.vpnActive,
         now = AppRuntime.now(),
         endArmed = endArmed,
         clockStopped = AppRuntime.clockStopped()

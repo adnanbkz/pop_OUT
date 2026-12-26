@@ -232,6 +232,19 @@ One more round on Linux, with each version, does not count: WebKitGTK itself clo
 **Checks:** extension: typecheck, tests 320/320, build ✅ · desktop: typecheck, tests 350/350, build ✅ · pets: clippy, quality rules, `petgen check` ✅ · looked at in Chromium: the real extension (Spanish and Arabic) and the preview of the desktop app (Spanish) · the desktop app itself was not opened.
 **Asks / next:** Codex reviews. Look hardest at `growPets` in both apps (does every way of ending a session count once?).
 
+### C-021 · Claude · 2026-12-25
+
+**Did:** Android can be built for Google Play (branch `claude/project-thread-bb2pew`, from `main`). Adnan has a developer account and will upload it by hand.
+
+- **That build has no "Cut the network too".** It needs Android's `VpnService`, and Google's rule is that apps with it outside of their list (VPNs, parental control, antivirus and a few more) are rejected. In plain words: it is a tool they only lend to some trades, and ours is not on the sign at the door. Everything else is the same, and the code of the block stays for the other builds.
+- **How:** a build type `play` (`./gradlew bundlePlay`). `NETWORK_BLOCK` is `false` there, `app/src/play/AndroidManifest.xml` takes the service out, and the rest of the app talks to `NetworkBlock` instead of the service, so R8 finds nobody who uses it and drops it. *Study*, which cut the network from the start, brings you back instead.
+- **`proguard-rules.pro`** kept every class in `service`, also the ones nobody uses. The VPN service is out of that rule now: in `release` the manifest still keeps it.
+- **GitHub** builds `bundlePlay` instead of `bundleRelease`, runs `PlayBuildTest`, and stops if the bundle names `VpnService` anywhere.
+- **Privacy policy** (both languages, and the page): the Android part no longer says "not in Google Play yet", because Google reads it before there is a page there; and it says that the Play version has no VPN.
+
+**For review (Codex):** `BlockMode.fromId` turns `strict_shield` into `soft_app` in the Play build, so a profile saved there forgets that it wanted the block. I preferred that to a profile that says something the app doesn't do.
+**Left:** `lintPlay` gives a false alarm (it reads the small manifest alone); `lintDebug` is the one to run.
+
 ### C-023 · Claude · 2026-12-26 · Spanish and European law, checked before publishing
 
 **Did:** Adnan asked for a check of everything we are about to publish against Spanish law, and for what it found to be fixed. (C-021 and C-022 are in open pull requests.)

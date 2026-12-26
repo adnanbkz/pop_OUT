@@ -19,6 +19,7 @@ import android.util.LruCache
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.content.ContextCompat
+import io.github.adnanbkz.popout.BuildConfig
 import io.github.adnanbkz.popout.core.ShieldValidator
 import io.github.adnanbkz.popout.model.InstalledAppInfo
 
@@ -88,7 +89,7 @@ object PermissionsHelper {
      * Whether the user has agreed to Full Shield's VPN. Reads Android's own record of that answer.
      * [takeOverVpn] looks like the way to ask, but it acts: it disconnects any other VPN.
      */
-    fun hasVpnConsent(context: Context): Boolean = try {
+    fun hasVpnConsent(context: Context): Boolean = BuildConfig.NETWORK_BLOCK && try {
         val appOps = context.getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
         val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             appOps.unsafeCheckOpNoThrow(OPSTR_ACTIVATE_VPN, Process.myUid(), context.packageName)
@@ -107,7 +108,7 @@ object PermissionsHelper {
      * Full Shield on, never to look at the state ([hasVpnConsent]) or to bring the shield back.
      */
     fun takeOverVpn(context: Context): Intent? = try {
-        VpnService.prepare(context)
+        if (BuildConfig.NETWORK_BLOCK) VpnService.prepare(context) else null
     } catch (_: Exception) {
         null
     }

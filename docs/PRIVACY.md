@@ -107,7 +107,7 @@ This is about version 0.4.0 and later. Version 0.3.0 was another app, which read
   - *Shortcuts* (off by default): pop_OUT only learns that one of its own key combinations was pressed, never any other key.
   - *Notifications*: with the pet hidden, macOS asks for your permission the first time there is something to say; if you say no, the pet comes out instead. A nudge can name the app you're in. pop_OUT takes them away as on Linux and, if it closed unexpectedly, the next time it opens.
 
-### Android *(not in Google Play yet)*
+### Android
 
 - **Reads:**
   - which app is in front (Usage access), so the timer knows when you're in your work apps and the pet can nudge you. Without Usage access, sessions run as a clearly labelled timer only;
@@ -128,7 +128,7 @@ This is about version 0.4.0 and later. Version 0.3.0 was another app, which read
   - *Display over other apps*: to show the floating pet and, with App Shield, to bring pop_OUT back when you open a blocked app.
   - *Notifications*: for the session notice, with buttons to take a break, resume or end; for the notices when a break or a session ends; for nudges when the pet can't be shown; and for App Shield, when pop_OUT can't come to the front.
   - *Foreground service*: keeps the session timer running while you use other apps; it shows as the session notice.
-  - *VPN*, only for Full Shield: a VPN that stays on your phone. The app has no internet permission and sends no traffic anywhere; it only takes the apps you chose offline or, in a profile without blocked apps, blocks the addresses you chose.
+  - *VPN*, only for Full Shield, which the Google Play version does not have: a VPN that stays on your phone. The app has no internet permission and sends no traffic anywhere; it only takes the apps you chose offline or, in a profile without blocked apps, blocks the addresses you chose.
   - *Vibration*: for short taps you can feel.
 
 ### iOS *(not in the App Store yet)*
@@ -296,7 +296,7 @@ Aquí se habla de la versión 0.4.0 y las siguientes. La 0.3.0 era otra app, que
   - *Atajos de teclado* (desactivados por defecto): pop_OUT solo sabe que se pulsó una de sus propias combinaciones, nunca otras teclas.
   - *Notificaciones*: con la mascota escondida, macOS te pide permiso la primera vez que hay algo que decir; si dices que no, sale la mascota en su lugar. Un aviso puede nombrar la app en la que estás. pop_OUT las quita igual que en Linux y, si se cerró de forma inesperada, la próxima vez que se abre.
 
-### Android *(aún no está en Google Play)*
+### Android
 
 - **Lee:**
   - qué app está delante (acceso de uso), para que el temporizador sepa cuándo estás en tus apps de trabajo y la mascota pueda avisarte. Sin acceso de uso, las sesiones funcionan como un simple temporizador, indicado claramente;
@@ -317,7 +317,7 @@ Aquí se habla de la versión 0.4.0 y las siguientes. La 0.3.0 era otra app, que
   - *Mostrar sobre otras apps*: para la mascota flotante y, con el Escudo Apps, para volver a pop_OUT cuando abres una app bloqueada.
   - *Notificaciones*: para el aviso de sesión, con botones para descansar, seguir o terminar; para los avisos de que termina una pausa o la sesión; para los avisos cuando la mascota no se puede mostrar; y para el Escudo Apps, cuando pop_OUT no puede ponerse delante.
   - *Servicio en primer plano*: mantiene el temporizador de la sesión mientras usas otras apps; se ve como el aviso de sesión.
-  - *VPN*, solo para el Escudo Total: una VPN que se queda en tu teléfono. La app no tiene permiso de internet y no envía tráfico a ningún sitio; solo deja sin conexión las apps que elegiste o, en un perfil sin apps bloqueadas, bloquea las direcciones que elegiste.
+  - *VPN*, solo para el Escudo Total, que la versión de Google Play no tiene: una VPN que se queda en tu teléfono. La app no tiene permiso de internet y no envía tráfico a ningún sitio; solo deja sin conexión las apps que elegiste o, en un perfil sin apps bloqueadas, bloquea las direcciones que elegiste.
   - *Vibración*: para pequeños toques que notas en la mano.
 
 ### iOS *(aún no está en la App Store)*
