@@ -151,3 +151,26 @@ for (const width of [320, 360, 375, 390, 412, 440, 480, 768]) {
     });
   });
 }
+
+for (const lang of LANGS) {
+  test(`on a small phone the example window keeps its tabs inside, with whole names (${lang})`, async ({ page }) => {
+    for (const width of [320, 360]) {
+      await page.setViewportSize({ width, height: 740 });
+      await page.goto(`${SITE}?lang=${lang}`);
+      await page.evaluate(() => document.fonts.ready);
+      const { win, tabs, cut } = await page.evaluate(() => ({
+        win: document.getElementById('simWindow').offsetWidth,
+        tabs: document.querySelector('.win-tabs').offsetWidth,
+        cut: [...document.querySelectorAll('.win-tabs .cut')].filter((el) => el.scrollWidth > el.clientWidth).map((el) => el.textContent),
+      }));
+      expect(tabs, `tabs at ${width}px`).toBeLessThanOrEqual(win);
+      expect(cut, `cut names at ${width}px`).toEqual([]);
+    }
+  });
+}
+
+test('the policy, which is in English and Spanish, reads from left to right on the Arabic page', async ({ page }) => {
+  await page.goto(`${PRIVACY}?lang=ar`);
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  for (const id of ['en', 'es']) await expect(page.locator(`article#${id}`)).toHaveCSS('direction', 'ltr');
+});

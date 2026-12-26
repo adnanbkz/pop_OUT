@@ -150,6 +150,7 @@ private struct InsightKpiTile: View {
                 .scaledFont(12, weight: .medium)
                 .foregroundStyle(palette.textMuted)
                 .lineLimit(1)
+                .minimumScaleFactor(0.7)
             Text(value)
                 .scaledFont(24, weight: .bold)
                 .monospacedDigit()

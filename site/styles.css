@@ -88,7 +88,7 @@ h1 { font-size: 45px; line-height: .95; }
 .stage > .clock .num { font-size: 60px; }
 .clock[data-state="stateOff"] .num { color: var(--bad); }
 .clock[data-state="stateBreak"] .num { color: var(--cool); }
-.win { position: absolute; left: 4%; top: 30px; width: min(620px, 60%); height: 366px; padding: var(--p); display: grid; grid-template-rows: auto minmax(0, 1fr); --shape: var(--shape-m); }
+.win { position: absolute; left: 4%; top: 30px; width: min(620px, 60%); height: 366px; padding: var(--p); display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); --shape: var(--shape-m); }
 .win-tabs { display: flex; gap: 4px; padding: 8px 14px 0; background: var(--bar); clip-path: polygon(0 calc(3*var(--p)), var(--p) calc(3*var(--p)), var(--p) var(--p), calc(3*var(--p)) var(--p), calc(3*var(--p)) 0, calc(100% - 3*var(--p)) 0, calc(100% - 3*var(--p)) var(--p), calc(100% - var(--p)) var(--p), calc(100% - var(--p)) calc(3*var(--p)), 100% calc(3*var(--p)), 100% 100%, 0 100%); }
 .win-tabs .tab { min-width: 0; min-height: 44px; }
 /* retro.css hides the names of the other tabs in small windows; here they are what you have to press. */
@@ -316,6 +316,10 @@ h1 { font-size: 45px; line-height: .95; }
   .stage > .clock .meter { grid-column: 1 / -1; }
   .win { left: 12px; top: 152px; width: calc(100% - 24px); height: 268px; }
   .win-page { padding: 16px 18px; }
+  .win-tabs { gap: 0; padding-inline: 8px; }
+  .win-tabs .tab { gap: 6px; padding-inline: 8px; }
+  .win-tabs .tab > .i { flex: none; }
+  .under-stage legend { width: 100%; }
   .video { height: 130px; }
   .video .face-pic { --f: var(--p2, 2px); }
   .video .i { --k: var(--p3, 3px); }
@@ -342,4 +346,7 @@ h1 { font-size: 45px; line-height: .95; }
   .day-pet { inset-inline: 0; }
   .panel .btn { flex: 1 1 100%; }
   .btn.big { padding-inline: 18px; font-size: 30px; }
+}
+@media (max-width: 350px) {
+  .win-tabs .tab > .i { display: none; }
 }

@@ -133,12 +133,14 @@ struct PetsView: View {
                                         .scaledFont(15, weight: .semibold)
                                         .foregroundStyle(palette.textPrimary)
                                         .lineLimit(1)
+                                        .minimumScaleFactor(0.7)
                                     // Muted gray is too faint on the green of a chosen card
                                     // in the dark themes; secondary gray stays readable there.
                                     Text(I18n.t(lang, pet.taglineKey))
                                         .scaledFont(11, weight: .medium)
                                         .foregroundStyle(selected ? palette.textSecondary : palette.textMuted)
                                         .lineLimit(1)
+                                        .minimumScaleFactor(0.7)
                                 }
                                 .frame(maxWidth: .infinity)
                                 .padding(12)
@@ -225,6 +227,7 @@ struct PetsView: View {
                             Text(I18n.t(lang, "pets_import"))
                                 .scaledFont(13, weight: .semibold)
                                 .lineLimit(1)
+                                .minimumScaleFactor(0.7)
                         }
                         .foregroundStyle(palette.textPrimary)
                         .frame(maxWidth: .infinity)
@@ -255,6 +258,7 @@ struct PetsView: View {
                             Text(I18n.t(lang, copiedPrompt ? "pets_copied" : "pets_copy_prompt"))
                                 .scaledFont(13, weight: .semibold)
                                 .lineLimit(1)
+                                .minimumScaleFactor(0.7)
                         }
                         .foregroundStyle(palette.textPrimary)
                         .frame(maxWidth: .infinity)

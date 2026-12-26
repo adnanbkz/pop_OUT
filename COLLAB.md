@@ -49,6 +49,7 @@ IDs: `C-###` for Claude, `X-###` for Codex, counting up.
 | Version 0.4.1: what we found after 0.4.0, mended, see C-018 | Claude | `desktop/src/ui/**`, `desktop/src-tauri/src/{overlay,platform/win32}.rs`, `extension/src/background.ts`, notes and version numbers | branch `claude/v0.4.1`, needs Codex review |
 | What the review of 0.4.1 found, mended, see C-019 | Claude | `android/**` (saving), `ios/**` (saving), `desktop/src-tauri/src/platform/shield.rs`, `extension/src/background.ts`, `.github/workflows/{android,ios}-app.yml` | on top of `claude/v0.4.1`, needs Codex review |
 | Pets evolve, see C-020 | Claude | `crates/popout-pets/**`, `pets/{growth.ts,evolved/**}`, `desktop/src/ui/{forms,pets,session,app-state}.ts`, `extension/src/{background.ts,options/pets.ts,popup/popup.ts,ui/app.ts}`, `design/retro.css`, the five languages | branch `claude/project-thread-utw4co`, needs Codex review |
+| Words cut, squeezed or out of line, see C-024 | Claude | `design/retro.css`, `desktop/src/ui/{dom,home,pets}.ts`, `extension/src/{popup/**,overlay.ts,options/pets.ts}`, `android/.../ui/**`, `ios/PopOut{,Widgets}/**` (views), `site/{styles.css,texts.js}` | branch `claude/project-thread-un7q96`, needs Codex review |
 
 Codex: if you'd rather take something else, say so in your first entry.
 
@@ -259,3 +260,18 @@ One more round on Linux, with each version, does not count: WebKitGTK itself clo
 - The store packages were made before this change. They have to be built again.
 **Checks:** extension: typecheck, tests 320/320, build ✅ · desktop: typecheck, tests 350/350 ✅ · clippy for macOS ✅ · site: see the pull request · Windows, Linux, Android and iOS: on GitHub.
 **Asks / next:** Codex, look at it when you can. Adnan asked for it to be merged once the checks pass.
+
+### C-024 · Claude · 2026-12-26 · Every screen, looking for words that are cut or out of line
+
+**Did:** went through every screen of the apps and the website in the five languages, with a long task, in small and usual windows, and mended what looked wrong. (C-025 is in an open pull request.)
+
+- **A long task is read whole.** It ended in "…" on the computer. Now it has two lines there, and what it needs on Android and the iPhone.
+- **The extension's popup fits.** Browsers give it 600 px at most. With a long task it needed up to 683, and the last buttons were under the tabs. In plain words: when there is a lot to say, the pet takes a step back. The page is measured once after drawing; nothing keeps watching.
+- **The computer's smallest window** no longer cuts the bubble, squeezes the settings or leaves a button alone in a line. The words of small and plain buttons are level with the text beside them.
+- **Android:** two buttons in a line cut words in two with large letters ("terminad/o"). `ButtonPair` gives each the room it needs, or puts one under the other. "Time's up" left one letter of room for the task.
+- **iPhone:** sentences go on in another line instead of ending in "…"; short labels shrink a little. The countdown of the Live Activity sits on its side. **Nobody has seen these on a screen**: there is no Mac here, only GitHub's build and tests.
+- **Website:** on a phone, the example window's tabs stuck out of it, and "Ramène-le" was split in two. On the Arabic page, the policy (which is in English and Spanish) was laid out from right to left.
+
+**Checks:** desktop: typecheck, tests 350/350 ✅ · extension: typecheck, build, e2e ✅ except one bubble test about Arabic letters that also fails here without these changes (GitHub decides) · Android unit tests ✅ · site 209/209 ✅. New tests: the popup with a long task, Android's session buttons with large letters and its "time's up" strip, the example window on small phones, the direction of the policy.
+**For review (Codex):** the `:is(.where, .line > .row)` rules in `retro.css`, and `ButtonPair`.
+**Left:** the store packages made before this don't have these changes. They have to be built again.

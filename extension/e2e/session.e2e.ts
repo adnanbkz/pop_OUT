@@ -200,3 +200,24 @@ test('a session: focus, reminder, welcome back, pause, carry on, the time is up,
   assert.deepEqual(b.errors, []);
   for (const page of [popup, work, fun]) await page.close();
 });
+
+test('a long task is read whole, and the popup still fits', async () => {
+  const task = 'Preparar las diapositivas de la presentación del lunes con ventas';
+  await b.clean({ settings: { lang: 'es' } });
+  const work = await b.open(GITHUB);
+  const popup = await b.popup();
+  await popup.fill(k('task'), task);
+  await popup.selectOption(k('profile'), 'project');
+  await popup.click(k('start'));
+  await popup.waitForSelector(k('stop'));
+  await work.bringToFront();
+  await waitFor('focus', b.state, statusIs('focus'));
+  await popup.bringToFront();
+  await popupFits(popup, 'the session');
+  const title = await popup.$eval('h1 .cut2', (el) => ({ text: el.textContent, hidden: el.scrollHeight - el.clientHeight }));
+  assert.equal(title.text, task);
+  assert.ok(title.hidden <= 2, `${title.hidden}px of the title are cut`);
+  await popup.click(k('stop'));
+  await popupFits(popup, 'the question');
+  await popup.close();
+});

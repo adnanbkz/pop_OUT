@@ -10,6 +10,8 @@ body { width: 380px; overflow-x: hidden; background: var(--bar); }
 
 .home-place { --p: var(--p3, 3px); min-height: 262px; padding-block: 10px calc(8 * var(--p)); }
 .home-pet .bubble { max-width: 190px; padding: 10px 14px; font-size: 19px; line-height: 1.1; }
+/* With nothing on the wall there is room for longer lines. */
+.home-place:not(:has(> .note, > .clock)) .bubble { max-width: 320px; }
 /* The pet moves over, so what hangs on the wall does not cover it. */
 .home-place:has(> .note, > .clock) { padding-inline: 6px 182px; background-position-x: calc(50% - 88px); }
 [dir="rtl"] .home-place:has(> .note, > .clock) { background-position-x: calc(50% + 88px); }
@@ -31,8 +33,7 @@ section.panel { gap: 9px; padding-block: 11px 10px; }
 .start-row { display: flex; align-items: center; gap: 10px; }
 .start-row > .field { flex: 1 1 0; }
 .dial { gap: 4px; }
-.dial-face { min-width: 0; gap: 4px; }
-.dial-face > input { width: 62px; }
+.dial-face { min-width: 92px; gap: 4px; }
 .dial .num.big { font-size: 40px; }
 .where { max-width: none; min-height: 0; align-items: flex-start; }
 .where .i { margin-top: 1px; }
@@ -42,8 +43,12 @@ section.panel { gap: 9px; padding-block: 11px 10px; }
 
 .strip { padding: 6px 8px 6px 14px; font-size: 17px; line-height: 1.1; }
 /* With something to read above, the pet takes a step back so Start stays in sight. */
-.strips:not(:empty) + #view .home-place { --p: var(--p2, 2px); min-height: 0; }
-.strips:not(:empty) + #view .home-pet .bubble { --p: var(--p2, 2px); }
+.strips:not(:empty) + #view .home-place, .tight .home-place { --p: var(--p2, 2px); min-height: 0; }
+.strips:not(:empty) + #view .home-pet .bubble, .tight .home-pet .bubble { --p: var(--p2, 2px); }
+.tight .home-pet .bubble { padding: 8px 10px; font-size: 17px; }
+.tight section.panel { gap: 7px; padding-block: 9px 8px; }
+.tight .why { gap: 5px 8px; }
+.tight .panel > h1, .tight .panel > div > h1 { font-size: 24px; }
 .strips:not(:empty) + #view .home-place > .note { padding-block: 10px 6px; }
 .page { padding: 18px 16px 22px; }
 .page > section { margin-top: 18px; }

@@ -90,7 +90,7 @@ function info(pet: Pet): HTMLElement {
   return h(
     'section.pet-info',
     {},
-    h('div', {}, h('h1', { dir: 'auto' }, pet.name), h('p.muted', {}, pet.species?.[lang()] ?? tr('petMine'))),
+    h('div.pet-name', {}, h('h1', { dir: 'auto' }, pet.name), h('p.muted', {}, pet.species?.[lang()] ?? tr('petMine'))),
     pet.bio && h('p', {}, pet.bio[lang()]),
     pet.builtin && formsOf(pet, grownOf(app.growth, pet.id), daysInARow(app.totals, Date.now()), { tr, minutes }),
     h(

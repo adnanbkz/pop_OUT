@@ -130,7 +130,7 @@ export function policyHtml(markdown) {
   const langs = ['en', 'es'];
   if (articles.length !== langs.length) throw new Error('docs/PRIVACY.md must have the English text, a --- line and the Spanish text');
   articles.forEach((article, which) => {
-    out.push(`<article id="${langs[which]}" lang="${langs[which]}">`);
+    out.push(`<article id="${langs[which]}" lang="${langs[which]}" dir="ltr">`);
     for (const line of article.split('\n')) {
       if (!line.trim()) continue;
       const [, indent, dash, text] = line.match(/^( *)(- )?(.*)$/);

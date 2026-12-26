@@ -99,8 +99,11 @@ fun FinishedStrip(task: String, onOpen: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         PixelIcon(PixelIcon.CLOCK)
-        Words(tr("status_done"), style = Retro.letters.heading)
-        Hint(task, Modifier.weight(1f), maxLines = TASK_LINES)
+        // One under the other: side by side, the words left the task room for a single letter.
+        Column(Modifier.weight(1f)) {
+            Words(tr("status_done"), style = Retro.letters.heading)
+            if (task.isNotEmpty()) Hint(task, maxLines = TASK_LINES)
+        }
         PixelIcon(PixelIcon.NEXT)
     }
 }

@@ -135,7 +135,9 @@ struct FocusView: View {
             Text(greetingText ?? I18n.t(lang, "focus_pat_hint"))
                 .scaledFont(11, weight: .medium)
                 .foregroundStyle(greetingText != nil ? palette.accent : palette.textMuted)
-                .lineLimit(1)
+                // The whole sentence, on as many lines as it needs.
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
@@ -322,8 +324,8 @@ struct FocusView: View {
                 Text(session.task)
                     .scaledFont(16, weight: .semibold)
                     .foregroundStyle(palette.textPrimary)
-                    .lineLimit(2)
                     .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
             }
 
             if runtime.liveActivity.isRunning {
@@ -419,7 +421,8 @@ struct FocusView: View {
                         .font(.system(size: 12, weight: .semibold))
                     Text(I18n.t(lang, status == .needsPermission ? "shield_off_setup" : "shield_off_pick_apps"))
                         .scaledFont(12, weight: .semibold)
-                        .lineLimit(1)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 .foregroundStyle(palette.warning)
                 .padding(.horizontal, 10)
@@ -558,8 +561,8 @@ private struct PetSpeechBubble: View {
                 Text(notice.body)
                     .scaledFont(12, weight: .medium)
                     .foregroundStyle(palette.textSecondary)
-                    .lineLimit(2)
             }
+            .fixedSize(horizontal: false, vertical: true)
             .multilineTextAlignment(.center)
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
@@ -603,6 +606,7 @@ private struct MomentumCard: View {
                 .scaledFont(11, weight: .medium)
                 .foregroundStyle(palette.textMuted)
                 .lineLimit(1)
+                .minimumScaleFactor(0.7)
             Text(value)
                 .scaledFont(18, weight: .bold)
                 .monospacedDigit()
@@ -652,6 +656,7 @@ private struct PresetBentoCard: View {
                     .scaledFont(14, weight: .semibold)
                     .foregroundStyle(palette.textPrimary)
                     .lineLimit(1)
+                    .minimumScaleFactor(0.7)
 
                 // What the profile does on iPhone: timer only, or which Screen Time shield.
                 HStack(spacing: 4) {
@@ -660,6 +665,7 @@ private struct PresetBentoCard: View {
                     Text(I18n.t(lang, shieldNameKey(preset.blockMode)))
                         .scaledFont(11, weight: .medium)
                         .lineLimit(1)
+                        .minimumScaleFactor(0.7)
                 }
                 .foregroundStyle(palette.textSecondary)
             }

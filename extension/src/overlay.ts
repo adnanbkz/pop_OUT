@@ -53,6 +53,7 @@ button {
 button:hover { --fill: var(--up); color: var(--onBrand); }
 .main { flex: 1 0 100%; min-height: 48px; font-size: 22px; --fill: var(--brand); --lip: var(--lipBrand); color: var(--onBrand); }
 .plain, .x { --line: transparent; --fill: transparent; --deep: 0px; padding-block: 8px; }
+.plain { top: -3px; }
 .plain:hover, .x:hover { --fill: var(--well); color: var(--text); }
 button:active { --deep: 0px; padding-block: 10px 6px; }
 button:focus-visible { outline: var(--p) solid var(--focus); outline-offset: var(--p); }
