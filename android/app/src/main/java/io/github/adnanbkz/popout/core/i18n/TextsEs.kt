@@ -298,7 +298,7 @@ internal val textsEs: Map<String, String> = mapOf(
     "privacyKeeps" to "Tus tareas, perfiles, mascotas y diario están en una carpeta que solo esta app puede abrir. Si la desinstalas, se van con ella.",
     "privacyRead" to "Leer la política entera",
     "licences" to "Licencias",
-    "licencesHint" to "Las letras son Jersey, una fuente libre (SIL Open Font License).",
+    "licencesHint" to "Las letras son Jersey, una fuente libre (SIL Open Font License). La app está hecha con AndroidX, Compose y Kotlin (Apache License 2.0).",
     "wentAwayOnce" to "Te fuiste una vez, {time}.",
     "justOnce" to "Solo esta vez"
 )

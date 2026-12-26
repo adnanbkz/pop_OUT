@@ -1,5 +1,6 @@
 package io.github.adnanbkz.popout.model
 
+import io.github.adnanbkz.popout.BuildConfig
 import io.github.adnanbkz.popout.core.ShieldMode
 
 /**
@@ -59,8 +60,11 @@ enum class BlockMode(val id: String) {
     STRICT_SHIELD("strict_shield");
 
     companion object {
+        /** The ones this build has: Google Play's leaves the network block out. */
+        val available: List<BlockMode> = entries.filter { BuildConfig.NETWORK_BLOCK || it != STRICT_SHIELD }
+
         fun fromId(id: String?): BlockMode =
-            entries.firstOrNull { it.id.equals(id, ignoreCase = true) } ?: SOFT_APP
+            available.firstOrNull { it.id.equals(id, ignoreCase = true) } ?: SOFT_APP
     }
 }
 

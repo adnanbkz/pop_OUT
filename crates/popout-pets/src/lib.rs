@@ -8,6 +8,7 @@ pub mod atlas;
 pub mod canvas;
 pub mod catalog;
 pub mod critter;
+pub mod evolve;
 pub mod fx;
 pub mod icon;
 pub mod math;

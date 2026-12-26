@@ -1,6 +1,6 @@
 //! Sea pets, dinosaurs, dragons and everything that coils.
 
-use crate::canvas::{ink::*, Canvas, Edge, Tones, CELL, GROUND, MID};
+use crate::canvas::{ink::*, Canvas, Edge, Spot, Tones, CELL, GROUND, MID};
 use crate::critter::{part, Critter, Ears, Face, Nose, Part, Rig, FACE};
 use crate::fx::{put, Job, Snack};
 use crate::math::{cos, sin, wave};
@@ -50,6 +50,10 @@ impl Model for Cast {
         for i in 0..n * n {
             m.set(n - 1 - i % n, i / n, c.get(i % n, i / n));
         }
+        m.spot = c.spot.map(|s| Spot {
+            x: CELL as f32 - s.x,
+            ..s
+        });
         m
     }
 }

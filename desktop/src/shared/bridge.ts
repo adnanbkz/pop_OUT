@@ -377,6 +377,11 @@ export async function openDataFolder(): Promise<void> {
   if (isTauriEnv()) await invoke('open_data_folder').catch(() => {});
 }
 
+/** Open the whole privacy policy in the person's own browser. pop_OUT itself stays offline. */
+export async function openPolicy(spanish: boolean): Promise<void> {
+  if (isTauriEnv()) await invoke('open_policy', { spanish }).catch(() => {});
+}
+
 export async function enforceWindowShield(expectedProcess: string, closeApp: boolean): Promise<boolean> {
   if (!isTauriEnv()) return true;
   return invoke<boolean>('enforce_window_shield', { expectedProcess, closeApp }).catch(() => false);

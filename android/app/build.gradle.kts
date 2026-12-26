@@ -34,6 +34,9 @@ android {
         vectorDrawables {
             useSupportLibrary = true
         }
+
+        // "Cut the network too" needs Android's VPN; the Play build goes without it (see below).
+        buildConfigField("boolean", "NETWORK_BLOCK", "true")
     }
 
     signingConfigs {
@@ -61,6 +64,14 @@ android {
             )
             // Signed with the upload key when it is configured (see the top of this file).
             if (hasReleaseSigning) signingConfig = signingConfigs.getByName("release")
+        }
+        // The release for Google Play, without the network block: Play only accepts apps that use
+        // Android's VPN for the purposes of its list, and holding somebody to a task isn't there.
+        // src/play/AndroidManifest.xml takes the service out, and NETWORK_BLOCK the rest.
+        create("play") {
+            initWith(getByName("release"))
+            matchingFallbacks += "release"
+            buildConfigField("boolean", "NETWORK_BLOCK", "false")
         }
         debug {
             isMinifyEnabled = false
@@ -136,6 +147,10 @@ abstract class SharedAssets : DefaultTask() {
     @get:PathSensitive(PathSensitivity.NONE)
     abstract val fontLicence: RegularFileProperty
 
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val libraryLicence: RegularFileProperty
+
     @get:OutputDirectory
     abstract val into: DirectoryProperty
 
@@ -149,6 +164,7 @@ abstract class SharedAssets : DefaultTask() {
             from(atlas) { into("pets") }
             from(voices) { into("voices"); include("*.json") }
             from(fontLicence) { into("licences"); rename { "jersey.txt" } }
+            from(libraryLicence) { into("licences"); rename { "apache.txt" } }
         }
     }
 }
@@ -158,6 +174,8 @@ val sharedAssets = tasks.register<SharedAssets>("sharedAssets") {
     atlas.set(repository.dir("pets/atlas"))
     voices.set(repository.dir("pets/voices"))
     fontLicence.set(repository.file("design/fonts/OFL.txt"))
+    // AndroidX, Compose, Kotlin and its coroutines: the same licence for all of them.
+    libraryLicence.set(repository.file("desktop/packaging/license-texts/Apache-2.0.txt"))
 }
 
 androidComponents {

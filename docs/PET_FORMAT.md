@@ -27,7 +27,8 @@ Each app stores the picture a little differently:
   saved as a still pet, shown whole in a square.
 
 This is the format of the pets **you bring**. The 120 built-in ones of the extension, the desktop app and the Android
-app have more movements and their own format: `pets/atlas/`, drawn by `crates/popout-pets`.
+app have more movements and their own format: `pets/atlas/`, drawn by `crates/popout-pets`. In the extension and the
+desktop app those 120 also evolve (`pets/evolved/`). A pet you bring doesn't: we only have the picture you gave us.
 
 ## pet.json
 

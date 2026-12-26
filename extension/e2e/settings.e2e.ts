@@ -215,7 +215,10 @@ test('the pets: all of them at once from one small picture, groups, search and t
   await waitFor('the shelf', names, (n) => n.length === 120);
   await sleep(500);
   b.ctx.off('request', note);
-  assert.deepEqual([...pictures].sort(), ['faces.png', 'icons.png', 'mofle.png', 'place-paper.png'], 'not 120 pictures');
+  // Of the pet it shows, its three forms; of the other 119, nothing but their place in faces.png.
+  const asked = ['faces.png', 'icons.png', 'mofle-2.png', 'mofle-3.png', 'mofle.png', 'place-paper.png'];
+  assert.deepEqual([...pictures].sort(), asked, 'not 120 pictures');
+  assert.equal(await page.locator('.forms > .all > *').count(), 3, 'its three forms');
 
   // The keyboard stays on what it pressed, though the page is drawn again.
   await page.getByRole('button', { name: 'Sea', exact: true }).focus();

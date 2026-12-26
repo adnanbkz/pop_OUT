@@ -142,7 +142,8 @@ object AppCatalog {
                 "com.snapchat.android"
             ),
             blockIps = emptyList(),
-            blockMode = BlockMode.STRICT_SHIELD
+            // Where there is no network block, it brings the person back.
+            blockMode = BlockMode.fromId(BlockMode.STRICT_SHIELD.id)
         ),
         Preset(
             id = "writing",

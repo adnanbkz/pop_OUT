@@ -1,37 +1,35 @@
 name: Android App CI
 
+# ci.yml calls this one for every change that touches it (see .github/scripts/ci-areas.mjs), and
+# publish-stores.yml to build what goes to Google Play.
 on:
-  push:
-    branches: [main, "antigravity/**"]
-    paths:
-      - "android/**"
-      # The app is built with these: pets and what they say, fonts, icon, colours and the shared cases.
-      - "pets/**"
-      - "design/fonts/**"
-      - "design/icon/**"
-      - "design/retro.css"
-      - "rules/cases/**"
-      - ".github/workflows/android-app.yml"
-  pull_request:
-    paths:
-      - "android/**"
-      # The app is built with these: pets and what they say, fonts, icon, colours and the shared cases.
-      - "pets/**"
-      - "design/fonts/**"
-      - "design/icon/**"
-      - "design/retro.css"
-      - "rules/cases/**"
-      - ".github/workflows/android-app.yml"
+  workflow_call:
+    # The upload key. Whoever calls hands it over; see the step that prepares it.
+    secrets:
+      POPOUT_UPLOAD_KEYSTORE_BASE64:
+        required: false
+      POPOUT_UPLOAD_STORE_PASSWORD:
+        required: false
+      POPOUT_UPLOAD_KEY_ALIAS:
+        required: false
+      POPOUT_UPLOAD_KEY_PASSWORD:
+        required: false
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   build-android:
     name: Test, Lint & Build Android
     runs-on: ubuntu-latest
+    timeout-minutes: 45
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Setup JDK 21
         uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
@@ -42,6 +40,9 @@ jobs:
       # The repo's Gradle wrapper pins the Gradle version; this action also checks the wrapper jar.
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4
+        with:
+          # What goes to the store is built from scratch, never from a cache that another run wrote.
+          cache-disabled: ${{ startsWith(github.ref, 'refs/tags/') }}
 
       # Robolectric (the JVM UI tests) downloads an Android runtime jar on first use; keep it between runs.
       - name: Cache Robolectric runtime
@@ -53,6 +54,11 @@ jobs:
       - name: Run JVM unit tests
         working-directory: android
         run: ./gradlew testDebugUnitTest --stacktrace
+
+      # Google Play's build is without the network block (Android's VPN): see app/build.gradle.kts.
+      - name: Test what is different in the Google Play build
+        working-directory: android
+        run: ./gradlew testPlayUnitTest --tests '*PlayBuildTest' --stacktrace
 
       - name: Run Android Lint
         working-directory: android
@@ -88,14 +94,24 @@ jobs:
           POPOUT_UPLOAD_STORE_PASSWORD: ${{ secrets.POPOUT_UPLOAD_STORE_PASSWORD }}
           POPOUT_UPLOAD_KEY_ALIAS: ${{ secrets.POPOUT_UPLOAD_KEY_ALIAS }}
           POPOUT_UPLOAD_KEY_PASSWORD: ${{ secrets.POPOUT_UPLOAD_KEY_PASSWORD }}
-        run: ./gradlew assembleRelease bundleRelease --stacktrace
+        run: ./gradlew assembleRelease bundlePlay --stacktrace
+
+      - name: Check that the Play bundle has no VPN service
+        run: |
+          mkdir -p "$RUNNER_TEMP/play"
+          unzip -q -o android/app/build/outputs/bundle/play/app-play.aab 'base/dex/*' 'base/manifest/*' -d "$RUNNER_TEMP/play"
+          test -s "$RUNNER_TEMP/play/base/dex/classes.dex"
+          if grep -r -a -q 'VpnService' "$RUNNER_TEMP/play"; then
+            echo "::error::The Google Play bundle still has the VPN service."
+            exit 1
+          fi
 
       - name: Verify release signatures
         if: env.POPOUT_SIGNED == 'true'
         run: |
           APKSIGNER="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner"
           "$APKSIGNER" verify --verbose android/app/build/outputs/apk/release/app-release.apk
-          jarsigner -verify android/app/build/outputs/bundle/release/app-release.aab | grep -q "jar verified."
+          grep -q "jar verified." <<<"$(jarsigner -verify android/app/build/outputs/bundle/play/app-play.aab)"
 
       # Only signed builds are offered: a debug or unsigned APK can't be upgraded to the store
       # build later, and since backups are off, reinstalling would lose the user's data.
@@ -104,7 +120,7 @@ jobs:
         run: |
           mkdir -p android-dist
           cp android/app/build/outputs/apk/release/app-release.apk android-dist/pop_OUT-android.apk
-          cp android/app/build/outputs/bundle/release/app-release.aab android-dist/pop_OUT-android.aab
+          cp android/app/build/outputs/bundle/play/app-play.aab android-dist/pop_OUT-android.aab
           ls -lh android-dist
 
       - name: Upload signed release files

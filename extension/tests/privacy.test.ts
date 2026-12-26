@@ -53,6 +53,7 @@ const CODE_EXCEPTIONS = [
   { file: 'src/shared/match.ts', code: '`http://${host}/`', why: 'only parsed, to clean up a site the user typed; never opened' },
   { file: 'src/shared/match.ts', code: '`http://${hostPart}/`', why: 'only parsed, to check a site the user typed; never opened' },
   { file: 'src/shared/match.ts', code: '`https://${p}`', why: 'only compared, to see if one entry of a list covers another; never opened' },
+  { file: 'src/options/settings.ts', code: "'https://github.com/adnanbkz/pop_OUT/blob/main/docs/PRIVACY.md'", why: 'the link to the privacy policy: the browser opens it in a tab of its own, only when the person clicks' },
   { file: 'src/overlay.ts', code: "'http://www.w3.org/2000/svg'", why: 'the name of the drawing language in document.createElementNS; browsers never open it' },
 ];
 
@@ -180,10 +181,11 @@ test('the manifest asks for exactly the listed permissions, in the source and in
     const ownFiles = 'fetch(chrome.runtime.getURL())';
     const typedSite = '`http://${}/`';
     const inAnother = '`https://${}`';
+    const policy = "'https://github.com/adnanbkz/pop_OUT/blob/main/docs/PRIVACY.md'";
     assert.deepEqual(uses('background.js'), [ownFiles, typedSite, typedSite, '`https://${}/`', inAnother].sort(), target);
     assert.deepEqual(uses('overlay.js'), ["'http://www.w3.org/2000/svg'"], `${target}: the script drawn into web pages`);
     assert.deepEqual(uses('popup/popup.js'), [ownFiles, typedSite, inAnother].sort(), target);
-    assert.deepEqual(uses('options/options.js'), [ownFiles, typedSite, typedSite, inAnother].sort(), target);
+    assert.deepEqual(uses('options/options.js'), [ownFiles, typedSite, typedSite, inAnother, policy].sort(), target);
   }
 });
 

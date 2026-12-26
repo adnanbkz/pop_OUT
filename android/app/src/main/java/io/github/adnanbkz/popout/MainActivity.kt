@@ -16,6 +16,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import io.github.adnanbkz.popout.model.Lang
 import io.github.adnanbkz.popout.service.AppRuntime
 import io.github.adnanbkz.popout.service.FocusSessionService
 import io.github.adnanbkz.popout.service.PermissionSnapshot
@@ -143,7 +144,8 @@ class MainActivity : ComponentActivity(), PhoneScreens {
 
     override fun policy() {
         try {
-            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(POLICY)))
+            val spanish = AppRuntime.state.value.settings.lang == Lang.ES
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(if (spanish) POLICY + IN_SPANISH else POLICY)))
         } catch (_: Exception) {
             // No browser on this phone: the short version is on the same screen.
         }
@@ -152,5 +154,6 @@ class MainActivity : ComponentActivity(), PhoneScreens {
     companion object {
         const val EXTRA_SHOW_TODAY = "show_today"
         private const val POLICY = "https://github.com/adnanbkz/pop_OUT/blob/main/docs/PRIVACY.md"
+        private const val IN_SPANISH = "#pol%C3%ADtica-de-privacidad"
     }
 }

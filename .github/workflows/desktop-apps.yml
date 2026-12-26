@@ -5,29 +5,14 @@ name: Desktop apps (Linux and macOS)
 # is needed: what it makes can be downloaded from the run for a week, and the Release workflow takes it
 # from there. The Windows app has its own workflow, windows-desktop.yml.
 
+# ci.yml calls this one for every change that touches it (see .github/scripts/ci-areas.mjs), and the
+# Release workflow to build the packages it attaches to a release.
 on:
-  pull_request:
-    paths:
-      - 'desktop/**'
-      # What Linux and macOS are asked, and the rules, which the app uses as WebAssembly.
-      - 'crates/**'
-      # The look, the pets and what they say are shared by the apps.
-      - 'design/**'
-      - 'pets/**'
-      # It travels inside the packages.
-      - 'LICENSE'
-      - '.github/workflows/desktop-apps.yml'
-  workflow_dispatch:
-  # The Release workflow calls this one to build the packages it attaches to a release.
   workflow_call:
+  workflow_dispatch:
 
 permissions:
   contents: read
-
-concurrency:
-  # github.workflow is the caller's name when Release calls this, so the two never cancel each other.
-  group: desktop-apps-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
 
 # Everything is pinned: actions by commit (a tag like @v4 can be moved), the Rust version, and the
 # versions of the crates and npm packages (their lock files).

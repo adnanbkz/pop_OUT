@@ -3,6 +3,7 @@
 import { defaultPresets } from '../../../crates/popout-wasm/core.ts';
 import {
   openDataFolder,
+  openPolicy,
   resetDesktopPetPosition,
   setMinimizeToTrayPref,
   setAutostart,
@@ -311,7 +312,17 @@ function drawSettings(): void {
       null,
       chips<Lang>(tr('languageLabel'), LANGUAGES.map((l) => ({ value: l.code, label: l.nativeName })), lang(), (code) => void setLanguage(code)),
     ),
-    line(tr('privacyTitle'), tr('privacyHint'), button('tiny', tr('privacyOpen'), () => void openDataFolder(), { 'data-k': 'data' }), icon('lock', true)),
+    line(
+      tr('privacyTitle'),
+      tr('privacyHint'),
+      h(
+        'div.row',
+        {},
+        button('tiny', tr('privacyRead'), () => void openPolicy(lang() === 'es'), { 'data-k': 'policy' }),
+        button('tiny', tr('privacyOpen'), () => void openDataFolder(), { 'data-k': 'data' }),
+      ),
+      icon('lock', true),
+    ),
   );
 }
 

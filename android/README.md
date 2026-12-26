@@ -66,7 +66,7 @@ The debug APK (for your own phone while developing) is generated at `android/app
 
 ### Release builds and signing
 
-`./gradlew assembleRelease bundleRelease` makes the release APK and the Play bundle (AAB). They are signed with the upload key when these four values are set, either as environment variables or in `~/.gradle/gradle.properties` (never in this repo):
+`./gradlew assembleRelease` makes the release APK, and `./gradlew bundlePlay` the bundle (AAB) for Google Play. They are signed with the upload key when these four values are set, either as environment variables or in `~/.gradle/gradle.properties` (never in this repo):
 
 ```properties
 POPOUT_UPLOAD_STORE_FILE=/absolute/path/to/upload.jks
@@ -76,3 +76,7 @@ POPOUT_UPLOAD_KEY_PASSWORD=...
 ```
 
 Without them the release build is unsigned, which is fine for checks. GitHub Actions (`.github/workflows/android-app.yml`) runs the tests, lint and both release builds on every change. When the repo has the secrets `POPOUT_UPLOAD_KEYSTORE_BASE64` (the `.jks` file in base64), `POPOUT_UPLOAD_STORE_PASSWORD`, `POPOUT_UPLOAD_KEY_ALIAS` and `POPOUT_UPLOAD_KEY_PASSWORD`, it also verifies the signatures and uploads the signed APK and AAB as the `pop_OUT-android-release` artifact. Debug and unsigned APKs are never published: they can't be upgraded to the signed build later, and reinstalling would lose the user's data.
+
+The Play bundle is the same app **without "Cut the network too"**. That lock needs Android's `VpnService`, and Google Play only accepts it for the uses in [its list](https://support.google.com/googleplay/android-developer/answer/12564964), where holding somebody to a task isn't. The build type `play` sets `NETWORK_BLOCK` to `false` and takes the service out of the manifest (`app/src/play`); a profile that asked for that lock brings you back instead. `PlayBuildTest` and a step of GitHub Actions check that nothing of it is left. `lintPlay` gives a false alarm about the foreground service type, because it reads that small manifest alone: use `lintDebug`.
+
+Every upload to Google Play needs a higher `versionCode` than the last one.
