@@ -2,8 +2,9 @@
 //! `PETS=pip,miso cargo test` checks only those while you work on them.
 
 use popout_pets::canvas::{ink, Canvas, CELL};
+use popout_pets::evolve::{self, Growth};
 use popout_pets::pose::{Clip, REQUIRED};
-use popout_pets::{pets, Pet};
+use popout_pets::{catalog, pets, Pet};
 use std::collections::{BTreeMap, BTreeSet};
 
 fn cast() -> Vec<Pet> {
@@ -266,5 +267,89 @@ fn drawing_twice_gives_the_same_pixels() {
         } else {
             vec!["changes between two drawings".into()]
         }
+    });
+}
+
+/// What the catalogue says each pet grows.
+fn growths() -> BTreeMap<String, Growth> {
+    let file = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../pets/recipes/catalog.json"
+    );
+    catalog::read(&std::fs::read_to_string(file).unwrap())
+        .unwrap()
+        .iter()
+        .map(|e| (e.id.clone(), Growth::of(&e.kind).expect(&e.kind)))
+        .collect()
+}
+
+#[test]
+fn every_pet_evolves_and_is_still_itself() {
+    let growths = growths();
+    every("evolution", |pet, clips| {
+        let growth = growths[pet.id];
+        let mut e = vec![];
+        for id in ["idle", "work", "celebrate"] {
+            let pose = &clip(clips, id).frames[0].0;
+            let forms: Vec<_> = (0..evolve::FORMS)
+                .map(|form| evolve::frame(pet, growth, form, pose))
+                .collect();
+            if forms[0].pixels() != pet.frame(pose).pixels() {
+                e.push(format!("{id}: its first form is not the pet"));
+            }
+            let changed = |a: &Canvas, b: &Canvas| {
+                let both = a.pixels().iter().zip(b.pixels());
+                both.filter(|(x, y)| x != y).count()
+            };
+            // At least the star, for those that already had wings or a frill, and never another pet.
+            for (a, b) in [(0, 1), (1, 2), (0, 2)] {
+                let n = changed(&forms[a], &forms[b]);
+                if n < 25 {
+                    e.push(format!(
+                        "{id}: forms {} and {} look the same ({n} px)",
+                        a + 1,
+                        b + 1
+                    ));
+                }
+            }
+            for form in &forms[1..] {
+                let own = forms[0].pixels().iter().zip(form.pixels());
+                let hidden = own.filter(|(a, b)| **a != 0 && a != b).count();
+                let all = forms[0].pixels().iter().filter(|p| **p != 0).count();
+                if hidden * 8 > all {
+                    e.push(format!("{id}: {hidden} of its {all} px are covered"));
+                }
+            }
+        }
+        e
+    });
+}
+
+#[test]
+fn nothing_grows_below_the_edge_it_peeks_over() {
+    let growths = growths();
+    every("peeking", |pet, clips| {
+        let mut e = vec![];
+        for (i, (pose, _)) in clip(clips, "peek").frames.iter().enumerate() {
+            for form in 1..evolve::FORMS {
+                let c = evolve::frame(pet, growths[pet.id], form, pose);
+                let first = pet.frame(pose);
+                let n = CELL as i32;
+                // The same rows are empty in every form.
+                let below = |c: &Canvas| {
+                    (0..n)
+                        .rev()
+                        .take_while(|&y| (0..n).all(|x| c.get(x, y) == 0))
+                        .count()
+                };
+                if below(&c) < below(&first).min(3) {
+                    e.push(format!(
+                        "form {} shows below the edge in frame {i}",
+                        form + 1
+                    ));
+                }
+            }
+        }
+        e
     });
 }

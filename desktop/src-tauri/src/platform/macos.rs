@@ -318,6 +318,10 @@ pub fn open_folder(dir: &Path) -> Result<(), String> {
     popout_macos::open_folder(dir)
 }
 
+pub fn open_page(address: &str) -> Result<(), String> {
+    popout_macos::open_page(address)
+}
+
 /// The pet's window never takes the keyboard on a Mac.
 pub fn keep_keyboard(work: impl FnOnce()) {
     work();

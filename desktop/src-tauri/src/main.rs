@@ -314,6 +314,20 @@ fn open_data_folder(app: AppHandle) -> Result<(), String> {
     platform::open_folder(&dir)
 }
 
+/// The whole privacy policy, on the project's page. It is the only address the app knows, and the
+/// window can only choose its language: a page could never make it open another one.
+const POLICY: &str = "https://github.com/adnanbkz/pop_OUT/blob/main/docs/PRIVACY.md";
+
+/// "Read the whole policy": in the person's own browser. The app goes on without a connection.
+#[tauri::command]
+fn open_policy(spanish: bool) -> Result<(), String> {
+    if spanish {
+        platform::open_page(&format!("{POLICY}#pol%C3%ADtica-de-privacidad"))
+    } else {
+        platform::open_page(POLICY)
+    }
+}
+
 /// The press on the pet's window is over (its page says so).
 #[tauri::command]
 fn give_back_keyboard() {
@@ -575,6 +589,7 @@ fn main() {
             return_to_work,
             give_back_keyboard,
             open_data_folder,
+            open_policy,
             get_shield_status,
             apply_os_shield,
             clear_os_shield,

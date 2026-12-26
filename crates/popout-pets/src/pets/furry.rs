@@ -82,6 +82,7 @@ impl Model for Posed {
             }
         }
         drop_specks(&mut out);
+        out.spot = c.spot.map(|s| s.moved(0.0, drop as f32));
         out
     }
 }

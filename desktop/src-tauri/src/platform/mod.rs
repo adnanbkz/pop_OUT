@@ -409,6 +409,11 @@ pub fn open_folder(dir: &Path) -> Result<(), String> {
     system::open_folder(dir)
 }
 
+/// Opens a web page in the browser the person uses.
+pub fn open_page(address: &str) -> Result<(), String> {
+    system::open_page(address)
+}
+
 /// Does `work` (showing the pet) and leaves the keyboard with the window that had it.
 pub fn keep_keyboard(work: impl FnOnce()) {
     system::keep_keyboard(work);

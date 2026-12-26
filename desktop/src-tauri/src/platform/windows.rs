@@ -173,6 +173,10 @@ pub fn open_folder(dir: &Path) -> Result<(), String> {
         .map_err(|e| format!("could not open the folder: {e}"))
 }
 
+pub fn open_page(address: &str) -> Result<(), String> {
+    win32::open_page(address)
+}
+
 pub fn keep_keyboard(work: impl FnOnce()) {
     win32::keep_keyboard(work);
 }

@@ -9,8 +9,10 @@
 //   - "pause-reminder": 15 minutes into a pause without an end, once.
 // It updates the session and goes back to sleep. That is why it costs ~0% CPU.
 // The rules themselves live in shared/engine.ts.
+import { forgetHours, growTogether, leavePet } from '../../pets/growth.ts';
 import type { Pet } from '../../pets/player.ts';
 import { linesOf, react, type Event } from './shared/brain';
+import { daysInARow } from './shared/diary';
 import {
   alarmPlan,
   bank,
@@ -32,19 +34,24 @@ import { ownBase64 } from './shared/files';
 import { presetLabel, t } from './shared/i18n';
 import { hostOf, isBrokenPattern, normalizePattern } from './shared/match';
 import { popMessage, type Offers } from './shared/message';
-import { getPet, renameClashingPets } from './shared/petstore';
+import { cleanSettings } from './shared/clean';
+import { getPet, ourPets, renameClashingPets } from './shared/petstore';
 import { withSite } from './shared/presets';
 import { addSession, dayKey, minutesByDay, newInSession, worthCounting } from './shared/stats';
 import {
   dropOld,
+  getGrowth,
   getNote,
   getSession,
   getSettings,
   getTasks,
+  getTogether,
   getTotals,
+  saveGrowth,
   saveSession,
   saveSettings,
   saveTasks,
+  saveTogether,
   saveTotals,
   setNote,
 } from './shared/storage';
@@ -213,10 +220,34 @@ async function record(session: Session, now: number): Promise<void> {
       const isLeft = (await getSettings()).presets.some((p) => p.id === session.presetId);
       await saveTasks(isLeft ? tasks : forgetProfile(tasks, session.presetId));
     }
+    await growPets(session, focusedMs, now);
   } catch {
     // Storage full (imported pets can fill it): the diary misses a session, but the goal and Stop
     // must still work, so this never stops the session from being saved.
   }
+}
+
+/** Each pet that was there grows with its part, and may evolve. The popup says so of the one that is there. */
+async function growPets(session: Session, focusedMs: number, now: number): Promise<void> {
+  const { petId } = await getSettings();
+  const { growth, evolved } = growTogether(await getGrowth(), await getTogether(), {
+    session: session.startedAt,
+    pet: petId,
+    focused: focusedMs,
+    days: daysInARow(await getTotals(), now),
+    ours: (await ourPets()).map((p) => p.id),
+  });
+  await saveGrowth(growth);
+  await saveTogether(null);
+  if (evolved.includes(petId)) await setNote('evolved', petId);
+}
+
+/** Another pet comes in the middle of a session: the minutes until now stay with the one that was there. */
+async function petLeft(id: string, at: number): Promise<void> {
+  const session = await getSession();
+  if (!session || session.done) return;
+  bank(session, at); // only to count: the session is not saved from here
+  await saveTogether(leavePet(await getTogether(), session.startedAt, id, newInSession(session).focusedMs));
 }
 
 /** A session shorter than this isn't a finished one, whatever the task says. */
@@ -457,6 +488,8 @@ async function forgetDiary(): Promise<void> {
   // The words somebody wrote go first: once the minutes are gone, all of it is.
   await saveTasks(forgetPast(await getTasks()));
   await saveTotals(null);
+  await saveGrowth(forgetHours(await getGrowth()));
+  await saveTogether(null);
 }
 
 async function handleNow(cmd: Answer, sender: chrome.runtime.MessageSender = {}): Promise<void> {
@@ -669,6 +702,9 @@ chrome.runtime.onInstalled.addListener((details) => {
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== 'local' || !changes.settings) return;
   void syncIdle();
+  const [before, after] = [changes.settings.oldValue, changes.settings.newValue].map((s) => cleanSettings(s).petId);
+  const now = Date.now();
+  if (before !== after) void enqueue(() => petLeft(before, now));
   void evaluate(); // a preset edit can change what counts right now
 });
 

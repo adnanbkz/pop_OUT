@@ -36,3 +36,6 @@ kbd { display: inline-block; padding: 5px 11px 6px; font: inherit; line-height: 
   .line { flex-wrap: wrap; }
   .line > .grow { flex-basis: 180px; }
 }
+
+/* A link is a line of text like the others, underlined. The browser's blue can't be read in the dark places. */
+.page a { color: inherit; }

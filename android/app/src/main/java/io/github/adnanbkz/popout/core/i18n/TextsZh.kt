@@ -298,7 +298,7 @@ internal val textsZh: Map<String, String> = mapOf(
     "privacyKeeps" to "你的任务、方案、宠物和日记都在只有这个应用能打开的文件夹里。卸载应用，它们也会一起消失。",
     "privacyRead" to "阅读完整政策",
     "licences" to "许可",
-    "licencesHint" to "字体是 Jersey，一款自由字体（SIL Open Font License）。",
+    "licencesHint" to "字体是 Jersey，一款自由字体（SIL Open Font License）。应用使用 AndroidX、Compose 和 Kotlin 构建（Apache License 2.0）。",
     "wentAwayOnce" to "你离开了一次，{time}。",
     "justOnce" to "就这一次"
 )

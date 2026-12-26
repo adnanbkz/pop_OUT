@@ -8,6 +8,13 @@
       "../../design/icon/128x128@2x.png",
       "../../design/icon/icon.ico"
     ],
+    "copyright": "Copyright (c) 2026 Adnan (adnanbkz)",
+    "resources": {
+      "../../LICENSE": "licenses/LICENSE.txt",
+      "../packaging/windows/THIRD_PARTY_NOTICES.md": "licenses/THIRD_PARTY_NOTICES.md",
+      "../packaging/THIRD_PARTY_LICENSES.md": "licenses/THIRD_PARTY_LICENSES.md",
+      "../../design/fonts/OFL.txt": "licenses/OFL.txt"
+    },
     "longDescription": "pop_OUT for Windows is an open-source, 100% local focus companion. It uses native Win32 events (no polling loop) to track your active Windows apps and browser tabs, and pops your animated pet out whenever you drift into autopilot.",
     "windows": {
       "webviewInstallMode": {

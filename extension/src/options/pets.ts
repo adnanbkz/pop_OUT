@@ -1,10 +1,13 @@
 // The pets: the one you are looking at, in its place, and the shelf with all of them.
+import { formsOf } from '../../../desktop/src/ui/forms.ts';
+import { grownOf, inForm } from '../../../pets/growth.ts';
 import { framePosition, type Pet } from '../../../pets/player.ts';
 import { askFirst, button, chips, h, icon, show } from '../../../desktop/src/ui/dom.ts';
 import type { Key } from '../shared/i18n';
 import { customPets, ourPets, removeCustomPet } from '../shared/petstore';
 import { FIRST_PET } from '../shared/pets';
-import { app, change, lang, placeStyle, tr } from '../ui/app';
+import { daysInARow } from '../shared/diary';
+import { app, change, lang, minutes, placeStyle, tr } from '../ui/app';
 import { PetView, settlePets } from '../ui/pet';
 import { bringYours } from './bring';
 
@@ -89,6 +92,7 @@ function info(pet: Pet): HTMLElement {
     {},
     h('div', {}, h('h1', { dir: 'auto' }, pet.name), h('p.muted', {}, pet.species?.[lang()] ?? tr('petMine'))),
     pet.bio && h('p', {}, pet.bio[lang()]),
+    pet.builtin && formsOf(pet, grownOf(app.growth, pet.id), daysInARow(app.totals, Date.now()), { tr, minutes }),
     h(
       'div.row.wrap',
       {},
@@ -178,6 +182,6 @@ function shelf(): HTMLElement {
 export function drawPets(): void {
   const pet = all().find((p) => p.id === shown) ?? chosen();
   shown = pet.id;
-  view.live(pet);
+  view.live(inForm(pet, grownOf(app.growth, pet.id).form));
   show('pets', h('section.place.pet-card', { style: placeStyle() }, view.el), info(pet), shelf());
 }

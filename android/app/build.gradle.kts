@@ -147,6 +147,10 @@ abstract class SharedAssets : DefaultTask() {
     @get:PathSensitive(PathSensitivity.NONE)
     abstract val fontLicence: RegularFileProperty
 
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val libraryLicence: RegularFileProperty
+
     @get:OutputDirectory
     abstract val into: DirectoryProperty
 
@@ -160,6 +164,7 @@ abstract class SharedAssets : DefaultTask() {
             from(atlas) { into("pets") }
             from(voices) { into("voices"); include("*.json") }
             from(fontLicence) { into("licences"); rename { "jersey.txt" } }
+            from(libraryLicence) { into("licences"); rename { "apache.txt" } }
         }
     }
 }
@@ -169,6 +174,8 @@ val sharedAssets = tasks.register<SharedAssets>("sharedAssets") {
     atlas.set(repository.dir("pets/atlas"))
     voices.set(repository.dir("pets/voices"))
     fontLicence.set(repository.file("design/fonts/OFL.txt"))
+    // AndroidX, Compose, Kotlin and its coroutines: the same licence for all of them.
+    libraryLicence.set(repository.file("desktop/packaging/license-texts/Apache-2.0.txt"))
 }
 
 androidComponents {

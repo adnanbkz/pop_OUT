@@ -11,7 +11,7 @@ mod page;
 mod pet;
 mod quit;
 
-pub use apps::{go_back, open_apps, open_folder, put_away, remember_work};
+pub use apps::{go_back, open_apps, open_folder, open_page, put_away, remember_work};
 pub use keys::set_shortcuts;
 pub use listen::{watch_front, watch_return, watch_system};
 pub use notices::{remove_notice, show_notice};

@@ -173,11 +173,14 @@ private fun Wait(label: String, hint: String?, seconds: Int, steps: List<Int>, o
     }
 }
 
-/** The licence of the letters, as their authors wrote it. */
+/** The licences of what others made and the app carries, as their authors wrote them. */
 @Composable
 private fun Licences(onClose: () -> Unit) {
     val assets = LocalContext.current.assets
-    val text = remember { assets.open("licences/jersey.txt").bufferedReader().use { it.readText() } }
+    val text = remember {
+        fun read(name: String) = assets.open("licences/$name.txt").bufferedReader().use { it.readText() }
+        "Jersey 10, 15, 20\n\n${read("jersey")}\n\nAndroidX, Jetpack Compose, Kotlin, kotlinx.coroutines\n\n${read("apache")}"
+    }
     PixelDialog(
         title = tr("licences"),
         onClose = onClose,

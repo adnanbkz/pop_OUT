@@ -1,4 +1,5 @@
 // What the main window knows while it is open, in one place, and how it is saved.
+import { grownOf, inForm } from '../../../pets/growth.ts';
 import type { Pet } from '../../../pets/player.ts';
 import { petsFromBook, type PetBook } from '../../../pets/player.ts';
 import { fmtMinutes, t, type Key } from '../shared/i18n.ts';
@@ -159,10 +160,17 @@ export function allPets(): Pet[] {
   return [...app.pets, ...app.state.customPets.map(petFromStored)];
 }
 
-export function currentPet(): Pet {
+/** The one the person chose, in its first form, as all the pets of the shelf. */
+export function chosenPet(): Pet {
   const all = allPets();
   return all.find((p) => p.id === app.state.settings.petId) ?? all[0];
 }
+
+/** The one the person chose, as it is now. */
+export const currentPet = (): Pet => asGrown(chosenPet());
+
+/** In the form it has reached. For a pet in its first form, never for `currentPet()`. */
+export const asGrown = (pet: Pet): Pet => inForm(pet, grownOf(app.state.growth ?? {}, pet.id).form);
 
 // ---------- Saving ----------
 

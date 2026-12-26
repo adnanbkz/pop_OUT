@@ -1,7 +1,8 @@
 //! Turns a pet into the one image the apps ship: a row per clip, a 48x48 cell per frame.
 
 use crate::canvas::{Canvas, CELL};
-use crate::pose::Clip;
+use crate::evolve::{self, Growth};
+use crate::pose::{Clip, Pose};
 use crate::{Palette, Pet};
 use std::collections::BTreeMap;
 
@@ -46,6 +47,15 @@ fn paste(pixels: &mut [u8], width: usize, c: &Canvas, x0: usize, y0: usize) {
 
 impl Atlas {
     pub fn of(pet: &Pet) -> Atlas {
+        Atlas::drawn(pet, |pose| pet.frame(pose))
+    }
+
+    /// The same clips in the same places, with the pet in another form (see `evolve`).
+    pub fn grown(pet: &Pet, growth: Growth, form: usize) -> Atlas {
+        Atlas::drawn(pet, |pose| evolve::frame(pet, growth, form, pose))
+    }
+
+    fn drawn(pet: &Pet, frame: impl Fn(&Pose) -> Canvas) -> Atlas {
         let clips = pet.clips();
         let (width, height) = (COLUMNS * CELL, clips.len() * CELL);
         let mut pixels = vec![0; width * height];
@@ -58,7 +68,7 @@ impl Atlas {
                 clip.id
             );
             for (col, (pose, _)) in clip.frames.iter().enumerate() {
-                paste(&mut pixels, width, &pet.frame(pose), col * CELL, row * CELL);
+                paste(&mut pixels, width, &frame(pose), col * CELL, row * CELL);
             }
             info.insert(clip.id, clip_info(row, clip));
         }

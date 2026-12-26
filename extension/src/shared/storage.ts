@@ -1,5 +1,6 @@
 // Thin wrapper around chrome.storage.local (on-device only, never synced). Everything that is read
 // goes through clean.ts, so an older version's data, or damaged data, never reaches the rest.
+import { cleanGrowth, cleanTogether, type Growth, type Together } from '../../../pets/growth.ts';
 import { cleanSession, cleanSettings, cleanTotals } from './clean';
 import { recentTotals, type Totals } from './stats';
 import { cleanTasks, type Task } from './today';
@@ -44,6 +45,28 @@ export async function getTotals(): Promise<Totals> {
 export async function saveTotals(totals: Totals | null): Promise<void> {
   if (totals) await chrome.storage.local.set({ totals });
   else await chrome.storage.local.remove('totals');
+}
+
+/** How far each pet has got: its hours with you and its form (see pets/growth.ts). */
+export async function getGrowth(): Promise<Growth> {
+  const { growth } = await chrome.storage.local.get('growth');
+  return cleanGrowth(growth);
+}
+
+export async function saveGrowth(growth: Growth): Promise<void> {
+  if (Object.keys(growth).length) await chrome.storage.local.set({ growth });
+  else await chrome.storage.local.remove('growth');
+}
+
+/** Which pets have been there in the running session, if the person changed pet. Gone when it ends. */
+export async function getTogether(): Promise<Together | undefined> {
+  const { together } = await chrome.storage.local.get('together');
+  return cleanTogether(together);
+}
+
+export async function saveTogether(together: Together | null): Promise<void> {
+  if (together) await chrome.storage.local.set({ together });
+  else await chrome.storage.local.remove('together');
 }
 
 /**

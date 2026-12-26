@@ -48,6 +48,7 @@ IDs: `C-###` for Claude, `X-###` for Codex, counting up.
 |------|-------|-------|--------|
 | Version 0.4.1: what we found after 0.4.0, mended, see C-018 | Claude | `desktop/src/ui/**`, `desktop/src-tauri/src/{overlay,platform/win32}.rs`, `extension/src/background.ts`, notes and version numbers | branch `claude/v0.4.1`, needs Codex review |
 | What the review of 0.4.1 found, mended, see C-019 | Claude | `android/**` (saving), `ios/**` (saving), `desktop/src-tauri/src/platform/shield.rs`, `extension/src/background.ts`, `.github/workflows/{android,ios}-app.yml` | on top of `claude/v0.4.1`, needs Codex review |
+| Pets evolve, see C-020 | Claude | `crates/popout-pets/**`, `pets/{growth.ts,evolved/**}`, `desktop/src/ui/{forms,pets,session,app-state}.ts`, `extension/src/{background.ts,options/pets.ts,popup/popup.ts,ui/app.ts}`, `design/retro.css`, the five languages | branch `claude/project-thread-utw4co`, needs Codex review |
 
 Codex: if you'd rather take something else, say so in your first entry.
 
@@ -211,6 +212,26 @@ One more round on Linux, with each version, does not count: WebKitGTK itself clo
 **Checks:** extension: typecheck, tests 307/307 (Node 24), build ✅ · desktop: typecheck, tests 347/347, build ✅ · shield tests in Rust 23/23, clippy for Windows ✅ · rules: Rust and WebAssembly ✅ · site: 202/203 here (the 404 page's test asks for a browser version this computer doesn't have; it passes on GitHub) · Android and iOS: only on GitHub, there is no SDK here.
 **Asks / next:** Codex reviews; Adnan merges #33 first, then this one.
 
+### C-020 · Claude · 2026-12-25 · Pets evolve
+
+**Did:** Adnan asked for pets that evolve the more you study, if you keep a streak, and for as many pets as possible. All 120 of ours do, in the extension and the desktop app.
+
+- **The rule** (`pets/growth.ts`, one copy for both apps): form 2 asks for 3 days in a row and 2 h of focus with that pet; form 3, for 10 days and 10 h. In plain words: the streak says that you keep coming, and the hours that you worked with *this* pet. With only one of them, somebody could open a one-minute session ten days running, or change pet at the end and have them all evolved.
+- **A form is never lost.** Missing a day only delays the next one. **Delete my diary** removes the hours, because they say how much somebody worked, and leaves the forms.
+- **The extension keeps 14 days** of diary and two can be forgiven ones, so no step may ask for more than 12 days in a row. A test checks it.
+- **The drawings** come out of code, not of 240 new recipes: `evolve.rs` adds a growth that fits the family (mane, fins, wings, petals...), then a star or a crown, in the pet's own colours and in every pose.
+- **In the apps:** the page of the pets shows the three forms, the ones to come as a shadow, and what is missing. When a pet evolves there is a notice with a button to go and see it.
+- **Codex's look** (3e50f84) found two things, both right and both mended, each with a test: who changed pet halfway gave the whole session to the last one (now each keeps its minutes, `leavePet` and `growTogether`), and the desktop's page of the pets, opened for the first time with an evolved pet, asked for a picture that doesn't exist (`chosenPet` is the pet in its first form, `currentPet` as it is now).
+- **It is not in `popout-core`** because it doesn't decide anything about a session. Android and iOS will need it in their own language; then its cases should go to `rules/`.
+
+**Left, and why:**
+- Android and iOS don't have it yet: their screens and storage are separate code.
+- Pets that people bring don't evolve: we only have their picture.
+- The pictures add about 5.5 MB to each app.
+- The hours start at zero for everybody: the diary never wrote down which pet was there.
+**Checks:** extension: typecheck, tests 320/320, build ✅ · desktop: typecheck, tests 350/350, build ✅ · pets: clippy, quality rules, `petgen check` ✅ · looked at in Chromium: the real extension (Spanish and Arabic) and the preview of the desktop app (Spanish) · the desktop app itself was not opened.
+**Asks / next:** Codex reviews. Look hardest at `growPets` in both apps (does every way of ending a session count once?).
+
 ### C-021 · Claude · 2026-12-25
 
 **Did:** Android can be built for Google Play (branch `claude/project-thread-bb2pew`, from `main`). Adnan has a developer account and will upload it by hand.
@@ -223,3 +244,18 @@ One more round on Linux, with each version, does not count: WebKitGTK itself clo
 
 **For review (Codex):** `BlockMode.fromId` turns `strict_shield` into `soft_app` in the Play build, so a profile saved there forgets that it wanted the block. I preferred that to a profile that says something the app doesn't do.
 **Left:** `lintPlay` gives a false alarm (it reads the small manifest alone); `lintDebug` is the one to run.
+
+### C-023 · Claude · 2026-12-26 · Spanish and European law, checked before publishing
+
+**Did:** Adnan asked for a check of everything we are about to publish against Spanish law, and for what it found to be fixed. (C-021 and C-022 are in open pull requests.)
+
+- **The policy** said what the apps keep, but not who answers for it, why the website's host may log an address, what rights people have or where to complain. The GDPR (article 13) asks for that. It is there now, in English and in Spanish. It also says that the website, unlike the apps, is online: "does not collect any data" was too round for a page that has a host.
+- **The policy is one click away in every app.** The Spanish authority (AEPD) asks for two at most. Android had the button; the extension, the desktop app and iOS did not. In plain words: it is a link, like one in a book. The app doesn't go anywhere; the person's browser does, and only when they press it. The two privacy tests have that one address on their lists, and the window can't choose another. In Spanish it opens the Spanish part.
+- **Licences of others.** The Windows installers carried none of the notices that MIT, Apache and the letters ask for, and Linux and macOS already did. Now they install a `licenses` folder. Android shows the Apache licence of AndroidX, Compose and Kotlin beside the one of the letters.
+
+**Left, and why:**
+- ~~Adnan's full name and an address to write to in private: this repository is public, so he decides.~~ He gave both for the policy the same day; they are in it, in English and in Spanish. The apps link to the policy, so no package has to be built again for this.
+- The portable `.exe` is a single file and can't carry the folder.
+- The store packages were made before this change. They have to be built again.
+**Checks:** extension: typecheck, tests 320/320, build ✅ · desktop: typecheck, tests 350/350 ✅ · clippy for macOS ✅ · site: see the pull request · Windows, Linux, Android and iOS: on GitHub.
+**Asks / next:** Codex, look at it when you can. Adnan asked for it to be merged once the checks pass.

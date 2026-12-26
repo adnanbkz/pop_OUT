@@ -53,7 +53,9 @@ use windows_sys::Win32::UI::Accessibility::{SetWinEventHook, UnhookWinEvent, HWI
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
     GetLastInputInfo, RegisterHotKey, UnregisterHotKey, LASTINPUTINFO,
 };
-use windows_sys::Win32::UI::Shell::{SHQueryUserNotificationState, QUERY_USER_NOTIFICATION_STATE};
+use windows_sys::Win32::UI::Shell::{
+    SHQueryUserNotificationState, ShellExecuteW, QUERY_USER_NOTIFICATION_STATE,
+};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DispatchMessageW, EnumWindows, GetDesktopWindow, GetForegroundWindow,
     GetSystemMetrics, GetMessageW, GetWindowPlacement, GetWindowTextLengthW, GetWindowTextW,
@@ -62,6 +64,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
     ShowWindowAsync, TranslateMessage, EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_NAMECHANGE,
     EVENT_OBJECT_REORDER, EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_MOVESIZEEND, MSG, OBJID_CLIENT, OBJID_CURSOR,
     OBJID_WINDOW, PBT_APMRESUMEAUTOMATIC, PBT_APMSUSPEND, SM_SHUTTINGDOWN, SW_HIDE, SW_MINIMIZE, SW_RESTORE,
+    SW_SHOWNORMAL,
     WINDOWPLACEMENT, WINEVENT_OUTOFCONTEXT, WINEVENT_SKIPOWNPROCESS, WM_APP, WM_CLOSE, WM_DISPLAYCHANGE,
     WM_HOTKEY, WM_POWERBROADCAST, WM_QUERYENDSESSION, WM_TIMER, WM_WTSSESSION_CHANGE, WNDCLASSW,
     WS_OVERLAPPED, WTS_SESSION_UNLOCK,
@@ -97,6 +100,27 @@ thread_local! {
     static TITLE_PID: Cell<u32> = const { Cell::new(0) };
     /// The window in front the last time this thread looked.
     static FRONT: Cell<isize> = const { Cell::new(0) };
+}
+
+/// Windows gives the address to the browser the person chose.
+pub fn open_page(address: &str) -> Result<(), String> {
+    let (open, address) = (to_wide_null("open"), to_wide_null(address));
+    let answer = unsafe {
+        ShellExecuteW(
+            null_mut(),
+            open.as_ptr(),
+            address.as_ptr(),
+            null(),
+            null(),
+            SW_SHOWNORMAL,
+        )
+    } as isize;
+    // More than 32 means that it worked; the rest are its errors.
+    if answer > 32 {
+        Ok(())
+    } else {
+        Err(format!("could not open the page (code {answer})"))
+    }
 }
 
 fn to_wide_null(s: &str) -> Vec<u16> {
