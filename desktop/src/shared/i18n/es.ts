@@ -305,6 +305,7 @@ export const es: Record<Key, string> = {
   privacyTitle: 'Todo se queda en este ordenador',
   privacyHint: 'pop_OUT no tiene cuenta, servidor ni conexión a internet.',
   privacyOpen: 'Ver mis datos',
+  privacyRead: 'Leer la política entera',
 
   shieldApplying: 'Activando el bloqueo de red. Windows te va a pedir permiso.',
   shieldUpdating: 'Dejando pasar esa web otra vez. Windows te va a pedir permiso.',

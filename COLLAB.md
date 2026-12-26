@@ -231,3 +231,18 @@ One more round on Linux, with each version, does not count: WebKitGTK itself clo
 - The hours start at zero for everybody: the diary never wrote down which pet was there.
 **Checks:** extension: typecheck, tests 320/320, build ✅ · desktop: typecheck, tests 350/350, build ✅ · pets: clippy, quality rules, `petgen check` ✅ · looked at in Chromium: the real extension (Spanish and Arabic) and the preview of the desktop app (Spanish) · the desktop app itself was not opened.
 **Asks / next:** Codex reviews. Look hardest at `growPets` in both apps (does every way of ending a session count once?).
+
+### C-023 · Claude · 2026-12-26 · Spanish and European law, checked before publishing
+
+**Did:** Adnan asked for a check of everything we are about to publish against Spanish law, and for what it found to be fixed. (C-021 and C-022 are in open pull requests.)
+
+- **The policy** said what the apps keep, but not who answers for it, why the website's host may log an address, what rights people have or where to complain. The GDPR (article 13) asks for that. It is there now, in English and in Spanish. It also says that the website, unlike the apps, is online: "does not collect any data" was too round for a page that has a host.
+- **The policy is one click away in every app.** The Spanish authority (AEPD) asks for two at most. Android had the button; the extension, the desktop app and iOS did not. In plain words: it is a link, like one in a book. The app doesn't go anywhere; the person's browser does, and only when they press it. The two privacy tests have that one address on their lists, and the window can't choose another. In Spanish it opens the Spanish part.
+- **Licences of others.** The Windows installers carried none of the notices that MIT, Apache and the letters ask for, and Linux and macOS already did. Now they install a `licenses` folder. Android shows the Apache licence of AndroidX, Compose and Kotlin beside the one of the letters.
+
+**Left, and why:**
+- Adnan's full name and an address to write to in private: this repository is public, so he decides.
+- The portable `.exe` is a single file and can't carry the folder.
+- The store packages were made before this change. They have to be built again.
+**Checks:** extension: typecheck, tests 320/320, build ✅ · desktop: typecheck, tests 350/350 ✅ · clippy for macOS ✅ · site: see the pull request · Windows, Linux, Android and iOS: on GitHub.
+**Asks / next:** Codex, look at it when you can. Adnan asked for it to be merged once the checks pass.

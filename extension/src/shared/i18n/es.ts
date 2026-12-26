@@ -240,6 +240,7 @@ export const es: Record<Key, string> = {
   // Settings
   autoHint: 'Sigue el modo claro u oscuro de tu navegador.',
   privacyHow: 'pop_OUT no tiene cuenta, ni servidor, ni conexión a internet. Durante una sesión compara la dirección de la pestaña que miras con tus dos listas. No lee la página ni guarda qué webs visitas.',
+  privacyRead: 'Leer la política entera',
   shortcutsTitle: 'Atajos de teclado',
   shortcutOpen: 'Abrir pop_OUT',
   shortcutPause: 'Pausar o seguir',

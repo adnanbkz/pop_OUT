@@ -305,6 +305,7 @@ export const ar: Record<Key, string> = {
   privacyTitle: 'كل شيء يبقى على هذا الجهاز',
   privacyHint: 'ليس لدى pop_OUT حساب ولا خادم ولا اتصال بالإنترنت.',
   privacyOpen: 'عرض بياناتي',
+  privacyRead: 'قراءة السياسة كاملة',
 
   shieldApplying: 'جارٍ تشغيل حظر الشبكة. سيطلب Windows الإذن.',
   shieldUpdating: 'جارٍ السماح بذلك الموقع من جديد. سيطلب Windows الإذن.',

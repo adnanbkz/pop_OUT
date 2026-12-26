@@ -265,6 +265,11 @@ pub fn open_folder(dir: &Path) -> Result<(), String> {
     }
 }
 
+/// Opens a web page in the browser the person uses.
+pub fn open_page(address: &str) -> Result<(), String> {
+    open_with_the_usual(address)
+}
+
 /// The small program every desktop has to open things with whatever the user chose.
 fn open_with_the_usual(address: &str) -> Result<(), String> {
     let mut open = Command::new("xdg-open");
@@ -280,7 +285,7 @@ fn open_with_the_usual(address: &str) -> Result<(), String> {
     }
     let mut child = open
         .spawn()
-        .map_err(|e| format!("could not open the folder: {e}"))?;
+        .map_err(|e| format!("could not open {address}: {e}"))?;
     // Somebody has to wait for it, or Linux keeps its name in the list of programs.
     std::thread::spawn(move || child.wait());
     Ok(())

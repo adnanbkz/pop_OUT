@@ -305,6 +305,7 @@ export const zh: Record<Key, string> = {
   privacyTitle: '一切都留在这台电脑上',
   privacyHint: 'pop_OUT 没有账号，没有服务器，也不联网。',
   privacyOpen: '查看我的数据',
+  privacyRead: '阅读完整政策',
 
   shieldApplying: '正在开启网络屏蔽，Windows 会请求许可。',
   shieldUpdating: '正在重新放行那个网站，Windows 会请求许可。',

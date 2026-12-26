@@ -241,6 +241,7 @@ export const fr: Record<Key, string> = {
   // Settings
   autoHint: 'Suit le mode clair ou sombre de ton navigateur.',
   privacyHow: 'pop_OUT n’a ni compte, ni serveur, ni connexion à internet. Pendant une session, il compare l’adresse de l’onglet affiché avec tes deux listes. Il ne lit pas la page et ne garde pas la liste des sites que tu visites.',
+  privacyRead: 'Lire la politique complète',
   shortcutsTitle: 'Raccourcis clavier',
   shortcutOpen: 'Ouvrir pop_OUT',
   shortcutPause: 'Mettre en pause ou reprendre',

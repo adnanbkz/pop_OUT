@@ -205,6 +205,19 @@ pub fn open_folder(dir: &Path) -> Result<(), String> {
     })
 }
 
+/// Opens a web page in the browser the person uses.
+pub fn open_page(address: &str) -> Result<(), String> {
+    autoreleasepool(|_| {
+        let page = NSURL::URLWithString(&NSString::from_str(address))
+            .ok_or_else(|| format!("{address} is not an address"))?;
+        if NSWorkspace::sharedWorkspace().openURL(&page) {
+            Ok(())
+        } else {
+            Err(format!("macOS could not open {address}"))
+        }
+    })
+}
+
 /// Only on a Mac.
 #[cfg(test)]
 mod tests {
