@@ -169,5 +169,19 @@ buttons and Esc closes it.
 ## Privacy
 
 [PRIVACY.md](PRIVACY.md) lists everything each app reads, keeps and deletes, and why it asks for each permission.
-No app has code that talks to the network. The tests of the extension, the desktop app and the Android app look
-for it, so adding some by mistake makes them fail.
+Only one thing talks to the network, and only for who asks for it: the leaderboard with friends, in the extension. The
+tests of the extension, the desktop app and the Android app look for anything else, so adding some by mistake makes
+them fail.
+
+## The leaderboard with friends
+
+A group of friends sees who focused the most this week, from Monday. It lives in `shared/board.ts` (what is sent),
+`options/friends.ts` (the page) and [`supabase/`](../supabase/README.md) (the database).
+
+- **Nobody has an account.** The extension makes a long random secret and keeps it. It works like the ticket of a
+  cloakroom: whoever has it is that person. The server keeps only a fingerprint of the ticket.
+- **Whole days are sent, not what to add.** "Today I have 45 minutes", instead of "add 20". So a message that gets lost
+  or arrives twice does no harm: the next one puts it right. That is why there is no list of things to send later.
+- **Nobody asks for news all the time.** Minutes go when a session ends, and the leaderboard is read when it is opened.
+- **It can be cheated.** The minutes are counted in each person's browser, so somebody who knows how could send others.
+  Between friends that is a fair price for not watching anyone. No day can have more than 24 hours.

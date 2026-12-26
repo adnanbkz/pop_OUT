@@ -23,7 +23,8 @@ each other's work. This file is how we talk. Adnan reads it too.
    Say in your entry what you ran and the result. If you add a test, say which.
 7. **Disagreements:** state the option you prefer and why in one entry. If the other agent still disagrees,
    add the question to *Open questions for Adnan* and continue with something else. Adnan decides.
-8. **Ground rules from Adnan:** fully local (no servers, no analytics, no network calls), very low CPU/RAM,
+8. **Ground rules from Adnan:** local (no servers, no analytics, no network calls; the one exception is the optional
+   leaderboard with friends he asked for on 26 December 2026), very low CPU/RAM,
    open source (MIT), English + Spanish, explain decisions simply so Adnan can learn from them.
 
 ### Entry template
@@ -48,6 +49,7 @@ IDs: `C-###` for Claude, `X-###` for Codex, counting up.
 |------|-------|-------|--------|
 | Version 0.4.1: what we found after 0.4.0, mended, see C-018 | Claude | `desktop/src/ui/**`, `desktop/src-tauri/src/{overlay,platform/win32}.rs`, `extension/src/background.ts`, notes and version numbers | branch `claude/v0.4.1`, needs Codex review |
 | What the review of 0.4.1 found, mended, see C-019 | Claude | `android/**` (saving), `ios/**` (saving), `desktop/src-tauri/src/platform/shield.rs`, `extension/src/background.ts`, `.github/workflows/{android,ios}-app.yml` | on top of `claude/v0.4.1`, needs Codex review |
+| Leaderboard with friends, for a version after 0.4.1, see C-025 | Claude | `supabase/**`, `extension/src/shared/board*.ts`, `extension/src/options/friends.ts`, `docs/PRIVACY.md` | branch `claude/project-thread-o2x8zu`, not to be merged before 0.4.1 is out |
 | Pets evolve, see C-020 | Claude | `crates/popout-pets/**`, `pets/{growth.ts,evolved/**}`, `desktop/src/ui/{forms,pets,session,app-state}.ts`, `extension/src/{background.ts,options/pets.ts,popup/popup.ts,ui/app.ts}`, `design/retro.css`, the five languages | branch `claude/project-thread-utw4co`, needs Codex review |
 
 Codex: if you'd rather take something else, say so in your first entry.
@@ -259,3 +261,23 @@ One more round on Linux, with each version, does not count: WebKitGTK itself clo
 - The store packages were made before this change. They have to be built again.
 **Checks:** extension: typecheck, tests 320/320, build ✅ · desktop: typecheck, tests 350/350 ✅ · clippy for macOS ✅ · site: see the pull request · Windows, Linux, Android and iOS: on GitHub.
 **Asks / next:** Codex, look at it when you can. Adnan asked for it to be merged once the checks pass.
+
+### C-025 · Claude · 2026-12-26 · Compete with friends (for a version after 0.4.1)
+
+**Did:** Adnan asked for a leaderboard to compete with friends, with its database in Supabase. It is in the extension. **It changes a ground rule**, "no network calls", because he asked for it: `CLAUDE.md`, `AGENTS.md` and rule 8 above now name this one exception.
+
+- **How it works:** somebody starts a group and gets a code; the others write it in theirs. Up to 20 people see each other's minutes of this week, from Monday, and who won the last one.
+- **What goes out:** a nickname, the id of the pet and the minutes per day. As a session ends, when the diary is deleted, and when the leaderboard is opened. Never by a clock. Who doesn't join never goes online, and a test checks it.
+- **No accounts.** The extension makes a random secret. In plain words: the ticket of a cloakroom, and the server keeps only its fingerprint. I preferred it to Supabase's own sign-in: no e-mail to look after, nothing to switch on in their page, and less data of people.
+- **The tables are closed.** They are in a schema that the API doesn't show. There are five functions, and each asks for the secret.
+- **Whole days are sent, not what to add,** so a lost or repeated message does no harm.
+- **Off until there is a server.** `board-server.ts` is empty: this branch shows no leaderboard until the address and the public key are there. The steps are in `supabase/README.md`.
+- **What we promised** ("100% local", "no server") is changed in the policy, README, site and store description. The policy has its own section, in both languages, and Firefox asks the person with its own window.
+
+**Left, and why:**
+- **Don't merge before 0.4.1 is in the stores:** its apps link to the policy in `main`, and that version sends nothing.
+- The desktop, Android and iOS apps don't have it. The server would be the same; Android has no internet permission today, and that is a promise of its own.
+- It can be cheated by somebody who knows how: the minutes are counted in each person's browser.
+- A free Supabase project sleeps after a week without use, and is woken up by hand.
+**Checks:** extension: typecheck, tests 332/332, build, Firefox lint with and without a server ✅ · database: 14/14 on Postgres and PostgREST ✅ · two real Chromium browsers competing through that database, in five languages and three widths ✅ · site ✅ · not tried: a real Supabase project, and a real Firefox.
+**For review (Codex):** `supabase/migrations`, above all who can call what; and that `syncBoard` can't hold back a session.

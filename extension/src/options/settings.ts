@@ -6,6 +6,7 @@ import { incognitoTipKey } from '../shared/incognito';
 import { shortcutText } from '../shared/shortcuts';
 import { PLACES } from '../shared/themes';
 import type { Lang, Place, Settings, Tone } from '../shared/types';
+import { boardExists } from '../shared/board';
 import { app, change, lang, minutes, place, placeStyle, send, tr } from '../ui/app';
 
 const PLACE_NAMES: Record<Place, Key> = {
@@ -19,7 +20,7 @@ const PLACE_NAMES: Record<Place, Key> = {
 
 /** The whole privacy policy. Only a link: nothing is read from there unless the person opens it. */
 const POLICY = 'https://github.com/adnanbkz/pop_OUT/blob/main/docs/PRIVACY.md';
-const policy = (of: Lang) => (of === 'es' ? `${POLICY}#política-de-privacidad` : POLICY);
+export const policy = (of: Lang) => (of === 'es' ? `${POLICY}#política-de-privacidad` : POLICY);
 
 const set = <K extends keyof Settings>(key: K, value: Settings[K]) => void change((s) => (s[key] = value));
 
@@ -141,8 +142,9 @@ export function drawSettings(): void {
     h('h2', {}, tr('languageLabel')),
     chips<Lang>(tr('languageLabel'), LANGUAGES.map((l) => ({ value: l.code, label: l.nativeName })), lang(), (code) => set('lang', code)),
     keys,
-    h('h2', {}, tr('privacyTitle')),
+    h('h2', {}, tr(boardExists() ? 'privacyBoth' : 'privacyTitle')),
     h('div.line', {}, icon('lock', true), h('p.grow', {}, tr('privacyHow'))),
+    boardExists() && h('div.line', {}, icon('star', true), h('p.grow', {}, tr('privacyBoard'))),
     h('p', {}, h('a', { href: policy(lang()), target: '_blank', rel: 'noopener noreferrer' }, tr('privacyRead'))),
     tip,
   );

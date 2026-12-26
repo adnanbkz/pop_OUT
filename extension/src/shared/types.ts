@@ -1,5 +1,5 @@
 // Shared data shapes. Everything here is stored only in the browser
-// (chrome.storage.local). Nothing ever leaves the device.
+// (chrome.storage.local). Nothing here leaves the device; what the leaderboard sends is in board.ts.
 import type { Pet } from '../../../pets/player.ts';
 
 /** English, Simplified Chinese, Spanish, Arabic (right to left), French: the same five as the other apps. */

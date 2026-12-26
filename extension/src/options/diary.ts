@@ -1,5 +1,6 @@
 // The diary, with the way to delete it.
 import { askFirst, button, h, icon, show } from '../../../desktop/src/ui/dom.ts';
+import { inGroup } from './friends';
 import { send, tr } from '../ui/app';
 import { backToThisWeek, week } from '../ui/week';
 
@@ -19,7 +20,7 @@ export function drawDiary(draw: () => void): void {
       'div.line',
       {},
       icon('lock', true),
-      h('span.grow', {}, h('b', {}, tr('diaryBrowser')), h('span.small.muted', {}, tr('diaryBrowserHint'))),
+      h('span.grow', {}, h('b', {}, tr(inGroup() ? 'diaryShared' : 'diaryBrowser')), h('span.small.muted', {}, tr('diaryBrowserHint'))),
       button('tiny', [icon('trash'), tr('diaryForget')], forget, { 'data-k': 'forget' }),
     ),
   );

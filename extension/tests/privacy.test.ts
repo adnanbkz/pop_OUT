@@ -1,5 +1,7 @@
-// pop_OUT promises that nothing leaves your computer. These tests keep that promise from being broken
-// by accident: a new permission, a network call, a remote file or an npm package at run time fails here.
+// pop_OUT promises that nothing leaves your computer, but for the leaderboard with friends, and only for
+// who joins it. These tests keep that promise from being broken by accident: a new permission, another
+// network call, a remote file or an npm package at run time fails here. tests/board.test.ts looks at
+// what the leaderboard sends.
 //
 // If one fails, ask first whether the feature can work without it. If it really can't, add it to the
 // lists below with a reason, and update docs/PRIVACY.md. The lists are exact, so an entry nothing
@@ -13,6 +15,7 @@ import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import ts from 'typescript';
+import { boardServer } from '../board-server.mjs';
 import { COPIED, IMPORTED } from '../shared-files.mjs';
 import { bootBackground } from './helpers/fake-browser.ts';
 import { tempTree } from './helpers/temp-tree.ts';
@@ -46,8 +49,13 @@ const MANIFEST_KEYS = [
   'background', 'minimum_chrome_version', 'browser_specific_settings', // added by build.mjs
 ];
 
-/** The only places in the code that use a network function or write a web address. None goes online. */
+/** The leaderboard's server, once there is one. */
+const { url: SERVER } = boardServer('');
+
+/** The only places in the code that use a network function or write a web address. Only the first one goes online. */
 const CODE_EXCEPTIONS = [
+  { file: 'src/shared/board.ts', code: 'fetch(address, request)', why: 'the leaderboard with friends: only for who joined a group' },
+  ...(SERVER ? [{ file: 'src/shared/board-server.ts', code: `'${SERVER}'`, why: 'the address of the leaderboard' }] : []),
   { file: 'src/shared/files.ts', code: 'fetch(chrome.runtime.getURL(path))', why: "reads the extension's own files: the pets, what they say and the letters" },
   { file: 'src/background.ts', code: '`https://${host}/`', why: 'a site the person allows from the popup, only compared with the lists; never opened' },
   { file: 'src/shared/match.ts', code: '`http://${host}/`', why: 'only parsed, to clean up a site the user typed; never opened' },
@@ -127,7 +135,9 @@ function manifestProblems(manifest: any): string[] {
   const gecko = manifest.browser_specific_settings?.gecko;
   if (gecko && 'update_url' in gecko) problems.push('Firefox update_url');
   const collected = gecko?.data_collection_permissions;
-  if (collected && JSON.stringify(collected) !== '{"required":["none"]}') problems.push('Firefox data collection');
+  // Nothing without asking. With the leaderboard, what Firefox asks about when somebody joins a group.
+  const asks = SERVER ? { required: ['none'], optional: ['personallyIdentifyingInfo', 'technicalAndInteraction'] } : { required: ['none'] };
+  if (collected && JSON.stringify(collected) !== JSON.stringify(asks)) problems.push('Firefox data collection');
   return problems;
 }
 
@@ -140,7 +150,7 @@ const filesIn = (dir: string, type: RegExp) =>
 
 // ---------- the extension as it is ----------
 
-test('the code goes online nowhere: it only reads its own packaged files', () => {
+test('the code goes online only for the leaderboard: the rest reads its own packaged files', () => {
   // Also what it takes from the rest of the repository (shared-files.mjs).
   const files = [...filesIn('src', SCRIPT), ...IMPORTED.map((file) => `../${file}`)];
   assert.ok(files.includes('src/background.ts') && files.includes('src/overlay.ts'), 'the scan reads the real code');
@@ -176,16 +186,17 @@ test('the manifest asks for exactly the listed permissions, in the source and in
     // The build adds nothing to the code either. It shortens names, so those are left out of the comparison.
     const uses = (file: string) =>
       networkUse(readFileSync(join(dir, file), 'utf8'))
-        .map((code) => code.replace(/\$\{\w+\}/g, '${}').replace(/getURL\(\w+\)/, 'getURL()').replace(/^"(.*)"$/, "'$1'"))
+        .map((code) => code.replace(/\$\{\w+\}/g, '${}').replace(/getURL\(\w+\)/, 'getURL()').replace(/^fetch\(\w+, ?\w+\)$/, 'fetch(address, request)').replace(/^"(.*)"$/, "'$1'"))
         .sort();
     const ownFiles = 'fetch(chrome.runtime.getURL())';
     const typedSite = '`http://${}/`';
     const inAnother = '`https://${}`';
     const policy = "'https://github.com/adnanbkz/pop_OUT/blob/main/docs/PRIVACY.md'";
-    assert.deepEqual(uses('background.js'), [ownFiles, typedSite, typedSite, '`https://${}/`', inAnother].sort(), target);
+    const board = ['fetch(address, request)', ...(SERVER ? [`'${SERVER}'`] : [])];
+    assert.deepEqual(uses('background.js'), [...board, ownFiles, typedSite, typedSite, '`https://${}/`', inAnother].sort(), target);
     assert.deepEqual(uses('overlay.js'), ["'http://www.w3.org/2000/svg'"], `${target}: the script drawn into web pages`);
     assert.deepEqual(uses('popup/popup.js'), [ownFiles, typedSite, inAnother].sort(), target);
-    assert.deepEqual(uses('options/options.js'), [ownFiles, typedSite, typedSite, inAnother, policy].sort(), target);
+    assert.deepEqual(uses('options/options.js'), [...board, ownFiles, typedSite, typedSite, inAnother, policy].sort(), target);
   }
 });
 

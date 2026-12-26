@@ -1,4 +1,4 @@
-// The site promises "100% offline": it must work from disk, never call out, and load without errors.
+// The site works offline, like the apps: it must work from disk, never call out, and load without errors.
 import { test, expect } from '@playwright/test';
 import { BOOK, DEMO, LANGS, PRIVACY, SITE, onDisk, setLang, watch } from './helpers.mjs';
 
