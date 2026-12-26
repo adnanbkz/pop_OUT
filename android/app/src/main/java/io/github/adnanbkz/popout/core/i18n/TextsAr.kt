@@ -298,7 +298,7 @@ internal val textsAr: Map<String, String> = mapOf(
     "privacyKeeps" to "مهامك وأوضاعك ورفاقك ويومياتك في مجلد لا يفتحه إلا هذا التطبيق. إن أزلته زالت معه.",
     "privacyRead" to "قراءة السياسة كاملة",
     "licences" to "التراخيص",
-    "licencesHint" to "الخط هو Jersey، وهو خط حر (SIL Open Font License).",
+    "licencesHint" to "الخط هو Jersey، وهو خط حر (SIL Open Font License). التطبيق مبني باستخدام AndroidX وCompose وKotlin (Apache License 2.0).",
     "wentAwayOnce" to "خرجت مرة واحدة، {time}.",
     "justOnce" to "هذه المرة فقط"
 )

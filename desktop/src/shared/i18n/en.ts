@@ -316,6 +316,7 @@ export const en = {
   privacyTitle: 'Everything stays on this computer',
   privacyHint: 'pop_OUT has no account, no server and no internet connection.',
   privacyOpen: 'See my data',
+  privacyRead: 'Read the whole policy',
 
   // The network block
   shieldApplying: 'Turning the network block on. Windows is going to ask for permission.',

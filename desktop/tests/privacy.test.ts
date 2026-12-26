@@ -267,6 +267,9 @@ function lockProblems(lock: string): string[] {
 const RUST_NETWORK =
   /\b(?:TcpStream|TcpListener|UdpSocket|ToSocketAddrs|WSAStartup|WinHttp\w*|Internet(?:Open|Connect|ReadFile)\w*|HttpOpenRequest\w*|URLDownloadToFile\w*|NSURL(?:Session|Connection|Download|Request)\w*|CFHTTP\w*|CFStreamCreatePair\w*|nw_connection\w*|tcp:host=)|"(?:curl|wget|nc|ncat|socat|ssh|scp|bitsadmin|certutil|powershell|pwsh)(?:\.exe)?"|\b(?:https?|wss?|ftp):\/\/[^\s"]*/gi;
 
+/** The only web address in the Rust code: the button that opens the policy hands it to the person's browser. */
+const RUST_EXCEPTIONS = ['src-tauri/src/main.rs: https://github.com/adnanbkz/pop_OUT/blob/main/docs/PRIVACY.md'];
+
 const rustNetworkUse = (code: string): string[] => [...code.replace(/^\s*\/\/.*$/gm, '').matchAll(RUST_NETWORK)].map((m) => m[0]);
 
 /**
@@ -352,7 +355,7 @@ test('the Rust code opens no connection, and neither do the installer scripts', 
   ]);
   assert.ok(rust.includes('src-tauri/src/main.rs') && rust.includes('src-tauri/build.rs'), 'the scan reads the real code');
   assert.deepEqual(shared.flatMap((crate) => cargoProblems(read(`${crate}/Cargo.toml`))), []);
-  assert.deepEqual(rust.flatMap((file) => rustNetworkUse(read(file)).map((code) => `${file}: ${code}`)), []);
+  assert.deepEqual(rust.flatMap((file) => rustNetworkUse(read(file)).map((code) => `${file}: ${code}`)), RUST_EXCEPTIONS);
   // The plugins an NSIS installer downloads with.
   for (const file of filesIn('src-tauri/nsis', /\.ns[hi]$/)) assert.doesNotMatch(read(file), /inetc|nsisdl|https?:/i, file);
 });

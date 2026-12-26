@@ -239,6 +239,7 @@ export const en = {
   // Settings
   autoHint: 'Follows the light or dark mode of your browser.',
   privacyHow: 'pop_OUT has no account, no server and no internet connection. While a session runs it compares the address of the tab in front with your two lists. It doesn’t read the page, and it keeps no list of the websites you visit.',
+  privacyRead: 'Read the whole policy',
   shortcutsTitle: 'Keyboard shortcuts',
   shortcutOpen: 'Open pop_OUT',
   shortcutPause: 'Pause or carry on',

@@ -240,6 +240,7 @@ export const ar: Record<Key, string> = {
   // Settings
   autoHint: 'يتبع الوضع الفاتح أو الداكن في متصفحك.',
   privacyHow: 'ليس لدى pop_OUT حساب ولا خادم ولا اتصال بالإنترنت. أثناء الجلسة يقارن عنوان علامة التبويب الظاهرة بقائمتيك. لا يقرأ الصفحة ولا يحتفظ بالمواقع التي تزورها.',
+  privacyRead: 'قراءة السياسة كاملة',
   shortcutsTitle: 'اختصارات لوحة المفاتيح',
   shortcutOpen: 'فتح pop_OUT',
   shortcutPause: 'إيقاف مؤقت أو متابعة',

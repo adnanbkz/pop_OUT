@@ -240,6 +240,7 @@ export const zh: Record<Key, string> = {
   // Settings
   autoHint: '跟随浏览器的浅色或深色模式。',
   privacyHow: 'pop_OUT 没有账号，没有服务器，也不联网。专注时，它只把当前标签页的网址和你的两份清单比较。它不读取页面内容，也不保存你访问过哪些网站。',
+  privacyRead: '阅读完整政策',
   shortcutsTitle: '键盘快捷键',
   shortcutOpen: '打开 pop_OUT',
   shortcutPause: '暂停或继续',

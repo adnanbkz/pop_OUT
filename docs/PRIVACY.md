@@ -1,8 +1,8 @@
 # Privacy policy
 
-*Last updated: 25 December 2026* · [Español](#política-de-privacidad)
+*Last updated: 26 December 2026* · [Español](#política-de-privacidad)
 
-pop_OUT is a free, open-source focus companion. **It does not collect, send, sell or share any data.** There is no account, server, analytics, advertising or tracking, and none of the apps makes network requests. Everything pop_OUT knows stays on your device, and you can delete it at any time.
+pop_OUT is a free, open-source focus companion. **It does not collect, send, sell or share any data.** There is no account, server, analytics, advertising or tracking, and none of the apps makes network requests. The one thing that goes online is the website: like any other, the company that hosts it sees the address your visit comes from (see [Website and demo](#website-and-demo)). Everything pop_OUT knows stays on your device, and you can delete it at any time.
 
 This policy covers every pop_OUT app: the browser extension, the Windows, Linux and macOS apps, the Android and iOS apps, and the website with its demo. The source code is public, so you can check every statement here: [github.com/adnanbkz/pop_OUT](https://github.com/adnanbkz/pop_OUT).
 
@@ -149,6 +149,9 @@ This is about version 0.4.0 and later. Version 0.3.0 was another app, which read
 ### Website and demo
 
 - The website is hosted on Vercel, and the downloads on GitHub. Both may log technical data such as IP addresses ([Vercel's privacy notice](https://vercel.com/legal/privacy-policy), [GitHub's privacy statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement)). The website itself loads no fonts, scripts or images from anywhere else.
+  - *What for:* to send you the page and to protect it from attacks. pop_OUT adds no analytics to it and doesn't use those records to find out who you are.
+  - *Legal basis:* the legitimate interest in having a website that works and is safe (article 6.1.f of the GDPR).
+  - *For how long, and where:* what each company says in its notice. Both are in the United States; Vercel says there that it follows the EU-U.S. Data Privacy Framework.
 - If you pick a language on the website or in the demo, your browser remembers that one choice (`popout.lang`, in its local storage) so your next visit opens in it; clearing the site's data in your browser removes it. They save nothing else and set no cookies.
 - To point you to the right download, the page checks which system your browser reports (Windows, Mac, Linux, ChromeOS, Android or iOS); that is never saved or sent.
 - On a phone, **Share this page** opens your phone's own share menu. The page itself sends nothing.
@@ -165,19 +168,30 @@ In the browser, on Android and on iOS, uninstalling pop_OUT deletes everything i
 
 ## Children
 
-pop_OUT collects no personal data from anyone, including children.
+pop_OUT collects no personal data from anyone, including children, so it doesn't ask for your age or for anybody's permission. It is made for teenagers and adults, not for children under 13. It has no ads, purchases or chat, and nothing in it is made by other users.
+
+## Who is behind pop_OUT, and your rights
+
+pop_OUT is a personal project by Adnan ([adnanbkz](https://github.com/adnanbkz) on GitHub), who is responsible for this policy and, where the law asks for one, is the *controller* of the data. It is free, and it sells nothing.
+
+- **What the apps keep** is only on your device. Nobody else has it, Adnan included, so nobody can look it up, correct it or delete it for you: you do that in the app, as each section above explains.
+- **If you write**, by an issue on GitHub or by e-mail, what you write is used only to answer you and to fix what you tell. The legal basis is the legitimate interest in answering (article 6.1.f of the GDPR). Issues are public: don't put personal data in them. You can delete what you wrote, or ask for it to be deleted.
+- **Your rights.** The European data protection law (GDPR) and the Spanish one (*Ley Orgánica 3/2018*) let you ask to see your data, correct it, delete it, limit its use, take it with you or object to its use. It costs nothing: write by any of the ways in [Changes and contact](#changes-and-contact).
+- **Complaints.** If you think that your data has not been handled well, you can complain to the authority of your country. In Spain it is the [Agencia Española de Protección de Datos](https://www.aepd.es).
+- **No decisions about you.** Nothing here decides anything about you by itself, beyond when your pet calls you.
+- **License.** pop_OUT is open source, under the [MIT license](https://github.com/adnanbkz/pop_OUT/blob/main/LICENSE), and comes without a warranty. That doesn't take away any right that the law gives you and that a license can't remove.
 
 ## Changes and contact
 
-Any change to this policy is published in this file with a new date, and the full history is in the repository. Questions: [open an issue on GitHub](https://github.com/adnanbkz/pop_OUT/issues).
+Any change to this policy is published in this file with a new date, and the full history is in the repository. Questions: [open an issue on GitHub](https://github.com/adnanbkz/pop_OUT/issues). For something private, don't write it there: open one that only asks for a private way to talk. Where a store shows a contact address on pop_OUT's page, you can use that too.
 
 ---
 
 # Política de privacidad
 
-*Última actualización: 25 de diciembre de 2026* · [English](#privacy-policy)
+*Última actualización: 26 de diciembre de 2026* · [English](#privacy-policy)
 
-pop_OUT es un compañero de concentración gratuito y de código abierto. **No recoge, envía, vende ni comparte ningún dato.** No hay cuenta, servidor, analíticas, publicidad ni seguimiento, y ninguna de las apps hace peticiones de red. Todo lo que pop_OUT sabe se queda en tu dispositivo, y puedes borrarlo cuando quieras.
+pop_OUT es un compañero de concentración gratuito y de código abierto. **No recoge, envía, vende ni comparte ningún dato.** No hay cuenta, servidor, analíticas, publicidad ni seguimiento, y ninguna de las apps hace peticiones de red. Lo único que está en internet es la web: como en cualquier otra, la empresa que la aloja ve la dirección desde la que la visitas (mira [Web y demo](#web-y-demo)). Todo lo que pop_OUT sabe se queda en tu dispositivo, y puedes borrarlo cuando quieras.
 
 Esta política cubre todas las apps de pop_OUT: la extensión del navegador, las apps de Windows, Linux y macOS, las de Android e iOS, y la web con su demo. El código es público, así que puedes comprobar cada afirmación: [github.com/adnanbkz/pop_OUT](https://github.com/adnanbkz/pop_OUT).
 
@@ -324,6 +338,9 @@ Aquí se habla de la versión 0.4.0 y las siguientes. La 0.3.0 era otra app, que
 ### Web y demo
 
 - La web está alojada en Vercel, y las descargas en GitHub. Ambos pueden registrar datos técnicos como direcciones IP ([aviso de privacidad de Vercel](https://vercel.com/legal/privacy-policy), [declaración de privacidad de GitHub](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement)). La web no carga fuentes, scripts ni imágenes de ningún otro sitio.
+  - *Para qué:* para enviarte la página y protegerla de ataques. pop_OUT no le añade analíticas ni usa esos registros para saber quién eres.
+  - *Base legal:* el interés legítimo en tener una web que funcione y sea segura (artículo 6.1.f del RGPD).
+  - *Cuánto tiempo y dónde:* lo que dice cada empresa en su aviso. Las dos están en Estados Unidos; Vercel dice en el suyo que sigue el Marco de Privacidad de Datos UE-EE. UU.
 - Si eliges un idioma en la web o en la demo, tu navegador recuerda esa única elección (`popout.lang`, en su almacenamiento local) para abrir tu próxima visita en ese idioma; al borrar los datos del sitio en tu navegador, desaparece. No guardan nada más ni usan cookies.
 - Para señalarte la descarga adecuada, la página mira qué sistema indica tu navegador (Windows, Mac, Linux, ChromeOS, Android o iOS); eso nunca se guarda ni se envía.
 - En un teléfono, **Compartir esta página** abre el menú de compartir de tu teléfono. La página no envía nada por sí misma.
@@ -340,8 +357,19 @@ En el navegador, en Android y en iOS, al desinstalar pop_OUT se borra todo lo qu
 
 ## Menores
 
-pop_OUT no recoge datos personales de nadie, incluidos menores.
+pop_OUT no recoge datos personales de nadie, incluidos menores, así que no pregunta la edad ni pide permiso a nadie. Está pensado para adolescentes y adultos, no para menores de 13 años. No tiene anuncios, compras ni chat, y nada de lo que enseña lo han hecho otros usuarios.
+
+## Quién está detrás de pop_OUT y tus derechos
+
+pop_OUT es un proyecto personal de Adnan ([adnanbkz](https://github.com/adnanbkz) en GitHub), que responde de esta política y, donde la ley pide que haya uno, es el *responsable del tratamiento* de los datos. Es gratis y no vende nada.
+
+- **Lo que guardan las apps** está solo en tu dispositivo. Nadie más lo tiene, tampoco Adnan, así que nadie puede consultarlo, corregirlo ni borrarlo por ti: eso lo haces tú en la app, como explica cada sección de arriba.
+- **Si escribes**, en una issue de GitHub o por correo, lo que cuentes se usa solo para responderte y para arreglar lo que digas. La base legal es el interés legítimo en contestarte (artículo 6.1.f del RGPD). Las issues son públicas: no pongas en ellas datos personales. Puedes borrar lo que escribiste, o pedir que se borre.
+- **Tus derechos.** El Reglamento europeo de protección de datos (RGPD) y la ley española (Ley Orgánica 3/2018) te dejan pedir acceso a tus datos, corregirlos, borrarlos, limitar su uso, llevártelos u oponerte a que se usen. Es gratis: escribe por cualquiera de las vías de [Cambios y contacto](#cambios-y-contacto).
+- **Reclamaciones.** Si crees que tus datos no se han tratado bien, puedes reclamar ante la autoridad de tu país. En España es la [Agencia Española de Protección de Datos](https://www.aepd.es).
+- **Nada decide sobre ti.** Aquí nada toma decisiones sobre ti por su cuenta, aparte de cuándo te llama tu mascota.
+- **Licencia.** pop_OUT es de código abierto, con la [licencia MIT](https://github.com/adnanbkz/pop_OUT/blob/main/LICENSE), y se ofrece sin garantía. Eso no te quita ningún derecho que la ley te dé y que una licencia no pueda quitar.
 
 ## Cambios y contacto
 
-Cualquier cambio en esta política se publica en este archivo con una fecha nueva, y el historial completo está en el repositorio. Preguntas: [abre una issue en GitHub](https://github.com/adnanbkz/pop_OUT/issues).
+Cualquier cambio en esta política se publica en este archivo con una fecha nueva, y el historial completo está en el repositorio. Preguntas: [abre una issue en GitHub](https://github.com/adnanbkz/pop_OUT/issues). Si es algo privado, no lo escribas ahí: abre una que solo pida una forma privada de hablar. Donde una tienda enseñe un correo de contacto en la página de pop_OUT, también puedes usarlo.
