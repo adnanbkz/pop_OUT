@@ -196,7 +196,7 @@ private fun TaskRow(task: DayTask, today: LocalDate, actions: AppActions, onChoo
                 task.text,
                 style = Retro.letters.body.copy(textDecoration = struck),
                 ink = if (task.done) Retro.palette.muted else LocalInk.current,
-                maxLines = 2
+                maxLines = 4
             )
             val waiting = if (task.done) 0 else DayTasks.carriedDays(task, today.toString())
             if (waiting > 0) Hint(if (waiting == 1) tr("waitingDay") else tr("waitingDays", "n" to waiting))

@@ -46,7 +46,7 @@ export function during(session: Session): HTMLElement[] {
     h(
       'section.panel',
       {},
-      h('h1.cut', { title: session.task, dir: 'auto' }, session.task),
+      h('h1', { title: session.task, dir: 'auto' }, h('span.cut2', {}, session.task)),
       // Only the question while it is asked: with everything else it would not fit in the window.
       ...(popup.stopping
         ? [askToStop(session)]

@@ -118,6 +118,8 @@ button { cursor: pointer; }
 .col { display: flex; flex-direction: column; gap: 12px; }
 .grow { flex: 1 1 0; min-width: 0; }
 .cut { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* The same, but in two lines: for the name of a task, which people want to read whole. */
+.cut2 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 /* What somebody typed reads in its own direction, so it is cut at its end, but stays on the side of the rest. */
 [dir="auto"]:not(input) { text-align: -webkit-match-parent; text-align: match-parent; }
 :focus-visible { outline: var(--p) solid var(--focus); outline-offset: var(--p); }
@@ -158,6 +160,10 @@ button { cursor: pointer; }
 .btn.icon { padding-inline: 0; width: 48px; }
 .btn.icon.tiny { width: 38px; }
 .btn.plain { --line: transparent; --fill: transparent; --up: transparent; --deep: 0px; padding-block: 6px; }
+/* A button has a lip below, so its words sit 3 px higher than the middle. Beside chips or plain words it
+   comes down, and beside other buttons the one without a lip goes up: the words of a row make one line. */
+:is(.where, .line > .row) > .btn.tiny:not(.plain) { top: 3px; }
+.row > .btn.plain:not(.icon) { top: -3px; }
 .btn:where(:hover:not(:disabled)) { --fill: var(--brand-up); color: var(--on-brand); }
 .btn.main:hover:not(:disabled) { --fill: var(--brand-up); }
 .btn:is(.good, .stop):hover:not(:disabled) { filter: brightness(1.08); }
@@ -191,6 +197,9 @@ button { cursor: pointer; }
 .switch:has(:checked) > i { left: auto; right: 6px; background: var(--ink); }
 .switch:has(:focus-visible) { outline: var(--p) solid var(--focus); outline-offset: var(--p); }
 
+/* The buttons at the end of a row: when they don't fit they go below together, and stay at the end. */
+.row > .last { display: flex; align-items: center; gap: 12px; margin-inline-start: auto; }
+
 .stepper .num { min-width: 92px; text-align: center; font: 400 30px/1 var(--title); }
 .chips { gap: 8px; }
 /* The four corners, placed like on the screen they stand for. */
@@ -221,7 +230,7 @@ dialog::backdrop { background: var(--shade); }
 
 /* ---------- Speech ---------- */
 
-.bubble { --shape: var(--shape-l); max-width: 340px; padding: 12px 18px; text-align: center; text-wrap: balance; }
+.bubble { --shape: var(--shape-l); max-width: 340px; padding: 12px 18px; text-align: center; text-wrap: pretty; }
 .bubble > i { position: absolute; left: calc(50% - 4.5 * var(--p)); top: calc(100% - var(--p)); width: calc(9 * var(--p)); height: calc(5 * var(--p)); background: var(--line); clip-path: polygon(0 0, 100% 0, 100% 20%, 88.9% 20%, 88.9% 40%, 77.8% 40%, 77.8% 60%, 66.7% 60%, 66.7% 100%, 33.3% 100%, 33.3% 60%, 22.2% 60%, 22.2% 40%, 11.1% 40%, 11.1% 20%, 0 20%); }
 .bubble > i::after { content: ""; position: absolute; left: var(--p); right: var(--p); top: 0; height: calc(4 * var(--p)); background: var(--fill); clip-path: polygon(0 0, 100% 0, 100% 25%, 85.7% 25%, 85.7% 50%, 71.4% 50%, 71.4% 75%, 57.1% 75%, 57.1% 100%, 42.9% 100%, 42.9% 75%, 28.6% 75%, 28.6% 50%, 14.3% 50%, 14.3% 25%, 0 25%); }
 
@@ -283,7 +292,8 @@ dialog::backdrop { background: var(--shade); }
 .panel-row > [type="submit"] { margin-inline-start: auto; }
 .dial { display: flex; align-items: center; gap: 12px; }
 .dial-face { display: flex; align-items: baseline; justify-content: center; gap: 7px; min-width: 112px; }
-.dial-face > input { width: 78px; border: 0; background: none; text-align: end; outline-offset: 0; }
+/* As wide as its number (fitDigits in dom.ts), so "25 min" stays in the middle of its buttons. */
+.dial-face > input { width: 3ch; padding: 0; border: 0; background: none; text-align: center; outline-offset: 0; }
 .btn.tall { min-height: 60px; width: 60px; }
 .where { max-width: 60%; min-height: 36px; min-width: 0; display: inline-flex; align-items: center; gap: 8px; color: var(--muted); }
 .where.good { color: var(--text); }
@@ -297,7 +307,7 @@ dialog::backdrop { background: var(--shade); }
 .note li { position: relative; display: flex; align-items: center; gap: 3px; }
 .note button { display: grid; align-items: center; min-height: 34px; padding: 3px; border: 0; background: none; line-height: 1; }
 .note .what { flex: 1 1 0; min-width: 0; min-height: 30px; text-align: start; font-size: 18px; }
-.note .what > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.note .what > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 .note .what:disabled { color: var(--muted); text-decoration: line-through; cursor: default; }
 .note .tick { color: var(--ok-ink); }
 .note .drop { position: absolute; inset-inline-end: 0; background: var(--card); color: var(--muted); opacity: 0; }
@@ -319,7 +329,8 @@ dialog::backdrop { background: var(--shade); }
 .pets { display: grid; grid-template: "card shelf" auto "info shelf" minmax(0, 1fr) / 312px minmax(0, 1fr); min-height: 0; background: var(--card); }
 .pet-card { grid-area: card; height: 272px; display: grid; place-items: end center; padding-bottom: calc(13 * var(--p)); box-shadow: 0 var(--p) 0 var(--ink); z-index: 1; }
 .pet-card .pet { --z: var(--p4, 4px); }
-.pet-info { grid-area: info; display: grid; align-content: start; gap: 10px; padding: 22px 24px; overflow: auto; }
+.pet-info { grid-area: info; display: grid; align-content: start; gap: 10px; padding: 16px 24px; overflow: auto; }
+.pet-name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; }
 .pet-shelf { grid-area: shelf; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 16px; min-height: 0; padding: 20px 0 0 22px; background: var(--well); box-shadow: calc(-1 * var(--p)) 0 0 var(--ink); }
 .pet-shelf > .col { padding-inline-end: 22px; }
 .pet-shelf .row { gap: 8px; }
@@ -354,6 +365,8 @@ dialog::backdrop { background: var(--shade); }
 .two.wide { grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr)); }
 .list { display: grid; align-content: start; gap: 8px; padding: 18px; }
 .list ul { max-height: max(216px, 100vh - 440px); overflow: auto; }
+/* Whole lines: the last one is not cut through its letters. */
+@supports (height: round(down, 1px, 1px)) { .list ul { max-height: round(down, max(216px, 100vh - 440px), 40px); } }
 .list > .btn { justify-self: start; }
 .list h2 { display: flex; align-items: center; gap: 9px; }
 .ok-list h2 > .i { color: var(--ok-ink); }
@@ -387,7 +400,7 @@ dialog::backdrop { background: var(--shade); }
 
 .week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: clamp(8px, 2vw, 18px); align-items: end; margin-top: 20px; }
 .week > div { display: grid; justify-items: center; gap: 4px; color: var(--muted); }
-.week b { color: var(--text); min-height: 22px; }
+.week b { color: var(--text); min-height: 24px; }
 .week i { --m: 0; width: 100%; max-width: 78px; height: 176px; background: linear-gradient(var(--ok), var(--ok)) bottom / 100% calc(var(--m) * 8px) no-repeat, var(--well); -webkit-mask: linear-gradient(#000 6px, transparent 0) bottom / 100% 8px; mask: linear-gradient(#000 6px, transparent 0) bottom / 100% 8px; }
 .week + figcaption { margin-top: 8px; }
 .in-a-row { display: flex; align-items: center; gap: 8px; }
@@ -398,7 +411,8 @@ dialog::backdrop { background: var(--shade); }
 /* ---------- Small window and phone ---------- */
 
 .mini { display: flex; align-items: center; gap: 10px; height: 96px; padding: 10px 14px; background: var(--card); box-shadow: inset 0 0 0 var(--p) var(--ink); overflow: hidden; }
-.mini .pet { --z: var(--p2, 2px); margin-top: -8px; }
+/* A little lower than the middle: its ears stay inside the outline. */
+.mini .pet { --z: var(--p2, 2px); margin-top: 12px; }
 
 .phone { display: grid; grid-template-rows: minmax(0, 1fr) auto auto; height: 100%; background: var(--card); }
 .phone-place { --p: var(--p4, 4px); display: grid; place-items: end center; padding-bottom: calc(14 * var(--p)); }
@@ -441,17 +455,39 @@ dialog::backdrop { background: var(--shade); }
   @keyframes heart { from { opacity: 1; } to { transform: translateY(-34px); opacity: 0; } }
 }
 
+/* In the size the window opens with, all about a pet has to fit below it. */
+@media (max-height: 760px) {
+  .pet-card { height: 180px; padding-bottom: calc(6 * var(--p)); }
+  .pet-card .pet { --z: var(--p3, 3px); }
+  .pet-info { gap: 7px; padding-block: 12px 10px; }
+  .with-you { min-height: 32px; }
+}
 @media (max-height: 640px) {
-  .home-place { padding-bottom: calc(5 * var(--p)); }
+  .home-place { padding-bottom: calc(2 * var(--p)); }
   .panel { gap: 10px; padding-block: 14px 16px; }
+  /* The pet a size smaller, so what it says fits above it. */
+  .home-place { --p: var(--p3, 3px); }
+  #app .note .what > span { -webkit-line-clamp: 2; }
+  dialog.box { max-height: calc(100vh - 16px); padding-block: 16px 18px; }
+  dialog.box[open] { gap: 10px; }
 }
 @media (max-width: 760px) {
   .split { grid-template-columns: 190px minmax(0, 1fr); }
   .pets { grid-template-columns: 236px minmax(0, 1fr); }
+  .forms .pet { --z: var(--p1, 1px); }
+  /* The answers follow one another instead of leaving a hole in the middle. */
+  .panel .row > span.grow { display: none; }
+  .side .btn { padding-inline: 8px; font-size: 20px; }
+  .btn.big { padding-inline: 20px; }
+  /* With a button beside it there is no room for the task: where you are goes below. */
+  .panel > .row:has(> .where > .btn) { flex-wrap: wrap; row-gap: 4px; }
+  .panel > .row:has(> .where > .btn) > h1 { flex-basis: 100%; }
+  .side-item .small { text-wrap: balance; }
   .pet-shelf .field { flex: 1 1 100%; }
   .pet-shelf .col > .row { flex-wrap: wrap; }
-  .line:has(> .chips, > .row.wrap, > .col) { flex-wrap: wrap; }
-  .line > .chips, .line > .row.wrap, .line > .col { max-width: 100%; justify-content: flex-start; align-items: flex-start; }
+  .line:has(> .chips, > .row, > .col) { flex-wrap: wrap; }
+  .line:has(> .chips, > .row, > .col) > .grow { flex-basis: 240px; }
+  .line > .chips, .line > .row, .line > .col { max-width: 100%; justify-content: flex-start; align-items: flex-start; }
   .note, .clock { width: 178px; inset-inline-end: 16px; }
   /* The pet moves over, so what hangs on the wall does not cover it. */
   .home-place:has(> .note, > .clock) { padding-inline-end: 186px; background-position-x: calc(50% - 93px); }
