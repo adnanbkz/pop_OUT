@@ -59,9 +59,10 @@ export async function startServer({ port = 0 } = {}) {
   const at = new URL(DATABASE_URL);
   at.pathname = `/${name}`;
   psql(DATABASE_URL, '-c', `create database ${name}`);
-  // The roles Supabase gives to whoever comes with the public key, and to who has signed in.
+  // The roles Supabase gives to whoever comes with the public key, and to who has signed in. They belong to the whole
+  // Postgres, so another test that starts at the same moment may be making them too.
   for (const role of ['anon', 'authenticated', 'service_role', 'postgres']) {
-    psql(at.href, '-c', `do $$ begin if not exists (select from pg_roles where rolname = '${role}') then create role ${role} nologin; end if; end $$`);
+    psql(at.href, '-c', `do $$ begin create role ${role} nologin; exception when duplicate_object or unique_violation then null; end $$`);
   }
   // As in a new project of theirs: what is made in "public" is for both, unless it says otherwise.
   psql(at.href, '-c', 'alter default privileges in schema public grant execute on functions to anon, authenticated');
