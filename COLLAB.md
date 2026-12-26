@@ -241,7 +241,7 @@ One more round on Linux, with each version, does not count: WebKitGTK itself clo
 - **Licences of others.** The Windows installers carried none of the notices that MIT, Apache and the letters ask for, and Linux and macOS already did. Now they install a `licenses` folder. Android shows the Apache licence of AndroidX, Compose and Kotlin beside the one of the letters.
 
 **Left, and why:**
-- Adnan's full name and an address to write to in private: this repository is public, so he decides.
+- ~~Adnan's full name and an address to write to in private: this repository is public, so he decides.~~ He gave both for the policy the same day; they are in it, in English and in Spanish. The apps link to the policy, so no package has to be built again for this.
 - The portable `.exe` is a single file and can't carry the folder.
 - The store packages were made before this change. They have to be built again.
 **Checks:** extension: typecheck, tests 320/320, build ✅ · desktop: typecheck, tests 350/350 ✅ · clippy for macOS ✅ · site: see the pull request · Windows, Linux, Android and iOS: on GitHub.

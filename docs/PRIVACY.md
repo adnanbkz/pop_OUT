@@ -172,7 +172,7 @@ pop_OUT collects no personal data from anyone, including children, so it doesn't
 
 ## Who is behind pop_OUT, and your rights
 
-pop_OUT is a personal project by Adnan ([adnanbkz](https://github.com/adnanbkz) on GitHub), who is responsible for this policy and, where the law asks for one, is the *controller* of the data. It is free, and it sells nothing.
+pop_OUT is a personal project by **Adnan Boukhzar El Farouri** ([adnanbkz](https://github.com/adnanbkz) on GitHub, [adnaneeuu@gmail.com](mailto:adnaneeuu@gmail.com)), who is responsible for this policy and, where the law asks for one, is the *controller* of the data. It is free, and it sells nothing.
 
 - **What the apps keep** is only on your device. Nobody else has it, Adnan included, so nobody can look it up, correct it or delete it for you: you do that in the app, as each section above explains.
 - **If you write**, by an issue on GitHub or by e-mail, what you write is used only to answer you and to fix what you tell. The legal basis is the legitimate interest in answering (article 6.1.f of the GDPR). Issues are public: don't put personal data in them. You can delete what you wrote, or ask for it to be deleted.
@@ -183,7 +183,7 @@ pop_OUT is a personal project by Adnan ([adnanbkz](https://github.com/adnanbkz) 
 
 ## Changes and contact
 
-Any change to this policy is published in this file with a new date, and the full history is in the repository. Questions: [open an issue on GitHub](https://github.com/adnanbkz/pop_OUT/issues). For something private, don't write it there: open one that only asks for a private way to talk. Where a store shows a contact address on pop_OUT's page, you can use that too.
+Any change to this policy is published in this file with a new date, and the full history is in the repository. Questions: [open an issue on GitHub](https://github.com/adnanbkz/pop_OUT/issues), where everybody can read it. For something private, or to use your rights, write to [adnaneeuu@gmail.com](mailto:adnaneeuu@gmail.com).
 
 ---
 
@@ -361,7 +361,7 @@ pop_OUT no recoge datos personales de nadie, incluidos menores, así que no preg
 
 ## Quién está detrás de pop_OUT y tus derechos
 
-pop_OUT es un proyecto personal de Adnan ([adnanbkz](https://github.com/adnanbkz) en GitHub), que responde de esta política y, donde la ley pide que haya uno, es el *responsable del tratamiento* de los datos. Es gratis y no vende nada.
+pop_OUT es un proyecto personal de **Adnan Boukhzar El Farouri** ([adnanbkz](https://github.com/adnanbkz) en GitHub, [adnaneeuu@gmail.com](mailto:adnaneeuu@gmail.com)), que responde de esta política y, donde la ley pide que haya uno, es el *responsable del tratamiento* de los datos. Es gratis y no vende nada.
 
 - **Lo que guardan las apps** está solo en tu dispositivo. Nadie más lo tiene, tampoco Adnan, así que nadie puede consultarlo, corregirlo ni borrarlo por ti: eso lo haces tú en la app, como explica cada sección de arriba.
 - **Si escribes**, en una issue de GitHub o por correo, lo que cuentes se usa solo para responderte y para arreglar lo que digas. La base legal es el interés legítimo en contestarte (artículo 6.1.f del RGPD). Las issues son públicas: no pongas en ellas datos personales. Puedes borrar lo que escribiste, o pedir que se borre.
@@ -372,4 +372,4 @@ pop_OUT es un proyecto personal de Adnan ([adnanbkz](https://github.com/adnanbkz
 
 ## Cambios y contacto
 
-Cualquier cambio en esta política se publica en este archivo con una fecha nueva, y el historial completo está en el repositorio. Preguntas: [abre una issue en GitHub](https://github.com/adnanbkz/pop_OUT/issues). Si es algo privado, no lo escribas ahí: abre una que solo pida una forma privada de hablar. Donde una tienda enseñe un correo de contacto en la página de pop_OUT, también puedes usarlo.
+Cualquier cambio en esta política se publica en este archivo con una fecha nueva, y el historial completo está en el repositorio. Preguntas: [abre una issue en GitHub](https://github.com/adnanbkz/pop_OUT/issues), que puede leer cualquiera. Si es algo privado, o para ejercer tus derechos, escribe a [adnaneeuu@gmail.com](mailto:adnaneeuu@gmail.com).
