@@ -1,11 +1,11 @@
-// The leaderboard with friends: the only part of pop_OUT that goes online, and only for who joins.
+// The leaderboard with friends. It goes online only for who joins (server.ts has the wire).
 //
 // What goes out: a nickname, the id of the pet, and the minutes per day since the Monday of the week they
 // joined. Never a task, a profile or a website. When: as a session ends, when the diary is deleted, and
 // when the person opens the leaderboard. There is no clock asking for news.
-import { SERVER } from './board-server';
 import { FIRST_PET } from './pets';
 import { ourPets } from './petstore';
+import { askServer, browserLets, serverExists } from './server';
 import { dayBefore, type Totals } from './stats';
 import { getSettings, getTotals } from './storage';
 
@@ -45,7 +45,7 @@ const KEY = 'board';
 /** Set when somebody else took this person out, to tell them once. */
 export const GONE = 'boardGone';
 
-export const boardExists = () => SERVER.url !== '';
+export const boardExists = serverExists;
 
 export async function membership(): Promise<Membership | null> {
   const m = (await chrome.storage.local.get(KEY))[KEY] as Partial<Membership> | undefined;
@@ -53,50 +53,14 @@ export async function membership(): Promise<Membership | null> {
   return texts ? (m as Membership) : null;
 }
 
-// ---------- The Firefox question ----------
-// Firefox 140 and later asks the person itself before an extension may send anything (see build.mjs).
-
-const FIREFOX_ASKS = () => {
-  const { browser_specific_settings: own } = chrome.runtime.getManifest() as { browser_specific_settings?: { gecko?: { data_collection_permissions?: { optional?: string[] } } } };
-  const optional = own?.gecko?.data_collection_permissions?.optional;
-  return optional?.length ? ({ data_collection: optional } as chrome.permissions.Permissions) : null;
-};
-
-/** Call it first thing in a click: after waiting for anything else, Firefox no longer takes it for one. */
-export async function askBrowser(): Promise<boolean> {
-  const wanted = FIREFOX_ASKS();
-  return !wanted || chrome.permissions.request(wanted).catch(() => false);
-}
-
-async function browserLets(): Promise<boolean> {
-  const wanted = FIREFOX_ASKS();
-  return !wanted || chrome.permissions.contains(wanted).catch(() => false);
-}
-
 // ---------- Talking to the server ----------
 
 type Door = 'board_create' | 'board_join' | 'board_sync' | 'board_leave' | 'board_remove';
-const PATIENCE_MS = 10_000;
 
 async function call<T>(door: Door, asks: Record<string, unknown>): Promise<Reply<T>> {
-  if (!(await browserLets())) return { error: 'refused' };
-  const address = `${SERVER.url}/rest/v1/rpc/${door}`;
-  const request: RequestInit = {
-    method: 'POST',
-    headers: { apikey: SERVER.key, 'content-type': 'application/json' },
-    body: JSON.stringify(asks),
-    // Nothing of the browser goes with it: no cookies, no page it came from.
-    credentials: 'omit',
-    referrerPolicy: 'no-referrer',
-    cache: 'no-store',
-    signal: AbortSignal.timeout(PATIENCE_MS),
-  };
-  try {
-    const answer = await fetch(address, request);
-    return answer.ok ? ((await answer.json()) as Reply<T>) : { error: 'offline' };
-  } catch {
-    return { error: 'offline' };
-  }
+  if (!(await browserLets('board'))) return { error: 'refused' };
+  const answer = await askServer(`/rest/v1/rpc/${door}`, asks);
+  return answer?.ok ? (answer.body as Reply<T>) : { error: 'offline' };
 }
 
 /** One of ours, by its id. The name and the picture of one that somebody brought are theirs: the first pet goes instead. */

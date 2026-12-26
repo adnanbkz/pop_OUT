@@ -169,8 +169,8 @@ buttons and Esc closes it.
 ## Privacy
 
 [PRIVACY.md](PRIVACY.md) lists everything each app reads, keeps and deletes, and why it asks for each permission.
-Only one thing talks to the network, and only for who asks for it: the leaderboard with friends, in the extension. The
-tests of the extension, the desktop app and the Android app look for anything else, so adding some by mistake makes
+Only two things talk to the network, both in the extension and only for who asks for them: the leaderboard with friends
+and the account. They go through one door, `shared/server.ts`. The tests of the extension, the desktop app and the Android app look for anything else, so adding some by mistake makes
 them fail.
 
 ## The leaderboard with friends
@@ -185,3 +185,21 @@ A group of friends sees who focused the most this week, from Monday. It lives in
 - **Nobody asks for news all the time.** Minutes go when a session ends, and the leaderboard is read when it is opened.
 - **It can be cheated.** The minutes are counted in each person's browser, so somebody who knows how could send others.
   Between friends that is a fair price for not watching anyone. No day can have more than 24 hours.
+
+## The account that keeps your progress
+
+Optional: without it nothing changes. It lives in `shared/account.ts` (signing in, and when to save), `shared/progress.ts`
+(the sums), `options/account.ts` (the page) and [`supabase/`](../supabase/README.md) (the database).
+
+- **There is no password.** You write your e-mail, a code arrives and you copy it. A password can be forgotten, guessed or
+  stolen from us; a code that lasts an hour can't. Supabase makes the codes and the sessions: that is not something to
+  invent at home.
+- **Each browser has its own drawer.** Imagine two purses, one at home and one at school. Each browser only writes what
+  is in its purse, and what you see is the sum of both. So a message that arrives twice adds nothing, and two browsers
+  can't step on each other. To know what is in its own purse, a browser takes away from what it shows what came from
+  the others (`takeAway`).
+- **Deleting the diary empties all the drawers.** When another browser finds that its drawer is gone, it deletes the
+  minutes it had already sent, and keeps the ones done since.
+- **Only the background talks to the server,** one thing at a time, and the clock of the session never waits for it.
+- **What is saved is only numbers.** Tasks and profiles are words that somebody wrote, and can say a lot about them. The
+  progress doesn't need them, so they stay in the browser.

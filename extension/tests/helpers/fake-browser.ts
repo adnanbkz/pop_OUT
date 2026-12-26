@@ -41,8 +41,8 @@ export interface BootOptions {
   url?: string;
   /** The browser's preferred languages. English unless a test asks for others. */
   languages?: string[];
-  /** The build has a leaderboard, at this server (see board-server.mjs). Without it, whatever src/ says. */
-  board?: { url: string; key: string };
+  /** The build has a leaderboard, and accounts, at this server (see board-server.mjs). Without it, whatever src/ says. */
+  board?: { url: string; key: string; accounts?: boolean };
 }
 
 interface Alarm {

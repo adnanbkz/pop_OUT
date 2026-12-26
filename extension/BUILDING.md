@@ -18,8 +18,9 @@ check it against the source.
   structure and the order of the code stay as in `src/`, with a `// src/...` comment above each
   file's part. The Chrome package is minified.
 - There is no remote code, no obfuscation and no code downloaded or evaluated at run time. The
-  extension makes network requests only for the leaderboard with friends, and only once the person has
-  asked to join a group: one `fetch`, in `src/shared/board.ts`, to the server in `src/shared/board-server.ts`.
+  extension makes network requests only for the leaderboard with friends and the optional account, and only once
+  the person has asked to join a group or to sign in: one `fetch`, in `src/shared/server.ts`, to the server in
+  `src/shared/board-server.ts`.
 - The 120 pets in `pets/atlas/` are copied as they are: one small PNG each, and `pets.json` with
   their names and movements. A program of this repository draws them (`crates/popout-pets`), which a
   rebuild does not need.
@@ -65,7 +66,9 @@ committed in git (`git archive`), without `node_modules` or build output. That a
 | `src/shared/clean.ts` | Reads what was saved, also by older versions, and mends what is damaged field by field. |
 | `src/overlay.ts` | Injected into the active tab only when the pet pops out; draws it in a closed Shadow DOM. |
 | `src/popup/`, `src/options/` | The toolbar popup and the Settings page. |
-| `src/shared/board.ts` | The leaderboard with friends: the only code that goes online, and all that it sends. |
+| `src/shared/server.ts` | The only code that goes online, for the two below. |
+| `src/shared/board.ts` | The leaderboard with friends, and all that it sends. |
+| `src/shared/account.ts`, `src/shared/progress.ts` | The optional account, and all that it sends. |
 | `src/shared/storage.ts` | Everything saved, in the browser's local extension storage only. |
 | `shared-files.mjs` | What is taken from the rest of the repository. |
 
@@ -83,9 +86,9 @@ committed in git (`git archive`), without `node_modules` or build output. That a
   imported pets and the session in progress, on the device.
 
 The Firefox manifest declares `data_collection_permissions` with `required: ["none"]`: by itself pop_OUT
-sends nothing. With a server for the leaderboard it adds `optional: ["personallyIdentifyingInfo",
-"technicalAndInteraction"]` (the nickname, and the minutes of focus). Firefox asks the person about them when
-they start or join a group, and if they say no, or take it back later, nothing is sent.
+sends nothing. With a server it adds `optional: ["personallyIdentifyingInfo",
+"technicalAndInteraction"]` (the nickname or the e-mail, and the minutes of focus) and, with accounts, `"authenticationInfo"` (the code
+that signs in). Firefox asks the person about them when they join a group or sign in, and if they say no, or take it back later, nothing is sent.
 
 ## Keyboard shortcuts
 

@@ -4,7 +4,7 @@
 // Each target declares its background script and browser-specific manifest settings.
 import * as esbuild from 'esbuild';
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { boardServer, otherServer } from './board-server.mjs';
+import { boardServer, firefoxAsks, otherServer } from './board-server.mjs';
 import { COPIED } from './shared-files.mjs';
 
 const watch = process.argv.includes('--watch');
@@ -27,8 +27,8 @@ const manifests = {
         ...(firefoxAmo && {
           data_collection_permissions: {
             required: ['none'],
-            // The leaderboard: a nickname, and the minutes. Firefox asks the person when they join (board.ts).
-            ...(boardServer().url && { optional: ['personallyIdentifyingInfo', 'technicalAndInteraction'] }),
+            // The leaderboard and the account. Firefox asks the person when they join or sign in (server.ts).
+            ...(boardServer().url && { optional: firefoxAsks(boardServer()) }),
           },
         }),
       },

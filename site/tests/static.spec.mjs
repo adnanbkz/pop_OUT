@@ -12,7 +12,7 @@ import { copies, policyHtml } from './sync.mjs';
 const FOLDERS = ['site', 'demo'];
 // vercel.com: the privacy page links to the website host's privacy notice. www.aepd.es: and to the Spanish
 // data protection authority, where people can complain.
-const ALLOWED_HOSTS = ['github.com', 'docs.github.com', 'adnanbkz.github.io', 'vercel.com', 'www.aepd.es', 'supabase.com'];
+const ALLOWED_HOSTS = ['github.com', 'docs.github.com', 'adnanbkz.github.io', 'vercel.com', 'www.aepd.es', 'supabase.com', 'www.brevo.com'];
 
 test('nothing in site/ or demo/ loads from another host', () => {
   const found = [];

@@ -1,7 +1,7 @@
-// pop_OUT promises that nothing leaves your computer, but for the leaderboard with friends, and only for
-// who joins it. These tests keep that promise from being broken by accident: a new permission, another
-// network call, a remote file or an npm package at run time fails here. tests/board.test.ts looks at
-// what the leaderboard sends.
+// pop_OUT promises that nothing leaves your computer, but for the leaderboard with friends and the account
+// that keeps your progress, and only for who joins or signs in. These tests keep that promise from being broken by accident: a new permission, another
+// network call, a remote file or an npm package at run time fails here. tests/board.test.ts and
+// tests/account.test.ts look at what those two send.
 //
 // If one fails, ask first whether the feature can work without it. If it really can't, add it to the
 // lists below with a reason, and update docs/PRIVACY.md. The lists are exact, so an entry nothing
@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import ts from 'typescript';
-import { boardServer } from '../board-server.mjs';
+import { boardServer, firefoxAsks } from '../board-server.mjs';
 import { COPIED, IMPORTED } from '../shared-files.mjs';
 import { bootBackground } from './helpers/fake-browser.ts';
 import { tempTree } from './helpers/temp-tree.ts';
@@ -49,13 +49,13 @@ const MANIFEST_KEYS = [
   'background', 'minimum_chrome_version', 'browser_specific_settings', // added by build.mjs
 ];
 
-/** The leaderboard's server, once there is one. */
-const { url: SERVER } = boardServer('');
+/** The server of the leaderboard and the accounts, once there is one. */
+const SERVER = boardServer('').url;
 
 /** The only places in the code that use a network function or write a web address. Only the first one goes online. */
 const CODE_EXCEPTIONS = [
-  { file: 'src/shared/board.ts', code: 'fetch(address, request)', why: 'the leaderboard with friends: only for who joined a group' },
-  ...(SERVER ? [{ file: 'src/shared/board-server.ts', code: `'${SERVER}'`, why: 'the address of the leaderboard' }] : []),
+  { file: 'src/shared/server.ts', code: 'fetch(address, request)', why: 'the leaderboard and the account: only for who joined a group or signs in' },
+  ...(SERVER ? [{ file: 'src/shared/board-server.ts', code: `'${SERVER}'`, why: 'the address of that server' }] : []),
   { file: 'src/shared/files.ts', code: 'fetch(chrome.runtime.getURL(path))', why: "reads the extension's own files: the pets, what they say and the letters" },
   { file: 'src/background.ts', code: '`https://${host}/`', why: 'a site the person allows from the popup, only compared with the lists; never opened' },
   { file: 'src/shared/match.ts', code: '`http://${host}/`', why: 'only parsed, to clean up a site the user typed; never opened' },
@@ -135,8 +135,8 @@ function manifestProblems(manifest: any): string[] {
   const gecko = manifest.browser_specific_settings?.gecko;
   if (gecko && 'update_url' in gecko) problems.push('Firefox update_url');
   const collected = gecko?.data_collection_permissions;
-  // Nothing without asking. With the leaderboard, what Firefox asks about when somebody joins a group.
-  const asks = SERVER ? { required: ['none'], optional: ['personallyIdentifyingInfo', 'technicalAndInteraction'] } : { required: ['none'] };
+  // Nothing without asking. With a server, what Firefox asks about when somebody joins a group or signs in.
+  const asks = SERVER ? { required: ['none'], optional: firefoxAsks(boardServer('')) } : { required: ['none'] };
   if (collected && JSON.stringify(collected) !== JSON.stringify(asks)) problems.push('Firefox data collection');
   return problems;
 }
@@ -150,7 +150,7 @@ const filesIn = (dir: string, type: RegExp) =>
 
 // ---------- the extension as it is ----------
 
-test('the code goes online only for the leaderboard: the rest reads its own packaged files', () => {
+test('the code goes online only for the leaderboard and the account: the rest reads its own packaged files', () => {
   // Also what it takes from the rest of the repository (shared-files.mjs).
   const files = [...filesIn('src', SCRIPT), ...IMPORTED.map((file) => `../${file}`)];
   assert.ok(files.includes('src/background.ts') && files.includes('src/overlay.ts'), 'the scan reads the real code');

@@ -2,9 +2,11 @@
 import { button, h, icon, iconButton, ignoreSecondClicks, swap, type IconName } from '../../../desktop/src/ui/dom.ts';
 import type { Key } from '../shared/i18n';
 import { boardExists } from '../shared/board';
+import { accountsExist } from '../shared/server';
 import { getNote, setNote } from '../shared/storage';
 import { openPage, tr, type View } from '../ui/app';
 import { settlePets } from '../ui/pet';
+import { drawAccount, leaveAccount, readAccount } from './account';
 import { drawDiary } from './diary';
 import { drawFriends, leaveFriends, readFriends } from './friends';
 import { drawPets, readPets } from './pets';
@@ -19,10 +21,14 @@ const TABS: Array<{ view: View; icon: IconName; key: Key; draw: () => void }> = 
   { view: 'settings', icon: 'gear', key: 'navSettings', draw: drawSettings },
 ];
 
+/** Opened from the diary and from Settings, and not in the bar: most people never need it. */
+const ACCOUNT = { view: 'account', key: 'accountTitle', draw: () => drawAccount(draw) } as const;
+
 const byId = (id: string) => document.getElementById(id) as HTMLElement;
 
 /** The section is in the address, so the popup can open one and the Back button works. */
-const current = () => TABS.find((tab) => `#${tab.view}` === location.hash) ?? TABS[0];
+const current = () => (accountsExist() && location.hash === '#account' ? ACCOUNT : currentTab());
+const currentTab = () => TABS.find((tab) => `#${tab.view}` === location.hash) ?? TABS[0];
 
 let welcome = false;
 
@@ -67,7 +73,7 @@ function draw(): void {
       TABS.map((tab) =>
         h(
           'a.tab' as 'a',
-          { href: `#${tab.view}`, 'aria-current': tab === now ? 'page' : null, 'aria-label': tr(tab.key), title: tr(tab.key), 'data-k': `tab:${tab.view}` },
+          { href: `#${tab.view}`, 'aria-current': tab === now || (now === ACCOUNT && tab.view === 'settings') ? 'page' : null, 'aria-label': tr(tab.key), title: tr(tab.key), 'data-k': `tab:${tab.view}` },
           icon(tab.icon),
           h('span', {}, tr(tab.key)),
         ),
@@ -83,15 +89,16 @@ async function init(): Promise<void> {
   ignoreSecondClicks();
   await openPage(async (keys) => {
     if (keys.includes('petIndex') || keys.includes('customPets')) await readPets();
-    await readFriends();
+    await Promise.all([readFriends(), readAccount()]);
     // While the clock runs the background saves the session: only what is on screen matters here.
     if (keys.length === 1 && keys[0] === 'session' && current().view !== 'profiles') return;
     draw();
   });
-  await Promise.all([readPets(), readFriends()]);
+  await Promise.all([readPets(), readFriends(), readAccount()]);
   welcome = !(await getNote('welcomed'));
   window.addEventListener('hashchange', () => {
     if (current().view !== 'friends') leaveFriends();
+    if (current().view !== 'account') leaveAccount();
     draw();
     window.scrollTo(0, 0); // on a narrow window the whole page scrolls: a new section starts at its top
   });

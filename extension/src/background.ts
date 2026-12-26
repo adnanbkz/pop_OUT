@@ -30,6 +30,7 @@ import {
   type AlarmPlan,
   type Context,
 } from './shared/engine';
+import { deleteAccount, exportAccount, forgetSynced, sendCode, signIn, signOut, syncAccount, type AccountReply } from './shared/account';
 import { syncBoard } from './shared/board';
 import { ownBase64 } from './shared/files';
 import { presetLabel, t } from './shared/i18n';
@@ -57,7 +58,7 @@ import {
   setNote,
 } from './shared/storage';
 import { addTask, creditTask, forgetPast, forgetProfile, removeTask, setTaskDone } from './shared/today';
-import type { Answer, Command, PopMessage, Session, Settings, Status, TabMessage } from './shared/types';
+import type { AccountCommand, Answer, Command, PopMessage, Session, Settings, Status, TabMessage } from './shared/types';
 
 /** The once-a-minute alarm of older versions. Cleared on update. */
 const LEGACY_TICK = 'tick';
@@ -223,6 +224,7 @@ async function record(session: Session, now: number): Promise<void> {
     }
     void syncBoard(); // nobody waits for the internet; without a group it does nothing
     await growPets(session, focusedMs, now);
+    void syncAccount(enqueue); // the same: nobody waits, and without an account it does nothing
   } catch {
     // Storage full (imported pets can fill it): the diary misses a session, but the goal and Stop
     // must still work, so this never stops the session from being saved.
@@ -492,8 +494,30 @@ async function forgetDiary(): Promise<void> {
   await saveTotals(null);
   await saveGrowth(forgetHours(await getGrowth()));
   await saveTogether(null);
+  await forgetSynced();
   void syncBoard(); // the minutes go from the leaderboard too
+  void syncAccount(enqueue); // and from the account
 }
+
+/** The optional account (see account.ts). Not in the queue: the clock can't wait for the internet. */
+function accountNow(cmd: AccountCommand): Promise<AccountReply> {
+  switch (cmd.type) {
+    case 'account-code':
+      return sendCode(cmd.email);
+    case 'account-enter':
+      return signIn(cmd.email, cmd.code, enqueue);
+    case 'account-sync':
+      return syncAccount(enqueue);
+    case 'account-export':
+      return exportAccount();
+    case 'account-leave':
+      return signOut(enqueue);
+    case 'account-delete':
+      return deleteAccount();
+  }
+}
+
+const aboutAccount = (cmd: Answer): cmd is AccountCommand => cmd.type.startsWith('account-');
 
 async function handleNow(cmd: Answer, sender: chrome.runtime.MessageSender = {}): Promise<void> {
   if (fromWebPage(sender)) {
@@ -674,6 +698,11 @@ async function updatedNow(): Promise<void> {
 // The essential ones come first, so they exist even if an optional API below is missing.
 
 chrome.runtime.onMessage.addListener((cmd: Answer, sender, reply) => {
+  if (aboutAccount(cmd)) {
+    if (fromWebPage(sender)) return false;
+    accountNow(cmd).then(reply, () => reply({ trouble: 'offline' } satisfies AccountReply));
+    return true;
+  }
   // The test pop-up only reads settings and draws, so it doesn't need to wait in the session queue.
   const run = cmd.type === 'test-pop' ? handleNow(cmd, sender) : enqueue(() => handleNow(cmd, sender));
   run.then(() => reply({ ok: true }), (e) => reply({ ok: false, error: String(e) }));
@@ -690,6 +719,7 @@ chrome.alarms.onAlarm.addListener(({ name }) => {
 chrome.runtime.onStartup.addListener(() => {
   void syncIdle();
   void enqueue(startupNow);
+  void syncAccount(enqueue); // what was done in another browser
 });
 
 chrome.runtime.onInstalled.addListener((details) => {
