@@ -111,7 +111,7 @@ jobs:
         run: |
           APKSIGNER="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner"
           "$APKSIGNER" verify --verbose android/app/build/outputs/apk/release/app-release.apk
-          jarsigner -verify android/app/build/outputs/bundle/play/app-play.aab | grep -q "jar verified."
+          grep -q "jar verified." <<<"$(jarsigner -verify android/app/build/outputs/bundle/play/app-play.aab)"
 
       # Only signed builds are offered: a debug or unsigned APK can't be upgraded to the store
       # build later, and since backups are off, reinstalling would lose the user's data.
