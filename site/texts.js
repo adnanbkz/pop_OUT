@@ -100,7 +100,7 @@ const I18N = {
     placeMatcha: 'Tea room',
 
     privacyTitle: 'What happens on your screen stays there',
-    privacySub: 'There is no account and no tracking. The apps don’t go online, except for one thing in the browser extension, if you want it: a leaderboard with friends, which sends a nickname, your pet and your minutes per day.',
+    privacySub: 'You don’t need an account, and there is no tracking. The apps don’t go online, except for two things in the browser extension, if you want them: a leaderboard with friends, which sends a nickname, your pet and your minutes per day, and an account, which keeps your e-mail and your progress.',
     seesTitle: 'It looks at',
     seesOne: 'The app or tab in front',
     seesTwo: 'Whether you’re there or away',
@@ -134,7 +134,7 @@ const I18N = {
 
     faqTitle: 'Questions people ask a pet',
     askFree: 'Is it really free?',
-    tellFree: 'Yes. There is no paid version, no ads and no account. The code is open, under the MIT license.',
+    tellFree: 'Yes. There is no paid version, no ads, and you don’t need an account. The code is open, under the MIT license.',
     askClose: 'Will it close my apps?',
     tellClose: 'No. The app for your computer can put away what is on your list of distractions, and that can be turned off. Closing an app is a separate setting, off until you turn it on.',
     askHeavy: 'Will it slow my computer down?',
@@ -251,7 +251,7 @@ const I18N = {
     placeMatcha: 'Salón de té',
 
     privacyTitle: 'Lo que pasa en tu pantalla se queda ahí',
-    privacySub: 'No hay cuenta ni seguimiento. Las apps no se conectan a internet, salvo para una cosa de la extensión del navegador, si tú quieres: una clasificación con amigos, que envía un apodo, tu mascota y tus minutos por día.',
+    privacySub: 'No necesitas una cuenta y no hay seguimiento. Las apps no se conectan a internet, salvo para dos cosas de la extensión del navegador, si tú quieres: una clasificación con amigos, que envía un apodo, tu mascota y tus minutos por día, y una cuenta, que guarda tu correo y tu progreso.',
     seesTitle: 'Mira',
     seesOne: 'La app o pestaña que tienes delante',
     seesTwo: 'Si estás o te has ido',
@@ -285,7 +285,7 @@ const I18N = {
 
     faqTitle: 'Lo que se le pregunta a una mascota',
     askFree: '¿De verdad es gratis?',
-    tellFree: 'Sí. No hay versión de pago, ni anuncios, ni cuenta. El código es abierto, con licencia MIT.',
+    tellFree: 'Sí. No hay versión de pago, ni anuncios, y no necesitas una cuenta. El código es abierto, con licencia MIT.',
     askClose: '¿Me va a cerrar las apps?',
     tellClose: 'No. La app para ordenador puede apartar lo que esté en tu lista de distracciones, y eso se puede quitar. Cerrar una app es otro ajuste, apagado hasta que tú lo enciendas.',
     askHeavy: '¿Me va a ralentizar el ordenador?',
@@ -402,7 +402,7 @@ const I18N = {
     placeMatcha: '茶室',
 
     privacyTitle: '你屏幕上的事，只留在你这里',
-    privacySub: '没有账号，也没有跟踪。这些应用不联网，只有浏览器扩展里的一项功能例外，而且由你决定：好友排行榜，它会发送昵称、你的宠物和每天的分钟数。',
+    privacySub: '不需要账号，也没有跟踪。这些应用不联网，只有浏览器扩展里的两项功能例外，而且由你决定：好友排行榜，它会发送昵称、你的宠物和每天的分钟数；以及账号，它会保存你的邮箱和进度。',
     seesTitle: '它会看',
     seesOne: '你面前的应用或标签页',
     seesTwo: '你在不在电脑前',
@@ -553,7 +553,7 @@ const I18N = {
     placeMatcha: 'بيت الشاي',
 
     privacyTitle: 'ما يحدث على شاشتك يبقى عندك',
-    privacySub: 'لا حساب ولا تتبّع. لا تتصل التطبيقات بالإنترنت إلا لشيء واحد في إضافة المتصفح، إن أردت: لوحة ترتيب مع الأصدقاء، ترسل اسمًا مستعارًا ورفيقك ودقائقك في كل يوم.',
+    privacySub: 'لا تحتاج إلى حساب، ولا يوجد تتبّع. لا تتصل التطبيقات بالإنترنت إلا لشيئين في إضافة المتصفح، إن أردت: لوحة ترتيب مع الأصدقاء، ترسل اسمًا مستعارًا ورفيقك ودقائقك في كل يوم، وحساب يحفظ بريدك وتقدّمك.',
     seesTitle: 'ينظر إلى',
     seesOne: 'التطبيق أو اللسان الذي أمامك',
     seesTwo: 'هل أنت أمام الجهاز أم لا',
@@ -587,7 +587,7 @@ const I18N = {
 
     faqTitle: 'أسئلة تُطرح على رفيق',
     askFree: 'هل هو مجاني حقًا؟',
-    tellFree: 'نعم. لا نسخة مدفوعة ولا إعلانات ولا حساب. الشيفرة مفتوحة برخصة MIT.',
+    tellFree: 'نعم. لا نسخة مدفوعة ولا إعلانات، ولا تحتاج إلى حساب. الشيفرة مفتوحة برخصة MIT.',
     askClose: 'هل سيغلق تطبيقاتي؟',
     tellClose: 'لا. يمكن لتطبيق الحاسوب أن يبعد ما في قائمة مشتّتاتك، ويمكن إيقاف ذلك. أما إغلاق التطبيق فإعداد آخر، متوقف حتى تشغّله أنت.',
     askHeavy: 'هل سيبطئ حاسوبي؟',
@@ -704,7 +704,7 @@ const I18N = {
     placeMatcha: 'Salon de thé',
 
     privacyTitle: 'Ce qui se passe sur ton écran y reste',
-    privacySub: 'Il n’y a ni compte ni pistage. Les applis ne vont pas sur internet, sauf pour une chose de l’extension du navigateur, si tu le veux : un classement entre amis, qui envoie un pseudo, ton compagnon et tes minutes par jour.',
+    privacySub: 'Pas besoin de compte, et pas de pistage. Les applis ne vont pas sur internet, sauf pour deux choses de l’extension du navigateur, si tu le veux : un classement entre amis, qui envoie un pseudo, ton compagnon et tes minutes par jour, et un compte, qui garde ton e-mail et ta progression.',
     seesTitle: 'Il regarde',
     seesOne: 'L’appli ou l’onglet devant toi',
     seesTwo: 'Si tu es là ou non',
@@ -738,7 +738,7 @@ const I18N = {
 
     faqTitle: 'Ce qu’on demande à un compagnon',
     askFree: 'C’est vraiment gratuit ?',
-    tellFree: 'Oui. Pas de version payante, pas de publicité, pas de compte. Le code est ouvert, sous licence MIT.',
+    tellFree: 'Oui. Pas de version payante, pas de publicité, et pas besoin de compte. Le code est ouvert, sous licence MIT.',
     askClose: 'Va-t-il fermer mes applis ?',
     tellClose: 'Non. L’appli pour ordinateur peut écarter ce qui est sur ta liste de distractions, et cela se désactive. Fermer une appli est un autre réglage, éteint tant que tu ne l’allumes pas.',
     askHeavy: 'Va-t-il ralentir mon ordinateur ?',

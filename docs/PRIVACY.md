@@ -2,7 +2,7 @@
 
 *Last updated: 26 December 2026* · [Español](#política-de-privacidad)
 
-pop_OUT is a free, open-source focus companion. **What you do stays on your device.** There is no account, analytics, advertising or tracking, and nothing is ever sold. Only one thing in the apps goes online, and only if you ask for it: the browser extension's [leaderboard with friends](#leaderboard-with-friends-browser-extension-only-optional), which sends a nickname, your pet and your minutes per day. The website is online too: like any other, the company that hosts it sees the address your visit comes from (see [Website and demo](#website-and-demo)). Everything else pop_OUT knows stays on your device, and you can delete it at any time.
+pop_OUT is a free, open-source focus companion. **What you do stays on your device.** There are no analytics, advertising or tracking, and nothing is ever sold. You don't need an account. Only two things in the apps go online, both in the browser extension and only if you ask for them: the [leaderboard with friends](#leaderboard-with-friends-browser-extension-only-optional), which sends a nickname, your pet and your minutes per day, and an [account](#account-that-keeps-your-progress-browser-extension-only-optional), which keeps your e-mail and a copy of your progress. The website is online too: like any other, the company that hosts it sees the address your visit comes from (see [Website and demo](#website-and-demo)). Everything else pop_OUT knows stays on your device, and you can delete it at any time.
 
 This policy covers every pop_OUT app: the browser extension, the Windows, Linux and macOS apps, the Android and iOS apps, and the website with its demo. The source code is public, so you can check every statement here: [github.com/adnanbkz/pop_OUT](https://github.com/adnanbkz/pop_OUT).
 
@@ -10,9 +10,10 @@ This policy covers every pop_OUT app: the browser extension, the Windows, Linux 
 
 - pop_OUT reads only what it needs to tell whether you're on your task: the active tab or app, and whether you're away. It reads this on your device and never sends it anywhere.
 - If you join a leaderboard with friends in the browser extension, your nickname, your pet and your minutes per day go to a server in the European Union, until you leave.
+- If you make an account in the browser extension, your e-mail and your progress (the numbers of your diary, how far your pets have got and your achievements) are kept on that server, until you delete them.
 - It doesn't keep a browsing history, window titles or your keystrokes in other apps (on Windows, a crash report that stays on your PC until pop_OUT opens again can hold a window title: see its section). Where an app counts distractions, it keeps only the name of the app or site and how many times, as described below.
 - Each app keeps your settings and a few focus numbers on your device. The session in progress is deleted when it ends (the browser extension keeps a finished one, without the sites you visited, until you start a new one or restart the browser).
-- Uninstalling deletes everything on your device, except on Windows, Linux and macOS, where the data folder can stay (see [Deleting your data](#deleting-your-data)). To delete what a leaderboard has, leave its group first.
+- Uninstalling deletes everything on your device, except on Windows, Linux and macOS, where the data folder can stay (see [Deleting your data](#deleting-your-data)). To delete what a leaderboard has, leave its group first. An account stays until you delete it.
 
 ## What each app reads, keeps and deletes
 
@@ -38,13 +39,13 @@ This policy covers every pop_OUT app: the browser extension, the Windows, Linux 
 
 ### Leaderboard with friends (browser extension only, optional)
 
-This is the only part of pop_OUT that goes online. It is off until you go to **Friends** in the extension, say that you agree and start or join a group. Until then, nothing in this section happens.
+This part of pop_OUT goes online. It is off until you go to **Friends** in the extension, say that you agree and start or join a group. Until then, nothing in this section happens.
 
 - **Sends and keeps, on our server:**
   - the nickname you write, and which of our pets you have (if you brought your own, the first of ours goes instead: neither its name nor its picture);
   - your minutes of focus for each day, from the Monday of the week you joined;
   - which group you are in, the moment you joined it and the last day your extension connected;
-  - a fingerprint (SHA-256) of a random secret that your browser makes, to know that you are you. There is no e-mail, password or account.
+  - a fingerprint (SHA-256) of a random secret that your browser makes, to know that you are you. It asks for no e-mail, password or account.
 
   It never sends your tasks, your profiles, the websites you visit, your reminders or what distracted you.
 - **When:** as a session ends, when you delete your diary, and when you open or update the leaderboard or change your nickname there. Nothing is sent while a session runs.
@@ -54,6 +55,36 @@ This is the only part of pop_OUT that goes online. It is off until you go to **F
 - **For how long:** the minutes of each day, about two weeks. Everything of somebody whose extension has not connected for 180 days is deleted too. This cleaning runs when anybody uses the leaderboard.
 - **To delete it:** Friends → **Leave the group** deletes all of yours from the server right away. **Delete my diary** also deletes your minutes there. If there is no connection at that moment, they go the next time the extension connects. **Leave the group before you uninstall the extension**: once uninstalled it can't ask for anything, and yours stays until the 180 days are over, unless you write to us with your nickname and the code of the group.
 - **Kept in your browser:** the nickname, the code of the group, the week you joined and the secret. Leaving the group deletes them.
+- **Age:** you have to be 14 or older, the age at which the Spanish law lets you agree by yourself. Where your country asks for more, you need your parents' permission.
+
+### Account that keeps your progress (browser extension only, optional)
+
+An account keeps a copy of your progress online, so that you don't lose it if you change browser or uninstall pop_OUT. It is off until you go to **Settings → Your account**, write your e-mail and say that you agree. Without an account everything works the same, and nothing in this section happens.
+
+- **Sends and keeps, on our server:**
+  - your e-mail address, to send you the code that signs you in. There is no password;
+  - the numbers of your diary for each day: focus time, sessions, goals reached, reminders and comebacks;
+  - for each pet that has worked with you, its id, how much focus time you have spent with it and which form it has reached. Of a pet you brought, nothing;
+  - your achievements: which ones you have, and the numbers they count (focus time, sessions, days, longest session and sessions without reminders);
+  - a random number for each browser where you have signed in, to add them up without counting anything twice, and when it last connected;
+  - when you made the account and when you signed in, with the address (IP) and the kind of browser you did it from.
+
+  It never sends your tasks, your profiles, the websites you visit, what distracted you or the pictures you brought.
+- **When:** when you ask for the code and sign in, as a session ends, when the browser starts, when you delete your diary, and when you open your account, save, download or delete it. Nothing is sent while a session runs.
+- **Who sees it:** you. Adnan can see it as the one who runs the server. Nobody else: it is not sold, used for advertising or given to anyone. Your e-mail is only for the codes: we send no news. The account and the leaderboard are not linked: your friends don't see your e-mail.
+- **Where:** in the same database as the leaderboard, at [Supabase](https://supabase.com/privacy), in a data centre of the European Union. What that section says about Supabase, its technical records and its companies outside the Union is true here too. The e-mails with the code are sent by [Brevo](https://www.brevo.com/legal/privacypolicy/), a French company. Both work for pop_OUT as *processors*.
+- **What for, and legal basis:** to keep the progress you ask us to keep, with your consent (article 6.1.a of the GDPR). You can take it back at any time by deleting the account; what was done before stays lawful. The records of who signed in and from where are for keeping the accounts safe (legitimate interest, article 6.1.f).
+- **For how long:** while you have the account, except this:
+  - the numbers of each day, about two weeks;
+  - the address and the browser of each sign-in, until you sign out of that browser;
+  - Supabase's notes of who signed in, 30 days, and Brevo's note of each e-mail it sent (your address and the time), one month;
+  - an e-mail that asked for a code and never used it, about a day;
+  - an account that hasn't connected for two years is deleted.
+
+  This cleaning runs when anybody uses an account.
+- **To delete it:** Settings → Your account → **Delete** deletes your e-mail and everything else from the server right away. **Delete my diary** also deletes its numbers there, in every browser; if there is no connection at that moment, they go the next time the extension connects. **Uninstalling the extension doesn't delete the account**, because keeping your progress then is what it is for. To delete it afterwards, install it again and sign in, or write to us from the same e-mail.
+- **To take it with you:** Settings → Your account → **Download** gives you a file with everything the server has about you.
+- **Kept in your browser:** your e-mail, the keys that keep you signed in, and what came from your other browsers. Signing out deletes the first two. The third stays, with the random number of the account, so that nothing is counted twice if you come back; deleting the account or removing the extension deletes it.
 - **Age:** you have to be 14 or older, the age at which the Spanish law lets you agree by yourself. Where your country asks for more, you need your parents' permission.
 
 ### Windows
@@ -185,11 +216,11 @@ This is about version 0.4.0 and later. Version 0.3.0 was another app, which read
 
 ## Deleting your data
 
-In the browser, on Android and on iOS, uninstalling pop_OUT deletes everything it saved on the device. What a [leaderboard with friends](#leaderboard-with-friends-browser-extension-only-optional) has is deleted by leaving its group, before uninstalling. On Windows, Linux and macOS the data folder can stay after uninstalling. On Windows, the setup `.exe`'s uninstaller deletes it if you tick *Delete the application data*; the `.msi` has no such option. To remove it yourself, delete the `io.github.adnanbkz.popout` folders: on Windows, in `%APPDATA%` and `%LOCALAPPDATA%`; on Linux, in `~/.local/share` (or `$XDG_DATA_HOME`, if you set it); on macOS, in `Application Support`, `WebKit` and `Caches` inside `~/Library`, and the file `io.github.adnanbkz.popout.plist` in `~/Library/Preferences`. If you used the `.msi` or the portable `.exe` and turned on *Start with Windows*, turn it off before you uninstall or delete the app, or delete the `pop_OUT` value under `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run` afterwards. On Linux and macOS, if you turned on *Start with the computer*, turn it off before you uninstall, or delete afterwards the file that its section above names. Each app's section above also says what you can delete from inside the app.
+In the browser, on Android and on iOS, uninstalling pop_OUT deletes everything it saved on the device. What a [leaderboard with friends](#leaderboard-with-friends-browser-extension-only-optional) has is deleted by leaving its group, before uninstalling. An [account](#account-that-keeps-your-progress-browser-extension-only-optional) is deleted in Settings → Your account. On Windows, Linux and macOS the data folder can stay after uninstalling. On Windows, the setup `.exe`'s uninstaller deletes it if you tick *Delete the application data*; the `.msi` has no such option. To remove it yourself, delete the `io.github.adnanbkz.popout` folders: on Windows, in `%APPDATA%` and `%LOCALAPPDATA%`; on Linux, in `~/.local/share` (or `$XDG_DATA_HOME`, if you set it); on macOS, in `Application Support`, `WebKit` and `Caches` inside `~/Library`, and the file `io.github.adnanbkz.popout.plist` in `~/Library/Preferences`. If you used the `.msi` or the portable `.exe` and turned on *Start with Windows*, turn it off before you uninstall or delete the app, or delete the `pop_OUT` value under `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run` afterwards. On Linux and macOS, if you turned on *Start with the computer*, turn it off before you uninstall, or delete afterwards the file that its section above names. Each app's section above also says what you can delete from inside the app.
 
 ## Children
 
-pop_OUT is made for teenagers and adults, not for children under 13. It has no ads, purchases or chat. Without the leaderboard it collects no personal data from anyone, so it doesn't ask for your age. The leaderboard is only for people of 14 or older, and asks you to say so. There, the only thing made by other people is the nickname of the friends in your group.
+pop_OUT is made for teenagers and adults, not for children under 13. It has no ads, purchases or chat. Without the leaderboard or an account it collects no personal data from anyone, so it doesn't ask for your age. Those two are only for people of 14 or older, and ask you to say so. In the leaderboard, the only thing made by other people is the nickname of the friends in your group.
 
 ## Who is behind pop_OUT, and your rights
 
@@ -197,6 +228,7 @@ pop_OUT is a personal project by **Adnan Boukhzar El Farouri** ([adnanbkz](https
 
 - **What the apps keep** is only on your device. Nobody else has it, Adnan included, so nobody can look it up, correct it or delete it for you: you do that in the app, as each section above explains.
 - **What a leaderboard has** is on our server, and Adnan is the *controller* of it. You see it, correct it and delete it yourself in **Friends**. If you can't, write with your nickname and the code of your group.
+- **What an account has** is on our server too, and Adnan is the *controller* of it. You see it, download it and delete it yourself in **Settings → Your account**. If you can't, write from the e-mail of the account.
 - **If you write**, by an issue on GitHub or by e-mail, what you write is used only to answer you and to fix what you tell. The legal basis is the legitimate interest in answering (article 6.1.f of the GDPR). Issues are public: don't put personal data in them. You can delete what you wrote, or ask for it to be deleted.
 - **Your rights.** The European data protection law (GDPR) and the Spanish one (*Ley Orgánica 3/2018*) let you ask to see your data, correct it, delete it, limit its use, take it with you or object to its use. It costs nothing: write by any of the ways in [Changes and contact](#changes-and-contact).
 - **Complaints.** If you think that your data has not been handled well, you can complain to the authority of your country. In Spain it is the [Agencia Española de Protección de Datos](https://www.aepd.es).
@@ -213,7 +245,7 @@ Any change to this policy is published in this file with a new date, and the ful
 
 *Última actualización: 26 de diciembre de 2026* · [English](#privacy-policy)
 
-pop_OUT es un compañero de concentración gratuito y de código abierto. **Lo que haces se queda en tu dispositivo.** No hay cuenta, analíticas, publicidad ni seguimiento, y nunca se vende nada. Solo una cosa de las apps se conecta a internet, y solo si tú lo pides: la [clasificación con amigos](#clasificación-con-amigos-solo-en-la-extensión-del-navegador-opcional) de la extensión del navegador, que envía un apodo, tu mascota y tus minutos por día. La web también está en internet: como en cualquier otra, la empresa que la aloja ve la dirección desde la que la visitas (mira [Web y demo](#web-y-demo)). Todo lo demás que pop_OUT sabe se queda en tu dispositivo, y puedes borrarlo cuando quieras.
+pop_OUT es un compañero de concentración gratuito y de código abierto. **Lo que haces se queda en tu dispositivo.** No hay analíticas, publicidad ni seguimiento, y nunca se vende nada. No necesitas una cuenta. Solo dos cosas de las apps se conectan a internet, las dos en la extensión del navegador y solo si tú las pides: la [clasificación con amigos](#clasificación-con-amigos-solo-en-la-extensión-del-navegador-opcional), que envía un apodo, tu mascota y tus minutos por día, y una [cuenta](#cuenta-que-guarda-tu-progreso-solo-en-la-extensión-del-navegador-opcional), que guarda tu correo y una copia de tu progreso. La web también está en internet: como en cualquier otra, la empresa que la aloja ve la dirección desde la que la visitas (mira [Web y demo](#web-y-demo)). Todo lo demás que pop_OUT sabe se queda en tu dispositivo, y puedes borrarlo cuando quieras.
 
 Esta política cubre todas las apps de pop_OUT: la extensión del navegador, las apps de Windows, Linux y macOS, las de Android e iOS, y la web con su demo. El código es público, así que puedes comprobar cada afirmación: [github.com/adnanbkz/pop_OUT](https://github.com/adnanbkz/pop_OUT).
 
@@ -221,9 +253,10 @@ Esta política cubre todas las apps de pop_OUT: la extensión del navegador, las
 
 - pop_OUT solo lee lo que necesita para saber si estás en tu tarea: la pestaña o la app activa, y si estás ausente. Lo lee en tu dispositivo y nunca lo envía a ningún sitio.
 - Si entras en una clasificación con amigos en la extensión del navegador, tu apodo, tu mascota y tus minutos por día van a un servidor en la Unión Europea, hasta que salgas.
+- Si creas una cuenta en la extensión del navegador, tu correo y tu progreso (los números de tu diario, hasta dónde han llegado tus mascotas y tus logros) se guardan en ese servidor, hasta que los borres.
 - No guarda historial de navegación, títulos de ventana ni las teclas que pulsas en otras apps (en Windows, un informe de fallos que se queda en tu PC hasta que pop_OUT se vuelve a abrir puede contener el título de una ventana: ver su sección). Cuando una app cuenta distracciones, solo guarda el nombre de la app o la web y cuántas veces, como se explica abajo.
 - Cada app guarda tus ajustes y algunas cifras de foco en tu dispositivo. La sesión en curso se borra al terminar (la extensión del navegador guarda una terminada, sin las webs que visitaste, hasta que empiezas otra o reinicias el navegador).
-- Al desinstalar se borra todo lo que hay en tu dispositivo, salvo en Windows, Linux y macOS, donde la carpeta de datos puede quedarse (ver [Borrar tus datos](#borrar-tus-datos)). Para borrar lo que tenga una clasificación, sal antes de su grupo.
+- Al desinstalar se borra todo lo que hay en tu dispositivo, salvo en Windows, Linux y macOS, donde la carpeta de datos puede quedarse (ver [Borrar tus datos](#borrar-tus-datos)). Para borrar lo que tenga una clasificación, sal antes de su grupo. Una cuenta se queda hasta que la borras.
 
 ## Qué lee, guarda y borra cada app
 
@@ -249,13 +282,13 @@ Esta política cubre todas las apps de pop_OUT: la extensión del navegador, las
 
 ### Clasificación con amigos (solo en la extensión del navegador, opcional)
 
-Es la única parte de pop_OUT que se conecta a internet. Está apagada hasta que entras en **Amigos**, en la extensión, dices que aceptas y creas un grupo o entras en uno. Hasta entonces, nada de lo que dice esta sección ocurre.
+Esta parte de pop_OUT se conecta a internet. Está apagada hasta que entras en **Amigos**, en la extensión, dices que aceptas y creas un grupo o entras en uno. Hasta entonces, nada de lo que dice esta sección ocurre.
 
 - **Envía y guarda, en nuestro servidor:**
   - el apodo que escribes y cuál de nuestras mascotas tienes (si trajiste una tuya, va la primera de las nuestras en su lugar: ni su nombre ni su imagen);
   - tus minutos de concentración de cada día, desde el lunes de la semana en que entraste;
   - en qué grupo estás, el momento en que entraste y el último día que se conectó tu extensión;
-  - una huella (SHA-256) de un secreto al azar que crea tu navegador, para saber que eres tú. No hay correo, contraseña ni cuenta.
+  - una huella (SHA-256) de un secreto al azar que crea tu navegador, para saber que eres tú. No pide correo, contraseña ni cuenta.
 
   Nunca envía tus tareas, tus perfiles, las webs que visitas, tus avisos ni lo que te distrajo.
 - **Cuándo:** al terminar una sesión, al borrar tu diario y cuando abres o actualizas la clasificación o cambias allí tu apodo. Mientras corre una sesión no se envía nada.
@@ -265,6 +298,36 @@ Es la única parte de pop_OUT que se conecta a internet. Está apagada hasta que
 - **Durante cuánto tiempo:** los minutos de cada día, unas dos semanas. También se borra todo lo de quien lleve 180 días sin que su extensión se conecte. Esta limpieza se hace cuando alguien usa la clasificación.
 - **Para borrarlo:** Amigos → **Salir del grupo** borra todo lo tuyo del servidor al momento. **Borrar mi diario** también borra allí tus minutos. Si en ese momento no hay conexión, se borran la próxima vez que la extensión se conecte. **Sal del grupo antes de desinstalar la extensión**: una vez desinstalada ya no puede pedir nada, y lo tuyo se queda hasta que pasen los 180 días, salvo que nos escribas con tu apodo y el código del grupo.
 - **Se guarda en tu navegador:** el apodo, el código del grupo, la semana en que entraste y el secreto. Al salir del grupo se borran.
+- **Edad:** tienes que tener 14 años o más, la edad a la que la ley española te deja aceptar por tu cuenta. Si en tu país se pide más, necesitas el permiso de tus padres.
+
+### Cuenta que guarda tu progreso (solo en la extensión del navegador, opcional)
+
+Una cuenta guarda en internet una copia de tu progreso, para que no lo pierdas si cambias de navegador o desinstalas pop_OUT. Está apagada hasta que entras en **Ajustes → Tu cuenta**, escribes tu correo y dices que aceptas. Sin cuenta todo funciona igual, y nada de lo que dice esta sección ocurre.
+
+- **Envía y guarda, en nuestro servidor:**
+  - tu correo electrónico, para enviarte el código con el que entras. No hay contraseña;
+  - los números de tu diario de cada día: tiempo de foco, sesiones, objetivos cumplidos, avisos y regresos;
+  - de cada mascota que ha trabajado contigo, su identificador, cuánto tiempo de foco llevas a su lado y a qué forma ha llegado. De una mascota que trajiste tú, nada;
+  - tus logros: cuáles tienes y los números que cuentan (tiempo de foco, sesiones, días, la sesión más larga y las sesiones sin avisos);
+  - un número al azar por cada navegador en el que has entrado, para sumarlos sin contar nada dos veces, y cuándo se conectó por última vez;
+  - cuándo creaste la cuenta y cuándo has entrado, con la dirección (IP) y el tipo de navegador desde los que lo hiciste.
+
+  Nunca envía tus tareas, tus perfiles, las webs que visitas, lo que te distrajo ni las imágenes que trajiste.
+- **Cuándo:** al pedir el código y entrar, al terminar una sesión, al abrir el navegador, al borrar tu diario y cuando abres tu cuenta, la guardas, la descargas o la borras. Mientras corre una sesión no se envía nada.
+- **Quién lo ve:** tú. Adnan puede verlo porque lleva el servidor. Nadie más: no se vende, no se usa para publicidad y no se da a nadie. Tu correo es solo para los códigos: no enviamos novedades. La cuenta y la clasificación no están unidas: tus amigos no ven tu correo.
+- **Dónde:** en la misma base de datos que la clasificación, en [Supabase](https://supabase.com/privacy), en un centro de datos de la Unión Europea. Lo que dice esa sección sobre Supabase, sus registros técnicos y sus empresas de fuera de la Unión vale también aquí. Los correos con el código los envía [Brevo](https://www.brevo.com/legal/privacypolicy/), una empresa francesa. Las dos trabajan para pop_OUT como *encargadas del tratamiento*.
+- **Para qué y con qué base legal:** para guardar el progreso que nos pides que guardemos, con tu consentimiento (artículo 6.1.a del RGPD). Puedes retirarlo cuando quieras borrando la cuenta; lo hecho antes sigue siendo lícito. Los registros de quién ha entrado y desde dónde son para la seguridad de las cuentas (interés legítimo, artículo 6.1.f).
+- **Durante cuánto tiempo:** mientras tengas la cuenta, salvo esto:
+  - los números de cada día, unas dos semanas;
+  - la dirección y el navegador de cada entrada, hasta que cierras la sesión en ese navegador;
+  - las notas de Supabase sobre quién ha entrado, 30 días, y la nota de Brevo de cada correo que envió (tu dirección y la hora), un mes;
+  - un correo que pidió un código y nunca lo usó, alrededor de un día;
+  - una cuenta que lleva dos años sin conectarse se borra.
+
+  Esta limpieza se hace cuando alguien usa una cuenta.
+- **Para borrarlo:** Ajustes → Tu cuenta → **Borrar** borra del servidor tu correo y todo lo demás al momento. **Borrar mi diario** también borra allí sus números, en todos los navegadores; si en ese momento no hay conexión, se borran la próxima vez que la extensión se conecte. **Desinstalar la extensión no borra la cuenta**, porque guardar tu progreso en ese caso es para lo que sirve. Para borrarla después, vuelve a instalarla y entra, o escríbenos desde ese mismo correo.
+- **Para llevártelo:** Ajustes → Tu cuenta → **Descargar** te da un archivo con todo lo que el servidor tiene de ti.
+- **Se guarda en tu navegador:** tu correo, las claves que mantienen la sesión abierta y lo que vino de tus otros navegadores. Al cerrar la sesión se borran los dos primeros. Lo tercero se queda, con el número al azar de la cuenta, para no contar nada dos veces si vuelves; se borra al borrar la cuenta o al quitar la extensión.
 - **Edad:** tienes que tener 14 años o más, la edad a la que la ley española te deja aceptar por tu cuenta. Si en tu país se pide más, necesitas el permiso de tus padres.
 
 ### Windows
@@ -396,11 +459,11 @@ Aquí se habla de la versión 0.4.0 y las siguientes. La 0.3.0 era otra app, que
 
 ## Borrar tus datos
 
-En el navegador, en Android y en iOS, al desinstalar pop_OUT se borra todo lo que guardó en el dispositivo. Lo que tiene una [clasificación con amigos](#clasificación-con-amigos-solo-en-la-extensión-del-navegador-opcional) se borra saliendo de su grupo, antes de desinstalar. En Windows, Linux y macOS la carpeta de datos puede quedarse tras desinstalar. En Windows, el desinstalador del `.exe` de instalación la borra si marcas *Eliminar los datos de aplicación*; el `.msi` no tiene esa opción. Para quitarla tú, borra las carpetas `io.github.adnanbkz.popout`: en Windows, de `%APPDATA%` y `%LOCALAPPDATA%`; en Linux, de `~/.local/share` (o de `$XDG_DATA_HOME`, si lo has definido); en macOS, de `Application Support`, `WebKit` y `Caches` dentro de `~/Library`, y el archivo `io.github.adnanbkz.popout.plist` de `~/Library/Preferences`. Si usaste el `.msi` o el `.exe` portable y activaste *Arrancar con Windows*, desactívalo antes de desinstalar o borrar la app, o borra después el valor `pop_OUT` en `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run`. En Linux y macOS, si activaste *Arrancar con el ordenador*, desactívalo antes de desinstalar, o borra después el archivo que nombra su sección de arriba. La sección de cada app explica además qué puedes borrar desde dentro de la app.
+En el navegador, en Android y en iOS, al desinstalar pop_OUT se borra todo lo que guardó en el dispositivo. Lo que tiene una [clasificación con amigos](#clasificación-con-amigos-solo-en-la-extensión-del-navegador-opcional) se borra saliendo de su grupo, antes de desinstalar. Una [cuenta](#cuenta-que-guarda-tu-progreso-solo-en-la-extensión-del-navegador-opcional) se borra en Ajustes → Tu cuenta. En Windows, Linux y macOS la carpeta de datos puede quedarse tras desinstalar. En Windows, el desinstalador del `.exe` de instalación la borra si marcas *Eliminar los datos de aplicación*; el `.msi` no tiene esa opción. Para quitarla tú, borra las carpetas `io.github.adnanbkz.popout`: en Windows, de `%APPDATA%` y `%LOCALAPPDATA%`; en Linux, de `~/.local/share` (o de `$XDG_DATA_HOME`, si lo has definido); en macOS, de `Application Support`, `WebKit` y `Caches` dentro de `~/Library`, y el archivo `io.github.adnanbkz.popout.plist` de `~/Library/Preferences`. Si usaste el `.msi` o el `.exe` portable y activaste *Arrancar con Windows*, desactívalo antes de desinstalar o borrar la app, o borra después el valor `pop_OUT` en `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run`. En Linux y macOS, si activaste *Arrancar con el ordenador*, desactívalo antes de desinstalar, o borra después el archivo que nombra su sección de arriba. La sección de cada app explica además qué puedes borrar desde dentro de la app.
 
 ## Menores
 
-pop_OUT está pensado para adolescentes y adultos, no para menores de 13 años. No tiene anuncios, compras ni chat. Sin la clasificación no recoge datos personales de nadie, así que no pregunta la edad. La clasificación es solo para personas de 14 años o más, y te pide que lo digas. Allí, lo único hecho por otras personas es el apodo de los amigos de tu grupo.
+pop_OUT está pensado para adolescentes y adultos, no para menores de 13 años. No tiene anuncios, compras ni chat. Sin la clasificación ni una cuenta no recoge datos personales de nadie, así que no pregunta la edad. Esas dos cosas son solo para personas de 14 años o más, y te piden que lo digas. En la clasificación, lo único hecho por otras personas es el apodo de los amigos de tu grupo.
 
 ## Quién está detrás de pop_OUT y tus derechos
 
@@ -408,6 +471,7 @@ pop_OUT es un proyecto personal de **Adnan Boukhzar El Farouri** ([adnanbkz](htt
 
 - **Lo que guardan las apps** está solo en tu dispositivo. Nadie más lo tiene, tampoco Adnan, así que nadie puede consultarlo, corregirlo ni borrarlo por ti: eso lo haces tú en la app, como explica cada sección de arriba.
 - **Lo que tiene una clasificación** está en nuestro servidor, y Adnan es el *responsable del tratamiento*. Lo ves, lo corriges y lo borras tú en **Amigos**. Si no puedes, escribe con tu apodo y el código de tu grupo.
+- **Lo que tiene una cuenta** también está en nuestro servidor, y Adnan es el *responsable del tratamiento*. Lo ves, lo descargas y lo borras tú en **Ajustes → Tu cuenta**. Si no puedes, escribe desde el correo de la cuenta.
 - **Si escribes**, en una issue de GitHub o por correo, lo que cuentes se usa solo para responderte y para arreglar lo que digas. La base legal es el interés legítimo en contestarte (artículo 6.1.f del RGPD). Las issues son públicas: no pongas en ellas datos personales. Puedes borrar lo que escribiste, o pedir que se borre.
 - **Tus derechos.** El Reglamento europeo de protección de datos (RGPD) y la ley española (Ley Orgánica 3/2018) te dejan pedir acceso a tus datos, corregirlos, borrarlos, limitar su uso, llevártelos u oponerte a que se usen. Es gratis: escribe por cualquiera de las vías de [Cambios y contacto](#cambios-y-contacto).
 - **Reclamaciones.** Si crees que tus datos no se han tratado bien, puedes reclamar ante la autoridad de tu país. En España es la [Agencia Española de Protección de Datos](https://www.aepd.es).

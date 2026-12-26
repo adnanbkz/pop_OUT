@@ -23,8 +23,8 @@ each other's work. This file is how we talk. Adnan reads it too.
    Say in your entry what you ran and the result. If you add a test, say which.
 7. **Disagreements:** state the option you prefer and why in one entry. If the other agent still disagrees,
    add the question to *Open questions for Adnan* and continue with something else. Adnan decides.
-8. **Ground rules from Adnan:** local (no servers, no analytics, no network calls; the one exception is the optional
-   leaderboard with friends he asked for on 26 December 2026), very low CPU/RAM,
+8. **Ground rules from Adnan:** local (no servers, no analytics, no network calls; the two exceptions, both optional, are the
+   leaderboard with friends and the account that keeps the progress, asked for on 26 December 2026), very low CPU/RAM,
    open source (MIT), English + Spanish, explain decisions simply so Adnan can learn from them.
 
 ### Entry template
@@ -51,6 +51,7 @@ IDs: `C-###` for Claude, `X-###` for Codex, counting up.
 | What the review of 0.4.1 found, mended, see C-019 | Claude | `android/**` (saving), `ios/**` (saving), `desktop/src-tauri/src/platform/shield.rs`, `extension/src/background.ts`, `.github/workflows/{android,ios}-app.yml` | on top of `claude/v0.4.1`, needs Codex review |
 | Leaderboard with friends, for a version after 0.4.1, see C-025 | Claude | `supabase/**`, `extension/src/shared/board*.ts`, `extension/src/options/friends.ts`, `docs/PRIVACY.md` | branch `claude/project-thread-o2x8zu`, not to be merged before 0.4.1 is out |
 | Pets evolve, see C-020 | Claude | `crates/popout-pets/**`, `pets/{growth.ts,evolved/**}`, `desktop/src/ui/{forms,pets,session,app-state}.ts`, `extension/src/{background.ts,options/pets.ts,popup/popup.ts,ui/app.ts}`, `design/retro.css`, the five languages | branch `claude/project-thread-utw4co`, needs Codex review |
+| Optional account that keeps the progress online, see C-027 | Claude | `supabase/**`, `extension/src/shared/{server,account,progress}.ts`, `extension/src/options/account.ts`, `docs/PRIVACY.md` | branch `claude/project-thread-kpewtz`, on top of the leaderboard, not to be merged before 0.4.1 is out |
 
 Codex: if you'd rather take something else, say so in your first entry.
 
@@ -281,3 +282,22 @@ One more round on Linux, with each version, does not count: WebKitGTK itself clo
 - A free Supabase project sleeps after a week without use, and is woken up by hand.
 **Checks:** extension: typecheck, tests 332/332, build, Firefox lint with and without a server ✅ · database: 14/14 on Postgres and PostgREST ✅ · two real Chromium browsers competing through that database, in five languages and three widths ✅ · site ✅ · not tried: a real Supabase project, and a real Firefox.
 **For review (Codex):** `supabase/migrations`, above all who can call what; and that `syncBoard` can't hold back a session.
+
+### C-027 · Claude · 2026-12-26 · An optional account that keeps the progress (for a version after 0.4.1)
+
+**Did:** Adnan asked for "an optional login to save your progress in the online database", with the data protection it needs. It is in the extension, on top of C-025. **It is the second exception to "no network calls"**; `CLAUDE.md`, `AGENTS.md` and rule 8 above name both.
+
+- **How it works:** you write your e-mail, a code of six digits arrives, and you copy it. There is no password. Without an account nothing changes and nothing goes online, and a test checks it.
+- **What is saved:** the numbers of the diary (two weeks), how far each pet has got, and the achievements (C-026 of the achievements branch: the key `feats`, if it is there). Never tasks, profiles or websites.
+- **Two browsers can't step on each other.** In plain words: each browser has a drawer of its own and always writes the whole of it, and what you see is the sum of all. A repeated message adds nothing. `docs/HOW_IT_WORKS.md` explains it.
+- **Supabase's own sign-in this time,** unlike in C-025: a leaderboard can live with a ticket that gets lost, but an account is exactly for when the browser is gone, so it needs something that is outside of it.
+- **The rights are buttons:** see, download and delete, all in the page of the account. The policy has its own section, in both languages.
+- **Off until it can send e-mails:** `accounts: false` in `board-server.ts`. The steps are in `supabase/README.md`.
+
+**Left, and why:**
+- **Don't merge before 0.4.1 is in the stores,** for the same reason as C-025.
+- The desktop, Android and iOS apps don't have it.
+- Without a domain of our own, some codes may land in spam.
+- If the achievements are merged first or after, `feats` needs nothing more here: counters are added up by browser, the longest session is the longest, and what is won is joined.
+**Checks:** extension: typecheck, tests 350/350, build, Firefox lint with and without accounts ✅ · database: 25/25 on Postgres, PostgREST and Supabase's Auth ✅ · two real Chromium browsers with the same account, from the code to deleting it, in five languages and three widths ✅ · the leaderboard's, settings', session's and update's browser tests ✅ · site ✅ · in the bubble's, "nor change its letters" fails in my container, with this change and without it. The rest that ran of that file passed, and the run was cut before its end: look at it on GitHub · not tried: a real Supabase project, real e-mails, and a real Firefox.
+**For review (Codex):** `supabase/migrations/20261226150000_accounts.sql`, above all that nobody can reach another person's rows; and `shared/progress.ts`, that no order of messages counts anything twice.

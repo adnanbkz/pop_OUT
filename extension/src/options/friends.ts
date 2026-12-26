@@ -1,8 +1,9 @@
 // The leaderboard with friends: how to join, who is first, and how to leave. What goes out, and when,
 // is in shared/board.ts.
 import { askFirst, button, h, icon, iconButton, show } from '../../../desktop/src/ui/dom.ts';
-import { A_CODE, askBrowser, enter, GONE, leaveBoard, membership, NAME_LETTERS, showCode, syncBoard, takeOut, type Board, type Membership, type Player, type Trouble } from '../shared/board';
+import { A_CODE, enter, GONE, leaveBoard, membership, NAME_LETTERS, showCode, syncBoard, takeOut, type Board, type Membership, type Player, type Trouble } from '../shared/board';
 import type { Key } from '../shared/i18n';
+import { askBrowser } from '../shared/server';
 import { getNote, setNote } from '../shared/storage';
 import { lang, minutes, tr } from '../ui/app';
 import { faceOf } from './pets';
@@ -94,7 +95,7 @@ function nameField(value: string, changed: (name: string) => void, beside: HTMLE
 
 function joining(draw: () => void): HTMLElement[] {
   const go = (code: string | null) => {
-    const allowed = askBrowser(); // before anything else: see board.ts
+    const allowed = askBrowser('board'); // before anything else: see server.ts
     void ask(draw, async () => {
       if (!(await allowed)) return 'refused';
       const wrong = await enter(typed.name.trim(), code);

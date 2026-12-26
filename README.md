@@ -6,8 +6,9 @@ You write down what you are going to do and a little pet keeps you company while
 The clock only moves while you are on the apps and sites that go with the task. Drift to something else and your pet
 pops out and asks: go back, five minutes more, or was it for the task after all? At the end it asks if you finished.
 
-- 🔒 **Local.** No account, no analytics. What you do stays on your device ([privacy policy](docs/PRIVACY.md)).
-- 🏆 **Compete with friends, if you want** (browser extension). Start a group, share its code and see who focuses the most each week. It is the only thing that goes online: a nickname, your pet and your minutes per day.
+- 🔒 **Local.** No analytics, and no account needed. What you do stays on your device ([privacy policy](docs/PRIVACY.md)).
+- 🏆 **Compete with friends, if you want** (browser extension). Start a group, share its code and see who focuses the most each week. It sends a nickname, your pet and your minutes per day.
+- ☁️ **Keep your progress, if you want** (browser extension). An optional account, with a code by e-mail and no password, keeps your diary's numbers, your pets and your achievements for when you change browser. The leaderboard and this are the only things that go online.
 - 🐹 **120 pets**, and Mofle, the one you start with. Six ways of talking, six places to live in, all drawn by code in this repository. You can also bring your own: pop_OUT writes the request for any image AI, you bring back the picture. The iOS app still has the first ten.
 - 📝 **Your day.** A short list of tasks, a diary of the week, and no scolding: stopping early is an answer too.
 - 🪶 **Light.** Nothing checks what you do in a loop: the system tells pop_OUT when something changes. There are two exceptions. Android has no such notice, so the app looks every few seconds, only during a session. And a Mac does not say when you touch the keyboard again without a permission to read all you type, which pop_OUT never asks for: while you are away it looks every half minute.
@@ -41,7 +42,7 @@ Get the files from the [latest release](https://github.com/adnanbkz/pop_OUT/rele
 | [`crates/`](crates) | The rules of a session and the pet drawings, in Rust | Used by the desktop app |
 | [`rules/`](rules/README.md) | The rules written as questions with their answers, so that every app gives the same ones | |
 | [`pets/`](docs/PET_FORMAT.md) | Recipes, drawings and words of the pets | |
-| [`supabase/`](supabase/README.md) | The database of the leaderboard with friends, and its tests | Used by the extension |
+| [`supabase/`](supabase/README.md) | The database of the leaderboard with friends and the accounts, and its tests | Used by the extension |
 | [`site/`](site/index.html), [`demo/`](demo/index.html) | Website and a demo you can play with, offline, no outside requests | Published from `main` |
 
 Open [demo/index.html](demo/index.html) in your browser to try pop_OUT without installing anything.

@@ -1,5 +1,6 @@
 // Shared data shapes. Everything here is stored only in the browser
-// (chrome.storage.local). Nothing here leaves the device; what the leaderboard sends is in board.ts.
+// (chrome.storage.local). Nothing here leaves the device; what the leaderboard and
+// the account send is in board.ts and progress.ts.
 import type { Pet } from '../../../pets/player.ts';
 
 /** English, Simplified Chinese, Spanish, Arabic (right to left), French: the same five as the other apps. */
@@ -179,7 +180,17 @@ export type Command =
   /** A profile was deleted: no task keeps its id, which holds its name. */
   | { type: 'forget-profile'; id: string }
   /** Days and finished tasks past their time go. Asked for when the popup opens. */
-  | { type: 'drop-old' };
+  | { type: 'drop-old' }
+  | AccountCommand;
+
+/** What the page of the account asks for. The answer says how it went (see account.ts). */
+export type AccountCommand =
+  | { type: 'account-code'; email: string }
+  | { type: 'account-enter'; email: string; code: string }
+  | { type: 'account-sync' }
+  | { type: 'account-export' }
+  | { type: 'account-leave' }
+  | { type: 'account-delete' };
 
 /** What a bubble sends: its answer, and which bubble it is. An old one is not listened to. */
 export type Answer = Command & { stamp?: string };

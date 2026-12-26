@@ -2,13 +2,14 @@
 // background for things. They only read and draw; the rules run in the background.
 import type { Growth } from '../../../pets/growth.ts';
 import { fitPixels } from '../../../desktop/src/shared/pixel.ts';
+import type { AccountReply } from '../shared/account';
 import { linesOf, pickLine, type Lines, type Pool } from '../shared/brain';
 import { minutesText, setPageLanguage, t, tf, type Key } from '../shared/i18n';
 import type { Totals } from '../shared/stats';
 import { getGrowth, getSession, getSettings, getTasks, getTotals, saveSettings } from '../shared/storage';
 import { placeOf } from '../shared/themes';
 import type { Task } from '../shared/today';
-import type { Command, Place, Session, Settings } from '../shared/types';
+import type { AccountCommand, Command, Place, Session, Settings } from '../shared/types';
 
 export const app = {
   settings: undefined as unknown as Settings,
@@ -69,7 +70,13 @@ export async function send(cmd: Command): Promise<boolean> {
   return reply?.ok === true;
 }
 
-export type View = 'pets' | 'profiles' | 'diary' | 'friends' | 'settings';
+/** The same for the account, whose answer says what went wrong. */
+export async function askAccount(cmd: AccountCommand): Promise<AccountReply> {
+  const reply = (await chrome.runtime.sendMessage(cmd).catch(() => undefined)) as AccountReply | undefined;
+  return reply ?? { trouble: 'offline' };
+}
+
+export type View = 'pets' | 'profiles' | 'diary' | 'friends' | 'settings' | 'account';
 
 /** Settings in a tab: the one already open, if there is one. */
 export async function openSettings(view: View): Promise<void> {

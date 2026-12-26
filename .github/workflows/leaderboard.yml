@@ -1,4 +1,4 @@
-name: Leaderboard
+name: Leaderboard and accounts
 
 on:
   push:
@@ -18,7 +18,7 @@ permissions:
 
 jobs:
   check:
-    name: Database, and two browsers that compete through it
+    name: Database, and two browsers that go through it
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services:
@@ -31,6 +31,7 @@ jobs:
     env:
       DATABASE_URL: postgres://postgres:only-for-this-test@127.0.0.1:5432/postgres
       POSTGREST: ${{ github.workspace }}/../postgrest
+      GOTRUE: ${{ github.workspace }}/../gotrue
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -45,10 +46,15 @@ jobs:
           curl -fsSL -o "$RUNNER_TEMP/postgrest.tar.xz" https://github.com/PostgREST/postgrest/releases/download/v13.0.7/postgrest-v13.0.7-linux-static-x86-64.tar.xz
           echo "4153f81ccc40e7b735edc89cd84b49da25ba27eb37d57c7f6a82c9005a0b762b  $RUNNER_TEMP/postgrest.tar.xz" | sha256sum --check
           tar -xJf "$RUNNER_TEMP/postgrest.tar.xz" -C "$(dirname "$POSTGREST")"
+      - name: Auth, Supabase's own sign-in
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/auth.tar.gz" https://github.com/supabase/auth/releases/download/v2.180.0/auth-v2.180.0-x86.tar.gz
+          echo "3fe064281f5cf7bda94251a3bd9e87a690d081381d9ea93b1491163735209e2e  $RUNNER_TEMP/auth.tar.gz" | sha256sum --check
+          mkdir "$GOTRUE" && tar -xzf "$RUNNER_TEMP/auth.tar.gz" -C "$GOTRUE"
       - run: node --test supabase/tests/*.test.mjs
       - run: npm ci
         working-directory: extension
       - run: npx playwright install --with-deps chromium
         working-directory: extension
-      - run: node --test e2e/friends.e2e.ts
+      - run: node --test --test-concurrency=1 e2e/friends.e2e.ts e2e/account.e2e.ts
         working-directory: extension
