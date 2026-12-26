@@ -165,7 +165,11 @@ class HistoryDeletionTest {
 
         AppRuntime.deletePreset(secret.id)
         assertFalse(isThere())
-        await("saved") { LocalStore(context).load().presets.none { it.id == secret.id } }
+        // Before the first save there is no file, and what is read then has no such profile either: wait for the
+        // summary too, which only a save after the end can have.
+        await("saved") {
+            LocalStore(context).load().let { disk -> disk.lastSessionSummary != null && disk.presets.none { it.id == secret.id } }
+        }
         val onDisk = LocalStore(context).load()
         assertEquals("the task and the summary are still there", listOf("Essay", "Essay"), listOf(onDisk.tasks.single().text, onDisk.lastSessionSummary?.task))
         assertFalse("Secret" in File(context.filesDir, "popout_state_v1.json").readText())
