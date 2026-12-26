@@ -1,0 +1,11 @@
+# The actions of the workflows are pinned by commit, so they don't move by themselves. Once a month this
+# opens one pull request with all the new versions, and CI says if something breaks.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ['*']

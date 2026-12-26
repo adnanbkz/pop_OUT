@@ -1,25 +1,7 @@
 name: Windows Desktop Build
 
+# ci.yml calls this one for every change that touches it (see .github/scripts/ci-areas.mjs).
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'desktop/**'
-      # The look, the pets and what they say are shared by the apps.
-      - 'design/**'
-      - 'pets/**'
-      # The rules, which the app uses as WebAssembly.
-      - 'crates/popout-wasm/**'
-      - '.github/workflows/windows-desktop.yml'
-  pull_request:
-    paths:
-      - 'desktop/**'
-      # The look, the pets and what they say are shared by the apps.
-      - 'design/**'
-      - 'pets/**'
-      # The rules, which the app uses as WebAssembly.
-      - 'crates/popout-wasm/**'
-      - '.github/workflows/windows-desktop.yml'
   workflow_dispatch:
   # The Release workflow calls this one to build the installers it attaches to a release.
   workflow_call:
@@ -29,11 +11,6 @@ permissions:
 
 # Release builds go through this workflow, so everything here is pinned: actions by commit SHA
 # (a tag like @v4 can be moved), the Rust version, and the crate versions (Cargo.lock + --locked).
-
-concurrency:
-  # github.workflow is the caller's name when Release calls this, so the two never cancel each other.
-  group: windows-desktop-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
 
 jobs:
   build-windows:

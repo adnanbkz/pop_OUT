@@ -5,26 +5,13 @@ name: Rules
 # checks the library and that saved file against the same shared cases (rules/cases), so a change of
 # rule never reaches an app untested. It only reads the repository.
 
+# ci.yml calls this one for every change that touches it (see .github/scripts/ci-areas.mjs).
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'crates/**'
-      - 'rules/**'
-      - '.github/workflows/rules.yml'
-  pull_request:
-    paths:
-      - 'crates/**'
-      - 'rules/**'
-      - '.github/workflows/rules.yml'
+  workflow_call:
   workflow_dispatch:
 
 permissions:
   contents: read
-
-concurrency:
-  group: rules-${{ github.ref }}
-  cancel-in-progress: true
 
 jobs:
   test:
