@@ -50,7 +50,7 @@ This part of pop_OUT goes online. It is off until you go to **Friends** in the e
   It never sends your tasks, your profiles, the websites you visit, your reminders or what distracted you.
 - **When:** as a session ends, when you delete your diary, and when you open or update the leaderboard or change your nickname there. Nothing is sent while a session runs.
 - **Who sees it:** the people of your group (20 at most) see your nickname, your pet and your minutes of this week and the last one. Whoever has the code of the group can join it, so give it only to your friends. Adnan can see it as the one who runs the server. Nobody else: it is not sold, used for advertising or given to anyone.
-- **Where:** in a database of [Supabase](https://supabase.com/privacy), which works for pop_OUT as a *processor*, in a data centre of the European Union. Like any server, it also sees the address (IP) you connect from, and keeps it in its technical records for about a day. Supabase has companies in Singapore and the United States; if one of them has to reach the data, to give support for example, it does so under the European Commission's standard contractual clauses.
+- **Where:** in a database of [Supabase](https://supabase.com/privacy), which works for pop_OUT as a *processor*, in a data centre of the European Union. Like any server, it also sees the address (IP) you connect from, and keeps it in its technical records. We can see them for about a day; Supabase may keep its own copy for longer, and at most a year after the project is closed. Supabase has companies in Singapore and the United States; if one of them has to reach the data, to give support for example, it does so under the European Commission's standard contractual clauses.
 - **What for, and legal basis:** to show the leaderboard you ask for, with your consent (article 6.1.a of the GDPR). You can take it back at any time by leaving the group; what was done before stays lawful. The technical records are for keeping the server safe (legitimate interest, article 6.1.f).
 - **For how long:** the minutes of each day, about two weeks. Everything of somebody whose extension has not connected for 180 days is deleted too. This cleaning runs when anybody uses the leaderboard.
 - **To delete it:** Friends → **Leave the group** deletes all of yours from the server right away. **Delete my diary** also deletes your minutes there. If there is no connection at that moment, they go the next time the extension connects. **Leave the group before you uninstall the extension**: once uninstalled it can't ask for anything, and yours stays until the 180 days are over, unless you write to us with your nickname and the code of the group.
@@ -77,7 +77,7 @@ An account keeps a copy of your progress online, so that you don't lose it if yo
 - **For how long:** while you have the account, except this:
   - the numbers of each day, about two weeks;
   - the address and the browser of each sign-in, until you sign out of that browser;
-  - Supabase's notes of who signed in, 30 days, and Brevo's note of each e-mail it sent (your address and the time), one month;
+  - the notes of who signed in that our database has, 30 days, and Brevo's note of each e-mail it sent (your address and the time), one month;
   - an e-mail that asked for a code and never used it, about a day;
   - an account that hasn't connected for two years is deleted.
 
@@ -293,7 +293,7 @@ Esta parte de pop_OUT se conecta a internet. Está apagada hasta que entras en *
   Nunca envía tus tareas, tus perfiles, las webs que visitas, tus avisos ni lo que te distrajo.
 - **Cuándo:** al terminar una sesión, al borrar tu diario y cuando abres o actualizas la clasificación o cambias allí tu apodo. Mientras corre una sesión no se envía nada.
 - **Quién lo ve:** la gente de tu grupo (20 como mucho) ve tu apodo, tu mascota y tus minutos de esta semana y de la pasada. Quien tenga el código del grupo puede entrar, así que dáselo solo a tus amigos. Adnan puede verlo porque lleva el servidor. Nadie más: no se vende, no se usa para publicidad y no se da a nadie.
-- **Dónde:** en una base de datos de [Supabase](https://supabase.com/privacy), que trabaja para pop_OUT como *encargado del tratamiento*, en un centro de datos de la Unión Europea. Como cualquier servidor, ve también la dirección (IP) desde la que te conectas y la guarda en sus registros técnicos alrededor de un día. Supabase tiene empresas en Singapur y en Estados Unidos; si alguna tiene que acceder a los datos, por ejemplo para dar soporte, lo hace con las cláusulas contractuales tipo de la Comisión Europea.
+- **Dónde:** en una base de datos de [Supabase](https://supabase.com/privacy), que trabaja para pop_OUT como *encargado del tratamiento*, en un centro de datos de la Unión Europea. Como cualquier servidor, ve también la dirección (IP) desde la que te conectas y la guarda en sus registros técnicos. Nosotros podemos verlos alrededor de un día; Supabase puede guardar su propia copia más tiempo, y como mucho un año después de cerrar el proyecto. Supabase tiene empresas en Singapur y en Estados Unidos; si alguna tiene que acceder a los datos, por ejemplo para dar soporte, lo hace con las cláusulas contractuales tipo de la Comisión Europea.
 - **Para qué y con qué base legal:** para enseñarte la clasificación que pides, con tu consentimiento (artículo 6.1.a del RGPD). Puedes retirarlo cuando quieras saliendo del grupo; lo hecho antes sigue siendo lícito. Los registros técnicos son para la seguridad del servidor (interés legítimo, artículo 6.1.f).
 - **Durante cuánto tiempo:** los minutos de cada día, unas dos semanas. También se borra todo lo de quien lleve 180 días sin que su extensión se conecte. Esta limpieza se hace cuando alguien usa la clasificación.
 - **Para borrarlo:** Amigos → **Salir del grupo** borra todo lo tuyo del servidor al momento. **Borrar mi diario** también borra allí tus minutos. Si en ese momento no hay conexión, se borran la próxima vez que la extensión se conecte. **Sal del grupo antes de desinstalar la extensión**: una vez desinstalada ya no puede pedir nada, y lo tuyo se queda hasta que pasen los 180 días, salvo que nos escribas con tu apodo y el código del grupo.
@@ -320,7 +320,7 @@ Una cuenta guarda en internet una copia de tu progreso, para que no lo pierdas s
 - **Durante cuánto tiempo:** mientras tengas la cuenta, salvo esto:
   - los números de cada día, unas dos semanas;
   - la dirección y el navegador de cada entrada, hasta que cierras la sesión en ese navegador;
-  - las notas de Supabase sobre quién ha entrado, 30 días, y la nota de Brevo de cada correo que envió (tu dirección y la hora), un mes;
+  - las notas sobre quién ha entrado que tiene nuestra base de datos, 30 días, y la nota de Brevo de cada correo que envió (tu dirección y la hora), un mes;
   - un correo que pidió un código y nunca lo usó, alrededor de un día;
   - una cuenta que lleva dos años sin conectarse se borra.
 

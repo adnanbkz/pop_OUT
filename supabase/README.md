@@ -37,6 +37,8 @@ After the steps above, in the same project. All of it is free and none of it ask
    each one looks only at that person's rows.
 2. **Who sends the e-mails.** Supabase's own post only writes to the members of the project. Make a free account in
    [Brevo](https://www.brevo.com) (French, 300 e-mails a day) with an address made for pop_OUT, and get an SMTP key.
+   - Its [terms](https://www.brevo.com/legal/termsofuse/) (1.3) are only for *professional activity*, not for consumers, and
+     Mailjet's say the same. Read them and decide if publishing pop_OUT is that for you, before you accept.
    - In Brevo, **Settings → Transactional emails → Retention rules**: keep the logs **1 month**, and never store the
      previews. The policy says so.
    - In Supabase, **Authentication → Emails → SMTP Settings**: host `smtp-relay.brevo.com`, port `587`, and the user and
@@ -68,7 +70,7 @@ After the steps above, in the same project. All of it is free and none of it ask
 - **Merge the policy with that version, not before.** The apps already published link to `docs/PRIVACY.md` in `main`.
 - **Data processing agreement.** The GDPR (article 28) asks for one with whoever keeps data for you. Supabase's is at
   <https://supabase.com/legal/customer-resources/data-processing-addendum>. With accounts, one with Brevo too: it is in
-  the terms you accept when you make the account; keep a copy of both.
+  the terms you accept when you make the account; keep a copy of both. Supabase's comes with its terms and needs no signature.
 - **Chrome Web Store → Privacy practices.** Tick *Personally identifiable information* (the nickname) and *User activity*
   (the minutes of focus), and the three statements about not selling and not using it for anything else. The answers
   about the permissions don't change. Say what it is for: "An optional leaderboard. Only if the person starts or joins
