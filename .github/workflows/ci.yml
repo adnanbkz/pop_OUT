@@ -1,0 +1,154 @@
+name: CI
+
+# The one door for every change: a pull request, or a merge to main. It looks at which files changed,
+# runs the checks of those parts, and ends in one job, "All checks passed". That job is the one to require
+# before merging (Settings → Rules): the others may be skipped, and GitHub would wait for them for ever.
+#
+# The checks live in the workflow of each part, which can also be run by hand from the Actions tab.
+# Which files belong to which part is in .github/scripts/ci-areas.mjs. It publishes nothing:
+# release.yml and publish-stores.yml do.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # A new push to a pull request stops the run before it. On main every merge has a run of its own: each
+  # checks only what that merge changed, so stopping one would leave something unchecked.
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    name: What changed
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      android: ${{ steps.areas.outputs.android }}
+      ios: ${{ steps.areas.outputs.ios }}
+      desktop: ${{ steps.areas.outputs.desktop }}
+      windows: ${{ steps.areas.outputs.windows }}
+      pets: ${{ steps.areas.outputs.pets }}
+      rules: ${{ steps.areas.outputs.rules }}
+      site: ${{ steps.areas.outputs.site }}
+    steps:
+      # The commit and the ones just before it, enough to compare a pull request with main.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Choose the checks
+        id: areas
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          case "$EVENT" in
+            # GitHub tries a pull request already merged with main, so the commit before is main.
+            pull_request) before=$(git rev-parse HEAD^1) ;;
+            push) before=$BEFORE; git fetch --quiet --depth=1 origin "$before" || before='' ;;
+            *) before='' ;;
+          esac
+          node .github/scripts/ci-areas.mjs "$before" HEAD | tee -a "$GITHUB_OUTPUT"
+
+  repository:
+    name: Versions, scripts and workflows
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Every app has the same version
+        run: node .github/scripts/check-versions.mjs
+      - name: The scripts of the pipeline
+        run: node --test .github/scripts/*.test.mjs
+      # Finds mistakes in the workflows before they fail on the day of a release.
+      - name: The workflows
+        env:
+          # Mistakes in their commands too, but not matters of taste.
+          SHELLCHECK_OPTS: --severity=warning
+        run: |
+          curl --proto '=https' --fail --silent --show-error --location --retry 3 --output "$RUNNER_TEMP/actionlint.tar.gz" \
+            https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz
+          echo "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  $RUNNER_TEMP/actionlint.tar.gz" | sha256sum --check --strict
+          tar -xzf "$RUNNER_TEMP/actionlint.tar.gz" -C "$RUNNER_TEMP" actionlint
+          "$RUNNER_TEMP/actionlint" -color
+
+  # Always: it is quick, and it is made with something of nearly every folder.
+  extension:
+    name: Extension
+    uses: ./.github/workflows/extension-checks.yml
+
+  android:
+    name: Android
+    needs: changes
+    if: needs.changes.outputs.android == 'true'
+    uses: ./.github/workflows/android-app.yml
+    # Empty in a pull request from a copy of the repository: the app is checked, and comes out unsigned.
+    secrets:
+      POPOUT_UPLOAD_KEYSTORE_BASE64: ${{ secrets.POPOUT_UPLOAD_KEYSTORE_BASE64 }}
+      POPOUT_UPLOAD_STORE_PASSWORD: ${{ secrets.POPOUT_UPLOAD_STORE_PASSWORD }}
+      POPOUT_UPLOAD_KEY_ALIAS: ${{ secrets.POPOUT_UPLOAD_KEY_ALIAS }}
+      POPOUT_UPLOAD_KEY_PASSWORD: ${{ secrets.POPOUT_UPLOAD_KEY_PASSWORD }}
+
+  ios:
+    name: iOS
+    needs: changes
+    if: needs.changes.outputs.ios == 'true'
+    uses: ./.github/workflows/ios-app.yml
+
+  desktop:
+    name: Desktop
+    needs: changes
+    if: needs.changes.outputs.desktop == 'true'
+    uses: ./.github/workflows/desktop-apps.yml
+
+  windows:
+    name: Windows
+    needs: changes
+    if: needs.changes.outputs.windows == 'true'
+    uses: ./.github/workflows/windows-desktop.yml
+
+  pets:
+    name: Pets
+    needs: changes
+    if: needs.changes.outputs.pets == 'true'
+    uses: ./.github/workflows/pets.yml
+
+  rules:
+    name: Rules
+    needs: changes
+    if: needs.changes.outputs.rules == 'true'
+    uses: ./.github/workflows/rules.yml
+
+  site:
+    name: Site
+    needs: changes
+    if: needs.changes.outputs.site == 'true'
+    uses: ./.github/workflows/site-checks.yml
+
+  passed:
+    name: All checks passed
+    needs: [changes, repository, extension, android, ios, desktop, windows, pets, rules, site]
+    # Always, also when one failed: a job that is skipped counts as good for GitHub.
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Nothing failed
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<<"$NEEDS"
+          # A part that didn't change is skipped, and that is fine.
+          jq -e 'all(.[]; .result == "success" or .result == "skipped")' <<<"$NEEDS" >/dev/null
