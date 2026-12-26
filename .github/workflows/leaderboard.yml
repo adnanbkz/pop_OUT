@@ -1,17 +1,9 @@
 name: Leaderboard
 
+# ci.yml calls this one for every change that touches it (see .github/scripts/ci-areas.mjs).
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'supabase/**'
-      - 'extension/**'
-      - '.github/workflows/leaderboard.yml'
-  pull_request:
-    paths:
-      - 'supabase/**'
-      - 'extension/**'
-      - '.github/workflows/leaderboard.yml'
+  workflow_call:
+  workflow_dispatch:
 
 permissions:
   contents: read

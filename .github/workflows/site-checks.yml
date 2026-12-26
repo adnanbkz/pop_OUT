@@ -10,54 +10,13 @@ name: Site checks
 #     phone sizes, no console errors, no external requests, accessibility, the Pages build and
 #     its links. Nothing here deploys or publishes; it only reads the repository.
 
+# ci.yml calls this one for every change that touches it (see .github/scripts/ci-areas.mjs).
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'site/**'
-      - 'demo/**'
-      - 'vercel.json'
-      - '.github/workflows/site-checks.yml'
-      - '.github/scripts/check-versions.mjs'
-      # The site carries copies of the pets, the look, the icons and the privacy policy (made by
-      # site/tests/sync.mjs), and its tests compare the Linux and macOS downloads with what the release builds.
-      - 'design/**'
-      - 'pets/**'
-      - 'desktop/src/shared/pixel.ts'
-      - 'docs/PRIVACY.md'
-      # The guide for drawing a pet: the site leads there, and says who can bring one.
-      - 'docs/PET_FORMAT.md'
-      - 'desktop/src-tauri/tauri.linux.conf.json'
-      - 'desktop/src-tauri/tauri.macos.conf.json'
-      - '.github/workflows/desktop-apps.yml'
-      - '.github/workflows/release.yml'
-  pull_request:
-    paths:
-      - 'site/**'
-      - 'demo/**'
-      - 'vercel.json'
-      - '.github/workflows/site-checks.yml'
-      - '.github/scripts/check-versions.mjs'
-      # The site carries copies of the pets, the look, the icons and the privacy policy (made by
-      # site/tests/sync.mjs), and its tests compare the Linux and macOS downloads with what the release builds.
-      - 'design/**'
-      - 'pets/**'
-      - 'desktop/src/shared/pixel.ts'
-      - 'docs/PRIVACY.md'
-      # The guide for drawing a pet: the site leads there, and says who can bring one.
-      - 'docs/PET_FORMAT.md'
-      - 'desktop/src-tauri/tauri.linux.conf.json'
-      - 'desktop/src-tauri/tauri.macos.conf.json'
-      - '.github/workflows/desktop-apps.yml'
-      - '.github/workflows/release.yml'
+  workflow_call:
   workflow_dispatch:
 
 permissions:
   contents: read
-
-concurrency:
-  group: site-checks-${{ github.ref }}
-  cancel-in-progress: true
 
 jobs:
   check:

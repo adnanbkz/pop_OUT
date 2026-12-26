@@ -140,7 +140,7 @@ test('Firefox: if the person takes the permission back, nothing is sent', async 
   // Leaving is how to delete what is there: it must not need the permission.
   allowed = false;
   const left: string[] = [];
-  globalThis.fetch = (async (url: string, request: RequestInit) => (left.push(`${url} ${request.body}`), { ok: true, json: async () => ({}) })) as typeof fetch;
+  globalThis.fetch = (async (url: string, request: RequestInit) => (left.push(`${url.replace(/^https?:\/\/[^/]+/, '')} ${request.body}`), { ok: true, json: async () => ({}) })) as typeof fetch;
   assert.equal(await leaveBoard(), null);
   assert.deepEqual(left, [`/rest/v1/rpc/board_leave {"p_secret":"${MEMBER.secret}"}`]);
   assert.equal(fake.store.board, undefined);

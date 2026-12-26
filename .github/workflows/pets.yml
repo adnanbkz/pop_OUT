@@ -4,28 +4,13 @@ name: Pets
 # fails if a picture in pets/atlas or pets/evolved is not exactly what the code draws, so nobody can slip in a
 # drawing of unknown origin or forget to rebuild them. It only reads the repository.
 
+# ci.yml calls this one for every change that touches it (see .github/scripts/ci-areas.mjs).
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'crates/**'
-      - 'pets/**'
-      - 'design/icon/**'
-      - '.github/workflows/pets.yml'
-  pull_request:
-    paths:
-      - 'crates/**'
-      - 'pets/**'
-      - 'design/icon/**'
-      - '.github/workflows/pets.yml'
+  workflow_call:
   workflow_dispatch:
 
 permissions:
   contents: read
-
-concurrency:
-  group: pets-${{ github.ref }}
-  cancel-in-progress: true
 
 jobs:
   draw:
