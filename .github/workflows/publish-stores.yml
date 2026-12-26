@@ -142,4 +142,7 @@ jobs:
           GOOGLE_PLAY_PACKAGE: io.github.adnanbkz.popout
           GOOGLE_PLAY_TRACK: ${{ vars.GOOGLE_PLAY_TRACK }}
           GOOGLE_PLAY_STATUS: ${{ vars.GOOGLE_PLAY_STATUS }}
-        run: VERSION="${GITHUB_REF_NAME#v}" node .github/scripts/publish-store.mjs google-play store/pop_OUT-android.aab
+        run: |
+          VERSION_CODE=$(sed -nE 's/^ *versionCode = ([0-9]+)$/\1/p' android/app/build.gradle.kts)
+          export VERSION_CODE VERSION="${GITHUB_REF_NAME#v}"
+          node .github/scripts/publish-store.mjs google-play store/pop_OUT-android.aab

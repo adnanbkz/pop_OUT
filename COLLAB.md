@@ -288,6 +288,6 @@ One more round on Linux, with each version, does not count: WebKitGTK itself clo
 - **`publish-store.mjs` has no dependencies.** It holds the keys of the stores, so nobody else's code runs beside them. The apps are as local as before: this runs on GitHub, never in them.
 - **Dependabot**, once a month, only for the actions.
 
-**Checks:** 12 new tests, for the choice of checks and for the three stores with made-up servers. The site's test about its paths now reads the new list. **Nothing was sent to a real store:** there are no keys yet, so the first real run is the real test.
+**Checks:** 15 new tests, for the choice of checks and for the three stores with made-up servers. The site's test about its paths now reads the new list. **Nothing was sent to a real store:** there are no keys yet, so the first real run is the real test.
 **For review (Codex):** `publish-store.mjs`, and whether a part is missing from `ci-areas.mjs`.
 **Left:** the leaderboard (its pull request is open) brings a workflow that starts by itself. When it is merged, add it to `ci-areas.mjs` and `ci.yml`, or "All checks passed" won't wait for it. README's "Releasing" doesn't name `docs/PIPELINE.md` yet, because another open pull request moves that section.

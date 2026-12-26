@@ -56,10 +56,19 @@ test('Chrome: it uploads, waits until Google has read the file, and publishes', 
 });
 
 test('Chrome: a version in review is left alone, and a file it rejects is never published', async () => {
-  const there = store([`GET ${item}:fetchStatus`, { submittedItemRevisionStatus: { distributionChannels: [{ crxVersion: '0.4.1' }] } }]);
+  const there = store([`GET ${item}:fetchStatus`, { submittedItemRevisionStatus: { distributionChannels: [{ crxVersion: '0.4.1' }], state: 'PENDING_REVIEW' } }]);
   assert.match(await chrome({ ...there, env: chromeEnv, files: [zip] }), /already/);
   const bad = store([`GET ${item}:fetchStatus`], [`POST /upload${item}:upload`, { uploadState: 'FAILED' }]);
   await assert.rejects(chrome({ ...bad, env: chromeEnv, files: [zip] }), /FAILED/);
+});
+
+test('Chrome: a version that was taken back is sent again, and a rejected one needs a person', async () => {
+  const submitted = (state) => ({ submittedItemRevisionStatus: { state, distributionChannels: [{ crxVersion: '0.4.1' }] } });
+  const cancelled = store([`GET ${item}:fetchStatus`, submitted('CANCELLED')], [`POST /upload${item}:upload`, { uploadState: 'SUCCEEDED' }], [`POST ${item}:publish`]);
+  await chrome({ ...cancelled, env: chromeEnv, files: [zip] });
+  cancelled.done();
+  const rejected = store([`GET ${item}:fetchStatus`, submitted('REJECTED')]);
+  await assert.rejects(chrome({ ...rejected, env: chromeEnv, files: [zip] }), /rejected 0\.4\.1/);
 });
 
 const firefoxEnv = { VERSION: '0.4.1', AMO_JWT_ISSUER: 'user:1:2', AMO_JWT_SECRET: 'secret', AMO_ADDON_ID: 'pop-out@example.test' };
@@ -99,26 +108,47 @@ test('Firefox: it stops if the store has the version, does not know the add-on, 
   await assert.rejects(firefox({ ...bad, env: firefoxEnv, files: [zip, source] }), /Bad manifest/);
 });
 
-const playEnv = { VERSION: '0.4.1', GOOGLE_SERVICE_ACCOUNT_JSON, GOOGLE_PLAY_PACKAGE: 'app.test' };
+const playEnv = { VERSION: '0.4.1', VERSION_CODE: '5', GOOGLE_SERVICE_ACCOUNT_JSON, GOOGLE_PLAY_PACKAGE: 'app.test' };
 const edits = '/androidpublisher/v3/applications/app.test/edits';
 
 test('Google Play: a draft for the internal testers, unless the settings say another thing', async () => {
   for (const [settings, track, status] of [[{}, 'internal', 'draft'], [{ GOOGLE_PLAY_TRACK: 'production', GOOGLE_PLAY_STATUS: 'completed' }, 'production', 'completed']]) {
     const s = store(
       [`POST ${edits}`, { id: 'e1' }],
-      [`GET ${edits}/e1/tracks/${track}`, { releases: [{ name: '0.4.0' }] }],
+      [`GET ${edits}/e1/tracks/${track}`, { releases: [{ name: '0.4.0', versionCodes: ['4'], status: 'completed' }] }],
+      [`GET ${edits}/e1/bundles`, { bundles: [{ versionCode: 4 }] }],
       [`POST /upload${edits}/e1/bundles?uploadType=media`, { versionCode: 5 }],
       [`PUT ${edits}/e1/tracks/${track}`],
       [`POST ${edits}/e1:commit`],
     );
     await googlePlay({ ...s, env: { ...playEnv, ...settings }, files: [aab] });
     s.done();
-    assert.deepEqual(JSON.parse(s.seen[3].body), { track, releases: [{ name: '0.4.1', versionCodes: ['5'], status }] });
+    assert.deepEqual(JSON.parse(s.seen[4].body), { track, releases: [{ name: '0.4.1', versionCodes: ['5'], status }] });
   }
 });
 
+test('Google Play: what the testers have goes to everybody without a second upload', async () => {
+  const s = store(
+    [`POST ${edits}`, { id: 'e1' }], [`GET ${edits}/e1/tracks/production`], [`GET ${edits}/e1/bundles`, { bundles: [{ versionCode: 5 }] }],
+    [`PUT ${edits}/e1/tracks/production`], [`POST ${edits}/e1:commit`],
+  );
+  await googlePlay({ ...s, env: { ...playEnv, GOOGLE_PLAY_TRACK: 'production' }, files: [aab] });
+  s.done();
+});
+
+test('Google Play: a version that is there is left alone, unless it is a draft that can now go out', async () => {
+  const there = (status) => [[`POST ${edits}`, { id: 'e1' }], [`GET ${edits}/e1/tracks/internal`, { releases: [{ name: 'by hand', versionCodes: ['5'], status }] }]];
+  for (const [status, wanted] of [['draft', 'draft'], ['completed', 'draft'], ['completed', 'completed'], ['halted', 'completed']]) {
+    const s = store(...there(status));
+    assert.match(await googlePlay({ ...s, env: { ...playEnv, GOOGLE_PLAY_STATUS: wanted }, files: [aab] }), /already/);
+  }
+  const s = store(...there('draft'), [`GET ${edits}/e1/bundles`, { bundles: [{ versionCode: 5 }] }], [`PUT ${edits}/e1/tracks/internal`], [`POST ${edits}/e1:commit`]);
+  await googlePlay({ ...s, env: { ...playEnv, GOOGLE_PLAY_STATUS: 'completed' }, files: [aab] });
+  s.done();
+});
+
 test('Google Play: a version code that was used before stops it before anything changes', async () => {
-  const s = store([`POST ${edits}`, { id: 'e1' }], [`GET ${edits}/e1/tracks/internal`], [`POST /upload${edits}/e1/bundles?uploadType=media`, { error: { message: 'Version code 4 has already been used.' } }, 403]);
+  const s = store([`POST ${edits}`, { id: 'e1' }], [`GET ${edits}/e1/tracks/internal`], [`GET ${edits}/e1/bundles`], [`POST /upload${edits}/e1/bundles?uploadType=media`, { error: { message: 'Version code 4 has already been used.' } }, 403]);
   await assert.rejects(googlePlay({ ...s, env: playEnv, files: [aab] }), /already been used/);
   s.done();
 });

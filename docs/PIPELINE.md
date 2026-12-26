@@ -82,7 +82,8 @@ account and let it manage releases of pop_OUT.
 | Variable | `PUBLISH_GOOGLE_PLAY` | `true` |
 
 The upload key goes in the repository and not in the environment, because the checks sign the app with it too.
-Google asks for a higher `versionCode` each time (`android/app/build.gradle.kts`).
+Google asks for a higher `versionCode` each time (`android/app/build.gradle.kts`). To give everybody the version the
+testers have, change the track and run it again with the same tag: the same file goes, without a second upload.
 
 ### If something fails
 

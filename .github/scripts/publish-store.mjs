@@ -2,7 +2,7 @@
 // Usage: node .github/scripts/publish-store.mjs chrome <extension.zip>
 //        node .github/scripts/publish-store.mjs firefox <extension.zip> <source.zip>
 //        node .github/scripts/publish-store.mjs google-play <app.aab>
-// VERSION is the version it carries (0.4.1). What else each store needs is in docs/PIPELINE.md.
+// VERSION is the version it carries (0.4.1), and for Google Play VERSION_CODE is its number there. What else each store needs is in docs/PIPELINE.md.
 //
 // It uses only what comes with Node: it holds the keys of the stores, so nobody else's code runs here.
 // It can be run twice: a version that the store already has is left as it is.
@@ -69,7 +69,13 @@ export async function chrome({ env, files: [zip], fetch, sleep }) {
 
   const before = await status();
   const has = (revision) => revision?.distributionChannels?.some((channel) => channel.crxVersion === version);
-  if (has(before.publishedItemRevisionStatus) || has(before.submittedItemRevisionStatus)) return `Chrome Web Store already has ${version}.`;
+  if (has(before.publishedItemRevisionStatus)) return `Chrome Web Store already has ${version}.`;
+  if (has(before.submittedItemRevisionStatus)) {
+    // Google also remembers here what was rejected or taken back.
+    const { state } = before.submittedItemRevisionStatus;
+    if (state === 'REJECTED') throw new Error(`Google rejected ${version}. Read why in the developer dashboard: sending the same file again won't help.`);
+    if (state !== 'CANCELLED') return `Chrome Web Store already has ${version} (${state}).`;
+  }
 
   const { body } = await call(fetch, `${host}/upload/${name}:upload`, { method: 'POST', headers, body: readFileSync(zip) });
   // Google writes these names with and without a prefix, depending on the page: SUCCEEDED, UPLOAD_IN_PROGRESS.
@@ -119,7 +125,7 @@ export async function firefox({ env, files: [zip, source], fetch, sleep }) {
 
 /** https://developers.google.com/android-publisher/edits */
 export async function googlePlay({ env, files: [aab], fetch }) {
-  const [version, key, name] = settings(env, ['VERSION', 'GOOGLE_SERVICE_ACCOUNT_JSON', 'GOOGLE_PLAY_PACKAGE']);
+  const [version, code, key, name] = settings(env, ['VERSION', 'VERSION_CODE', 'GOOGLE_SERVICE_ACCOUNT_JSON', 'GOOGLE_PLAY_PACKAGE']);
   const track = env.GOOGLE_PLAY_TRACK || 'internal';
   const status = env.GOOGLE_PLAY_STATUS || 'draft';
   const headers = { authorization: `Bearer ${await googleToken(fetch, key, 'https://www.googleapis.com/auth/androidpublisher')}` };
@@ -130,12 +136,19 @@ export async function googlePlay({ env, files: [aab], fetch }) {
   // Nothing is seen in the store until the last request: if one fails before it, nothing has changed.
   const { body: edit } = await call(fetch, `${host}/${path}`, json('POST', {}));
   const { body: current } = await call(fetch, `${host}/${path}/${edit.id}/tracks/${encodeURIComponent(track)}`, { headers });
-  if (current.releases?.some((release) => release.name === version)) return `Google Play already has ${version} in "${track}".`;
-  const { body: bundle } = await call(fetch, `${host}/upload/${path}/${edit.id}/bundles?uploadType=media`, {
-    method: 'POST', headers: { ...headers, 'content-type': 'application/octet-stream' }, body: readFileSync(aab),
-  });
+  // By its code and not its name: a version sent by hand can be called anything.
+  const there = current.releases?.find((release) => release.versionCodes?.includes(code));
+  // A draft goes on if the settings now say to send it. Anything else is in somebody's hands already.
+  if (there && (there.status !== 'draft' || status === 'draft')) return `Google Play already has ${version} in "${track}", as "${there.status}".`;
+  // Google takes each code once. If the testers have it, everybody gets that same file.
+  const { body: uploaded } = await call(fetch, `${host}/${path}/${edit.id}/bundles`, { headers });
+  if (!uploaded.bundles?.some((bundle) => String(bundle.versionCode) === code)) {
+    await call(fetch, `${host}/upload/${path}/${edit.id}/bundles?uploadType=media`, {
+      method: 'POST', headers: { ...headers, 'content-type': 'application/octet-stream' }, body: readFileSync(aab),
+    });
+  }
   await call(fetch, `${host}/${path}/${edit.id}/tracks/${encodeURIComponent(track)}`, json('PUT', {
-    track, releases: [{ name: version, versionCodes: [String(bundle.versionCode)], status }],
+    track, releases: [{ name: version, versionCodes: [code], status }],
   }));
   await call(fetch, `${host}/${path}/${edit.id}:commit`, { method: 'POST', headers });
   return `${version} is in Google Play, track "${track}", as "${status}".${status === 'draft' ? ' Send it from the Play Console.' : ''}`;
