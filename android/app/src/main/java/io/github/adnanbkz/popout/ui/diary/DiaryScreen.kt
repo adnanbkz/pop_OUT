@@ -54,7 +54,8 @@ fun DiaryScreen(state: PersistedState, preset: Preset, tasks: List<DayTask>, tod
     val firstDay = remember { WeekFields.of(Locale.getDefault()).firstDayOfWeek }
     val week = remember(state.stats, today, weeksAgo) { Diary.weekOf(state.stats, today, weeksAgo, firstDay) }
     val row = remember(state.stats, today) { Diary.daysInARow(state.stats, today) }
-    val time = Durations.minutes(lang, week.minutes)
+    // In one piece: "4 h 50 min" never ends a line at "50".
+    val time = Durations.minutes(lang, week.minutes).replace(' ', '\u00a0')
 
     Page {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -89,7 +90,7 @@ private fun DoneToday(tasks: List<DayTask>, today: LocalDate) {
         worked.forEach { task ->
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 PixelIcon(if (task.done) PixelIcon.CHECK else PixelIcon.CLOCK, ink = if (task.done) Retro.palette.okInk else Retro.palette.muted)
-                Words(task.text, Modifier.weight(1f), maxLines = 2)
+                Words(task.text, Modifier.weight(1f), maxLines = 4)
                 val minutes = minutesOf(task)
                 if (minutes > 0) Hint(Durations.minutes(Retro.lang, minutes))
             }

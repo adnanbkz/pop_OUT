@@ -78,6 +78,7 @@ struct SettingsView: View {
                                         .scaledFont(13, weight: .semibold)
                                         .foregroundStyle(palette.textPrimary)
                                         .lineLimit(1)
+                                        .minimumScaleFactor(0.7)
                                 }
                                 .padding(.horizontal, 12)
                                 .frame(maxWidth: .infinity)

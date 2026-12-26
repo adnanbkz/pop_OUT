@@ -721,7 +721,7 @@ const I18N = {
     policyTitle: 'Confidentialité',
     policyFull: 'La politique complète est en anglais et en espagnol :',
 
-    dlTitle: 'Ramène-le à la maison',
+    dlTitle: 'Ramène-\u2060le à la maison',
     dlSub: 'C’est gratuit, et le code est ouvert à tous. C’est aussi une bêta : des choses vont changer, et quelques-unes vont casser.',
     dlForYou: 'Pour ton système',
     dlGet: 'Télécharger',
