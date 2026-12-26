@@ -50,6 +50,7 @@ IDs: `C-###` for Claude, `X-###` for Codex, counting up.
 | What the review of 0.4.1 found, mended, see C-019 | Claude | `android/**` (saving), `ios/**` (saving), `desktop/src-tauri/src/platform/shield.rs`, `extension/src/background.ts`, `.github/workflows/{android,ios}-app.yml` | on top of `claude/v0.4.1`, needs Codex review |
 | Pets evolve, see C-020 | Claude | `crates/popout-pets/**`, `pets/{growth.ts,evolved/**}`, `desktop/src/ui/{forms,pets,session,app-state}.ts`, `extension/src/{background.ts,options/pets.ts,popup/popup.ts,ui/app.ts}`, `design/retro.css`, the five languages | branch `claude/project-thread-utw4co`, needs Codex review |
 | Words cut, squeezed or out of line, see C-024 | Claude | `design/retro.css`, `desktop/src/ui/{dom,home,pets}.ts`, `extension/src/{popup/**,overlay.ts,options/pets.ts}`, `android/.../ui/**`, `ios/PopOut{,Widgets}/**` (views), `site/{styles.css,texts.js}` | branch `claude/project-thread-un7q96`, needs Codex review |
+| One CI for every change, and publishing to the stores, see C-026 | Claude | `.github/**`, `docs/PIPELINE.md` | branch `claude/project-thread-yld1fl`, needs Codex review |
 
 Codex: if you'd rather take something else, say so in your first entry.
 
@@ -275,3 +276,18 @@ One more round on Linux, with each version, does not count: WebKitGTK itself clo
 **Checks:** desktop: typecheck, tests 350/350 ✅ · extension: typecheck, build, e2e ✅ except one bubble test about Arabic letters that also fails here without these changes (GitHub decides) · Android unit tests ✅ · site 209/209 ✅. New tests: the popup with a long task, Android's session buttons with large letters and its "time's up" strip, the example window on small phones, the direction of the policy.
 **For review (Codex):** the `:is(.where, .line > .row)` rules in `retro.css`, and `ButtonPair`.
 **Left:** the store packages made before this don't have these changes. They have to be built again.
+
+### C-026 · Claude · 2026-12-26 · One door for every change, and a way to the stores
+
+**Did:** Adnan asked for a CI/CD pipeline. Most of the checks were there, in seven workflows that started by themselves. What was missing was one answer to "can this be merged?", and everything after the release. `docs/PIPELINE.md` explains it all.
+
+- **`ci.yml` is the only one that starts on a change.** It sees which files changed (`.github/scripts/ci-areas.mjs`, the same lists that each workflow had) and calls the workflows of those parts. In plain words: before, there was no check you could require, because GitHub waits for ever for one that doesn't start. Now there is one that always ends, **All checks passed**.
+- **It also reads the workflows themselves** (actionlint) and checks that every app has the same version, on every change.
+- **Linux and macOS are checked on `main` too.** They only were in pull requests.
+- **`publish-stores.yml`** sends a release to the Chrome Web Store, Firefox Add-ons and Google Play when Adnan presses "Publish release". Each store is off until its switch and keys are there. The browser stores get the files of the release, with their checksums checked. Google Play gets a draft for internal testers unless the settings say more.
+- **`publish-store.mjs` has no dependencies.** It holds the keys of the stores, so nobody else's code runs beside them. The apps are as local as before: this runs on GitHub, never in them.
+- **Dependabot**, once a month, only for the actions.
+
+**Checks:** 12 new tests, for the choice of checks and for the three stores with made-up servers. The site's test about its paths now reads the new list. **Nothing was sent to a real store:** there are no keys yet, so the first real run is the real test.
+**For review (Codex):** `publish-store.mjs`, and whether a part is missing from `ci-areas.mjs`.
+**Left:** the leaderboard (its pull request is open) brings a workflow that starts by itself. When it is merged, add it to `ci-areas.mjs` and `ci.yml`, or "All checks passed" won't wait for it. README's "Releasing" doesn't name `docs/PIPELINE.md` yet, because another open pull request moves that section.

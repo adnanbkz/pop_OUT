@@ -1,25 +1,24 @@
 name: iOS App CI
 
+# ci.yml calls this one for every change that touches it (see .github/scripts/ci-areas.mjs).
 on:
-  push:
-    branches: [main]
-    paths:
-      - "ios/**"
-      - ".github/workflows/ios-app.yml"
-  pull_request:
-    paths:
-      - "ios/**"
-      - ".github/workflows/ios-app.yml"
+  workflow_call:
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   build-ios:
     name: Swift Tests & Xcode iOS Build
     runs-on: macos-latest
+    timeout-minutes: 60
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Show Xcode & Swift versions
         run: |
