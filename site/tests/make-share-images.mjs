@@ -1,5 +1,5 @@
 // Makes the two pictures that link previews and home screens use:
-//   site/assets/og-image.jpg  1200×630, the top of the page with Mofle on its rug (link previews)
+//   site/assets/og-image.jpg  1200×630, the top of the page with Pip on its rug (link previews)
 //   site/assets/icon-180.png  180×180, design/icon/tile.png made smaller (iPhone home screen)
 // Run it again by hand when the top of the page changes: `node make-share-images.mjs` from site/tests.
 // Fully local: it opens the site from disk in headless Chromium and never goes online.

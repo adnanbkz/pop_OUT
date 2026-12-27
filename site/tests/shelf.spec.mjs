@@ -37,7 +37,7 @@ test('"Come with me" changes the pet of the whole page, and only then', async ({
   const picture = (sel) => page.$eval(sel, (el) => el.style.backgroundImage);
   await page.click('[data-pet="byte"]');
   expect(await picture('#meetPet .pet')).toContain('/byte.png');
-  expect(await picture('#heroPet .pet')).toContain('/mofle.png');
+  expect(await picture('#heroPet .pet')).toContain('/pip.png');
   await page.click('#meetChoose');
   await expect(page.locator('#meetWith')).toBeVisible();
   await expect(page.locator('#meetChoose')).toBeHidden();
@@ -78,11 +78,11 @@ test('every pet is in one of the groups, and only in one', async ({ page }) => {
 test('every trick and every picture is there', async ({ page }) => {
   for (const pet of pets) {
     expect(pet.clips[pet.signature], `${pet.id}'s trick`).toBeTruthy();
-    expect((await page.request.head(`/pets/atlas/${pet.id}.${pet.photo ? 'webp' : 'png'}`)).status(), pet.id).toBe(200);
+    expect((await page.request.head(`/pets/atlas/${pet.id}.png`)).status(), pet.id).toBe(200);
   }
 });
 
-test('petting and feeding answer, and another pet doesn’t borrow Mofle’s words', async ({ page }) => {
+test('petting and feeding answer, and another pet doesn’t borrow Pip’s words', async ({ page }) => {
   await page.click('[data-care="eat"]');
   await expect(page.locator('#meetBubble')).toBeVisible();
   expect(await playing(page)).toBe('eat');

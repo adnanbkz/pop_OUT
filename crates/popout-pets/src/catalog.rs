@@ -28,9 +28,6 @@ pub struct Entry {
     /// What it grows as it evolves, when it is not what its kind grows (see `evolve::Growth::of`).
     #[serde(default)]
     pub grows: Option<String>,
-    /// Made of photographs, not drawn here: see `Photo`.
-    #[serde(default)]
-    pub photo: bool,
     /// How it talks: sunny, calm, nerdy, dramatic, sleepy or coach.
     pub voice: String,
     pub bio: Text,
@@ -48,32 +45,18 @@ impl Entry {
     }
 }
 
-/// What pets/photos says about a pet that is a photograph. Its pictures are made there, not here.
-#[derive(Deserialize, Clone, Debug)]
-pub struct Photo {
-    pub signature: String,
-    pub color: String,
-    pub clips: BTreeMap<String, ClipInfo>,
-}
-
 /// The pets people see first, in this order. After them, the rest as `pets::all` has them.
 pub const FIRST: [&str; 4] = ["pip", "sack", "kimby", "candy"];
 
-/// Every pet in the order of the shelf.
-pub fn shelf<'a>(drawn: &[Pet], photos: &'a BTreeMap<String, Photo>) -> Vec<&'a str> {
-    let ids: Vec<&'a str> = drawn
-        .iter()
-        .map(|p| p.id)
-        .chain(photos.keys().map(String::as_str))
-        .collect();
-    let first = |id: &str| FIRST.iter().position(|f| *f == id).unwrap_or(FIRST.len());
-    let mut sorted = ids;
-    sorted.sort_by_key(|id| first(id));
-    sorted
-}
-
-fn is_drawn(photo: &bool) -> bool {
-    !*photo
+/// Every pet in the order of the shelf, by its place in `pets`.
+pub fn shelf(pets: &[Pet]) -> Vec<usize> {
+    let first = |i: &usize| {
+        let place = FIRST.iter().position(|id| *id == pets[*i].id);
+        place.unwrap_or(FIRST.len())
+    };
+    let mut order: Vec<usize> = (0..pets.len()).collect();
+    order.sort_by_key(first);
+    order
 }
 
 #[derive(Serialize)]
@@ -88,8 +71,6 @@ struct PetInfo<'a> {
     signature: &'a str,
     /// Its main colour, for shelves and cards.
     color: String,
-    #[serde(skip_serializing_if = "is_drawn")]
-    photo: bool,
     clips: BTreeMap<&'a str, &'a ClipInfo>,
 }
 
@@ -110,61 +91,37 @@ pub fn read(json: &str) -> Result<Vec<Entry>, serde_json::Error> {
 }
 
 /// The one data file the apps read. Fails when a pet is drawn but not described, or the reverse.
-pub fn index(
-    entries: &[Entry],
-    pets: &[Pet],
-    atlases: &[Atlas],
-    photos: &BTreeMap<String, Photo>,
-) -> Result<String, String> {
-    let ids = shelf(pets, photos);
-    if let Some(e) = entries.iter().find(|e| !ids.contains(&e.id.as_str())) {
+pub fn index(entries: &[Entry], pets: &[Pet], atlases: &[Atlas]) -> Result<String, String> {
+    if let Some(e) = entries.iter().find(|e| pets.iter().all(|p| p.id != e.id)) {
         return Err(format!("{} is in the catalogue but nobody draws it", e.id));
     }
     let first = atlases.first().ok_or("no pets")?;
     let shared: BTreeMap<_, _> = REQUIRED.iter().map(|id| (*id, &first.clips[id])).collect();
-    let mut list = Vec::with_capacity(ids.len());
-    for id in ids {
+    let mut list = Vec::with_capacity(pets.len());
+    for at in shelf(pets) {
+        let (pet, atlas) = (&pets[at], &atlases[at]);
+        let id = pet.id;
         let e = entries
             .iter()
             .find(|e| e.id == id)
             .ok_or(format!("{id} is not in the catalogue"))?;
-        let info = |signature, color, clips| PetInfo {
-            id,
-            name: &e.name,
-            kind: &e.kind,
-            voice: &e.voice,
-            species: &e.species,
-            bio: &e.bio,
-            signature,
-            color,
-            photo: e.photo,
-            clips,
-        };
-        if let Some(photo) = photos.get(id) {
-            // Its rows are its own, so it has to say where every movement is.
-            for clip in REQUIRED.iter().copied().chain([photo.signature.as_str()]) {
-                if !photo.clips.contains_key(clip) {
-                    return Err(format!("{id}: no photos for {clip}"));
-                }
-            }
-            let clips = photo.clips.iter().map(|(k, c)| (k.as_str(), c)).collect();
-            list.push(info(&photo.signature, photo.color.clone(), clips));
-            continue;
-        }
-        let at = pets.iter().position(|p| p.id == id).ok_or("no such pet")?;
-        let (pet, atlas) = (&pets[at], &atlases[at]);
         for (clip, times) in &shared {
             if atlas.clips.get(clip) != Some(times) {
                 return Err(format!("{id}: its {clip} clip is not the shared one"));
             }
         }
         let own = atlas.clips.iter().filter(|(k, _)| !shared.contains_key(*k));
-        let color = format!("#{:06x}", pet.palette[1]);
-        list.push(info(
-            pet.signature.id,
-            color,
-            own.map(|(k, c)| (*k, c)).collect(),
-        ));
+        list.push(PetInfo {
+            id,
+            name: &e.name,
+            kind: &e.kind,
+            voice: &e.voice,
+            species: &e.species,
+            bio: &e.bio,
+            signature: pet.signature.id,
+            color: format!("#{:06x}", pet.palette[1]),
+            clips: own.map(|(k, c)| (*k, c)).collect(),
+        });
     }
     let index = Index {
         format: 2,

@@ -1,5 +1,5 @@
-// The example screen: a window with a work tab and a videos tab, a clock and Mofle. The clock only
-// moves on the work tab, and Mofle comes over when the videos are open, like in the app.
+// The example screen: a window with a work tab and a videos tab, a clock and Pip. The clock only
+// moves on the work tab, and Pip comes over when the videos are open, like in the app.
 
 const GOAL = 25 * 60;
 /** Where the pet stands when nothing happens and when it calls you, in % of the free width. */
@@ -18,7 +18,7 @@ const scene = {
 };
 const stage = $('desktopStage');
 const walker = $('desktopPet');
-const actor = new Companion(petIn('desktopPetBtn'), MOFLE, 'work');
+const actor = new Companion(petIn('desktopPetBtn'), MAIN_PET, 'work');
 company.push(actor);
 
 let sceneSeen = false;

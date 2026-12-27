@@ -49,7 +49,7 @@ test('whoever chose one of the first ten pets keeps it, in its new drawing', () 
   assert.equal(with_('pop_miso'), 'miso');
   assert.equal(with_('pip'), 'pip');
   assert.equal(with_('kero'), 'kero');
-  assert.equal(with_('gone'), 'mofle', 'a pet that is not there any more');
+  assert.equal(with_('gone'), 'pip', 'a pet that is not there any more');
 });
 
 test('an imported pet whose name we use now is still there and still chosen', () => {

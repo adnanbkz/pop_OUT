@@ -40,8 +40,7 @@ const chosen = () => all().find((p) => p.id === app.settings.petId) ?? ours.find
 /** One drawing of the pet, standing. Ours are all in one small picture, so all of them open at once. */
 function face(pet: Pet): HTMLElement {
   const at = ours.indexOf(pet);
-  // A photo at 48 px says little: that one shows its own picture, like the ones people bring.
-  if (at < 0 || pet.photo) {
+  if (at < 0) {
     const { sheet } = pet;
     const where = framePosition(sheet, pet.clips.idle?.row ?? 0, 0);
     return h('div.pet', {

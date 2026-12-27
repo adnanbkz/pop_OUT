@@ -51,12 +51,12 @@ class AccessibilityTest {
     private val state: PersistedState = StateCodec.defaultState().copy(activePresetId = "code")
     private val preset = state.presets.first { it.id == "code" }
     private val noPermissions = PermissionSnapshot(overlay = false, usageStats = false, notifications = false, vpnAllowed = false)
-    private val mofle = PetBook.parse(File("../../pets/atlas/pets.json").readText()).first
+    private val pip = PetBook.parse(File("../../pets/atlas/pets.json").readText()).first
 
     private fun showToday() = rule.setContent {
         RetroTheme(AppThemeMode.OBSIDIAN, Lang.EN) {
             TodayScreen(
-                state, FocusSession(), message = null, pet = mofle, tasks = emptyList(), today = LocalDate.of(2026, 12, 23),
+                state, FocusSession(), message = null, pet = pip, tasks = emptyList(), today = LocalDate.of(2026, 12, 23),
                 permissions = noPermissions, shield = ShieldRuntimeStatus(), actions = object : AppActions {}
             )
         }
@@ -89,7 +89,7 @@ class AccessibilityTest {
         }
         rule.onNodeWithContentDescription("Minutes").assertExists()
         rule.onNodeWithText("Start").assertHeightIsAtLeast(48.dp).assertHasClickAction()
-        rule.onNodeWithContentDescription("Mofle", substring = true).assertHasClickAction().assert(hasClickLabel("Pet it"))
+        rule.onNodeWithContentDescription("Pip", substring = true).assertHasClickAction().assert(hasClickLabel("Pet it"))
     }
 
     @Test

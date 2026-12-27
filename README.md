@@ -136,7 +136,7 @@ websites you use, or make a new profile for each kind of task.
 **Pets.** There are 123 to choose from. With **Bring yours** you can also add your own: pop_OUT writes a request that you give to
 any image AI, and you bring back the picture.
 
-![The page of the pets, with Mofle, the peach hamster you start with](docs/images/app-pets.png)
+![The page of the pets, with Pip, the green sprout you start with](docs/images/app-pets.png)
 
 **Diary.** Your minutes by day and your days in a row. **Delete my diary** erases it.
 

@@ -267,7 +267,7 @@ test('removing a pet deletes its picture', async () => {
   await storage.removeCustomPet('alpha');
   assert.equal(fake.store['pet:alpha'], undefined);
   assert.deepEqual((fake.store.petIndex as { id: string }[]).map((m) => m.id), ['bravo']);
-  assert.equal((await storage.getPet('alpha')).id, 'mofle', 'a deleted pet falls back to the first one');
+  assert.equal((await storage.getPet('alpha')).id, 'pip', 'a deleted pet falls back to the first one');
 });
 
 test('a pop-up with an imported pet reads the settings and that one picture', async () => {

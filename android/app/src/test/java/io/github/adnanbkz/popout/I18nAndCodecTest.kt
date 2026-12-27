@@ -173,7 +173,7 @@ class I18nAndCodecTest {
         // Corrupt JSON gracefully returns defaults
         val fallback = StateCodec.decode("{not-valid-json")
         assertTrue(fallback.presets.isNotEmpty())
-        assertEquals("mofle", fallback.settings.petId)
+        assertEquals("pip", fallback.settings.petId)
     }
 
     @Test
@@ -275,7 +275,7 @@ class I18nAndCodecTest {
             assertEquals(AppThemeMode.AUTO, state.settings.theme)
             assertEquals(Tone.NORMAL, state.settings.tone)
             assertEquals(8, state.settings.graceSec)
-            assertEquals("mofle", state.settings.petId)
+            assertEquals("pip", state.settings.petId)
             assertTrue(state.presets.isNotEmpty() && state.tasks.isEmpty() && state.stats.isEmpty())
         }
     }
@@ -295,7 +295,7 @@ class I18nAndCodecTest {
         val state = StateCodec.decodeOrNull(damaged)!!
         assertEquals(Lang.EN, state.settings.lang)
         assertEquals(listOf(2, 300), listOf(state.settings.graceSec, state.settings.repeatSec))
-        assertEquals("mofle", state.settings.petId)
+        assertEquals("pip", state.settings.petId)
         val preset = state.presets.single()
         assertEquals("mine", state.activePresetId)
         assertEquals(listOf("com.a"), preset.blockApps)

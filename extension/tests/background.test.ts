@@ -517,7 +517,7 @@ test('the built-in pet travels inside the message, not as a link to an extension
   await fake.settle();
   const sheet = fake.bubble?.pet?.sheet.url ?? '';
   assert.match(sheet, /^data:image\/png;base64,/, 'a PNG, inline');
-  assert.equal(Buffer.from(sheet.split(',')[1], 'base64').equals(ownFile('ext://art/mofle.png')), true, 'byte for byte');
+  assert.equal(Buffer.from(sheet.split(',')[1], 'base64').equals(ownFile('ext://art/pip.png')), true, 'byte for byte');
   assert.doesNotMatch(JSON.stringify(fake.bubble), /ext:/, 'and no address of the extension anywhere else');
 });
 

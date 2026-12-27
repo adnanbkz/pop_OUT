@@ -23,7 +23,7 @@ const OLD_IDS: Record<string, string> = {
 };
 
 /** The pet of somebody who has not chosen one. It is not the first of the shelf. */
-export const FIRST_PET = 'mofle';
+export const FIRST_PET = 'pip';
 
 /** Ids an imported pet may not have: ours, old and new (reservePetIds adds those of pets.json). */
 const ours = new Set(['pip', ...Object.keys(OLD_IDS), ...Object.values(OLD_IDS)]);
@@ -309,6 +309,6 @@ export function withCurrentPets(state: PersistedState, ourIds: string[]): Persis
     return { ...p, manifest: { ...p.manifest, id } };
   });
   petId = OLD_IDS[petId] ?? petId;
-  if (!ourIds.includes(petId) && !customPets.some((p) => p.manifest.id === petId)) petId = ourIds[0] ?? petId;
+  if (!ourIds.includes(petId) && !customPets.some((p) => p.manifest.id === petId)) petId = FIRST_PET;
   return { ...state, customPets, settings: { ...state.settings, petId } };
 }

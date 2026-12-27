@@ -18,7 +18,7 @@ import org.junit.Test
 class PetPlayerTest {
 
     private val book = PetBook.parse(File("../../pets/atlas/pets.json").readText())
-    private val mofle = book.first
+    private val pip = book.first
     private val nova = book.pets[1]
 
     private var now = 0L
@@ -59,8 +59,8 @@ class PetPlayerTest {
 
     @Test
     fun aPetOverOtherAppsHardlyMoves() {
-        player.live(mofle, "work", Pace.CALM)
-        pass(length(mofle, "work"))
+        player.live(pip, "work", Pace.CALM)
+        pass(length(pip, "work"))
         // It rests at least nine seconds before each small habit.
         val rests = mutableListOf<Long>()
         repeat(30) {
@@ -75,7 +75,7 @@ class PetPlayerTest {
 
     @Test
     fun aPetOnTheScreenRestsLessButAlwaysRests() {
-        player.live(mofle)
+        player.live(pip)
         var rests = 0
         repeat(2_000) {
             val wait = step!!.first - now
@@ -88,68 +88,68 @@ class PetPlayerTest {
 
     @Test
     fun somethingDoneOnceGoesBackToWhatItWasDoing() {
-        player.live(mofle, "work")
-        player.play(mofle, "pat", back = true)
+        player.live(pip, "work")
+        player.play(pip, "pat", back = true)
         assertEquals("pat", player.playing)
-        pass(length(mofle, "pat"))
+        pass(length(pip, "pat"))
         assertEquals("work", player.playing)
-        assertEquals(mofle.clip("work").row to 0, shown.last().second)
+        assertEquals(pip.clip("work").row to 0, shown.last().second)
     }
 
     @Test
     fun aClipThatDoesNotRepeatStaysOnItsLastDrawing() {
-        player.play(mofle, "bye")
+        player.play(pip, "bye")
         pass(60_000)
-        assertEquals(mofle.clip("bye").row to mofle.clip("bye").ms.lastIndex, shown.last().second)
+        assertEquals(pip.clip("bye").row to pip.clip("bye").ms.lastIndex, shown.last().second)
         assertNull("nothing left to do", step)
     }
 
     @Test
     fun nothingRunsWhileNobodyCanSeeIt() {
         // Screen off, or the app in the background.
-        player.live(mofle, "work")
+        player.live(pip, "work")
         pass(500)
         player.hold(true)
         assertNull(step)
         assertEquals(0, pass(3_600_000))
         // Whatever it is asked to do meanwhile waits too.
-        player.play(mofle, "wave", back = true)
+        player.play(pip, "wave", back = true)
         assertNull(step)
         player.hold(false)
         assertEquals("wave", player.playing)
-        assertTrue(pass(length(mofle, "wave")) > 0)
+        assertTrue(pass(length(pip, "wave")) > 0)
         assertEquals("work", player.playing)
     }
 
     @Test
     fun aStillPetShowsTheDrawingThatSaysTheMost() {
         player.still = true
-        player.live(mofle, "work")
+        player.live(pip, "work")
         // Hands on the task, not the first frame of the movement.
-        val work = mofle.clip("work")
+        val work = pip.clip("work")
         assertEquals(work.row to work.ms.size / 2, shown.last().second)
         assertNull("it doesn't move at all", step)
 
         // A pat still gets an answer: one drawing for a moment, then back.
-        player.play(mofle, "pat", back = true)
-        val pat = mofle.clip("pat")
+        player.play(pip, "pat", back = true)
+        val pat = pip.clip("pat")
         assertEquals(pat.row to pat.ms.size / 2, shown.last().second)
         assertEquals(1, pass(PetPlayer.STILL_POSE_MS))
         assertEquals("work", player.playing)
         assertNull(step)
         // Resting is standing there.
-        player.live(mofle, "idle")
-        assertEquals(mofle.clip("idle").row to 0, shown.last().second)
+        player.live(pip, "idle")
+        assertEquals(pip.clip("idle").row to 0, shown.last().second)
     }
 
     @Test
     fun askingForTheSameAgainDoesNotStartItOver() {
         // The floating pet is told what it is doing every time anything changes.
-        player.live(mofle, "work", Pace.CALM)
+        player.live(pip, "work", Pace.CALM)
         pass(700)
         val drawings = shown.size
         val pending = step
-        player.live(mofle, "work", Pace.CALM)
+        player.live(pip, "work", Pace.CALM)
         assertEquals(drawings, shown.size)
         assertTrue(pending === step)
         // Another pet is another story.
@@ -159,7 +159,7 @@ class PetPlayerTest {
 
     @Test
     fun aStoppedPlayerForgetsThePet() {
-        player.live(mofle)
+        player.live(pip)
         player.stop()
         assertNull(step)
         assertEquals("", player.playing)
@@ -169,7 +169,7 @@ class PetPlayerTest {
     fun aBroughtPetWithFiveMoodsCanBeAskedForAnything() {
         val mine = Pet.imported(CustomPet("custom_1", "Mochi", "custom_1.png"), "custom_1.png")
         assertTrue(mine.isMine)
-        val every = mofle.clips.keys + "signature" + "something new"
+        val every = pip.clips.keys + "signature" + "something new"
         for (clip in every) assertTrue(clip, mine.clip(clip).row in 0 until 5)
         assertEquals(mine.clip("happy"), mine.clip("wave"))
         assertEquals(mine.clip("alert"), mine.clip("tap"))

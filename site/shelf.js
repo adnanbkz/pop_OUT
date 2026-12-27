@@ -4,7 +4,7 @@
 const shelf = $('shelf');
 const guest = new Companion(petIn('meetPet'));
 let allPets = PETS;
-let met = MOFLE;
+let met = MAIN_PET;
 let meetSays = null;
 /** Ids of the kinds on show, or none for all of them. */
 let group = [];
@@ -121,10 +121,10 @@ $('petGroups').addEventListener('click', (e) => {
 function care(what) {
   guest.does(what, what === 'pat' ? 2 : 1);
   if (what === 'pat') hearts($('meetPet'));
-  // The page only has Mofle's lines; the other pets answer with what they do.
+  // The page only has Pip's lines; the other pets answer with what they do.
   const moment = { pat: 'pat', eat: 'feed' }[what];
   const which = lastSaid[moment] ?? -1;
-  meetSays = moment && met === MOFLE ? () => sameLine(moment, which) : null;
+  meetSays = moment && met === MAIN_PET ? () => sameLine(moment, which) : null;
   drawMet();
 }
 for (const button of document.querySelectorAll('[data-care]')) button.addEventListener('click', () => care(button.dataset.care));

@@ -42,14 +42,13 @@ test('no dead hide-overlay command is left behind', () => {
 
 test('the pictures the app needs are in the repository, and every pet has its own', () => {
   const art = new Set(readdirSync(new URL('../../pets/atlas/', import.meta.url)));
-  const book = JSON.parse(read('../../pets/atlas/pets.json')) as { format: number; pets: Array<{ id: string; photo?: boolean }> };
+  const book = JSON.parse(read('../../pets/atlas/pets.json')) as { format: number; pets: Array<{ id: string }> };
   assert.equal(book.format, 2);
   assert.ok(book.pets.length >= 100, `${book.pets.length} pets`);
   assert.deepEqual(book.pets.slice(0, 4).map((p) => p.id), ['pip', 'sack', 'kimby', 'candy'], 'the first ones of the shelf');
-  const kind = (photo?: boolean) => (photo ? 'webp' : 'png');
-  for (const { id, photo } of book.pets) assert.ok(art.has(`${id}.${kind(photo)}`), id);
+  for (const { id } of book.pets) assert.ok(art.has(`${id}.png`), id);
   const evolved = new Set(readdirSync(new URL('../../pets/evolved/', import.meta.url)));
-  for (const { id, photo } of book.pets) for (const form of [2, 3]) assert.ok(evolved.has(`${id}-${form}.${kind(photo)}`), `${id} ${form}`);
+  for (const { id } of book.pets) for (const form of [2, 3]) assert.ok(evolved.has(`${id}-${form}.png`), `${id} ${form}`);
   for (const theme of ['obsidian', 'paper', 'forest', 'sakura', 'butter', 'matcha']) {
     assert.match(read('../src/ui/home.ts') + read('../src/ui/dom.ts') + read('../src/ui/settings.ts') + read('../src/ui/pets.ts'), /art\//);
     assert.ok([...art].some((f) => f.includes(theme)), `no place for ${theme}`);

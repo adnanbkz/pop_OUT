@@ -1,4 +1,4 @@
-"""Draws the app's icons from the shared pictures of Mofle in design/icon.
+"""Draws the app's icons from the shared pictures of Pip in design/icon.
 
 They become vectors made of whole squares, so Android can show them at any size without a blur:
 the launcher icon, its one-colour version, and the status bar's. Run it after those pictures
@@ -10,7 +10,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "android/app/src/main/res/drawable"
-SKY, MEADOW, GRASS = "#9DDCEA", "#B7DF9A", "#8CC97A"
+SKY, MEADOW, GRASS = "#FFDC9C", "#B7DF9A", "#8CC97A"
 
 
 def read_png(path):
@@ -120,10 +120,10 @@ def main():
     ground = fill(SKY, "M0,0h108v108h-108z") + fill(MEADOW, "M0,68h108v40h-108z")
     ground += fill(GRASS, "M0,68h108v2h-108z" + "".join(f"M{x},{y}h4v2h-4z" for x, y in ((20, 78), (84, 76), (30, 90), (74, 92), (52, 96))))
     files = {
-        "ic_launcher_foreground": (108, centred(layers, 1.75, top=-1.75), "The launcher icon: the head of Mofle."),
+        "ic_launcher_foreground": (108, centred(layers, 1.5, top=-1.5), "The launcher icon: the head of Pip."),
         "ic_launcher_background": (108, ground, "The meadow behind it."),
         "ic_launcher_monochrome": (
-            108, centred(fill(white, path(shape(head)), "        "), 1.75, top=-1.75),
+            108, centred(fill(white, path(shape(head)), "        "), 1.5, top=-1.5),
             "For themed icons (Android 13+): the phone uses only its shape, in its own colours.",
         ),
         "ic_stat_pet": (24, fill(white, path(shape(small))), "Status bar: Android draws only its shape, in white."),

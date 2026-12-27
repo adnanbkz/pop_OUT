@@ -455,7 +455,7 @@
 },
 "groups":[
  {"name":"engine: banks focus time, fires distraction nudge after grace period, and welcomes user back","zone":"Europe/Madrid","calls":[
-  {"fn":"defaultSettings","args":["en"],"digest":"d7c37e91"},
+  {"fn":"defaultSettings","args":["en"],"digest":"08e0be69"},
   {"fn":"createSession","args":["project","Ship Windows version",10,1700000000000,null,null],"keep":{"r1":""},"want":{"presetId":"project","task":"Ship Windows version","goalMin":10,"focusedMs":0,"distractedMs":0,"status":"neutral","since":1700000000000,"lastTick":1700000000000,"startedAt":1700000000000,"currentTarget":"","currentProcess":"","currentTitle":"","distractions":{},"shieldBlocks":0,"tempAllowed":[],"streakNudges":0,"totalNudges":0,"lastNudgeAt":null,"lastMilestone":0,"pausedUntil":null,"done":false}},
   {"fn":"evaluateTick","args":[{"$":"r1"},{"$":"settings 1"},{"$":"window 1"},1700000001000],"keep":{"r2":"session"},"digest":"4c5d6a63"},
   {"fn":"evaluateTick","args":[{"$":"r2"},{"$":"settings 1"},{"$":"window 1"},1700000061000],"keep":{"r3":"session"},"digest":"20aee8b0"},
@@ -465,7 +465,7 @@
   {"fn":"evaluateTick","args":[{"$":"r5"},{"$":"settings 1"},{"$":"window 1"},1700000085000],"digest":"15c9da92"}
  ]},
  {"name":"engine: pauses on idle, supports timed 5-minute breaks, and reaches goal cleanly","zone":"Europe/Madrid","calls":[
-  {"fn":"defaultSettings","args":["en"],"digest":"d7c37e91"},
+  {"fn":"defaultSettings","args":["en"],"digest":"08e0be69"},
   {"fn":"createSession","args":["project","Write tests",1,1700000000000,null,null],"keep":{"r1":""},"want":{"presetId":"project","task":"Write tests","goalMin":1,"focusedMs":0,"distractedMs":0,"status":"neutral","since":1700000000000,"lastTick":1700000000000,"startedAt":1700000000000,"currentTarget":"","currentProcess":"","currentTitle":"","distractions":{},"shieldBlocks":0,"tempAllowed":[],"streakNudges":0,"totalNudges":0,"lastNudgeAt":null,"lastMilestone":0,"pausedUntil":null,"done":false}},
   {"fn":"evaluateTick","args":[{"$":"r1"},{"$":"settings 2"},{"processName":"Code.exe","windowTitle":"VS Code","exePath":"","isSelf":false,"idleSeconds":310,"timestamp":0},1700000005000],"keep":{"r2":"session"},"digest":"b4dcacd6"},
   {"fn":"pauseSession","args":[{"$":"r2"},5,1700000010000,null],"keep":{"r3":""},"digest":"f3668788"},
@@ -474,7 +474,7 @@
   {"fn":"evaluateTick","args":[{"$":"r5"},{"$":"settings 2"},{"processName":"Code.exe","windowTitle":"VS Code","exePath":"","isSelf":false,"idleSeconds":0,"timestamp":0},1700000370000],"digest":"3d082d3a"}
  ]},
  {"name":"engine: allowTargetInSession and resumeSession work properly","zone":"Europe/Madrid","calls":[
-  {"fn":"defaultSettings","args":["en"],"digest":"d7c37e91"},
+  {"fn":"defaultSettings","args":["en"],"digest":"08e0be69"},
   {"fn":"createSession","args":["project","Design UI",25,1700000000000,null,null],"keep":{"r1":""},"want":{"presetId":"project","task":"Design UI","goalMin":25,"focusedMs":0,"distractedMs":0,"status":"neutral","since":1700000000000,"lastTick":1700000000000,"startedAt":1700000000000,"currentTarget":"","currentProcess":"","currentTitle":"","distractions":{},"shieldBlocks":0,"tempAllowed":[],"streakNudges":0,"totalNudges":0,"lastNudgeAt":null,"lastMilestone":0,"pausedUntil":null,"done":false}},
   {"fn":"pauseSession","args":[{"$":"r1"},null,1700000001000,null],"keep":{"r2":""},"digest":"041439ed"},
   {"fn":"resumeSession","args":[{"$":"r2"},1700000005000],"keep":{"r3":""},"digest":"750daf7b"},
@@ -490,7 +490,7 @@
   {"fn":"computeInsights","args":[{"$":"r3"},1796907600000],"digest":"e162b3a1"}
  ]},
  {"name":"engine: excludes suspended or idle gap before banking focus time (prevents sleep completion bug)","zone":"Europe/Madrid","calls":[
-  {"fn":"defaultSettings","args":["en"],"digest":"d7c37e91"},
+  {"fn":"defaultSettings","args":["en"],"digest":"08e0be69"},
   {"fn":"createSession","args":["project","Deep work",25,1700000000000,null,null],"keep":{"r1":""},"want":{"presetId":"project","task":"Deep work","goalMin":25,"focusedMs":0,"distractedMs":0,"status":"neutral","since":1700000000000,"lastTick":1700000000000,"startedAt":1700000000000,"currentTarget":"","currentProcess":"","currentTitle":"","distractions":{},"shieldBlocks":0,"tempAllowed":[],"streakNudges":0,"totalNudges":0,"lastNudgeAt":null,"lastMilestone":0,"pausedUntil":null,"done":false}},
   {"fn":"evaluateTick","args":[{"$":"r1"},{"$":"settings 2"},{"$":"window 1"},1700000001000],"keep":{"r2":"session"},"digest":"61acf695"},
   {"fn":"evaluateTick","args":[{"$":"r2"},{"$":"settings 2"},{"$":"window 3"},1700001801000],"digest":"597716a1"},
@@ -499,7 +499,7 @@
   {"fn":"evaluateTick","args":[{"$":"r4"},{"$":"settings 2"},{"processName":"Code.exe","windowTitle":"VS Code","exePath":"","isSelf":false,"idleSeconds":600,"timestamp":0},1700000901000],"digest":"6fc6b1c1"}
  ]},
  {"name":"engine: schedules exact event-driven deadlines without background polling","zone":"Europe/Madrid","calls":[
-  {"fn":"defaultSettings","args":["en"],"digest":"d7c37e91"},
+  {"fn":"defaultSettings","args":["en"],"digest":"08e0be69"},
   {"fn":"createSession","args":["project","Event driven",25,1700000000000,null,null],"keep":{"r1":""},"want":{"presetId":"project","task":"Event driven","goalMin":25,"focusedMs":0,"distractedMs":0,"status":"neutral","since":1700000000000,"lastTick":1700000000000,"startedAt":1700000000000,"currentTarget":"","currentProcess":"","currentTitle":"","distractions":{},"shieldBlocks":0,"tempAllowed":[],"streakNudges":0,"totalNudges":0,"lastNudgeAt":null,"lastMilestone":0,"pausedUntil":null,"done":false}},
   {"fn":"pauseSession","args":[{"$":"r1"},null,1700000001000,null],"keep":{"r2":""},"digest":"11f11e15"},
   {"fn":"nextDeadlineMs","args":[{"$":"r2"},{"$":"settings 3"},null,1700000002000],"want":{"delayMs":899000,"checkIdle":true}},
@@ -509,7 +509,7 @@
   {"fn":"nextDeadlineMs","args":[{"$":"r4"},{"$":"settings 3"},null,1700000012000],"want":{"delayMs":20000,"checkIdle":true}}
  ]},
  {"name":"engine: wake from sleep does not bank sleeping time, even when a window event runs first","zone":"Europe/Madrid","calls":[
-  {"fn":"defaultSettings","args":["en"],"digest":"d7c37e91"},
+  {"fn":"defaultSettings","args":["en"],"digest":"08e0be69"},
   {"fn":"createSession","args":["project","Night shift",50,1700000000000,null,null],"keep":{"r1":""},"want":{"presetId":"project","task":"Night shift","goalMin":50,"focusedMs":0,"distractedMs":0,"status":"neutral","since":1700000000000,"lastTick":1700000000000,"startedAt":1700000000000,"currentTarget":"","currentProcess":"","currentTitle":"","distractions":{},"shieldBlocks":0,"tempAllowed":[],"streakNudges":0,"totalNudges":0,"lastNudgeAt":null,"lastMilestone":0,"pausedUntil":null,"done":false}},
   {"fn":"evaluateTick","args":[{"$":"r1"},{"$":"settings 2"},{"$":"window 1"},1700000000000],"keep":{"r2":"session"},"digest":"aee2f29e"},
   {"fn":"evaluateTick","args":[{"$":"r2"},{"$":"settings 2"},{"processName":"LockApp.exe","windowTitle":"","exePath":"","isSelf":false,"idleSeconds":2,"timestamp":0},1700028800000],"digest":"daae7741"},
@@ -517,7 +517,7 @@
   {"fn":"pauseSession","args":[{"$":"r2"},null,1700028800000,5],"digest":"b9dfd82b"}
  ]},
  {"name":"engine: normal deadlines and late timers stay inside the watched-gap bound","zone":"Europe/Madrid","calls":[
-  {"fn":"defaultSettings","args":["en"],"digest":"d7c37e91"},
+  {"fn":"defaultSettings","args":["en"],"digest":"08e0be69"},
   {"fn":"createSession","args":["project","Steady",50,1700000000000,null,null],"keep":{"r1":""},"want":{"presetId":"project","task":"Steady","goalMin":50,"focusedMs":0,"distractedMs":0,"status":"neutral","since":1700000000000,"lastTick":1700000000000,"startedAt":1700000000000,"currentTarget":"","currentProcess":"","currentTitle":"","distractions":{},"shieldBlocks":0,"tempAllowed":[],"streakNudges":0,"totalNudges":0,"lastNudgeAt":null,"lastMilestone":0,"pausedUntil":null,"done":false}},
   {"fn":"evaluateTick","args":[{"$":"r1"},{"$":"settings 2"},{"processName":"Code.exe","windowTitle":"VS Code","exePath":"","isSelf":false,"idleSeconds":0,"timestamp":0},1700000000000],"keep":{"r2":"session"},"digest":"4473dc92"},
   {"fn":"nextDeadlineMs","args":[{"$":"r2"},{"$":"settings 3"},{"processName":"Code.exe","windowTitle":"VS Code","exePath":"","isSelf":false,"idleSeconds":0,"timestamp":0},1700000000000],"want":{"delayMs":300000,"checkIdle":true}},
@@ -525,14 +525,14 @@
   {"fn":"evaluateTick","args":[{"$":"r2"},{"$":"settings 2"},{"processName":"Code.exe","windowTitle":"VS Code","exePath":"","isSelf":false,"idleSeconds":1,"timestamp":0},1700000360000],"digest":"ffef4150"}
  ]},
  {"name":"engine: distracted sessions keep an idle check so nudges stop for an empty chair","zone":"Europe/Madrid","calls":[
-  {"fn":"defaultSettings","args":["en"],"digest":"d7c37e91"},
+  {"fn":"defaultSettings","args":["en"],"digest":"08e0be69"},
   {"fn":"createSession","args":["project","Read",25,1700000000000,null,null],"keep":{"r1":""},"want":{"presetId":"project","task":"Read","goalMin":25,"focusedMs":0,"distractedMs":0,"status":"neutral","since":1700000000000,"lastTick":1700000000000,"startedAt":1700000000000,"currentTarget":"","currentProcess":"","currentTitle":"","distractions":{},"shieldBlocks":0,"tempAllowed":[],"streakNudges":0,"totalNudges":0,"lastNudgeAt":null,"lastMilestone":0,"pausedUntil":null,"done":false}},
   {"fn":"evaluateTick","args":[{"$":"r1"},{"$":"settings 4"},{"$":"window 4"},1700000000000],"keep":{"r2":"session"},"digest":"36295147"},
   {"fn":"evaluateTick","args":[{"$":"r2"},{"$":"settings 4"},{"$":"window 4"},1700000031000],"keep":{"r3":"session"},"digest":"7f66c352"},
   {"fn":"nextDeadlineMs","args":[{"$":"r3"},{"graceSeconds":30,"nudgeRepeatSeconds":600,"idleMinutes":2,"blockMode":"shield","tone":"normal","desktopPetEnabled":true,"motivationIntervalMin":15,"presets":[]},{"$":"window 4"},1700000031000],"want":{"delayMs":120000,"checkIdle":true}}
  ]},
  {"name":"engine: checkpoint before sleep keeps the minutes up to that moment, resume skips the sleep","zone":"Europe/Madrid","calls":[
-  {"fn":"defaultSettings","args":["en"],"digest":"d7c37e91"},
+  {"fn":"defaultSettings","args":["en"],"digest":"08e0be69"},
   {"fn":"createSession","args":["project","Lid closes",50,1700000000000,null,null],"keep":{"r1":""},"want":{"presetId":"project","task":"Lid closes","goalMin":50,"focusedMs":0,"distractedMs":0,"status":"neutral","since":1700000000000,"lastTick":1700000000000,"startedAt":1700000000000,"currentTarget":"","currentProcess":"","currentTitle":"","distractions":{},"shieldBlocks":0,"tempAllowed":[],"streakNudges":0,"totalNudges":0,"lastNudgeAt":null,"lastMilestone":0,"pausedUntil":null,"done":false}},
   {"fn":"evaluateTick","args":[{"$":"r1"},{"$":"settings 2"},{"processName":"Code.exe","windowTitle":"VS Code","exePath":"","isSelf":false,"idleSeconds":0,"timestamp":0},1700000000000],"keep":{"r2":"session"},"digest":"8fee573e"},
   {"fn":"checkpointSession","args":[{"$":"r2"},{"$":"settings 3"},1700000180000],"keep":{"r3":""},"digest":"ef9b3048"},
@@ -540,7 +540,7 @@
   {"fn":"evaluateTick","args":[{"$":"r4"},{"$":"settings 2"},{"processName":"Code.exe","windowTitle":"VS Code","exePath":"","isSelf":false,"idleSeconds":0,"timestamp":0},1700010810000],"digest":"715ab7a8"}
  ]},
  {"name":"engine: 'back' survives a neutral hop (Alt-Tab switcher, taskbar), a break and idle","zone":"Europe/Madrid","calls":[
-  {"fn":"defaultSettings","args":["en"],"digest":"d7c37e91"},
+  {"fn":"defaultSettings","args":["en"],"digest":"08e0be69"},
   {"fn":"createSession","args":["project","Ship it",50,1700000000000,null,null],"keep":{"r1":""},"want":{"presetId":"project","task":"Ship it","goalMin":50,"focusedMs":0,"distractedMs":0,"status":"neutral","since":1700000000000,"lastTick":1700000000000,"startedAt":1700000000000,"currentTarget":"","currentProcess":"","currentTitle":"","distractions":{},"shieldBlocks":0,"tempAllowed":[],"streakNudges":0,"totalNudges":0,"lastNudgeAt":null,"lastMilestone":0,"pausedUntil":null,"done":false}},
   {"fn":"evaluateTick","args":[{"$":"r1"},{"$":"settings 5"},{"$":"window 1"},1700000000000],"keep":{"r2":"session"},"digest":"25792c95"},
   {"fn":"evaluateTick","args":[{"$":"r2"},{"$":"settings 5"},{"$":"window 2"},1700000001000],"keep":{"r3":"session"},"digest":"0b79a7c4"},
@@ -565,14 +565,14 @@
   {"fn":"evaluateTick","args":[{"$":"r18"},{"$":"settings 5"},{"$":"window 1"},1700000401000],"digest":"d9cb84af"}
  ]},
  {"name":"engine: no welcome back when the user left a distraction before any nudge","zone":"Europe/Madrid","calls":[
-  {"fn":"defaultSettings","args":["en"],"digest":"d7c37e91"},
+  {"fn":"defaultSettings","args":["en"],"digest":"08e0be69"},
   {"fn":"createSession","args":["project","Ship it",50,1700000000000,null,null],"keep":{"r1":""},"want":{"presetId":"project","task":"Ship it","goalMin":50,"focusedMs":0,"distractedMs":0,"status":"neutral","since":1700000000000,"lastTick":1700000000000,"startedAt":1700000000000,"currentTarget":"","currentProcess":"","currentTitle":"","distractions":{},"shieldBlocks":0,"tempAllowed":[],"streakNudges":0,"totalNudges":0,"lastNudgeAt":null,"lastMilestone":0,"pausedUntil":null,"done":false}},
   {"fn":"evaluateTick","args":[{"$":"r1"},{"$":"settings 5"},{"$":"window 2"},1700000000000],"keep":{"r2":"session"},"digest":"7e43b1d2"},
   {"fn":"evaluateTick","args":[{"$":"r2"},{"$":"settings 5"},{"$":"window 5"},1700000005000],"keep":{"r3":"session"},"digest":"a23a4be8"},
   {"fn":"evaluateTick","args":[{"$":"r3"},{"$":"settings 5"},{"$":"window 1"},1700000006000],"digest":"b54ffba1"}
  ]},
  {"name":"engine: deleting the running preset keeps the session working from its start-time copy","zone":"Europe/Madrid","calls":[
-  {"fn":"defaultSettings","args":["en"],"digest":"d7c37e91"},
+  {"fn":"defaultSettings","args":["en"],"digest":"08e0be69"},
   {"fn":"createSession","args":["project","Keep going",25,1700000000000,{"$":"preset 1"},null],"keep":{"r1":""},"digest":"d00b3411"},
   {"fn":"evaluateTick","args":[{"$":"r1"},{"$":"settings 2"},{"$":"window 1"},1700000000000],"keep":{"r2":"session"},"digest":"b0ffd1a2"},
   {"fn":"evaluateTick","args":[{"$":"r2"},{"$":"settings 3"},{"$":"window 2"},1700000010000],"keep":{"r3":"session"},"digest":"e35a245d"},
@@ -580,7 +580,7 @@
   {"fn":"nextDeadlineMs","args":[{"$":"r4"},{"$":"settings 3"},{"processName":"Code.exe","windowTitle":"x","exePath":"","isSelf":false,"idleSeconds":0,"timestamp":0},1700000020000],"want":{"delayMs":300000,"checkIdle":true}}
  ]},
  {"name":"engine: a saved session resumes after a restart without counting the downtime","zone":"Europe/Madrid","calls":[
-  {"fn":"defaultSettings","args":["en"],"digest":"d7c37e91"},
+  {"fn":"defaultSettings","args":["en"],"digest":"08e0be69"},
   {"fn":"createSession","args":["project","Survive a crash",25,1700000000000,null,null],"keep":{"r1":""},"want":{"presetId":"project","task":"Survive a crash","goalMin":25,"focusedMs":0,"distractedMs":0,"status":"neutral","since":1700000000000,"lastTick":1700000000000,"startedAt":1700000000000,"currentTarget":"","currentProcess":"","currentTitle":"","distractions":{},"shieldBlocks":0,"tempAllowed":[],"streakNudges":0,"totalNudges":0,"lastNudgeAt":null,"lastMilestone":0,"pausedUntil":null,"done":false}},
   {"fn":"evaluateTick","args":[{"$":"r1"},{"$":"settings 2"},{"processName":"Code.exe","windowTitle":"VS Code","exePath":"","isSelf":false,"idleSeconds":0,"timestamp":0},1700000000000],"keep":{"r2":"session"},"digest":"dce288b0"},
   {"fn":"evaluateTick","args":[{"$":"r2"},{"$":"settings 2"},{"processName":"Code.exe","windowTitle":"VS Code","exePath":"","isSelf":false,"idleSeconds":0,"timestamp":0},1700000020000],"keep":{"r3":"session"},"digest":"1194a0b7"},
@@ -602,7 +602,7 @@
   {"fn":"restoreSession","args":[{"$":"r3","with":{"focusedMs":600000}},1700000060000,null],"digest":"4899c162"}
  ]},
  {"name":"engine: a session running during \"Reset local history\" adds only what came after the reset","zone":"Europe/Madrid","calls":[
-  {"fn":"defaultSettings","args":["en"],"digest":"d7c37e91"},
+  {"fn":"defaultSettings","args":["en"],"digest":"08e0be69"},
   {"fn":"createSession","args":["project","Secret project X",60,1700000000000,null,null],"keep":{"r1":""},"want":{"presetId":"project","task":"Secret project X","goalMin":60,"focusedMs":0,"distractedMs":0,"status":"neutral","since":1700000000000,"lastTick":1700000000000,"startedAt":1700000000000,"currentTarget":"","currentProcess":"","currentTitle":"","distractions":{},"shieldBlocks":0,"tempAllowed":[],"streakNudges":0,"totalNudges":0,"lastNudgeAt":null,"lastMilestone":0,"pausedUntil":null,"done":false}},
   {"fn":"forgetSessionHistory","args":[{"$":"r1","with":{"focusedMs":1800000,"status":"focus","since":1700001800000,"lastTick":1700001800000,"distractions":{"YouTube":3},"totalNudges":2,"targetVisits":{"YouTube":3},"focusByDay":{"2023-11-14":1800000},"timeline":[["focus",1800000]]}},{"$":"settings 3"},1700001920000],"keep":{"r2":""},"digest":"d974f60c"},
   {"fn":"liveFocusedMs","args":[{"$":"r2"},1700001920000,null],"want":1920000},
@@ -619,7 +619,7 @@
   {"fn":"mergeSessionIntoHistory","args":[[],{"$":"r11"},false,1700002524000],"want":[{"date":"2023-11-14","focusedMs":481000,"sessionsCompleted":0,"nudges":0,"distractions":{"YouTube":1}}]}
  ]},
  {"name":"engine: a session banked at start-up reports only the focus it added to the stats","zone":"Europe/Madrid","calls":[
-  {"fn":"defaultSettings","args":["en"],"digest":"d7c37e91"},
+  {"fn":"defaultSettings","args":["en"],"digest":"08e0be69"},
   {"fn":"createSession","args":["project","Secret project X",60,1700000000000,null,null],"keep":{"r1":""},"want":{"presetId":"project","task":"Secret project X","goalMin":60,"focusedMs":0,"distractedMs":0,"status":"neutral","since":1700000000000,"lastTick":1700000000000,"startedAt":1700000000000,"currentTarget":"","currentProcess":"","currentTitle":"","distractions":{},"shieldBlocks":0,"tempAllowed":[],"streakNudges":0,"totalNudges":0,"lastNudgeAt":null,"lastMilestone":0,"pausedUntil":null,"done":false}},
   {"fn":"forgetSessionHistory","args":[{"$":"r1","with":{"focusedMs":1800000,"status":"focus","since":1700001800000,"lastTick":1700001800000,"distractions":{"YouTube":3},"totalNudges":2}},{"$":"settings 3"},1700001801000],"keep":{"r2":""},"digest":"4f0343f4"},
   {"fn":"sessionForDisk","args":[{"$":"r2"},false],"keep":{"r3":""},"digest":"e9748837"},
@@ -636,7 +636,7 @@
   {"fn":"focusForHistoryMs","args":[{"$":"r4","with":{"focusedMs":10000}},true],"want":10000}
  ]},
  {"name":"engine: idle re-check backs off while nobody is there, and resets once they are back","zone":"Europe/Madrid","calls":[
-  {"fn":"defaultSettings","args":["en"],"digest":"d7c37e91"},
+  {"fn":"defaultSettings","args":["en"],"digest":"08e0be69"},
   {"fn":"createSession","args":["project","Away",50,1700000000000,null,null],"keep":{"r1":""},"want":{"presetId":"project","task":"Away","goalMin":50,"focusedMs":0,"distractedMs":0,"status":"neutral","since":1700000000000,"lastTick":1700000000000,"startedAt":1700000000000,"currentTarget":"","currentProcess":"","currentTitle":"","distractions":{},"shieldBlocks":0,"tempAllowed":[],"streakNudges":0,"totalNudges":0,"lastNudgeAt":null,"lastMilestone":0,"pausedUntil":null,"done":false}},
   {"fn":"evaluateTick","args":[{"$":"r1"},{"$":"settings 2"},{"processName":"Code.exe","windowTitle":"VS Code","exePath":"","isSelf":false,"idleSeconds":0,"timestamp":0},1700000000000],"keep":{"r2":"session"},"digest":"0f7b428a"},
   {"fn":"evaluateTick","args":[{"$":"r2"},{"$":"settings 2"},{"processName":"Code.exe","windowTitle":"VS Code","exePath":"","isSelf":false,"idleSeconds":300,"timestamp":0},1700000300000],"keep":{"r3":"session"},"digest":"05bfe8d4"},
@@ -653,7 +653,7 @@
   {"fn":"evaluateTick","args":[{"$":"r8"},{"$":"settings 2"},{"processName":"Code.exe","windowTitle":"VS Code","exePath":"","isSelf":false,"idleSeconds":0,"timestamp":0},1700000751000],"digest":"c69741e3"}
  ]},
  {"name":"engine: coming back from idle counts the time since the last input as focus","zone":"Europe/Madrid","calls":[
-  {"fn":"defaultSettings","args":["en"],"digest":"d7c37e91"},
+  {"fn":"defaultSettings","args":["en"],"digest":"08e0be69"},
   {"fn":"createSession","args":["project","Back at it",50,1700000000000,null,null],"keep":{"r1":""},"want":{"presetId":"project","task":"Back at it","goalMin":50,"focusedMs":0,"distractedMs":0,"status":"neutral","since":1700000000000,"lastTick":1700000000000,"startedAt":1700000000000,"currentTarget":"","currentProcess":"","currentTitle":"","distractions":{},"shieldBlocks":0,"tempAllowed":[],"streakNudges":0,"totalNudges":0,"lastNudgeAt":null,"lastMilestone":0,"pausedUntil":null,"done":false}},
   {"fn":"evaluateTick","args":[{"$":"r1"},{"$":"settings 2"},{"processName":"Code.exe","windowTitle":"VS Code","exePath":"","isSelf":false,"idleSeconds":0,"timestamp":0},1700000000000],"keep":{"r2":"session"},"digest":"3860f45f"},
   {"fn":"evaluateTick","args":[{"$":"r2"},{"$":"settings 2"},{"processName":"Code.exe","windowTitle":"VS Code","exePath":"","isSelf":false,"idleSeconds":300,"timestamp":0},1700000300000],"keep":{"r3":"session"},"digest":"3355c153"},
@@ -664,14 +664,14 @@
   {"fn":"evaluateTick","args":[{"$":"r6"},{"$":"settings 2"},{"processName":"Code.exe","windowTitle":"VS Code","exePath":"","isSelf":false,"idleSeconds":200,"timestamp":0},1700000301000],"digest":"4e8b269b"}
  ]},
  {"name":"engine: the saved session never contains the active app, site or window title","zone":"Europe/Madrid","calls":[
-  {"fn":"defaultSettings","args":["en"],"digest":"d7c37e91"},
+  {"fn":"defaultSettings","args":["en"],"digest":"08e0be69"},
   {"fn":"createSession","args":["project","Private",25,1700000000000,null,null],"keep":{"r1":""},"want":{"presetId":"project","task":"Private","goalMin":25,"focusedMs":0,"distractedMs":0,"status":"neutral","since":1700000000000,"lastTick":1700000000000,"startedAt":1700000000000,"currentTarget":"","currentProcess":"","currentTitle":"","distractions":{},"shieldBlocks":0,"tempAllowed":[],"streakNudges":0,"totalNudges":0,"lastNudgeAt":null,"lastMilestone":0,"pausedUntil":null,"done":false}},
   {"fn":"evaluateTick","args":[{"$":"r1"},{"$":"settings 2"},{"processName":"chrome.exe","windowTitle":"Bank statement - Inbox - Google Chrome","exePath":"","isSelf":false,"idleSeconds":0,"timestamp":0},1700000000000],"keep":{"r2":"session"},"digest":"9df0ab84"},
   {"fn":"sessionForDisk","args":[{"$":"r2"},false],"keep":{"r3":""},"digest":"3fb7ed11"},
   {"fn":"restoreSession","args":[{"$":"r3"},1700000060000,null],"digest":"cd016388"}
  ]},
  {"name":"engine: history never stores raw page titles: unknown tabs and Store apps go to \"other\" buckets","zone":"Europe/Madrid","calls":[
-  {"fn":"defaultSettings","args":["en"],"digest":"d7c37e91"},
+  {"fn":"defaultSettings","args":["en"],"digest":"08e0be69"},
   {"fn":"createSession","args":["project","Write report",60,1700000000000,null,null],"keep":{"r1":""},"want":{"presetId":"project","task":"Write report","goalMin":60,"focusedMs":0,"distractedMs":0,"status":"neutral","since":1700000000000,"lastTick":1700000000000,"startedAt":1700000000000,"currentTarget":"","currentProcess":"","currentTitle":"","distractions":{},"shieldBlocks":0,"tempAllowed":[],"streakNudges":0,"totalNudges":0,"lastNudgeAt":null,"lastMilestone":0,"pausedUntil":null,"done":false}},
   {"fn":"evaluateTick","args":[{"$":"r1"},{"$":"settings 2"},{"$":"window 1"},1700000000000],"keep":{"r2":"session"},"digest":"9ed35b1c"},
   {"fn":"evaluateTick","args":[{"$":"r2"},{"$":"settings 6"},{"$":"window 6"},1700000060000],"digest":"87d5e334"},
@@ -688,12 +688,12 @@
   {"fn":"mergeSessionIntoHistory","args":[[],{"$":"r12","with":{"focusedMs":600000}},false,1700000360000],"want":[{"date":"2023-11-14","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{"@other-site":1,"Facebook":1,"YouTube":1,"Foo":1,"@other-app":1}}]}
  ]},
  {"name":"engine: a site the user blocked by address is counted under their own list entry","zone":"Europe/Madrid","calls":[
-  {"fn":"defaultSettings","args":["en"],"digest":"d7c37e91"},
+  {"fn":"defaultSettings","args":["en"],"digest":"08e0be69"},
   {"fn":"createSession","args":["project","Write report",60,1700000000000,null,null],"keep":{"r1":""},"want":{"presetId":"project","task":"Write report","goalMin":60,"focusedMs":0,"distractedMs":0,"status":"neutral","since":1700000000000,"lastTick":1700000000000,"startedAt":1700000000000,"currentTarget":"","currentProcess":"","currentTitle":"","distractions":{},"shieldBlocks":0,"tempAllowed":[],"streakNudges":0,"totalNudges":0,"lastNudgeAt":null,"lastMilestone":0,"pausedUntil":null,"done":false}},
   {"fn":"evaluateTick","args":[{"$":"r1"},{"graceSeconds":30,"nudgeRepeatSeconds":120,"idleMinutes":5,"blockMode":"shield","tone":"normal","desktopPetEnabled":true,"motivationIntervalMin":15,"presets":[{"$":"preset 2"}]},{"processName":"chrome.exe","windowTitle":"Real Madrid gana 3-0 | Marca - Google Chrome","exePath":"","isSelf":false,"idleSeconds":0,"timestamp":0},1700000000000],"digest":"7f8598d7"}
  ]},
  {"name":"engine: the \"N times\" nudge still counts visits to the exact page","zone":"Europe/Madrid","calls":[
-  {"fn":"defaultSettings","args":["en"],"digest":"d7c37e91"},
+  {"fn":"defaultSettings","args":["en"],"digest":"08e0be69"},
   {"fn":"createSession","args":["project","Write report",60,1700000000000,null,null],"keep":{"r1":""},"want":{"presetId":"project","task":"Write report","goalMin":60,"focusedMs":0,"distractedMs":0,"status":"neutral","since":1700000000000,"lastTick":1700000000000,"startedAt":1700000000000,"currentTarget":"","currentProcess":"","currentTitle":"","distractions":{},"shieldBlocks":0,"tempAllowed":[],"streakNudges":0,"totalNudges":0,"lastNudgeAt":null,"lastMilestone":0,"pausedUntil":null,"done":false}},
   {"fn":"evaluateTick","args":[{"$":"r1"},{"$":"settings 6"},{"$":"window 6"},1700000001000],"keep":{"r2":"session"},"digest":"8846d31b"},
   {"fn":"evaluateTick","args":[{"$":"r2"},{"$":"settings 6"},{"$":"window 1"},1700000002000],"keep":{"r3":"session"},"digest":"ef5e69ff"},
@@ -712,12 +712,12 @@
   {"fn":"sessionForDisk","args":[{"$":"r4","with":{"targetVisits":{"Severance payment calculator 20…":2}}},false],"digest":"4fc25b9c"}
  ]},
  {"name":"engine: old history with page titles is scrubbed into one \"other\" count","zone":"Europe/Madrid","calls":[
-  {"fn":"defaultSettings","args":["en"],"digest":"d7c37e91"},
+  {"fn":"defaultSettings","args":["en"],"digest":"08e0be69"},
   {"fn":"scrubLegacyDistractions","args":[[{"date":"2026-12-01","focusedMs":60000,"sessionsCompleted":1,"nudges":3,"distractions":{"YouTube":2,"Severance payment calculator 20…":1,"Personal":2,"marca.com":1,"Discord":1}}],{"$":"presets 2"}],"keep":{"r1":""},"want":[{"date":"2026-12-01","focusedMs":60000,"sessionsCompleted":1,"nudges":3,"distractions":{"YouTube":2,"@other":3,"marca.com":1,"Discord":1}}]},
   {"fn":"scrubLegacyDistractions","args":[{"$":"r1"},{"$":"presets 2"}],"want":[{"date":"2026-12-01","focusedMs":60000,"sessionsCompleted":1,"nudges":3,"distractions":{"YouTube":2,"@other":3,"marca.com":1,"Discord":1}}]}
  ]},
  {"name":"engine: hopping between distractions still gets the nudge: the grace period is shared","zone":"Europe/Madrid","calls":[
-  {"fn":"defaultSettings","args":["en"],"digest":"d7c37e91"},
+  {"fn":"defaultSettings","args":["en"],"digest":"08e0be69"},
   {"fn":"createSession","args":["project","Report",50,1700000000000,null,null],"keep":{"r1":""},"want":{"presetId":"project","task":"Report","goalMin":50,"focusedMs":0,"distractedMs":0,"status":"neutral","since":1700000000000,"lastTick":1700000000000,"startedAt":1700000000000,"currentTarget":"","currentProcess":"","currentTitle":"","distractions":{},"shieldBlocks":0,"tempAllowed":[],"streakNudges":0,"totalNudges":0,"lastNudgeAt":null,"lastMilestone":0,"pausedUntil":null,"done":false}},
   {"fn":"evaluateTick","args":[{"$":"r1"},{"$":"settings 2"},{"$":"window 1"},1700000000000],"keep":{"r2":"session"},"digest":"94c84648"},
   {"fn":"evaluateTick","args":[{"$":"r2"},{"$":"settings 2"},{"$":"window 2"},1700000060000],"keep":{"r3":"session"},"digest":"0ff55b78"},
@@ -726,7 +726,7 @@
   {"fn":"evaluateTick","args":[{"$":"r5"},{"$":"settings 2"},{"$":"window 7"},1700000090000],"digest":"d50e7b4b"}
  ]},
  {"name":"engine: a peek at the work window does not reset the grace period, 20 s of work does","zone":"Europe/Madrid","calls":[
-  {"fn":"defaultSettings","args":["en"],"digest":"d7c37e91"},
+  {"fn":"defaultSettings","args":["en"],"digest":"08e0be69"},
   {"fn":"createSession","args":["project","Report",50,1700000000000,null,null],"keep":{"r1":""},"want":{"presetId":"project","task":"Report","goalMin":50,"focusedMs":0,"distractedMs":0,"status":"neutral","since":1700000000000,"lastTick":1700000000000,"startedAt":1700000000000,"currentTarget":"","currentProcess":"","currentTitle":"","distractions":{},"shieldBlocks":0,"tempAllowed":[],"streakNudges":0,"totalNudges":0,"lastNudgeAt":null,"lastMilestone":0,"pausedUntil":null,"done":false}},
   {"fn":"evaluateTick","args":[{"$":"r1"},{"$":"settings 2"},{"$":"window 2"},1700000000000],"keep":{"r2":"session"},"digest":"3e8f10ab"},
   {"fn":"evaluateTick","args":[{"$":"r2"},{"$":"settings 2"},{"$":"window 1"},1700000025000],"keep":{"r3":"session"},"digest":"dff30f32"},
@@ -745,7 +745,7 @@
   {"fn":"evaluateTick","args":[{"$":"r13"},{"$":"settings 2"},{"$":"window 2"},1700000070000],"digest":"1f6412c2"}
  ]},
  {"name":"engine: Alt-Tab during a distraction neither restarts the nudges nor counts another visit","zone":"Europe/Madrid","calls":[
-  {"fn":"defaultSettings","args":["en"],"digest":"d7c37e91"},
+  {"fn":"defaultSettings","args":["en"],"digest":"08e0be69"},
   {"fn":"createSession","args":["project","Report",50,1700000000000,null,null],"keep":{"r1":""},"want":{"presetId":"project","task":"Report","goalMin":50,"focusedMs":0,"distractedMs":0,"status":"neutral","since":1700000000000,"lastTick":1700000000000,"startedAt":1700000000000,"currentTarget":"","currentProcess":"","currentTitle":"","distractions":{},"shieldBlocks":0,"tempAllowed":[],"streakNudges":0,"totalNudges":0,"lastNudgeAt":null,"lastMilestone":0,"pausedUntil":null,"done":false}},
   {"fn":"evaluateTick","args":[{"$":"r1"},{"$":"settings 7"},{"$":"window 2"},1700000000000],"keep":{"r2":"session"},"digest":"3e8f10ab"},
   {"fn":"evaluateTick","args":[{"$":"r2"},{"$":"settings 7"},{"$":"window 2"},1700000010000],"keep":{"r3":"session"},"digest":"2e9768bd"},
@@ -756,7 +756,7 @@
   {"fn":"evaluateTick","args":[{"$":"r7"},{"$":"settings 7"},{"$":"window 2"},1700000070000],"digest":"39ec004e"}
  ]},
  {"name":"engine: a nudge that is already due waits a moment after a hop","zone":"Europe/Madrid","calls":[
-  {"fn":"defaultSettings","args":["en"],"digest":"d7c37e91"},
+  {"fn":"defaultSettings","args":["en"],"digest":"08e0be69"},
   {"fn":"createSession","args":["project","Report",50,1700000000000,null,null],"keep":{"r1":""},"want":{"presetId":"project","task":"Report","goalMin":50,"focusedMs":0,"distractedMs":0,"status":"neutral","since":1700000000000,"lastTick":1700000000000,"startedAt":1700000000000,"currentTarget":"","currentProcess":"","currentTitle":"","distractions":{},"shieldBlocks":0,"tempAllowed":[],"streakNudges":0,"totalNudges":0,"lastNudgeAt":null,"lastMilestone":0,"pausedUntil":null,"done":false}},
   {"fn":"evaluateTick","args":[{"$":"r1"},{"$":"settings 8"},{"$":"window 2"},1700000000000],"keep":{"r2":"session"},"digest":"3e8f10ab"},
   {"fn":"evaluateTick","args":[{"$":"r2"},{"$":"settings 8"},{"$":"window 2"},1700000010000],"keep":{"r3":"session"},"digest":"2e9768bd"},
@@ -766,7 +766,7 @@
   {"fn":"evaluateTick","args":[{"$":"r6"},{"$":"settings 8"},{"$":"window 7"},1700000032000],"digest":"4fc65742"}
  ]},
  {"name":"engine: after three unanswered nudges the pet waits quietly, and starts again after real work","zone":"Europe/Madrid","calls":[
-  {"fn":"defaultSettings","args":["en"],"digest":"d7c37e91"},
+  {"fn":"defaultSettings","args":["en"],"digest":"08e0be69"},
   {"fn":"createSession","args":["project","Report",90,1700000000000,null,null],"keep":{"r1":""},"want":{"presetId":"project","task":"Report","goalMin":90,"focusedMs":0,"distractedMs":0,"status":"neutral","since":1700000000000,"lastTick":1700000000000,"startedAt":1700000000000,"currentTarget":"","currentProcess":"","currentTitle":"","distractions":{},"shieldBlocks":0,"tempAllowed":[],"streakNudges":0,"totalNudges":0,"lastNudgeAt":null,"lastMilestone":0,"pausedUntil":null,"done":false}},
   {"fn":"evaluateTick","args":[{"$":"r1"},{"$":"settings 7"},{"$":"window 2"},1700000000000],"keep":{"r2":"session"},"digest":"40facb37"},
   {"fn":"evaluateTick","args":[{"$":"r2"},{"$":"settings 7"},{"$":"window 2"},1700000010000],"keep":{"r3":"session"},"digest":"6e8aa229"},
@@ -896,7 +896,7 @@
   {"fn":"evaluateTick","args":[{"$":"r124"},{"$":"settings 7"},{"$":"window 2"},1700001240000],"digest":"78aa3d0e"}
  ]},
  {"name":"engine: coming back after time away starts a new detour","zone":"Europe/Madrid","calls":[
-  {"fn":"defaultSettings","args":["en"],"digest":"d7c37e91"},
+  {"fn":"defaultSettings","args":["en"],"digest":"08e0be69"},
   {"fn":"createSession","args":["project","Report",90,1700000000000,null,null],"keep":{"r1":""},"want":{"presetId":"project","task":"Report","goalMin":90,"focusedMs":0,"distractedMs":0,"status":"neutral","since":1700000000000,"lastTick":1700000000000,"startedAt":1700000000000,"currentTarget":"","currentProcess":"","currentTitle":"","distractions":{},"shieldBlocks":0,"tempAllowed":[],"streakNudges":0,"totalNudges":0,"lastNudgeAt":null,"lastMilestone":0,"pausedUntil":null,"done":false}},
   {"fn":"evaluateTick","args":[{"$":"r1"},{"$":"settings 7"},{"$":"window 2"},1700000000000],"keep":{"r2":"session"},"digest":"40facb37"},
   {"fn":"evaluateTick","args":[{"$":"r2"},{"$":"settings 7"},{"$":"window 2"},1700000010000],"keep":{"r3":"session"},"digest":"6e8aa229"},
@@ -908,7 +908,7 @@
   {"fn":"evaluateTick","args":[{"$":"r8"},{"$":"settings 7"},{"$":"window 2"},1700000510000],"digest":"3aabc213"}
  ]},
  {"name":"engine: a short session never finishes by itself with nobody at the PC","zone":"Europe/Madrid","calls":[
-  {"fn":"defaultSettings","args":["en"],"digest":"d7c37e91"},
+  {"fn":"defaultSettings","args":["en"],"digest":"08e0be69"},
   {"fn":"createSession","args":["project","Quick one",1,1700000000000,null,null],"keep":{"r1":""},"want":{"presetId":"project","task":"Quick one","goalMin":1,"focusedMs":0,"distractedMs":0,"status":"neutral","since":1700000000000,"lastTick":1700000000000,"startedAt":1700000000000,"currentTarget":"","currentProcess":"","currentTitle":"","distractions":{},"shieldBlocks":0,"tempAllowed":[],"streakNudges":0,"totalNudges":0,"lastNudgeAt":null,"lastMilestone":0,"pausedUntil":null,"done":false}},
   {"fn":"evaluateTick","args":[{"$":"r1"},{"$":"settings 2"},{"$":"window 1"},1700000000000],"keep":{"r2":"session"},"digest":"0c763459"},
   {"fn":"nextDeadlineMs","args":[{"$":"r2"},{"$":"settings 3"},{"$":"window 1"},1700000000000],"want":{"delayMs":15000,"checkIdle":true}},
@@ -1321,7 +1321,7 @@
   {"fn":"evaluateTick","args":[{"$":"r205"},{"$":"settings 2"},{"processName":"Code.exe","windowTitle":"main.rs - Visual Studio Code","exePath":"","isSelf":false,"idleSeconds":4680,"timestamp":0},1700004680000],"digest":"21b51475"}
  ]},
  {"name":"engine: an empty chair is never nudged with the default settings","zone":"Europe/Madrid","calls":[
-  {"fn":"defaultSettings","args":["en"],"digest":"d7c37e91"},
+  {"fn":"defaultSettings","args":["en"],"digest":"08e0be69"},
   {"fn":"createSession","args":["project","Report",50,1700000000000,null,null],"keep":{"r1":""},"want":{"presetId":"project","task":"Report","goalMin":50,"focusedMs":0,"distractedMs":0,"status":"neutral","since":1700000000000,"lastTick":1700000000000,"startedAt":1700000000000,"currentTarget":"","currentProcess":"","currentTitle":"","distractions":{},"shieldBlocks":0,"tempAllowed":[],"streakNudges":0,"totalNudges":0,"lastNudgeAt":null,"lastMilestone":0,"pausedUntil":null,"done":false}},
   {"fn":"evaluateTick","args":[{"$":"r1"},{"$":"settings 2"},{"$":"window 2"},1700000000000],"keep":{"r2":"session"},"digest":"3e8f10ab"},
   {"fn":"nextDeadlineMs","args":[{"$":"r2"},{"$":"settings 3"},{"$":"window 2"},1700000000000],"want":{"delayMs":30000,"checkIdle":true}},
@@ -1406,7 +1406,7 @@
   {"fn":"evaluateTick","args":[{"$":"r41"},{"$":"settings 2"},{"processName":"Discord.exe","windowTitle":"#general - Discord","exePath":"","isSelf":false,"idleSeconds":4470,"timestamp":0},1700004470000],"digest":"f8e45d5c"}
  ]},
  {"name":"engine: the name of the last distraction stays in memory and a restart begins a new detour","zone":"Europe/Madrid","calls":[
-  {"fn":"defaultSettings","args":["en"],"digest":"d7c37e91"},
+  {"fn":"defaultSettings","args":["en"],"digest":"08e0be69"},
   {"fn":"createSession","args":["project","Report",50,1700000000000,null,null],"keep":{"r1":""},"want":{"presetId":"project","task":"Report","goalMin":50,"focusedMs":0,"distractedMs":0,"status":"neutral","since":1700000000000,"lastTick":1700000000000,"startedAt":1700000000000,"currentTarget":"","currentProcess":"","currentTitle":"","distractions":{},"shieldBlocks":0,"tempAllowed":[],"streakNudges":0,"totalNudges":0,"lastNudgeAt":null,"lastMilestone":0,"pausedUntil":null,"done":false}},
   {"fn":"evaluateTick","args":[{"$":"r1"},{"$":"settings 10"},{"$":"window 6"},1700000000000],"keep":{"r2":"session"},"digest":"b6e4d255"},
   {"fn":"evaluateTick","args":[{"$":"r2"},{"$":"settings 10"},{"$":"window 6"},1700000010000],"keep":{"r3":"session"},"digest":"81246492"},
@@ -1414,7 +1414,7 @@
   {"fn":"restoreSession","args":[{"$":"r4"},1700000020000,null],"digest":"4dea4f2c"}
  ]},
  {"name":"engine: once the goal is reached, the Shield leaves the window alone","zone":"Europe/Madrid","calls":[
-  {"fn":"defaultSettings","args":["en"],"digest":"d7c37e91"},
+  {"fn":"defaultSettings","args":["en"],"digest":"08e0be69"},
   {"fn":"createSession","args":["project","Report",2,1700000000000,null,null],"keep":{"r1":""},"want":{"presetId":"project","task":"Report","goalMin":2,"focusedMs":0,"distractedMs":0,"status":"neutral","since":1700000000000,"lastTick":1700000000000,"startedAt":1700000000000,"currentTarget":"","currentProcess":"","currentTitle":"","distractions":{},"shieldBlocks":0,"tempAllowed":[],"streakNudges":0,"totalNudges":0,"lastNudgeAt":null,"lastMilestone":0,"pausedUntil":null,"done":false}},
   {"fn":"evaluateTick","args":[{"$":"r1"},{"$":"settings 11"},{"$":"window 1"},1700000000000],"keep":{"r2":"session"},"digest":"2fa261b9"},
   {"fn":"evaluateTick","args":[{"$":"r2"},{"$":"settings 11"},{"$":"window 1"},1700000060000],"keep":{"r3":"session"},"digest":"274b0157"},
@@ -1437,7 +1437,7 @@
   {"fn":"computeInsights","args":[[{"date":"2026-10-24","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-10-25","focusedMs":600000,"sessionsCompleted":0,"nudges":0,"distractions":{}}],1792967400000],"digest":"cb81dd80"}
  ]},
  {"name":"dst: a session that crosses midnight is split between the two days","zone":"Europe/Madrid","calls":[
-  {"fn":"defaultSettings","args":["en"],"digest":"d7c37e91"},
+  {"fn":"defaultSettings","args":["en"],"digest":"08e0be69"},
   {"fn":"createSession","args":["project","Late push",120,1773180000000,null,null],"keep":{"r1":""},"want":{"presetId":"project","task":"Late push","goalMin":120,"focusedMs":0,"distractedMs":0,"status":"neutral","since":1773180000000,"lastTick":1773180000000,"startedAt":1773180000000,"currentTarget":"","currentProcess":"","currentTitle":"","distractions":{},"shieldBlocks":0,"tempAllowed":[],"streakNudges":0,"totalNudges":0,"lastNudgeAt":null,"lastMilestone":0,"pausedUntil":null,"done":false}},
   {"fn":"evaluateTick","args":[{"$":"r1"},{"$":"settings 2"},{"$":"window 1"},1773180000000],"keep":{"r2":"session"},"digest":"df5c4f57"},
   {"fn":"evaluateTick","args":[{"$":"r2"},{"$":"settings 2"},{"$":"window 1"},1773180300000],"keep":{"r3":"session"},"digest":"669da149"},
@@ -1465,7 +1465,7 @@
   {"fn":"mergeSessionIntoHistory","args":[[],{"$":"r24"},false,1773186600000],"want":[{"date":"2026-03-10","focusedMs":3600000,"sessionsCompleted":0,"nudges":0,"distractions":{}},{"date":"2026-03-11","focusedMs":3000000,"sessionsCompleted":0,"nudges":0,"distractions":{}}]}
  ]},
  {"name":"timeline: a 5-minute break that runs out says \"break's over\" once, only to someone at the PC","zone":"Europe/Madrid","calls":[
-  {"fn":"defaultSettings","args":["en"],"digest":"d7c37e91"},
+  {"fn":"defaultSettings","args":["en"],"digest":"08e0be69"},
   {"fn":"createSession","args":["project","Report",25,1700000000000,null,null],"keep":{"r1":""},"want":{"presetId":"project","task":"Report","goalMin":25,"focusedMs":0,"distractedMs":0,"status":"neutral","since":1700000000000,"lastTick":1700000000000,"startedAt":1700000000000,"currentTarget":"","currentProcess":"","currentTitle":"","distractions":{},"shieldBlocks":0,"tempAllowed":[],"streakNudges":0,"totalNudges":0,"lastNudgeAt":null,"lastMilestone":0,"pausedUntil":null,"done":false}},
   {"fn":"evaluateTick","args":[{"$":"r1"},{"$":"settings 2"},{"$":"window 1"},1700000000000],"keep":{"r2":"session"},"digest":"d508a984"},
   {"fn":"evaluateTick","args":[{"$":"r2"},{"$":"settings 2"},{"$":"window 1"},1700000060000],"keep":{"r3":"session"},"digest":"35871a15"},
@@ -1480,7 +1480,7 @@
   {"fn":"evaluateTick","args":[{"$":"r6"},{"$":"settings 2"},{"$":"window 1"},1700000360000],"digest":"c0732526"}
  ]},
  {"name":"timeline: a break taken from a nudge ends with \"welcome back\", not both","zone":"Europe/Madrid","calls":[
-  {"fn":"defaultSettings","args":["en"],"digest":"d7c37e91"},
+  {"fn":"defaultSettings","args":["en"],"digest":"08e0be69"},
   {"fn":"createSession","args":["project","Report",25,1700000000000,null,null],"keep":{"r1":""},"want":{"presetId":"project","task":"Report","goalMin":25,"focusedMs":0,"distractedMs":0,"status":"neutral","since":1700000000000,"lastTick":1700000000000,"startedAt":1700000000000,"currentTarget":"","currentProcess":"","currentTitle":"","distractions":{},"shieldBlocks":0,"tempAllowed":[],"streakNudges":0,"totalNudges":0,"lastNudgeAt":null,"lastMilestone":0,"pausedUntil":null,"done":false}},
   {"fn":"evaluateTick","args":[{"$":"r1"},{"$":"settings 6"},{"$":"window 2"},1700000000000],"keep":{"r2":"session"},"digest":"7bd931ab"},
   {"fn":"evaluateTick","args":[{"$":"r2"},{"$":"settings 6"},{"$":"window 2"},1700000006000],"keep":{"r3":"session"},"digest":"98cab8e0"},
@@ -1488,7 +1488,7 @@
   {"fn":"evaluateTick","args":[{"$":"r4"},{"$":"settings 6"},{"$":"window 1"},1700000307000],"digest":"01dd5e19"}
  ]},
  {"name":"timeline: the session records how it went, stretch by stretch","zone":"Europe/Madrid","calls":[
-  {"fn":"defaultSettings","args":["en"],"digest":"d7c37e91"},
+  {"fn":"defaultSettings","args":["en"],"digest":"08e0be69"},
   {"fn":"createSession","args":["project","Report",25,1700000000000,null,null],"keep":{"r1":""},"want":{"presetId":"project","task":"Report","goalMin":25,"focusedMs":0,"distractedMs":0,"status":"neutral","since":1700000000000,"lastTick":1700000000000,"startedAt":1700000000000,"currentTarget":"","currentProcess":"","currentTitle":"","distractions":{},"shieldBlocks":0,"tempAllowed":[],"streakNudges":0,"totalNudges":0,"lastNudgeAt":null,"lastMilestone":0,"pausedUntil":null,"done":false}},
   {"fn":"evaluateTick","args":[{"$":"r1"},{"$":"settings 12"},{"$":"window 1"},1700000000000],"keep":{"r2":"session"},"digest":"d508a984"},
   {"fn":"evaluateTick","args":[{"$":"r2"},{"$":"settings 12"},{"$":"window 1"},1700000120000],"keep":{"r3":"session"},"digest":"c6eefe18"},
@@ -2584,7 +2584,7 @@
   {"fn":"evaluateActiveWindow","args":[{"processName":"Discord.exe","windowTitle":"#code-review - Discord","exePath":"C:\\Program Files\\Microsoft VS Code\\Code.exe","isSelf":false,"idleSeconds":0,"timestamp":1000},{"$":"preset 1"},[]],"want":{"verdict":"distracted","target":"Discord","statsKey":"Discord","explicitlyBlocked":true,"reason":"blocked"}}
  ]},
  {"name":"match: the Instant Shield never intercepts a work app whose title mentions a blocked site","zone":"Europe/Madrid","calls":[
-  {"fn":"defaultSettings","args":["en"],"digest":"d7c37e91"},
+  {"fn":"defaultSettings","args":["en"],"digest":"08e0be69"},
   {"fn":"createSession","args":["project","Ship it",25,1000,null,null],"keep":{"r1":""},"want":{"presetId":"project","task":"Ship it","goalMin":25,"focusedMs":0,"distractedMs":0,"status":"neutral","since":1000,"lastTick":1000,"startedAt":1000,"currentTarget":"","currentProcess":"","currentTitle":"","distractions":{},"shieldBlocks":0,"tempAllowed":[],"streakNudges":0,"totalNudges":0,"lastNudgeAt":null,"lastMilestone":0,"pausedUntil":null,"done":false}},
   {"fn":"evaluateTick","args":[{"$":"r1"},{"$":"settings 2"},{"processName":"Code.exe","windowTitle":"youtube_api.py - yt-tool - Visual Studio Code","exePath":"C:\\Program Files\\Microsoft VS Code\\Code.exe","isSelf":false,"idleSeconds":0,"timestamp":2000},2000],"digest":"4539a714"}
  ]},
@@ -2615,7 +2615,7 @@
   {"fn":"evaluateActiveWindow","args":[{"processName":"msedge.exe","windowTitle":"Some post : r/rust - Reddit - Microsoft\u200b Edge","exePath":"C:\\Program Files\\Microsoft VS Code\\Code.exe","isSelf":false,"idleSeconds":0,"timestamp":1000},{"$":"preset 1"},[]],"want":{"verdict":"distracted","target":"Reddit","statsKey":"Reddit","explicitlyBlocked":true,"reason":"blocked"}},
   {"fn":"evaluateActiveWindow","args":[{"processName":"msedge.exe","windowTitle":"adnanbkz/pop_OUT: focus app - GitHub - Microsoft\u200b Edge","exePath":"C:\\Program Files\\Microsoft VS Code\\Code.exe","isSelf":false,"idleSeconds":0,"timestamp":1000},{"$":"preset 1"},[]],"want":{"verdict":"focus","target":"GitHub","statsKey":"","explicitlyBlocked":false,"reason":"allowed"}},
   {"fn":"createSession","args":["project","Ship it",25,1000,{"$":"preset 1"},null],"keep":{"r1":""},"digest":"cad8c734"},
-  {"fn":"defaultSettings","args":["en"],"digest":"d7c37e91"},
+  {"fn":"defaultSettings","args":["en"],"digest":"08e0be69"},
   {"fn":"evaluateTick","args":[{"$":"r1"},{"$":"settings 2"},{"processName":"msedge.exe","windowTitle":"Ninja - Twitch - Microsoft\u200b Edge","exePath":"C:\\Program Files\\Microsoft VS Code\\Code.exe","isSelf":false,"idleSeconds":0,"timestamp":2000},2000],"digest":"e27fb5bd"},
   {"fn":"forgetLearnedBrowserProfiles","args":[],"want":null}
  ]},
@@ -2643,7 +2643,7 @@
   {"fn":"evaluateActiveWindow","args":[{"processName":"msedge.exe","windowTitle":"lofi - YouTube - j.doe - Microsoft\u200b Edge","exePath":"C:\\Program Files\\Microsoft VS Code\\Code.exe","isSelf":false,"idleSeconds":0,"timestamp":1000},{"$":"preset 1"},[]],"want":{"verdict":"distracted","target":"YouTube","statsKey":"YouTube","explicitlyBlocked":true,"reason":"blocked"}},
   {"fn":"evaluateActiveWindow","args":[{"processName":"msedge.exe","windowTitle":"Ninja - Twitch - j.doe - Microsoft\u200b Edge","exePath":"C:\\Program Files\\Microsoft VS Code\\Code.exe","isSelf":false,"idleSeconds":0,"timestamp":1000},{"$":"preset 1"},[]],"want":{"verdict":"distracted","target":"Twitch","statsKey":"Twitch","explicitlyBlocked":true,"reason":"blocked"}},
   {"fn":"createSession","args":["project","Ship it",25,1000,{"$":"preset 1"},null],"keep":{"r1":""},"digest":"cad8c734"},
-  {"fn":"defaultSettings","args":["en"],"digest":"d7c37e91"},
+  {"fn":"defaultSettings","args":["en"],"digest":"08e0be69"},
   {"fn":"evaluateTick","args":[{"$":"r1"},{"$":"settings 2"},{"processName":"msedge.exe","windowTitle":"lofi - YouTube - j.doe - Microsoft\u200b Edge","exePath":"C:\\Program Files\\Microsoft VS Code\\Code.exe","isSelf":false,"idleSeconds":0,"timestamp":2000},2000],"digest":"4d5cb062"},
   {"fn":"forgetLearnedBrowserProfiles","args":[],"want":null}
  ]},
@@ -2653,7 +2653,7 @@
   {"fn":"evaluateActiveWindow","args":[{"$":"window 176"},{"$":"preset 1"},[]],"want":{"verdict":"distracted","target":"YouTube","statsKey":"YouTube","explicitlyBlocked":true,"reason":"blocked"}},
   {"fn":"evaluateActiveWindow","args":[{"$":"window 173"},{"$":"preset 1"},[]],"want":{"verdict":"distracted","target":"YouTube","statsKey":"YouTube","explicitlyBlocked":true,"reason":"blocked"}},
   {"fn":"createSession","args":["project","Ship it",25,1000,{"$":"preset 1"},null],"keep":{"r1":""},"digest":"cad8c734"},
-  {"fn":"defaultSettings","args":["en"],"digest":"d7c37e91"},
+  {"fn":"defaultSettings","args":["en"],"digest":"08e0be69"},
   {"fn":"evaluateTick","args":[{"$":"r1"},{"$":"settings 2"},{"$":"window 177"},2000],"digest":"e034b967"},
   {"fn":"evaluateActiveWindow","args":[{"$":"window 178"},{"$":"preset 1"},[]],"want":{"verdict":"distracted","target":"YouTube","statsKey":"YouTube","explicitlyBlocked":true,"reason":"blocked"}},
   {"fn":"evaluateTick","args":[{"$":"r1"},{"$":"settings 2"},{"$":"window 179"},2000],"digest":"5b9376fd"},
@@ -2672,7 +2672,7 @@
   {"fn":"defaultPresets","args":["fr"],"digest":"d2bb1bb3"},
   {"fn":"evaluateActiveWindow","args":[{"processName":"msedge.exe","windowTitle":"Nouvel onglet - YouTube - Microsoft\u200b Edge","exePath":"C:\\Program Files\\Microsoft VS Code\\Code.exe","isSelf":false,"idleSeconds":0,"timestamp":1000},{"$":"preset 1"},[]],"want":{"verdict":"distracted","target":"YouTube","statsKey":"YouTube","explicitlyBlocked":true,"reason":"blocked"}},
   {"fn":"evaluateActiveWindow","args":[{"$":"window 173"},{"$":"preset 1"},[]],"want":{"verdict":"distracted","target":"YouTube","statsKey":"YouTube","explicitlyBlocked":true,"reason":"blocked"}},
-  {"fn":"defaultSettings","args":["fr"],"digest":"19ffcc42"},
+  {"fn":"defaultSettings","args":["fr"],"digest":"8daaf64e"},
   {"fn":"evaluateTick","args":[{"$":"r1"},{"$":"settings 2"},{"$":"window 177"},2000],"digest":"e034b967"},
   {"fn":"evaluateActiveWindow","args":[{"$":"window 178"},{"$":"preset 1"},[]],"want":{"verdict":"distracted","target":"YouTube","statsKey":"YouTube","explicitlyBlocked":true,"reason":"blocked"}},
   {"fn":"evaluateTick","args":[{"$":"r1"},{"$":"settings 2"},{"$":"window 179"},2000],"digest":"5b9376fd"},
@@ -2704,7 +2704,7 @@
   {"fn":"evaluateActiveWindow","args":[{"$":"window 191"},{"$":"preset 1"},[]],"want":{"verdict":"distracted","target":"YouTube","statsKey":"YouTube","explicitlyBlocked":true,"reason":"blocked"}},
   {"fn":"friendlyTarget","args":[{"$":"window 191"},null],"want":"YouTube"},
   {"fn":"createSession","args":["project","Ship it",25,1000,{"$":"preset 1"},null],"keep":{"r1":""},"digest":"cad8c734"},
-  {"fn":"defaultSettings","args":["en"],"digest":"d7c37e91"},
+  {"fn":"defaultSettings","args":["en"],"digest":"08e0be69"},
   {"fn":"evaluateTick","args":[{"$":"r1"},{"$":"settings 2"},{"$":"window 192"},2000],"digest":"12f42259"},
   {"fn":"evaluateActiveWindow","args":[{"$":"window 193"},{"$":"preset 1"},[]],"want":{"verdict":"focus","target":"Claude","statsKey":"","explicitlyBlocked":false,"reason":"allowed"}},
   {"fn":"forgetLearnedBrowserProfiles","args":[],"want":null},
@@ -2737,7 +2737,7 @@
   {"fn":"evaluateActiveWindow","args":[{"$":"window 174"},{"$":"preset 1"},[]],"want":{"verdict":"neutral","target":"Nouvel onglet","statsKey":"","explicitlyBlocked":false,"reason":"neutral"}},
   {"fn":"evaluateActiveWindow","args":[{"$":"window 191"},{"$":"preset 1"},[]],"want":{"verdict":"distracted","target":"YouTube","statsKey":"YouTube","explicitlyBlocked":true,"reason":"blocked"}},
   {"fn":"friendlyTarget","args":[{"$":"window 191"},null],"want":"YouTube"},
-  {"fn":"defaultSettings","args":["fr"],"digest":"19ffcc42"},
+  {"fn":"defaultSettings","args":["fr"],"digest":"8daaf64e"},
   {"fn":"evaluateTick","args":[{"$":"r1"},{"$":"settings 2"},{"$":"window 192"},2000],"digest":"12f42259"},
   {"fn":"evaluateActiveWindow","args":[{"$":"window 193"},{"$":"preset 1"},[]],"want":{"verdict":"focus","target":"Claude","statsKey":"","explicitlyBlocked":false,"reason":"allowed"}},
   {"fn":"forgetLearnedBrowserProfiles","args":[],"want":null},
@@ -2846,7 +2846,7 @@
   {"fn":"forgetLearnedBrowserProfiles","args":[],"want":null},
   {"fn":"evaluateActiveWindow","args":[{"$":"window 208"},{"$":"preset 1"},[]],"want":{"verdict":"distracted","target":"YouTube","statsKey":"YouTube","explicitlyBlocked":true,"reason":"blocked"}},
   {"fn":"createSession","args":["project","Ship it",25,1000,{"$":"preset 1"},null],"keep":{"r1":""},"digest":"cad8c734"},
-  {"fn":"defaultSettings","args":["en"],"digest":"d7c37e91"},
+  {"fn":"defaultSettings","args":["en"],"digest":"08e0be69"},
   {"fn":"evaluateTick","args":[{"$":"r1"},{"$":"settings 2"},{"$":"window 209"},2000],"digest":"f490c633"},
   {"fn":"forgetLearnedBrowserProfiles","args":[],"want":null},
   {"fn":"evaluateActiveWindow","args":[{"$":"window 210"},{"$":"preset 1"},[]],"want":{"verdict":"distracted","target":"YouTube","statsKey":"YouTube","explicitlyBlocked":true,"reason":"blocked"}},
@@ -2876,7 +2876,7 @@
   {"fn":"defaultPresets","args":["fr"],"digest":"d2bb1bb3"},
   {"fn":"forgetLearnedBrowserProfiles","args":[],"want":null},
   {"fn":"evaluateActiveWindow","args":[{"$":"window 208"},{"$":"preset 1"},[]],"want":{"verdict":"distracted","target":"YouTube","statsKey":"YouTube","explicitlyBlocked":true,"reason":"blocked"}},
-  {"fn":"defaultSettings","args":["fr"],"digest":"19ffcc42"},
+  {"fn":"defaultSettings","args":["fr"],"digest":"8daaf64e"},
   {"fn":"evaluateTick","args":[{"$":"r1"},{"$":"settings 2"},{"$":"window 209"},2000],"digest":"f490c633"},
   {"fn":"forgetLearnedBrowserProfiles","args":[],"want":null},
   {"fn":"evaluateActiveWindow","args":[{"$":"window 210"},{"$":"preset 1"},[]],"want":{"verdict":"distracted","target":"YouTube","statsKey":"YouTube","explicitlyBlocked":true,"reason":"blocked"}},
@@ -2907,7 +2907,7 @@
   {"fn":"forgetLearnedBrowserProfiles","args":[],"want":null},
   {"fn":"evaluateActiveWindow","args":[{"$":"window 208"},{"$":"preset 11"},[]],"want":{"verdict":"distracted","target":"YouTube","statsKey":"YouTube","explicitlyBlocked":true,"reason":"blocked"}},
   {"fn":"createSession","args":["project","Ship it",25,1000,{"$":"preset 11"},null],"keep":{"r2":""},"digest":"3d2423b9"},
-  {"fn":"defaultSettings","args":["es"],"digest":"f87f43af"},
+  {"fn":"defaultSettings","args":["es"],"digest":"fa44342b"},
   {"fn":"evaluateTick","args":[{"$":"r2"},{"$":"settings 15"},{"$":"window 209"},2000],"digest":"c1dc2bd4"},
   {"fn":"forgetLearnedBrowserProfiles","args":[],"want":null},
   {"fn":"evaluateActiveWindow","args":[{"$":"window 210"},{"$":"preset 11"},[]],"want":{"verdict":"distracted","target":"YouTube","statsKey":"YouTube","explicitlyBlocked":true,"reason":"blocked"}},
@@ -2938,7 +2938,7 @@
   {"fn":"forgetLearnedBrowserProfiles","args":[],"want":null},
   {"fn":"evaluateActiveWindow","args":[{"$":"window 208"},{"$":"preset 12"},[]],"want":{"verdict":"distracted","target":"YouTube","statsKey":"YouTube","explicitlyBlocked":true,"reason":"blocked"}},
   {"fn":"createSession","args":["project","Ship it",25,1000,{"$":"preset 12"},null],"keep":{"r3":""},"digest":"821b7564"},
-  {"fn":"defaultSettings","args":["zh"],"digest":"c5e2285e"},
+  {"fn":"defaultSettings","args":["zh"],"digest":"df9dbcaa"},
   {"fn":"evaluateTick","args":[{"$":"r3"},{"$":"settings 16"},{"$":"window 209"},2000],"digest":"ea4d704f"},
   {"fn":"forgetLearnedBrowserProfiles","args":[],"want":null},
   {"fn":"evaluateActiveWindow","args":[{"$":"window 210"},{"$":"preset 12"},[]],"want":{"verdict":"distracted","target":"YouTube","statsKey":"YouTube","explicitlyBlocked":true,"reason":"blocked"}},
@@ -2969,7 +2969,7 @@
   {"fn":"forgetLearnedBrowserProfiles","args":[],"want":null},
   {"fn":"evaluateActiveWindow","args":[{"$":"window 208"},{"$":"preset 13"},[]],"want":{"verdict":"distracted","target":"YouTube","statsKey":"YouTube","explicitlyBlocked":true,"reason":"blocked"}},
   {"fn":"createSession","args":["project","Ship it",25,1000,{"$":"preset 13"},null],"keep":{"r4":""},"digest":"34502a0b"},
-  {"fn":"defaultSettings","args":["ar"],"digest":"ab93b83d"},
+  {"fn":"defaultSettings","args":["ar"],"digest":"f6f203f5"},
   {"fn":"evaluateTick","args":[{"$":"r4"},{"$":"settings 17"},{"$":"window 209"},2000],"digest":"50706f94"},
   {"fn":"forgetLearnedBrowserProfiles","args":[],"want":null},
   {"fn":"evaluateActiveWindow","args":[{"$":"window 210"},{"$":"preset 13"},[]],"want":{"verdict":"distracted","target":"YouTube","statsKey":"YouTube","explicitlyBlocked":true,"reason":"blocked"}},
@@ -3003,7 +3003,7 @@
   {"fn":"forgetLearnedBrowserProfiles","args":[],"want":null},
   {"fn":"evaluateActiveWindow","args":[{"$":"window 230"},{"$":"preset 5"},[]],"want":{"verdict":"focus","target":"Google Docs","statsKey":"","explicitlyBlocked":false,"reason":"allowed"}},
   {"fn":"createSession","args":["writing","Plan the channel",25,1000,{"$":"preset 5"},null],"keep":{"r1":""},"digest":"84005960"},
-  {"fn":"defaultSettings","args":["en"],"digest":"d7c37e91"},
+  {"fn":"defaultSettings","args":["en"],"digest":"08e0be69"},
   {"fn":"evaluateTick","args":[{"$":"r1"},{"$":"settings 18"},{"$":"window 231"},2000],"digest":"fb71a8f9"},
   {"fn":"forgetLearnedBrowserProfiles","args":[],"want":null},
   {"fn":"evaluateActiveWindow","args":[{"$":"window 232"},{"$":"preset 5"},[]],"want":{"verdict":"focus","target":"Google Docs","statsKey":"","explicitlyBlocked":false,"reason":"allowed"}},
@@ -3327,7 +3327,7 @@
   {"fn":"forgetLearnedBrowserProfiles","args":[],"want":null},
   {"fn":"evaluateActiveWindow","args":[{"$":"window 230"},{"$":"preset 14"},[]],"want":{"verdict":"focus","target":"Google Docs","statsKey":"","explicitlyBlocked":false,"reason":"allowed"}},
   {"fn":"createSession","args":["writing","Plan the channel",25,1000,{"$":"preset 14"},null],"keep":{"r5":""},"digest":"a20540c2"},
-  {"fn":"defaultSettings","args":["es"],"digest":"f87f43af"},
+  {"fn":"defaultSettings","args":["es"],"digest":"fa44342b"},
   {"fn":"evaluateTick","args":[{"$":"r5"},{"$":"settings 20"},{"$":"window 231"},2000],"digest":"8f880bf7"},
   {"fn":"forgetLearnedBrowserProfiles","args":[],"want":null},
   {"fn":"evaluateActiveWindow","args":[{"$":"window 284"},{"$":"preset 14"},[]],"want":{"verdict":"focus","target":"Google Docs","statsKey":"","explicitlyBlocked":false,"reason":"allowed"}},
@@ -3651,7 +3651,7 @@
   {"fn":"forgetLearnedBrowserProfiles","args":[],"want":null},
   {"fn":"evaluateActiveWindow","args":[{"$":"window 230"},{"$":"preset 17"},[]],"want":{"verdict":"focus","target":"Google Docs","statsKey":"","explicitlyBlocked":false,"reason":"allowed"}},
   {"fn":"createSession","args":["writing","Plan the channel",25,1000,{"$":"preset 17"},null],"keep":{"r9":""},"digest":"d1963daa"},
-  {"fn":"defaultSettings","args":["fr"],"digest":"19ffcc42"},
+  {"fn":"defaultSettings","args":["fr"],"digest":"8daaf64e"},
   {"fn":"evaluateTick","args":[{"$":"r9"},{"$":"settings 23"},{"$":"window 231"},2000],"digest":"47d64113"},
   {"fn":"forgetLearnedBrowserProfiles","args":[],"want":null},
   {"fn":"evaluateActiveWindow","args":[{"$":"window 306"},{"$":"preset 17"},[]],"want":{"verdict":"focus","target":"Google Docs","statsKey":"","explicitlyBlocked":false,"reason":"allowed"}},
@@ -3974,7 +3974,7 @@
   {"fn":"forgetLearnedBrowserProfiles","args":[],"want":null},
   {"fn":"evaluateActiveWindow","args":[{"$":"window 230"},{"$":"preset 19"},[]],"want":{"verdict":"focus","target":"Google Docs","statsKey":"","explicitlyBlocked":false,"reason":"allowed"}},
   {"fn":"createSession","args":["writing","Plan the channel",25,1000,{"$":"preset 19"},null],"keep":{"r12":""},"digest":"037011fd"},
-  {"fn":"defaultSettings","args":["zh"],"digest":"c5e2285e"},
+  {"fn":"defaultSettings","args":["zh"],"digest":"df9dbcaa"},
   {"fn":"evaluateTick","args":[{"$":"r12"},{"$":"settings 25"},{"$":"window 231"},2000],"digest":"d1a65936"},
   {"fn":"forgetLearnedBrowserProfiles","args":[],"want":null},
   {"fn":"evaluateActiveWindow","args":[{"$":"window 328"},{"$":"preset 19"},[]],"want":{"verdict":"focus","target":"Google Docs","statsKey":"","explicitlyBlocked":false,"reason":"allowed"}},
@@ -4298,7 +4298,7 @@
   {"fn":"forgetLearnedBrowserProfiles","args":[],"want":null},
   {"fn":"evaluateActiveWindow","args":[{"$":"window 230"},{"$":"preset 22"},[]],"want":{"verdict":"focus","target":"Google Docs","statsKey":"","explicitlyBlocked":false,"reason":"allowed"}},
   {"fn":"createSession","args":["writing","Plan the channel",25,1000,{"$":"preset 22"},null],"keep":{"r16":""},"digest":"7e505b00"},
-  {"fn":"defaultSettings","args":["ar"],"digest":"ab93b83d"},
+  {"fn":"defaultSettings","args":["ar"],"digest":"f6f203f5"},
   {"fn":"evaluateTick","args":[{"$":"r16"},{"$":"settings 28"},{"$":"window 231"},2000],"digest":"477dd677"},
   {"fn":"forgetLearnedBrowserProfiles","args":[],"want":null},
   {"fn":"evaluateActiveWindow","args":[{"$":"window 350"},{"$":"preset 22"},[]],"want":{"verdict":"focus","target":"Google Docs","statsKey":"","explicitlyBlocked":false,"reason":"allowed"}},
@@ -4847,7 +4847,7 @@
   {"fn":"buildShieldPlan","args":[{"id":"project","name":"Code","emoji":"🚀","apps":{"$":"list 1"},"browserKeywords":["github","gitlab","stackoverflow","mdn","localhost","claude","chatgpt","rust"],"blockedKeywords":["youtube","tiktok","instagram","reddit","netflix","twitch","discord.exe","steam.exe","epicgameslauncher.exe","marca.com","explorer.exe","localhost","1.1.1.55"],"blockedIps":["9.9.9.10","192.168.1.1","1.1.1.0/24"],"allowUnknownBrowsers":false},999999],"digest":"834af256"}
  ]},
  {"name":"shield: engine emits shieldIntercept only for explicitly blocked targets when shield is active","zone":"Europe/Madrid","calls":[
-  {"fn":"defaultSettings","args":["en"],"digest":"d7c37e91"},
+  {"fn":"defaultSettings","args":["en"],"digest":"08e0be69"},
   {"fn":"createSession","args":["project","Ship Focus Shield",25,1000,null,null],"keep":{"r1":""},"want":{"presetId":"project","task":"Ship Focus Shield","goalMin":25,"focusedMs":0,"distractedMs":0,"status":"neutral","since":1000,"lastTick":1000,"startedAt":1000,"currentTarget":"","currentProcess":"","currentTitle":"","distractions":{},"shieldBlocks":0,"tempAllowed":[],"streakNudges":0,"totalNudges":0,"lastNudgeAt":null,"lastMilestone":0,"pausedUntil":null,"done":false}},
   {"fn":"evaluateTick","args":[{"$":"r1"},{"$":"settings 2"},{"processName":"Steam.exe","windowTitle":"Steam","exePath":"","isSelf":false,"idleSeconds":0,"timestamp":2000},2000],"digest":"9c1f8e01"},
   {"fn":"evaluateTick","args":[{"$":"r1"},{"$":"settings 2"},{"processName":"CalculatorApp.exe","windowTitle":"Calculator","exePath":"","isSelf":false,"idleSeconds":0,"timestamp":3000},3000],"digest":"ec8c2257"},

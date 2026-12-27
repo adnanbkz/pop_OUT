@@ -42,8 +42,7 @@ const player = watchPlayer(new PetPlayer(petEl));
 /** One drawing of the pet, standing. Ours are all in one small picture, so all of them open at once. */
 function face(pet: Pet): HTMLElement {
   const at = app.pets.indexOf(pet);
-  // A photo at 48 px says little: that one shows its own picture, like the ones people bring.
-  if (at < 0 || pet.photo) {
+  if (at < 0) {
     const { sheet } = pet;
     const row = pet.clips.idle?.row ?? 0;
     return h('div.pet', {

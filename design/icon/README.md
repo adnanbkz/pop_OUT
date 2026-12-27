@@ -1,6 +1,6 @@
 # The app's icon
 
-Mofle, the first pet, drawn by the same code as the rest (`crates/popout-pets/src/app_icon.rs`). Never edit
+Pip, the main pet, drawn by the same code as the rest (`crates/popout-pets/src/app_icon.rs`). Never edit
 these files by hand: change the code and draw them again.
 
 ```

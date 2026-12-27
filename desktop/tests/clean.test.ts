@@ -12,7 +12,7 @@ const disk = (value: unknown) => JSON.parse(JSON.stringify(value));
 
 test('a new user starts with a small pet, the normal tone and a kind word every quarter of an hour', () => {
   const s = defaultSettings('es');
-  assert.deepEqual([s.petId, s.petSize, s.tone, s.motivationIntervalMin, s.motivationPhrases], ['mofle', 'sm', 'normal', 15, []]);
+  assert.deepEqual([s.petId, s.petSize, s.tone, s.motivationIntervalMin, s.motivationPhrases], ['pip', 'sm', 'normal', 15, []]);
 });
 
 test('nothing at all, or something that is not a state, gives a fresh start', () => {

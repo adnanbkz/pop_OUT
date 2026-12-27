@@ -194,8 +194,7 @@ private fun Hearts(actor: PetActor, modifier: Modifier) {
 @Composable
 fun PetFace(pet: Pet, facesPerRow: Int, square: Float, modifier: Modifier = Modifier) {
     val side = with(LocalDensity.current) { squares(PET_CELL, square) }
-    // A photo at 48 px says little: that one shows its own picture, like the ones people bring.
-    if (pet.isMine || pet.sheet.photo) {
+    if (pet.isMine) {
         val picture = rememberPicture(pet)
         val image = remember(picture) { picture?.bitmap?.asImageBitmap() }
         val row = remember(pet) { pet.clip("idle").row }

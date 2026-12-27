@@ -49,8 +49,8 @@ export function withoutTypes(source) {
 
 const LANGS = ['en', 'es', 'zh', 'ar', 'fr'];
 /** The pets that are on the page before anybody asks for the other ones. */
-const FIRST = ['mofle', 'guardo', 'pip'];
-/** What Mofle says on the page, and which voice has it. */
+const FIRST = ['pip', 'guardo'];
+/** What Pip says on the page, and which voice has it. */
 const SAYS = { hello: 'sunny', start: 'sunny', distracted: 'sunny', done: 'sunny', pat: 'sunny', feed: 'sunny', blocked: 'all', breakOver: 'all' };
 
 // A classic script, not a module: browsers refuse modules in a page opened from disk.
@@ -73,7 +73,7 @@ ${asScript('desktop/src/shared/pixel.ts')}
 /** The pets the page starts with, so that it doesn't wait for all ${book.pets.length} (pets.js). */
 const FIRST_BOOK = ${JSON.stringify(first)};
 
-/** What Mofle says, by language and moment. */
+/** What Pip says, by language and moment. */
 const FIRST_VOICE = {
 ${LANGS.map((lang) => `${lang}: ${JSON.stringify(lines[lang])}`).join(',\n')}
 };

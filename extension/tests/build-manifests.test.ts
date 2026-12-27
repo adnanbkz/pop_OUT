@@ -155,7 +155,7 @@ test('every build ships the look, the letters with their licence, the icons and 
     assert.ok(files.length > 3);
     for (const file of new Set(files)) assert.ok(existsSync(tree.dist(target, file)), `${target}: ${file}`);
     const { pets } = JSON.parse(readFileSync(tree.dist(target, 'art/pets.json'), 'utf8'));
-    for (const { id, photo } of pets) assert.ok(existsSync(tree.dist(target, 'art', `${id}.${photo ? 'webp' : 'png'}`)), id);
+    for (const { id } of pets) assert.ok(existsSync(tree.dist(target, 'art', `${id}.png`)), id);
     // Nothing that only the people who work on pop_OUT need.
     const extra = (readdirSync(tree.dist(target), { recursive: true }) as string[]).filter((f) => /\.(ts|map|md)$/.test(f));
     assert.deepEqual(extra, []);
