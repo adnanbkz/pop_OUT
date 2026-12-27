@@ -37,7 +37,7 @@ if (process.argv.includes('--cover')) {
       '-i',
       'pipe:0',
       '-i',
-      'out/pet-first.wav',
+      'out/pip-growth.wav',
       '-filter:a',
       'volume=-2.7dB',
       '-c:a',

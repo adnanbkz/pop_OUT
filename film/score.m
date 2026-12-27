@@ -52,9 +52,9 @@ for b=0:14
     end
 end
 % Unpitched keyboard and mouse transients replace the pitched UI sequence.
-keysAt=[9.18:.04:9.75 12.37:.145:15.12 20.54:.12:22.10];
-clicks=[2 5 8 9 10 10.5 11.5 16 17 19.5 24 25 27];
-sweeps=[2 3.5 5 9 12 16 19.5 23 25 27];
+keysAt=[7.18:.04:7.75 10.37:.145:13.12 18.54:.12:20.10];
+clicks=[2 5 6.5 7 8 8.5 9.5 14 15 17.5 22 23 27 24 25.25];
+sweeps=[2 3.5 5 7 10 14 17.5 21 23 27];
 for a=keysAt
     t=time(.055);
     key=filter(.3,[1 -.7],randn(size(t)));
@@ -67,7 +67,7 @@ for a=clicks
     put(a+.035,.09*randn(size(t)).*exp(-168*t),.15);
 end
 for a=sweeps
-    len=.34+.32*ismember(a,[3 7 16 19 27]);
+    len=.34+.32*ismember(a,[14 27]);
     t=time(len+.48);
     for p=[-1 1]
         air=filter(.18,[1 -.82],randn(size(t)));
@@ -81,7 +81,7 @@ end
 mix=mix+.14*circshift([mix(1:end-18000,[2 1]); zeros(18000,2)],18000);
 mix=.91*tanh(1.34*mix).*fade(time(30),.45);
 if ~isfolder('out'), mkdir('out'); end
-file='pet-first.wav';
+file='pip-growth.wav';
 audiowrite(fullfile('out',file),mix,fs,'BitsPerSample',24);
 fprintf('%.2f seconds. Peak %.3f, RMS %.3f\n',size(mix,1)/fs,max(abs(mix(:))),sqrt(mean(mix(:).^2)));
     function x=time(d)

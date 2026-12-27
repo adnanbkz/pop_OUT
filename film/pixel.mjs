@@ -14,7 +14,7 @@ const read = (path) => JSON.parse(readFileSync(path));
 const fields = read(dest + 'fields.json'),
   back = read(dest + 'return.json');
 const book = read('../pets/atlas/pets.json');
-const pets = ['mofle', 'byte', 'axo', 'nori', 'miso', 'pip', 'ollie', 'kuma', 'bitty', 'boba'];
+const pets = ['nori', 'byte', 'axo', 'mofle', 'miso', 'pip', 'ollie', 'kuma', 'bitty', 'boba'];
 for (const name of [...pets, 'place-paper', 'place-obsidian', 'place-sakura', 'faces'])
   art[name] = await loadImage('../pets/atlas/' + name + '.png');
 for (const i of [2, 3]) art['pip' + i] = await loadImage('../pets/evolved/pip-' + i + '.png');
@@ -417,7 +417,7 @@ function brand() {
 }
 function choose() {
   stage();
-  const center = [5.36, 5.86, 6.36, 6.86, 7.36].reduce((n, a) => n + ease(a, 0.26), 0);
+  const center = [5.32, 5.78].reduce((n, a) => n + ease(a, 0.26), 3);
   const y = reel ? 441 : 278;
   const rooms = ['paper', 'obsidian', 'sakura'];
   line('Choose your pet.', X, reel ? 194 : 65, reel ? 65 : 86, cream, 4.96);
@@ -427,9 +427,12 @@ function choose() {
     const n = (10 + i) % 10,
       focus = clamp(1 - abs(delta)),
       active = focus > 0.5,
-      selected = t >= 8 && i === 5;
+      selected = t >= 6.5 && i === 5;
     const k =
-      pop(4.97, 0.36) * (0.73 + 0.27 * focus) * (1 - 0.05 * (1 - clamp(abs(t - 8) * 9))) * (reel ? 1.13 : 1);
+      pop(4.97, 0.36) *
+      (0.73 + 0.27 * focus) *
+      (1 - 0.05 * (1 - clamp(abs(t - 6.5) * 9))) *
+      (reel ? 1.13 : 1);
     at(X + (reel ? 259 : 236) * delta, y - 7 * focus, k, () => {
       pill(4, 7, 246, 265, ink, ink);
       pill(0, 0, 246, 265, active ? cream : card, selected ? mint : active ? gold : edge);
@@ -437,7 +440,7 @@ function choose() {
       pet(pets[n], 0, -32 + R(3 * sin(8 * t + i)), 161, selected ? 'celebrate' : active ? 'wave' : 'idle', n);
       type(book.pets.find((p) => p.id === pets[n]).name, 0, 99, 47, active ? plum : cream);
       if (selected)
-        at(96, -108, pop(8, 0.32), () => {
+        at(96, -108, pop(6.5, 0.32), () => {
           pill(0, 0, 49, 49, ink, mint);
           for (let j = 0; j < 11; j++) box(-14 + j * 3, 6 - abs(j - 4) * 3, 5, 5, mint);
         });
@@ -445,13 +448,13 @@ function choose() {
   }
   const by = reel ? 656 : 464;
   at(X, by, pop(5.1, 0.38), () => {
-    pill(0, 5, 245, 54, t >= 8 ? leaf : '#d9604a');
-    pill(0, 0, 245, 54, t >= 8 ? mint : red);
-    type(t >= 8 ? 'With you' : 'Come with me', 0, -2, 40, plum);
+    pill(0, 5, 245, 54, t >= 6.5 ? leaf : '#d9604a');
+    pill(0, 0, 245, 54, t >= 6.5 ? mint : red);
+    type(t >= 6.5 ? 'With you' : 'Come with me', 0, -2, 40, plum);
   });
-  if (t >= 8) blast(X, y, 8, 35);
-  const mouse = 1 - out(7.43, 0.5);
-  if (t >= 7.43 && t < 8.24) pointer(X + 77 + 462 * mouse, by + 5 + 90 * mouse, 8);
+  if (t >= 6.5) blast(X, y, 6.5, 35);
+  const mouse = 1 - out(6.03, 0.5);
+  if (t >= 6.03 && t < 6.74) pointer(X + 77 + 462 * mouse, by + 5 + 90 * mouse, 6.5);
 }
 // Assemble the captured app with its pet running on the original sprite clock.
 function focus() {
@@ -725,26 +728,60 @@ function goal() {
   });
   if (done) blast(X, Y, 24);
 }
+// The first form stays in view as Pip earns a star and then a crown.
 function evolve() {
-  const scale = reel ? 5.15 : 3.7;
+  const scale = reel ? 4.65 : 3.9;
+  const floor = reel ? 564 : 414;
+  const artY = floor - 61 * scale;
   rect(0, 0, W, H, '#3d2f66');
-  const artY = H - scale * 80 - (reel ? 121 : 0);
   image(art['place-obsidian'], X, artY, scale * 480);
-  if (reel) rect(0, artY + scale * 80 - 1, W, 123, '#564272');
-  const y = reel ? 201 : 73;
-  line('Grow together.', X, y, reel ? 74 : 94, cream, 24.94);
-  const k = t < 25.42 ? 0 : t < 26.12 ? 1 : 2;
-  const a = [25, 25.42, 26.12][k],
-    z = sin(PI * step(a, 0.39));
-  const txt = k ? STEPS[k - 1].days + ' days + ' + STEPS[k - 1].hours + ' h of focus' : 'Day 1';
-  const h = reel ? 284 : 151;
-  pill(X, h, 409, 51, bg, lav);
-  type(txt, X, h, 35, gold, 10);
-  at(X, artY + 59 * scale, 1 + 0.12 * z, () => {
-    const size = reel ? 363 : 280;
-    pet(['pip', 'pip2', 'pip3'][k], 0, -size * 0.415, size, 'cheer');
-  });
-  if (k) blast(X, H - 53 * scale, a, 29);
+  if (reel) rect(0, floor + 18 * scale, W, H - floor, '#564272');
+  const arrivals = [23, 24, 25.25];
+  const names = ['pip', 'pip2', 'pip3'];
+  const captions = ['Day 1', ...STEPS.map((s) => s.days + '-day streak')];
+  const active = t < arrivals[1] ? 0 : t < arrivals[2] ? 1 : 2;
+  const y = reel ? 161 : 55;
+  // Shade the hanging lights behind the headline, fading in pixel steps.
+  for (let j = 0; j < 20; j++) {
+    const stripe = reel ? 15 : 10;
+    at(0, 0, 1, () => rect(0, j * stripe, W, stripe, ink), 0.49 * (1 - (j / 20) ** 4));
+  }
+  line('The more you study,', X, y, reel ? 62 : 80, cream, 23, W - 50);
+  line('the more it grows.', X, y + (reel ? 60 : 72), reel ? 65 : 84, gold, 23.48, W - 50);
+
+  // The Reel uses a full-size animated pet above a strip of its previous forms.
+  if (reel) {
+    const size = [230, 278, 326][active];
+    const pulse = sin(PI * step(arrivals[active], 0.36));
+    at(X, floor, 1 + 0.095 * pulse, () =>
+      pet(names[active], 0, -size * 0.42, size, active === 2 ? 'cheer' : 'wave'),
+    );
+    if (active) blast(X, floor - 146, arrivals[active], 24);
+  }
+  const gap = reel ? 164 : 288;
+  const base = reel ? 708 : floor;
+  const spread = ease(23.72, 0.38) + ease(24.97, 0.38);
+  for (let i = 0; i < 3; i++) {
+    const start = arrivals[i];
+    const x = X + (i - spread / 2) * gap;
+    const size = reel ? [97, 112, 130][i] : [187, 233, 282][i];
+    if (i > 0) {
+      // Draw a moving chevron from the former stage to the next.
+      at(x - gap / 2 - (reel ? 4 : 12), base - (reel ? 43 : 94), pop(start - 0.15, 0.32), () => {
+        for (let j = -3; j <= 3; j++)
+          box(-abs(j) * (reel ? 3 : 5), j * (reel ? 3 : 5), reel ? 6 : 9, reel ? 6 : 9, gold);
+      });
+    }
+    at(x, base, pop(start, 0.36), () => {
+      box(0, 1, size * 0.59, reel ? 5 : 9, '#26183f');
+      pet(names[i], 0, -size * 0.42, size, i === active ? (i === 2 ? 'cheer' : 'wave') : 'idle', i);
+      const h = reel ? 46 : 57;
+      pill(0, h, reel ? 149 : 218, reel ? 64 : 78, bg, i === active ? gold : lav);
+      type(captions[i], 0, h - (i ? (reel ? 13 : 17) : 1), reel ? 26 : 35, i === active ? gold : cream, 10);
+      if (i) type(STEPS[i - 1].hours + ' h of focus', 0, h + (reel ? 12 : 15), reel ? 24 : 29, mint, 10);
+    });
+    if (!reel && i > 0) blast(x, base - 104, start, 22);
+  }
 }
 function transition(cut) {
   const d = t - cut;
@@ -762,7 +799,7 @@ function transition(cut) {
   }
 }
 function vortex() {
-  const u = step(24.5, 0.95);
+  const u = step(22.5, 0.77);
   for (let i = 0; i < 48; i++) {
     const p = clamp(u * 1.39 - 0.37 * rand(i));
     const a = i * 2.39 + 6.6 * p,
@@ -781,15 +818,19 @@ export function frame(ctx, time) {
   c.imageSmoothingEnabled = false;
   if (t < 3.43) opening();
   else if (t < 5) brand();
-  else if (t < 9) choose();
-  else if (t < 12) focus();
-  else if (t < 23) work();
-  else if (t < 25) goal();
-  else if (t < 27) evolve();
+  else if (t < 7) choose();
+  else if (t < 23) {
+    // Move the entire demo one bar earlier without speeding it up.
+    t = time + 2;
+    if (t < 12) focus();
+    else if (t < 23) work();
+    else goal();
+    t = time;
+  } else if (t < 27) evolve();
   else brand();
   if (t >= 2.83 && t < 3.55) wall();
-  for (const cut of [5, 9, 23, 27]) transition(cut);
-  if (t >= 24.5 && t < 25.45) vortex();
+  for (const cut of [5, 7, 21, 27]) transition(cut);
+  if (t >= 22.5 && t < 23.27) vortex();
   c.restore();
 }
 
