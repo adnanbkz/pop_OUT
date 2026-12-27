@@ -104,11 +104,12 @@ function whenNear(el, ready) {
 // ---------- Pets ----------
 
 const PETS = petsFromBook(FIRST_BOOK, ART);
-const MOFLE = PETS.find((p) => p.id === 'mofle');
+/** The pet of the page until the visitor picks another one. */
+const MAIN_PET = PETS.find((p) => p.id === 'pip');
 
 /** One pet of the page. It freezes off screen, and with less motion it only changes its pose. */
 class Companion {
-  constructor(el, pet = MOFLE, base = 'idle') {
+  constructor(el, pet = MAIN_PET, base = 'idle') {
     this.el = el;
     this.pet = pet;
     this.base = base;

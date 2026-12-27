@@ -33,7 +33,8 @@ Your pet can grow, there are three new ones, and we mended what we found after 0
 
 **In the browser, Windows, Linux and Mac**
 - **Pets evolve.** Each one has three forms. The second comes with 3 days in a row and 2 hours of focus with that pet; the third, with 10 days and 10 hours. A pet never goes back a form: missing a day only delays the next one. **Pets** shows the forms to come and what is missing. The hours start to count with this version, and a pet you brought doesn't evolve.
-- **Three new pets**, so now there are 123: Sack, a grey tabby cat; Kimby, a grey rabbit; and Candy, a real dog in photographs. They are at the top of **Pets**, with Pip.
+- **Three new pets**, so now there are 123: Sack, a grey tabby cat; Kimby, a grey rabbit; and Candy, a Yorkshire terrier. They are at the top of **Pets**, with Pip.
+- **Pip is the pet you start with**, and the one on the icon. If you already had another one, it stays with you.
 - **A long task is read whole** instead of ending in "…", and the browser's window no longer hides its last buttons when there is a lot to say.
 - **The privacy policy is one click away**, in **Settings**. It opens in your browser, and only when you click it.
 
@@ -88,7 +89,6 @@ From 0.4.0 or from 0.3.0, the steps are the same.
 - **Linux:** quit pop_OUT and install the new package over the old one. With the AppImage, quit pop_OUT, delete the old file and then open the new one: in that order, the start with your computer keeps working.
 - **Mac:** quit pop_OUT, open the new `.dmg`, drag **pop_OUT** to **Applications** and choose **Replace**. macOS stops it again, as the first time.
 - **Linux, from 0.3.0:** your language, your profiles with their apps, your times, today's minutes and a session you left half done come along.
-  - You start with Mofle, a peach hamster. Pip is still in **Pets**.
   - If you open YouTube, Instagram or another distraction during a session, pop_OUT now minimizes that window, where the desktop lets it. If you only want to be told, choose **Just tell me** in **Settings**.
   - A session you leave half done now waits for an hour. After that it ends, and its minutes go to the diary.
 

@@ -10,11 +10,9 @@ const pets = petsFromBook(book, 'art');
 const mofle = pets.find((p) => p.id === 'mofle')!;
 const imported = petFromStored({ manifest: manifestFor('Luna'), sheetUrl: 'data:image/png;base64,AA', builtin: false });
 
-/** The size of a pet's picture, from its header: a PNG, or a WebP when it is a photo. */
+/** The size of a pet's picture, from the header of the PNG. */
 function pictureSize(id: string): [number, number] {
-  const photo = book.pets.find((p) => p.id === id)?.photo;
-  const file = readFileSync(new URL(`../../pets/atlas/${id}.${photo ? 'webp' : 'png'}`, import.meta.url));
-  if (photo) return [file.readUIntLE(24, 3) + 1, file.readUIntLE(27, 3) + 1];
+  const file = readFileSync(new URL(`../../pets/atlas/${id}.png`, import.meta.url));
   return [file.readUInt32BE(16), file.readUInt32BE(20)];
 }
 
@@ -32,7 +30,7 @@ const spot = (pet: Pet, clip: string, column: number) => framePosition(pet.sheet
 test('every pet has a drawing for everything the app asks it to do', () => {
   assert.equal(new Set(pets.map((p) => p.id)).size, pets.length);
   for (const pet of pets) {
-    assert.deepEqual(pictureSize(pet.id), [book.columns, pet.sheet.rows].map((n) => n * book.cell * (pet.photo ? 3 : 1)), `${pet.id}: size of the picture`);
+    assert.deepEqual(pictureSize(pet.id), [book.columns, pet.sheet.rows].map((n) => n * book.cell), `${pet.id}: size of the picture`);
     for (const [name, clip] of Object.entries(pet.clips)) {
       assert.ok(clip.ms.length >= 1 && clip.ms.length <= book.columns, `${pet.id}.${name}`);
       assert.ok(clip.ms.every((ms) => ms >= 40 && ms <= 10_000), `${pet.id}.${name}`);
@@ -42,10 +40,8 @@ test('every pet has a drawing for everything the app asks it to do', () => {
   }
 });
 
-test('Candy is a photo: a WebP that is smoothed, also when she grows', () => {
-  const candy = pets.find((p) => p.id === 'candy')!;
-  assert.deepEqual([candy.sheet.url, candy.sheet.pixelated], ['art/candy.webp', false]);
-  assert.equal(inForm(candy, 3).sheet.url, 'art/evolved/candy-3.webp');
+test('a pet that has grown is another picture, and still pixel art', () => {
+  assert.deepEqual([mofle.sheet.url, mofle.sheet.pixelated], ['art/mofle.png', true]);
   assert.equal(inForm(mofle, 2).sheet.url, 'art/evolved/mofle-2.png');
 });
 

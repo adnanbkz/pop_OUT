@@ -23,12 +23,10 @@ Form 2 has a small growth and a gold star; form 3 has a bigger growth and a crow
 `kind` of the catalogue: a mane for animals and food, fins in the sea, wings for bugs, sails for mythic ones,
 spikes for dinosaurs, petals for plants, rays for the rest. A pet can ask for another one with `grows`: Kimby, a rabbit, ends up as an angel. The rules of *when* are in `pets/growth.ts`.
 
-## The one that is a photograph
+## The first ones
 
-Candy is a real dog. Her pictures are made by `pets/photos/candy.py` and this code only puts her in `pets.json` and
-in the picture with all the faces. `petgen check` looks that her files are there, and lets no other picture in.
-
-The first four of the shelf are in `catalog::FIRST`. Who has not chosen a pet still gets Mofle, wherever it is.
+The first four of the shelf are in `catalog::FIRST`. The first of all is Pip: who has not chosen a pet gets it, and it
+is on the icon of every app (`src/app_icon.rs`). Sack and Candy are drawn from a real cat and a real dog.
 
 ## Drawing a new pet
 

@@ -8,14 +8,14 @@ const isPet = (url) => /\/pets\/atlas\/(?!place-|icons|faces)[^/]+\.png$/.test(u
 test.describe('without JavaScript', () => {
   test.use({ javaScriptEnabled: false });
 
-  test('the page still shows its texts, Mofle, every pet and the downloads (SIT-05)', async ({ page }) => {
+  test('the page still shows its texts, Pip, every pet and the downloads (SIT-05)', async ({ page }) => {
     const pictures = new Set();
     page.on('response', (r) => r.ok() && /\.png$/.test(r.url()) && pictures.add(nameOf(r.url())));
     await page.goto(SITE, { waitUntil: 'load' });
     await expect(page.locator('#heroTitle')).toBeVisible();
-    expect(await page.$eval('#heroPet .pet', (el) => getComputedStyle(el).backgroundImage)).toContain('/mofle.png');
+    expect(await page.$eval('#heroPet .pet', (el) => getComputedStyle(el).backgroundImage)).toContain('/pip.png');
     await page.locator('#shelf img').scrollIntoViewIfNeeded();
-    await expect.poll(() => [...pictures]).toEqual(expect.arrayContaining(['mofle.png', 'faces.png']));
+    await expect.poll(() => [...pictures]).toEqual(expect.arrayContaining(['pip.png', 'faces.png']));
     await expect(page.locator('#shelf img')).toHaveAttribute('alt', /123/);
     expect(await page.locator('a.platform-tile').count()).toBe(4);
     // The policy is text: it needs no script.
@@ -32,7 +32,7 @@ test.describe('phone', () => {
     page.on('request', (r) => asked.push(r.url()));
     await page.goto(SITE, { waitUntil: 'load' });
     await page.waitForTimeout(800);
-    expect(asked.filter(isPet).map(nameOf)).toEqual(['mofle.png']);
+    expect(asked.filter(isPet).map(nameOf)).toEqual(['pip.png']);
     for (const later of ['pets.js', 'faces.png']) expect(asked.map(nameOf)).not.toContain(later);
     await page.locator('#pets').scrollIntoViewIfNeeded();
     await expect(page.locator('.face')).toHaveCount(123);

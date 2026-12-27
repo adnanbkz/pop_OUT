@@ -128,7 +128,7 @@ data class Settings(
      */
     val langSystemTag: String = "",
     val theme: AppThemeMode = AppThemeMode.AUTO,
-    val petId: String = "mofle",
+    val petId: String = "pip",
     val tone: Tone = Tone.NORMAL,
     val graceSec: Int = 8,
     val repeatSec: Int = 60,

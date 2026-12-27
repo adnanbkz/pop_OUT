@@ -2,13 +2,13 @@
 // keep you company. The working examples are in scene.js, day.js and shelf.js.
 
 let currentLang = detectLang();
-/** The pet that goes with the visitor through the page. Mofle, until they pick another one. */
-let myPet = MOFLE;
+/** The pet that goes with the visitor through the page. Pip, until they pick another one. */
+let myPet = MAIN_PET;
 
 const $ = (id) => document.getElementById(id);
 const tr = (key, values = {}) => fill(I18N[currentLang][key], values);
 
-/** One of the things Mofle says at a moment, never the same one twice in a row. */
+/** One of the things Pip says at a moment, never the same one twice in a row. */
 const lastSaid = {};
 function line(moment, values = {}) {
   const lines = FIRST_VOICE[currentLang][moment];
@@ -100,9 +100,9 @@ $('heroPet').addEventListener('click', () => {
 onLang.push(() => { $('heroSays').textContent = line('hello'); });
 
 const guardian = new Companion($('privacyPet'), PETS.find((p) => p.id === 'guardo'));
-const company = [hero, new Companion($('downloadPet'), MOFLE, 'point'), new Companion($('faqPet'), MOFLE, 'sit'), new Companion($('footPet'), MOFLE, 'wave')];
+const company = [hero, new Companion($('downloadPet'), MAIN_PET, 'point'), new Companion($('faqPet'), MAIN_PET, 'sit'), new Companion($('footPet'), MAIN_PET, 'wave')];
 
-/** Every Mofle of the page makes room for the pet the visitor picked. */
+/** Every Pip of the page makes room for the pet the visitor picked. */
 function takeAlong(pet) {
   myPet = pet;
   for (const companion of company) companion.become(pet);

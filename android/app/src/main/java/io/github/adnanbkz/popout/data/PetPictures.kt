@@ -22,8 +22,8 @@ class PetPicture(val bitmap: Bitmap, columns: Int, rows: Int, val sharp: Boolean
  * once, off the main thread, and the ones used longest ago make room for the rest.
  */
 object PetPictures {
-    // About eight of the pets that come with the app, and the one that is a photo (16 MB by itself).
-    private const val MAX_BYTES = 32L * 1024 * 1024
+    // About eight of the pets that come with the app.
+    private const val MAX_BYTES = 16L * 1024 * 1024
 
     private val cache = SizedLruCache<SheetSource, PetPicture>(MAX_BYTES) { it.bitmap.allocationByteCount.toLong() }
 
@@ -47,7 +47,7 @@ object PetPictures {
     private fun decode(context: Context, sheet: Sheet): PetPicture? = when (val source = sheet.source) {
         is SheetSource.Asset ->
             context.assets.open(source.path).use { BitmapFactory.decodeStream(it) }
-                ?.let { PetPicture(it, sheet.columns, sheet.rows, sharp = !sheet.photo) }
+                ?.let { PetPicture(it, sheet.columns, sheet.rows, sharp = true) }
         is SheetSource.File -> brought(File(source.path), sheet)
     }
 

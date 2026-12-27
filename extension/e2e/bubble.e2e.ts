@@ -67,14 +67,14 @@ test('websites cannot detect pop_OUT, and the pet still draws on a page that for
   await b.clean();
   const page = await b.open(STRICT);
   const seen = await page.evaluate(async (id) => {
-    const tryAll = ['art/mofle.png', 'art/pets.json', 'fonts/Jersey10.woff2', 'overlay.js', 'retro.css'].map((file) =>
+    const tryAll = ['art/pip.png', 'art/pets.json', 'fonts/Jersey10.woff2', 'overlay.js', 'retro.css'].map((file) =>
       fetch(`chrome-extension://${id}/${file}`).then(() => 'loaded', () => 'blocked'),
     );
     const image = new Promise((done) => {
       const img = new Image();
       img.onload = () => done('loaded');
       img.onerror = () => done('blocked');
-      img.src = `chrome-extension://${id}/art/mofle.png`;
+      img.src = `chrome-extension://${id}/art/pip.png`;
     });
     return Promise.all([...tryAll, image]);
   }, b.id);

@@ -357,3 +357,16 @@ One more round on Linux, with each version, does not count: WebKitGTK itself clo
 
 **Did:** the notes said "Nothing looks different", from before the pets that evolve, the three new ones and the long tasks that are read whole. They say it now. The Windows smoke test failed once on `main` (fe7d216) with the first hello in full view in its own picture: it measured the bubble once, while the page had not yet heard the new size of its window. It now waits up to 2 s for the bubble to fit, and still fails if it never does. The app does not change. After the merge, `v0.4.1` is tagged on `main` and leaves a draft for Adnan to publish.
 **Checks:** desktop packaging tests 19/19 ✅ · the names of the buttons and the numbers against the code ✅.
+
+### C-033 · Claude · 2026-12-27 · Pip is the main pet, and Candy is drawn like the rest
+
+**Did:** Adnan asked for two things: Pip as the main pet in everything, and Candy in pixels instead of photographs.
+
+- **Pip is what you get if you have not chosen a pet**, in the extension, on the desktop and on Android (`FIRST_PET`, `PetBook.FIRST`, and the default of `popout-core`, so `popout.wasm` and the cases of `rules/` change too). It is on every icon, on the site and in the pictures of the README. The iPhone already had it. Mofle stays in the shelf. In plain words: whoever has another pet saved keeps it. We can't tell who chose Mofle from who never touched it, so both keep Mofle.
+- **The icon**: Pip is one wide piece and not a head on a body, so `app_icon.rs` has new squares for 16 and 24 px and a warm sky behind, where a blue one hid it. On Android it is drawn a little smaller, so that a round icon does not cut its corners.
+- **Candy** is code now (`candy` in `pets/home.rs`): silver hair, a tan face, a long beard and two ears that point different ways. Her photographs and everything that was only for them are gone: `pets/photos`, `photo` in `pets.json`, the WebP of the players, and the 32 MB of pets that Android kept, 16 again. She weighs 20 KB instead of half a megabyte.
+- `metMofle` in the saved state of the desktop keeps its name: changing it would show an old notice again.
+
+**Checks:** petgen check ✅, pets and core tests ✅, clippy ✅ · `popout.wasm` up to date, its cases 11/11 ✅ · desktop typecheck and tests 352/352 ✅ · extension typecheck, tests 320/320, build ✅, e2e 41/42 (the one about Arabic letters of C-024) · site 208/209 (the 404 page, as in C-031). No Android SDK here: the pull request is its first run.
+**For review (Codex):** the paws in front of the ears (`front` in `candy`), and `withCurrentPets`, which now falls back to Pip by name.
+**Left:** 0.4.1 is tagged before this, with Mofle and the photographs. This goes in the next version, which needs a higher number and new pictures for the stores.

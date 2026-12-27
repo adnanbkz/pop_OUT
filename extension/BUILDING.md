@@ -19,8 +19,7 @@ check it against the source.
   file's part. The Chrome package is minified.
 - There is no remote code, no obfuscation and no code downloaded or evaluated at run time. The
   extension makes no network requests.
-- The 123 pets in `pets/atlas/` are copied as they are: one small PNG each (a WebP for
-  the only one that is a photograph, made by `pets/photos/candy.py`), and `pets.json` with
+- The 123 pets in `pets/atlas/` are copied as they are: one small PNG each, and `pets.json` with
   their names and movements. A program of this repository draws them (`crates/popout-pets`), which a
   rebuild does not need.
 - The extension has **no runtime dependencies**. Everything in `package.json` is a build or test

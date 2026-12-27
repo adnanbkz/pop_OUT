@@ -134,10 +134,21 @@
       "ar": "كلبة يوركشاير"
     },
     "kind": "animal",
-    "photo": true,
-    "silhouette": "A small dog with a big head, two large ears that point different ways and a pink collar.",
-    "shape": "Photographs, not a drawing: see pets/photos. Form 2 wears a star and form 3 a crown, with a golden light around her.",
-    "trait": "The only pet that is a real photograph",
+    "template": "doglike",
+    "silhouette": "A small dog with a big head, two large ears that point different ways and a long beard.",
+    "shape": "Silver hair with a dark streak on the forehead, a tan face and a moustache and beard that fall over a pink collar with a gold tag. The ears have dark tufts on the edge: one points up and the other one to the side. Raised paws go over the ears.",
+    "colors": {
+      "line": "#2a2224",
+      "base": "#8c8783",
+      "shade": "#625c5b",
+      "light": "#bdb7b0",
+      "belly": "#d9a878",
+      "belly_shade": "#ae7f56",
+      "accent": "#e8438c",
+      "accent_shade": "#b02c67",
+      "extra": "#443d3e"
+    },
+    "trait": "Two ears that never agree on where to point",
     "signature": {
       "id": "sniff",
       "what": "Follows a smell all the way round with her nose."
@@ -151,7 +162,7 @@
       "zh": "她是一只真正的小狗，会一直陪在你身边，等你做完。",
       "ar": "إنها كلبة حقيقية، تنتظر بجانبك حتى تنتهي."
     },
-    "originality": "The real dog of the owner of pop_OUT, who gave her pictures for the app."
+    "originality": "Drawn by our code from the real dog of the owner of pop_OUT; no famous dog, and no photo in the repository."
   },
   {
     "id": "mofle",

@@ -163,7 +163,7 @@ impl Settings {
                 .and_then(Lang::from_text)
                 .unwrap_or_default(),
             theme: raw.get("theme").text_or("auto"),
-            pet_id: raw.get("petId").text_or("mofle"),
+            pet_id: raw.get("petId").text_or("pip"),
             presets: raw.get("presets").items(Preset::from_raw),
             grace_seconds: raw.get("graceSeconds").number_or(30.0),
             nudge_repeat_seconds: raw.get("nudgeRepeatSeconds").number_or(120.0),

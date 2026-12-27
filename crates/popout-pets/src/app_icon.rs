@@ -1,4 +1,4 @@
-//! The app's own icon: Mofle, the first pet.
+//! The app's own icon: Pip, the first pet.
 //!
 //! An icon is seen at a few exact sizes, so each one is made of whole squares: the smallest are
 //! drawn by hand, the others are the pet's real drawing two, four or eight times as big. Resizing
@@ -13,65 +13,65 @@ pub struct Image {
     pub rgba: Vec<u8>,
 }
 
-/// Left half of the face (the right one is its mirror); the numbers are palette slots.
+/// Pip in a few squares; the numbers and letters are palette slots.
 #[rustfmt::skip]
 const FACE_16: [&str; 16] = [
-    "........",
-    ".....bb.",
-    "......bb",
-    "..11...b",
-    ".1aa1113",
-    ".1222223",
-    ".1222222",
-    "12222222",
-    "12221222",
-    "12221222",
-    "12551555",
-    "15555155",
-    "1a555511",
-    ".1555555",
-    "..166555",
-    "...11111",
+    "........111.....",
+    ".......14421....",
+    "......1222221...",
+    "......1223111...",
+    "....11444211....",
+    "...1444222221...",
+    "..144422222221..",
+    ".14422222222221.",
+    ".12221222212221.",
+    ".12221222212221.",
+    ".12a22222222a21.",
+    ".12225155152221.",
+    ".12255511555221.",
+    ".12255555555221.",
+    ".13325555552331.",
+    "..111111111111..",
 ];
 
 #[rustfmt::skip]
 const FACE_24: [&str; 24] = [
-    "............",
-    "............",
-    ".........bb.",
-    "........1bb1",
-    "...111...1bb",
-    "..12221...1b",
-    ".122a2111113",
-    ".12aa2222223",
-    ".12222222223",
-    ".12222222222",
-    "122222222222",
-    "122222912222",
-    "122222112222",
-    "122225112555",
-    "125555d15555",
-    "155555555551",
-    "1aa555551551",
-    "1aa555555115",
-    ".15555555555",
-    ".16655555555",
-    "..1666555555",
-    "...111111111",
-    "............",
-    "............",
+    "............1111........",
+    "...........144221.......",
+    "..........14222221......",
+    ".........122222221......",
+    ".........12223111.......",
+    ".......1144442211.......",
+    ".....11444442222211.....",
+    "....1444444222222221....",
+    "...144444222222222221...",
+    "..14444222222222222221..",
+    "..14422222222222222221..",
+    ".1222222222222222222221.",
+    ".1222291222222229122221.",
+    ".1222211222222221122221.",
+    ".122221d222222221d22221.",
+    ".122aa222215512222aa221.",
+    ".1222222555115552222221.",
+    ".1222225555555555222221.",
+    ".1222255555555555522221.",
+    ".1222255555555555522221.",
+    ".1222255555555555522221.",
+    ".1322225555555555222331.",
+    "..13333555555555533331..",
+    "...111111111111111111...",
 ];
 
 /// The tile behind the pet where the system wants a full square (macOS, phones).
-const SKY: u32 = 0x9ddcea;
+const SKY: u32 = 0xffdc9c;
 const MEADOW: u32 = 0xb7df9a;
-const EDGE: u32 = 0x5b2333;
+const EDGE: u32 = 0x174b4a;
 /// The row where the meadow starts, behind the pet's feet.
 const HORIZON: usize = 39;
 
-/// The head as it is in the pet's picture: these rows and columns of the 48 x 48 drawing.
-const HEAD_TOP: usize = 5;
-const HEAD_BOTTOM: usize = 31;
+/// The pet from the belly up, as it is in its picture: these rows and columns of the 48 x 48 drawing.
+const HEAD_TOP: usize = 7;
+const HEAD_BOTTOM: usize = 36;
 const HEAD_LEFT: usize = 8;
 
 fn slot(c: u8) -> u8 {
@@ -82,17 +82,11 @@ fn slot(c: u8) -> u8 {
     }
 }
 
-fn mirrored(half: &[&str]) -> Vec<u8> {
-    half.iter()
-        .flat_map(|row| {
-            let left: Vec<u8> = row.bytes().map(slot).collect();
-            let right: Vec<u8> = left.iter().rev().copied().collect();
-            left.into_iter().chain(right)
-        })
-        .collect()
+fn squares(face: &[&str]) -> Vec<u8> {
+    face.iter().flat_map(|row| row.bytes().map(slot)).collect()
 }
 
-/// The head alone in a square of 32, closed with a line under the chin.
+/// Its upper part alone in a square of 32, closed with a line under the belly.
 fn head(pet: &Pet) -> Vec<u8> {
     let frame = pet.frame(&Default::default());
     let mut out = vec![0u8; 32 * 32];
@@ -109,7 +103,7 @@ fn head(pet: &Pet) -> Vec<u8> {
                 };
                 u8::from(inside(x))
             };
-            out[(y - HEAD_TOP + 2) * 32 + x] = v;
+            out[(y - HEAD_TOP + 1) * 32 + x] = v;
         }
     }
     out
@@ -144,8 +138,8 @@ fn paint(rgba: &mut [u8], side: usize, (x0, y0): (usize, usize), scale: usize, c
 /// Only the head, on nothing: for a taskbar, a tray or a browser tab.
 pub fn free(pet: &Pet, side: usize) -> Image {
     match side {
-        0..=20 => enlarge(&mirrored(&FACE_16), 16, &pet.palette, side),
-        21..=31 | 48 => enlarge(&mirrored(&FACE_24), 24, &pet.palette, side),
+        0..=20 => enlarge(&squares(&FACE_16), 16, &pet.palette, side),
+        21..=31 | 48 => enlarge(&squares(&FACE_24), 24, &pet.palette, side),
         _ => enlarge(&head(pet), 32, &pet.palette, side),
     }
 }
@@ -301,24 +295,24 @@ pub fn icns(pet: &Pet) -> Result<Vec<u8>, png::EncodingError> {
 mod tests {
     use super::*;
 
-    fn mofle() -> Pet {
+    fn pip() -> Pet {
         let all = crate::pets::all();
-        all.into_iter().find(|p| p.id == "mofle").unwrap()
+        all.into_iter().find(|p| p.id == "pip").unwrap()
     }
 
     #[test]
     fn hand_drawn_faces_are_square_and_use_real_colours() {
         for (face, side) in [(&FACE_16[..], 16), (&FACE_24[..], 24)] {
             assert_eq!(face.len(), side);
-            assert!(face.iter().all(|row| row.len() == side / 2));
-            assert!(mirrored(face).iter().all(|&p| p <= 15));
+            assert!(face.iter().all(|row| row.len() == side));
+            assert!(squares(face).iter().all(|&p| p <= 15));
         }
     }
 
     #[test]
     fn every_size_is_made_of_whole_squares() {
         for (side, scale) in [(32, 1), (48, 2), (64, 2), (128, 4), (256, 8), (512, 16)] {
-            let img = free(&mofle(), side);
+            let img = free(&pip(), side);
             let at = |x: usize, y: usize| &img.rgba[(y * side + x) * 4..][..4];
             for y in 0..side {
                 for x in 0..side {
@@ -331,7 +325,7 @@ mod tests {
 
     #[test]
     fn the_windows_file_says_where_each_picture_is() {
-        let file = ico(&mofle()).unwrap();
+        let file = ico(&pip()).unwrap();
         let word = |k: usize| u32::from_le_bytes(file[k..k + 4].try_into().unwrap()) as usize;
         let count = usize::from(file[4]);
         let mut next = 6 + 16 * count;

@@ -113,16 +113,16 @@ test('the chosen pet stays, in its new drawing, and the imported ones are still 
   assert.equal((await petstore.getPet('zorro')).sheet.url, saved.store['pet:zorro']);
 });
 
-test('someone who never chose a pet keeps Pip; a new install starts with Mofle', async () => {
+test('someone who never chose a pet keeps Pip; a new install starts with it too', async () => {
   const old = await updated((store) => delete store.settings);
   assert.equal(cleanSettings(old.store.settings).petId, 'pip');
   const fresh = await bootBackground({ url: BOE });
   fresh.chrome.runtime.onInstalled.fire({ reason: 'install' });
   await fresh.settle();
-  assert.equal(cleanSettings(fresh.store.settings).petId, 'mofle');
+  assert.equal(cleanSettings(fresh.store.settings).petId, 'pip');
   fresh.chrome.runtime.onInstalled.fire({ reason: 'update', previousVersion: '0.4.0' });
   await fresh.settle();
-  assert.equal(cleanSettings(fresh.store.settings).petId, 'mofle', 'a later update changes nothing');
+  assert.equal(cleanSettings(fresh.store.settings).petId, 'pip', 'a later update changes nothing');
   assert.equal(fresh.store.petNews, undefined);
 });
 

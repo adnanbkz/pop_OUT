@@ -216,7 +216,7 @@ test('the pets: all of them at once from one small picture, groups, search and t
   await sleep(500);
   b.ctx.off('request', note);
   // Of the pet it shows, its three forms; of the other 119, nothing but their place in faces.png.
-  const asked = ['faces.png', 'icons.png', 'mofle-2.png', 'mofle-3.png', 'mofle.png', 'place-paper.png'];
+  const asked = ['faces.png', 'icons.png', 'pip-2.png', 'pip-3.png', 'pip.png', 'place-paper.png'];
   assert.deepEqual([...pictures].sort(), asked, 'not 120 pictures');
   assert.equal(await page.locator('.forms > .all > *').count(), 3, 'its three forms');
 
@@ -320,7 +320,7 @@ test('a pet you bring is stored as a small WebP with 192 px cells, lives here, a
   assert.match((await page.textContent('dialog')) ?? '', /Blobby/, 'it asks first');
   await page.locator('dialog').getByRole('button', { name: 'Remove' }).click();
   await waitFor('the picture to go', () => b.probe.evaluate(() => chrome.storage.local.getBytesInUse('pet:blobby')), (n) => n === 0);
-  await waitFor('the first pet again', () => page.textContent('.pet-info h1'), (t) => t === 'Mofle');
+  await waitFor('the first pet again', () => page.textContent('.pet-info h1'), (t) => t === 'Pip');
   await page.close();
 });
 

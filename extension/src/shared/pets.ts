@@ -10,7 +10,7 @@ export const FRAMES = 4;
 export const MAX_FPS = 12;
 
 /** The pet of somebody who has not chosen one. */
-export const FIRST_PET = 'mofle';
+export const FIRST_PET = 'pip';
 
 /** Up to version 0.3 our pets had these ids; people who chose one keep it, in its new drawing. */
 export const OLD_IDS: Record<string, string> = {

@@ -46,11 +46,9 @@ class PetPicturesTest {
         for (pet in library.book.pets) {
             val picture = PetPictures.load(context, pet.sheet)
             assertNotNull(pet.id, picture)
-            // A photo has bigger cells, and is smoothed.
-            val cell = library.book.cell * if (pet.sheet.photo) 3 else 1
-            assertEquals(pet.id, cell, picture!!.frameWidth)
-            assertEquals(pet.id, cell, picture.frameHeight)
-            assertEquals(pet.id, !pet.sheet.photo, picture.sharp)
+            assertEquals(pet.id, library.book.cell, picture!!.frameWidth)
+            assertEquals(pet.id, library.book.cell, picture.frameHeight)
+            assertTrue(picture.sharp)
         }
     }
 

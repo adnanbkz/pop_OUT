@@ -142,7 +142,7 @@ class TidyLayoutTest {
         val bubble = rule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion)).bounds()
         assertFalse("$clock and $bubble", clock.overlaps(bubble))
         assertTrue("$bubble under $statusBar", bubble.top >= statusBar)
-        val pet = rule.onNodeWithContentDescription("Mofle", substring = true).bounds()
+        val pet = rule.onNodeWithContentDescription("Pip", substring = true).bounds()
         assertTrue("$bubble and $pet", bubble.bottom <= pet.center.y && pet.height > 0f)
     }
 
@@ -191,7 +191,7 @@ class TidyLayoutTest {
     private fun assertThePetDoesNotCoverTheClockNextToIt() {
         showToday(running, "Hello")
         val clock = rule.onNodeWithContentDescription("20:00", substring = true).bounds()
-        val pet = rule.onNodeWithContentDescription("Mofle", substring = true).bounds()
+        val pet = rule.onNodeWithContentDescription("Pip", substring = true).bounds()
         // A pet takes about 30 squares of the 48 it can move in.
         assertTrue("$pet and $clock", pet.center.x + pet.width * 15 / 48 <= clock.left)
         assertEquals(1, rule.onNodeWithText("20:00", useUnmergedTree = true).laidOut().lineCount)
@@ -226,7 +226,7 @@ class TidyLayoutTest {
                 }
             }
         }
-        val pet = rule.onNodeWithContentDescription("Mofle", substring = true)
+        val pet = rule.onNodeWithContentDescription("Pip", substring = true)
         val before = pet.bounds().height
         said = PetMessage("Wow, 25%.", "cheer")
         assertEquals(before, pet.bounds().height, 0f)
@@ -255,7 +255,7 @@ class TidyLayoutTest {
         rule.onNodeWithText("Essay one").assertIsFocused()
         // Nothing can be read in so little, so there is no bubble.
         bubble.assertDoesNotExist()
-        rule.onNodeWithContentDescription("Mofle", substring = true).assertIsDisplayed()
+        rule.onNodeWithContentDescription("Pip", substring = true).assertIsDisplayed()
     }
 
     @Test
@@ -321,7 +321,7 @@ class TidyLayoutTest {
                 PetScene(book.first, PetPart("hello", pose = "idle") { "Hello" }, null, 0.dp, {}, Modifier.size(60.dp, 400.dp))
             }
         }
-        rule.onNodeWithContentDescription("Mofle", substring = true).assertExists()
+        rule.onNodeWithContentDescription("Pip", substring = true).assertExists()
     }
 
     @Test

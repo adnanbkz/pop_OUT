@@ -11,9 +11,7 @@ data class Clip(val row: Int, val ms: List<Long>, val loop: Boolean)
 data class Sheet(
     val source: SheetSource,
     val columns: Int,
-    val rows: Int,
-    /** A photograph and not pixel art: it is smoothed when it changes size. */
-    val photo: Boolean = false
+    val rows: Int
 )
 
 sealed interface SheetSource {

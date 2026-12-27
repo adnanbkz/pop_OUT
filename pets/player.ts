@@ -2,8 +2,7 @@
 //
 // A pet is one picture: a grid of 48 px drawings with one row per clip ("eat", "sleep"...), and
 // pets.json says how long each drawing stays. The player changes the drawing with one timer and
-// only while something is moving: a pet that rests costs nothing. Candy is a photograph: her picture
-// has bigger cells, is a WebP and is not pixel art (`photo`). The rest is the same for her.
+// only while something is moving: a pet that rests costs nothing.
 
 export interface Clip {
   /** Row of the picture. */
@@ -34,8 +33,6 @@ export interface Pet {
   kind?: string;
   voice?: string;
   color?: string;
-  /** Made of photographs (see pets/photos). */
-  photo?: boolean;
   species?: Texts;
   bio?: Texts;
 }
@@ -47,7 +44,7 @@ export interface PetBook {
   columns: number;
   faces: number;
   clips: Record<string, Clip>;
-  pets: Array<Required<Omit<Pet, 'builtin' | 'sheet' | 'photo'>> & Pick<Pet, 'photo'>>;
+  pets: Array<Required<Omit<Pet, 'builtin' | 'sheet'>>>;
 }
 
 /** The pets of pets.json, ready to play. `base` is the folder with the pictures. */
@@ -59,7 +56,7 @@ export function petsFromBook(book: PetBook, base: string): Pet[] {
       ...p,
       clips,
       builtin: true,
-      sheet: { url: `${base}/${p.id}.${p.photo ? 'webp' : 'png'}`, columns: book.columns, rows, pixelated: !p.photo },
+      sheet: { url: `${base}/${p.id}.png`, columns: book.columns, rows, pixelated: true },
     };
   });
 }

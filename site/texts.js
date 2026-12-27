@@ -10,8 +10,8 @@ const I18N = {
 
     labelNav: 'Main menu',
     labelLang: 'Language',
-    labelPat: 'Pet Mofle',
-    labelDrag: 'Pet Mofle, or drag it to another spot',
+    labelPat: 'Pet Pip',
+    labelDrag: 'Pet Pip, or drag it to another spot',
     labelScreen: 'An example screen',
     labelTabs: 'Tabs of the example window',
     labelWeek: 'Example week, in focused minutes',
@@ -29,7 +29,7 @@ const I18N = {
     heroOffline: '100% offline',
 
     tryTitle: 'Wander off and see',
-    trySub: 'Say this is your screen. Mofle keeps you company while you write. Now open the Videos tab.',
+    trySub: 'Say this is your screen. Pip keeps you company while you write. Now open the Videos tab.',
     tryNote: 'On Windows and on a Mac the pet lives on your desktop, and it can put the window away for you. On Linux that depends on the desktop you use. In the browser the pet pops up on the page.',
     task: 'Write the report',
     videos: 'Videos',
@@ -161,8 +161,8 @@ const I18N = {
 
     labelNav: 'Menú principal',
     labelLang: 'Idioma',
-    labelPat: 'Acariciar a Mofle',
-    labelDrag: 'Acariciar a Mofle o arrastrarlo a otro sitio',
+    labelPat: 'Acariciar a Pip',
+    labelDrag: 'Acariciar a Pip o arrastrarlo a otro sitio',
     labelScreen: 'Una pantalla de ejemplo',
     labelTabs: 'Pestañas de la ventana de ejemplo',
     labelWeek: 'Semana de ejemplo, en minutos de concentración',
@@ -180,7 +180,7 @@ const I18N = {
     heroOffline: '100 % sin conexión',
 
     tryTitle: 'Despístate, a ver qué pasa',
-    trySub: 'Imagina que esta es tu pantalla. Mofle te hace compañía mientras escribes. Ahora abre la pestaña de Vídeos.',
+    trySub: 'Imagina que esta es tu pantalla. Pip te hace compañía mientras escribes. Ahora abre la pestaña de Vídeos.',
     tryNote: 'En Windows y en Mac la mascota vive en tu escritorio y puede apartar la ventana por ti. En Linux depende del escritorio que uses. En el navegador aparece sobre la página.',
     task: 'Escribir el informe',
     videos: 'Vídeos',
@@ -312,8 +312,8 @@ const I18N = {
 
     labelNav: '主菜单',
     labelLang: '语言',
-    labelPat: '摸摸 Mofle',
-    labelDrag: '摸摸 Mofle，或把它拖到别处',
+    labelPat: '摸摸 Pip',
+    labelDrag: '摸摸 Pip，或把它拖到别处',
     labelScreen: '示例屏幕',
     labelTabs: '示例窗口的标签页',
     labelWeek: '示例的一周，单位是专注分钟数',
@@ -331,7 +331,7 @@ const I18N = {
     heroOffline: '100% 离线',
 
     tryTitle: '走个神，看看会怎样',
-    trySub: '假设这是你的屏幕。你写东西的时候，Mofle 陪着你。现在打开“视频”标签页。',
+    trySub: '假设这是你的屏幕。你写东西的时候，Pip 陪着你。现在打开“视频”标签页。',
     tryNote: '在 Windows 和 Mac 上，宠物住在你的桌面，还能替你把窗口收起来。在 Linux 上，要看你用的是哪种桌面环境。在浏览器里，它会出现在网页上。',
     task: '写报告',
     videos: '视频',
@@ -463,8 +463,8 @@ const I18N = {
 
     labelNav: 'القائمة الرئيسية',
     labelLang: 'اللغة',
-    labelPat: 'التربيت على Mofle',
-    labelDrag: 'التربيت على Mofle أو سحبه إلى مكان آخر',
+    labelPat: 'التربيت على Pip',
+    labelDrag: 'التربيت على Pip أو سحبه إلى مكان آخر',
     labelScreen: 'شاشة للتجربة',
     labelTabs: 'ألسنة نافذة التجربة',
     labelWeek: 'أسبوع للمثال، بدقائق التركيز',
@@ -482,7 +482,7 @@ const I18N = {
     heroOffline: 'دون إنترنت 100%',
 
     tryTitle: 'اشرد قليلًا وانظر ما يحدث',
-    trySub: 'لنفترض أن هذه شاشتك. يؤنسك Mofle وأنت تكتب. الآن افتح لسان الفيديوهات.',
+    trySub: 'لنفترض أن هذه شاشتك. يؤنسك Pip وأنت تكتب. الآن افتح لسان الفيديوهات.',
     tryNote: 'على Windows وMac يعيش الرفيق على سطح المكتب، ويمكنه إبعاد النافذة عنك. وعلى Linux يتوقف ذلك على بيئة سطح المكتب التي تستخدمها. وفي المتصفح يظهر فوق الصفحة.',
     task: 'كتابة التقرير',
     videos: 'الفيديوهات',
@@ -614,8 +614,8 @@ const I18N = {
 
     labelNav: 'Menu principal',
     labelLang: 'Langue',
-    labelPat: 'Caresser Mofle',
-    labelDrag: 'Caresser Mofle ou le déplacer',
+    labelPat: 'Caresser Pip',
+    labelDrag: 'Caresser Pip ou le déplacer',
     labelScreen: 'Un écran d’exemple',
     labelTabs: 'Onglets de la fenêtre d’exemple',
     labelWeek: 'Semaine d’exemple, en minutes de concentration',
@@ -633,7 +633,7 @@ const I18N = {
     heroOffline: '100 % hors ligne',
 
     tryTitle: 'Décroche un peu, pour voir',
-    trySub: 'Imagine que c’est ton écran. Mofle te tient compagnie pendant que tu écris. Maintenant, ouvre l’onglet Vidéos.',
+    trySub: 'Imagine que c’est ton écran. Pip te tient compagnie pendant que tu écris. Maintenant, ouvre l’onglet Vidéos.',
     tryNote: 'Sur Windows et sur Mac, le compagnon vit sur ton bureau et peut écarter la fenêtre pour toi. Sur Linux, cela dépend du bureau que tu utilises. Dans le navigateur, il apparaît sur la page.',
     task: 'Écrire le rapport',
     videos: 'Vidéos',

@@ -48,7 +48,7 @@ class TodayUiTest {
 
     private val state = StateCodec.defaultState()
     private val allowed = PermissionSnapshot(overlay = true, usageStats = true, notifications = true, vpnAllowed = false)
-    private val mofle = PetBook.parse(File("../../pets/atlas/pets.json").readText()).first
+    private val pip = PetBook.parse(File("../../pets/atlas/pets.json").readText()).first
     private val said = mutableListOf<String>()
     private val told = mutableListOf<PetEvent>()
 
@@ -71,7 +71,7 @@ class TodayUiTest {
 
     private fun show(session: FocusSession = FocusSession(), message: PetMessage? = null, tasks: List<DayTask> = emptyList()) = rule.setContent {
         RetroTheme(AppThemeMode.PAPER, Lang.EN) {
-            TodayScreen(state, session, message, mofle, tasks, LocalDate.of(2026, 12, 23), allowed, ShieldRuntimeStatus(), actions)
+            TodayScreen(state, session, message, pip, tasks, LocalDate.of(2026, 12, 23), allowed, ShieldRuntimeStatus(), actions)
         }
     }
 

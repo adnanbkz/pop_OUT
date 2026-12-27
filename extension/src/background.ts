@@ -305,8 +305,7 @@ async function forPage(pet: Pet): Promise<Pet> {
   const small = { id, name, builtin, sheet, clips, signature };
   if (sheet.url.startsWith('data:')) return small; // imported pets are stored this way already
   if (inlined?.url !== sheet.url) {
-    const type = sheet.url.endsWith('.webp') ? 'webp' : 'png';
-    inlined = { url: sheet.url, data: `data:image/${type};base64,${await ownBase64(sheet.url.slice(1))}` };
+    inlined = { url: sheet.url, data: `data:image/png;base64,${await ownBase64(sheet.url.slice(1))}` };
   }
   return { ...small, sheet: { ...sheet, url: inlined.data } };
 }
