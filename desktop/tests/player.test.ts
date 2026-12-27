@@ -1,17 +1,20 @@
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 import { readFileSync } from 'node:fs';
+import { inForm } from '../../pets/growth.ts';
 import { clipOf, framePosition, petsFromBook, PetPlayer, type Pet, type PetBook } from '../../pets/player.ts';
 import { manifestFor, petFromStored } from '../src/shared/pets.ts';
 
 const book = JSON.parse(readFileSync(new URL('../../pets/atlas/pets.json', import.meta.url), 'utf8')) as PetBook;
 const pets = petsFromBook(book, 'art');
-const [mofle] = pets;
+const mofle = pets.find((p) => p.id === 'mofle')!;
 const imported = petFromStored({ manifest: manifestFor('Luna'), sheetUrl: 'data:image/png;base64,AA', builtin: false });
 
-/** The size of a PNG, from its header. */
-function pngSize(id: string): [number, number] {
-  const file = readFileSync(new URL(`../../pets/atlas/${id}.png`, import.meta.url));
+/** The size of a pet's picture, from its header: a PNG, or a WebP when it is a photo. */
+function pictureSize(id: string): [number, number] {
+  const photo = book.pets.find((p) => p.id === id)?.photo;
+  const file = readFileSync(new URL(`../../pets/atlas/${id}.${photo ? 'webp' : 'png'}`, import.meta.url));
+  if (photo) return [file.readUIntLE(24, 3) + 1, file.readUIntLE(27, 3) + 1];
   return [file.readUInt32BE(16), file.readUInt32BE(20)];
 }
 
@@ -29,7 +32,7 @@ const spot = (pet: Pet, clip: string, column: number) => framePosition(pet.sheet
 test('every pet has a drawing for everything the app asks it to do', () => {
   assert.equal(new Set(pets.map((p) => p.id)).size, pets.length);
   for (const pet of pets) {
-    assert.deepEqual(pngSize(pet.id), [book.columns * book.cell, pet.sheet.rows * book.cell], `${pet.id}: size of the picture`);
+    assert.deepEqual(pictureSize(pet.id), [book.columns, pet.sheet.rows].map((n) => n * book.cell * (pet.photo ? 3 : 1)), `${pet.id}: size of the picture`);
     for (const [name, clip] of Object.entries(pet.clips)) {
       assert.ok(clip.ms.length >= 1 && clip.ms.length <= book.columns, `${pet.id}.${name}`);
       assert.ok(clip.ms.every((ms) => ms >= 40 && ms <= 10_000), `${pet.id}.${name}`);
@@ -37,6 +40,13 @@ test('every pet has a drawing for everything the app asks it to do', () => {
     assert.ok(pet.signature && pet.clips[pet.signature] && !book.clips[pet.signature], `${pet.id} has a clip of its own`);
     for (const lang of ['en', 'es', 'fr', 'zh', 'ar'] as const) assert.ok(pet.species?.[lang] && pet.bio?.[lang], `${pet.id} in ${lang}`);
   }
+});
+
+test('Candy is a photo: a WebP that is smoothed, also when she grows', () => {
+  const candy = pets.find((p) => p.id === 'candy')!;
+  assert.deepEqual([candy.sheet.url, candy.sheet.pixelated], ['art/candy.webp', false]);
+  assert.equal(inForm(candy, 3).sheet.url, 'art/evolved/candy-3.webp');
+  assert.equal(inForm(mofle, 2).sheet.url, 'art/evolved/mofle-2.png');
 });
 
 test('an imported pet stands in with one of its five moods', () => {

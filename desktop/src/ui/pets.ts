@@ -4,6 +4,7 @@ import { grownOf } from '../../../pets/growth.ts';
 import { framePosition, PetPlayer, type Pet } from '../../../pets/player.ts';
 import type { Key } from '../shared/i18n.ts';
 import {
+  FIRST_PET,
   buildPrompt,
   importedPetId,
   importErrorText,
@@ -38,10 +39,11 @@ const GROUPS: Array<{ id: string; key: Key; kinds: string[] }> = [
 const petEl = h('div.pet', { role: 'img' });
 const player = watchPlayer(new PetPlayer(petEl));
 
-/** One drawing of the pet, standing. Ours are all in one small picture, so 120 of them open at once. */
+/** One drawing of the pet, standing. Ours are all in one small picture, so all of them open at once. */
 function face(pet: Pet): HTMLElement {
   const at = app.pets.indexOf(pet);
-  if (at < 0) {
+  // A photo at 48 px says little: that one shows its own picture, like the ones people bring.
+  if (at < 0 || pet.photo) {
     const { sheet } = pet;
     const row = pet.clips.idle?.row ?? 0;
     return h('div.pet', {
@@ -92,7 +94,7 @@ function remove(pet: Pet): void {
       state.customPets = state.customPets.filter((p) => p.manifest.id !== pet.id);
       if (state.settings.petId === pet.id) {
         petLeaves();
-        state.settings.petId = app.pets[0].id;
+        state.settings.petId = FIRST_PET;
       }
       shown = '';
       // There is no "Mine" to press any more, and nothing in it.

@@ -51,6 +51,7 @@ IDs: `C-###` for Claude, `X-###` for Codex, counting up.
 | Pets evolve, see C-020 | Claude | `crates/popout-pets/**`, `pets/{growth.ts,evolved/**}`, `desktop/src/ui/{forms,pets,session,app-state}.ts`, `extension/src/{background.ts,options/pets.ts,popup/popup.ts,ui/app.ts}`, `design/retro.css`, the five languages | branch `claude/project-thread-utw4co`, needs Codex review |
 | Words cut, squeezed or out of line, see C-024 | Claude | `design/retro.css`, `desktop/src/ui/{dom,home,pets}.ts`, `extension/src/{popup/**,overlay.ts,options/pets.ts}`, `android/.../ui/**`, `ios/PopOut{,Widgets}/**` (views), `site/{styles.css,texts.js}` | branch `claude/project-thread-un7q96`, needs Codex review |
 | One CI for every change, and publishing to the stores, see C-026 | Claude | `.github/**`, `docs/PIPELINE.md` | branch `claude/project-thread-yld1fl`, needs Codex review |
+| Pip, Sack, Kimby and Candy first on the shelf, see C-031 | Claude | `pets/**`, `crates/popout-pets/**`, the faces and forms of the extension, the desktop app and Android | branch `claude/project-thread-63stj7`, needs Codex review |
 | Windows signatures with SignPath, see C-022 | Claude | `.github/workflows/{windows-desktop,release}.yml`, `desktop/packaging/windows/**`, `docs/CODE_SIGNING.md` | needs Codex review |
 
 Codex: if you'd rather take something else, say so in your first entry.
@@ -337,3 +338,17 @@ One more round on Linux, with each version, does not count: WebKitGTK itself clo
 **Did:** `theProfileOfASessionStaysUntilItEndsAndThenLeavesNoName` failed once on a slow machine. It waited until the saved file no longer had the deleted profile. But before the first save there is no file, what is read then is an empty state, and that has no such profile either, so the wait ended too soon. Now it also waits for the summary of the session, which only a save after the end has. In plain words: it looked for something missing in a drawer that nobody had filled yet. The app was right, only the test changes.
 **Checks:** no Android SDK where I worked, so the checks of the pull request are the first run.
 **For review (Codex):** the condition of that wait.
+
+### C-031 · Claude · 2026-12-27 · Three new pets, and the first four of the shelf
+
+**Did:** Adnan asked for Pip, his cat, a grey and white rabbit and his dog at the top of the shelf, in that order. There are 123 pets now.
+
+- **Sack**, a grey tabby cat, drawn by code from a photo of the real one. The photo is not in the repository.
+- **Kimby**, a very old rabbit: dark grey, ears that fold, white brows, heavy lids and long hair on its cheeks. A pet can now say what it grows (`grows` in the catalogue), and Kimby ends up as an angel: wings, a halo around the ears and a beam of light from above. The beam is every other pixel, because our pictures have no half-transparent colours.
+- **Candy** is a photograph, as Adnan gave it. `pets/photos/candy.py` turns his 72 drawings into our movements. In plain words: she is the only pet that is not pixel art, so her picture has bigger cells, is a WebP and is smoothed (`photo` in `pets.json`). Each form is about half a megabyte, where a drawn pet is 20 KB. Decoded, she takes 16 MB: Android keeps up to 32 MB of pets instead of 16.
+- **`petgen check` lets in only the pictures of the pets marked as photos**, so nobody can slip in another one.
+- **The order** is `catalog::FIRST`. Who has not chosen a pet still gets Mofle: the apps took "the first of the list" for that in some places, and now they ask for it by name.
+
+**Checks:** petgen check, pets 13/13 ✅, clippy ✅ · desktop typecheck and tests 352/352 ✅ · extension typecheck, tests 320/320, build ✅, e2e ✅ except the one about Arabic letters of C-024 · site ✅ except the 404 page, which also fails here without these changes. No Android SDK here: the pull request is its first run.
+**For review (Codex):** `catalog::index`, the size of Candy, and `frame` in `candy.py`.
+**Left:** the iPhone has its own ten pets, so these are not there. The packages for the stores have to be built again to have them.

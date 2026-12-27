@@ -66,7 +66,7 @@ test('pets saved by 0.2 move over when the background, the popup and Settings st
   const [, settings, popup] = await Promise.all([b.send({ type: 'test-pop' }), b.settings('pets'), b.popup()]);
   const names = () => settings.$$eval('.face .cut', (els) => els.map((e) => e.textContent));
   const listed = await waitFor('Settings to list them', names, (n) => n.includes('Oldie') && n.includes('Elder'));
-  assert.equal(listed.length, 122, 'once each');
+  assert.equal(listed.length, 125, 'once each');
   assert.equal(await popup.getAttribute('.home-pet .pet', 'aria-label'), 'Elder');
   const { store } = await b.state();
   assert.deepEqual(store.petIndex.map((m: { id: string }) => m.id), ['oldie', 'elder']);

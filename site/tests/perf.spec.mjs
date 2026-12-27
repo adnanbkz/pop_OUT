@@ -16,7 +16,7 @@ test.describe('without JavaScript', () => {
     expect(await page.$eval('#heroPet .pet', (el) => getComputedStyle(el).backgroundImage)).toContain('/mofle.png');
     await page.locator('#shelf img').scrollIntoViewIfNeeded();
     await expect.poll(() => [...pictures]).toEqual(expect.arrayContaining(['mofle.png', 'faces.png']));
-    await expect(page.locator('#shelf img')).toHaveAttribute('alt', /120/);
+    await expect(page.locator('#shelf img')).toHaveAttribute('alt', /123/);
     expect(await page.locator('a.platform-tile').count()).toBe(4);
     // The policy is text: it needs no script.
     await page.goto(PRIVACY);
@@ -35,7 +35,7 @@ test.describe('phone', () => {
     expect(asked.filter(isPet).map(nameOf)).toEqual(['mofle.png']);
     for (const later of ['pets.js', 'faces.png']) expect(asked.map(nameOf)).not.toContain(later);
     await page.locator('#pets').scrollIntoViewIfNeeded();
-    await expect(page.locator('.face')).toHaveCount(120);
+    await expect(page.locator('.face')).toHaveCount(123);
     // Their faces come in one picture. The big one of a pet, when somebody picks it.
     await expect.poll(() => asked.map(nameOf)).toContain('faces.png');
     expect(new Set(asked.filter(isPet).map(nameOf)).size).toBeLessThanOrEqual(2);

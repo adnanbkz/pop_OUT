@@ -19,10 +19,11 @@ class PetBookTest {
     private val book = PetBook.parse(File("../../pets/atlas/pets.json").readText())
 
     @Test
-    fun thereAre120AndEachOneIsComplete() {
-        assertEquals(120, book.pets.size)
-        assertEquals(120, book.pets.map { it.id }.toSet().size)
+    fun thereAre123AndEachOneIsComplete() {
+        assertEquals(123, book.pets.size)
+        assertEquals(123, book.pets.map { it.id }.toSet().size)
         assertEquals("mofle", book.first.id)
+        assertEquals(listOf("pip", "sack", "kimby", "candy"), book.pets.take(4).map { it.id })
         for (pet in book.pets) {
             assertTrue(pet.id, pet.name.isNotBlank() && pet.voice.isNotBlank())
             assertNotNull(pet.id, pet.signature)

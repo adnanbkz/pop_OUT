@@ -45,7 +45,7 @@ test('in a part without pets, nothing on the page moves or waits (SIT-09)', asyn
   await show(page, '#dayForm');
   await page.click('#dayForm [type="submit"]');
   await show(page, '#shelf');
-  await expect(page.locator('.face')).toHaveCount(120);
+  await expect(page.locator('.face')).toHaveCount(123);
   await show(page, '.spots');
   await page.waitForTimeout(1500);
   await page.evaluate(() => { window.__timerFires = 0; });

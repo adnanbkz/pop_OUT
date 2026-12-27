@@ -22,6 +22,9 @@ const OLD_IDS: Record<string, string> = {
   pop_axo: 'axo',
 };
 
+/** The pet of somebody who has not chosen one. It is not the first of the shelf. */
+export const FIRST_PET = 'mofle';
+
 /** Ids an imported pet may not have: ours, old and new (reservePetIds adds those of pets.json). */
 const ours = new Set(['pip', ...Object.keys(OLD_IDS), ...Object.values(OLD_IDS)]);
 

@@ -30,10 +30,11 @@ class PetBook(val pets: List<Pet>, val facesPerRow: Int, val cell: Int) {
     fun find(id: String): Pet? = byId[id]
 
     /** Mofle, the pet of anyone who hasn't chosen one. */
-    val first: Pet get() = pets.first()
+    val first: Pet get() = byId[FIRST] ?: pets.first()
 
     companion object {
         const val FOLDER = "pets"
+        private const val FIRST = "mofle"
 
         fun parse(json: String): PetBook {
             val root = JSONObject(json)
@@ -44,11 +45,15 @@ class PetBook(val pets: List<Pet>, val facesPerRow: Int, val cell: Int) {
             val pets = (0 until list.length()).map { i ->
                 val o = list.getJSONObject(i)
                 val id = o.getString("id")
+                val photo = o.optBoolean("photo")
                 val all = shared + clips(o.getJSONObject("clips"))
                 Pet(
                     id = id,
                     name = o.getString("name"),
-                    sheet = Sheet(SheetSource.Asset("$FOLDER/$id.png"), columns, all.values.maxOf { it.row } + 1),
+                    sheet = Sheet(
+                        SheetSource.Asset("$FOLDER/$id.${if (photo) "webp" else "png"}"),
+                        columns, all.values.maxOf { it.row } + 1, photo
+                    ),
                     clips = all,
                     signature = o.optString("signature").ifEmpty { null },
                     kind = o.getString("kind"),

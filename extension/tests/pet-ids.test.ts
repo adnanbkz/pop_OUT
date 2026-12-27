@@ -20,16 +20,20 @@ test('the ten pets of older versions are still here, and the first one too', () 
 
 test('every pet has a picture that fits its clips, and no picture is left over', () => {
   assert.equal(new Set(builtinIds).size, builtinIds.length, 'ids are unique');
-  for (const { id, sheet, clips } of pets) {
-    const png = readFileSync(new URL(`${id}.png`, atlas));
-    const [width, height] = [png.readUInt32BE(16), png.readUInt32BE(20)];
-    assert.deepEqual([width / sheet.columns, height / sheet.rows], [48, 48], id);
+  for (const { id, sheet, clips, photo } of pets) {
+    const file = readFileSync(new URL(sheet.url.replace('/art/', ''), atlas));
+    // A photo is a WebP with cells three times bigger.
+    const [width, height] = photo
+      ? [file.readUIntLE(24, 3) + 1, file.readUIntLE(27, 3) + 1]
+      : [file.readUInt32BE(16), file.readUInt32BE(20)];
+    const cell = photo ? 144 : 48;
+    assert.deepEqual([width / sheet.columns, height / sheet.rows], [cell, cell], id);
     for (const [name, clip] of Object.entries(clips)) {
       assert.ok(clip.row < sheet.rows && clip.ms.length <= sheet.columns, `${id}: ${name}`);
     }
   }
-  const pictures = readdirSync(atlas).filter((f) => f.endsWith('.png') && !/^(place-|icons|faces)/.test(f));
-  assert.deepEqual(pictures.map((f) => f.slice(0, -4)).sort(), [...builtinIds].sort());
+  const pictures = readdirSync(atlas).filter((f) => /\.(png|webp)$/.test(f) && !/^(place-|icons|faces)/.test(f));
+  assert.deepEqual(pictures.map((f) => f.replace(/\.\w+$/, '')).sort(), [...builtinIds].sort());
 });
 
 test('no slug of an imported name can equal a built-in id once customPetId is applied', () => {

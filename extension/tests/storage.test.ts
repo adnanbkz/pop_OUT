@@ -283,14 +283,14 @@ test('a pop-up with an imported pet reads the settings and that one picture', as
   assert.equal(fake.log.reads.includes('pet:alpha'), false);
 });
 
-test('our 120 pets come from one file, read once, and each has its own picture', async () => {
+test('our 123 pets come from one file, read once, and each has its own picture', async () => {
   const fake = useFake();
   const fetched: string[] = [];
   (globalThis as any).fetch = async (url: string) => (fetched.push(url), fakeFetch(url));
   const page = await openPage(fake); // one that has read nothing yet
   const all = await page.ourPets();
-  assert.equal(all.length, 120);
-  assert.equal(new Set(all.map((p) => p.sheet.url)).size, 120);
+  assert.equal(all.length, 123);
+  assert.equal(new Set(all.map((p) => p.sheet.url)).size, 123);
   const kuma = await page.getPet('kuma');
   assert.deepEqual([kuma.name, kuma.builtin, kuma.sheet.url, kuma.sheet.pixelated], ['Kuma', true, '/art/kuma.png', true]);
   assert.deepEqual(fetched, ['ext://art/pets.json'], 'no picture is read until one is shown');

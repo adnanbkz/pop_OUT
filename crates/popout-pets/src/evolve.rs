@@ -29,6 +29,8 @@ pub enum Growth {
     Petals,
     /// Beams of light.
     Rays,
+    /// Little white wings, and then an angel: big wings, a halo and a beam of light from above.
+    Angel,
 }
 
 impl Growth {
@@ -43,6 +45,8 @@ impl Growth {
             "dino" => Growth::Spikes,
             "plant" => Growth::Petals,
             "weather" | "object" | "robot" => Growth::Rays,
+            // No family has it: a pet asks for it with `grows`, in the catalogue.
+            "angel" => Growth::Angel,
             _ => return None,
         })
     }
@@ -62,10 +66,14 @@ pub fn frame(pet: &Pet, growth: Growth, form: usize, pose: &Pose) -> Canvas {
     let mut back = Canvas::new();
     draw_growth(&mut back, growth, form, spot, pose);
     finish(&mut back, pose);
+    if form == 2 && matches!(growth, Growth::Angel) {
+        halo(&mut c, &mut back, spot, pose);
+        beam(&mut back, spot, pose);
+    }
     c.under(&back);
     if form == 1 {
         star(&mut c, spot, pose);
-    } else {
+    } else if !matches!(growth, Growth::Angel) {
         crown(&mut c, spot, pose);
     }
     c
@@ -238,6 +246,28 @@ fn draw_growth(c: &mut Canvas, growth: Growth, form: usize, s: Spot, p: &Pose) {
                 c.over(&petal, Edge::Line(LINE));
             }
         }
+        Growth::Angel => {
+            let k = if big { 1.0 } else { 0.62 };
+            for side in [-1.0f32, 1.0] {
+                // From the shoulders, which are under the head. The longest feather is the highest.
+                let from = (s.x + side * s.rx * 0.45, s.y + s.ry * 0.95);
+                let feathers = [(0.12, 12.5, 2.4), (0.52, 15.0, 2.7), (0.92, 17.5, 3.0)];
+                for (up, len, r) in feathers {
+                    let a = up + sway * 0.1;
+                    let far = s.rx * 0.3 + len * k;
+                    let to = (from.0 + side * cos(a) * far, from.1 - sin(a) * far);
+                    let mut feather = Canvas::new();
+                    feather.limb(
+                        from,
+                        to,
+                        2.0,
+                        r * k.max(0.8),
+                        Tones(WHITE, BELLY_SHADE, WHITE),
+                    );
+                    c.over(&feather, Edge::Line(BELLY_SHADE));
+                }
+            }
+        }
         Growth::Rays => {
             let (n, len, w) = if big {
                 (12, 8.0, 0.17)
@@ -260,6 +290,52 @@ fn draw_growth(c: &mut Canvas, growth: Growth, form: usize, s: Spot, p: &Pose) {
             }
         }
     }
+}
+
+/// A ring of light around the ears: the far half goes behind them and the near half in front.
+fn halo(front: &mut Canvas, back: &mut Canvas, s: Spot, p: &Pose) {
+    let x = s.x.round() as i32 - 11;
+    // It floats: up and down with the tail's swing.
+    let y = ((s.y - s.ry - 7.0 - p.sway).round() as i32).max(1);
+    if y + 7 > p.cut {
+        return;
+    }
+    let key = [('#', LINE), ('y', GOLD), ('w', WHITE)];
+    let far = [
+        "     ############     ",
+        "  ###yyyyyyyyyyyy###  ",
+        " #yyy############yyy# ",
+        "#yy#              #yy#",
+    ];
+    let near = [
+        "#wy#              #yy#",
+        " #wwy############yyy# ",
+        "  ###wwyyyyyyyyyy###  ",
+        "     ############     ",
+    ];
+    let mut ring = Canvas::new();
+    ring.stamp(x, y, &far, &key);
+    // Over the wings, behind the ears.
+    back.over(&ring, Edge::Melt);
+    front.stamp(x, y + 3, &near, &key);
+}
+
+/// Light from above, wider at the floor. Every other pixel, so what is behind the pet still shows.
+fn beam(back: &mut Canvas, s: Spot, p: &Pose) {
+    let mut light = Canvas::new();
+    let floor = (GROUND as i32).min(p.cut - 1);
+    for y in 0..=floor {
+        let half = 8.0 + 14.0 * y as f32 / GROUND;
+        for x in 1..CELL as i32 - 1 {
+            let off = (x as f32 + 0.5 - s.x).abs();
+            // The edge is thinner than the middle.
+            let thin = off > half - 3.0;
+            if off < half && (x + y) % 2 == 0 && (!thin || y % 2 == 0) {
+                light.set(x, y, EXTRA);
+            }
+        }
+    }
+    back.under(&light);
 }
 
 /// The second form wears a star on one side of its head.

@@ -212,7 +212,7 @@ test('the pets: all of them at once from one small picture, groups, search and t
   b.ctx.on('request', note);
   const page = await b.settings('pets');
   const names = () => page.$$eval('.face .cut', (els) => els.map((e) => e.textContent));
-  await waitFor('the shelf', names, (n) => n.length === 120);
+  await waitFor('the shelf', names, (n) => n.length === 123);
   await sleep(500);
   b.ctx.off('request', note);
   // Of the pet it shows, its three forms; of the other 119, nothing but their place in faces.png.

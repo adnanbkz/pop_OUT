@@ -37,10 +37,11 @@ export async function readPets(): Promise<void> {
 const all = () => [...ours, ...custom];
 const chosen = () => all().find((p) => p.id === app.settings.petId) ?? ours.find((p) => p.id === FIRST_PET) ?? ours[0];
 
-/** One drawing of the pet, standing. Ours are all in one small picture, so 120 of them open at once. */
+/** One drawing of the pet, standing. Ours are all in one small picture, so all of them open at once. */
 function face(pet: Pet): HTMLElement {
   const at = ours.indexOf(pet);
-  if (at < 0) {
+  // A photo at 48 px says little: that one shows its own picture, like the ones people bring.
+  if (at < 0 || pet.photo) {
     const { sheet } = pet;
     const where = framePosition(sheet, pet.clips.idle?.row ?? 0, 0);
     return h('div.pet', {

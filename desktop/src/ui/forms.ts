@@ -22,7 +22,7 @@ export function formsOf(pet: Pet, grown: Grown, days: number, { tr, minutes }: W
       h('div.pet', {
         role: 'img',
         'aria-label': tr(form > grown.form ? 'petFormLater' : 'petForm', { n: form }),
-        style: `background-image:url("${sheet.url}");background-size:${sheet.columns * 100}% ${sheet.rows * 100}%;background-position:${where}`,
+        style: `background-image:url("${sheet.url}");background-size:${sheet.columns * 100}% ${sheet.rows * 100}%;background-position:${where};image-rendering:${sheet.pixelated ? 'pixelated' : 'auto'}`,
       }),
     ]);
   };
