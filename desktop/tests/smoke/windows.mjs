@@ -1220,6 +1220,12 @@ const bubble = () =>
     };
   });
 
+/**
+ * Windows makes the pet's window bigger, and its page hears of the new size a moment later: a bubble
+ * looked at in between seems cut. What counts is that it soon fits.
+ */
+const fits = () => until('the bubble to fit in its window', async () => (await bubble())?.whole, 2000);
+
 /** Right click on the pet: the words of its menu. */
 async function openMenu() {
   const story = await click(app.pet, await petMiddle(), { button: 'right' });
@@ -1568,7 +1574,7 @@ async function distraction({ note, look, picture }) {
   const first = await drift();
   note(`the pet spoke ${first.after.toFixed(1)} s after YouTube came to the front: "${first.words}"`);
   check(first.after > 8.5, 'it did not wait the 10 s of grace');
-  check(first.whole, 'the bubble does not fit in its window');
+  await fits();
   const loud = await app.petWindow();
   check(loud.visible && loud.height > quiet.height, "the pet's window did not grow for the bubble");
   for (const key of ['takeBack', 'giveMe5', 'itIsWork']) {
@@ -1746,7 +1752,7 @@ async function petMenu({ note, picture }) {
   await answerPet(say('petMenuMotivate'), { before });
   const said = await until('something nice', bubble);
   note(`something nice: "${said.words}"`);
-  check(said.whole, 'the bubble does not fit in its window');
+  await fits();
   const words = await app.pet.run(() => {
     const r = document.querySelector('#bubble .words').getBoundingClientRect();
     return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
@@ -2167,7 +2173,8 @@ async function quitAndSignIn({ note, picture }) {
   const hello = await until('the first hello', bubble, 8000);
   await picture('hello');
   const pet = await app.petWindow();
-  check(pet.visible && hello.whole, 'the pet said hello where nobody sees it');
+  check(pet.visible, 'the pet said hello where nobody sees it');
+  await fits();
   if (CI) {
     const middle = await app.pet.run(() => {
       const r = document.getElementById('bubble').getBoundingClientRect();

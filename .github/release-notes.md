@@ -29,7 +29,13 @@ Android and iOS aren't in this release. They will come through Google Play and t
 
 ## New in {{VERSION}}
 
-It mends what we found after 0.4.0. Nothing looks different.
+Your pet can grow, there are three new ones, and we mended what we found after 0.4.0.
+
+**In the browser, Windows, Linux and Mac**
+- **Pets evolve.** Each one has three forms. The second comes with 3 days in a row and 2 hours of focus with that pet; the third, with 10 days and 10 hours. A pet never goes back a form: missing a day only delays the next one. **Pets** shows the forms to come and what is missing. The hours start to count with this version, and a pet you brought doesn't evolve.
+- **Three new pets**, so now there are 123: Sack, a grey tabby cat; Kimby, a grey rabbit; and Candy, a real dog in photographs. They are at the top of **Pets**, with Pip.
+- **A long task is read whole** instead of ending in "…", and the browser's window no longer hides its last buttons when there is a lot to say.
+- **The privacy policy is one click away**, in **Settings**. It opens in your browser, and only when you click it.
 
 **Windows, Linux and Mac**
 - With the disk full, **Start** did nothing, or a session could not be closed. Now pop_OUT says that it could not save, goes on, and tries again with your next change and when you quit.
@@ -41,6 +47,7 @@ It mends what we found after 0.4.0. Nothing looks different.
 **Windows**
 - If you turned off pop_OUT in Task Manager, **Start with Windows** said it was on, and you could not turn it on again.
 - In a profile, an address that pop_OUT never blocks, like one of your own network, now says so.
+- The installers bring the licences of what pop_OUT is made with, in a `licenses` folder.
 
 **Mac and Linux**
 - If the part of the system that draws the windows crashed, pop_OUT could come back with an empty window. Now the window comes back, and your pet with it. If it crashes again and again, your pet stays inside the window.
@@ -52,7 +59,7 @@ It mends what we found after 0.4.0. Nothing looks different.
 
 **In every app**
 - **A new look, in pixels**, with six places for your pet to live in: a study, an attic, a forest, cherry trees, a bakery and a tea room.
-- **120 pets**, each with a trick of its own. You can still bring your own.
+- **120 pets** (123 now), each with a trick of its own. You can still bring your own.
 - **A list for today.** Write a few tasks, start one, and at the end your pet asks if you finished. What you didn't stays on the list.
 - **A diary** with your minutes by day and your days in a row. One button deletes it.
 - **It asks before it tells you off.** A profile has two lists: what goes with the task and what distracts you. If you open something that is on neither, your pet waits twice as long and asks if it was for the task.
@@ -64,7 +71,7 @@ It mends what we found after 0.4.0. Nothing looks different.
 - **Start with Windows** now also works if no other app had ever used it on your PC.
 
 **Linux**
-- It is now the same app as on Windows. Before, there was only Pip, and it could only send you notifications. Now any of the 120 can live on your desktop.
+- It is now the same app as on Windows. Before, there was only Pip, and it could only send you notifications. Now any of them can live on your desktop.
 - If your desktop says which window is open, pop_OUT also knows which site you are on, and it can take you back to your work and put distractions away. There is a table of what each desktop allows below.
 
 **Mac**
