@@ -85,35 +85,35 @@
     "id": "kimby",
     "name": "Kimby",
     "species": {
-      "en": "Old grey and white rabbit",
-      "es": "Conejo viejito gris y blanco",
-      "fr": "Vieux lapin gris et blanc",
-      "zh": "灰白色的老兔子",
-      "ar": "أرنب عجوز رمادي وأبيض"
+      "en": "Grey and white rabbit",
+      "es": "Conejo gris y blanco",
+      "fr": "Lapin gris et blanc",
+      "zh": "灰白兔",
+      "ar": "أرنب رمادي وأبيض"
     },
     "kind": "animal",
     "grows": "angel",
     "template": "roundie",
-    "silhouette": "A low, round rabbit with ears that open to the sides and fold at the tips, long hair on its cheeks and a ball for a tail.",
-    "shape": "Dark grey head with white hairs, bushy white brows, heavy lids and bags under the eyes; a white blaze that opens into a big white muzzle, white chest, paws and feet. Form 2 has little white wings; form 3 is an angel with big wings, a halo around its ears and a beam of light from above.",
+    "silhouette": "A round rabbit with two tall ears close together and a ball for a tail.",
+    "shape": "Strong grey coat with darker patches around one eye, on a cheek, on an ear and on a hip, and black ones on the forehead, on the other cheek, on the tip of the other ear and on the other hip. White only on a small muzzle with a thin blaze, on the chest and on the paws; one grey freckle by the nose. Form 2 has little white wings; form 3 is an angel with big wings, a halo around its ears and a beam of light from above.",
     "colors": {
-      "line": "#23252e",
-      "base": "#6c717f",
-      "shade": "#4e525f",
-      "light": "#9ba0ad",
-      "belly": "#f7f6f2",
-      "belly_shade": "#cfd0d6",
-      "accent": "#c98f9b",
-      "accent_shade": "#a56f7d",
+      "line": "#22242c",
+      "base": "#6f7583",
+      "shade": "#4b505d",
+      "light": "#8d93a1",
+      "belly": "#ffffff",
+      "belly_shade": "#cdd2de",
+      "accent": "#2f323c",
+      "accent_shade": "#23252d",
       "extra": "#ffeea6"
     },
     "trait": "The only pet that ends up as an angel",
     "signature": {
-      "id": "nodoff",
-      "what": "Nods off where it stands, its head lower each time, and wakes up as if nothing had happened."
+      "id": "binky",
+      "what": "Jumps, twists in the air and lands in a little cloud of dust: what rabbits do when they are happy."
     },
     "snack": "carrot",
-    "voice": "calm",
+    "voice": "sunny",
     "bio": {
       "en": "Every day you come back brings it closer to its wings.",
       "es": "Cada día que vuelves está más cerca de sus alas.",
@@ -121,7 +121,7 @@
       "zh": "你每回来一天，它就离翅膀更近一步。",
       "ar": "كل يوم تعود فيه يقترب أكثر من جناحيه."
     },
-    "originality": "A rabbit named by the owner of pop_OUT; dark grey and white, very old, no clothes, and its halo goes around the ears."
+    "originality": "A rabbit named by the owner of pop_OUT; grey with dark and black patches, no clothes, and its halo goes around the ears."
   },
   {
     "id": "candy",
