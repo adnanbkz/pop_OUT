@@ -80,7 +80,7 @@ Your pet can grow, there are three new ones, and we mended what we found after 0
 
 ## Updating
 
-From 0.4.0 or from 0.3.0, the steps are the same.
+From 0.4.1, 0.4.0 or 0.3.0, the steps are the same.
 
 - **Windows:** quit pop_OUT (right click on its icon next to the clock, **Quit pop_OUT**) and run the new installer, of the same kind as last time (`.exe` or `.msi`). The `.exe` asks what to do with the version you have: choose **Do not uninstall**. Your settings, your profiles, your pet (also one you brought) and your minutes stay.
   - It suggests uninstalling first. If you do, leave **Delete the application data** unticked, or all of that is gone, and turn **Start with Windows** on again afterwards, in **Settings**.
