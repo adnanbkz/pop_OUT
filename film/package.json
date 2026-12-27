@@ -1,0 +1,16 @@
+{
+  "name": "pop-out-film",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@napi-rs/canvas": "^1.2.1",
+    "playwright-core": "^1.66.0"
+  },
+  "scripts": {
+    "capture": "node pixel-capture.mjs",
+    "render": "node render.mjs",
+    "4k": "node render.mjs --4k",
+    "reel": "node render.mjs --reel",
+    "verify": "node verify.mjs && node verify.mjs --4k && node verify.mjs --reel"
+  }
+}
