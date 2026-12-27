@@ -44,26 +44,26 @@
     "id": "sack",
     "name": "Sack",
     "species": {
-      "en": "Tabby cat",
-      "es": "Gato atigrado",
-      "fr": "Chat tigré",
-      "zh": "狸花猫",
-      "ar": "قط مخطّط"
+      "en": "Grey tabby cat",
+      "es": "Gato gris atigrado",
+      "fr": "Chat gris tigré",
+      "zh": "灰色狸花猫",
+      "ar": "قط رمادي مخطّط"
     },
     "kind": "animal",
     "template": "catlike",
     "silhouette": "A cat that sits up very straight: a tall narrow body, wide hips on the floor, big open ears and a long tail beside it.",
-    "shape": "An oval head on a tall body that widens at the hips. Dark M on the forehead, two ticks on each cheek, bracelets on the legs, pale chin and chest, grey-green eyes with a dark pupil. The tail has rings and a black tip.",
+    "shape": "A grey coat with nearly black stripes. An oval head on a tall body that widens at the hips. Dark M on the forehead, two ticks on each cheek, bracelets on the legs, pale chin and chest, grey-green eyes with a dark pupil. The tail has rings and a black tip.",
     "colors": {
-      "line": "#33241b",
-      "base": "#b08d62",
-      "shade": "#856547",
-      "light": "#cdae80",
-      "belly": "#f3e6cf",
-      "belly_shade": "#d8bf98",
-      "accent": "#5c4431",
-      "accent_shade": "#3f2d22",
-      "extra": "#bcd08c"
+      "line": "#242322",
+      "base": "#908d87",
+      "shade": "#6a6863",
+      "light": "#b0ada6",
+      "belly": "#ece9e2",
+      "belly_shade": "#c6c2b9",
+      "accent": "#45433f",
+      "accent_shade": "#2e2c2a",
+      "extra": "#b7c69a"
     },
     "trait": "It looks at you without moving, as if it were counting your minutes",
     "signature": {
@@ -85,35 +85,35 @@
     "id": "kimby",
     "name": "Kimby",
     "species": {
-      "en": "Grey and white rabbit",
-      "es": "Conejo gris y blanco",
-      "fr": "Lapin gris et blanc",
-      "zh": "灰白兔",
-      "ar": "أرنب رمادي وأبيض"
+      "en": "Old grey and white rabbit",
+      "es": "Conejo viejito gris y blanco",
+      "fr": "Vieux lapin gris et blanc",
+      "zh": "灰白色的老兔子",
+      "ar": "أرنب عجوز رمادي وأبيض"
     },
     "kind": "animal",
     "grows": "angel",
     "template": "roundie",
-    "silhouette": "A round rabbit with two tall ears close together and a ball for a tail.",
-    "shape": "Grey head with a white blaze that opens into a white muzzle, one grey freckle by the nose, white chest, paws and feet. Form 2 has little white wings; form 3 is an angel with big wings, a halo around its ears and a beam of light from above.",
+    "silhouette": "A low, round rabbit with ears that open to the sides and fold at the tips, long hair on its cheeks and a ball for a tail.",
+    "shape": "Dark grey head with white hairs, bushy white brows, heavy lids and bags under the eyes; a white blaze that opens into a big white muzzle, white chest, paws and feet. Form 2 has little white wings; form 3 is an angel with big wings, a halo around its ears and a beam of light from above.",
     "colors": {
-      "line": "#353846",
-      "base": "#a3a9b8",
-      "shade": "#7b8194",
-      "light": "#c6cbd6",
-      "belly": "#ffffff",
-      "belly_shade": "#d5daea",
-      "accent": "#f2a7b5",
-      "accent_shade": "#cf7f93",
+      "line": "#23252e",
+      "base": "#6c717f",
+      "shade": "#4e525f",
+      "light": "#9ba0ad",
+      "belly": "#f7f6f2",
+      "belly_shade": "#cfd0d6",
+      "accent": "#c98f9b",
+      "accent_shade": "#a56f7d",
       "extra": "#ffeea6"
     },
     "trait": "The only pet that ends up as an angel",
     "signature": {
-      "id": "binky",
-      "what": "Jumps, twists in the air and lands in a little cloud of dust: what rabbits do when they are happy."
+      "id": "nodoff",
+      "what": "Nods off where it stands, its head lower each time, and wakes up as if nothing had happened."
     },
     "snack": "carrot",
-    "voice": "sunny",
+    "voice": "calm",
     "bio": {
       "en": "Every day you come back brings it closer to its wings.",
       "es": "Cada día que vuelves está más cerca de sus alas.",
@@ -121,7 +121,7 @@
       "zh": "你每回来一天，它就离翅膀更近一步。",
       "ar": "كل يوم تعود فيه يقترب أكثر من جناحيه."
     },
-    "originality": "A rabbit named by the owner of pop_OUT; grey and white with a freckle, no clothes, and its halo goes around the ears."
+    "originality": "A rabbit named by the owner of pop_OUT; dark grey and white, very old, no clothes, and its halo goes around the ears."
   },
   {
     "id": "candy",

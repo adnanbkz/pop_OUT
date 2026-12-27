@@ -343,8 +343,8 @@ One more round on Linux, with each version, does not count: WebKitGTK itself clo
 
 **Did:** Adnan asked for Pip, his cat, a grey and white rabbit and his dog at the top of the shelf, in that order. There are 123 pets now.
 
-- **Sack**, a tabby cat, drawn by code from a photo of the real one. The photo is not in the repository.
-- **Kimby**, a rabbit. A pet can now say what it grows (`grows` in the catalogue), and Kimby ends up as an angel: wings, a halo around the ears and a beam of light from above. The beam is every other pixel, because our pictures have no half-transparent colours.
+- **Sack**, a grey tabby cat, drawn by code from a photo of the real one. The photo is not in the repository.
+- **Kimby**, a very old rabbit: dark grey, ears that fold, white brows, heavy lids and long hair on its cheeks. A pet can now say what it grows (`grows` in the catalogue), and Kimby ends up as an angel: wings, a halo around the ears and a beam of light from above. The beam is every other pixel, because our pictures have no half-transparent colours.
 - **Candy** is a photograph, as Adnan gave it. `pets/photos/candy.py` turns his 72 drawings into our movements. In plain words: she is the only pet that is not pixel art, so her picture has bigger cells, is a WebP and is smoothed (`photo` in `pets.json`). Each form is about half a megabyte, where a drawn pet is 20 KB. Decoded, she takes 16 MB: Android keeps up to 32 MB of pets instead of 16.
 - **`petgen check` lets in only the pictures of the pets marked as photos**, so nobody can slip in another one.
 - **The order** is `catalog::FIRST`. Who has not chosen a pet still gets Mofle: the apps took "the first of the list" for that in some places, and now they ask for it by name.
