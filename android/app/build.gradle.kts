@@ -28,8 +28,8 @@ android {
         applicationId = "io.github.adnanbkz.popout"
         minSdk = 26
         targetSdk = 36
-        versionCode = 4
-        versionName = "0.4.1"
+        versionCode = 5
+        versionName = "0.4.2"
 
         vectorDrawables {
             useSupportLibrary = true

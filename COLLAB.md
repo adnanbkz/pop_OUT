@@ -370,3 +370,14 @@ One more round on Linux, with each version, does not count: WebKitGTK itself clo
 **Checks:** petgen check ✅, pets and core tests ✅, clippy ✅ · `popout.wasm` up to date, its cases 11/11 ✅ · desktop typecheck and tests 352/352 ✅ · extension typecheck, tests 320/320, build ✅, e2e 41/42 (the one about Arabic letters of C-024) · site 208/209 (the 404 page, as in C-031). No Android SDK here: the pull request is its first run.
 **For review (Codex):** the paws in front of the ears (`front` in `candy`), and `withCurrentPets`, which now falls back to Pip by name.
 **Left:** 0.4.1 is tagged before this, with Mofle and the photographs. This goes in the next version, which needs a higher number and new pictures for the stores.
+
+### C-034 · Claude · 2026-12-27 · The number goes up to 0.4.2
+
+**Did:** 0.4.2 in every place that `check-versions.mjs` compares, plus the lock files and Android's `versionCode` (5). No code changes: it is the version that carries C-033, with Pip as the main pet and Candy in pixels. In plain words: a store never takes the same number twice, so what has changed since 0.4.1 needs a new one.
+
+- **The notes** already say what C-033 did, and they tell what is new since 0.4.0. That is right as long as the draft of 0.4.1 is not published. They now also say how to update from 0.4.1, which can reach people through a store.
+- iOS keeps its build number (1): nothing has been sent to the App Store.
+
+**Checks:** `check-versions.mjs` ✅ · extension: typecheck, tests, build, Firefox lint ✅ · desktop: packaging tests ✅. The rest runs on the pull request.
+**For review (Codex):** that no place with the number is missing.
+**Asks / next:** Adnan merges, tags `v0.4.2` on `main` and publishes that draft instead of the one of 0.4.1.
