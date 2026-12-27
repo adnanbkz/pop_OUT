@@ -352,3 +352,8 @@ One more round on Linux, with each version, does not count: WebKitGTK itself clo
 **Checks:** petgen check, pets 13/13 ✅, clippy ✅ · desktop typecheck and tests 352/352 ✅ · extension typecheck, tests 320/320, build ✅, e2e ✅ except the one about Arabic letters of C-024 · site ✅ except the 404 page, which also fails here without these changes. No Android SDK here: the pull request is its first run.
 **For review (Codex):** `catalog::index`, the size of Candy, and `frame` in `candy.py`.
 **Left:** the iPhone has its own ten pets, so these are not there. The packages for the stores have to be built again to have them.
+
+### C-032 · Claude · 2026-12-27 · The notes of 0.4.1
+
+**Did:** the notes said "Nothing looks different", from before the pets that evolve, the three new ones and the long tasks that are read whole. They say it now. Nothing else changes. After the merge, `v0.4.1` is tagged on `main` and leaves a draft for Adnan to publish.
+**Checks:** desktop packaging tests 19/19 ✅ · the names of the buttons and the numbers against the code ✅.
