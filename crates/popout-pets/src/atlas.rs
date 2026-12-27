@@ -86,22 +86,31 @@ impl Atlas {
     }
 }
 
-/// Every pet standing still, in full colour, so the shelf shows them all from one small image.
-pub fn faces(pets: &[Pet]) -> Result<Vec<u8>, png::EncodingError> {
-    let (w, h) = (FACES * CELL, pets.len().div_ceil(FACES) * CELL);
+/// The face of a drawn pet: standing still, in full colour, four bytes per pixel.
+pub fn face(pet: &Pet) -> Vec<u8> {
+    let c = pet.frame(&Default::default());
+    let mut rgba = vec![0u8; CELL * CELL * 4];
+    for (k, &p) in c.pixels().iter().enumerate().filter(|(_, &p)| p != 0) {
+        let col = pet.palette[p as usize - 1];
+        rgba[k * 4..k * 4 + 4].copy_from_slice(&[
+            (col >> 16) as u8,
+            (col >> 8) as u8,
+            col as u8,
+            255,
+        ]);
+    }
+    rgba
+}
+
+/// Every face in one small image, so the shelf shows them all at once.
+pub fn faces(each: &[Vec<u8>]) -> Result<Vec<u8>, png::EncodingError> {
+    let (w, h) = (FACES * CELL, each.len().div_ceil(FACES) * CELL);
     let mut rgba = vec![0u8; w * h * 4];
-    for (i, pet) in pets.iter().enumerate() {
-        let c = pet.frame(&Default::default());
+    for (i, face) in each.iter().enumerate() {
         let (x0, y0) = ((i % FACES) * CELL, (i / FACES) * CELL);
-        for (k, &p) in c.pixels().iter().enumerate().filter(|(_, &p)| p != 0) {
-            let at = ((y0 + k / CELL) * w + x0 + k % CELL) * 4;
-            let col = pet.palette[p as usize - 1];
-            rgba[at..at + 4].copy_from_slice(&[
-                (col >> 16) as u8,
-                (col >> 8) as u8,
-                col as u8,
-                255,
-            ]);
+        for (y, row) in face.chunks(CELL * 4).enumerate() {
+            let at = ((y0 + y) * w + x0) * 4;
+            rgba[at..at + row.len()].copy_from_slice(row);
         }
     }
     let mut out = Vec::new();

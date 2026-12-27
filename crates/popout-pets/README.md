@@ -21,7 +21,14 @@ evolved forms in `pets/evolved`, next to it. `petgen check` fails when any of th
 Nobody draws an evolved pet: `src/evolve.rs` adds to the pet's own drawing, in every pose, with its own colours.
 Form 2 has a small growth and a gold star; form 3 has a bigger growth and a crown. What grows depends on the
 `kind` of the catalogue: a mane for animals and food, fins in the sea, wings for bugs, sails for mythic ones,
-spikes for dinosaurs, petals for plants, rays for the rest. The rules of *when* are in `pets/growth.ts`.
+spikes for dinosaurs, petals for plants, rays for the rest. A pet can ask for another one with `grows`: Kimby, a rabbit, ends up as an angel. The rules of *when* are in `pets/growth.ts`.
+
+## The one that is a photograph
+
+Candy is a real dog. Her pictures are made by `pets/photos/candy.py` and this code only puts her in `pets.json` and
+in the picture with all the faces. `petgen check` looks that her files are there, and lets no other picture in.
+
+The first four of the shelf are in `catalog::FIRST`. Who has not chosen a pet still gets Mofle, wherever it is.
 
 ## Drawing a new pet
 

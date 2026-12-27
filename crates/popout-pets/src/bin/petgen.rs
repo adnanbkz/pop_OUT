@@ -13,14 +13,18 @@
 
 use popout_pets::canvas::{Canvas, CELL};
 use popout_pets::{app_icon, atlas, catalog, evolve, icon, pets, place, Palette, Pet};
+use std::collections::BTreeMap;
 use std::fs::{self, File};
-use std::io::BufWriter;
+use std::io::{BufReader, BufWriter};
 use std::path::{Path, PathBuf};
 
 type Res<T> = Result<T, Box<dyn std::error::Error>>;
 
 /// Files by name.
 type Files = Vec<(String, Vec<u8>)>;
+
+/// The face of each photographed pet, by id.
+type Faces = BTreeMap<String, Vec<u8>>;
 
 struct Picture {
     w: usize,
@@ -84,6 +88,47 @@ fn places() -> Res<Vec<(String, Vec<u8>)>> {
         .collect()
 }
 
+/// The pets that are photographs, by id: what pets/photos says of each, and its face.
+/// `catalog` is pets/recipes/catalog.json, so they are in the folder next to its own.
+fn photos(
+    catalog_path: &str,
+    entries: &[catalog::Entry],
+) -> Res<(BTreeMap<String, catalog::Photo>, Faces)> {
+    let dir = Path::new(catalog_path).with_file_name("../photos");
+    let (mut about, mut faces) = (BTreeMap::new(), BTreeMap::new());
+    for id in entries.iter().filter(|e| e.photo).map(|e| &e.id) {
+        let json = fs::read_to_string(dir.join(format!("{id}.json")))?;
+        about.insert(id.clone(), serde_json::from_str(&json)?);
+        let file = BufReader::new(File::open(dir.join(format!("{id}-face.png")))?);
+        let mut reader = png::Decoder::new(file).read_info()?;
+        let mut face = vec![0; reader.output_buffer_size().ok_or("too big")?];
+        let info = reader.next_frame(&mut face)?;
+        if (info.width as usize, info.height as usize) != (CELL, CELL)
+            || face.len() != CELL * CELL * 4
+        {
+            return Err(
+                format!("{id}-face.png has to be {CELL} x {CELL}, with transparency").into(),
+            );
+        }
+        faces.insert(id.clone(), face);
+    }
+    Ok((about, faces))
+}
+
+/// The pictures that pets/photos makes. Nobody draws them here, but they have to be in their folder.
+fn photo_files(catalog_path: &str, form: usize) -> Res<Vec<String>> {
+    let entries = catalog::read(&fs::read_to_string(catalog_path)?)?;
+    let ids = entries.into_iter().filter(|e| e.photo).map(|e| e.id);
+    Ok(ids
+        .flat_map(|id| match form {
+            0 => vec![format!("{id}.webp")],
+            _ => (2..=evolve::FORMS)
+                .map(|f| format!("{id}-{f}.webp"))
+                .collect(),
+        })
+        .collect())
+}
+
 /// Every file the apps ship, by name.
 fn outputs(catalog_path: &str) -> Res<Files> {
     let entries = catalog::read(&fs::read_to_string(catalog_path)?)?;
@@ -98,11 +143,15 @@ fn outputs(catalog_path: &str) -> Res<Files> {
             .map(|j| j.join().expect("a pet could not be drawn"))
             .collect()
     });
+    let (photos, mut faces) = photos(catalog_path, &entries)?;
+    faces.extend(all.iter().map(|p| (p.id.to_string(), atlas::face(p))));
+    let shelf = catalog::shelf(&all, &photos);
+    let faces: Vec<_> = shelf.iter().filter_map(|id| faces.remove(*id)).collect();
     let mut files = vec![(
         "pets.json".to_string(),
-        catalog::index(&entries, &all, &atlases)?.into_bytes(),
+        catalog::index(&entries, &all, &atlases, &photos)?.into_bytes(),
     )];
-    files.push(("faces.png".to_string(), atlas::faces(&all)?));
+    files.push(("faces.png".to_string(), atlas::faces(&faces)?));
     files.push(("icons.png".to_string(), icon::png()?));
     files.extend(places()?);
     for (pet, a) in all.iter().zip(&atlases) {
@@ -140,7 +189,7 @@ fn growth_of(entries: &[catalog::Entry], pet: &Pet) -> Res<evolve::Growth> {
     entries
         .iter()
         .find(|e| e.id == pet.id)
-        .and_then(|e| evolve::Growth::of(&e.kind))
+        .and_then(catalog::Entry::growth)
         .ok_or_else(|| format!("nobody says what {} grows", pet.id).into())
 }
 
@@ -177,8 +226,11 @@ fn build(catalog_path: &str, dir: &Path) -> Res<()> {
 fn check(catalog_path: &str, dir: &Path) -> Res<()> {
     let mut wrong: Vec<String> = Vec::new();
     let mut count = 0;
-    for (dir, files) in folders(catalog_path, dir)? {
-        count += files.len();
+    for (form, (dir, files)) in folders(catalog_path, dir)?.into_iter().enumerate() {
+        let photos = photo_files(catalog_path, form)?;
+        count += files.len() + photos.len();
+        let missing = photos.iter().filter(|f| !dir.join(f).is_file());
+        wrong.extend(missing.map(|f| format!("{f} (see pets/photos)")));
         for (name, bytes) in &files {
             // Git may have changed the line ends of the text file.
             let disk = fs::read(dir.join(name)).unwrap_or_default();
@@ -193,7 +245,7 @@ fn check(catalog_path: &str, dir: &Path) -> Res<()> {
         }
         for f in fs::read_dir(&dir).into_iter().flatten() {
             let name = f?.file_name().to_string_lossy().into_owned();
-            if !files.iter().any(|(n, _)| *n == name) {
+            if !files.iter().any(|(n, _)| *n == name) && !photos.contains(&name) {
                 wrong.push(format!("{name} (belongs to no pet)"));
             }
         }

@@ -293,7 +293,7 @@ test('the whole page can be walked with the Tab key, and the focus is always in 
     if (!at) break;
     seen.push(at);
   }
-  // The shelf is one stop, not 120.
+  // The shelf is one stop, not 123.
   expect(seen.length).toBeGreaterThan(40);
   expect(seen.length).toBeLessThan(90);
   expect(seen.filter((s) => !s.outlined).map((s) => s.what), 'no ring').toEqual([]);
@@ -307,7 +307,7 @@ test('the shelf moves with the arrows, the way the language reads', async ({ pag
   await expect(page.locator('.face')).toHaveCount(BOOK.pets.length);
   const id = (i) => BOOK.pets[i].id;
   await page.focus(`[data-pet="${id(0)}"]`);
-  for (const [key, at] of [['ArrowDown', 1], ['ArrowDown', 2], ['ArrowRight', 5], ['ArrowUp', 4], ['ArrowLeft', 1], ['End', 119], ['Home', 0]]) {
+  for (const [key, at] of [['ArrowDown', 1], ['ArrowDown', 2], ['ArrowRight', 5], ['ArrowUp', 4], ['ArrowLeft', 1], ['End', BOOK.pets.length - 1], ['Home', 0]]) {
     await page.keyboard.press(key);
     expect(await focused(page), key).toBe(id(at));
   }

@@ -132,7 +132,7 @@ for (const width of [320, 360, 375, 390, 412, 440, 480, 768]) {
       // With a question open and the shelf full, which is when the page is widest.
       if (url === SITE) {
         await page.locator('#pets').scrollIntoViewIfNeeded();
-        await expect(page.locator('.face')).toHaveCount(120);
+        await expect(page.locator('.face')).toHaveCount(123);
         await showStage(page);
         await page.click('[data-open="videos"]');
         await expect(page.locator('#bubbleBackBtn')).toBeVisible();

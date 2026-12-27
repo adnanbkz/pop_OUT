@@ -57,16 +57,18 @@ test('damaged data gives a pet that has not grown', () => {
 test('every pet has the picture of its two other forms, as big as the first', () => {
   const size = (file: string) => {
     const png = readFileSync(new URL(file, ATLAS));
+    if (file.endsWith('.webp')) return [png.readUIntLE(24, 3), png.readUIntLE(27, 3)];
     return [png.readUInt32BE(16), png.readUInt32BE(20)];
   };
   for (const pet of petsFromBook(book, '.')) {
     assert.equal(inForm(pet, 1), pet);
+    const kind = pet.photo ? 'webp' : 'png';
     for (const form of [2, 3] as const) {
       const { url } = inForm(pet, form).sheet;
-      assert.equal(url, `./evolved/${pet.id}-${form}.png`);
-      const file = `../evolved/${pet.id}-${form}.png`;
+      assert.equal(url, `./evolved/${pet.id}-${form}.${kind}`);
+      const file = `../evolved/${pet.id}-${form}.${kind}`;
       assert.ok(existsSync(new URL(file, ATLAS)), file);
-      assert.deepEqual(size(file), size(`${pet.id}.png`), file);
+      assert.deepEqual(size(file), size(`${pet.id}.${kind}`), file);
     }
   }
 });

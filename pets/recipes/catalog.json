@@ -1,5 +1,159 @@
 [
   {
+    "id": "pip",
+    "name": "Pip",
+    "species": {
+      "en": "Sprout",
+      "es": "Brote",
+      "fr": "Pousse",
+      "zh": "小芽",
+      "ar": "برعم"
+    },
+    "kind": "plant",
+    "template": "blob",
+    "silhouette": "A smooth gumdrop, wider at the base, with one single shoot on top curled over like a comma.",
+    "shape": "One drop-shaped blob, rx 15 at the base and 11 at the top, 27 px tall, with a big white shine at the upper left. The shoot is a curve, r 1.6 to 1, 8 px tall, with a full curl at its tip; it uncurls when it listens. Two small nub hands, r 2.6, on the sides and two flat feet, 6x3 px. The base has a paler patch, like light through jelly.",
+    "colors": {
+      "line": "#014341",
+      "base": "#5fe0cc",
+      "shade": "#0db8b9",
+      "light": "#99f5d5",
+      "belly": "#e0fff7",
+      "belly_shade": "#bee4dd",
+      "accent": "#2f9f8a",
+      "accent_shade": "#037774",
+      "extra": "#8fd45a"
+    },
+    "trait": "A single curled shoot that straightens when it is paying attention",
+    "signature": {
+      "id": "shootspring",
+      "what": "Winds its shoot down tight like a spring, lets go, bounces off the floor and lands with the shoot still quivering."
+    },
+    "snack": "berry",
+    "voice": "sunny",
+    "bio": {
+      "en": "Grows a little every time you begin.",
+      "es": "Crece un poquito cada vez que empiezas.",
+      "fr": "Grandit un tout petit peu chaque fois que tu commences.",
+      "zh": "你每开始一次，它就长高一点点。",
+      "ar": "ينمو قليلًا كلما بدأت."
+    },
+    "originality": "Our own first pet; a tall gumdrop with one curled shoot, so it is neither a flat game slime nor Mofle's two-leaf sprout."
+  },
+  {
+    "id": "sack",
+    "name": "Sack",
+    "species": {
+      "en": "Tabby cat",
+      "es": "Gato atigrado",
+      "fr": "Chat tigré",
+      "zh": "狸花猫",
+      "ar": "قط مخطّط"
+    },
+    "kind": "animal",
+    "template": "catlike",
+    "silhouette": "A cat that sits up very straight: a tall narrow body, wide hips on the floor, big open ears and a long tail beside it.",
+    "shape": "An oval head on a tall body that widens at the hips. Dark M on the forehead, two ticks on each cheek, bracelets on the legs, pale chin and chest, grey-green eyes with a dark pupil. The tail has rings and a black tip.",
+    "colors": {
+      "line": "#33241b",
+      "base": "#b08d62",
+      "shade": "#856547",
+      "light": "#cdae80",
+      "belly": "#f3e6cf",
+      "belly_shade": "#d8bf98",
+      "accent": "#5c4431",
+      "accent_shade": "#3f2d22",
+      "extra": "#bcd08c"
+    },
+    "trait": "It looks at you without moving, as if it were counting your minutes",
+    "signature": {
+      "id": "slowblink",
+      "what": "Stares, closes its eyes very slowly and opens them again, which is how a cat says that it trusts you."
+    },
+    "snack": "fish",
+    "voice": "calm",
+    "bio": {
+      "en": "Sits very straight and doesn't take its eyes off you until you finish.",
+      "es": "Se sienta muy recto y no te quita ojo hasta que terminas.",
+      "fr": "S'assoit bien droit et ne te quitte pas des yeux jusqu'à la fin.",
+      "zh": "坐得笔直，一直盯着你，直到你做完。",
+      "ar": "يجلس منتصبًا ولا يرفع عينيه عنك حتى تنتهي."
+    },
+    "originality": "Drawn by our code from the real cat of the owner of pop_OUT; no famous cat, and no photo in the repository."
+  },
+  {
+    "id": "kimby",
+    "name": "Kimby",
+    "species": {
+      "en": "Grey and white rabbit",
+      "es": "Conejo gris y blanco",
+      "fr": "Lapin gris et blanc",
+      "zh": "灰白兔",
+      "ar": "أرنب رمادي وأبيض"
+    },
+    "kind": "animal",
+    "grows": "angel",
+    "template": "roundie",
+    "silhouette": "A round rabbit with two tall ears close together and a ball for a tail.",
+    "shape": "Grey head with a white blaze that opens into a white muzzle, one grey freckle by the nose, white chest, paws and feet. Form 2 has little white wings; form 3 is an angel with big wings, a halo around its ears and a beam of light from above.",
+    "colors": {
+      "line": "#353846",
+      "base": "#a3a9b8",
+      "shade": "#7b8194",
+      "light": "#c6cbd6",
+      "belly": "#ffffff",
+      "belly_shade": "#d5daea",
+      "accent": "#f2a7b5",
+      "accent_shade": "#cf7f93",
+      "extra": "#ffeea6"
+    },
+    "trait": "The only pet that ends up as an angel",
+    "signature": {
+      "id": "binky",
+      "what": "Jumps, twists in the air and lands in a little cloud of dust: what rabbits do when they are happy."
+    },
+    "snack": "carrot",
+    "voice": "sunny",
+    "bio": {
+      "en": "Every day you come back brings it closer to its wings.",
+      "es": "Cada día que vuelves está más cerca de sus alas.",
+      "fr": "Chaque jour où tu reviens le rapproche de ses ailes.",
+      "zh": "你每回来一天，它就离翅膀更近一步。",
+      "ar": "كل يوم تعود فيه يقترب أكثر من جناحيه."
+    },
+    "originality": "A rabbit named by the owner of pop_OUT; grey and white with a freckle, no clothes, and its halo goes around the ears."
+  },
+  {
+    "id": "candy",
+    "name": "Candy",
+    "species": {
+      "en": "Yorkshire terrier",
+      "es": "Yorkshire",
+      "fr": "Yorkshire",
+      "zh": "约克夏犬",
+      "ar": "كلبة يوركشاير"
+    },
+    "kind": "animal",
+    "photo": true,
+    "silhouette": "A small dog with a big head, two large ears that point different ways and a pink collar.",
+    "shape": "Photographs, not a drawing: see pets/photos. Form 2 wears a star and form 3 a crown, with a golden light around her.",
+    "trait": "The only pet that is a real photograph",
+    "signature": {
+      "id": "sniff",
+      "what": "Follows a smell all the way round with her nose."
+    },
+    "snack": "biscuit",
+    "voice": "sunny",
+    "bio": {
+      "en": "She is a real dog, and she waits by your side until you finish.",
+      "es": "Es una perrita de verdad y te espera a tu lado hasta que terminas.",
+      "fr": "C'est une vraie petite chienne, et elle t'attend à côté de toi jusqu'à la fin.",
+      "zh": "她是一只真正的小狗，会一直陪在你身边，等你做完。",
+      "ar": "إنها كلبة حقيقية، تنتظر بجانبك حتى تنتهي."
+    },
+    "originality": "The real dog of the owner of pop_OUT, who gave her pictures for the app."
+  },
+  {
     "id": "mofle",
     "name": "Mofle",
     "species": {
@@ -3196,47 +3350,6 @@
       "ar": "يرقص بين المهام ويهبط فوق التالية تمامًا."
     },
     "originality": "Based on the courtship dance of real jumping spiders; no web shooting, no known video spider and no scary styling."
-  },
-  {
-    "id": "pip",
-    "name": "Pip",
-    "species": {
-      "en": "Sprout",
-      "es": "Brote",
-      "fr": "Pousse",
-      "zh": "小芽",
-      "ar": "برعم"
-    },
-    "kind": "plant",
-    "template": "blob",
-    "silhouette": "A smooth gumdrop, wider at the base, with one single shoot on top curled over like a comma.",
-    "shape": "One drop-shaped blob, rx 15 at the base and 11 at the top, 27 px tall, with a big white shine at the upper left. The shoot is a curve, r 1.6 to 1, 8 px tall, with a full curl at its tip; it uncurls when it listens. Two small nub hands, r 2.6, on the sides and two flat feet, 6x3 px. The base has a paler patch, like light through jelly.",
-    "colors": {
-      "line": "#014341",
-      "base": "#5fe0cc",
-      "shade": "#0db8b9",
-      "light": "#99f5d5",
-      "belly": "#e0fff7",
-      "belly_shade": "#bee4dd",
-      "accent": "#2f9f8a",
-      "accent_shade": "#037774",
-      "extra": "#8fd45a"
-    },
-    "trait": "A single curled shoot that straightens when it is paying attention",
-    "signature": {
-      "id": "shootspring",
-      "what": "Winds its shoot down tight like a spring, lets go, bounces off the floor and lands with the shoot still quivering."
-    },
-    "snack": "berry",
-    "voice": "sunny",
-    "bio": {
-      "en": "Grows a little every time you begin.",
-      "es": "Crece un poquito cada vez que empiezas.",
-      "fr": "Grandit un tout petit peu chaque fois que tu commences.",
-      "zh": "你每开始一次，它就长高一点点。",
-      "ar": "ينمو قليلًا كلما بدأت."
-    },
-    "originality": "Our own first pet; a tall gumdrop with one curled shoot, so it is neither a flat game slime nor Mofle's two-leaf sprout."
   },
   {
     "id": "borron",

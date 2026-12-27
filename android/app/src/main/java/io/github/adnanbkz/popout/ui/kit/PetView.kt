@@ -190,11 +190,12 @@ private fun Hearts(actor: PetActor, modifier: Modifier) {
     )
 }
 
-/** One drawing of the pet, standing. Ours are all in one small picture, so 120 of them open at once. */
+/** One drawing of the pet, standing. Ours are all in one small picture, so all of them open at once. */
 @Composable
 fun PetFace(pet: Pet, facesPerRow: Int, square: Float, modifier: Modifier = Modifier) {
     val side = with(LocalDensity.current) { squares(PET_CELL, square) }
-    if (pet.isMine) {
+    // A photo at 48 px says little: that one shows its own picture, like the ones people bring.
+    if (pet.isMine || pet.sheet.photo) {
         val picture = rememberPicture(pet)
         val image = remember(picture) { picture?.bitmap?.asImageBitmap() }
         val row = remember(pet) { pet.clip("idle").row }

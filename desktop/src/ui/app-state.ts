@@ -3,7 +3,7 @@ import { grownOf, inForm } from '../../../pets/growth.ts';
 import type { Pet } from '../../../pets/player.ts';
 import { petsFromBook, type PetBook } from '../../../pets/player.ts';
 import { fmtMinutes, t, type Key } from '../shared/i18n.ts';
-import { petFromStored } from '../shared/pets.ts';
+import { FIRST_PET, petFromStored } from '../shared/pets.ts';
 import { blockModeHere, can, wordsHere } from '../shared/platform.ts';
 import { forgetSavePending, saveActiveSession, savePersistedState, savePersistedStateForgetting, type EndedSession } from '../shared/storage.ts';
 import type { ActiveWindow, PersistedState, Session, Settings, ShieldStatus, Theme } from '../shared/types.ts';
@@ -163,7 +163,7 @@ export function allPets(): Pet[] {
 /** The one the person chose, in its first form, as all the pets of the shelf. */
 export function chosenPet(): Pet {
   const all = allPets();
-  return all.find((p) => p.id === app.state.settings.petId) ?? all[0];
+  return all.find((p) => p.id === app.state.settings.petId) ?? all.find((p) => p.id === FIRST_PET) ?? all[0];
 }
 
 /** The one the person chose, as it is now. */

@@ -133,7 +133,7 @@ The words are in `pets/voices`, one file per language, in six ways of talking. T
 
 ### How a pet evolves
 
-In the extension and the desktop app each of our 120 pets has three forms. The next one asks for two things at once: days in a
+In the extension and the desktop app each of our 123 pets has three forms. The next one asks for two things at once: days in a
 row (the diary's, which forgive one missed day a week) and focus time with that pet.
 
 | Form | Days in a row | Focus with that pet |

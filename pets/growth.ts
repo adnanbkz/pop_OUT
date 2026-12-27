@@ -110,6 +110,6 @@ export function cleanTogether(raw: unknown): Together | undefined {
 /** One of our pets in one of its forms: the same movements from another picture. Imported pets have one form. */
 export function inForm(pet: Pet, form: Form): Pet {
   if (!pet.builtin || form === 1) return pet;
-  const url = pet.sheet.url.replace(/[^/]+$/, `evolved/${pet.id}-${form}.png`);
+  const url = pet.sheet.url.replace(/[^/]+\.(\w+)$/, `evolved/${pet.id}-${form}.$1`);
   return { ...pet, sheet: { ...pet.sheet, url } };
 }

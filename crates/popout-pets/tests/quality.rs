@@ -279,7 +279,7 @@ fn growths() -> BTreeMap<String, Growth> {
     catalog::read(&std::fs::read_to_string(file).unwrap())
         .unwrap()
         .iter()
-        .map(|e| (e.id.clone(), Growth::of(&e.kind).expect(&e.kind)))
+        .map(|e| (e.id.clone(), e.growth().expect(&e.id)))
         .collect()
 }
 

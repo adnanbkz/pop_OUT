@@ -1,4 +1,4 @@
-// The shelf: the 120 pets as the apps have them, how to find one, and what happens when it's picked.
+// The shelf: the 123 pets as the apps have them, how to find one, and what happens when it's picked.
 import { test, expect } from '@playwright/test';
 import { BOOK, LANGS, SITE, readI18n, setLang } from './helpers.mjs';
 
@@ -78,7 +78,7 @@ test('every pet is in one of the groups, and only in one', async ({ page }) => {
 test('every trick and every picture is there', async ({ page }) => {
   for (const pet of pets) {
     expect(pet.clips[pet.signature], `${pet.id}'s trick`).toBeTruthy();
-    expect((await page.request.head(`/pets/atlas/${pet.id}.png`)).status(), pet.id).toBe(200);
+    expect((await page.request.head(`/pets/atlas/${pet.id}.${pet.photo ? 'webp' : 'png'}`)).status(), pet.id).toBe(200);
   }
 });
 

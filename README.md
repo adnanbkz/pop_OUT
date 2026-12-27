@@ -133,7 +133,7 @@ websites you use, or make a new profile for each kind of task.
 
 ![A profile with its two lists: what goes with the task and what distracts you](docs/images/app-profiles.png)
 
-**Pets.** There are 120 to choose from. With **Bring yours** you can also add your own: pop_OUT writes a request that you give to
+**Pets.** There are 123 to choose from. With **Bring yours** you can also add your own: pop_OUT writes a request that you give to
 any image AI, and you bring back the picture.
 
 ![The page of the pets, with Mofle, the peach hamster you start with](docs/images/app-pets.png)
