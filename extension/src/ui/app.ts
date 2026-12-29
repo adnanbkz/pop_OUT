@@ -1,11 +1,12 @@
 // What pop_OUT's own pages (the popup and Settings) know while they are open, and how they ask the
 // background for things. They only read and draw; the rules run in the background.
 import type { Growth } from '../../../pets/growth.ts';
+import { newPurse } from '../../../pets/purse.ts';
 import { fitPixels } from '../../../desktop/src/shared/pixel.ts';
 import { linesOf, pickLine, type Lines, type Pool } from '../shared/brain';
 import { minutesText, setPageLanguage, t, tf, type Key } from '../shared/i18n';
 import type { Totals } from '../shared/stats';
-import { getGrowth, getSession, getSettings, getTasks, getTotals, saveSettings } from '../shared/storage';
+import { getGrowth, getPurse, getSession, getSettings, getTasks, getTotals, saveSettings } from '../shared/storage';
 import { placeOf } from '../shared/themes';
 import type { Task } from '../shared/today';
 import type { Command, Place, Session, Settings } from '../shared/types';
@@ -16,6 +17,7 @@ export const app = {
   tasks: [] as Task[],
   totals: {} as Totals,
   growth: {} as Growth,
+  purse: newPurse(),
   lines: {} as Lines,
 };
 
@@ -30,9 +32,9 @@ export const place = (): Place => placeOf(app.settings.theme, dark.matches);
 export const placeStyle = (which = place()) => `background-image:url(/art/place-${which}.png)`;
 
 async function read(): Promise<void> {
-  const [settings, session, tasks, totals, growth] = await Promise.all([getSettings(), getSession(), getTasks(), getTotals(), getGrowth()]);
+  const [settings, session, tasks, totals, growth, purse] = await Promise.all([getSettings(), getSession(), getTasks(), getTotals(), getGrowth(), getPurse()]);
   const lines = await linesOf(settings.lang).catch(() => ({}));
-  Object.assign(app, { settings, session, tasks, totals, growth, lines });
+  Object.assign(app, { settings, session, tasks, totals, growth, purse, lines });
 }
 
 function dress(): void {
@@ -69,7 +71,7 @@ export async function send(cmd: Command): Promise<boolean> {
   return reply?.ok === true;
 }
 
-export type View = 'pets' | 'profiles' | 'diary' | 'settings';
+export type View = 'pets' | 'play' | 'profiles' | 'diary' | 'settings';
 
 /** Settings in a tab: the one already open, if there is one. */
 export async function openSettings(view: View): Promise<void> {

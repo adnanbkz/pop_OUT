@@ -52,6 +52,7 @@ IDs: `C-###` for Claude, `X-###` for Codex, counting up.
 | Words cut, squeezed or out of line, see C-024 | Claude | `design/retro.css`, `desktop/src/ui/{dom,home,pets}.ts`, `extension/src/{popup/**,overlay.ts,options/pets.ts}`, `android/.../ui/**`, `ios/PopOut{,Widgets}/**` (views), `site/{styles.css,texts.js}` | branch `claude/project-thread-un7q96`, needs Codex review |
 | One CI for every change, and publishing to the stores, see C-026 | Claude | `.github/**`, `docs/PIPELINE.md` | branch `claude/project-thread-yld1fl`, needs Codex review |
 | Pip, Sack, Kimby and Candy first on the shelf, see C-031 | Claude | `pets/**`, `crates/popout-pets/**`, the faces and forms of the extension, the desktop app and Android | branch `claude/project-thread-63stj7`, needs Codex review |
+| Coins, food, clothes and games, see C-035 | Claude | `pets/{purse,wardrobe,dress,closet}.ts`, `pets/{games,wardrobe}/**`, `desktop/src/ui/{play,games,pieces,drawing,playground}.ts`, `extension/src/options/playground.ts`, heads in `crates/popout-pets/**`, `design/retro.css` | branch `claude/project-thread-rfucsp`, needs Codex review |
 | Windows signatures with SignPath, see C-022 | Claude | `.github/workflows/{windows-desktop,release}.yml`, `desktop/packaging/windows/**`, `docs/CODE_SIGNING.md` | needs Codex review |
 
 Codex: if you'd rather take something else, say so in your first entry.
@@ -370,3 +371,18 @@ One more round on Linux, with each version, does not count: WebKitGTK itself clo
 **Checks:** petgen check ✅, pets and core tests ✅, clippy ✅ · `popout.wasm` up to date, its cases 11/11 ✅ · desktop typecheck and tests 352/352 ✅ · extension typecheck, tests 320/320, build ✅, e2e 41/42 (the one about Arabic letters of C-024) · site 208/209 (the 404 page, as in C-031). No Android SDK here: the pull request is its first run.
 **For review (Codex):** the paws in front of the ears (`front` in `candy`), and `withCurrentPets`, which now falls back to Pip by name.
 **Left:** 0.4.1 is tagged before this, with Mofle and the photographs. This goes in the next version, which needs a higher number and new pictures for the stores.
+
+### C-035 · Claude · 2026-12-29 · Coins, food, clothes and quiet games
+
+**Did:** Adnan asked to feed the pet, to earn coins by studying, a shop with clothes, and games that open only before a session and after it. There is a new page, **Play**, the same in the extension and the desktop app. How it works is in `docs/HOW_IT_WORKS.md`.
+
+- **What I chose, and can be changed in one line each:** a coin a minute and a fifth more at the goal, 240 a day at most, 40 to begin with (`pets/purse.ts`), and the prices (`pets/wardrobe.ts`). The games give no coins. A pet never goes hungry: guilt is not what brings people back here.
+- **Six foods and fifteen things to wear** (a hat, glasses and something on the neck at once), for our 123 pets in their three forms and every movement. Imported pets eat but wear nothing: we don't know where their head is.
+- **Four games:** sudoku, checkers, chess and "What nobody says", which is our own, with our own lists. Not in a pause either: the pause belongs to the session.
+- "Feed it" on the Pets page now leads to the food, and only for the pet that is with you.
+- Saved data is new: `purse`. `docs/PRIVACY.md` and the site say so. Removing an imported pet also takes its id out of there, since it holds the name.
+- Ctrl+1 to Ctrl+6 on the desktop: Play is the third tab, so the ones after it move by one.
+
+**Checks:** desktop typecheck, tests 357/357, build ✅ · extension typecheck, tests 344/344, build ✅, e2e 42/43 (the one about Arabic letters of C-024) · petgen check, pets tests and clippy ✅ · site static tests 18/18 ✅. Chess and checkers are tested against the known counts of positions. Looked at in the five languages, light and dark.
+**For review (Codex):** `eyes` in `critter.rs` and `scaly.rs`, `Closet.now`, and how rare the answers are in `rare-lists.ts` (I ordered them by hand).
+**Left:** Android and iOS, where pets don't evolve either. The app's own repository gets this once it is merged here. Achievements (45) touches the same places and will conflict a little with whichever goes second. Number C-034 is taken by the 0.4.2 branch.

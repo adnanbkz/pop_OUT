@@ -238,10 +238,35 @@ test('the pets: all of them at once from one small picture, groups, search and t
   await page.click(k('choose'));
   await waitFor('Kuma chosen', () => b.state(), (s) => s.settings?.petId === 'kuma');
   await page.waitForSelector('.with-you');
-  for (const what of ['pat', 'feed', 'trick']) await page.click(k(what));
+  for (const what of ['pat', 'trick']) await page.click(k(what));
   await page.fill(k('pet-search'), 'nothing like this');
   await waitFor('no pets', names, (n) => n.length === 0);
   assert.ok(await page.textContent('.faces .muted'), 'and it says so');
+  await page.close();
+});
+
+test('the food, the clothes and a game: what is bought is seen on the pet, and a session closes the games', async () => {
+  await b.clean({ purse: { coins: 100, owned: [], outfits: {}, fed: {} } });
+  const page = await b.settings('pets');
+  await page.click(k('feed'));
+  await page.click(k('food:rice'));
+  await waitFor('it is paid', () => b.state(), (s) => s.store.purse?.coins === 90);
+  await page.getByRole('button', { name: 'Clothes', exact: true }).click();
+  await page.click(k('wear:beanie'));
+  await waitFor('it is worn', () => b.state(), (s) => s.store.purse?.outfits.pip?.head === 'beanie');
+  const look = () => page.locator('.pet-card .pet').evaluate((el) => (el as HTMLElement).style.backgroundImage);
+  await waitFor('it is seen', look, (picture) => picture.startsWith('url("data:image/png'));
+  await page.getByRole('button', { name: 'Games', exact: true }).click();
+  for (const game of ['sudoku', 'checkers', 'chess', 'rare']) {
+    await page.click(k(`game:${game}`));
+    assert.deepEqual([await unnamed(page), await tooWide(page)], [[], []], game);
+    await page.click(k('games'));
+  }
+  await b.send({ type: 'start', presetId: 'work', task: 'x', goalMin: 25 });
+  await page.waitForSelector('.play-wait');
+  assert.equal(await page.locator(k('game:chess')).count(), 0);
+  await b.send({ type: 'stop' });
+  await page.waitForSelector(k('game:chess'));
   await page.close();
 });
 

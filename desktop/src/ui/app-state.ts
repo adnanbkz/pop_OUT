@@ -1,14 +1,16 @@
 // What the main window knows while it is open, in one place, and how it is saved.
+import { Closet } from '../../../pets/closet.ts';
 import { grownOf, inForm } from '../../../pets/growth.ts';
 import type { Pet } from '../../../pets/player.ts';
 import { petsFromBook, type PetBook } from '../../../pets/player.ts';
+import { newPurse, outfitOf, type Purse } from '../../../pets/purse.ts';
 import { fmtMinutes, t, type Key } from '../shared/i18n.ts';
 import { FIRST_PET, petFromStored } from '../shared/pets.ts';
 import { blockModeHere, can, wordsHere } from '../shared/platform.ts';
 import { forgetSavePending, saveActiveSession, savePersistedState, savePersistedStateForgetting, type EndedSession } from '../shared/storage.ts';
 import type { ActiveWindow, PersistedState, Session, Settings, ShieldStatus, Theme } from '../shared/types.ts';
 
-export type View = 'home' | 'pets' | 'profiles' | 'diary' | 'settings';
+export type View = 'home' | 'pets' | 'play' | 'profiles' | 'diary' | 'settings';
 
 /** A session that ended before its time, while the window still talks about it. */
 export interface Ending {
@@ -17,6 +19,8 @@ export interface Ending {
   taskId?: string;
   presetId: string;
   focusedMs: number;
+  /** The coins it gave. */
+  coins: number;
   /** What the pet answered to the reason the person tapped. The reason itself is not kept. */
   reply?: Key;
 }
@@ -36,6 +40,8 @@ export const app = {
   latestWindow: null as ActiveWindow | null,
   view: 'home' as View,
   compact: false,
+  /** Goes up when the pet looks different, for pages that are not drawn again without a reason. */
+  looks: 0,
   /** Something to read above the views until it is closed. */
   notice: null as Notice | null,
   /** Over, and not in the diary on the disk yet: they wait in the session's file for a save that works. */
@@ -169,8 +175,30 @@ export function chosenPet(): Pet {
 /** The one the person chose, as it is now. */
 export const currentPet = (): Pet => asGrown(chosenPet());
 
-/** In the form it has reached. For a pet in its first form, never for `currentPet()`. */
-export const asGrown = (pet: Pet): Pet => inForm(pet, grownOf(app.state.growth ?? {}, pet.id).form);
+/** In the form it has reached and with its clothes on. For a pet in its first form, never for `currentPet()`. */
+export const asGrown = (pet: Pet): Pet =>
+  closet.now(inForm(pet, grownOf(app.state.growth ?? {}, pet.id).form), outfitOf(purse(), pet.id), () => {
+    app.looks += 1;
+    onDressed();
+  });
+
+/** The coins, the food and the clothes (pets/purse.ts). */
+export const purse = (): Purse => app.state.purse ?? newPurse();
+
+const ownFile = async (path: string): Promise<Response> => {
+  const file = await fetch(path);
+  if (!file.ok) throw new Error(`${path}: ${file.status}`);
+  return file;
+};
+const closet = new Closet(
+  async () => (await ownFile('art/heads.json')).json(),
+  async (url) => (await ownFile(url)).blob(),
+);
+let onDressed = () => {};
+/** `then` runs when clothes that were being put on can be seen. */
+export function whenDressed(then: () => void): void {
+  onDressed = then;
+}
 
 // ---------- Saving ----------
 

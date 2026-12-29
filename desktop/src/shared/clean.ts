@@ -3,6 +3,7 @@
 // else is lost with it.
 import { cleanRecentTasks, cleanTasks, withoutMissingPresets } from '../../../crates/popout-wasm/core.ts';
 import { cleanGrowth, cleanTogether } from '../../../pets/growth.ts';
+import { cleanPurse } from '../../../pets/purse.ts';
 import { cleanHotkeyMode } from './hotkeys.ts';
 import { validateManifest, withOwnIds } from './pets.ts';
 import type { DailyStat, PersistedState, Preset, Settings, StoredPet } from './types.ts';
@@ -126,6 +127,7 @@ export function cleanState(raw: unknown, base: PersistedState, now: number): Per
   const settings = cleanSettings(saved.settings, base.settings);
   const growth = cleanGrowth(saved.growth);
   const together = cleanTogether(saved.together);
+  const purse = cleanPurse(saved.purse);
   const state: PersistedState = {
     version: 1,
     settings,
@@ -137,6 +139,7 @@ export function cleanState(raw: unknown, base: PersistedState, now: number): Per
     tasks: cleanTasks(saved.tasks, now),
     ...(Object.keys(growth).length ? { growth } : {}),
     ...(together ? { together } : {}),
+    ...(purse ? { purse } : {}),
     ...(typeof saved.lastBankedSessionStart === 'number' ? { lastBankedSessionStart: saved.lastBankedSessionStart } : {}),
     ...(saved.historyFormat === 2 ? { historyFormat: 2 as const } : {}),
     ...(saved.trayHelloShown === true ? { trayHelloShown: true } : {}),

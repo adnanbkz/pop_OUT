@@ -79,6 +79,15 @@ pub fn frame(pet: &Pet, growth: Growth, form: usize, pose: &Pose) -> Canvas {
     c
 }
 
+/// Where the head is in a frame, also for the pets that do not say it.
+pub fn head(pet: &Pet, pose: &Pose) -> Spot {
+    let calm = pet.frame(&Pose {
+        fx: Fx::None,
+        ..*pose
+    });
+    calm.spot.unwrap_or_else(|| guess(&calm))
+}
+
 /// The head of a drawing that does not say where it is: the upper half of what there is.
 fn guess(c: &Canvas) -> Spot {
     let n = CELL as i32;
@@ -96,6 +105,7 @@ fn guess(c: &Canvas) -> Spot {
         y: top + ry,
         rx: ((right - left) * 0.4).min(15.0),
         ry,
+        eyes: None,
     }
 }
 

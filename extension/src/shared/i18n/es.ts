@@ -1,4 +1,5 @@
 // The words of the extension in Spanish. See en.ts.
+import { playWords } from '../../../../desktop/src/shared/i18n/play.ts';
 import type { Key } from './en';
 
 export const es: Record<Key, string> = {
@@ -258,4 +259,7 @@ export const es: Record<Key, string> = {
   welcomeTest: 'Mira qué hago cuando te despistas.',
   welcomeStart: 'Pulsa mi icono, escribe tu tarea y dale a Empezar.',
   gotIt: 'Entendido',
+
+  // The food, the shop and the games
+  ...playWords('es'),
 };

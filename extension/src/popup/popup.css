@@ -16,7 +16,9 @@ body { width: 380px; overflow-x: hidden; background: var(--bar); }
 .home-place:has(> .note, > .clock) { padding-inline: 6px 182px; background-position-x: calc(50% - 88px); }
 [dir="rtl"] .home-place:has(> .note, > .clock) { background-position-x: calc(50% + 88px); }
 .note, .clock { top: 14px; inset-inline-end: 12px; width: 164px; }
-.note { max-height: calc(100% - 28px); padding: 14px 6px 8px; }
+.note { max-height: calc(100% - 72px); padding: 14px 6px 8px; }
+/* Under the list, where no bubble covers them. */
+.home-place > .coins { top: auto; bottom: 10px; inset-inline: auto 12px; padding: 4px 11px 5px; }
 /* No mouse needed to find it: on a small window it is always there. */
 .note .drop { position: static; opacity: 1; background: none; min-width: 24px; justify-items: center; }
 .clock { padding: 16px 6px 12px; text-align: center; }

@@ -1115,3 +1115,36 @@ test('changing pet in the middle of a session leaves each one the minutes it was
   assert.deepEqual(fake.store.growth, { pip: { ms: 20 * MIN, form: 1 }, miso: { ms: 5 * MIN, form: 1 } });
   assert.equal(fake.store.together, undefined, 'nothing is left of it');
 });
+
+test('studying gives coins, playing none, and the shop refuses what cannot be paid', async () => {
+  const fake = await bootBackground();
+  fake.store.settings = { ...defaultSettings(), petId: 'pip' };
+  await start(fake, 25);
+  await fake.advance(25 * MIN);
+  assert.equal(fake.session.done, true);
+  const purse = () => fake.store.purse as any;
+  assert.equal(purse().coins, 40 + 30, 'the gift, 25 minutes and the goal');
+  await fake.send({ type: 'answer-finish', answer: 'yes' });
+  assert.equal(purse().coins, 70, 'only once');
+  await fake.send({ type: 'shop', deed: { do: 'buy', pet: 'pip', wear: 'beanie' } });
+  assert.deepEqual([purse().coins, purse().outfits], [10, { pip: { head: 'beanie' } }]);
+  await fake.send({ type: 'shop', deed: { do: 'buy', pet: 'pip', wear: 'cap' } });
+  assert.deepEqual([purse().coins, purse().owned], [10, ['beanie']]);
+});
+
+test('a web page cannot spend the coins', async () => {
+  const fake = await bootBackground();
+  await start(fake, 25);
+  await fake.sendFromPage({ type: 'shop', deed: { do: 'feed', pet: 'pip', food: 'apple' } });
+  assert.equal(fake.store.purse, undefined);
+});
+
+test('deleting the diary leaves the coins and forgets when they were earned', async () => {
+  const fake = await bootBackground();
+  await start(fake, 25);
+  await fake.advance(10 * MIN);
+  await fake.send({ type: 'stop' });
+  assert.equal((fake.store.purse as any).last.coins, 10);
+  await fake.send({ type: 'forget-diary' });
+  assert.deepEqual(fake.store.purse, { coins: 50, owned: [], outfits: {}, fed: {} });
+});

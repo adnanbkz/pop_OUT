@@ -1,6 +1,7 @@
 // Thin wrapper around chrome.storage.local (on-device only, never synced). Everything that is read
 // goes through clean.ts, so an older version's data, or damaged data, never reaches the rest.
 import { cleanGrowth, cleanTogether, type Growth, type Together } from '../../../pets/growth.ts';
+import { cleanPurse, newPurse, type Purse } from '../../../pets/purse.ts';
 import { cleanSession, cleanSettings, cleanTotals } from './clean';
 import { recentTotals, type Totals } from './stats';
 import { cleanTasks, type Task } from './today';
@@ -56,6 +57,16 @@ export async function getGrowth(): Promise<Growth> {
 export async function saveGrowth(growth: Growth): Promise<void> {
   if (Object.keys(growth).length) await chrome.storage.local.set({ growth });
   else await chrome.storage.local.remove('growth');
+}
+
+/** The coins, and the food and clothes they have bought (see pets/purse.ts). */
+export async function getPurse(): Promise<Purse> {
+  const { purse } = await chrome.storage.local.get('purse');
+  return cleanPurse(purse) ?? newPurse();
+}
+
+export async function savePurse(purse: Purse): Promise<void> {
+  await chrome.storage.local.set({ purse });
 }
 
 /** Which pets have been there in the running session, if the person changed pet. Gone when it ends. */

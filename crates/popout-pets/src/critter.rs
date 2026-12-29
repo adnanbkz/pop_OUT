@@ -774,11 +774,13 @@ impl Model for Critter {
             (hy - head.ry).round() as i32,
             head.rx as i32,
         );
+        let (ex, ey) = r.on_head(0.0, self.face.eye_at.1, 1.0);
         c.spot = Some(Spot {
             x: hx,
             y: hy,
             rx: head.rx,
             ry: head.ry,
+            eyes: Some((ex, ey, self.face.eye_at.0)),
         });
         c
     }

@@ -1,4 +1,5 @@
 // The words of the extension in Arabic (right to left). See en.ts.
+import { playWords } from '../../../../desktop/src/shared/i18n/play.ts';
 import type { Key } from './en';
 
 export const ar: Record<Key, string> = {
@@ -258,4 +259,7 @@ export const ar: Record<Key, string> = {
   welcomeTest: 'شاهد ما أفعله عندما تشرد.',
   welcomeStart: 'اضغط أيقونتي، واكتب مهمتك، ثم اضغط «ابدأ».',
   gotIt: 'فهمت',
+
+  // The food, the shop and the games
+  ...playWords('ar'),
 };

@@ -52,6 +52,7 @@ impl Model for Cast {
         }
         m.spot = c.spot.map(|s| Spot {
             x: CELL as f32 - s.x,
+            eyes: s.eyes.map(|(x, y, gap)| (CELL as f32 - x, y, gap)),
             ..s
         });
         m

@@ -1,6 +1,7 @@
 // Shared data shapes of the desktop app. Everything is kept on this computer, in one folder of the
 // user (storage.rs says which on each system).
 import type { Growth, Together } from '../../../pets/growth.ts';
+import type { Purse } from '../../../pets/purse.ts';
 import type { Pet } from '../../../pets/player.ts';
 
 export type Lang = 'en' | 'zh' | 'es' | 'ar' | 'fr';
@@ -338,6 +339,8 @@ export interface PersistedState {
   growth?: Growth;
   /** Which pets have been there in the running session, if the person changed pet. Gone when it ends. */
   together?: Together;
+  /** The coins, and the food and clothes they have bought (pets/purse.ts). */
+  purse?: Purse;
   /** The new pets were announced to someone who already had pop_OUT. */
   metMofle?: boolean;
   /** The one-time "I started with the computer, I'm in the tray" message was shown. */

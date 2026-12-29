@@ -31,6 +31,7 @@ kbd { display: inline-block; padding: 5px 11px 6px; font: inherit; line-height: 
   .side-item { flex: 1 1 140px; }
   .pet-card { flex: none; }
   .pet-shelf { padding-inline-start: 14px; box-shadow: 0 calc(-1 * var(--p)) 0 var(--ink); }
+  .play-shelf, [dir="rtl"] .play-shelf { padding-inline: 0; }
   .faces { grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); padding-inline: 0; }
   /* The words keep a readable width; a button that no longer fits beside them goes below. */
   .line { flex-wrap: wrap; }

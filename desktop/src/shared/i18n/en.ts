@@ -1,4 +1,5 @@
 // The words of the app in English, the language the other files follow (see i18n.ts).
+import { playWords } from './play.ts';
 export const en = {
   // Used everywhere
   tagline: 'Break out of autopilot',
@@ -354,6 +355,9 @@ export const en = {
   trayRestoreShield: 'Remove the network block',
   trayQuit: 'Quit pop_OUT',
   trayLeft: '{min} min left',
+
+  // The food, the shop and the games
+  ...playWords('en'),
 };
 
 export type Key = keyof typeof en;

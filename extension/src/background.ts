@@ -11,6 +11,7 @@
 // The rules themselves live in shared/engine.ts.
 import { forgetHours, growTogether, leavePet } from '../../pets/growth.ts';
 import type { Pet } from '../../pets/player.ts';
+import { earn, forgetEarnings, shop } from '../../pets/purse.ts';
 import { linesOf, react, type Event } from './shared/brain';
 import { daysInARow } from './shared/diary';
 import {
@@ -42,12 +43,14 @@ import {
   dropOld,
   getGrowth,
   getNote,
+  getPurse,
   getSession,
   getSettings,
   getTasks,
   getTogether,
   getTotals,
   saveGrowth,
+  savePurse,
   saveSession,
   saveSettings,
   saveTasks,
@@ -221,6 +224,8 @@ async function record(session: Session, now: number): Promise<void> {
       await saveTasks(isLeft ? tasks : forgetProfile(tasks, session.presetId));
     }
     await growPets(session, focusedMs, now);
+    const ended = { session: session.startedAt, ms: focusedMs, finished: session.done, day: dayKey(now) };
+    await savePurse(earn(await getPurse(), ended));
   } catch {
     // Storage full (imported pets can fill it): the diary misses a session, but the goal and Stop
     // must still work, so this never stops the session from being saved.
@@ -490,6 +495,7 @@ async function forgetDiary(): Promise<void> {
   await saveTotals(null);
   await saveGrowth(forgetHours(await getGrowth()));
   await saveTogether(null);
+  await savePurse(forgetEarnings(await getPurse()));
 }
 
 async function handleNow(cmd: Answer, sender: chrome.runtime.MessageSender = {}): Promise<void> {
@@ -555,6 +561,12 @@ async function handleNow(cmd: Answer, sender: chrome.runtime.MessageSender = {})
     case 'forget-profile': {
       const tasks = await getTasks();
       if (tasks.some((t) => t.presetId === cmd.id)) await saveTasks(forgetProfile(tasks, cmd.id));
+      break;
+    }
+    case 'shop': {
+      const purse = shop(await getPurse(), cmd.deed, Date.now());
+      if (!purse) throw new Error('not-sold');
+      await savePurse(purse);
       break;
     }
     case 'drop-old':

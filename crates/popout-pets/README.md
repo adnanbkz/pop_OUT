@@ -14,7 +14,7 @@ cargo run --bin petgen -- build ../pets/recipes/catalog.json ../pets/atlas
 ```
 
 The apps ship what `build` writes in `pets/atlas`. The same run writes the
-evolved forms in `pets/evolved`, next to it. `petgen check` fails when any of those files is out of date.
+evolved forms in `pets/evolved`, next to it, and where each pet has its head and eyes, for the clothes, in `pets/wardrobe`. `petgen check` fails when any of those files is out of date.
 
 ## Evolving
 

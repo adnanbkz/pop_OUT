@@ -1,7 +1,8 @@
 //! Turns the pets' code into the images and data the apps ship, and into sheets to look at.
 //!
 //! petgen build <catalog.json> <out dir>    writes every pet, pets.json and faces.png,
-//!                                          and the grown pets in a folder next to it, "evolved"
+//!                                          the grown pets in a folder next to it, "evolved",
+//!                                          and where every head is in another, "wardrobe"
 //! petgen check <catalog.json> <out dir>    fails if those files are not what the code draws today
 //! petgen sheet <file.png> <pet> [scale]    every clip of one pet
 //! petgen strip <file.png> <pet> <clip,clip> [scale]
@@ -138,6 +139,35 @@ fn grown(catalog_path: &str) -> Res<Files> {
         .collect()
 }
 
+/// Where the head and the eyes of every pet are in every frame, so that the apps can dress them.
+/// Four characters a frame (x and y of the head, x and y between the eyes), clip after clip in the
+/// order of the rows. See pets/dress.ts, which reads it.
+fn heads() -> Vec<u8> {
+    const DIGITS: &[u8; 64] = b"0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_";
+    let digit = |v: f32| char::from(DIGITS[v.round().clamp(0.0, 62.0) as usize]);
+    let line = |pet: &Pet| {
+        let clips = pet.clips();
+        let still = evolve::head(pet, &clips[0].frames[0].0);
+        let gap = still.eyes.map_or(0.0, |e| e.2);
+        let frames: String = clips
+            .iter()
+            .flat_map(|clip| &clip.frames)
+            .flat_map(|(pose, _)| {
+                let s = evolve::head(pet, pose);
+                // The last digit is for the eyes of a pet that does not say where they are.
+                let eyes = s.eyes.map_or(['_', '_'], |e| [digit(e.0), digit(e.1)]);
+                [digit(s.x), digit(s.y), eyes[0], eyes[1]]
+            })
+            .collect();
+        format!(
+            "  \"{}\": [{:.1}, {:.1}, {:.1}, \"{frames}\"]",
+            pet.id, still.rx, still.ry, gap
+        )
+    };
+    let lines: Vec<String> = pets::all().iter().map(line).collect();
+    format!("{{\n{}\n}}\n", lines.join(",\n")).into_bytes()
+}
+
 fn growth_of(entries: &[catalog::Entry], pet: &Pet) -> Res<evolve::Growth> {
     entries
         .iter()
@@ -152,6 +182,10 @@ fn folders(catalog_path: &str, dir: &Path) -> Res<Vec<(PathBuf, Files)>> {
     Ok(vec![
         (dir.to_path_buf(), outputs(catalog_path)?),
         (dir.with_file_name("evolved"), grown(catalog_path)?),
+        (
+            dir.with_file_name("wardrobe"),
+            vec![("heads.json".to_string(), heads())],
+        ),
     ])
 }
 

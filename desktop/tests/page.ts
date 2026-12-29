@@ -174,7 +174,7 @@ const usual: Answers = {
 const callbacks: Array<(e: object) => void> = [];
 const heard = new Map<string, (e: object) => void>();
 
-const files: Record<string, string> = { 'popout.wasm': 'crates/popout-wasm/popout.wasm', 'art/pets.json': 'pets/atlas/pets.json' };
+const files: Record<string, string> = { 'popout.wasm': 'crates/popout-wasm/popout.wasm', 'art/pets.json': 'pets/atlas/pets.json', 'art/heads.json': 'pets/wardrobe/heads.json' };
 
 Object.assign(globalThis, {
   window: globalThis,

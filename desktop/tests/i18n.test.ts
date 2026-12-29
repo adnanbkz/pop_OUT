@@ -35,7 +35,7 @@ test('nothing was left in English', () => {
   const left = LANGS.filter((lang) => lang !== 'en').flatMap((lang) =>
     KEYS.filter((key) => !units.has(key) && DICT[lang][key] === DICT.en[key]).map((key) => `${lang}: ${DICT.en[key]}`),
   );
-  assert.deepEqual(left, ['es: Normal', 'fr: Minutes', 'fr: Pause', 'fr: Silence', 'fr: Code', 'fr: Normal']);
+  assert.deepEqual(left, ['es: Normal', 'es: Sudoku', 'fr: Minutes', 'fr: Pause', 'fr: Silence', 'fr: Code', 'fr: Normal', 'fr: Sudoku']);
 });
 
 /** The profiles that a new install has, by the text that names each one here. */

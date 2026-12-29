@@ -351,6 +351,74 @@ dialog::backdrop { background: var(--shade); }
 .face:hover { --fill: var(--card); --up: var(--card); }
 .face[aria-pressed="true"] { --line: var(--ink); --fill: var(--card); --up: var(--card); }
 
+/* ---------- Play: the coins, the food, the shop and the games ---------- */
+
+/* A picture made of --w × --h squares, each --k big. */
+.drawing { --k: var(--p2, 2px); flex: none; display: block; width: calc(var(--w) * var(--k)); height: calc(var(--h) * var(--k)); image-rendering: pixelated; }
+.coins, .price { display: inline-flex; align-items: center; gap: 6px; }
+.coins > .num { font: 400 24px/1 var(--title); }
+/* On the wall of the pet, over the picture of the place. */
+.place > .coins { position: absolute; top: 14px; inset-inline-start: 14px; padding: 6px 12px 7px; border: 0; background: var(--ink); color: var(--on-bar); clip-path: var(--shape-m); }
+.place > button.coins { cursor: pointer; }
+.place > button.coins:hover { color: var(--warn); }
+.price { min-height: 24px; color: var(--muted); }
+.price > .drawing { --k: var(--p1, 1px); }
+.price > .i { color: var(--ok-ink); }
+.tummy { display: flex; align-items: center; gap: 10px; }
+.tummy > .i { color: var(--bad-ink); }
+.tummy > .meter { flex: 1 1 0; }
+.play-shelf { overflow: auto; padding: 6px 22px 22px 6px; }
+[dir="rtl"] .play-shelf { padding: 6px 6px 22px 22px; }
+.things { display: grid; grid-template-columns: repeat(auto-fill, minmax(116px, 1fr)); gap: 10px; }
+.things > li, .games > li { display: grid; }
+.thing { align-content: start; gap: 5px; padding: 10px 6px; color: inherit; line-height: 1.05; text-align: center; }
+.thing > .drawing { --k: var(--p4, 4px); max-width: 100%; margin-block: auto; }
+.things .thing { grid-template-rows: 64px auto auto; }
+.thing > .drawing { place-self: center; }
+/* In the dark the black clothes need a line around them. */
+[data-theme="obsidian"] .thing > .drawing { filter: drop-shadow(2px 0 0 var(--rim)) drop-shadow(-2px 0 0 var(--rim)) drop-shadow(0 2px 0 var(--rim)) drop-shadow(0 -2px 0 var(--rim)); }
+.thing:disabled { cursor: default; --fill: transparent; --up: transparent; color: var(--muted); }
+.thing:disabled > .drawing { opacity: .45; }
+.games { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+.games .thing { --line: var(--edge); --fill: var(--card); --up: var(--card); grid-template-rows: 64px auto auto; padding: 16px 14px 18px; }
+.games .thing:hover { --line: var(--ink); }
+.games b { font: 400 24px/1 var(--title); }
+.play-wait { display: flex; align-items: center; gap: 10px; }
+.game { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.game > .col > p[role="status"] { min-height: 24px; }
+
+.board, .sudoku { --p: var(--p2, 2px); display: grid; width: min(100%, 440px, max(264px, 100vh - 332px)); aspect-ratio: 1; padding: calc(2 * var(--p)); background: var(--ink); }
+.board { grid-template: repeat(8, minmax(0, 1fr)) / repeat(8, minmax(0, 1fr)); }
+.sq { --fill: #f3ddb3; position: relative; display: grid; place-items: center; min-width: 0; padding: 0; border: 0; background: var(--fill); cursor: default; }
+.sq.dark { --fill: #b98357; }
+.sq.last { background: color-mix(in srgb, var(--fill), #ffd34d 45%); }
+.sq:is(.can, .to) { cursor: pointer; }
+.sq.here { background: #ffd34d; }
+.sq > .drawing { width: 84%; height: auto; }
+[dir="rtl"] .game .btn > .i { transform: scaleX(-1); }
+/* Where the chosen piece can go: a small square, or a frame around what it takes. */
+.sq.to::after { content: ""; position: absolute; inset: 36%; background: #2f7d5b; }
+.sq.to:has(.drawing)::after { inset: 0; background: none; border: calc(2 * var(--p)) solid #c8433f; }
+:is(.sq, .cell):focus-visible { outline-offset: calc(-1 * var(--p)); outline-color: #1f5fc4; z-index: 1; }
+.sudoku { width: min(100%, 440px, max(288px, 100vh - 372px)); grid-template: repeat(9, minmax(0, 1fr)) / repeat(9, minmax(0, 1fr)); gap: var(--p); }
+.cell { display: grid; place-items: center; min-width: 0; padding: 0; border: 0; background: var(--card); color: var(--text); font: 400 30px/1 var(--title); }
+.cell:nth-child(3n):not(:nth-child(9n)) { margin-inline-end: var(--p); }
+.cell:nth-child(n+19):nth-child(-n+27), .cell:nth-child(n+46):nth-child(-n+54) { margin-block-end: var(--p); }
+.cell.given { background: var(--well); }
+.cell.same { box-shadow: inset 0 0 0 calc(2 * var(--p)) var(--warn); }
+.cell.wrong { color: var(--bad-ink); text-decoration: underline; }
+.cell.here { background: var(--warn); color: #3b2430; }
+.numbers { display: flex; flex-wrap: wrap; gap: 6px; max-width: 440px; }
+.numbers .btn { flex: 1 1 36px; min-width: 0; padding-inline: 0; }
+.numbers .i { --k: var(--p1, 1px); }
+.ask { font-size: 30px; }
+.rank { display: grid; gap: 4px; justify-items: start; padding: 14px 18px; background: var(--card); box-shadow: inset calc(3 * var(--p)) 0 0 var(--edge); }
+[dir="rtl"] .rank { box-shadow: inset calc(-3 * var(--p)) 0 0 var(--edge); }
+.rank b { font: 400 26px/1.05 var(--title); }
+.rank.known { --edge: var(--cool); }
+.rank.rare { --edge: var(--warn); }
+.rank.unique { --edge: var(--ok); }
+
 /* ---------- Lists and settings ---------- */
 
 .split { display: grid; grid-template-columns: 250px minmax(0, 1fr); min-height: 0; background: var(--card); }

@@ -1,13 +1,15 @@
 // The pets: the one you are looking at, in its place, and the shelf with all of them.
 import { formsOf } from '../../../desktop/src/ui/forms.ts';
+import { openSection } from '../../../desktop/src/ui/play.ts';
 import { grownOf, inForm } from '../../../pets/growth.ts';
+import { outfitOf } from '../../../pets/purse.ts';
 import { framePosition, type Pet } from '../../../pets/player.ts';
 import { askFirst, button, chips, h, icon, show } from '../../../desktop/src/ui/dom.ts';
 import type { Key } from '../shared/i18n';
-import { customPets, ourPets, removeCustomPet } from '../shared/petstore';
+import { closet, customPets, ourPets, removeCustomPet } from '../shared/petstore';
 import { FIRST_PET } from '../shared/pets';
 import { daysInARow } from '../shared/diary';
-import { app, change, lang, minutes, placeStyle, tr } from '../ui/app';
+import { app, change, lang, minutes, placeStyle, send, tr } from '../ui/app';
 import { PetView, settlePets } from '../ui/pet';
 import { bringYours } from './bring';
 
@@ -35,7 +37,14 @@ export async function readPets(): Promise<void> {
 }
 
 const all = () => [...ours, ...custom];
-const chosen = () => all().find((p) => p.id === app.settings.petId) ?? ours.find((p) => p.id === FIRST_PET) ?? ours[0];
+export const chosen = () => all().find((p) => p.id === app.settings.petId) ?? ours.find((p) => p.id === FIRST_PET) ?? ours[0];
+
+/** `then` runs when clothes that were being put on can be seen. */
+export const whenDressed = (then: () => void): void => void (onDressed = then);
+let onDressed = () => {};
+/** In the form it has reached and with its clothes on. */
+export const asGrown = (pet: Pet): Pet =>
+  closet.now(inForm(pet, grownOf(app.growth, pet.id).form), outfitOf(app.purse, pet.id), () => onDressed());
 
 /** One drawing of the pet, standing. Ours are all in one small picture, so all of them open at once. */
 function face(pet: Pet): HTMLElement {
@@ -82,8 +91,15 @@ function remove(pet: Pet): void {
       shown = '';
       if (app.settings.petId === pet.id) await change((s) => (s.petId = FIRST_PET));
       await removeCustomPet(pet.id);
+      await send({ type: 'shop', deed: { do: 'forget', pet: pet.id } });
     },
   );
+}
+
+/** The food is on the Play page. */
+function feed(): void {
+  openSection('food');
+  location.hash = 'play';
 }
 
 function info(pet: Pet): HTMLElement {
@@ -97,7 +113,7 @@ function info(pet: Pet): HTMLElement {
       'div.row.wrap',
       {},
       button('tiny', [icon('heart'), tr('petPat')], () => view.once('pat'), { 'data-k': 'pat' }),
-      button('tiny', tr('petFeed'), () => view.once('eat'), { 'data-k': 'feed' }),
+      pet.id === chosen().id && button('tiny', tr('petFeed'), feed, { 'data-k': 'feed' }),
       pet.signature && button('tiny', [icon('star'), tr('petTrick')], () => view.once('signature'), { 'data-k': 'trick' }),
     ),
     pet.id === chosen().id
@@ -182,6 +198,6 @@ function shelf(): HTMLElement {
 export function drawPets(): void {
   const pet = all().find((p) => p.id === shown) ?? chosen();
   shown = pet.id;
-  view.live(inForm(pet, grownOf(app.growth, pet.id).form));
+  view.live(asGrown(pet));
   show('pets', h('section.place.pet-card', { style: placeStyle() }, view.el), info(pet), shelf());
 }

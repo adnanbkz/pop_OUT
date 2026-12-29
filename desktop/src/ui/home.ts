@@ -10,6 +10,7 @@ import {
   todayList,
 } from '../../../crates/popout-wasm/core.ts';
 import { PetPlayer } from '../../../pets/player.ts';
+import { earnedIn } from '../../../pets/purse.ts';
 import { pickLine, type SharedPool, type VoicePool } from '../shared/brain.ts';
 import type { Key } from '../shared/i18n.ts';
 import { fmtClock } from '../shared/petsync.ts';
@@ -17,9 +18,11 @@ import { can, isManual } from '../shared/platform.ts';
 import { playChime } from '../shared/sound.ts';
 import { reasonToSpeak } from '../shared/speech.ts';
 import type { AmbientSound, Session, Task } from '../shared/types.ts';
-import { app, currentPet, drawWith, isPressed, lang, minutes, persist, persistForgetting, resolvedTheme, running, say, tr } from './app-state.ts';
+import { app, currentPet, draw, drawWith, isPressed, lang, minutes, persist, persistForgetting, purse, resolvedTheme, running, say, tr } from './app-state.ts';
 import { clipFor, watchPlayer } from './bubbles.ts';
 import { button, chips, fitDigits, h, icon, iconButton, openDialog, swap, typedNumber } from './dom.ts';
+import { coins } from './drawing.ts';
+import { openSection } from './play.ts';
 import {
   allowForSession,
   answerFinish,
@@ -44,7 +47,7 @@ let stopping = false;
 
 const petEl = h('div.pet', { role: 'img' });
 const player = watchPlayer(new PetPlayer(petEl));
-petEl.onclick = () => petReacts('pat');
+petEl.onclick = () => petReacts();
 
 /** The words in the bubble and what they were chosen for, so they don't change on every redraw. */
 let speech = { why: '', text: '', lang: '' };
@@ -55,11 +58,11 @@ function speakAtHome(why: string, choose: () => string): string {
 }
 
 /** One caress: hearts, a word and back to what it was doing. */
-export function petReacts(kind: 'pat' | 'feed'): void {
+export function petReacts(): void {
   const pet = currentPet();
-  player.play(pet, kind === 'pat' ? 'pat' : 'eat', { back: true });
+  player.play(pet, 'pat', { back: true });
   playChime('back', app.state.settings.soundEnabled);
-  const text = pickLine(lang(), pet.voice, kind, { task: app.session?.task ?? '' });
+  const text = pickLine(lang(), pet.voice, 'pat', { task: app.session?.task ?? '' });
   if (!text) return;
   speech.text = text;
   const words = document.querySelector('#say');
@@ -408,6 +411,16 @@ function howItWent(session: Session): string {
   return visits ? tr('wentAway', { n: visits, min: minutes(Math.round(session.distractedMs / 60_000)) }) : tr('neverAway');
 }
 
+/** The coins of the session, and the way to where they are spent. */
+function earned(n: number): HTMLElement | null {
+  const spend = () => {
+    openSection('food');
+    app.view = 'play';
+    draw();
+  };
+  return n > 0 ? h('div.row', {}, h('p.earned', {}, coins(n, tr('playEarned', { n }), true)), button('tiny', tr('navPlay'), spend, { 'data-k': 'spend' })) : null;
+}
+
 function finished(session: Session): HTMLElement[] {
   return [
     scene('done', line('done', session), { live: 'idle', once: 'celebrate' }),
@@ -417,6 +430,7 @@ function finished(session: Session): HTMLElement[] {
       h('div', {}, h('h1', {}, tr('finishAsk', { task: session.task })), !isManual() && h('p.muted', {}, howItWent(session))),
       // Without seeing the apps nobody can say how it went.
       !isManual() && story(session),
+      earned(earnedIn(purse(), session.startedAt)),
       h(
         'div.row.wrap',
         {},
@@ -446,6 +460,7 @@ function ended(): HTMLElement[] {
         // Not saved yet: only how long it was. The strip above says the rest.
         h('p.muted', {}, min < 1 ? tr('endTooShort') : app.unsaved.length ? minutes(min) : tr('endSaved', { min: minutes(min) })),
       ),
+      earned(end.coins),
       h(
         'div.row.wrap',
         {},
@@ -471,6 +486,7 @@ export function drawHome(force = false): void {
     settings.lang,
     resolvedTheme(),
     settings.petId,
+    app.looks,
     settings.presets.map((p) => p.id + p.name),
     settings.ambientSound,
     can().sees,

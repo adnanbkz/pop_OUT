@@ -1,10 +1,12 @@
 // Before a session: the list of the day, and the one thing to do now.
 import { fitDigits, h, icon, iconButton, typedNumber } from '../../../desktop/src/ui/dom.ts';
+import { drawing } from '../../../desktop/src/ui/drawing.ts';
+import { COIN } from '../../../pets/wardrobe.ts';
 import { presetLabel } from '../shared/i18n';
 import { dayKey } from '../shared/stats';
 import { setNote } from '../shared/storage';
 import { MAX_TASK_TEXT, todayList, type Task } from '../shared/today';
-import { app, lang, send, tr } from '../ui/app';
+import { app, lang, openSettings, send, tr } from '../ui/app';
 import { cheer, line, scene } from './scene';
 import { focusOn, popup } from './state';
 
@@ -50,6 +52,14 @@ function taskRow(task: Task): HTMLElement {
       icon('close'),
     ),
   );
+}
+
+/** The coins, on the wall: the way to the food, the clothes and the games. */
+function purse(): HTMLElement {
+  const n = app.purse.coins;
+  const label = `${tr('navPlay')}. ${tr('playCoins', { n })}`;
+  const open = () => void openSettings('play').then(() => window.close());
+  return h('button.coins', { 'aria-label': label, title: label, 'data-k': 'coins', onclick: open }, drawing(COIN), h('b.num', {}, String(n)));
 }
 
 function wallList(): HTMLElement {
@@ -144,7 +154,7 @@ export function setup(): HTMLElement[] {
     presets.map((p) => h('option', { value: p.id, selected: p.id === form.presetId }, presetLabel(p, lang()))),
   );
   return [
-    scene('hello', () => line('hello'), { once: 'wave' }, wallList()),
+    scene('hello', () => line('hello'), { once: 'wave' }, purse(), wallList()),
     h(
       'form.panel',
       {
