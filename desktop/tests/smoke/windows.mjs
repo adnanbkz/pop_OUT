@@ -632,8 +632,8 @@ async function freePort() {
   }
 }
 
-/** With its five pages to choose from, or as the small window. */
-const MAIN_IS_DRAWN = () => document.querySelectorAll('button.tab').length === 5 || Boolean(document.querySelector('#miniTime'));
+/** With its six pages to choose from, or as the small window. */
+const MAIN_IS_DRAWN = () => document.querySelectorAll('button.tab').length === 6 || Boolean(document.querySelector('#miniTime'));
 const PET_IS_DRAWN = () => Boolean(document.getElementById('pet')?.style.backgroundImage);
 
 const app = {
