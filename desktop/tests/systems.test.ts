@@ -181,8 +181,8 @@ test('macOS: the buttons on its side, its key names, and a browser is one app', 
   assert.equal((el('winx')!.parent!.children as Element[]).map((b) => b.dataset.k).join(), 'winx,win_,win-');
   assert.equal(hotkeyCombo('ctrl-alt-shift', 'pause'), 'Control+Option+Shift+P');
   assert.ok((await page('settings')).includes('Control+Option'));
-  happens('keydown', { key: '3', metaKey: true });
-  assert.equal(app.view, 'profiles', 'Cmd+3');
+  happens('keydown', { key: '4', metaKey: true });
+  assert.equal(app.view, 'profiles', 'Cmd+4');
   assert.ok((await page('profiles')).includes(text('seesApps')));
 
   // Only apps are offered: a website could never be found.

@@ -2,6 +2,7 @@
 import { daysInARow } from '../../../crates/popout-wasm/core.ts';
 import { grownOf } from '../../../pets/growth.ts';
 import { framePosition, PetPlayer, type Pet } from '../../../pets/player.ts';
+import { shop } from '../../../pets/purse.ts';
 import type { Key } from '../shared/i18n.ts';
 import {
   FIRST_PET,
@@ -14,11 +15,12 @@ import {
   validateManifest,
 } from '../shared/pets.ts';
 import type { StoredPet } from '../shared/types.ts';
-import { allPets, app, asGrown, chosenPet, draw, drawWith, lang, minutes, persist, persistForgetting, resolvedTheme, tr } from './app-state.ts';
+import { allPets, app, asGrown, chosenPet, draw, drawWith, lang, minutes, persist, persistForgetting, purse, resolvedTheme, tr } from './app-state.ts';
 import { syncPet, watchPlayer } from './bubbles.ts';
 import { askFirst, button, chips, h, icon, openDialog, show, swap } from './dom.ts';
 import { formsOf } from './forms.ts';
 import { petReacts } from './home.ts';
+import { openSection } from './play.ts';
 import { petLeaves } from './session.ts';
 
 const FACES_PER_ROW = 12;
@@ -91,6 +93,7 @@ function remove(pet: Pet): void {
     async () => {
       const { state } = app;
       state.customPets = state.customPets.filter((p) => p.manifest.id !== pet.id);
+      state.purse = shop(purse(), { do: 'forget', pet: pet.id }, Date.now()) ?? state.purse;
       if (state.settings.petId === pet.id) {
         petLeaves();
         state.settings.petId = FIRST_PET;
@@ -106,6 +109,13 @@ function remove(pet: Pet): void {
   );
 }
 
+/** The food is on the Play page. */
+function feed(): void {
+  openSection('food');
+  app.view = 'play';
+  draw();
+}
+
 function info(pet: Pet): HTMLElement {
   const mine = pet.id === chosenPet().id;
   const act = (clip: string) => () => player.play(asGrown(pet), clip, { back: true });
@@ -118,8 +128,8 @@ function info(pet: Pet): HTMLElement {
     h(
       'div.row.wrap',
       {},
-      button('tiny', [icon('heart'), tr('petPat')], () => (mine ? petReacts('pat') : undefined, act('pat')()), { 'data-k': 'pat' }),
-      button('tiny', tr('petFeed'), () => (mine ? petReacts('feed') : undefined, act('eat')()), { 'data-k': 'feed' }),
+      button('tiny', [icon('heart'), tr('petPat')], () => (mine ? petReacts() : undefined, act('pat')()), { 'data-k': 'pat' }),
+      mine && button('tiny', tr('petFeed'), feed, { 'data-k': 'feed' }),
       pet.signature && button('tiny', [icon('star'), tr('petTrick')], act('signature'), { 'data-k': 'trick' }),
     ),
     mine

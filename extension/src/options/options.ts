@@ -5,12 +5,14 @@ import { getNote, setNote } from '../shared/storage';
 import { openPage, tr, type View } from '../ui/app';
 import { settlePets } from '../ui/pet';
 import { drawDiary } from './diary';
-import { drawPets, readPets } from './pets';
+import { drawPets, readPets, whenDressed } from './pets';
+import { drawPlayground } from './playground';
 import { drawProfiles } from './profiles';
 import { drawSettings, tryPet } from './settings';
 
 const TABS: Array<{ view: View; icon: IconName; key: Key; draw: () => void }> = [
   { view: 'pets', icon: 'paw', key: 'navPets', draw: drawPets },
+  { view: 'play', icon: 'heart', key: 'navPlay', draw: () => drawPlayground(draw) },
   { view: 'profiles', icon: 'shield', key: 'navPresets', draw: drawProfiles },
   { view: 'diary', icon: 'diary', key: 'navDiary', draw: () => drawDiary(draw) },
   { view: 'settings', icon: 'gear', key: 'navSettings', draw: drawSettings },
@@ -81,10 +83,11 @@ async function init(): Promise<void> {
   await openPage(async (keys) => {
     if (keys.includes('petIndex') || keys.includes('customPets')) await readPets();
     // While the clock runs the background saves the session: only what is on screen matters here.
-    if (keys.length === 1 && keys[0] === 'session' && current().view !== 'profiles') return;
+    if (keys.length === 1 && keys[0] === 'session' && !['profiles', 'play'].includes(current().view)) return;
     draw();
   });
   await readPets();
+  whenDressed(draw);
   welcome = !(await getNote('welcomed'));
   window.addEventListener('hashchange', () => {
     draw();

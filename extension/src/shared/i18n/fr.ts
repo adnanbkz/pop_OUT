@@ -1,5 +1,6 @@
 // The words of the extension in French. See en.ts.
 // The spaces before ? ! : ; and inside « » are no-break ones, so a sign never starts a line.
+import { playWords } from '../../../../desktop/src/shared/i18n/play.ts';
 import type { Key } from './en';
 
 export const fr: Record<Key, string> = {
@@ -259,4 +260,7 @@ export const fr: Record<Key, string> = {
   welcomeTest: 'Regarde ce que je fais quand tu t’égares.',
   welcomeStart: 'Clique sur mon icône, écris ta tâche et appuie sur Commencer.',
   gotIt: 'Compris',
+
+  // The food, the shop and the games
+  ...playWords('fr'),
 };

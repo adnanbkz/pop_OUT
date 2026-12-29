@@ -59,6 +59,8 @@ pub struct Spot {
     pub y: f32,
     pub rx: f32,
     pub ry: f32,
+    /// The point between its eyes, and how far each one is from it. `None` when it does not say.
+    pub eyes: Option<(f32, f32, f32)>,
 }
 
 impl Spot {
@@ -66,6 +68,7 @@ impl Spot {
         Spot {
             x: self.x + dx,
             y: self.y + dy,
+            eyes: self.eyes.map(|(x, y, gap)| (x + dx, y + dy, gap)),
             ..self
         }
     }

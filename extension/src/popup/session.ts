@@ -1,10 +1,12 @@
 // During a session, and after it: the clock, the way out, and "Did you finish it?".
 import { button, h, icon } from '../../../desktop/src/ui/dom.ts';
+import { coins } from '../../../desktop/src/ui/drawing.ts';
+import { earnedIn } from '../../../pets/purse.ts';
 import { creditableMs, FOREVER } from '../shared/engine';
 import { presetLabel, type Key } from '../shared/i18n';
 import { clock, statusReason } from '../shared/reason';
 import type { Session } from '../shared/types';
-import { app, lang, minutes, send, tr } from '../ui/app';
+import { app, lang, minutes, openSettings, send, tr } from '../ui/app';
 import { line, scene } from './scene';
 import { focusOn, popup, type Ending } from './state';
 
@@ -103,7 +105,7 @@ function ask(on: boolean): void {
 async function end(how: Pick<Ending, 'kind' | 'reply'>, { task, presetId }: Session): Promise<void> {
   const now = app.session;
   if (!now) return;
-  const ending: Ending = { ...how, task, presetId, focusedMs: liveMs(now) };
+  const ending: Ending = { ...how, task, presetId, focusedMs: liveMs(now), startedAt: now.startedAt };
   popup.stopping = false;
   popup.ending = ending;
   if (!(await send({ type: how.kind === 'finished' ? 'finish' : 'stop' }))) popup.ending = null;
@@ -158,6 +160,13 @@ function saved(focusedMs: number): string {
   return min >= 1 ? tr('endSaved', { min: minutes(min) }) : tr('endTooShort');
 }
 
+/** The coins of the session, and the way to where they are spent. */
+function earned(startedAt: number): HTMLElement | false {
+  const n = earnedIn(app.purse, startedAt);
+  const spend = () => void openSettings('play').then(() => window.close());
+  return n > 0 && h('div.row', {}, h('p.earned', {}, coins(n, tr('playEarned', { n }), true)), button('tiny', tr('navPlay'), spend, { 'data-k': 'spend' }));
+}
+
 /** The time is up: did you finish it? */
 export function finished(session: Session): HTMLElement[] {
   const answer = (what: 'yes' | 'almost' | 'later') => async () => {
@@ -180,6 +189,7 @@ export function finished(session: Session): HTMLElement[] {
         {},
         session.totalNudges ? tr('reminders', { n: session.totalNudges, m: session.comebacks ?? 0 }) : tr('noReminders'),
       ),
+      earned(session.startedAt),
       button('good big', [icon('check', true), tr('finishYes')], () => void answer('yes')(), { 'data-k': 'yes' }),
       h(
         'div.why',
@@ -217,6 +227,7 @@ export function ended(end: Ending): HTMLElement[] {
       {},
       h('h1', { dir: 'auto' }, done ? tr('endDone', { task: end.task }) : tr('endStopped')),
       h('p.muted', {}, saved(end.focusedMs)),
+      earned(end.startedAt),
       button('main big', tr('endOk'), leave, { 'data-k': 'ok' }),
       !done && button('', tr('endShort'), () => void again(), { 'data-k': 'short' }),
     ),

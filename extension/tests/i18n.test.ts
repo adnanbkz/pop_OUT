@@ -36,7 +36,7 @@ test('nothing was left in English', () => {
   const left = LANGS.filter((lang) => lang !== 'en').flatMap((lang) =>
     KEYS.filter((key) => !same.has(key) && DICT[lang][key] === DICT.en[key]).map((key) => `${lang}: ${DICT.en[key]}`),
   );
-  assert.deepEqual(left, ['es: Normal', 'fr: Minutes', 'fr: Pause', 'fr: Code', 'fr: Normal']);
+  assert.deepEqual(left, ['es: Normal', 'es: Sudoku', 'fr: Minutes', 'fr: Pause', 'fr: Code', 'fr: Normal', 'fr: Sudoku']);
 });
 
 // The two apps have the same buttons: "Give me 5 min" can't be called something else here.
@@ -56,8 +56,8 @@ const code = (readdirSync(new URL('../src/', import.meta.url), { recursive: true
   .map((f) => f.replaceAll('\\', '/'))
   .filter((f) => f.endsWith('.ts') && !f.startsWith('shared/i18n'))
   .map((f) => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8'))
-  // The forms of a pet are the desktop's, with our words.
-  .concat(readFileSync(new URL('../../desktop/src/ui/forms.ts', import.meta.url), 'utf8'))
+  // The forms of a pet and the Play page are the desktop's, with our words.
+  .concat(['forms', 'play', 'games'].map((name) => readFileSync(new URL(`../../desktop/src/ui/${name}.ts`, import.meta.url), 'utf8')))
   .join('\n');
 
 test('every text is used, and no text is written in the code instead of here', () => {

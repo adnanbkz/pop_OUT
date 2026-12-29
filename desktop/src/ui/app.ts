@@ -43,7 +43,7 @@ import { fitPixels } from '../shared/pixel.ts';
 import { blockModeHere, can, onMac, setPlatform, type PlatformInfo } from '../shared/platform.ts';
 import { endedInFile, loadActiveSession, loadPersistedState } from '../shared/storage.ts';
 import type { Session } from '../shared/types.ts';
-import { app, draw, drawTop, drawWith, keepStillWhilePressed, lang, mustStay, persist, persistForgetting, resolvedTheme, running, saveOwed, say, setPetBook, tr, type View } from './app-state.ts';
+import { app, draw, drawTop, drawWith, keepStillWhilePressed, lang, mustStay, persist, persistForgetting, resolvedTheme, running, saveOwed, say, setPetBook, tr, whenDressed, type View } from './app-state.ts';
 import { clearToasts, holdPets, nudgeInWindow, sendPetAgain, speak, syncPet, whenNudgeChanges } from './bubbles.ts';
 import { cannotStart } from './cannot-start.ts';
 import { $, button, h, icon, iconButton, ignoreSecondClicks, swap, type IconName } from './dom.ts';
@@ -67,6 +67,7 @@ import {
 } from './session.ts';
 import { removeShield, shieldInUse, shieldMessage, turnOnShield, whenShieldChanges } from './shield.ts';
 import './pets.ts';
+import './playground.ts';
 import './profiles.ts';
 import './diary.ts';
 import './settings.ts';
@@ -76,6 +77,7 @@ import './settings.ts';
 const TABS: Array<{ view: View; icon: IconName; key: Key }> = [
   { view: 'home', icon: 'home', key: 'navHome' },
   { view: 'pets', icon: 'paw', key: 'navPets' },
+  { view: 'play', icon: 'heart', key: 'navPlay' },
   { view: 'profiles', icon: 'shield', key: 'navPresets' },
   { view: 'diary', icon: 'diary', key: 'navDiary' },
   { view: 'settings', icon: 'gear', key: 'navSettings' },
@@ -264,7 +266,7 @@ function listen(): void {
   });
   document.addEventListener('keydown', (e) => {
     if (!(e.ctrlKey || (onMac() && e.metaKey)) || e.altKey) return;
-    if (e.key >= '1' && e.key <= '5') {
+    if (e.key >= '1' && e.key <= String(TABS.length)) {
       e.preventDefault();
       open(TABS[Number(e.key) - 1].view);
     } else if (e.key.toLowerCase() === 'm' && e.ctrlKey) {
@@ -435,6 +437,10 @@ async function init(): Promise<void> {
     drawTop();
     onAttention();
     syncTray(true);
+  });
+  whenDressed(() => {
+    draw();
+    syncPet();
   });
   whenShieldChanges(() => saveCheckpoint(true));
   await onOverlayAction(({ action, target }) => (action === 'ready' ? sendPetAgain() : act(action, target)));

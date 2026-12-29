@@ -1,5 +1,6 @@
 // The words of the extension in English, the language the other files follow.
 // The ones up to "Only in the browser" are the same as in the app for Windows (tests/i18n.test.ts checks it).
+import { playWords } from '../../../../desktop/src/shared/i18n/play.ts';
 export const en = {
   // Used everywhere
   min: 'min',
@@ -257,6 +258,9 @@ export const en = {
   welcomeTest: 'See what I do when you wander off.',
   welcomeStart: 'Click my icon, write your task and press Start.',
   gotIt: 'Got it',
+
+  // The food, the shop and the games
+  ...playWords('en'),
 };
 
 export type Key = keyof typeof en;

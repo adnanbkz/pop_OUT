@@ -22,6 +22,7 @@ const app = fileURLToPath(new URL('../', import.meta.url));
 /** The only places in src/ that use a network function or write a web address. None goes online. */
 const CODE_EXCEPTIONS = [
   { file: 'src/shared/brain.ts', code: 'fetch(`voices/${l}.json`)', why: 'reads what the pets say, packaged with the app' },
+  { file: 'src/ui/app-state.ts', code: 'fetch(path)', why: 'reads the picture of the pet and where its head is, to put its clothes on, packaged with the app' },
   { file: 'src/ui/app.ts', code: "fetch('popout.wasm')", why: 'reads the shared rules (crates/popout-core), packaged with the app' },
   { file: 'src/ui/app.ts', code: "fetch('art/pets.json')", why: 'reads the list of pets packaged with the app' },
 ];

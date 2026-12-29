@@ -7,12 +7,14 @@
 // Every step that saves or moves a picture is ONE storage write. The browser saves a write whole or
 // not at all, so a full storage or a browser closing halfway can't leave a pet half-moved, or in
 // neither place. And only one pop_OUT page at a time changes these lists (see oneAtATime).
+import { Closet } from '../../../pets/closet.ts';
 import { grownOf, inForm } from '../../../pets/growth.ts';
 import { petsFromBook, type Pet, type PetBook } from '../../../pets/player.ts';
+import { outfitOf } from '../../../pets/purse.ts';
 import { cleanManifest } from './clean';
-import { ownJson } from './files';
+import { ownFile, ownJson } from './files';
 import { FIRST_PET, freePetId, importedPetId, petFromStored } from './pets';
-import { getGrowth } from './storage';
+import { getGrowth, getPurse } from './storage';
 import type { PetManifest, StoredPet } from './types';
 
 const INDEX = 'petIndex';
@@ -114,11 +116,17 @@ export async function customPets(): Promise<Pet[]> {
   return [...pets, ...notMoved.filter((p) => !pets.some((c) => c.id === p.id))];
 }
 
-/** The pet to show, in the form it has reached, reading only its own picture. Falls back to the first of ours if it's gone. */
+/** Where the clothes are put on. The addresses of the pictures start with "/". */
+export const closet = new Closet(
+  () => ownJson('art/heads.json'),
+  async (url) => (await ownFile(url.slice(1))).blob(),
+);
+
+/** The pet to show, in the form it has reached and with its clothes on, reading only its own picture. Falls back to the first of ours if it's gone. */
 export async function getPet(id: string): Promise<Pet> {
   const all = await ourPets();
   const own = all.find((p) => p.id === id);
-  if (own) return inForm(own, grownOf(await getGrowth(), id).form);
+  if (own) return closet.of(inForm(own, grownOf(await getGrowth(), id).form), outfitOf(await getPurse(), id));
   const { index, waiting } = await readIndex();
   const manifest = index.find((m) => m.id === id);
   const key = keyOf(manifest ?? { id });

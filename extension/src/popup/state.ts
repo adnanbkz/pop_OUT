@@ -8,6 +8,8 @@ export interface Ending {
   task: string;
   presetId: string;
   focusedMs: number;
+  /** When it started, to know which coins are its own. */
+  startedAt: number;
   /** The whole time was used. Without it, they finished before the clock, and the pet says so. */
   goalMin?: number;
   /** What the pet answers to the reason the person tapped. The reason itself is not kept anywhere. */

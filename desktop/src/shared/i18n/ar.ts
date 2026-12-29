@@ -1,3 +1,4 @@
+import { playWords } from './play.ts';
 import type { Key } from './en.ts';
 
 export const ar: Record<Key, string> = {
@@ -340,4 +341,7 @@ export const ar: Record<Key, string> = {
   trayRestoreShield: 'إزالة حظر الشبكة',
   trayQuit: 'الخروج من pop_OUT',
   trayLeft: 'المتبقي {min} د',
+
+  // The food, the shop and the games
+  ...playWords('ar'),
 };

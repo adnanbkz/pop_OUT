@@ -1,3 +1,4 @@
+import { playWords } from './play.ts';
 import type { Key } from './en.ts';
 
 export const zh: Record<Key, string> = {
@@ -340,4 +341,7 @@ export const zh: Record<Key, string> = {
   trayRestoreShield: '解除网络屏蔽',
   trayQuit: '退出 pop_OUT',
   trayLeft: '还剩 {min} 分钟',
+
+  // The food, the shop and the games
+  ...playWords('zh'),
 };

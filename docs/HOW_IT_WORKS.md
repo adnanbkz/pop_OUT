@@ -18,7 +18,8 @@ crates/popout-core   the rules, in Rust: what counts, when the pet speaks, tasks
 crates/popout-wasm   the same rules, packed so that a web page can call them
 crates/popout-pets   draws every pet, place and icon with code
 rules/               questions about the rules with their answers; every app has to pass them
-pets/                the recipe of each pet, the drawings that come out, what the pets say, and when they evolve
+pets/                the recipe of each pet, the drawings that come out, what the pets say, when they evolve,
+                     their food and clothes, and the games
 design/              the look they share: colours, pixel fonts, the app icon
 desktop/             the desktop app
 android/  ios/       the phone apps
@@ -144,6 +145,22 @@ row (the diary's, which forgive one missed day a week) and focus time with that 
 The numbers are in `STEPS`, in `pets/growth.ts`. It is only looked at when a session ends, so nothing runs in the background.
 If you change pet halfway, each one keeps the minutes it was there.
 A form is never lost: missing a day is no reason to punish anybody.
+
+### Coins, food, clothes and games
+
+The **Play** page is the same in the extension and the desktop app (`desktop/src/ui/play.ts`).
+
+- **Coins** come only from studying: one a minute, and a fifth more if the session reaches its goal, up to 240 a day so that
+  nobody works more hours than is good for them because of a hat. They are counted when a session ends. There is no real money,
+  and the games give none, or playing would pay more than working. The rules are in `pets/purse.ts`.
+- **Food** is a treat. The tummy empties in a day and nothing bad happens then. It is worked out from the time of the last meal
+  when somebody looks, so no clock runs.
+- **Clothes** are drawn with letters in `pets/wardrobe.ts`. `petgen` writes where the head and the eyes are in every drawing
+  of every pet (`pets/wardrobe/heads.json`), and `pets/dress.ts` paints the clothes there on a copy of the pet's picture. In plain
+  words: we make a new sheet of stickers with the hat already on, so everything that shows the pet shows it dressed.
+- **Games** (`pets/games`) open only with no session running, and a pause is part of the session: sudoku, checkers, chess, and
+  "What nobody says", where a rare answer is worth more. How rare it is comes from lists that travel with the app, not from what
+  other people have answered. The pet thinks its moves on this computer, in less than half a second.
 
 ### Drawing the pet on a page
 

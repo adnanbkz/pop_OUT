@@ -29,6 +29,7 @@ import {
   withoutMissingPresets,
 } from '../../../crates/popout-wasm/core.ts';
 import { forgetHours, growTogether, leavePet } from '../../../pets/growth.ts';
+import { earn, earnedIn, forgetEarnings } from '../../../pets/purse.ts';
 import {
   enforceWindowShield,
   getActiveWindow,
@@ -46,7 +47,7 @@ import { can, isManual } from '../shared/platform.ts';
 import { setAmbientSound, stopAmbient } from '../shared/sound.ts';
 import { saveActiveSession } from '../shared/storage.ts';
 import type { ActiveWindow, Session } from '../shared/types.ts';
-import { app, chosenPet, draw, lang, mustStay, persist, persistForgetting, running, say, settingsHere, tr, type Notice } from './app-state.ts';
+import { app, chosenPet, draw, lang, mustStay, persist, persistForgetting, purse, running, say, settingsHere, tr, type Notice } from './app-state.ts';
 import {
   answerNudge,
   closeAnyBubble,
@@ -113,7 +114,9 @@ export async function bankSession(s: Session, completed: boolean, at: number): P
     // A profile deleted meanwhile must not come back on its task: its id holds its name.
     state.tasks = withoutMissingPresets({ ...state, tasks }, state.settings.presets).tasks;
   }
-  growPets(s, focusForHistoryMs(s, completed), at);
+  const focused = focusForHistoryMs(s, completed);
+  growPets(s, focused, at);
+  state.purse = earn(purse(), { session: s.startedAt, ms: focused, finished: completed, day: localDateKey(at) });
   // Saved together with the diary, so a crash before the file is cleared can't count it twice.
   state.lastBankedSessionStart = s.startedAt;
   // Saving takes it out of the session's file. If that fails it stays there, as over, for the next start.
@@ -467,6 +470,7 @@ export async function endSession(kind: 'finished' | 'stopped', reply?: Key): Pro
     taskId: ended.taskId,
     presetId: ended.presetId,
     focusedMs: ended.focusedMs,
+    coins: earnedIn(purse(), ended.startedAt),
     reply,
   };
   refresh();
@@ -511,6 +515,7 @@ async function deleteDiary(): Promise<void> {
   state.tasks = forgetPast(state.tasks ?? []);
   state.growth = forgetHours(state.growth ?? {});
   delete state.together;
+  if (state.purse) state.purse = forgetEarnings(state.purse);
   app.unsaved = [];
   // It would add its minutes and detours from before when it ends.
   if (running()) app.session = forgetSessionHistory(running() as Session, state.settings, Date.now());

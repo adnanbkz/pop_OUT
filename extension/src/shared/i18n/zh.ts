@@ -1,4 +1,5 @@
 // The words of the extension in Simplified Chinese. See en.ts.
+import { playWords } from '../../../../desktop/src/shared/i18n/play.ts';
 import type { Key } from './en';
 
 export const zh: Record<Key, string> = {
@@ -258,4 +259,7 @@ export const zh: Record<Key, string> = {
   welcomeTest: '看看你走神时我会怎么做。',
   welcomeStart: '点我的图标，写下任务，然后按“开始”。',
   gotIt: '知道了',
+
+  // The food, the shop and the games
+  ...playWords('zh'),
 };

@@ -1,5 +1,6 @@
 // Shared data shapes. Everything here is stored only in the browser
 // (chrome.storage.local). Nothing ever leaves the device.
+import type { Deed } from '../../../pets/purse.ts';
 import type { Pet } from '../../../pets/player.ts';
 
 /** English, Simplified Chinese, Spanish, Arabic (right to left), French: the same five as the other apps. */
@@ -176,6 +177,8 @@ export type Command =
   | { type: 'task-done'; id: string; done: boolean }
   | { type: 'task-remove'; id: string }
   | { type: 'forget-diary' }
+  /** Food or clothes for a pet. Refused when there are no coins for it. */
+  | { type: 'shop'; deed: Deed }
   /** A profile was deleted: no task keeps its id, which holds its name. */
   | { type: 'forget-profile'; id: string }
   /** Days and finished tasks past their time go. Asked for when the popup opens. */

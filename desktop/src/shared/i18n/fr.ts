@@ -1,3 +1,4 @@
+import { playWords } from './play.ts';
 import type { Key } from './en.ts';
 
 export const fr: Record<Key, string> = {
@@ -340,4 +341,7 @@ export const fr: Record<Key, string> = {
   trayRestoreShield: 'Retirer le blocage réseau',
   trayQuit: 'Quitter pop_OUT',
   trayLeft: 'Encore {min} min',
+
+  // The food, the shop and the games
+  ...playWords('fr'),
 };
