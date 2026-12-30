@@ -122,18 +122,32 @@ export const closet = new Closet(
   async (url) => (await ownFile(url.slice(1))).blob(),
 );
 
+/** Whether a pet with this id exists right now (ours, or an imported one). Reads no pictures. */
+export async function hasPet(id: string): Promise<boolean> {
+  if ((await ourPets()).some((p) => p.id === id)) return true;
+  const { index, waiting } = await readIndex();
+  return index.some((m) => m.id === id) || waiting.some((p) => p.manifest.id === id);
+}
+
+async function dress(pet: Pet): Promise<Pet> {
+  const [growth, purse] = await Promise.all([getGrowth(), getPurse()]);
+  return closet.of(inForm(pet, grownOf(growth, pet.id).form), outfitOf(purse, pet.id));
+}
+
 /** The pet to show, in the form it has reached and with its clothes on, reading only its own picture. Falls back to the first of ours if it's gone. */
 export async function getPet(id: string): Promise<Pet> {
   const all = await ourPets();
   const own = all.find((p) => p.id === id);
-  if (own) return closet.of(inForm(own, grownOf(await getGrowth(), id).form), outfitOf(await getPurse(), id));
+  if (own) return dress(own);
   const { index, waiting } = await readIndex();
   const manifest = index.find((m) => m.id === id);
   const key = keyOf(manifest ?? { id });
   const saved = manifest && drawable(manifest, (await chrome.storage.local.get(key))[key]);
   // Not moved yet (see moveOldList): show it from the old list, like Settings does.
   const old = waiting.find((p) => p.manifest.id === id);
-  return saved || (old && drawable(old.manifest, old.sheetUrl)) || (all.find((p) => p.id === FIRST_PET) ?? all[0]);
+  const custom = saved || (old && drawable(old.manifest, old.sheetUrl));
+  if (custom) return custom;
+  return dress(all.find((p) => p.id === FIRST_PET) ?? all[0]);
 }
 
 /** Saves an imported pet and says which id it got. */

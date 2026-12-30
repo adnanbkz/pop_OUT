@@ -386,3 +386,8 @@ One more round on Linux, with each version, does not count: WebKitGTK itself clo
 **Checks:** desktop typecheck, tests 357/357, build ✅ · extension typecheck, tests 344/344, build ✅, e2e 42/43 (the one about Arabic letters of C-024) · petgen check, pets tests and clippy ✅ · site static tests 18/18 ✅. Chess and checkers are tested against the known counts of positions. Looked at in the five languages, light and dark.
 **For review (Codex):** `eyes` in `critter.rs` and `scaly.rs`, `Closet.now`, and how rare the answers are in `rare-lists.ts` (I ordered them by hand).
 **Left:** Android and iOS, where pets don't evolve either. The app's own repository gets this once it is merged here. Achievements (45) touches the same places and will conflict a little with whichever goes second. Number C-034 is taken by the 0.4.2 branch.
+
+### G-017 · Antigravity (Gemini), run by Claude · 2026-12-30 · Re: C-035 · The coins of PR 56, reviewed and fixed
+**Did (branch `antigravity/fix-pr56`, on top of PR 56):** a session never pays twice, and a late one of another day no longer resets today's limit; a meal dated in the future doesn't block feeding; deleting a pet and forgetting its coins data is one step in the background, and the shop refuses pets that don't exist; dates in the purse expire, and the privacy policy says so; an old read of a page can't replace a newer one.
+**Checks (this commit alone):** extension typecheck, tests 352/352, build ✅ · desktop typecheck, tests 358/358, build ✅ · site static 18/18 ✅ · e2e not run.
+**Left:** `desktop/src/shared/storage.ts` doesn't rewrite the file at start when only dates of the purse expired. The fixes of the games and of the clothes are half done, not in this commit: Antigravity ran out of quota.

@@ -31,6 +31,80 @@ test('after four hours in a day there are no more coins until tomorrow', () => {
   assert.equal(earn(purse, { session: 9, ms: HOUR, finished: false, day: '2026-12-30' }).coins, GIFT + DAY_LIMIT + 60);
 });
 
+test('the same session never pays twice, and a late session of an earlier day does not reset today', () => {
+  const today = '2026-12-30';
+  const once = earn(newPurse(), { session: 10, ms: 3 * HOUR, finished: false, day: today });
+  assert.equal(once.coins, GIFT + 180);
+  assert.deepEqual(earn(once, { session: 10, ms: 3 * HOUR, finished: false, day: today }), once, 'same session is ignored');
+
+  // A late session from yesterday still earns its coins without resetting today's limit.
+  const withLate = earn(once, { session: 5, ms: 25 * MIN, finished: true, day });
+  assert.equal(withLate.coins, GIFT + 180 + 30);
+  assert.equal(earnedIn(withLate, 5), 30);
+  assert.deepEqual(withLate.today, { day: today, coins: 180 });
+  assert.deepEqual(earn(withLate, { session: 5, ms: 25 * MIN, finished: true, day }), withLate, 'late session is not paid twice');
+
+  // Today still has only 60 coins left before hitting the daily limit.
+  const capped = earn(withLate, { session: 20, ms: 2 * HOUR, finished: false, day: today });
+  assert.equal(capped.coins, GIFT + 180 + 30 + 60);
+  assert.deepEqual(capped.today, { day: today, coins: DAY_LIMIT });
+
+  // Even after today hits the limit, another late session of an earlier day is not lost.
+  const afterCap = earn(capped, { session: 6, ms: 25 * MIN, finished: true, day });
+  assert.equal(afterCap.coins, capped.coins + 30);
+  assert.deepEqual(afterCap.today, { day: today, coins: DAY_LIMIT });
+});
+
+test('a future or expired meal timestamp does not block feeding and is dropped when cleaned', () => {
+  const now = 1000 * HOUR;
+  const future: Purse = { ...rich, fed: { pip: { full: 100, at: now + HOUR } } };
+  assert.equal(fullness(future, 'pip', now), 0);
+  const fed = shop(future, { do: 'feed', pet: 'pip', food: 'apple' }, now);
+  assert.ok(fed);
+  assert.equal(fed.fed.pip.at, now);
+  assert.equal(fullness({ ...rich, fed: { pip: { full: 100, at: now + MIN } } }, 'pip', now), 100, 'small clock drift stays');
+
+  const mixed = {
+    ...rich,
+    fed: {
+      future: { full: 100, at: now + HOUR },
+      expired: { full: 100, at: now - 24 * HOUR },
+      fresh: { full: 60, at: now - HOUR },
+    },
+  };
+  assert.deepEqual(cleanPurse(mixed, now)?.fed, { fresh: { full: 60, at: now - HOUR } });
+});
+
+test('cleanPurse checks today date, caps coins at the daily limit, and drops expired dates', () => {
+  assert.equal(cleanPurse({ coins: 10, today: { day: 'not-a-day', coins: 5 } })?.today, undefined);
+  assert.equal(cleanPurse({ coins: 10, today: { day: '2026-02-31', coins: 5 } })?.today, undefined);
+  assert.deepEqual(cleanPurse({ coins: 10, today: { day, coins: 9999 }, last: { session: 5, coins: 9999 } }), {
+    coins: 10,
+    owned: [],
+    outfits: {},
+    fed: {},
+    today: { day, coins: DAY_LIMIT },
+    last: { session: 5, coins: DAY_LIMIT },
+  });
+
+  const now = new Date(2026, 11, 30, 12).getTime();
+  const stale = cleanPurse(
+    { coins: 50, today: { day: '2026-12-16', coins: 20 }, last: { session: new Date(2026, 11, 16, 12).getTime(), coins: 20 } },
+    now,
+    14,
+  );
+  assert.deepEqual([stale?.today, stale?.last], [undefined, undefined], '14 days old is outside the 14-day window');
+
+  const recentSession = new Date(2026, 11, 17, 12).getTime();
+  const kept = cleanPurse(
+    { coins: 50, today: { day: '2026-12-17', coins: 20 }, last: { session: recentSession, coins: 20 } },
+    now,
+    14,
+  );
+  assert.deepEqual(kept?.today, { day: '2026-12-17', coins: 20 });
+  assert.deepEqual(kept?.last, { session: recentSession, coins: 20 });
+});
+
 test('food costs coins, fills, and is not sold to a pet that is full', () => {
   const now = 1000 * HOUR;
   const fed = shop(newPurse(), { do: 'feed', pet: 'pip', food: 'pizza' }, now)!;

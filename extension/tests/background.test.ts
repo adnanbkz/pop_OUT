@@ -2,8 +2,8 @@
 // Each test is a bug the review reproduced (EXT-xx), so reverting a fix makes it fail.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bootBackground, ownFile } from './helpers/fake-browser.ts';
-import { loadSource } from './helpers/load-source.ts';
+import { bootBackground, FakeBrowser, fakeFetch, ownFile, setBrowserLanguages } from './helpers/fake-browser.ts';
+import { loadAsPage, loadSource } from './helpers/load-source.ts';
 
 const { defaultSettings } = await loadSource<typeof import('../src/shared/clean.ts')>('src/shared/clean.ts');
 
@@ -1116,7 +1116,7 @@ test('changing pet in the middle of a session leaves each one the minutes it was
   assert.equal(fake.store.together, undefined, 'nothing is left of it');
 });
 
-test('studying gives coins, playing none, and the shop refuses what cannot be paid', async () => {
+test('studying gives coins, and the shop refuses what cannot be paid', async () => {
   const fake = await bootBackground();
   fake.store.settings = { ...defaultSettings(), petId: 'pip' };
   await start(fake, 25);
@@ -1126,15 +1126,19 @@ test('studying gives coins, playing none, and the shop refuses what cannot be pa
   assert.equal(purse().coins, 40 + 30, 'the gift, 25 minutes and the goal');
   await fake.send({ type: 'answer-finish', answer: 'yes' });
   assert.equal(purse().coins, 70, 'only once');
-  await fake.send({ type: 'shop', deed: { do: 'buy', pet: 'pip', wear: 'beanie' } });
+  assert.deepEqual(await fake.send({ type: 'shop', deed: { do: 'buy', pet: 'pip', wear: 'beanie' } }), { ok: true });
   assert.deepEqual([purse().coins, purse().outfits], [10, { pip: { head: 'beanie' } }]);
-  await fake.send({ type: 'shop', deed: { do: 'buy', pet: 'pip', wear: 'cap' } });
+  const refused = await fake.send({ type: 'shop', deed: { do: 'buy', pet: 'pip', wear: 'cap' } });
+  assert.equal(refused.ok, false);
   assert.deepEqual([purse().coins, purse().owned], [10, ['beanie']]);
 });
 
-test('a web page cannot spend the coins', async () => {
+test('a web page cannot spend the coins even with a live bubble stamp', async () => {
   const fake = await bootBackground();
   await start(fake, 25);
+  await fake.openTab(YOUTUBE);
+  await fake.advance(30_000);
+  assert.ok(fake.session.bubble?.stamp, 'the bubble has a live stamp');
   await fake.sendFromPage({ type: 'shop', deed: { do: 'feed', pet: 'pip', food: 'apple' } });
   assert.equal(fake.store.purse, undefined);
 });
@@ -1147,4 +1151,154 @@ test('deleting the diary leaves the coins and forgets when they were earned', as
   assert.equal((fake.store.purse as any).last.coins, 10);
   await fake.send({ type: 'forget-diary' });
   assert.deepEqual(fake.store.purse, { coins: 50, owned: [], outfits: {}, fed: {} });
+});
+
+test('a failed session save after earning coins never pays the same session twice', async () => {
+  const fake = await bootBackground();
+  await start(fake, 1);
+  const set = fake.chrome.storage.local.set;
+  let failedOnce = false;
+  fake.chrome.storage.local.set = async (obj: Record<string, unknown>) => {
+    // Let purse save, then fail the session write that marks it done.
+    if (!failedOnce && 'session' in obj && (obj.session as { done?: boolean })?.done) {
+      failedOnce = true;
+      throw new Error('QuotaExceededError');
+    }
+    return set(obj);
+  };
+  await fake.advance(MIN);
+  assert.equal(failedOnce, true);
+  assert.equal((fake.store.purse as any).coins, 41);
+  assert.equal(fake.session.done, false, 'session was not marked done yet');
+
+  // Next event runs record() again for the same session.
+  await fake.goTo(GITHUB);
+  assert.equal(fake.session.done, true);
+  assert.equal((fake.store.purse as any).coins, 41, 'still paid once');
+});
+
+test('removing an imported pet forgets it from the purse and blocks late shop actions', async () => {
+  const { manifestFor } = await loadSource<typeof import('../src/shared/pets.ts')>('src/shared/pets.ts');
+  const fake = await bootBackground();
+  const dog = manifestFor('My Dog');
+  fake.store.petIndex = [dog];
+  fake.store[`pet:${dog.id}`] = 'data:image/png;base64,AA';
+  assert.deepEqual(await fake.send({ type: 'shop', deed: { do: 'feed', pet: dog.id, food: 'apple' } }), { ok: true });
+  assert.ok((fake.store.purse as any).fed[dog.id]);
+  const coinsAfterFeed = (fake.store.purse as any).coins;
+
+  assert.deepEqual(await fake.send({ type: 'remove-pet', id: dog.id }), { ok: true });
+  assert.equal(fake.store[`pet:${dog.id}`], undefined);
+  assert.deepEqual(fake.store.petIndex, []);
+  assert.equal((fake.store.purse as any).fed[dog.id], undefined, 'deleted pet id is gone from purse');
+
+  for (const deed of [
+    { do: 'feed', pet: dog.id, food: 'apple' },
+    { do: 'buy', pet: dog.id, wear: 'cap' },
+    { do: 'wear', pet: dog.id, wear: 'cap' },
+  ]) {
+    const reply = await fake.send({ type: 'shop', deed });
+    assert.equal(reply.ok, false, deed.do);
+  }
+  assert.equal((fake.store.purse as any).coins, coinsAfterFeed);
+  assert.equal((fake.store.purse as any).fed[dog.id], undefined);
+  assert.equal((fake.store.purse as any).outfits[dog.id], undefined);
+});
+
+test('drop-old removes expired purse dates and meals without extra writes', async () => {
+  const { dayKey } = await loadSource<typeof import('../src/shared/stats.ts')>('src/shared/stats.ts');
+  const fake = await bootBackground();
+  const old = fake.now - 20 * 24 * 60 * MIN;
+  fake.store.purse = {
+    coins: 90,
+    owned: ['beanie'],
+    outfits: { pip: { head: 'beanie' } },
+    today: { day: dayKey(old), coins: 30 },
+    last: { session: old, coins: 30 },
+    fed: {
+      pip: { full: 100, at: fake.now - 25 * 60 * MIN },
+      miso: { full: 50, at: fake.now - 10 * MIN },
+    },
+  };
+  await fake.send({ type: 'drop-old' });
+  assert.deepEqual(fake.store.purse, {
+    coins: 90,
+    owned: ['beanie'],
+    outfits: { pip: { head: 'beanie' } },
+    fed: { miso: { full: 50, at: fake.now - 10 * MIN } },
+  });
+
+  const writes = fake.log.writes;
+  await fake.send({ type: 'drop-old' });
+  assert.equal(fake.log.writes, writes, 'nothing left to drop, nothing written');
+});
+
+test('an extension page discards stale concurrent reads and keeps all changed keys', async () => {
+  const fake = new FakeBrowser();
+  fake.store.purse = { coins: 40, owned: [], outfits: {}, fed: {} };
+  let holdFirst: (() => void) | undefined;
+  let holds = 0;
+  const realGet = fake.chrome.storage.local.get;
+  const chrome = {
+    ...fake.chrome,
+    storage: {
+      ...fake.chrome.storage,
+      local: {
+        ...fake.chrome.storage.local,
+        get: async (keys: string | string[] | null) => {
+          const result = await realGet(keys);
+          // Delay only the first post-init purse read so a newer read finishes before it.
+          if (keys === 'purse' && ++holds === 2) {
+            await new Promise<void>((resolve) => (holdFirst = resolve));
+          }
+          return result;
+        },
+      },
+    },
+  };
+  const g = globalThis as any;
+  const saved = { window: g.window, document: g.document, fetch: g.fetch };
+  g.fetch = fakeFetch;
+  g.window = {
+    devicePixelRatio: 1,
+    matchMedia: () => ({ matches: false, addEventListener: () => {} }),
+  };
+  g.document = {
+    documentElement: { lang: '', dir: '', dataset: {}, style: { setProperty: () => {} } },
+  };
+  setBrowserLanguages();
+  try {
+    const page = await loadAsPage<typeof import('../src/ui/app.ts')>('src/ui/app.ts', chrome);
+    const seen: string[][] = [];
+    await page.openPage((keys) => void seen.push(keys));
+    assert.equal(page.app.purse.coins, 40);
+
+    fake.chrome.storage.onChanged.fire({ petIndex: { oldValue: [], newValue: [] } }, 'local');
+    for (let i = 0; i < 10 && !holdFirst; i++) await new Promise((r) => setImmediate(r));
+    assert.ok(holdFirst, 'first read is waiting');
+
+    fake.store.purse = { coins: 70, owned: [], outfits: {}, fed: {} };
+    fake.chrome.storage.onChanged.fire({ purse: { oldValue: null, newValue: fake.store.purse } }, 'local');
+    await fake.settle();
+    assert.equal(page.app.purse.coins, 70);
+
+    holdFirst!();
+    await fake.settle();
+    assert.equal(page.app.purse.coins, 70);
+    assert.deepEqual(seen, [['petIndex', 'purse']]);
+  } finally {
+    g.window = saved.window;
+    g.document = saved.document;
+    g.fetch = saved.fetch;
+  }
+});
+
+test('falling back to Pip when a chosen pet is gone still uses its evolved form', async () => {
+  const fake = await bootBackground({ url: YOUTUBE });
+  fake.store.settings = { ...defaultSettings(), petId: 'deleted-pet' };
+  fake.store.growth = { pip: { ms: 120 * MIN, form: 2 } };
+  await fake.send({ type: 'test-pop' });
+  await fake.settle();
+  const drawn = Buffer.from(fake.bubble!.pet!.sheet.url.split(',')[1], 'base64');
+  assert.ok(drawn.equals(ownFile('ext://art/evolved/pip-2.png')), 'fallback pet shows its evolved form');
 });
