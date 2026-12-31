@@ -72,6 +72,25 @@ impl Spot {
             ..self
         }
     }
+
+    pub fn mirrored(self) -> Spot {
+        Spot {
+            x: CELL as f32 - self.x,
+            eyes: self.eyes.map(|(x, y, gap)| (CELL as f32 - x, y, gap)),
+            ..self
+        }
+    }
+}
+
+/// Where clothes sit in a frame when that differs from `Canvas::spot`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum WearSpot {
+    /// Same as `Canvas::spot`.
+    Same,
+    /// Clothes sit here instead, while `spot` stays unchanged for evolved forms.
+    At(Spot),
+    /// Head is hidden, upside down, or replaced by something else: draw no clothes.
+    Hidden,
 }
 
 #[derive(Clone)]
@@ -79,6 +98,8 @@ pub struct Canvas {
     px: [u8; CELL * CELL],
     /// Says the critter that drew it. A model that copies its drawing somewhere else moves this too.
     pub spot: Option<Spot>,
+    /// Override for wardrobe clothes only, so evolved sprites stay byte-for-byte the same.
+    pub wear: WearSpot,
 }
 
 impl Default for Canvas {
@@ -92,6 +113,7 @@ impl Canvas {
         Canvas {
             px: [0; CELL * CELL],
             spot: None,
+            wear: WearSpot::Same,
         }
     }
 

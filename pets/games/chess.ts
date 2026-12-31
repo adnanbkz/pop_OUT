@@ -147,7 +147,21 @@ function put(game: Chess, { from, to, into }: Move): Chess {
 
 export const moves = (game: Chess): Move[] => reach(game).filter((move) => !inCheck(put(game, move), game.turn));
 
-const nameOf = ({ board, turn, castle, passed }: Chess) => board.map((p) => p ?? '-').join('') + turn + castle + passed;
+/** Whether the side to move can legally take en passant right now. */
+function canPass(game: Chess): boolean {
+  const { board, turn, passed } = game;
+  if (passed === null || board[passed] !== null) return false;
+  const row = rowOf(passed) - ahead(turn);
+  const column = columnOf(passed);
+  return [column - 1, column + 1].some((c) => {
+    if (!inside(row, c)) return false;
+    const from = square(row, c);
+    return board[from] === `${turn}p` && !inCheck(put(game, { from, to: passed }), turn);
+  });
+}
+
+const nameOf = (game: Chess) =>
+  game.board.map((p) => p ?? '-').join('') + game.turn + game.castle + (canPass(game) ? game.passed : '');
 
 export function play(game: Chess, move: Move): Chess {
   const next = put(game, move);
@@ -185,11 +199,15 @@ function score({ board, turn }: Chess): number {
   return sum;
 }
 
-const RULES: Rules<Chess, Move> = {
+const loud = (game: Chess, { to, into }: Move) => game.board[to] !== null || into === 'q';
+const loudMoves = (game: Chess): Move[] => reach(game).filter((move) => loud(game, move) && !inCheck(put(game, move), game.turn));
+
+export const RULES: Rules<Chess, Move> = {
   moves,
+  loudMoves,
   play: put,
   score,
-  loud: (game, { to, into }) => game.board[to] !== null || into === 'q',
+  loud,
   stuck: (game) => (inCheck(game, game.turn) ? -100_000 : 0),
 };
 

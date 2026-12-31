@@ -4,7 +4,7 @@
 //! its own. What grows behind it depends on its family (a mane, fins, wings, petals...). The second
 //! form has a small one and a star, and the third a big one and a crown.
 
-use crate::canvas::{ink::*, Canvas, Edge, Spot, Tones, CELL, GROUND};
+use crate::canvas::{ink::*, Canvas, Edge, Spot, Tones, WearSpot, CELL, GROUND};
 use crate::math::{cos, pow, sin, TAU};
 use crate::pose::{Fx, Pose};
 use crate::Pet;
@@ -79,13 +79,17 @@ pub fn frame(pet: &Pet, growth: Growth, form: usize, pose: &Pose) -> Canvas {
     c
 }
 
-/// Where the head is in a frame, also for the pets that do not say it.
-pub fn head(pet: &Pet, pose: &Pose) -> Spot {
+/// Where the head is for clothes in a frame, or `None` when it is hidden or turned upside down.
+pub fn head(pet: &Pet, pose: &Pose) -> Option<Spot> {
     let calm = pet.frame(&Pose {
         fx: Fx::None,
         ..*pose
     });
-    calm.spot.unwrap_or_else(|| guess(&calm))
+    match calm.wear {
+        WearSpot::Hidden => None,
+        WearSpot::At(s) => Some(s),
+        WearSpot::Same => Some(calm.spot.unwrap_or_else(|| guess(&calm))),
+    }
 }
 
 /// The head of a drawing that does not say where it is: the upper half of what there is.
@@ -385,4 +389,71 @@ fn crown(c: &mut Canvas, s: Spot, p: &Pose) {
         ],
         &[('#', LINE), ('y', GOLD), ('r', HEART)],
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::pets;
+
+    fn find(id: &str) -> Pet {
+        pets::all().into_iter().find(|p| p.id == id).unwrap()
+    }
+
+    #[test]
+    fn hidden_and_flipped_frames_have_no_clothes_anchor() {
+        for (id, hidden_frames) in [
+            ("asomo", &[2usize, 3, 4][..]),
+            ("tomo", &[2, 3, 4, 5]),
+            ("skerry", &[4, 5]),
+            ("tortita", &[3, 4, 5]),
+            ("bolido", &[3, 4, 5]),
+            ("botijo", &[1, 2, 3, 4, 5, 6, 7]),
+            ("alubia", &[5, 6, 7]),
+            ("saludo", &[5, 6, 7, 8]),
+        ] {
+            let pet = find(id);
+            let idle = head(&pet, &pet.clips()[0].frames[0].0);
+            assert!(idle.is_some(), "{id} should have a head in idle");
+            for (i, (pose, _)) in pet.signature.frames.iter().enumerate() {
+                let got = head(&pet, pose);
+                if hidden_frames.contains(&i) {
+                    assert!(
+                        got.is_none(),
+                        "{id} frame {i} should hide clothes, got {got:?}"
+                    );
+                } else {
+                    assert!(got.is_some(), "{id} frame {i} should keep clothes");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn quillo_mirror_preserves_head_and_eyes_in_front_only() {
+        let pet = find("quillo");
+        let f4 = head(&pet, &pet.signature.frames[4].0).unwrap();
+        let f5 = head(&pet, &pet.signature.frames[5].0).unwrap();
+        let f6 = head(&pet, &pet.signature.frames[6].0).unwrap();
+        assert!(f4.x > 24.0, "unmirrored quillo head sits right: {f4:?}");
+        assert!(f5.x < 24.0, "mirrored quillo f5 head should sit left: {f5:?}");
+        let eyes = f5
+            .eyes
+            .expect("mirrored quillo f5 faces front and keeps eyes");
+        assert!(eyes.0 < 24.0, "mirrored quillo f5 eyes should mirror too");
+        assert!(f6.x < 24.0, "mirrored quillo f6 head should stay left: {f6:?}");
+        assert!(f6.eyes.is_none(), "quillo f6 is seen from behind: no glasses");
+    }
+
+    #[test]
+    fn bolido_reentry_frame_shifts_head_and_keeps_eyes() {
+        let pet = find("bolido");
+        let idle = head(&pet, &pet.clips()[0].frames[0].0).unwrap();
+        let f6 = head(&pet, &pet.signature.frames[6].0).unwrap();
+        assert!(
+            f6.x < idle.x - 5.0,
+            "bolido f6 should shift left: idle={idle:?}, f6={f6:?}"
+        );
+        assert!(f6.eyes.is_some(), "bolido f6 should keep its eyes");
+    }
 }

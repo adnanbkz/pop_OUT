@@ -18,9 +18,9 @@ export function plain(text: string): string {
   return text
     .trim()
     .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f\u064b-\u0652\u0640]/g, '')
     .replace(/[أإآ]/g, 'ا')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f\u064b-\u0655\u0640]/g, '')
     .replace(/ة/g, 'ه')
     .replace(/^(the|an?|el|la|los|las|una?|les?|une?|des|l['’])(?=\s|(?<=['’]))/u, '')
     .replace(/(^|\s)ال/g, '$1')

@@ -23,6 +23,9 @@ Form 2 has a small growth and a gold star; form 3 has a bigger growth and a crow
 `kind` of the catalogue: a mane for animals and food, fins in the sea, wings for bugs, sails for mythic ones,
 spikes for dinosaurs, petals for plants, rays for the rest. A pet can ask for another one with `grows`: Kimby, a rabbit, ends up as an angel. The rules of *when* are in `pets/growth.ts`.
 
+Hats from the wardrobe still sit on the head in form 3, so a narrow hat (like the flower or party hat) can
+leave the tips of the crown or halo peeking out beside it; lifting hats higher would clip them off tall pets.
+
 ## The first ones
 
 The first four of the shelf are in `catalog::FIRST`. The first of all is Pip: who has not chosen a pet gets it, and it

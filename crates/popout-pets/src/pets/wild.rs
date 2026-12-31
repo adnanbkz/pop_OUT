@@ -1,7 +1,7 @@
 //! Fourteen little wild animals: spikes, snouts, hooves, wings and climbers.
 
 use super::parts::spot;
-use crate::canvas::{ink::*, Canvas, Edge, Tones, GROUND, MID};
+use crate::canvas::{ink::*, Canvas, Edge, Tones, WearSpot, GROUND, MID};
 use crate::critter::{part, Critter, Ears, Face, Nose, Part, Rig, FACE};
 use crate::fx::{put, Job, Snack};
 use crate::math::{cos, sin, TAU};
@@ -627,6 +627,7 @@ fn botijo() -> Pet {
             return;
         }
         *c = Canvas::new();
+        c.wear = WearSpot::Hidden;
         let tilt = r.pose.sway * 0.5;
         let (cx, cy) = r.at(r.pose.sway * 4.0, 13.4);
         let at = |x: f32, h: f32| {
@@ -2009,6 +2010,7 @@ fn alubia() -> Pet {
             6..=8 => {
                 // Closed over its owner: only two eyes in the dark.
                 *c = Canvas::new();
+                c.wear = WearSpot::Hidden;
                 let mut m = Canvas::new();
                 m.poly(&[r.at(0.0, 30.0), r.at(-15.0, 1.0), r.at(15.0, 1.0)], LINE);
                 c.over(&m, Edge::Melt);

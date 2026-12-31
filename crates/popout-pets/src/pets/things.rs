@@ -1,6 +1,6 @@
 //! Things with a face: old gadgets, robots, a piggy bank and some weather.
 
-use crate::canvas::{ink::*, Canvas, Edge, Tones, GROUND};
+use crate::canvas::{ink::*, Canvas, Edge, Tones, WearSpot, GROUND};
 use crate::critter::{part, Critter, Ears, Face, Nose, Part, Rig, FACE};
 use crate::fx::{Job, Snack};
 use crate::math::{cos, sin, wave, TAU};
@@ -2457,6 +2457,11 @@ fn bolido() -> Pet {
                 for x in 1..47 {
                     c.set(x, y, src.get(x - shift, y));
                 }
+            }
+            if (3..=5).contains(&n) {
+                c.wear = WearSpot::Hidden;
+            } else if let Some(s) = src.spot {
+                c.wear = WearSpot::At(s.moved(shift as f32, 0.0));
             }
         }
         if (3..=5).contains(&n) {

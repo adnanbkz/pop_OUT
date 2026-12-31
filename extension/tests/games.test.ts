@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as checkers from '../../pets/games/checkers.ts';
 import * as chess from '../../pets/games/chess.ts';
+import { think, THINK_LIMIT } from '../../pets/games/board.ts';
 import { answersOf, find, newRound, QUESTIONS, THEMES, type Theme } from '../../pets/games/rare.ts';
 import { clashes, GIVEN, isSolved, newSudoku, solutions } from '../../pets/games/sudoku.ts';
 
@@ -25,6 +26,51 @@ test('chess: it sees mate in one, and a king with no moves is a draw', () => {
   for (const level of [2, 3]) assert.equal(chess.endOf(chess.play(back, chess.answer(back, level)!)), 'mate', `level ${level}`);
   assert.equal(chess.endOf(chess.chessFrom('7k/5Q2/6K1/8/8/8/8/8 b - -')), 'draw');
   assert.equal(chess.endOf(chess.chessFrom('7k/8/6K1/8/8/8/8/8 b - -')), 'draw', 'only the kings');
+});
+
+test('chess: hard search stays within the node budget on a busy middlegame', () => {
+  const kiwipete = chess.chessFrom('r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq -');
+  let nodes = 0;
+  let fullMoves = 0;
+  const counted = {
+    ...chess.RULES,
+    moves: (g: chess.Chess) => {
+      fullMoves++;
+      return chess.RULES.moves(g);
+    },
+    play: (g: chess.Chess, m: chess.Move) => {
+      nodes++;
+      return chess.RULES.play(g, m);
+    },
+  };
+  const move = think(counted, kiwipete, 3, () => 0);
+  assert.ok(move && chess.moves(kiwipete).some((m) => JSON.stringify(m) === JSON.stringify(move)));
+  assert.ok(nodes <= THINK_LIMIT, `visited ${nodes} nodes (limit ${THINK_LIMIT})`);
+  assert.ok(fullMoves < nodes, `full move generation ran ${fullMoves} times for ${nodes} nodes`);
+
+  nodes = 0;
+  const quick = think(counted, kiwipete, 3, () => 0, 200);
+  assert.ok(quick && chess.moves(kiwipete).some((m) => JSON.stringify(m) === JSON.stringify(quick)));
+  assert.ok(nodes <= 200, `visited ${nodes} nodes (limit 200)`);
+});
+
+test('chess: threefold repetition ignores en passant when no pawn can legally take', () => {
+  const playSeq = (start: chess.Chess, seq: Array<[number, number]>) =>
+    seq.reduce((g, [from, to]) => chess.play(g, chess.moves(g).find((m) => m.from === from && m.to === to)!), start);
+  const bounce: Array<[number, number]> = [[6, 21], [62, 45], [21, 6], [45, 62]];
+
+  // 1. e4 records e3 as passed, but Black has no pawn able to take en passant.
+  const noEp = playSeq(chess.newChess(), [[52, 36], ...bounce, ...bounce]);
+  assert.equal(chess.endOf(noEp), 'draw');
+
+  // With a Black pawn on d4 able to take en passant legally, the first position is distinct.
+  const withEp = playSeq(chess.chessFrom('rnbqkbnr/ppp1pppp/8/8/3p4/8/PPPPPPPP/RNBQKBNR w KQkq -'), [[52, 36], ...bounce, ...bounce]);
+  assert.equal(chess.endOf(withEp), null);
+  assert.equal(chess.endOf(playSeq(withEp, bounce)), 'draw');
+
+  // With that d4 pawn horizontally pinned to the king on a4 by Rh4, en passant is illegal.
+  const pinned = playSeq(chess.chessFrom('6n1/8/8/8/k2p3R/8/4P3/4K1N1 w - -'), [[52, 36], ...bounce, ...bounce]);
+  assert.equal(chess.endOf(pinned), 'draw');
 });
 
 test('checkers: the known counts, and who can take has to', () => {
@@ -87,6 +133,17 @@ test('people can write as they like: capitals, accents, the article, one or many
     ['fruit', 'es', '¿?', undefined],
   ];
   for (const [theme, lang, text, name] of said) assert.equal(find(answersOf(theme, lang), text)?.name.toLowerCase(), name?.toLowerCase(), text);
+});
+
+test('what nobody says: Arabic answers with initial hamza match when typed without hamza', () => {
+  const europe = answersOf('europe', 'ar');
+  const sport = answersOf('sport', 'ar');
+  assert.ok(find(europe, 'المانيا'));
+  assert.equal(find(europe, 'المانيا')?.name, find(europe, 'ألمانيا')?.name);
+  assert.ok(find(europe, 'البانيا'));
+  assert.equal(find(europe, 'البانيا')?.name, find(europe, 'ألبانيا')?.name);
+  assert.ok(find(sport, 'العاب القوى'));
+  assert.equal(find(sport, 'العاب القوى')?.name, find(sport, 'ألعاب القوى')?.name);
 });
 
 test('a round has five different questions', () => {

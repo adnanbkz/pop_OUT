@@ -1,6 +1,6 @@
 //! Two snails and eleven sea creatures: shells, fins, tentacles and claws instead of ears and paws.
 
-use crate::canvas::{ink::*, Canvas, Edge, Tones, GROUND, MID};
+use crate::canvas::{ink::*, Canvas, Edge, Tones, WearSpot, GROUND, MID};
 use crate::critter::{part, Critter, Ears, Face, Nose, Part, Rig, FACE};
 use crate::fx::{self, put, Job, Snack};
 use crate::math::{cos, sin, wave, PI, TAU};
@@ -2550,6 +2550,7 @@ fn saludo() -> Pet {
         if a > 0.0 {
             let (x, y) = r.on_head(0.0, 0.0, 0.0);
             *c = spun(c, a, (x.round(), y.round()));
+            c.wear = WearSpot::Hidden;
         }
     }
     pet(

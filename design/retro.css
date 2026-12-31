@@ -354,7 +354,7 @@ dialog::backdrop { background: var(--shade); }
 /* ---------- Play: the coins, the food, the shop and the games ---------- */
 
 /* A picture made of --w × --h squares, each --k big. */
-.drawing { --k: var(--p2, 2px); flex: none; display: block; width: calc(var(--w) * var(--k)); height: calc(var(--h) * var(--k)); image-rendering: pixelated; }
+.drawing { --k: var(--p2, 2px); flex: none; display: block; width: calc(var(--w) * var(--k)); aspect-ratio: var(--w) / var(--h); height: auto; image-rendering: pixelated; }
 .coins, .price { display: inline-flex; align-items: center; gap: 6px; }
 .coins > .num { font: 400 24px/1 var(--title); }
 /* On the wall of the pet, over the picture of the place. */
@@ -388,13 +388,15 @@ dialog::backdrop { background: var(--shade); }
 .game > .col > p[role="status"] { min-height: 24px; }
 
 .board, .sudoku { --p: var(--p2, 2px); display: grid; width: min(100%, 440px, max(264px, 100vh - 332px)); aspect-ratio: 1; padding: calc(2 * var(--p)); background: var(--ink); }
-.board { grid-template: repeat(8, minmax(0, 1fr)) / repeat(8, minmax(0, 1fr)); }
+.board { container-type: inline-size; grid-template: repeat(8, minmax(0, 1fr)) / repeat(8, minmax(0, 1fr)); }
 .sq { --fill: #f3ddb3; position: relative; display: grid; place-items: center; min-width: 0; padding: 0; border: 0; background: var(--fill); cursor: default; }
 .sq.dark { --fill: #b98357; }
 .sq.last { background: color-mix(in srgb, var(--fill), #ffd34d 45%); }
 .sq:is(.can, .to) { cursor: pointer; }
 .sq.here { background: #ffd34d; }
-.sq > .drawing { width: 84%; height: auto; }
+/* Whole squares on the board, stepping down from 3x to 2x on smaller boards. */
+.sq > .drawing { --k: var(--p3, 3px); max-width: 100%; }
+@container (max-width: 351px) { .sq > .drawing { --k: var(--p2, 2px); } }
 [dir="rtl"] .game .btn > .i { transform: scaleX(-1); }
 /* Where the chosen piece can go: a small square, or a frame around what it takes. */
 .sq.to::after { content: ""; position: absolute; inset: 36%; background: #2f7d5b; }
