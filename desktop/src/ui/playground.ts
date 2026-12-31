@@ -21,6 +21,7 @@ const host: PlayHost = {
   once: (clip) => player.play(currentPet(), clip, { back: true }),
   place: () => `background-image:url(art/place-${resolvedTheme()}.png)`,
   busy: () => running() !== null,
+  shown: () => app.view === 'play' && !app.compact,
   draw,
   thanks: () => pickLine(lang(), currentPet().voice, 'feed', { task: '' }),
   async shop(deed) {

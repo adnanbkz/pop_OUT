@@ -10,6 +10,8 @@ export interface Rules<Game, Move> {
   moves: (game: Game) => Move[];
   /** Captures and promotions only, used when looking past the main depth. */
   loudMoves?: (game: Game) => Move[];
+  /** True when the side to move is in check and cannot stand pat. */
+  urgent?: (game: Game) => boolean;
   play: (game: Game, move: Move) => Game;
   /** How good it is for the side that has to move. */
   score: (game: Game) => number;
@@ -40,7 +42,7 @@ export function think<Game, Move>(rules: Rules<Game, Move>, game: Game, depth: n
     if (seen >= limit) return rules.score(from);
     seen++;
     if (left <= -4 || seen >= limit) return rules.score(from);
-    if (left <= 0) {
+    if (left <= 0 && !rules.urgent?.(from)) {
       const now = rules.score(from);
       if (now >= high) return now;
       low = Math.max(low, now);

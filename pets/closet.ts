@@ -66,7 +66,7 @@ export class Closet {
     }
     let listeners = this.waiting.get(key);
     if (!listeners) {
-      listeners = new Set();
+      listeners = new Set([then]);
       this.waiting.set(key, listeners);
       void this.of(pet, outfit).then(() => {
         const pending = this.waiting.get(key);
@@ -74,8 +74,9 @@ export class Closet {
         if (!this.ready.has(key) || !pending) return;
         for (const fn of pending) fn();
       });
+    } else {
+      listeners.add(then);
     }
-    listeners.add(then);
     return this.last.get(pet.sheet.url) ?? pet;
   }
 
@@ -90,7 +91,10 @@ export class Closet {
   }
 
   private async put(pet: Pet, outfit: Outfit): Promise<Pet> {
-    const [heads, blob] = await Promise.all([this.getHeads(), this.readPicture(pet.sheet.url)]);
+    const [heads, blob] = await Promise.all([
+      this.getHeads(),
+      Promise.resolve().then(() => this.readPicture(pet.sheet.url)),
+    ]);
     const picture = await createImageBitmap(blob);
     try {
       return await dress(pet, outfit, heads, picture);

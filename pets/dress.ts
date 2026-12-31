@@ -49,9 +49,9 @@ export function worn(outfit: Outfit, [rx, ry, gap]: Heads[string], head: Head): 
     let y: number;
     if (slot === 'head') {
       // Let the tip clip at y < 0 instead of pushing the hat down onto the face, and keep its
-      // bottom above visible eyes (eyes sit roughly 2 px above and below head.eyes.y).
+      // bottom above visible eyes (eyes reach up to 3 px above head.eyes.y when wide or rounded).
       y = Math.round(head.y - ry) + 2 - (wear.sits ?? art.length);
-      if (head.eyes.y >= 0 && head.eyes.y < CELL) y = Math.min(y, head.eyes.y - 2 - art.length);
+      if (head.eyes.y >= 0 && head.eyes.y < MISSING) y = Math.min(y, head.eyes.y - 3 - art.length);
     } else if (slot === 'face') {
       if (head.eyes.x < 0 || head.eyes.y < 0 || head.eyes.x >= CELL || head.eyes.y >= CELL) return [];
       art = glasses(art, gap);
@@ -60,7 +60,7 @@ export function worn(outfit: Outfit, [rx, ry, gap]: Heads[string], head: Head): 
       if (wear.repeats !== undefined) art = around(art, wear.repeats, Math.round(rx * 1.7));
       // Pets that are all head have no neck: there it goes under the mouth.
       const below = Math.round(head.y + ry * 0.72);
-      y = head.eyes.y >= 0 && head.eyes.y < CELL ? Math.min(below, head.eyes.y + 9) : below;
+      y = head.eyes.y >= 0 && head.eyes.y < MISSING ? Math.min(below, head.eyes.y + 9) : below;
     }
     const x = (slot === 'face' ? head.eyes.x : head.x) - Math.round(art[0].length / 2);
     return squares(art).map(([dx, dy, color]): [number, number, string] => [x + dx, y + dy, color]);

@@ -127,7 +127,19 @@ test('chess: restarting, leaving or starting a session cancels the pet timer', a
   await page.pass(1000);
   assert.ok(page.text('.game').includes('Your turn'), 'pet resumes once back on the board');
 
+  // Move e2-e4, switch to another tab (without starting a session) before 450 ms: pet must not move off screen.
+  await page.click('new-game');
+  await page.click('sq:52');
+  await page.click('sq:36');
+  await page.click('tab:home');
+  await page.pass(1000);
+  await page.click('tab:play');
+  assert.ok(page.text('.game').includes('thinking'), 'pet did not move while on another tab');
+  await page.pass(1000);
+  assert.ok(page.text('.game').includes('Your turn'));
+
   // Move d2-d4, switch away and start a session before 450 ms: pet must not move during the session.
+  await page.click('new-game');
   await page.click('sq:51');
   await page.click('sq:35');
   await page.click('tab:home');
@@ -139,7 +151,7 @@ test('chess: restarting, leaving or starting a session cancels the pet timer', a
   assert.ok(page.text('.game').includes('Your turn'));
 });
 
-test('chess: the pet does not move after a draw with legal moves left', async (t) => {
+test('chess and checkers: the pet does not move after a draw with legal moves left', async (t) => {
   const page = await openPage(t, { now: NOW, state: state() });
   await page.click('tab:play');
   await page.click('What to do:games');
@@ -154,6 +166,21 @@ test('chess: the pet does not move after a draw with legal moves left', async (t
   const atDraw = page.findAll('.sq').map((sq) => sq.attributes['aria-label']).join();
   await page.pass(1000);
   assert.equal(page.findAll('.sq').map((sq) => sq.attributes['aria-label']).join(), atDraw);
+  assert.ok(page.text('.game').includes('A draw'));
+
+  // Checkers: quiet hits 40 on a king move while Black still has legal king moves.
+  await page.click('games');
+  const quietBoard: checkers.Checkers['board'] = Array(64).fill(null);
+  quietBoard[42] = 'W';
+  quietBoard[21] = 'B';
+  games.startCheckers({ board: quietBoard, turn: 'w', quiet: 39 });
+  await page.click('game:checkers');
+  await page.click('sq:42');
+  await page.click('sq:35');
+  assert.ok(page.text('.game').includes('A draw'));
+  const atCheckersDraw = page.findAll('.sq').map((sq) => sq.attributes['aria-label']).join();
+  await page.pass(1000);
+  assert.equal(page.findAll('.sq').map((sq) => sq.attributes['aria-label']).join(), atCheckersDraw);
   assert.ok(page.text('.game').includes('A draw'));
 });
 
@@ -170,6 +197,8 @@ test('sudoku: modifier shortcuts do not overwrite cells and Arabic zero erases',
   press({ key: '1', ctrlKey: true });
   assert.equal(page.find(`[data-k="${key}"]`)!.textContent, '');
   press({ key: '2', metaKey: true });
+  assert.equal(page.find(`[data-k="${key}"]`)!.textContent, '');
+  press({ key: '3', altKey: true });
   assert.equal(page.find(`[data-k="${key}"]`)!.textContent, '');
 
   press({ key: '5' });
@@ -203,6 +232,12 @@ test('boards: labels, aria-invalid, pet move announcement and roving tabindex', 
   assert.equal(cells().filter((c) => c.tabIndex === 0).length, 1);
   page.find('.sudoku')!.onkeydown({ target: page.find(`[data-k="${editable.dataset.k}"]`), preventDefault() {}, key: clash });
   assert.equal(page.find(`[data-k="${editable.dataset.k}"]`)!.attributes['aria-invalid'], 'true');
+  const at = Number(editable.dataset.at);
+  const dir = at % 9 < 8 ? 1 : -1;
+  page.find('.sudoku')!.onkeydown({ target: page.find(`[data-k="cell:${at}"]`), preventDefault() {}, key: dir > 0 ? 'ArrowRight' : 'ArrowLeft' });
+  assert.ok(page.find(`[data-k="cell:${at + dir}"]`)!.classList.contains('here'));
+  assert.equal(page.find(`[data-k="cell:${at + dir}"]`)!.tabIndex, 0);
+  assert.equal(page.find(`[data-k="cell:${at}"]`)!.tabIndex, -1);
 
   // Chess: board aria-label, destination and last move labels, roving tabindex and pet move status.
   await page.click('games');
@@ -221,6 +256,10 @@ test('boards: labels, aria-invalid, pet move announcement and roving tabindex', 
   const status = page.find('.game')!.querySelector('[role="status"]')!.textContent;
   assert.match(status, /Pip moved [a-h][1-8] to [a-h][1-8]\./);
   assert.ok(squares().some((sq) => sq.attributes['aria-label'].includes('last move')));
+
+  await page.click('games');
+  await page.click('game:checkers');
+  assert.equal(page.find('.board')!.attributes['aria-label'], 'Checkers');
 });
 
 test('checkers: multi-jump picks the route step by step and a king loop can be deselected', async (t) => {
@@ -279,6 +318,9 @@ test('chess: pawn promotion lets the player choose a knight instead of a queen',
   await page.click('sq:4');
   assert.ok(page.find('[data-k="promote:q"]'));
   assert.ok(page.find('[data-k="promote:n"]'));
+  page.find('[data-k="promote:q"]')!.parent!.onkeydown({ key: 'Escape' });
+  assert.equal(page.find('[data-k="promote:q"]'), null);
+  await page.click('sq:4');
   await page.click('promote:n');
   assert.ok(page.find('[data-k="sq:4"]')!.attributes['aria-label'].startsWith('e8: Knight, yours'));
   assert.equal(page.find('[data-k="promote:n"]'), null);

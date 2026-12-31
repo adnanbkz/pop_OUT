@@ -24,6 +24,9 @@ test('chess: it sees mate in one, and a king with no moves is a draw', () => {
   assert.equal(chess.endOf(ladder), null);
   const back = chess.chessFrom('r5k1/8/8/8/8/8/5PPP/6K1 b - -');
   for (const level of [2, 3]) assert.equal(chess.endOf(chess.play(back, chess.answer(back, level)!)), 'mate', `level ${level}`);
+  // Mate in one at level 1 even when the mating side is down material (cannot stand pat in check).
+  const under = chess.chessFrom('QR6/7k/8/8/8/8/3r1PPP/6K1 b - -');
+  assert.equal(chess.endOf(chess.play(under, chess.answer(under, 1, () => 0)!)), 'mate', 'level 1 mate while down material');
   assert.equal(chess.endOf(chess.chessFrom('7k/5Q2/6K1/8/8/8/8/8 b - -')), 'draw');
   assert.equal(chess.endOf(chess.chessFrom('7k/8/6K1/8/8/8/8/8 b - -')), 'draw', 'only the kings');
 });
@@ -52,6 +55,18 @@ test('chess: hard search stays within the node budget on a busy middlegame', () 
   const quick = think(counted, kiwipete, 3, () => 0, 200);
   assert.ok(quick && chess.moves(kiwipete).some((m) => JSON.stringify(m) === JSON.stringify(quick)));
   assert.ok(nodes <= 200, `visited ${nodes} nodes (limit 200)`);
+
+  let checkerNodes = 0;
+  const countedCheckers = {
+    ...checkers.RULES,
+    play: (g: checkers.Checkers, m: checkers.Move) => {
+      checkerNodes++;
+      return checkers.RULES.play(g, m);
+    },
+  };
+  const checkerMove = think(countedCheckers, checkers.newCheckers(), 5, () => 0, 300);
+  assert.ok(checkerMove && checkers.moves(checkers.newCheckers()).some((m) => JSON.stringify(m) === JSON.stringify(checkerMove)));
+  assert.ok(checkerNodes <= 300, `checkers visited ${checkerNodes} nodes (limit 300)`);
 });
 
 test('chess: threefold repetition ignores en passant when no pawn can legally take', () => {

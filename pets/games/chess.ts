@@ -205,6 +205,7 @@ const loudMoves = (game: Chess): Move[] => reach(game).filter((move) => loud(gam
 export const RULES: Rules<Chess, Move> = {
   moves,
   loudMoves,
+  urgent: (game) => inCheck(game, game.turn),
   play: put,
   score,
   loud,

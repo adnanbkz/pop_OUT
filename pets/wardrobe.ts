@@ -127,7 +127,8 @@ export function around(art: readonly string[], column: number | readonly [number
     return art.map((row) => row.slice(0, column) + (row[column] ?? ' ').repeat(more) + row.slice(column));
   }
   const [left, right] = column;
-  const before = Math.floor(more / 2);
+  // Round the left side up so it matches Math.round(wide / 2) in dress.ts for odd widths too.
+  const before = Math.ceil(more / 2);
   const after = more - before;
   return art.map(
     (row) =>

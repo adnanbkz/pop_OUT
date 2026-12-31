@@ -26,6 +26,8 @@ export interface PlayHost {
   shop: (deed: Deed) => Promise<boolean>;
   /** There is a session: it is not the moment to play. */
   busy: () => boolean;
+  /** Whether the Play page is still open on screen. */
+  shown?: () => boolean;
   draw: () => void;
 }
 

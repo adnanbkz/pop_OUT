@@ -243,13 +243,13 @@ function applyMove<Game, Move extends Step>(table: Table<Game, Move>, move: Move
 }
 
 function scheduleReply<Game, Move extends Step>(host: PlayHost, table: Table<Game, Move>, current: () => boolean): void {
-  if (table.thinking || host.busy() || table.endOf(table.game) !== null) return;
+  if (table.thinking || host.busy() || host.shown?.() === false || table.endOf(table.game) !== null) return;
   table.thinking = true;
   // A moment, so that the person sees their own move first.
   table.timer = setTimeout(() => {
     table.timer = undefined;
     table.thinking = false;
-    if (!current() || host.busy() || table.endOf(table.game) !== null) return;
+    if (!current() || host.busy() || host.shown?.() === false || table.endOf(table.game) !== null) return;
     const move = table.answer(table.game, LEVELS.indexOf(level) + 1);
     if (move) applyMove(table, move, true);
     host.draw();
@@ -291,6 +291,9 @@ function board<Game extends { turn: string }, Move extends Step>(
         scheduleReply(host, table, current);
       } else if (left.length > 1 && pathOf(left[0]).length === nextHops.length) {
         table.promote = left;
+        host.draw();
+        document.querySelector<HTMLElement>('[data-k="promote:q"]')?.focus();
+        return;
       } else if (left.length > 0) {
         table.hops = nextHops;
       }
@@ -397,14 +400,17 @@ function chessView(host: PlayHost): HTMLElement {
         if (e.key !== 'Escape') return;
         table.promote = null;
         host.draw();
+        document.querySelector<HTMLElement>(`[data-k="sq:${table.focus ?? 0}"]`)?.focus();
       },
     },
     PROMOTE.map((kind) => {
       const move = table.promote?.find((m) => m.into === kind);
       return move && button('tiny', tr(`piece_${kind}`), () => {
+        table.focus = move.to;
         applyMove(table, move, false);
         scheduleReply(host, table, isCurrent);
         host.draw();
+        document.querySelector<HTMLElement>(`[data-k="sq:${move.to}"]`)?.focus();
       }, { 'data-k': `promote:${kind}` });
     }),
   );
