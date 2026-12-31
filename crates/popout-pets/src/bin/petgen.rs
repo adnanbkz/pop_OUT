@@ -141,22 +141,25 @@ fn grown(catalog_path: &str) -> Res<Files> {
 
 /// Where the head and the eyes of every pet are in every frame, so that the apps can dress them.
 /// Four characters a frame (x and y of the head, x and y between the eyes), clip after clip in the
-/// order of the rows. See pets/dress.ts, which reads it.
+/// order of the rows. `____` marks a hidden or upside-down head. See pets/dress.ts, which reads it.
 fn heads() -> Vec<u8> {
     const DIGITS: &[u8; 64] = b"0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_";
     let digit = |v: f32| char::from(DIGITS[v.round().clamp(0.0, 62.0) as usize]);
     let line = |pet: &Pet| {
         let clips = pet.clips();
-        let still = evolve::head(pet, &clips[0].frames[0].0);
+        let still = evolve::head(pet, &clips[0].frames[0].0)
+            .expect("every pet must have a visible head in idle");
         let gap = still.eyes.map_or(0.0, |e| e.2);
         let frames: String = clips
             .iter()
             .flat_map(|clip| &clip.frames)
-            .flat_map(|(pose, _)| {
-                let s = evolve::head(pet, pose);
-                // The last digit is for the eyes of a pet that does not say where they are.
-                let eyes = s.eyes.map_or(['_', '_'], |e| [digit(e.0), digit(e.1)]);
-                [digit(s.x), digit(s.y), eyes[0], eyes[1]]
+            .flat_map(|(pose, _)| match evolve::head(pet, pose) {
+                Some(s) => {
+                    // The last digit is for the eyes of a pet that does not say where they are.
+                    let eyes = s.eyes.map_or(['_', '_'], |e| [digit(e.0), digit(e.1)]);
+                    [digit(s.x), digit(s.y), eyes[0], eyes[1]]
+                }
+                None => ['_', '_', '_', '_'],
             })
             .collect();
         format!(

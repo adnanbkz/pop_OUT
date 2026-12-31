@@ -48,16 +48,21 @@ function jumps(board: Checkers['board'], man: Man, from: number, at: number, pat
   return found.length || !path.length ? found : [{ from, to: at, path, takes }];
 }
 
-export function moves({ board, turn }: Checkers): Move[] {
-  const mine = board.flatMap((man, at): Array<[Man, number]> => (man && sideOf(man) === turn ? [[man, at]] : []));
-  const taking = mine.flatMap(([man, at]) => jumps(board, man, at, at, [], []));
+const captures = ({ board, turn }: Checkers): Move[] =>
+  board.flatMap((man, at) => (man && sideOf(man) === turn ? jumps(board, man, at, at, [], []) : []));
+
+export function moves(game: Checkers): Move[] {
+  const taking = captures(game);
   if (taking.length) return taking;
-  return mine.flatMap(([man, from]) =>
-    waysOf(man).flatMap(([r, c]): Move[] => {
-      const [row, column] = [rowOf(from) + r, columnOf(from) + c];
-      const to = square(row, column);
-      return inside(row, column) && !board[to] ? [{ from, to, path: [to], takes: [] }] : [];
-    }),
+  const { board, turn } = game;
+  return board.flatMap((man, from) =>
+    man && sideOf(man) === turn
+      ? waysOf(man).flatMap(([r, c]): Move[] => {
+          const [row, column] = [rowOf(from) + r, columnOf(from) + c];
+          const to = square(row, column);
+          return inside(row, column) && !board[to] ? [{ from, to, path: [to], takes: [] }] : [];
+        })
+      : [],
   );
 }
 
@@ -83,6 +88,6 @@ function score({ board, turn }: Checkers): number {
   }, 0);
 }
 
-const RULES: Rules<Checkers, Move> = { moves, play, score, loud: (_, move) => move.takes.length > 0, stuck: () => -100_000 };
+export const RULES: Rules<Checkers, Move> = { moves, loudMoves: captures, play, score, loud: (_, move) => move.takes.length > 0, stuck: () => -100_000 };
 
 export const answer = (game: Checkers, level: number, rand?: () => number): Move | null => think(RULES, game, level * 2 - 1, rand);

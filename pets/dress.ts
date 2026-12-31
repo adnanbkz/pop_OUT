@@ -2,6 +2,8 @@
 // whatever shows a pet shows it dressed without knowing: the window, the pet on the desktop, a web page.
 //
 // Where the head and the eyes are in each drawing comes from pets/wardrobe/heads.json, which petgen writes.
+// Form 3 sprites have a baked-in crown or halo at the top of the head; hats stay anchored to the head
+// (so tall pets keep their hat inside the frame), so narrow hats may show its tips beside them.
 import type { Pet, Sheet } from './player.ts';
 import { around, glasses, SLOTS, squares, wearOf, type Slot, type WearId } from './wardrobe.ts';
 
@@ -12,6 +14,8 @@ export type Heads = Record<string, [rx: number, ry: number, gap: number, frames:
 
 const CELL = 48;
 const DIGITS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_';
+/** The last digit (`_`) marks a missing coordinate: a hidden head or eyes. */
+const MISSING = DIGITS.length - 1;
 
 export interface Head {
   x: number;
@@ -36,20 +40,27 @@ export function headsOf(pet: Pet, frames: string): Head[][] {
 
 /** The squares of what a pet wears in one drawing, from the corner of that drawing. The last ones go on top. */
 export function worn(outfit: Outfit, [rx, ry, gap]: Heads[string], head: Head): Array<[number, number, string]> {
+  if (head.x < 0 || head.y < 0 || head.x >= CELL || head.y >= MISSING) return [];
   // The hat goes last: its edge covers the glasses, as it should.
   return (['neck', 'face', 'head'] as const).flatMap((slot) => {
     const wear = wearOf(outfit[slot]);
     if (!wear) return [];
     let { art } = wear;
     let y: number;
-    if (slot === 'head') y = Math.max(0, Math.round(head.y - ry) + 2 - (wear.sits ?? art.length));
-    else if (slot === 'face') {
+    if (slot === 'head') {
+      // Let the tip clip at y < 0 instead of pushing the hat down onto the face, and keep its
+      // bottom above visible eyes (eyes reach up to 3 px above head.eyes.y when wide or rounded).
+      y = Math.round(head.y - ry) + 2 - (wear.sits ?? art.length);
+      if (head.eyes.y >= 0 && head.eyes.y < MISSING) y = Math.min(y, head.eyes.y - 3 - art.length);
+    } else if (slot === 'face') {
+      if (head.eyes.x < 0 || head.eyes.y < 0 || head.eyes.x >= CELL || head.eyes.y >= CELL) return [];
       art = glasses(art, gap);
       y = head.eyes.y - Math.ceil(art.length / 2);
     } else {
       if (wear.repeats !== undefined) art = around(art, wear.repeats, Math.round(rx * 1.7));
       // Pets that are all head have no neck: there it goes under the mouth.
-      y = Math.min(Math.round(head.y + ry * 0.72), head.eyes.y + 9);
+      const below = Math.round(head.y + ry * 0.72);
+      y = head.eyes.y >= 0 && head.eyes.y < MISSING ? Math.min(below, head.eyes.y + 9) : below;
     }
     const x = (slot === 'face' ? head.eyes.x : head.x) - Math.round(art[0].length / 2);
     return squares(art).map(([dx, dy, color]): [number, number, string] => [x + dx, y + dy, color]);
@@ -69,8 +80,11 @@ export async function dress(pet: Pet, outfit: Outfit, heads: Heads, picture: Ima
   const ctx = canvas.getContext('2d', { willReadFrequently: true }) as OffscreenCanvasRenderingContext2D;
   ctx.drawImage(picture, 0, 0);
   const { data } = ctx.getImageData(0, 0, picture.width, picture.height);
+  const peek = pet.clips.peek?.row;
   headsOf(pet, own[3]).forEach((drawings, row) =>
     drawings.forEach((head, column) => {
+      // Outside peek, a head below the frame means the pet has dived or hidden.
+      if (head.x < 0 || head.y < 0 || head.x >= CELL || head.y >= MISSING || (head.y >= CELL && row !== peek)) return;
       const [left, top] = [column * CELL, row * CELL];
       // A pet that peeks over an edge is cut there, and so is what it wears.
       const floor = lowest(data, picture.width, left, top);

@@ -6,7 +6,7 @@ import { COIN, FOODS, pictureOf, WEARS } from '../../../pets/wardrobe.ts';
 import type { PlayKey } from '../shared/i18n/play.ts';
 import { chips, h, icon, show } from './dom.ts';
 import { coins, drawing } from './drawing.ts';
-import { drawGames } from './games.ts';
+import { drawGames, stopGames } from './games.ts';
 
 export interface PlayHost {
   tr: (key: PlayKey, vars?: Record<string, string | number>) => string;
@@ -26,6 +26,8 @@ export interface PlayHost {
   shop: (deed: Deed) => Promise<boolean>;
   /** There is a session: it is not the moment to play. */
   busy: () => boolean;
+  /** Whether the Play page is still open on screen. */
+  shown?: () => boolean;
   draw: () => void;
 }
 
@@ -34,6 +36,7 @@ let section: PlaySection = 'food';
 /** What the pet has just said, until something else is done. */
 let said = '';
 export function openSection(next: PlaySection): void {
+  if (next !== 'games') stopGames();
   section = next;
   said = '';
 }

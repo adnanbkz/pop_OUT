@@ -17,8 +17,8 @@ interface Wear {
   art: string[];
   /** A hat: its row that lies on the top of the head. */
   sits?: number;
-  /** A scarf: its column that is repeated until it goes around. */
-  repeats?: number;
+  /** A scarf or collar: the column (or two, left and right) repeated until it goes around. */
+  repeats?: number | readonly [number, number];
 }
 
 const WEAR = {
@@ -69,7 +69,7 @@ const WEAR = {
     art: [' ########## ', '#gggggggggg#', '#gGgggGgggG#', ' ########## ', '      #gg#  ', '      #GG#  ', '      #gg#  ', '      #ww#  ', '       ##   '],
   },
   bell: {
-    slot: 'neck', price: 100, repeats: 2,
+    slot: 'neck', price: 100, repeats: [2, 11],
     art: [' ############ ', '#bbbbbbbbbbbb#', ' ############ ', '     #yy#     ', '    #ywyy#    ', '    #yyyY#    ', '    ##kk##    ', '     ####     '],
   },
   medal: {
@@ -121,9 +121,23 @@ export function glasses(lens: readonly string[], gap: number): string[] {
 }
 
 /** What goes around something, as long as it has to be. */
-export function around(art: readonly string[], column: number, wide: number): string[] {
+export function around(art: readonly string[], column: number | readonly [number, number], wide: number): string[] {
   const more = Math.max(0, wide - art[0].length);
-  return art.map((row) => row.slice(0, column) + (row[column] ?? ' ').repeat(more) + row.slice(column));
+  if (typeof column === 'number') {
+    return art.map((row) => row.slice(0, column) + (row[column] ?? ' ').repeat(more) + row.slice(column));
+  }
+  const [left, right] = column;
+  // Round the left side up so it matches Math.round(wide / 2) in dress.ts for odd widths too.
+  const before = Math.ceil(more / 2);
+  const after = more - before;
+  return art.map(
+    (row) =>
+      row.slice(0, left) +
+      (row[left] ?? ' ').repeat(before) +
+      row.slice(left, right) +
+      (row[right] ?? ' ').repeat(after) +
+      row.slice(right),
+  );
 }
 
 /** The picture of something in the shop. */

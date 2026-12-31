@@ -1,6 +1,6 @@
 //! Sea pets, dinosaurs, dragons and everything that coils.
 
-use crate::canvas::{ink::*, Canvas, Edge, Spot, Tones, CELL, GROUND, MID};
+use crate::canvas::{ink::*, Canvas, Edge, Spot, Tones, WearSpot, CELL, GROUND, MID};
 use crate::critter::{part, Critter, Ears, Face, Nose, Part, Rig, FACE};
 use crate::fx::{put, Job, Snack};
 use crate::math::{cos, sin, wave};
@@ -55,6 +55,11 @@ impl Model for Cast {
             eyes: s.eyes.map(|(x, y, gap)| (CELL as f32 - x, y, gap)),
             ..s
         });
+        m.wear = match c.wear {
+            WearSpot::Same => WearSpot::Same,
+            WearSpot::Hidden => WearSpot::Hidden,
+            WearSpot::At(s) => WearSpot::At(s.mirrored()),
+        };
         m
     }
 }
@@ -2675,6 +2680,7 @@ fn asomo() -> Pet {
         let y = if r.pose.hang { y } else { y.max(GROUND) };
         if i.is_some_and(|i| HIDE[i].1 > 30.0) {
             *c = Canvas::new();
+            c.wear = WearSpot::Hidden;
         }
         let rim = (y - 4.0) as i32;
         c.cut_below(rim);
@@ -2877,6 +2883,7 @@ fn tomo() -> Pet {
         let gone = i.is_some_and(|i| PAGE[i].1 > 30.0);
         if gone {
             *c = Canvas::new();
+            c.wear = WearSpot::Hidden;
         }
         let (x, y) = r.at(0.0, 0.0);
         let y = if p.hang { y } else { y.max(GROUND) };

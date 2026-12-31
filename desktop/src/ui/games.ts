@@ -5,7 +5,7 @@ import * as chess from '../../../pets/games/chess.ts';
 import { columnOf, rowOf } from '../../../pets/games/board.ts';
 import { answersOf, find, newRound, POINTS, QUESTIONS, type Answer, type Theme } from '../../../pets/games/rare.ts';
 import { clashes, isSolved, newSudoku, type Level, type Sudoku } from '../../../pets/games/sudoku.ts';
-import { button, chips, h, icon } from './dom.ts';
+import { button, chips, h, icon, typedNumber } from './dom.ts';
 import { drawing } from './drawing.ts';
 import { MAN, PIECES, THUMBS } from './pieces.ts';
 import type { PlayHost } from './play.ts';
@@ -20,10 +20,14 @@ let level: Level = 'easy';
 export function drawGames(host: PlayHost): HTMLElement {
   const { tr } = host;
   // A game that was open is still there when the session ends.
-  if (host.busy()) return h('p.play-wait', { role: 'status' }, icon('clock'), tr('playWait'));
+  if (host.busy()) {
+    stopGames();
+    return h('p.play-wait', { role: 'status' }, icon('clock'), tr('playWait'));
+  }
   if (!open) return menu(host);
   const views = { sudoku: sudokuView, checkers: checkersView, chess: chessView, rare: rareView };
   const back = () => {
+    stopGames();
     open = null;
     host.draw();
   };
@@ -81,16 +85,22 @@ function choices(host: PlayHost, start: () => void): HTMLElement {
   );
 }
 
-/** The arrows go from square to square. `side` is how many there are in a row. */
-function arrows(side: number, key: (at: number) => string) {
+/** The arrows go from square to square, moving the single tab stop with the focus. */
+function arrows(side: number, key: (at: number) => string, moved?: (to: number) => void) {
   return (e: KeyboardEvent) => {
     const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -side, ArrowDown: side }[e.key];
-    const at = Number((e.target as HTMLElement).dataset.at);
+    const from = e.target as HTMLElement;
+    const at = Number(from.dataset.at);
     if (!step || Number.isNaN(at)) return;
     e.preventDefault();
     const to = at + step;
     if (to < 0 || to >= side * side || (Math.abs(step) === 1 && Math.floor(to / side) !== Math.floor(at / side))) return;
-    document.querySelector<HTMLElement>(`[data-k="${key(to)}"]`)?.focus();
+    const next = document.querySelector<HTMLElement>(`[data-k="${key(to)}"]`);
+    if (!next) return;
+    from.tabIndex = -1;
+    next.tabIndex = 0;
+    next.focus();
+    moved?.(to);
   };
 }
 
@@ -115,14 +125,22 @@ function sudokuView(host: PlayHost): HTMLElement {
     if (isSolved(game.grid)) host.once('celebrate');
     host.draw();
   };
-  const move = arrows(9, (at) => `cell:${at}`);
+  const focusCell = (at: number) => {
+    if (game.at === at) return;
+    game.at = at;
+    host.draw();
+  };
+  const move = arrows(9, (at) => `cell:${at}`, focusCell);
   const typed = (e: KeyboardEvent) => {
-    const n = Number(e.key.normalize('NFKC').replace(/[\u0660-\u0669]/, (c) => String(c.charCodeAt(0) & 15)));
-    if (e.key === 'Backspace' || e.key === 'Delete' || e.key === '0') write(0);
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === 'Backspace' || e.key === 'Delete') return write(0);
+    const n = e.key.length === 1 && e.key.trim() ? typedNumber(e.key) : NaN;
+    if (n === 0) write(0);
     else if (n >= 1 && n <= 9) write(n);
     else move(e);
   };
   const same = game.at === null ? 0 : game.grid[game.at];
+  const tabAt = game.at ?? 0;
   return h(
     'div.col',
     {},
@@ -130,20 +148,23 @@ function sudokuView(host: PlayHost): HTMLElement {
     h(
       'div.sudoku',
       { dir: 'ltr', role: 'group', 'aria-label': tr('game_sudoku'), onkeydown: typed },
-      game.grid.map((n, at) =>
-        h(
+      game.grid.map((n, at) => {
+        const base = `${Math.floor(at / 9) + 1}, ${(at % 9) + 1}: ${n || tr('playEmpty')}`;
+        return h(
           'button.cell',
           {
             className: ['cell', game.start[at] && 'given', wrong.has(at) && 'wrong', at === game.at && 'here', n > 0 && n === same && 'same'].filter(Boolean).join(' '),
             'data-k': `cell:${at}`,
             'data-at': at,
-            'aria-label': `${Math.floor(at / 9) + 1}, ${(at % 9) + 1}: ${n || tr('playEmpty')}`,
+            tabIndex: at === tabAt ? 0 : -1,
+            'aria-label': game.start[at] ? `${base}, ${tr('playGiven')}` : base,
+            'aria-invalid': wrong.has(at) ? 'true' : null,
             onclick: () => ((game.at = at), host.draw()),
-            onfocus: () => (game.at = at),
+            onfocus: () => focusCell(at),
           },
           n ? String(n) : '',
-        ),
-      ),
+        );
+      }),
     ),
     solved
       ? h('p', { role: 'status' }, h('b', {}, tr('playSolved')))
@@ -166,67 +187,146 @@ interface Shown {
   art: HTMLElement | null;
 }
 
+type Step = { from: number; to: number; path?: number[] };
+
 /** What a board needs from a game: both are played the same way, choosing a piece and then where it goes. */
-interface Table<Game, Move> {
+interface Table<Game, Move extends Step> {
   game: Game;
   chosen: number | null;
+  /** Landing squares already chosen in a checkers multi-jump. */
+  hops: number[];
+  /** Promotion choices waiting for the player in chess. */
+  promote: Move[] | null;
+  /** Square that holds the single tab stop in the board. */
+  focus: number | null;
   /** The last move, to see what the pet did. */
   last: number[];
+  /** The pet's last move, to announce it in the status line. */
+  petMove: [number, number] | null;
   thinking: boolean;
-  /** Counts the games: an answer that comes late, for a game that is over, is not for this one. */
+  timer?: ReturnType<typeof setTimeout>;
+  /** Counts the games: cheers once per finished game. */
   round: number;
+  said?: number;
   moves: (game: Game) => Move[];
   play: (game: Game, move: Move) => Game;
   answer: (game: Game, level: number) => Move | null;
+  endOf: (game: Game) => string | null;
 }
 
-type Step = { from: number; to: number };
-
 const LETTERS = 'abcdefgh';
+const sqName = (at: number): string => `${LETTERS[columnOf(at)]}${8 - rowOf(at)}`;
+const pathOf = (move: Step): number[] => move.path ?? [move.to];
 
-function board<Game extends { turn: string }, Move extends Step>(host: PlayHost, table: Table<Game, Move>, over: boolean, look: (at: number) => Shown, best: (moves: Move[]) => Move): HTMLElement {
-  const moves = over || table.thinking ? [] : table.moves(table.game);
+function cancelReply(table: { timer?: ReturnType<typeof setTimeout>; thinking: boolean } | null): void {
+  if (!table) return;
+  if (table.timer !== undefined) {
+    clearTimeout(table.timer);
+    table.timer = undefined;
+  }
+  table.thinking = false;
+}
+
+/** Stops any pending pet move when leaving the games or starting a session. */
+export function stopGames(): void {
+  cancelReply(chessTable);
+  cancelReply(checkersTable);
+}
+
+function applyMove<Game, Move extends Step>(table: Table<Game, Move>, move: Move, byPet: boolean): void {
+  table.game = table.play(table.game, move);
+  table.last = [move.from, move.to];
+  table.petMove = byPet ? [move.from, move.to] : null;
+  table.chosen = null;
+  table.hops = [];
+  table.promote = null;
+}
+
+function scheduleReply<Game, Move extends Step>(host: PlayHost, table: Table<Game, Move>, current: () => boolean): void {
+  if (table.thinking || host.busy() || host.shown?.() === false || table.endOf(table.game) !== null) return;
+  table.thinking = true;
+  // A moment, so that the person sees their own move first.
+  table.timer = setTimeout(() => {
+    table.timer = undefined;
+    table.thinking = false;
+    if (!current() || host.busy() || host.shown?.() === false || table.endOf(table.game) !== null) return;
+    const move = table.answer(table.game, LEVELS.indexOf(level) + 1);
+    if (move) applyMove(table, move, true);
+    host.draw();
+  }, 450);
+}
+
+function board<Game extends { turn: string }, Move extends Step>(
+  host: PlayHost,
+  title: string,
+  table: Table<Game, Move>,
+  over: boolean,
+  current: () => boolean,
+  look: (at: number) => Shown,
+): HTMLElement {
+  const { tr } = host;
+  const moves = over || table.thinking || table.game.turn !== 'w' ? [] : table.moves(table.game);
   const from = new Set(moves.map((m) => m.from));
-  const to = new Set(moves.filter((m) => m.from === table.chosen).map((m) => m.to));
-  const go = (move: Move) => {
-    table.game = table.play(table.game, move);
-    table.last = [move.from, move.to];
-    table.chosen = null;
-  };
-  const reply = () => {
-    const round = table.round;
-    if (!table.moves(table.game).length) return;
-    table.thinking = true;
-    // A moment, so that the person sees their own move first.
-    setTimeout(() => {
-      if (round !== table.round) return;
-      const move = table.answer(table.game, LEVELS.indexOf(level) + 1);
-      table.thinking = false;
-      if (move) go(move);
-      host.draw();
-    }, 450);
-  };
+  const matching = table.chosen === null
+    ? []
+    : moves.filter((m) => m.from === table.chosen && table.hops.every((sq, i) => pathOf(m)[i] === sq));
+  const to = new Set(matching.map((m) => pathOf(m)[table.hops.length]));
+  const here = table.hops.length ? table.hops[table.hops.length - 1] : table.chosen;
+  const tabAt = table.focus ?? moves[0]?.from ?? 0;
   const press = (at: number) => {
+    table.focus = at;
+    if (table.promote) {
+      table.promote = null;
+      table.chosen = from.has(at) ? at : null;
+      table.hops = [];
+      host.draw();
+      return;
+    }
     if (to.has(at)) {
-      go(best(moves.filter((m) => m.from === table.chosen && m.to === at)));
-      reply();
-    } else table.chosen = from.has(at) && at !== table.chosen ? at : null;
+      const step = table.hops.length;
+      const nextHops = [...table.hops, at];
+      const left = matching.filter((m) => pathOf(m)[step] === at);
+      if (left.length === 1 && pathOf(left[0]).length === nextHops.length) {
+        applyMove(table, left[0], false);
+        scheduleReply(host, table, current);
+      } else if (left.length > 1 && pathOf(left[0]).length === nextHops.length) {
+        table.promote = left;
+        host.draw();
+        document.querySelector<HTMLElement>('[data-k="promote:q"]')?.focus();
+        return;
+      } else if (left.length > 0) {
+        table.hops = nextHops;
+      }
+    } else {
+      table.hops = [];
+      table.chosen = from.has(at) && at !== table.chosen ? at : null;
+    }
     host.draw();
   };
   return h(
     'div.board',
-    { dir: 'ltr', role: 'group', onkeydown: arrows(8, (at) => `sq:${at}`) },
+    {
+      dir: 'ltr',
+      role: 'group',
+      'aria-label': title,
+      onkeydown: arrows(8, (at) => `sq:${at}`, (at) => (table.focus = at)),
+    },
     Array.from({ length: 64 }, (_, at) => {
       const { label, art } = look(at);
+      const notes = [label];
+      if (to.has(at)) notes.push(tr('playCanMove'));
+      if (table.last.includes(at)) notes.push(tr('playLastMove'));
       return h(
         'button',
         {
-          className: ['sq', (rowOf(at) + columnOf(at)) % 2 && 'dark', at === table.chosen && 'here', to.has(at) && 'to', table.last.includes(at) && 'last', from.has(at) && 'can'].filter(Boolean).join(' '),
+          className: ['sq', (rowOf(at) + columnOf(at)) % 2 && 'dark', at === here && 'here', to.has(at) && 'to', table.last.includes(at) && 'last', from.has(at) && 'can'].filter(Boolean).join(' '),
           'data-k': `sq:${at}`,
           'data-at': at,
-          'aria-label': `${LETTERS[columnOf(at)]}${8 - rowOf(at)}: ${label}`,
+          tabIndex: at === tabAt ? 0 : -1,
+          'aria-label': `${sqName(at)}: ${notes.join(', ')}`,
           'aria-pressed': at === table.chosen ? true : null,
           onclick: () => press(at),
+          onfocus: () => (table.focus = at),
         },
         art,
       );
@@ -241,10 +341,27 @@ function cheerOnce(host: PlayHost, table: { said?: number; round: number }, over
   host.once('celebrate');
 }
 
-let chessTable: (Table<chess.Chess, chess.Move> & { said?: number }) | null = null;
+const PROMOTE: chess.Kind[] = ['q', 'r', 'b', 'n'];
 
-function startChess(): void {
-  chessTable = { game: chess.newChess(), chosen: null, last: [], thinking: false, round: (chessTable?.round ?? 0) + 1, moves: chess.moves, play: chess.play, answer: chess.answer };
+let chessTable: Table<chess.Chess, chess.Move> | null = null;
+
+export function startChess(game: chess.Chess = chess.newChess()): void {
+  cancelReply(chessTable);
+  chessTable = {
+    game,
+    chosen: null,
+    hops: [],
+    promote: null,
+    focus: null,
+    last: [],
+    petMove: null,
+    thinking: false,
+    round: (chessTable?.round ?? 0) + 1,
+    moves: chess.moves,
+    play: chess.play,
+    answer: chess.answer,
+    endOf: chess.endOf,
+  };
 }
 
 function chessView(host: PlayHost): HTMLElement {
@@ -254,9 +371,15 @@ function chessView(host: PlayHost): HTMLElement {
   const { game } = table;
   const { name } = host.pet();
   const end = chess.endOf(game);
+  const isCurrent = () => table === chessTable;
+  if (end === null && game.turn === 'b') scheduleReply(host, table, isCurrent);
   cheerOnce(host, table, end !== null);
+  const moved = table.petMove && !table.thinking && !table.promote
+    ? `${tr('playMoved', { name, from: sqName(table.petMove[0]), to: sqName(table.petMove[1]) })} `
+    : '';
   const said = end === 'draw' ? tr('playDraw')
     : end === 'mate' ? tr(game.turn === 'b' ? 'playWon' : 'playLost', { name })
+    : table.promote ? tr('playPromote')
     : table.thinking ? tr('playThinking', { name })
     : tr(chess.inCheck(game, 'w') ? 'playCheck' : 'playYourTurn');
   const look = (at: number): Shown => {
@@ -268,18 +391,54 @@ function chessView(host: PlayHost): HTMLElement {
       art: drawing(PIECES[kind], piece[0] === 'w' ? {} : DARK),
     };
   };
-  // A pawn that arrives becomes a queen: nearly always what people want, and one question less.
-  const best = (moves: chess.Move[]) => moves.find((m) => m.into === 'q') ?? moves[0];
-  return h('div.col', {}, choices(host, startChess), h('p', { role: 'status' }, said), board(host, table, end !== null, look, best));
+  const picker = table.promote && h(
+    'div.row.wrap',
+    {
+      role: 'group',
+      'aria-label': tr('playPromote'),
+      onkeydown: (e: KeyboardEvent) => {
+        if (e.key !== 'Escape') return;
+        table.promote = null;
+        host.draw();
+        document.querySelector<HTMLElement>(`[data-k="sq:${table.focus ?? 0}"]`)?.focus();
+      },
+    },
+    PROMOTE.map((kind) => {
+      const move = table.promote?.find((m) => m.into === kind);
+      return move && button('tiny', tr(`piece_${kind}`), () => {
+        table.focus = move.to;
+        applyMove(table, move, false);
+        scheduleReply(host, table, isCurrent);
+        host.draw();
+        document.querySelector<HTMLElement>(`[data-k="sq:${move.to}"]`)?.focus();
+      }, { 'data-k': `promote:${kind}` });
+    }),
+  );
+  return h('div.col', {}, choices(host, () => startChess()), h('p', { role: 'status' }, `${moved}${said}`), picker, board(host, tr('game_chess'), table, end !== null, isCurrent, look));
 }
 
 /** The pieces are drawn light; the pet's change these inks. */
 const DARK = { w: 'V', s: 'k' };
 
-let checkersTable: (Table<checkers.Checkers, checkers.Move> & { said?: number }) | null = null;
+let checkersTable: Table<checkers.Checkers, checkers.Move> | null = null;
 
-function startCheckers(): void {
-  checkersTable = { game: checkers.newCheckers(), chosen: null, last: [], thinking: false, round: (checkersTable?.round ?? 0) + 1, moves: checkers.moves, play: checkers.play, answer: checkers.answer };
+export function startCheckers(game: checkers.Checkers = checkers.newCheckers()): void {
+  cancelReply(checkersTable);
+  checkersTable = {
+    game,
+    chosen: null,
+    hops: [],
+    promote: null,
+    focus: null,
+    last: [],
+    petMove: null,
+    thinking: false,
+    round: (checkersTable?.round ?? 0) + 1,
+    moves: checkers.moves,
+    play: checkers.play,
+    answer: checkers.answer,
+    endOf: checkers.endOf,
+  };
 }
 
 function checkersView(host: PlayHost): HTMLElement {
@@ -289,7 +448,12 @@ function checkersView(host: PlayHost): HTMLElement {
   const { game } = table;
   const { name } = host.pet();
   const end = checkers.endOf(game);
+  const isCurrent = () => table === checkersTable;
+  if (end === null && game.turn === 'b') scheduleReply(host, table, isCurrent);
   cheerOnce(host, table, end !== null);
+  const moved = table.petMove && !table.thinking
+    ? `${tr('playMoved', { name, from: sqName(table.petMove[0]), to: sqName(table.petMove[1]) })} `
+    : '';
   const said = end === 'draw' ? tr('playDraw')
     : end === 'lost' ? tr(game.turn === 'b' ? 'playWon' : 'playLost', { name })
     : table.thinking ? tr('playThinking', { name })
@@ -304,8 +468,7 @@ function checkersView(host: PlayHost): HTMLElement {
       art: drawing(king ? MAN.king : MAN.man, mine ? {} : DARK),
     };
   };
-  const best = (moves: checkers.Move[]) => moves.reduce((a, b) => (b.takes.length > a.takes.length ? b : a));
-  return h('div.col', {}, choices(host, startCheckers), h('p', { role: 'status' }, said), board(host, table, end !== null, look, best));
+  return h('div.col', {}, choices(host, () => startCheckers()), h('p', { role: 'status' }, `${moved}${said}`), board(host, tr('game_checkers'), table, end !== null, isCurrent, look));
 }
 
 // ---------- What nobody says ----------

@@ -1,6 +1,6 @@
 //! Birds, water animals, frogs and turtles.
 
-use crate::canvas::{ink::*, Canvas, Edge, Tones, CELL, GROUND, MID};
+use crate::canvas::{ink::*, Canvas, Edge, Tones, WearSpot, CELL, GROUND, MID};
 use crate::critter::{part, Critter, Ears, Face, Nose, Part, Rig, FACE};
 use crate::fx::{self, put, Job, Snack};
 use crate::math::wave;
@@ -1457,7 +1457,12 @@ fn skerry() -> Pet {
             q.head.0 += 5.0;
         }
         let mut c = k.draw(&q);
-        match (p.fill * 10.0).round() as i32 {
+        let phase = (p.fill * 10.0).round() as i32;
+        if phase == 4 || phase == 5 {
+            // Completely underwater: only the splash is left on screen.
+            c.wear = WearSpot::Hidden;
+        }
+        match phase {
             3 => put(
                 &mut c,
                 8,
@@ -1981,6 +1986,11 @@ fn mirror(c: &Canvas) -> Canvas {
             m.set(last - x, y, c.get(x, y));
         }
     }
+    m.wear = match c.wear {
+        WearSpot::Hidden => WearSpot::Hidden,
+        WearSpot::At(s) => WearSpot::At(s.mirrored()),
+        WearSpot::Same => c.spot.map_or(WearSpot::Same, |s| WearSpot::At(s.mirrored())),
+    };
     m
 }
 
@@ -2062,6 +2072,12 @@ fn quillo() -> Pet {
         let phase = (p.fill * 10.0).round() as i32;
         if phase == 5 || phase == 6 {
             c = mirror(&c);
+            if phase == 6 {
+                // Seen from behind while it spins: keep the hat, hide the glasses.
+                if let WearSpot::At(ref mut s) = c.wear {
+                    s.eyes = None;
+                }
+            }
         }
         if phase == 2 || phase == 3 {
             // Squeak!
@@ -2774,6 +2790,7 @@ fn tortita() -> Pet {
                 m.set(x, mid * 2 - y, c.get(x, y));
             }
         }
+        m.wear = WearSpot::Hidden;
         m
     }
     fn act(k: &Critter, p: &Pose) -> Canvas {
