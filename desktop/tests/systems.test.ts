@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test, { after } from 'node:test';
 import { trayLabels } from '../src/shared/bridge.ts';
+import { cleanState } from '../src/shared/clean.ts';
 import { hotkeyCombo } from '../src/shared/hotkeys.ts';
 import { DICT, LANGUAGES, type Key } from '../src/shared/i18n.ts';
 import { wordsHere, WINDOWS, type PlatformInfo } from '../src/shared/platform.ts';
@@ -335,4 +336,42 @@ test('of two changes of the shortcuts the last one counts, however late the syst
   assert.deepEqual(asked('set_hotkeys').map(({ mode }) => mode), ['ctrl-alt', 'ctrl-alt-shift']);
   assert.deepEqual(session.refusedHotkeys, []);
   os.shortcuts = async () => [];
+});
+
+test('cleaning saved desktop state drops expired purse dates and meals', () => {
+  const now = new Date(2026, 11, 30, 12).getTime();
+  const old = new Date(2026, 9, 1, 12).getTime();
+  const recent = new Date(2026, 11, 20, 12).getTime();
+  const expired = cleanState(
+    {
+      purse: {
+        coins: 120,
+        owned: ['cap'],
+        outfits: { pip: { head: 'cap' } },
+        today: { day: '2026-10-01', coins: 999 },
+        last: { session: old, coins: 40 },
+        fed: {
+          pip: { full: 100, at: now - 25 * 3_600_000 },
+          miso: { full: 100, at: now + 3_600_000 },
+          kuma: { full: 50, at: now - 3_600_000 },
+        },
+      },
+    },
+    app.state,
+    now,
+  );
+  assert.deepEqual(expired.purse, {
+    coins: 120,
+    owned: ['cap'],
+    outfits: { pip: { head: 'cap' } },
+    fed: { kuma: { full: 50, at: now - 3_600_000 } },
+  });
+
+  const fresh = cleanState(
+    { purse: { coins: 120, today: { day: '2026-12-20', coins: 999 }, last: { session: recent, coins: 40 } } },
+    app.state,
+    now,
+  );
+  assert.deepEqual(fresh.purse?.today, { day: '2026-12-20', coins: 240 });
+  assert.deepEqual(fresh.purse?.last, { session: recent, coins: 40 });
 });

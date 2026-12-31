@@ -3,7 +3,7 @@
 import { cleanGrowth, cleanTogether, type Growth, type Together } from '../../../pets/growth.ts';
 import { cleanPurse, newPurse, type Purse } from '../../../pets/purse.ts';
 import { cleanSession, cleanSettings, cleanTotals } from './clean';
-import { recentTotals, type Totals } from './stats';
+import { KEEP_DAYS, recentTotals, type Totals } from './stats';
 import { cleanTasks, type Task } from './today';
 import type { Session, Settings } from './types';
 
@@ -62,7 +62,7 @@ export async function saveGrowth(growth: Growth): Promise<void> {
 /** The coins, and the food and clothes they have bought (see pets/purse.ts). */
 export async function getPurse(): Promise<Purse> {
   const { purse } = await chrome.storage.local.get('purse');
-  return cleanPurse(purse) ?? newPurse();
+  return cleanPurse(purse, Date.now(), KEEP_DAYS) ?? newPurse();
 }
 
 export async function savePurse(purse: Purse): Promise<void> {
@@ -81,18 +81,29 @@ export async function saveTogether(together: Together | null): Promise<void> {
 }
 
 /**
- * Drop what is past its time (days older than 14, tasks finished a week ago) and return the days
- * that are left. Writes only when something goes, so opening the popup costs no write on most days.
- * A failed write leaves it for the next check.
+ * Drop what is past its time (days older than 14, tasks finished a week ago, expired coin and
+ * meal dates) and return the days that are left. Writes only when something goes, so opening the
+ * popup costs no write on most days. A failed write leaves it for the next check.
  */
 export async function dropOld(now: number): Promise<Totals> {
-  const saved = await chrome.storage.local.get(['totals', 'tasks']);
+  const saved = await chrome.storage.local.get(['totals', 'tasks', 'purse']);
   const totals = cleanTotals(saved.totals);
   const kept = recentTotals(totals, now);
   const left = Object.keys(kept).length;
   if (left < Object.keys(totals).length) await saveTotals(left ? kept : null).catch(() => undefined);
   const tasks = cleanTasks(saved.tasks, now);
   if (Array.isArray(saved.tasks) && tasks.length < saved.tasks.length) await saveTasks(tasks).catch(() => undefined);
+  const rawPurse = cleanPurse(saved.purse);
+  const keptPurse = cleanPurse(saved.purse, now, KEEP_DAYS);
+  if (
+    rawPurse &&
+    keptPurse &&
+    ((rawPurse.today !== undefined && !keptPurse.today) ||
+      (rawPurse.last !== undefined && !keptPurse.last) ||
+      Object.keys(keptPurse.fed).length < Object.keys(rawPurse.fed).length)
+  ) {
+    await savePurse(keptPurse).catch(() => undefined);
+  }
   return kept;
 }
 

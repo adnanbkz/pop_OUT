@@ -27,6 +27,28 @@ export const BONUS = 0.2;
 export const DAY_LIMIT = 240;
 /** From full to empty. */
 const HOURS_FULL = 24;
+const FULL_MS = HOURS_FULL * 3_600_000;
+/** Small clock drift is tolerated; anything further ahead is treated as a wrong clock. */
+const CLOCK_SKEW_MS = 5 * 60_000;
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+const dayOf = (d: Date): string =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+/** Local date n calendar days before `now`, as "YYYY-MM-DD". */
+function dayBefore(now: number, days: number): string {
+  const d = new Date(now);
+  d.setHours(12, 0, 0, 0);
+  d.setDate(d.getDate() - days);
+  return dayOf(d);
+}
+
+function isDay(v: unknown): v is string {
+  if (typeof v !== 'string' || !DAY.test(v)) return false;
+  const [y, m, d] = v.split('-').map(Number);
+  const date = new Date(y, m - 1, d, 12);
+  return date.getFullYear() === y && date.getMonth() === m - 1 && date.getDate() === d;
+}
 
 export const newPurse = (): Purse => ({ coins: GIFT, owned: [], outfits: {}, fed: {} });
 
@@ -41,10 +63,13 @@ export interface Ended {
 
 /** A session ended. */
 export function earn(purse: Purse, { session, ms, finished, day }: Ended): Purse {
+  if (purse.last?.session === session) return purse;
   const minutes = Math.floor(Math.max(0, ms) / 60_000);
   const had = purse.today?.day === day ? purse.today.coins : 0;
   const coins = Math.max(0, Math.min(DAY_LIMIT - had, minutes + (finished ? Math.floor(minutes * BONUS) : 0)));
-  return { ...purse, coins: purse.coins + coins, today: { day, coins: had + coins }, last: { session, coins } };
+  // A late session from an earlier day still pays, without resetting today's daily limit.
+  const today = purse.today && day < purse.today.day ? purse.today : { day, coins: had + coins };
+  return { ...purse, coins: purse.coins + coins, today, last: { session, coins } };
 }
 
 /** What that session gave. */
@@ -57,7 +82,7 @@ export const outfitOf = (purse: Purse, pet: string): Outfit => of(purse.outfits,
 /** How full it is now, out of 100. Worked out when somebody looks, so nothing runs meanwhile. */
 export function fullness(purse: Purse, pet: string, now: number): number {
   const meal = of(purse.fed, pet);
-  if (!meal) return 0;
+  if (!meal || meal.at > now + CLOCK_SKEW_MS) return 0;
   const hours = Math.max(0, now - meal.at) / 3_600_000;
   return Math.max(0, Math.round(meal.full - (hours / HOURS_FULL) * 100));
 }
@@ -129,7 +154,7 @@ const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'obj
 const count = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.floor(v) : undefined);
 
 /** What was saved, whatever shape it is in. Undefined when nothing was. */
-export function cleanPurse(raw: unknown): Purse | undefined {
+export function cleanPurse(raw: unknown, now?: number, keepDays?: number): Purse | undefined {
   if (!isObject(raw)) return undefined;
   const { today, last } = raw;
   const owned = Array.isArray(raw.owned) ? [...new Set(raw.owned.flatMap((id) => wearOf(id)?.id ?? []))] : [];
@@ -144,10 +169,23 @@ export function cleanPurse(raw: unknown): Purse | undefined {
   });
   const fed = Object.entries(isObject(raw.fed) ? raw.fed : {}).flatMap(([pet, meal]): Array<[string, Purse['fed'][string]]> => {
     const [full, at] = isObject(meal) ? [count(meal.full), count(meal.at)] : [];
-    return full && at !== undefined ? [[pet, { full: Math.min(100, full), at }]] : [];
+    if (!full || at === undefined) return [];
+    if (now !== undefined && (at > now + CLOCK_SKEW_MS || now - at >= FULL_MS)) return [];
+    return [[pet, { full: Math.min(100, full), at }]];
   });
   const clean: Purse = { coins: count(raw.coins) ?? GIFT, owned, outfits: Object.fromEntries(outfits), fed: Object.fromEntries(fed) };
-  if (isObject(today) && typeof today.day === 'string') clean.today = { day: today.day, coins: count(today.coins) ?? 0 };
-  if (isObject(last) && count(last.session) !== undefined) clean.last = { session: count(last.session) as number, coins: count(last.coins) ?? 0 };
+  const oldest = now !== undefined && keepDays !== undefined ? dayBefore(now, Math.max(0, keepDays - 1)) : undefined;
+  if (isObject(today) && isDay(today.day) && (!oldest || today.day >= oldest)) {
+    clean.today = { day: today.day, coins: Math.min(DAY_LIMIT, count(today.coins) ?? 0) };
+  }
+  if (isObject(last)) {
+    const session = count(last.session);
+    if (session !== undefined) {
+      const date = new Date(session);
+      if (!oldest || (!Number.isNaN(date.getTime()) && dayOf(date) >= oldest)) {
+        clean.last = { session, coins: Math.min(DAY_LIMIT, count(last.coins) ?? 0) };
+      }
+    }
+  }
   return clean;
 }

@@ -36,7 +36,7 @@ import { presetLabel, t } from './shared/i18n';
 import { hostOf, isBrokenPattern, normalizePattern } from './shared/match';
 import { popMessage, type Offers } from './shared/message';
 import { cleanSettings } from './shared/clean';
-import { getPet, ourPets, renameClashingPets } from './shared/petstore';
+import { getPet, hasPet, ourPets, removeCustomPet, renameClashingPets } from './shared/petstore';
 import { withSite } from './shared/presets';
 import { addSession, dayKey, minutesByDay, newInSession, worthCounting } from './shared/stats';
 import {
@@ -564,9 +564,16 @@ async function handleNow(cmd: Answer, sender: chrome.runtime.MessageSender = {})
       break;
     }
     case 'shop': {
+      if (cmd.deed.do !== 'forget' && !(await hasPet(cmd.deed.pet))) throw new Error('unknown-pet');
       const purse = shop(await getPurse(), cmd.deed, Date.now());
       if (!purse) throw new Error('not-sold');
       await savePurse(purse);
+      break;
+    }
+    case 'remove-pet': {
+      await removeCustomPet(cmd.id);
+      const purse = shop(await getPurse(), { do: 'forget', pet: cmd.id }, Date.now());
+      if (purse) await savePurse(purse);
       break;
     }
     case 'drop-old':

@@ -127,7 +127,7 @@ export function cleanState(raw: unknown, base: PersistedState, now: number): Per
   const settings = cleanSettings(saved.settings, base.settings);
   const growth = cleanGrowth(saved.growth);
   const together = cleanTogether(saved.together);
-  const purse = cleanPurse(saved.purse);
+  const purse = cleanPurse(saved.purse, now, 60);
   const state: PersistedState = {
     version: 1,
     settings,

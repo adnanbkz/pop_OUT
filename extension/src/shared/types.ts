@@ -179,6 +179,8 @@ export type Command =
   | { type: 'forget-diary' }
   /** Food or clothes for a pet. Refused when there are no coins for it. */
   | { type: 'shop'; deed: Deed }
+  /** An imported pet is removed: its picture goes, and nothing of it stays in the purse. */
+  | { type: 'remove-pet'; id: string }
   /** A profile was deleted: no task keeps its id, which holds its name. */
   | { type: 'forget-profile'; id: string }
   /** Days and finished tasks past their time go. Asked for when the popup opens. */

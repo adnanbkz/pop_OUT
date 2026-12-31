@@ -31,10 +31,16 @@ const dark = window.matchMedia('(prefers-color-scheme: dark)');
 export const place = (): Place => placeOf(app.settings.theme, dark.matches);
 export const placeStyle = (which = place()) => `background-image:url(/art/place-${which}.png)`;
 
-async function read(): Promise<void> {
+let reads = 0;
+
+/** Reads everything, discarding the result if a newer read started meanwhile. True when applied. */
+async function read(): Promise<boolean> {
+  const turn = ++reads;
   const [settings, session, tasks, totals, growth, purse] = await Promise.all([getSettings(), getSession(), getTasks(), getTotals(), getGrowth(), getPurse()]);
   const lines = await linesOf(settings.lang).catch(() => ({}));
+  if (turn !== reads) return false;
   Object.assign(app, { settings, session, tasks, totals, growth, purse, lines });
+  return true;
 }
 
 function dress(): void {
@@ -47,10 +53,14 @@ export async function openPage(changed: (keys: string[]) => void | Promise<void>
   fitPixels();
   await read();
   dress();
+  const pending = new Set<string>();
   const again = async (keys: string[]) => {
-    await read();
+    for (const key of keys) pending.add(key);
+    if (!(await read())) return;
+    const all = [...pending];
+    pending.clear();
     dress();
-    await changed(keys);
+    await changed(all);
   };
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area === 'local') void again(Object.keys(changes));

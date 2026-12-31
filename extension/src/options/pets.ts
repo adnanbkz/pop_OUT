@@ -6,7 +6,7 @@ import { outfitOf } from '../../../pets/purse.ts';
 import { framePosition, type Pet } from '../../../pets/player.ts';
 import { askFirst, button, chips, h, icon, show } from '../../../desktop/src/ui/dom.ts';
 import type { Key } from '../shared/i18n';
-import { closet, customPets, ourPets, removeCustomPet } from '../shared/petstore';
+import { closet, customPets, ourPets } from '../shared/petstore';
 import { FIRST_PET } from '../shared/pets';
 import { daysInARow } from '../shared/diary';
 import { app, change, lang, minutes, placeStyle, send, tr } from '../ui/app';
@@ -90,8 +90,7 @@ function remove(pet: Pet): void {
     async () => {
       shown = '';
       if (app.settings.petId === pet.id) await change((s) => (s.petId = FIRST_PET));
-      await removeCustomPet(pet.id);
-      await send({ type: 'shop', deed: { do: 'forget', pet: pet.id } });
+      await send({ type: 'remove-pet', id: pet.id });
     },
   );
 }
